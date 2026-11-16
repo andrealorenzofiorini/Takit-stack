@@ -41,3 +41,17 @@ per la prima prova vera e che cosa ci si aspetta di trovare rotto.
   provati affatto (R2, il cui codice però è quello in uso oggi).
 - **I servizi di sistema**: scritti, mai installati.
 - **TAK Server e portale**: non c'è ancora nulla.
+
+## Diario del laboratorio
+
+Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è visto davvero, in ordine.
+
+| Quando | Che cosa | Com'è andata |
+|---|---|---|
+| 16/11/2026 | `installa.sh` | Arriva in fondo. La porta del secondo accesso non si apriva: lo script stringeva i permessi dei file scritti dopo. Corretto (`6c58252`) |
+| 16/11/2026 | Secondo accesso, porta 19392 | Funziona, con la password scelta dal terminale |
+| 16/11/2026 | "Installa" su Ingresso (Caddy) | Funziona al primo colpo. `https://lab.takit.org` risponde con il certificato vero |
+| 16/11/2026 | "Installa" su Login (Authentik 2026.8.3) | Parte e risponde su `authentik.lab.takit.org`. La prima impostazione va aperta dall'indirizzo di base: l'indirizzo lungo `/if/flow/initial-setup/` viene rifiutato da questa versione |
+
+Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
+pagina può farlo al posto suo. Va fatto subito dopo l'installazione.
