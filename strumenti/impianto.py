@@ -30,6 +30,7 @@ PORTA_PREDEFINITA = 19391
 LAVORO_PREDEFINITO = "/var/lib/takit-stack/console"
 SEGRETI_PREDEFINITI = "/etc/takit-stack/segreti.env"
 DATI_PREDEFINITI = "/var/lib/takit-stack/dati"
+MOTORE_PREDEFINITO = "/etc/takit-stack/motore"
 RE_PERCORSO = re.compile(r"^/[A-Za-z0-9_./-]{1,200}$")   # niente spazi ne' due punti: finiscono in un elenco
 RE_DOMINIO = re.compile(r"^(?=.{4,120}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
 RE_OSPITE = re.compile(r"^(?=.{1,120}$)[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$")
@@ -41,7 +42,7 @@ RE_SPORCO = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 USCITA_MAX = 60000          # caratteri tenuti del risultato di un'azione
 ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
 CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
-                   "posta", "copie", "campanello")
+                   "posta", "copie", "campanello", "motore", "docker")
 SICUREZZE_POSTA = ("starttls", "ssl", "nessuna")
 
 
@@ -49,10 +50,12 @@ class Impianto:
     def __init__(self, profilo: str, radice: str = RADICE_STACK, estensioni: Tuple[str, ...] = (),
                  dominio: str = "", lavoro: str = LAVORO_PREDEFINITO, porta: int = PORTA_PREDEFINITA,
                  segreti: str = SEGRETI_PREDEFINITI, dati: str = DATI_PREDEFINITI,
-                 posta: Optional[dict] = None, copie: Optional[dict] = None, campanello: bool = False):
+                 posta: Optional[dict] = None, copie: Optional[dict] = None, campanello: bool = False,
+                 motore: str = MOTORE_PREDEFINITO, docker: str = "docker"):
         self.profilo, self.radice, self.estensioni = profilo, radice, tuple(estensioni)
         self.dominio, self.lavoro, self.porta = dominio, lavoro, porta
         self.segreti, self.dati, self.posta, self.copie = segreti, dati, posta, copie
+        self.motore, self.docker = motore, docker   # dove il motore scrive, e il programma Docker da usare
         self.file = ""         # da quale file e' stato letto, se da un file
         self.campanello = campanello    # se chiamare, a ogni giro riuscito, l'indirizzo segreto di chi sorveglia da fuori
 
@@ -86,7 +89,8 @@ def leggi_impianto(percorso: str) -> Impianto:
         raise ValueError(f"{percorso}: 'estensioni' deve essere un elenco di cartelle scritte per intero (/...)")
     percorsi = {}
     for chiave, predefinito in (("radice", RADICE_STACK), ("lavoro", LAVORO_PREDEFINITO),
-                                ("segreti", SEGRETI_PREDEFINITI), ("dati", DATI_PREDEFINITI)):
+                                ("segreti", SEGRETI_PREDEFINITI), ("dati", DATI_PREDEFINITI),
+                                ("motore", MOTORE_PREDEFINITO)):
         v = d.get(chiave, predefinito)
         if not isinstance(v, str) or not RE_PERCORSO.match(v) or ".." in v:
             raise ValueError(f"{percorso}: '{chiave}' deve essere una cartella scritta per intero (/...)")
@@ -127,8 +131,11 @@ def leggi_impianto(percorso: str) -> Impianto:
     campanello = d.get("campanello", False)
     if not isinstance(campanello, bool):
         raise ValueError(f"{percorso}: 'campanello' deve essere true o false")
+    docker = d.get("docker", "docker")
+    if docker != "docker" and not (isinstance(docker, str) and RE_PERCORSO.match(docker) and ".." not in docker):
+        raise ValueError(f"{percorso}: 'docker' deve essere il programma Docker scritto per intero (/...)")
     imp = Impianto(profilo, percorsi["radice"], tuple(estensioni), dominio, percorsi["lavoro"], porta,
-                   percorsi["segreti"], percorsi["dati"], posta, copie, campanello)
+                   percorsi["segreti"], percorsi["dati"], posta, copie, campanello, percorsi["motore"], docker)
     imp.file = os.path.abspath(percorso)
     return imp
 
@@ -145,6 +152,22 @@ def leggi_segreti(imp: Impianto) -> Dict[str, str]:
     except OSError:
         pass
     return trovati
+
+
+def ha_servizi(m: dict) -> bool:
+    """Il modulo si installa con il motore (ha i suoi servizi Docker)?"""
+    return m.get("formato") == 3 and isinstance(m.get("servizi"), dict)
+
+
+def leggi_installati(imp: Impianto) -> Dict[str, dict]:
+    """Quali moduli sono stati installati su questo server dal motore: {modulo: {"quando", "acceso"}}."""
+    d = leggi_json(imp.p("installati.json"))
+    return {k: v for k, v in d.items() if isinstance(v, dict)} if isinstance(d, dict) else {}
+
+
+def e_installato(m: dict, mid: str, installati: Dict[str, dict]) -> bool:
+    """I moduli scritti in questo repository (la console) ci sono per forza: senza, non si sarebbe qui."""
+    return m["origine"]["uso"] == "interno" or mid in installati
 
 
 def nascondi_segreti(testo: str, segreti: Dict[str, str]) -> str:

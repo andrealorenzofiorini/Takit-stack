@@ -25,6 +25,17 @@ Il pallino accanto a un modulo è verde se risponde, rosso se non risponde o se 
 grigio se la sua scheda non dice come misurarlo. La misura è la stessa della sorveglianza: la fa
 `strumenti/salute.py`, leggendo la voce `controllo` di ogni scheda. In cima al Riepilogo c'è il conto.
 
+## Installare un modulo dalla console
+
+Ogni modulo che ha i suoi servizi si installa dalla sua pagina, con il pulsante "Installa". La console non
+lo lascia premere finché non sono installati i moduli da cui dipende, o finché mancano i segreti che deve
+dare l'amministratore, e dice che cosa manca. Dopo l'installazione compaiono "Riavvia", "Mostra il registro",
+"Aggiorna l'installazione" e, tra le azioni delicate, "Spegni". Ogni operazione tocca solo quel modulo.
+
+Questi pulsanti non stanno nelle schede: la console li mette da sola su ogni modulo che ha la voce `servizi`,
+quindi anche su un modulo aggiunto con un'estensione. Un modulo non installato, spento apposta o non ancora
+fornito dallo stack non viene misurato e non fa partire avvisi.
+
 ## Come è fatta
 
 Due programmi, nello stesso file `console/takit_console.py`:

@@ -159,6 +159,8 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
         aid = a.get("id")
         if not isinstance(aid, str) or not RE_ID.match(aid):
             errori.append(f"{qui}: 'id' non e' un nome valido")
+        elif aid.startswith("sistema-"):
+            errori.append(f"{qui}: i nomi che iniziano con 'sistema-' sono riservati alla console")
         elif aid in visti:
             errori.append(f"{qui}: l'azione '{aid}' e' scritta due volte")
         else:

@@ -74,7 +74,16 @@ delle copie) li scrive l'amministratore. La chiave che cifra le copie va conserv
 **I servizi di TAK Server e del portale non si scrivono alla cieca.** (Claude)
 Motivo: dipendono dal pacchetto ufficiale e da collegamenti che vanno visti funzionare. Si scrivono in laboratorio.
 
+**Ogni modulo si installa, si spegne e si riavvia da solo, dalla console.** (Andrea, 16/11/2026)
+La console rispetta l'ordine delle dipendenze scritto nelle schede. Chieste anche, e ancora da fare: il
+controllo automatico degli aggiornamenti di ogni modulo, il caricamento del pacchetto di tak.gov dalla console,
+l'installazione di tutto a partire dalla console.
+
 ## Ancora da decidere
+
+- Come si entra nella console il primo giorno, prima che esistano ingresso e login (che sono moduli installati
+  dalla console stessa).
+- Se gli aggiornamenti si installano da soli o solo con un pulsante.
 
 - Le domande aperte dei profili (vedi [quadro.md](quadro.md)).
 - Se CloudTAK resta, ora che ICARO ha la versione Web.

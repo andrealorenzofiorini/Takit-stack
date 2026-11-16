@@ -331,12 +331,14 @@ const maiuscola=x=>x?x.charAt(0).toUpperCase()+x.slice(1):x;
 /* una parola per lo stato, e il perche' solo quando c'e' qualcosa da guardare */
 function statoModulo(m){
   const s=m.salute||{tipo:"ignoto"};
+  if(m.sistema&&!m.sistema.installato)return {tipo:"",testo:"Da installare",perche:""};
+  if(m.sistema&&!m.sistema.acceso)return {tipo:"",testo:"Spento",perche:""};
   if(s.tipo==="errore")return s.modo==="stato"?{tipo:"errore",testo:"Da guardare",perche:maiuscola(s.testo)}:{tipo:"errore",testo:"Non risponde",perche:maiuscola(s.testo)};
   if(m.ultimo&&m.ultimo.codice!==0)return {tipo:"errore",testo:"Ultima operazione fallita",perche:""};
   if(s.tipo==="ok")return {tipo:"ok",testo:s.modo==="stato"?"A posto":"Risponde",perche:""};
-  return {tipo:"",testo:m.stato==="pronto"?"Non misurato":"Non ancora acceso",perche:""};
+  return {tipo:"",testo:m.stato==="previsto"?"Non ancora disponibile":"Non misurato",perche:""};
 }
-const haScheda=m=>m.azioni.length>0||!!m.apri;
+const haScheda=m=>m.azioni.length>0||!!m.apri||!!m.sistema;
 function disegnaSchede(){
   if(scheda!=="stato"&&!stato.moduli.some(m=>m.id===scheda))scheda="stato";
   /* colonna di sinistra: tutti i moduli, sempre */
@@ -434,6 +436,16 @@ function pannelloModulo(p,m){
   t.append(d);p.append(t);
   const due=el("div","due");
   const k=el("section","carta");k.append(el("h2",null,"Cosa puoi fare"));
+  const sis=m.sistema, di=(a,nome)=>()=>lancia({modulo:m.id,azione:"sistema-"+a},null,nome);
+  if(sis&&!sis.installato){
+    /* si installa da qui, un modulo alla volta, nell'ordine in cui dipendono uno dall'altro */
+    const z=el("div","gruppo"), fermo=sis.mancano.length||sis.segreti.length;
+    const b=pulsante("Installa "+m.nome,"primo",di("installa","Installa"));if(fermo)b.disabled=true;z.append(b);
+    if(sis.mancano.length)z.append(el("p","tenue","Prima vanno installati: "+sis.mancano.join(", ")+"."));
+    else if(sis.segreti.length)z.append(el("p","tenue","Prima vanno dati questi segreti: "+sis.segreti.join(", ")+"."));
+    else z.append(el("p","tenue","Scarica e accende i suoi servizi su questo server. Gli altri moduli non vengono toccati."));
+    k.append(z);
+  }
   const principali=m.azioni.filter(a=>a.evidenza&&!a.conferma), delicate=m.azioni.filter(a=>a.conferma);
   const altre=m.azioni.filter(a=>!a.conferma&&!a.evidenza);
   for(const a of principali){
@@ -448,9 +460,21 @@ function pannelloModulo(p,m){
       const f=el("span","freccia","↗");f.setAttribute("aria-hidden","true");a.append(f);inFila(z,a);}
     k.append(z);
   }
-  if(delicate.length){const x=el("details");x.style.marginTop="8px";x.append(el("summary",null,"Azioni delicate"));
-    for(const a of delicate)filaAzione(x,m,a,"pericolo");k.append(x);}
-  if(!m.azioni.length&&!m.apri)k.append(el("p","tenue","Questo modulo non ha ancora pulsanti: per ora si può solo guardare la sua scheda."));
+  if(sis&&sis.installato){
+    const z=el("div","gruppo");
+    const riga=(nome,sotto,a)=>{const b=fila(nome,sotto,null,di(a,nome));b.disabled=fermi();inFila(z,b);};
+    if(!sis.acceso)riga("Riaccendi","Installato "+quando(sis.quando)+", ora spento.","installa");
+    else riga("Riavvia","Spegne e riaccende i suoi servizi. Dura qualche secondo.","riavvia");
+    riga("Mostra il registro","Le ultime righe scritte dai suoi servizi.","registro");
+    riga("Aggiorna l'installazione","Rilegge la scheda e riaccende quello che è cambiato.","installa");
+    k.append(z);
+  }
+  if(delicate.length||(sis&&sis.installato&&sis.acceso)){const x=el("details");x.style.marginTop="8px";x.append(el("summary",null,"Azioni delicate"));
+    for(const a of delicate)filaAzione(x,m,a,"pericolo");
+    if(sis&&sis.installato&&sis.acceso)filaAzione(x,m,{id:"sistema-spegni",nome:"Spegni",descrizione:"Ferma i suoi servizi. I dati restano.",
+      conferma:"Spegnere "+m.nome+"? Chi lo sta usando resta fuori finché non lo riaccendi."},"pericolo");
+    k.append(x);}
+  if(!m.azioni.length&&!m.apri&&!sis)k.append(el("p","tenue","Questo modulo non ha ancora pulsanti: per ora si può solo guardare la sua scheda."));
   due.append(k);
   const s=el("section","carta");s.append(el("h2",null,"Scheda"));const l=el("div","elenco");l.style.marginTop="0";
   const v=(a,b,mono)=>{const e=el("div","el voce2");e.append(el("span",null,a));e.append(el("span",mono?"mono":null,b));l.append(e);};

@@ -28,10 +28,10 @@ def compose_vero():
     return subprocess.run(["docker", "compose", "version"], capture_output=True).returncode == 0
 
 
-class Motore(unittest.TestCase):
+class Banco(unittest.TestCase):
     def prepara(self, dominio="esempio.org", grezzi_in_piu=None):
         def m(mid, **cambi):
-            return finto.modulo(mid, formato=3, **cambi)
+            return finto.modulo(mid, formato=3, stato="pronto", **cambi)
         moduli = {
             "ingresso": m("ingresso", offre=["https"], servizi={"file": "servizi/compose.yaml"}, segreti=["INGRESSO_UNO"],
                           indirizzi=[{"tipo": "porta", "valore": 443, "accesso": "pubblico"}]),
@@ -54,9 +54,11 @@ class Motore(unittest.TestCase):
         self.esce = os.path.join(base, "motore")
         self.file = os.path.join(base, "impianto.json")
         with open(self.file, "w") as f:
-            json.dump({"formato": 1, "profilo": "centrale", "dominio": dominio, "radice": self.radice,
-                       "lavoro": os.path.join(base, "lavoro"), "segreti": os.path.join(base, "segreti.env"),
-                       "dati": os.path.join(base, "dati")}, f)
+            d = {"formato": 1, "profilo": "centrale", "dominio": dominio, "radice": self.radice,
+                 "lavoro": os.path.join(base, "lavoro"), "segreti": os.path.join(base, "segreti.env"),
+                 "dati": os.path.join(base, "dati"), "motore": self.esce}
+            d.update(getattr(self, "in_piu", {}))
+            json.dump(d, f)
         self.imp = lib.leggi_impianto(self.file)
         return self.imp
 
@@ -66,6 +68,8 @@ class Motore(unittest.TestCase):
             codice = motore.main(list(argomenti) + ["--impianto", self.file, "--esce", self.esce])
         return codice, testo.getvalue()
 
+
+class Motore(Banco):
     def test_prepara_scrive_tutto_e_non_accende_nulla(self):
         self.prepara()
         codice, testo = self.lancia("prepara")
@@ -189,6 +193,134 @@ class Motore(unittest.TestCase):
         r = subprocess.run(comando + ["config", "--services"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(sorted(r.stdout.split()), ["identita-db", "identita-server", "identita-worker", "ingresso"])
+
+
+class UnModulo(Banco):
+    """Installare, spegnere, riavviare un modulo alla volta, dalla console, con un Docker finto."""
+
+    def setUp(self):
+        finti = finto.cartella_temporanea(self)
+        self.registro, self.guasto = os.path.join(finti, "chiamate.txt"), os.path.join(finti, "guasto")
+        with open(os.path.join(finti, "docker"), "w") as f:
+            f.write(f'#!/bin/sh\necho "$@" >> {self.registro}\n[ -f {self.guasto} ] && exit 1\necho riga del registro\nexit 0\n')
+        os.chmod(os.path.join(finti, "docker"), 0o755)
+        self.in_piu = {"docker": os.path.join(finti, "docker")}
+        self.prepara()
+        os.makedirs(self.imp.lavoro)
+
+    def fai(self, mid, che_cosa):
+        return self.lancia("modulo", "--modulo", mid, "--fai", che_cosa)
+
+    def chiamate(self):
+        try:
+            with open(self.registro) as f:
+                return f.read().strip().split("\n")
+        except OSError:
+            return []
+
+    def dai_il_segreto(self):
+        with open(self.imp.segreti, "a") as f:
+            f.write("IDENTITA_DATO=dato-dall-amministratore\n")
+
+    def test_un_modulo_non_si_installa_prima_di_quelli_da_cui_dipende(self):
+        codice, testo = self.fai("identita", "installa")
+        self.assertEqual(codice, 2)
+        self.assertIn("prima vanno installati: Ingresso", testo)
+        self.assertEqual(self.chiamate(), [])
+        self.assertEqual(lib.leggi_installati(self.imp), {})
+
+    def test_si_installa_un_modulo_alla_volta(self):
+        codice, testo = self.fai("ingresso", "installa")
+        self.assertEqual(codice, 0, testo)
+        self.assertEqual(len(self.chiamate()), 1)
+        self.assertIn("moduli/ingresso/servizi/compose.yaml up -d", self.chiamate()[0])
+        self.assertNotIn("identita", self.chiamate()[0])
+        self.assertEqual(list(lib.leggi_installati(self.imp)), ["ingresso"])
+        with open(os.path.join(self.esce, "Caddyfile")) as f:
+            pubblicati = f.read()
+        self.assertNotIn("accedi.esempio.org", pubblicati)     # il login non c'e' ancora
+        self.assertNotIn("admin.esempio.org", pubblicati)      # e senza login la pagina protetta non si pubblica
+
+    def test_i_segreti_che_deve_dare_l_amministratore_fermano_l_installazione(self):
+        self.fai("ingresso", "installa")
+        codice, testo = self.fai("identita", "installa")
+        self.assertEqual(codice, 2)
+        self.assertIn("IDENTITA_DATO", testo)
+        self.dai_il_segreto()
+        codice, testo = self.fai("identita", "installa")
+        self.assertEqual(codice, 0, testo)
+        with open(os.path.join(self.esce, "Caddyfile")) as f:
+            pubblicati = f.read()
+        self.assertIn("accedi.esempio.org", pubblicati)
+        self.assertIn("forward_auth http://127.0.0.1:9000", pubblicati.split("admin.esempio.org {")[1])
+        self.assertTrue(self.chiamate()[-1].endswith("moduli/ingresso/servizi/compose.yaml restart"), "l'ingresso deve rileggere gli indirizzi")
+
+    def test_spegnere_riavviare_e_leggere_il_registro(self):
+        self.assertEqual(self.fai("ingresso", "spegni")[0], 2)          # non e' installato
+        self.fai("ingresso", "installa")
+        codice, testo = self.fai("ingresso", "registro")
+        self.assertEqual(codice, 0)
+        self.assertTrue(self.chiamate()[-1].endswith("logs --tail 80 --no-color"))
+        self.assertEqual(self.fai("ingresso", "spegni")[0], 0)
+        self.assertTrue(self.chiamate()[-1].endswith(" stop"))
+        self.assertFalse(lib.leggi_installati(self.imp)["ingresso"]["acceso"])
+        self.assertEqual(self.fai("ingresso", "riavvia")[0], 0)
+        self.assertTrue(self.chiamate()[-1].endswith(" restart"))
+        self.assertTrue(lib.leggi_installati(self.imp)["ingresso"]["acceso"])
+
+    def test_se_docker_non_riesce_il_modulo_non_risulta_installato(self):
+        open(self.guasto, "w").close()
+        codice, testo = self.fai("ingresso", "installa")
+        self.assertEqual(codice, 1)
+        self.assertIn("ERRORE: Docker non è riuscito", testo)
+        self.assertEqual(lib.leggi_installati(self.imp), {})
+
+    def test_quello_che_non_si_installa_da_qui_lo_dice(self):
+        self.assertEqual(self.fai("dopo", "installa")[0], 2)            # non ha i suoi servizi
+        self.assertEqual(self.fai("inventato", "installa")[0], 2)
+        self.assertEqual(self.chiamate(), [])
+
+    def test_dalla_console_si_installa_con_un_pulsante(self):
+        sys.path.insert(0, os.path.join(RADICE, "console"))
+        import takit_console as c
+        for d in (c.LAVORI, c.TMP, c.ESITI):
+            os.makedirs(self.imp.p(*d))
+        c.cmd_lavora(self.imp)
+        stato = c.leggi_json(self.imp.p(*c.STATO))
+        per_id = {m["id"]: m for m in stato["moduli"]}
+        self.assertEqual(per_id["ingresso"]["sistema"]["installato"], False)
+        self.assertEqual(per_id["identita"]["sistema"]["mancano"], ["Ingresso"])
+        self.assertEqual(per_id["identita"]["sistema"]["segreti"], ["IDENTITA_DATO"])
+        self.assertIsNone(per_id["dopo"]["sistema"])
+        servizio = c.Servizio(self.imp)
+        self.assertEqual(servizio.azione({"modulo": "dopo", "azione": "sistema-installa"}, "anna")[0], 404)
+        codice, risposta = servizio.azione({"modulo": "ingresso", "azione": "sistema-installa"}, "anna")
+        self.assertEqual(codice, 200)
+        c.cmd_lavora(self.imp)
+        esito = servizio.esito(risposta["id"])[1]
+        self.assertEqual((esito["codice"], esito["nome"]), (0, "Ingresso: Installa"), "USCITA: " + esito["uscita"])
+        stato = c.leggi_json(self.imp.p(*c.STATO))
+        per_id = {m["id"]: m for m in stato["moduli"]}
+        self.assertTrue(per_id["ingresso"]["sistema"]["installato"] and per_id["ingresso"]["sistema"]["acceso"])
+        self.assertEqual(per_id["identita"]["sistema"]["mancano"], [])
+        primi = lib.leggi_segreti(self.imp)
+        self.assertNotIn(primi["INGRESSO_UNO"], json.dumps(stato) + esito["uscita"])
+
+    def test_un_modulo_non_installato_non_fa_partire_avvisi(self):
+        import salute
+        s = lib.carica_stack(self.imp)
+        s.moduli["ingresso"]["controllo"] = {"tipo": "tcp", "bersaglio": "x", "porta": 9}     # porta chiusa
+        self.assertEqual(salute.misura_tutti(s, self.imp)["ingresso"]["tipo"], "ignoto")
+        self.fai("ingresso", "installa")
+        self.assertEqual(salute.misura_tutti(s, self.imp)["ingresso"]["tipo"], "errore")
+        self.fai("ingresso", "spegni")
+        self.assertEqual(salute.misura_tutti(s, self.imp)["ingresso"]["tipo"], "ignoto")
+
+    def test_i_nomi_dei_pulsanti_di_sistema_sono_riservati(self):
+        import controlla
+        m = finto.modulo("uno", formato=2, azioni=[{"id": "sistema-installa", "nome": "x", "descrizione": "",
+                                                    "file": "azioni/x.sh", "argomenti": []}])
+        self.assertTrue([e for e in controlla.controlla_modulo("uno", m, {}) if "riservati alla console" in e])
 
 
 if __name__ == "__main__":

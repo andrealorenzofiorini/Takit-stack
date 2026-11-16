@@ -24,8 +24,9 @@ import urllib.request
 from typing import Dict, List
 
 import posta
-from impianto import (Impianto, ambiente_azione, carica_stack, file_sicuro, lancia_e_segui, leggi_impianto,
-                      leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti, scrivi_json)
+from impianto import (Impianto, ambiente_azione, carica_stack, file_sicuro, ha_servizi, lancia_e_segui,
+                      leggi_impianto, leggi_installati, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti,
+                      scrivi_json)
 
 FILE = ("salute.json",)
 ATTESA_RETE = 4
@@ -73,8 +74,15 @@ def misura(s, imp: Impianto, mid: str) -> dict:
 def misura_tutti(s, imp: Impianto) -> Dict[str, dict]:
     """Misura insieme tutti i moduli del profilo: un modulo lento non fa aspettare gli altri."""
     misure: Dict[str, dict] = {}
+    installati = leggi_installati(imp)
 
     def una(mid: str) -> None:
+        m = s.moduli[mid]
+        if m["stato"] == "previsto" or (ha_servizi(m) and not installati.get(mid, {}).get("acceso")):
+            # non ancora fornito da questo stack, non installato, o spento apposta:
+            # non e' un guasto e non deve far partire avvisi
+            misure[mid] = {"tipo": "ignoto", "testo": ""}
+            return
         try:
             misure[mid] = misura(s, imp, mid)
         except Exception as e:  # una misura che si rompe non deve fermare le altre

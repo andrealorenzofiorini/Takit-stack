@@ -91,7 +91,7 @@ def porta_chiusa():
 
 
 def modulo3(mid, **cambi):
-    return finto.modulo(mid, formato=3, **cambi)
+    return finto.modulo(mid, formato=3, stato="pronto", **cambi)
 
 
 class Banco(unittest.TestCase):

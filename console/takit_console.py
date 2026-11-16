@@ -44,9 +44,13 @@ RADICE_STACK = os.path.dirname(QUI)
 sys.path.insert(0, os.path.join(RADICE_STACK, "strumenti"))
 import controlla  # noqa: E402
 import salute  # noqa: E402
-from impianto import (ATTESA_SCRIPT, Impianto, ambiente_azione, carica_stack, file_sicuro,  # noqa: E402,F401
-                      lancia_e_segui, leggi, leggi_impianto, leggi_json, leggi_segreti, moduli_in_uso,
-                      nascondi_segreti, pulisci_uscita, scrivi, scrivi_json, togli)
+from impianto import (ATTESA_SCRIPT, Impianto, ambiente_azione, carica_stack, e_installato,  # noqa: E402,F401
+                      file_sicuro, ha_servizi, lancia_e_segui, leggi, leggi_impianto, leggi_installati, leggi_json,
+                      leggi_segreti, moduli_in_uso, nascondi_segreti, pulisci_uscita, scrivi, scrivi_json, togli)
+
+# quello che la console sa fare da sola su ogni modulo che ha i suoi servizi: non sta nelle schede
+AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni", "sistema-riavvia": "Riavvia",
+                     "sistema-registro": "Mostra il registro"}
 
 VERSIONE = "2.0.0-alfa.1"
 
@@ -114,6 +118,18 @@ def genera_stato(imp: Impianto) -> dict:
         errori.append(f"il profilo '{imp.profilo}' scritto nel file dell'impianto non esiste")
     esiti = elenco_esiti(imp)
     misure = {} if errori else salute.misura_tutti(s, imp)
+    installati, presenti = leggi_installati(imp), leggi_segreti(imp)
+
+    def sistema(mid: str, m: dict) -> Optional[dict]:
+        """Per i moduli che si installano da qui: a che punto sono e che cosa manca per installarli."""
+        if not ha_servizi(m):
+            return None
+        voce = installati.get(mid) or {}
+        return {"installato": bool(voce), "acceso": bool(voce.get("acceso")), "quando": int(voce.get("quando") or 0),
+                "mancano": [s.moduli[x]["nome"] for x in m["richiede"]
+                            if x in s.moduli and not e_installato(s.moduli[x], x, installati)],
+                "segreti": [n for n in m.get("segreti_forniti", []) if not presenti.get(n)]}
+
     moduli = []
     for mid in moduli_in_uso(s, imp):
         m = s.moduli[mid]
@@ -131,6 +147,7 @@ def genera_stato(imp: Impianto) -> dict:
                        for a in controlla.azioni_di(m)],
             "apri": _apri(imp, m),
             "ultimo": ultimo,
+            "sistema": sistema(mid, m),
             "salute": misure.get(mid) or {"tipo": "ignoto", "testo": ""},
         })
     return {
@@ -209,6 +226,20 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     if mid not in moduli_in_uso(s, imp):
         return chiudi(2, f"ERRORE: il modulo {mid} non fa parte del profilo {imp.profilo}.")
     m = s.moduli[mid]
+    if aid in AZIONI_DI_SISTEMA:
+        if not ha_servizi(m):
+            return chiudi(2, f"ERRORE: {m['nome']} non ha i suoi servizi: non si installa da qui.")
+        if not imp.file:
+            return chiudi(2, "ERRORE: manca il file dell'impianto: il motore non sa dove lavorare.")
+        esito["nome"] = f"{m['nome']}: {AZIONI_DI_SISTEMA[aid]}"
+        scrivi_json(imp.p(*IN_CORSO), {"id": esito["id"], "nome": esito["nome"], "utente": utente,
+                                       "inizio": esito["inizio"]})
+        # il motore e' quello che sta accanto a questa console, non uno preso dalla cartella delle schede
+        comando = [sys.executable, os.path.join(RADICE_STACK, "strumenti", "motore.py"), "modulo", "--fai", aid[8:],
+                   "--modulo", mid, "--impianto", imp.file]
+        codice, uscita = lancia_e_segui(comando, RADICE_STACK, ambiente_azione(imp, mid, s.cartella_di[mid], utente),
+                                        imp.p(*IN_CORSO_TESTO))
+        return chiudi(codice, nascondi_segreti(uscita, leggi_segreti(imp)))
     a = next((x for x in controlla.azioni_di(m) if x["id"] == aid), None)
     if a is None:
         return chiudi(2, f"ERRORE: la scheda del modulo {mid} non ha l'azione {aid}.")
@@ -322,7 +353,8 @@ class Servizio:
         if stato.get("fermo"):
             return 409, {"errore": "le schede hanno errori: i pulsanti sono fermi finche' non si sistemano"}
         m = next((x for x in stato.get("moduli", []) if x.get("id") == mid), None)
-        if not m or not any(a.get("id") == aid for a in m.get("azioni", [])):
+        di_sistema = bool(m) and aid in AZIONI_DI_SISTEMA and bool(m.get("sistema"))
+        if not m or not (di_sistema or any(a.get("id") == aid for a in m.get("azioni", []))):
             return 404, {"errore": "questo pulsante non c'e' piu': ricarica la pagina"}
         with self.blocco:
             if self.in_corso() or any(e_lavoro_vero(n) for n in self.coda()):

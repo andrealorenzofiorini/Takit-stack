@@ -22,13 +22,14 @@ import os
 import secrets
 import subprocess
 import sys
+import time
 from typing import Dict, List, Tuple
 
 import piano
-from impianto import Impianto, carica_stack, leggi_impianto, leggi_segreti, moduli_in_uso, scrivi
+from impianto import (Impianto, carica_stack, e_installato, ha_servizi, leggi_impianto, leggi_installati,
+                      leggi_segreti, moduli_in_uso, scrivi, scrivi_json)
 
 PROGETTO = "takit"
-ESCE_PREDEFINITA = "/etc/takit-stack/motore"
 INTESTAZIONI_LOGIN = ("X-Authentik-Username", "X-Authentik-Groups", "X-Authentik-Email", "X-Authentik-Name",
                       "X-Authentik-Uid")
 
@@ -71,17 +72,21 @@ def prepara_segreti(s, imp: Impianto) -> Tuple[List[str], List[str]]:
     return creati, sorted(set(da_dare))
 
 
-def caddyfile(s, imp: Impianto) -> Tuple[str, List[str]]:
+def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
     """Il file dell'ingresso: un blocco per ogni sottodominio che dice a quale porta locale mandare.
 
+    Con "solo" si pubblicano soltanto gli indirizzi di quei moduli (quelli installati).
     Restituisce (testo, cose da sapere)."""
     note: List[str] = []
     porta_login = next((s.moduli[m]["servizi"]["accesso_protetto"] for m in moduli_in_uso(s, imp)
-                        if con_servizi(s, m) and "accesso_protetto" in s.moduli[m]["servizi"]), None)
+                        if con_servizi(s, m) and "accesso_protetto" in s.moduli[m]["servizi"]
+                        and (solo is None or m in solo)), None)
     r = ["# Scritto dal motore di takit-stack leggendo le schede dei moduli. Non modificare a mano:",
          "# alla prossima preparazione viene riscritto.", ""]
     for mid in ordine_di_accensione(s, imp):
         m = s.moduli[mid]
+        if solo is not None and mid not in solo:
+            continue
         for i in m["indirizzi"]:
             if i["tipo"] != "sottodominio":
                 continue
@@ -123,7 +128,7 @@ def comando_compose(s, imp: Impianto, esce: str) -> Tuple[List[str], List[str], 
     # i moduli scritti qui dentro (console) girano come servizi di sistema, non in Docker
     fuori = [m for m in ordine_di_accensione(s, imp) if not con_servizi(s, m) and s.moduli[m]["tipo"] == "servizio"
              and s.moduli[m]["origine"]["uso"] != "interno"]
-    comando = ["docker", "compose", "--project-name", PROGETTO, "--project-directory", esce,
+    comando = [imp.docker, "compose", "--project-name", PROGETTO, "--project-directory", esce,
                "--env-file", imp.segreti, "--env-file", os.path.join(esce, "ambiente.env")]
     for mid in dentro:
         comando += ["-f", os.path.join(s.cartella_di[mid], s.moduli[mid]["servizi"]["file"])]
@@ -219,7 +224,7 @@ WantedBy=timers.target
     }
 
 
-def prepara(imp: Impianto, esce: str, zitto: bool = False) -> Tuple[int, List[str]]:
+def prepara(imp: Impianto, esce: str, zitto: bool = False, solo=None) -> Tuple[int, List[str]]:
     """Scrive in una cartella tutto quello che serve per accendere. Restituisce (codice, comando compose)."""
     dici = (lambda *a: None) if zitto else print
     dici("== Preparazione")
@@ -235,7 +240,7 @@ def prepara(imp: Impianto, esce: str, zitto: bool = False) -> Tuple[int, List[st
         return 2, []
     creati, da_dare = prepara_segreti(s, imp)
     comando, dentro, fuori = comando_compose(s, imp, esce)
-    testo_ingresso, note = caddyfile(s, imp)
+    testo_ingresso, note = caddyfile(s, imp, solo)
     scrivi(os.path.join(esce, "Caddyfile"), testo_ingresso, 0o644)
     scrivi(os.path.join(esce, "ambiente.env"), ambiente(imp, esce), 0o644)
     scrivi(os.path.join(esce, "comando.json"), json.dumps(comando, indent=1), 0o644)
@@ -271,11 +276,94 @@ def lancia(comando: List[str], a_secco: bool) -> int:
         return 127
 
 
+COSE_SU_UN_MODULO = ("installa", "spegni", "riavvia", "registro")
+
+
+def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
+    """Installa, spegne, riavvia un solo modulo, o ne mostra il registro. Gli altri moduli non vengono toccati."""
+    s = carica_stack(imp)
+    if s.errori:
+        print("ERRORE: le schede hanno errori, quindi non tocco nulla: " + s.errori[0])
+        return 2
+    if mid not in moduli_in_uso(s, imp):
+        print(f"ERRORE: il modulo {mid} non fa parte del profilo {imp.profilo}.")
+        return 2
+    m = s.moduli[mid]
+    if not ha_servizi(m):
+        print(f"ERRORE: {m['nome']} non ha ancora i suoi servizi: non c'è nulla da installare.")
+        return 2
+    installati = leggi_installati(imp)
+    base = [imp.docker, "compose", "--project-name", PROGETTO, "--project-directory", esce,
+            "--env-file", imp.segreti, "--env-file", os.path.join(esce, "ambiente.env"),
+            "-f", os.path.join(s.cartella_di[mid], m["servizi"]["file"])]
+
+    def docker(*coda: str) -> int:
+        try:
+            return subprocess.run(base + list(coda)).returncode
+        except OSError as e:
+            print(f"ERRORE: non riesco a lanciare Docker: {e.strerror}")
+            return 127
+
+    def ricarica_ingresso() -> None:
+        """L'ingresso rilegge il suo file: cosi' gli indirizzi seguono i moduli installati."""
+        ingresso = next((x for x in installati if x != mid and "https" in s.moduli.get(x, {}).get("offre", [])), None)
+        if ingresso and ha_servizi(s.moduli[ingresso]):
+            file = os.path.join(s.cartella_di[ingresso], s.moduli[ingresso]["servizi"]["file"])
+            subprocess.run(base[:-1] + [file, "restart"], capture_output=True)
+
+    if fai == "registro":
+        print(f"== Registro di {m['nome']}", flush=True)
+        return docker("logs", "--tail", "80", "--no-color")
+    if fai != "installa" and mid not in installati:
+        print(f"ERRORE: {m['nome']} non è installato.")
+        return 2
+    if fai == "installa":
+        print(f"== Installazione di {m['nome']}", flush=True)
+        mancano = [s.moduli[x]["nome"] for x in m["richiede"]
+                   if x in s.moduli and not e_installato(s.moduli[x], x, installati)]
+        if mancano:
+            print("ERRORE: prima vanno installati: " + ", ".join(mancano) + ".")
+            return 2
+        solo = set(installati) | {mid} | {x for x in moduli_in_uso(s, imp) if s.moduli[x]["origine"]["uso"] == "interno"}
+        codice, _ = prepara(imp, esce, zitto=True, solo=solo)
+        if codice:
+            print("ERRORE: la preparazione non è riuscita (dominio o profilo mancante).")
+            return codice
+        presenti = leggi_segreti(imp)
+        da_dare = [n for n in m.get("segreti_forniti", []) if not presenti.get(n)]
+        if da_dare:
+            print(f"ERRORE: prima vanno scritti in {imp.segreti} questi segreti: " + ", ".join(da_dare) + ".")
+            return 2
+        os.makedirs(os.path.join(imp.dati, mid), mode=0o750, exist_ok=True)
+        print("  ✔ segreti e indirizzi pronti", flush=True)
+        codice = docker("up", "-d")
+        if codice:
+            print(f"ERRORE: Docker non è riuscito ad accendere {m['nome']} (codice {codice}).")
+            return 1
+        installati[mid] = {"quando": int(time.time()), "acceso": True}
+        scrivi_json(imp.p("installati.json"), installati, 0o644)
+        ricarica_ingresso()
+        print("\n== In breve")
+        print(f"✔ {m['nome']} è installato e acceso.")
+        return 0
+    codice = docker("stop" if fai == "spegni" else "restart")
+    if codice:
+        print(f"ERRORE: Docker non è riuscito (codice {codice}).")
+        return 1
+    installati[mid] = dict(installati[mid], acceso=fai != "spegni")
+    scrivi_json(imp.p("installati.json"), installati, 0o644)
+    print("\n== In breve")
+    print(f"✔ {m['nome']} è stato " + ("spento. I suoi dati restano dove sono." if fai == "spegni" else "riavviato."))
+    return 0
+
+
 def main(argomenti=None) -> int:
     ap = argparse.ArgumentParser(description="Il motore di takit-stack.")
-    ap.add_argument("comando", choices=("prepara", "accendi", "spegni", "stato"))
+    ap.add_argument("comando", choices=("prepara", "accendi", "spegni", "stato", "modulo"))
     ap.add_argument("--impianto", required=True)
-    ap.add_argument("--esce", default=ESCE_PREDEFINITA, help="la cartella in cui scrivere")
+    ap.add_argument("--modulo", help="per 'modulo': quale modulo")
+    ap.add_argument("--fai", choices=COSE_SU_UN_MODULO, help="per 'modulo': che cosa fare")
+    ap.add_argument("--esce", default=None, help="la cartella in cui scrivere (se manca, quella dell'impianto)")
     ap.add_argument("--a-secco", action="store_true", help="dice che cosa farebbe, senza farlo")
     a = ap.parse_args(argomenti)
     try:
@@ -283,7 +371,12 @@ def main(argomenti=None) -> int:
     except ValueError as e:
         print(f"ERRORE: {e}")
         return 2
-    esce = os.path.abspath(a.esce)
+    esce = os.path.abspath(a.esce or imp.motore)
+    if a.comando == "modulo":
+        if not a.modulo or not a.fai:
+            print("ERRORE: servono --modulo e --fai.")
+            return 2
+        return su_un_modulo(imp, esce, a.modulo, a.fai)
     codice, comando = prepara(imp, esce, zitto=a.comando != "prepara" and not a.a_secco)
     if codice or a.comando == "prepara":
         return codice
