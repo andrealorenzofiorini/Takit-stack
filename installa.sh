@@ -83,7 +83,8 @@ install -m 0644 "$ETC"/motore/systemd/takit-*.service "$ETC"/motore/systemd/taki
   "$ETC"/motore/systemd/takit-*.path /etc/systemd/system/
 systemctl daemon-reload
 python3 "$QUI/console/takit_console.py" lavora --impianto "$IMPIANTO"
-systemctl enable --now takit-console.service takit-console-lavori.path takit-salute.timer takit-copie.timer >/dev/null
+systemctl enable --now takit-console.service takit-console-lavori.path takit-salute.timer takit-copie.timer \
+  takit-aggiornamenti.timer >/dev/null
 fatto "console, sorveglianza e copie installate"
 
 # La password del secondo accesso la sceglie chi installa, qui, scrivendola due volte.

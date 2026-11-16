@@ -238,6 +238,7 @@ class UnModulo(Banco):
         self.assertEqual(list(lib.leggi_installati(self.imp)), ["ingresso"])
         with open(os.path.join(self.esce, "Caddyfile")) as f:
             pubblicati = f.read()
+        self.assertIn('\nesempio.org {\n\trespond "takit: ingresso acceso" 200\n}', pubblicati)   # la 443 risponde da subito
         self.assertNotIn("accedi.esempio.org", pubblicati)     # il login non c'e' ancora
         self.assertNotIn("admin.esempio.org", pubblicati)      # e senza login la pagina protetta non si pubblica
 

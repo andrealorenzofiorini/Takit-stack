@@ -8,7 +8,7 @@ per la prima prova vera e che cosa ci si aspetta di trovare rotto.
 | Cosa | Chi | Note |
 |---|---|---|
 | Un server temporaneo Hetzner, Ubuntu 24.04, almeno 4 GB di memoria | Andrea | Si spegne e si cancella a fine prova |
-| Un sottodominio di prova, per esempio `lab.takit.org`, con `*.lab.takit.org` che punta al server | Andrea | Su Cloudflare, senza la nuvola arancione |
+| Un sottodominio di prova, per esempio `lab.takit.org`: due voci, `lab` e `*.lab`, che puntano al server | Andrea | Su Cloudflare, senza la nuvola arancione |
 | Il pacchetto Docker di TAK Server 5.8 da tak.gov | Andrea | Si carica dalla console, nella pagina del TAK Server. Non in chat e non nel repository |
 | Nome utente e password SMTP di Brevo | Andrea | Vanno scritti nel file dei segreti, sul server |
 | Le chiavi dell'archivio Cloudflare R2 (un contenitore di prova) | Andrea | Come sopra |

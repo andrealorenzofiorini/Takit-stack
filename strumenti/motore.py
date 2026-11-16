@@ -83,7 +83,10 @@ def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
                         if con_servizi(s, m) and "accesso_protetto" in s.moduli[m]["servizi"]
                         and (solo is None or m in solo)), None)
     r = ["# Scritto dal motore di takit-stack leggendo le schede dei moduli. Non modificare a mano:",
-         "# alla prossima preparazione viene riscritto.", ""]
+         "# alla prossima preparazione viene riscritto.", "",
+         "# L'indirizzo di base dice solo che l'ingresso e' acceso: cosi' la porta 443 risponde anche",
+         "# quando nessun modulo ha ancora una pagina sua, e si vede subito se nome e certificato funzionano.",
+         f"{imp.dominio} {{", '\trespond "takit: ingresso acceso" 200', "}", ""]
     for mid in ordine_di_accensione(s, imp):
         m = s.moduli[mid]
         if solo is not None and mid not in solo:
