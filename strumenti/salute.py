@@ -66,7 +66,7 @@ def misura(s, imp: Impianto, mid: str) -> dict:
         codice, uscita = lancia_e_segui(["/bin/bash", percorso], cartella, ambiente_azione(imp, mid, cartella, "salute"),
                                         None, ATTESA_FILE)
         righe = [r.strip() for r in nascondi_segreti(uscita, leggi_segreti(imp)).split("\n") if r.strip()]
-        return {"tipo": "ok" if codice == 0 else "errore", "testo": (righe[-1] if righe else "")[:200]}
+        return {"tipo": "ok" if codice == 0 else "errore", "testo": (righe[-1] if righe else "")[:200], "modo": "stato"}
     return {"tipo": "ignoto", "testo": ""}
 
 
@@ -108,25 +108,26 @@ def giro(imp: Impianto) -> int:
             caduti.append(mid)
         if not giu and v.get("giu") and x["tipo"] != "errore":
             tornati.append(mid)
-        dopo[mid] = {"tipo": x["tipo"], "testo": x["testo"], "falliti": falliti, "nome": nomi[mid],
+        dopo[mid] = {"tipo": x["tipo"], "testo": x["testo"], "falliti": falliti, "nome": nomi[mid], "modo": x.get("modo", ""),
                      "giu": giu or (bool(v.get("giu")) and x["tipo"] == "errore"),
                      "da": v.get("da", adesso) if v.get("tipo") == x["tipo"] else adesso}
     ancora_giu = [mid for mid, x in dopo.items() if x["giu"]]
     print("== Giro di sorveglianza")
     for mid, x in dopo.items():
         segno = {"ok": "✔", "errore": "!"}.get(x["tipo"], " ")
-        print(f"  {segno} {x['nome']}: " + {"ok": "risponde", "errore": "non risponde, " + x["testo"]}.get(x["tipo"], "non misurato"))
+        print(f"  {segno} {x['nome']}: " + {"ok": "a posto", "errore": "non va, " + x["testo"]}.get(x["tipo"], "non misurato"))
     avviso = ""
     if caduti or tornati:
         dove = imp.dominio or "questo server"
-        righe = [f"NON RISPONDE: {dopo[m]['nome']} ({dopo[m]['testo']})" for m in caduti]
+        righe = [("DA GUARDARE" if dopo[m]["modo"] == "stato" else "NON RISPONDE") + f": {dopo[m]['nome']} ({dopo[m]['testo']})"
+                 for m in caduti]
         righe += [f"Tornato a posto: {dopo[m]['nome']}" for m in tornati]
         altri = [m for m in ancora_giu if m not in caduti]
         if altri:
             righe.append("Ancora fermi da prima: " + ", ".join(dopo[m]["nome"] for m in altri))
         elif not caduti:
             righe.append("Adesso risponde tutto.")
-        oggetto = (f"takit {dove}: non risponde {', '.join(dopo[m]['nome'] for m in caduti)}" if caduti
+        oggetto = (f"takit {dove}: da guardare {', '.join(dopo[m]['nome'] for m in caduti)}" if caduti
                    else f"takit {dove}: tornato a posto {', '.join(dopo[m]['nome'] for m in tornati)}")
         testo = "\n".join(righe) + f"\n\nControllato alle {time.strftime('%H:%M del %d/%m/%Y', time.localtime(adesso))}.\n"
         if imp.dominio:
@@ -146,10 +147,10 @@ def giro(imp: Impianto) -> int:
     scrivi_json(imp.p(*FILE), {"quando": adesso, "moduli": dopo, "ultimo_avviso": avviso, "campanello": campanello}, 0o644)
     print("\n== In breve")
     if ancora_giu:
-        print("ERRORE: non rispondono: " + ", ".join(dopo[m]["nome"] for m in ancora_giu))
+        print("ERRORE: da guardare: " + ", ".join(dopo[m]["nome"] for m in ancora_giu))
     else:
         misurati = len([x for x in dopo.values() if x["tipo"] != "ignoto"])
-        print(f"✔ Rispondono tutti i {misurati} moduli misurati.")
+        print(f"✔ A posto tutti i {misurati} moduli misurati.")
     return 1 if ancora_giu else 0
 
 

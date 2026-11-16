@@ -221,6 +221,7 @@ class Salute(Banco):
         email = self.posta.arrivate[0]
         self.assertIn("To: anna@esempio.org", email)
         self.assertIn("NON RISPONDE: Web", email)
+        self.assertIn("da guardare", email)
         self.assertIn("NON RISPONDE: Rete", email)
         self.assertIn("https://admin.esempio.org/", email)
         self.zitto(salute.giro, imp)

@@ -81,7 +81,7 @@ def raccogli(s, imp: Impianto, lavoro: str) -> List[dict]:
         if v["percorso"]:
             sorgente = os.path.join(imp.dati, v["modulo"], v["percorso"])
             if not os.path.exists(sorgente):
-                perche = f"non c'e' {sorgente}"
+                perche = f"non c'è {sorgente}"
             else:
                 os.makedirs(os.path.dirname(destinazione), exist_ok=True)
                 if os.path.isdir(sorgente):
@@ -98,11 +98,11 @@ def raccogli(s, imp: Impianto, lavoro: str) -> List[dict]:
                 codice, uscita = lancia_e_segui(["/bin/bash", file], cartella, ambiente, None, ATTESA_ESPORTA)
                 righe = [r.strip() for r in nascondi_segreti(uscita, segreti).split("\n") if r.strip()]
                 if codice != 0:
-                    perche = "l'esportazione non e' riuscita: " + (righe[-1] if righe else f"codice {codice}")[:200]
+                    perche = "l'esportazione non è riuscita: " + (righe[-1] if righe else f"codice {codice}")[:200]
                 elif not os.listdir(destinazione):
                     perche = "l'esportazione non ha lasciato nulla"
         else:
-            perche = "la scheda non dice dove sta ne' come esportarlo"
+            perche = "la scheda non dice dove sta né come esportarlo"
         if perche:
             shutil.rmtree(destinazione, ignore_errors=True)
             voce.update(stato="mancante", perche=perche, file=0, byte=0)

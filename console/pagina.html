@@ -251,9 +251,9 @@ const ACCESSI={"pubblico":"aperto a tutti","login":"con il login","login-amminis
    grigio se la sua scheda non dice come misurarlo */
 function statoModulo(m){
   const s=m.salute||{tipo:"ignoto"};
-  if(s.tipo==="errore")return {tipo:"errore",testo:"Non risponde"+(s.testo?": "+s.testo:"")};
+  if(s.tipo==="errore")return {tipo:"errore",testo:s.modo==="stato"&&s.testo?s.testo.charAt(0).toUpperCase()+s.testo.slice(1):"Non risponde"+(s.testo?": "+s.testo:"")};
   if(m.ultimo&&m.ultimo.codice!==0)return {tipo:"errore",testo:"L'ultima operazione non è riuscita"};
-  if(s.tipo==="ok")return {tipo:"ok",testo:"Risponde"+(s.testo?" · "+s.testo:"")};
+  if(s.tipo==="ok")return {tipo:"ok",testo:s.modo==="stato"&&s.testo?"A posto · "+s.testo:"Risponde"+(s.testo?" · "+s.testo:"")};
   let testo=STATI[m.stato]||m.stato;
   if(m.stato!=="pronto"&&OGGI[m.oggi.fornitore])testo+=" · "+OGGI[m.oggi.fornitore];
   if(m.ultimo)testo+=" · ultima operazione "+quando(m.ultimo.fine);
@@ -297,7 +297,7 @@ function pannelloRiepilogo(p){
     "Vanno sistemate nel repository. Finché ci sono errori la console non lancia nulla.","errore",stato.errori));
   const giu=stato.moduli.filter(m=>m.salute&&m.salute.tipo==="errore"), misurati=stato.moduli.filter(m=>m.salute&&m.salute.tipo!=="ignoto");
   if(misurati.length){const k=el("section","carta");const r=el("div","cartello");r.append(segno(giu.length?"errore":"ok"));const t=el("div");
-    t.append(el("strong",null,giu.length?(giu.length===1?"Un modulo non risponde":giu.length+" moduli non rispondono"):"Tutto risponde"));
+    t.append(el("strong",null,giu.length?(giu.length===1?"Un modulo da guardare":giu.length+" moduli da guardare"):"Tutto a posto"));
     t.append(el("span","tenue",giu.length?giu.map(m=>m.nome).join(", "):misurati.length+" moduli controllati "+quando(stato.generato)));
     r.append(t);k.append(r);p.append(k);}
   const c=el("section","carta");c.append(el("h3",null,"Moduli · "+stato.profilo.nome));
