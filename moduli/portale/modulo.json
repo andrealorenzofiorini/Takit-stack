@@ -1,0 +1,23 @@
+{
+  "formato": 1,
+  "id": "portale",
+  "nome": "Portale di arruolamento (TAK Portal)",
+  "descrizione": "Dove un volontario chiede l'accesso, un responsabile lo approva e arriva il QR. Gestisce agenzie, gruppi e nominativi.",
+  "tipo": "servizio",
+  "stato": "previsto",
+  "oggi": {"fornitore": "infra-TAK", "nota": "TAK Portal installato dalla console infra-TAK, su takportal.takit.org. ICARO dipende dagli attributi che scrive sugli utenti."},
+  "origine": {"progetto": "TAK Portal", "indirizzo": "https://github.com/ValleyTacticalSolutions/TAK-Portal", "licenza": "da verificare", "uso": "immagine-ufficiale"},
+  "richiede": ["ingresso", "identita", "nucleo-tak"],
+  "offre": ["arruolamento-utenti"],
+  "usa": ["https", "identita-gestione", "tak-api"],
+  "usa_se_presente": ["posta"],
+  "indirizzi": [
+    {"tipo": "sottodominio", "valore": "takportal", "accesso": "login"}
+  ],
+  "segreti": ["PORTALE_TOKEN_IDENTITA"],
+  "dati": [
+    {"nome": "impostazioni", "tipo": "cartella", "nota": "Agenzie, modelli dei gruppi, regola dei nominativi."},
+    {"nome": "database", "tipo": "database", "nota": "Richieste di accesso e loro stato."}
+  ],
+  "controllo": {"tipo": "http", "bersaglio": "pagina iniziale"}
+}

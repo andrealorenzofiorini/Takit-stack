@@ -1,0 +1,20 @@
+{
+  "formato": 1,
+  "id": "video",
+  "nome": "Video (MediaMTX)",
+  "descrizione": "Riceve e distribuisce video in diretta, per esempio quello di un drone.",
+  "tipo": "servizio",
+  "stato": "previsto",
+  "oggi": {"fornitore": "infra-TAK", "nota": "Disponibile come modulo della console infra-TAK. Se e come è usato oggi va rilevato dal server."},
+  "origine": {"progetto": "MediaMTX", "indirizzo": "https://github.com/bluenviron/mediamtx", "licenza": "da verificare", "uso": "immagine-ufficiale"},
+  "richiede": ["ingresso"],
+  "offre": ["video-rtsp"],
+  "usa": ["https"],
+  "usa_se_presente": ["ldap"],
+  "indirizzi": [
+    {"tipo": "porta", "valore": 8554, "accesso": "login"}
+  ],
+  "segreti": [],
+  "dati": [],
+  "controllo": {"tipo": "tcp", "bersaglio": "8554"}
+}

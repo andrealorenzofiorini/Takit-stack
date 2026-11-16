@@ -1,0 +1,18 @@
+{
+  "formato": 1,
+  "id": "icaro",
+  "nome": "ICARO",
+  "descrizione": "Carte, meteo e pianificazione per gli interventi, con l'app usata dai volontari. Gira su una macchina di un altro gestore: lo stack ne tiene solo il collegamento.",
+  "tipo": "esterno",
+  "stato": "previsto",
+  "oggi": {"fornitore": "esterno", "nota": "Hub su un Raspberry del gestore di ICARO. Il collegamento al login di takit lo crea collega-icaro.sh di Takit-admin. Difetti B1 e B2 aperti al 16/11/2026."},
+  "origine": {"progetto": "ICARO", "indirizzo": "https://github.com/drmauro82/icaro", "licenza": "di terzi", "uso": "servizio-esterno", "nota": "Repository privato di un altro gestore. Il suo codice non entra in questo repository."},
+  "richiede": ["identita", "nucleo-tak", "portale"],
+  "offre": [],
+  "usa": ["oidc", "tak-dati", "tak-api", "tak-arruolamento", "arruolamento-utenti"],
+  "usa_se_presente": [],
+  "indirizzi": [],
+  "segreti": ["ICARO_OIDC_SEGRETO"],
+  "dati": [],
+  "controllo": {"tipo": "http", "bersaglio": "Hub di ICARO e ingresso con il login di takit"}
+}

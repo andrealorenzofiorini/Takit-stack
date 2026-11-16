@@ -1,0 +1,26 @@
+{
+  "formato": 1,
+  "id": "centrale",
+  "nome": "Server centrale",
+  "descrizione": "Lo stack completo su un server sempre collegato a internet. Corrisponde a quello che oggi fa il server takit con infra-TAK e i programmi di takit.",
+  "stato": "previsto",
+  "moduli": [
+    "ingresso",
+    "identita",
+    "nucleo-tak",
+    "portale",
+    "posta",
+    "console",
+    "copie",
+    "sorveglianza",
+    "rete-radio",
+    "icaro",
+    "flussi",
+    "mappa-web"
+  ],
+  "esterni": ["smtp-esterno", "archivio-s3"],
+  "domande_aperte": [
+    "CloudTAK (mappa-web) resta, ora che ICARO ha la sua versione Web?",
+    "Il modulo video serve davvero? Dipende dall'uso dei droni."
+  ]
+}

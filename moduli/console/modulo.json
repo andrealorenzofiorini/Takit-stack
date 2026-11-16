@@ -1,0 +1,22 @@
+{
+  "formato": 1,
+  "id": "console",
+  "nome": "Console takit",
+  "descrizione": "La pagina unica da cui si gestisce tutto lo stack: stato dei moduli, azioni, aggiornamenti. Ogni modulo vi compare con la propria scheda.",
+  "tipo": "servizio",
+  "stato": "previsto",
+  "oggi": {"fornitore": "takit", "nota": "Console di amministrazione 1.4 su admin.takit.org: lancia gli script di Takit-admin elencati in catalogo.json. Non gestisce ancora i moduli installati da infra-TAK."},
+  "origine": {"progetto": "Takit-admin", "indirizzo": "https://github.com/andrealorenzofiorini/Takit-admin", "licenza": "GPL-3.0", "uso": "richiamato"},
+  "richiede": ["ingresso", "identita"],
+  "offre": [],
+  "usa": ["https", "accesso-protetto", "identita-gestione"],
+  "usa_se_presente": [],
+  "indirizzi": [
+    {"tipo": "sottodominio", "valore": "admin", "accesso": "login-amministratori"}
+  ],
+  "segreti": [],
+  "dati": [
+    {"nome": "registro", "tipo": "cartella", "nota": "Elenco delle ultime operazioni. Non serve a far funzionare nulla."}
+  ],
+  "controllo": {"tipo": "http", "bersaglio": "pagina della console"}
+}

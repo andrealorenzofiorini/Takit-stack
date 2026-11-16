@@ -1,0 +1,20 @@
+{
+  "formato": 1,
+  "id": "copie",
+  "nome": "Copie di sicurezza",
+  "descrizione": "Ogni notte manda fuori dal server una copia cifrata di tutto quello che i moduli dichiarano alla voce 'dati'.",
+  "tipo": "strumento",
+  "stato": "previsto",
+  "oggi": {"fornitore": "takit", "nota": "copia-sicurezza.sh 1.1.1 di Takit-admin verso Cloudflare R2. L'elenco di cosa copiare oggi è scritto nel programma; nello stack nuovo lo leggerà dalle schede dei moduli. Il ripristino non è mai stato provato."},
+  "origine": {"progetto": "Takit-admin", "indirizzo": "https://github.com/andrealorenzofiorini/Takit-admin", "licenza": "GPL-3.0", "uso": "richiamato"},
+  "richiede": [],
+  "offre": [],
+  "usa": ["archivio-s3"],
+  "usa_se_presente": ["posta"],
+  "indirizzi": [],
+  "segreti": ["COPIE_CHIAVE_CIFRATURA", "COPIE_ARCHIVIO_ID", "COPIE_ARCHIVIO_SEGRETO"],
+  "dati": [
+    {"nome": "chiave di cifratura", "tipo": "file", "nota": "Va tenuta anche fuori dal server: senza, le copie non si aprono."}
+  ],
+  "controllo": {"tipo": "stato", "bersaglio": "ultima copia riuscita da meno di 36 ore"}
+}

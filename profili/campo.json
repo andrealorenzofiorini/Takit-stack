@@ -1,0 +1,24 @@
+{
+  "formato": 1,
+  "id": "campo",
+  "nome": "Nodo da campo",
+  "descrizione": "Una valigetta con un piccolo computer: TAK completo attorno al posto di comando anche senza internet, radio LoRa per chi è lontano, carte offline. Quando c'è un'uscita su internet si riallinea con il server centrale.",
+  "stato": "bozza",
+  "moduli": [
+    "ingresso",
+    "identita",
+    "nucleo-tak",
+    "console",
+    "rete-radio",
+    "carte-offline",
+    "federazione"
+  ],
+  "esterni": [],
+  "domande_aperte": [
+    "Login sul nodo: Authentik completo, oppure un elenco utenti più leggero copiato dal centrale?",
+    "Come entrano i volontari già arruolati sul centrale: stesso certificato (stessa CA) o nuovo arruolamento sul nodo?",
+    "TAK Server ufficiale anche qui (serve un computer con parecchia memoria) o un server più leggero?",
+    "Che computer: mini PC o Raspberry Pi 5?",
+    "Avvisi senza internet: come avverte il nodo se qualcosa si rompe?"
+  ]
+}

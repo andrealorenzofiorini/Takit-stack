@@ -1,0 +1,18 @@
+{
+  "formato": 1,
+  "id": "posta",
+  "nome": "Posta di servizio",
+  "descrizione": "Spedisce le email dello stack (avvisi, inviti) attraverso un fornitore esterno. Gli altri moduli consegnano qui e non sanno quale fornitore c'è dietro.",
+  "tipo": "servizio",
+  "stato": "previsto",
+  "oggi": {"fornitore": "infra-TAK", "nota": "Email Relay di infra-TAK verso Brevo. I nostri programmi oggi passano da un indirizzo interno di Guard Dog: è il primo filo da tagliare."},
+  "origine": {"progetto": "da scegliere", "indirizzo": "", "licenza": "da verificare", "uso": "da-scrivere"},
+  "richiede": [],
+  "offre": ["posta"],
+  "usa": ["smtp-esterno"],
+  "usa_se_presente": [],
+  "indirizzi": [],
+  "segreti": ["POSTA_UTENTE", "POSTA_PASSWORD"],
+  "dati": [],
+  "controllo": {"tipo": "stato", "bersaglio": "ultima email consegnata al fornitore"}
+}

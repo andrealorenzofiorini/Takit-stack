@@ -1,0 +1,28 @@
+{
+  "formato": 1,
+  "id": "nucleo-tak",
+  "nome": "TAK Server",
+  "descrizione": "Il server TAK ufficiale con il suo database: riceve e distribuisce posizioni, chat e oggetti, firma i certificati dei dispositivi.",
+  "tipo": "servizio",
+  "stato": "previsto",
+  "oggi": {"fornitore": "infra-TAK", "nota": "TAK Server 5.8 installato come pacchetto di sistema (non in Docker), in /opt/tak. Nello stack nuovo andrà in Docker: è un passaggio da provare."},
+  "origine": {"progetto": "TAK Server", "indirizzo": "https://tak.gov", "licenza": "da verificare", "uso": "pacchetto-ufficiale", "nota": "Si scarica da tak.gov con un account. Non va mai messo in questo repository."},
+  "richiede": ["identita"],
+  "offre": ["tak-dati", "tak-api", "tak-arruolamento"],
+  "usa": ["ldap"],
+  "usa_se_presente": [],
+  "indirizzi": [
+    {"tipo": "sottodominio", "valore": "takserver", "accesso": "certificato"},
+    {"tipo": "porta", "valore": 8089, "accesso": "certificato"},
+    {"tipo": "porta", "valore": 8443, "accesso": "certificato"},
+    {"tipo": "porta", "valore": 8446, "accesso": "login"}
+  ],
+  "segreti": ["TAK_DB_PASSWORD", "TAK_CA_PASSWORD", "TAK_CERT_PASSWORD"],
+  "dati": [
+    {"nome": "certificati", "tipo": "cartella", "nota": "Certificati e chiavi della CA. Persi questi, tutti i dispositivi rifanno l'arruolamento."},
+    {"nome": "CoreConfig.xml", "tipo": "file", "nota": "Configurazione del server."},
+    {"nome": "UserAuthenticationFile.xml", "tipo": "file", "nota": "Permessi dei certificati di servizio."},
+    {"nome": "cot", "tipo": "database", "nota": "Dati TAK: posizioni, chat, missioni, pacchetti."}
+  ],
+  "controllo": {"tipo": "tcp", "bersaglio": "8089"}
+}

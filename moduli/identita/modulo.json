@@ -1,0 +1,20 @@
+{
+  "formato": 1,
+  "id": "identita",
+  "nome": "Login unico (Authentik)",
+  "descrizione": "Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali.",
+  "tipo": "servizio",
+  "stato": "previsto",
+  "oggi": {"fornitore": "infra-TAK", "nota": "Authentik con il suo collegamento LDAP, installati dalla console infra-TAK. L'indirizzo pubblico va rilevato dal server."},
+  "origine": {"progetto": "authentik", "indirizzo": "https://github.com/goauthentik/authentik", "licenza": "da verificare", "uso": "immagine-ufficiale"},
+  "richiede": ["ingresso"],
+  "offre": ["oidc", "ldap", "accesso-protetto", "identita-gestione"],
+  "usa": ["https"],
+  "usa_se_presente": ["posta"],
+  "indirizzi": [],
+  "segreti": ["IDENTITA_CHIAVE_SEGRETA", "IDENTITA_DB_PASSWORD", "IDENTITA_TOKEN_GESTIONE", "LDAP_SERVIZIO_PASSWORD"],
+  "dati": [
+    {"nome": "database", "tipo": "database", "nota": "Utenti, gruppi, applicazioni, regole. Senza, cambiano anche i codici consegnati a ICARO."}
+  ],
+  "controllo": {"tipo": "http", "bersaglio": "pagina di login"}
+}

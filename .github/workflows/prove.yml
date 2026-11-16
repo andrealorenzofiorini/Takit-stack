@@ -1,0 +1,26 @@
+name: Prove
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Schede e profili
+        run: python3 strumenti/controlla.py
+      - name: Quadro aggiornato
+        run: python3 strumenti/controlla.py --verifica-quadro
+      - name: Prove del programma di controllo
+        run: python3 -m unittest discover -s prove -p "prova_*.py" -v

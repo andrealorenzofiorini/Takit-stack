@@ -1,0 +1,87 @@
+# Quadro dei moduli
+
+Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dalle schede in `moduli/` e dai profili in `profili/`. Non va modificato a mano.
+
+## Moduli
+
+| Modulo | Cosa fa | Oggi lo fornisce | Viene da | Stato nello stack |
+|---|---|---|---|---|
+| Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | nessuno | takit-stack | previsto |
+| Console takit (`console`) | La pagina unica da cui si gestisce tutto lo stack: stato dei moduli, azioni, aggiornamenti. Ogni modulo vi compare con la propria scheda. | takit | Takit-admin | previsto |
+| Copie di sicurezza (`copie`) | Ogni notte manda fuori dal server una copia cifrata di tutto quello che i moduli dichiarano alla voce 'dati'. | takit | Takit-admin | previsto |
+| Federazione (`federazione`) | Collega un nodo da campo al server centrale: quando c'è un'uscita su internet i due server si riallineano. | nessuno | TAK Server | previsto |
+| Flussi di dati (Node-RED) (`flussi`) | Porta sulla mappa i dati che arrivano da internet: oggi gli elicotteri (ADS-B) e CalTopo. | infra-TAK | Node-RED | previsto |
+| ICARO (`icaro`) | Carte, meteo e pianificazione per gli interventi, con l'app usata dai volontari. Gira su una macchina di un altro gestore: lo stack ne tiene solo il collegamento. | esterno | ICARO | previsto |
+| Login unico (Authentik) (`identita`) | Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali. | infra-TAK | authentik | previsto |
+| Ingresso (Caddy) (`ingresso`) | La porta d'ingresso di tutte le pagine: riceve le richieste https, tiene i certificati e le passa al modulo giusto. | infra-TAK | Caddy | previsto |
+| Mappa nel browser (CloudTAK) (`mappa-web`) | La mappa TAK dentro il browser, per la sala operativa. | infra-TAK | CloudTAK | previsto |
+| TAK Server (`nucleo-tak`) | Il server TAK ufficiale con il suo database: riceve e distribuisce posizioni, chat e oggetti, firma i certificati dei dispositivi. | infra-TAK | TAK Server | previsto |
+| Portale di arruolamento (TAK Portal) (`portale`) | Dove un volontario chiede l'accesso, un responsabile lo approva e arriva il QR. Gestisce agenzie, gruppi e nominativi. | infra-TAK | TAK Portal | previsto |
+| Posta di servizio (`posta`) | Spedisce le email dello stack (avvisi, inviti) attraverso un fornitore esterno. Gli altri moduli consegnano qui e non sanno quale fornitore c'è dietro. | infra-TAK | da scegliere | previsto |
+| Rete radio (mesh2tak) (`rete-radio`) | Porta sulla mappa TAK le radio LoRa (Meshtastic) attraverso i gateway su Raspberry, e ne gestisce la rete da una pagina. | takit | mesh2tak | previsto |
+| Sorveglianza (`sorveglianza`) | Ogni dieci minuti esegue il 'controllo' dichiarato da ogni modulo e avvisa per email se qualcosa si rompe. | takit | Takit-admin | previsto |
+| Video (MediaMTX) (`video`) | Riceve e distribuisce video in diretta, per esempio quello di un drone. | infra-TAK | MediaMTX | previsto |
+
+## Chi offre e chi usa ogni interfaccia
+
+| Interfaccia | A cosa serve | La offre | La usa |
+|---|---|---|---|
+| Pagina dietro il login (`accesso-protetto`) | Mette una pagina dietro il login unico: chi non è entrato viene mandato al login, e alla pagina arriva il nome di chi è entrato. | identita | console, flussi, rete-radio, carte-offline (se c'è) |
+| Archivio esterno (`archivio-s3`) | Archivio fuori dal server per le copie di sicurezza (oggi Cloudflare R2). | servizio esterno | copie |
+| Portale di arruolamento (`arruolamento-utenti`) | Richiesta di accesso, approvazione, agenzie, QR di arruolamento e delle preferenze, nominativo calcolato. | portale | icaro |
+| Pacchetti di carte offline (`carte-pacchetti`) | Pacchetti di carte per zona, da scaricare e usare senza rete. | carte-offline | nessuno |
+| Pubblicazione HTTPS (`https`) | Pubblica una pagina o un servizio su un indirizzo https con un certificato valido. | ingresso | carte-offline, console, flussi, identita, mappa-web, portale, rete-radio, video |
+| Gestione di utenti e applicazioni (`identita-gestione`) | Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico. | identita | console, portale, rete-radio |
+| Elenco di utenti e gruppi (LDAP) (`ldap`) | Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali. | identita | nucleo-tak, video (se c'è) |
+| Login unico (OpenID Connect) (`oidc`) | Un programma chiede al login unico chi è l'utente e riceve nome, gruppi e attributi. | identita | icaro |
+| Invio di email (`posta`) | Un modulo consegna un'email (avvisi, inviti) senza sapere quale fornitore la spedisce. | posta | sorveglianza, copie (se c'è), identita (se c'è), portale (se c'è), rete-radio (se c'è) |
+| Fornitore di posta (`smtp-esterno`) | Servizio esterno che spedisce davvero le email (oggi Brevo). | servizio esterno | posta |
+| API del TAK Server (`tak-api`) | API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni. | nucleo-tak | icaro, mappa-web, portale |
+| Arruolamento dei dispositivi (`tak-arruolamento`) | Un dispositivo ottiene il proprio certificato con nome utente e password (porta 8446). | nucleo-tak | icaro |
+| Flusso dei dati TAK (`tak-dati`) | Collegamento TAK cifrato con certificato del client (porta 8089): posizioni, chat, oggetti. | nucleo-tak | federazione, flussi, icaro, mappa-web, rete-radio |
+| Federazione tra server TAK (`tak-federazione`) | Due server TAK si scambiano i dati quando sono collegati tra loro. | federazione | nessuno |
+| Video in diretta (`video-rtsp`) | Ricezione e distribuzione di flussi video (RTSP). | video | nessuno |
+
+## Profili
+
+### Nodo da campo (`campo`, bozza)
+
+Una valigetta con un piccolo computer: TAK completo attorno al posto di comando anche senza internet, radio LoRa per chi è lontano, carte offline. Quando c'è un'uscita su internet si riallinea con il server centrale.
+
+Moduli: ingresso, identita, nucleo-tak, console, rete-radio, carte-offline, federazione.
+
+Domande aperte:
+
+- Login sul nodo: Authentik completo, oppure un elenco utenti più leggero copiato dal centrale?
+- Come entrano i volontari già arruolati sul centrale: stesso certificato (stessa CA) o nuovo arruolamento sul nodo?
+- TAK Server ufficiale anche qui (serve un computer con parecchia memoria) o un server più leggero?
+- Che computer: mini PC o Raspberry Pi 5?
+- Avvisi senza internet: come avverte il nodo se qualcosa si rompe?
+
+### Server centrale (`centrale`, previsto)
+
+Lo stack completo su un server sempre collegato a internet. Corrisponde a quello che oggi fa il server takit con infra-TAK e i programmi di takit.
+
+Moduli: ingresso, identita, nucleo-tak, portale, posta, console, copie, sorveglianza, rete-radio, icaro, flussi, mappa-web.
+
+Servizi esterni: smtp-esterno, archivio-s3.
+
+Domande aperte:
+
+- CloudTAK (mappa-web) resta, ora che ICARO ha la sua versione Web?
+- Il modulo video serve davvero? Dipende dall'uso dei droni.
+
+## Da guardare
+
+- carte-offline: licenza da decidere
+- federazione: licenza da verificare
+- identita: licenza da verificare
+- mappa-web: licenza da verificare
+- nucleo-tak: licenza da verificare
+- portale: licenza da verificare
+- posta: licenza da verificare
+- video: licenza da verificare
+- video: non e' in nessun profilo
+- interfaccia 'carte-pacchetti': nessun modulo la usa ancora
+- interfaccia 'tak-federazione': nessun modulo la usa ancora
+- interfaccia 'video-rtsp': nessun modulo la usa ancora

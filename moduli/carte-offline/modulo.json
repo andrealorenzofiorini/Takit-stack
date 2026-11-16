@@ -1,0 +1,20 @@
+{
+  "formato": 1,
+  "id": "carte-offline",
+  "nome": "Carte offline",
+  "descrizione": "Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete.",
+  "tipo": "servizio",
+  "stato": "previsto",
+  "oggi": {"fornitore": "nessuno", "nota": "Non esiste. È uno dei due moduli che mancano rispetto all'obiettivo 'con o senza rete dati'. Va chiarito con il gestore di ICARO che cosa copre già l'app."},
+  "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "da decidere", "uso": "da-scrivere"},
+  "richiede": ["ingresso"],
+  "offre": ["carte-pacchetti"],
+  "usa": ["https"],
+  "usa_se_presente": ["accesso-protetto"],
+  "indirizzi": [],
+  "segreti": [],
+  "dati": [
+    {"nome": "pacchetti", "tipo": "cartella", "nota": "I pacchetti pronti. Si possono rigenerare dalle fonti."}
+  ],
+  "controllo": {"tipo": "http", "bersaglio": "elenco dei pacchetti"}
+}

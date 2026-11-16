@@ -1,0 +1,22 @@
+{
+  "formato": 1,
+  "id": "federazione",
+  "nome": "Federazione",
+  "descrizione": "Collega un nodo da campo al server centrale: quando c'è un'uscita su internet i due server si riallineano.",
+  "tipo": "servizio",
+  "stato": "previsto",
+  "oggi": {"fornitore": "nessuno", "nota": "Non installata. infra-TAK offre un modulo Federation Hub. Come si comporta con un collegamento che va e viene è da provare."},
+  "origine": {"progetto": "TAK Server", "indirizzo": "https://tak.gov", "licenza": "da verificare", "uso": "pacchetto-ufficiale"},
+  "richiede": ["nucleo-tak"],
+  "offre": ["tak-federazione"],
+  "usa": ["tak-dati"],
+  "usa_se_presente": [],
+  "indirizzi": [
+    {"tipo": "porta", "valore": 9001, "accesso": "certificato"}
+  ],
+  "segreti": [],
+  "dati": [
+    {"nome": "certificati di federazione", "tipo": "cartella", "nota": "I certificati con cui i due server si riconoscono."}
+  ],
+  "controllo": {"tipo": "stato", "bersaglio": "collegamento con il server centrale"}
+}

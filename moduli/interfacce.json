@@ -1,0 +1,83 @@
+{
+  "formato": 1,
+  "nota": "Le interfacce sono i punti di contatto tra i moduli. Un modulo dice quali offre e quali usa: così un modulo si può sostituire con un altro che offre le stesse interfacce. 'esterna' = la fornisce un servizio fuori dallo stack (non un modulo).",
+  "interfacce": [
+    {
+      "id": "https",
+      "nome": "Pubblicazione HTTPS",
+      "descrizione": "Pubblica una pagina o un servizio su un indirizzo https con un certificato valido."
+    },
+    {
+      "id": "accesso-protetto",
+      "nome": "Pagina dietro il login",
+      "descrizione": "Mette una pagina dietro il login unico: chi non è entrato viene mandato al login, e alla pagina arriva il nome di chi è entrato."
+    },
+    {
+      "id": "oidc",
+      "nome": "Login unico (OpenID Connect)",
+      "descrizione": "Un programma chiede al login unico chi è l'utente e riceve nome, gruppi e attributi."
+    },
+    {
+      "id": "ldap",
+      "nome": "Elenco di utenti e gruppi (LDAP)",
+      "descrizione": "Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali."
+    },
+    {
+      "id": "identita-gestione",
+      "nome": "Gestione di utenti e applicazioni",
+      "descrizione": "Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico."
+    },
+    {
+      "id": "tak-dati",
+      "nome": "Flusso dei dati TAK",
+      "descrizione": "Collegamento TAK cifrato con certificato del client (porta 8089): posizioni, chat, oggetti."
+    },
+    {
+      "id": "tak-api",
+      "nome": "API del TAK Server",
+      "descrizione": "API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni."
+    },
+    {
+      "id": "tak-arruolamento",
+      "nome": "Arruolamento dei dispositivi",
+      "descrizione": "Un dispositivo ottiene il proprio certificato con nome utente e password (porta 8446)."
+    },
+    {
+      "id": "tak-federazione",
+      "nome": "Federazione tra server TAK",
+      "descrizione": "Due server TAK si scambiano i dati quando sono collegati tra loro."
+    },
+    {
+      "id": "arruolamento-utenti",
+      "nome": "Portale di arruolamento",
+      "descrizione": "Richiesta di accesso, approvazione, agenzie, QR di arruolamento e delle preferenze, nominativo calcolato."
+    },
+    {
+      "id": "posta",
+      "nome": "Invio di email",
+      "descrizione": "Un modulo consegna un'email (avvisi, inviti) senza sapere quale fornitore la spedisce."
+    },
+    {
+      "id": "video-rtsp",
+      "nome": "Video in diretta",
+      "descrizione": "Ricezione e distribuzione di flussi video (RTSP)."
+    },
+    {
+      "id": "carte-pacchetti",
+      "nome": "Pacchetti di carte offline",
+      "descrizione": "Pacchetti di carte per zona, da scaricare e usare senza rete."
+    },
+    {
+      "id": "smtp-esterno",
+      "nome": "Fornitore di posta",
+      "descrizione": "Servizio esterno che spedisce davvero le email (oggi Brevo).",
+      "esterna": true
+    },
+    {
+      "id": "archivio-s3",
+      "nome": "Archivio esterno",
+      "descrizione": "Archivio fuori dal server per le copie di sicurezza (oggi Cloudflare R2).",
+      "esterna": true
+    }
+  ]
+}

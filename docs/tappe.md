@@ -1,0 +1,85 @@
+# Tappe
+
+Ogni tappa ha un risultato che si può provare. Non si passa alla successiva finché le prove non passano.
+Il server takit in funzione non viene toccato fino alla tappa 5, che è una decisione a parte.
+
+## Tappa 0 — La mappa (fatta, 16/11/2026)
+
+**Risultato.** Le schede di tutti i moduli, le interfacce, i due profili, il programma che li controlla.
+
+**Prove.**
+- `python3 strumenti/controlla.py` non trova errori.
+- Le 33 prove del programma di controllo passano, qui e su GitHub.
+
+## Tappa 1 — Il nucleo in laboratorio
+
+**Risultato.** Su una macchina di prova, un comando accende `ingresso`, `identita`, `nucleo-tak` e `portale`,
+collegati tra loro.
+
+**Serve da Andrea.**
+1. Un server temporaneo Hetzner, separato da quello di takit. Per la prova 8 GB di memoria dovrebbero bastare:
+   si conferma alla prima accensione.
+2. Il pacchetto Docker di TAK Server 5.8 scaricato da tak.gov. Va caricato sul server di prova, non qui e non
+   in chat.
+3. Un sottodominio di prova su Cloudflare, per esempio `lab.takit.org`, che punti al server temporaneo.
+
+**Prove.**
+1. Un utente chiede l'accesso dal portale, viene approvato e riceve il QR.
+2. Un telefono si arruola con il QR e si collega.
+3. Un gruppo `tak_...` creato dal portale compare come canale.
+4. Spento e riacceso tutto, non si perde niente.
+5. Copia su una seconda macchina e ripristino: il telefono si ricollega senza rifare l'arruolamento.
+
+La prova 5 chiude anche un debito del server di oggi: il ripristino non è mai stato provato.
+
+**Da leggere prima di scrivere.** Come infra-TAK collega Authentik e TAK Server (i fatti sono nel suo
+`PLATFORM_REFERENCE.md`), e come FastTAK organizza i servizi. Da entrambi si prendono idee e fatti, non codice
+(vedi [provenienza.md](provenienza.md)).
+
+## Tappa 2 — La console come portale dei moduli
+
+**Risultato.** La console legge le schede: ogni modulo ha la sua scheda nella pagina, con stato e azioni.
+`copie` e `sorveglianza` leggono dalle schede che cosa copiare e che cosa controllare. La posta non passa più
+da un indirizzo interno di infra-TAK.
+
+**Prove.**
+1. Aggiungere un modulo di prova fa comparire la sua scheda senza toccare il codice della console.
+2. Una copia contiene tutto quello che le schede dichiarano alla voce `dati`, e niente di non dichiarato manca.
+3. Un modulo spento a mano fa arrivare l'email di avviso.
+
+## Tappa 3 — Rete radio e ICARO come moduli
+
+**Risultato.** `rete-radio` (mesh2tak, richiamato dal suo repository) e il collegamento a `icaro` si accendono
+dal profilo.
+
+**Serve da Andrea.** Lo zip aggiornato del codice di ICARO, per verificare il collegamento sul laboratorio.
+
+**Prove.**
+1. Un gateway radio di prova si collega al laboratorio e una posizione arriva sulla mappa.
+2. Le prove di accettazione di ICARO passano sul laboratorio, con due utenti di agenzie diverse.
+
+## Tappa 4 — Il nodo da campo
+
+**Risultato.** Il profilo `campo` su un piccolo computer: funziona senza internet, ha le carte offline, si
+riallinea con il centrale quando c'è un'uscita.
+
+**Prima vanno chiuse** le domande aperte del profilo (login sul nodo, certificati, tipo di server, computer).
+
+**Prove.**
+1. Con il cavo di rete staccato: due telefoni sul Wi-Fi del nodo si vedono, con le carte.
+2. Una radio LoRa lontana compare sulla mappa del nodo.
+3. Riattaccata la rete, quello che è successo sul nodo arriva al centrale.
+
+## Tappa 5 — Passaggio del server centrale
+
+Non è un lavoro di programmazione ma una decisione. Si prende solo se:
+
+- le tappe da 1 a 3 sono chiuse;
+- c'è un secondo amministratore;
+- c'è un modo provato di passare dal TAK Server di oggi a quello dello stack senza far rifare l'arruolamento;
+- c'è un modo provato di tornare indietro.
+
+## Fuori dalle tappe: i debiti del server di oggi
+
+Restano da fare, indipendentemente dallo stack nuovo: campanello esterno della sorveglianza, verifica in due
+passaggi su GitHub, decisione sulla CA, prova sul campo della rete radio.

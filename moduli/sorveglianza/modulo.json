@@ -1,0 +1,18 @@
+{
+  "formato": 1,
+  "id": "sorveglianza",
+  "nome": "Sorveglianza",
+  "descrizione": "Ogni dieci minuti esegue il 'controllo' dichiarato da ogni modulo e avvisa per email se qualcosa si rompe.",
+  "tipo": "strumento",
+  "stato": "previsto",
+  "oggi": {"fornitore": "takit", "nota": "sorveglianza.sh 1.0.1 di Takit-admin. I controlli oggi sono scritti nel programma; nello stack nuovo li leggerà dalle schede dei moduli. Il campanello esterno non è impostato."},
+  "origine": {"progetto": "Takit-admin", "indirizzo": "https://github.com/andrealorenzofiorini/Takit-admin", "licenza": "GPL-3.0", "uso": "richiamato"},
+  "richiede": [],
+  "offre": [],
+  "usa": ["posta"],
+  "usa_se_presente": [],
+  "indirizzi": [],
+  "segreti": ["SORVEGLIANZA_CAMPANELLO"],
+  "dati": [],
+  "controllo": {"tipo": "stato", "bersaglio": "ultimo giro di controlli da meno di 30 minuti"}
+}
