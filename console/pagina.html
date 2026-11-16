@@ -119,6 +119,8 @@ details.riga-storia>summary span.meta{font-weight:400;color:var(--tenue);font-si
 .nota{border-radius:10px;padding:10px 12px;margin-top:12px;background:var(--avviso-s);color:var(--avviso)}
 pre{background:var(--codice);border:1px solid var(--bordo);border-radius:10px;padding:10px 12px;overflow:auto;max-height:50vh;white-space:pre-wrap;word-break:break-word;font:13px/1.5 var(--mono);margin:8px 0 0}
 #lavoro .carta{border-color:var(--accento);position:sticky;top:12px;z-index:4;box-shadow:0 10px 32px rgba(0,0,0,.35)}
+.binario{height:10px;border-radius:999px;background:var(--carta2);border:1px solid var(--bordo);overflow:hidden;margin-top:10px}
+.avanzo{height:100%;width:0;background:var(--accento);transition:width .2s linear}
 .giro{flex:none;width:22px;height:22px;margin:4px;border-radius:50%;border:3px solid var(--bordo);border-top-color:var(--accento);animation:giro 1s linear infinite}
 @keyframes giro{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.giro{animation:none;border-right-color:var(--accento)}}
@@ -150,6 +152,7 @@ pre{background:var(--codice);border:1px solid var(--bordo);border-radius:10px;pa
 "use strict";
 let stato=null, atteso=null, attesoDa=0, ultimoErrore="", orologio=null, firma="", inEvidenza=null;
 let scheda=decodeURIComponent(location.hash.slice(1))||"stato";
+let carico=null;   /* il file che si sta caricando: {modulo, nome, fatto (0-100), errore} */
 const esiti=new Map();
 const VERSIONE_PAGINA="@@VERSIONE@@";
 const FINTO=window.STATO_FINTO||null;   /* l'anteprima: lo stato e' scritto nella pagina */
@@ -338,7 +341,7 @@ function statoModulo(m){
   if(s.tipo==="ok")return {tipo:"ok",testo:s.modo==="stato"?"A posto":"Risponde",perche:""};
   return {tipo:"",testo:m.stato==="previsto"?"Non ancora disponibile":"Non misurato",perche:""};
 }
-const haScheda=m=>m.azioni.length>0||!!m.apri||!!m.sistema;
+const haScheda=m=>m.azioni.length>0||!!m.apri||!!m.sistema||!!m.pacchetto;
 function disegnaSchede(){
   if(scheda!=="stato"&&!stato.moduli.some(m=>m.id===scheda))scheda="stato";
   /* colonna di sinistra: tutti i moduli, sempre */
@@ -448,6 +451,46 @@ function filaAzione(contenitore,m,a,classe){
   },classe);
   b.disabled=fermi();inFila(contenitore,b);contenitore.append(zona);
 }
+function grande(n){return n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" KB";}
+/* manda un file al server cosi' com'e', mostrando a che punto e'; il controllo vero lo fa il server dopo */
+function caricaFile(m,file){
+  const pk=m.pacchetto;carico={modulo:m.id,nome:file.name,fatto:0,errore:""};
+  const fine=testo=>{carico.errore=testo;carico.fatto=-1;disegna(true);};
+  if(!file.name.startsWith(pk.prefisso)||!file.name.endsWith(pk.estensione))return fine("Il file deve chiamarsi "+pk.prefisso+"…"+pk.estensione+", come esce da dove l'hai scaricato.");
+  if(file.size>pk.massimo_mb*1048576)return fine("Il file è più grande di "+pk.massimo_mb+" MB: non sembra quello giusto.");
+  if(FINTO)return fine("Questa è un'anteprima: il file non viene caricato.");
+  disegna(true);
+  const x=new XMLHttpRequest();x.open("PUT","/api/pacchetto?modulo="+encodeURIComponent(m.id)+"&nome="+encodeURIComponent(file.name));
+  x.setRequestHeader("X-Takit-Console","1");
+  x.upload.onprogress=e=>{if(!e.lengthComputable)return;carico.fatto=Math.floor(e.loaded*100/e.total);
+    const b=document.getElementById("barra-carico"),t=document.getElementById("testo-carico");
+    if(b)b.style.width=carico.fatto+"%";if(t)t.textContent=carico.fatto+"% di "+grande(file.size);};
+  x.onerror=()=>fine("Il caricamento si è interrotto: controlla il collegamento e riprova.");
+  x.onload=()=>{let d={};try{d=JSON.parse(x.responseText);}catch(e){}
+    if(x.status!==200)return fine(d.errore||("errore "+x.status));
+    carico=null;atteso=d.id;attesoDa=Date.now();stato.in_coda=true;disegna(true);aggiorna();};
+  x.send(file);
+}
+function cartaPacchetto(m){
+  const pk=m.pacchetto,k=el("section","carta");k.append(el("h2",null,pk.nome));
+  if(pk.descrizione)k.append(el("p","tenue",pk.descrizione));
+  if(pk.caricato){const c=pk.caricato,l=el("div","elenco");
+    const r=el("div","el");r.append(segno("ok"));r.append(el("span","t","Caricato "+quando(c.quando)+" da "+c.utente));l.append(r);
+    const v=(a,b)=>{const e=el("div","el voce2");e.append(el("span",null,a));e.append(el("span","mono",b));l.append(e);};
+    v("File",c.nome);v("Grandezza",grande(c.byte));v("Impronta sha256",c.sha256);k.append(l);}
+  const mio=carico&&carico.modulo===m.id?carico:null;
+  if(mio&&mio.fatto>=0){const z=el("div","gruppo");z.append(el("div",null,"Carico "+mio.nome+"…"));
+    const f=el("div","binario"),b=el("div","avanzo");b.id="barra-carico";b.style.width=mio.fatto+"%";f.append(b);z.append(f);
+    const t=el("p","tenue",mio.fatto+"%");t.id="testo-carico";z.append(t);
+    z.append(el("p","tenue","Non chiudere questa pagina finché non ha finito."));k.append(z);return k;}
+  if(mio&&mio.errore){const n=el("div","nota");n.append(el("strong",null,"File non caricato"));n.append(el("div",null,mio.errore));k.append(n);}
+  const z=el("div","gruppo"),scelta=el("input");scelta.type="file";scelta.accept=pk.estensione;scelta.hidden=true;
+  scelta.addEventListener("change",()=>{if(scelta.files.length)caricaFile(m,scelta.files[0]);});
+  const b=pulsante(pk.caricato?"Carica un altro file":"Scegli il file da caricare",pk.caricato?"":"primo",()=>scelta.click());
+  z.append(scelta);z.append(b);
+  z.append(el("p","tenue","Si chiama "+pk.prefisso+"…"+pk.estensione+". Resta su questo server: non va altrove."));k.append(z);
+  return k;
+}
 function pannelloModulo(p,m){
   const st=statoModulo(m);
   const t=el("section","testata");t.append(icona(m.icona));const d=el("div","dentro");
@@ -456,6 +499,7 @@ function pannelloModulo(p,m){
   if(m.descrizione)d.append(el("p",null,m.descrizione));
   if(st.perche)d.append(el("p","perche",st.perche+"."));
   t.append(d);p.append(t);
+  if(m.pacchetto)p.append(cartaPacchetto(m));
   const due=el("div","due");
   const k=el("section","carta");k.append(el("h2",null,"Cosa puoi fare"));
   const sis=m.sistema, di=(a,nome)=>()=>lancia({modulo:m.id,azione:"sistema-"+a},null,nome);
@@ -508,7 +552,7 @@ function pannelloModulo(p,m){
     if(sis&&sis.installato&&sis.acceso)filaAzione(x,m,{id:"sistema-spegni",nome:"Spegni",descrizione:"Ferma i suoi servizi. I dati restano.",
       conferma:"Spegnere "+m.nome+"? Chi lo sta usando resta fuori finché non lo riaccendi."},"pericolo");
     k.append(x);}
-  if(!m.azioni.length&&!m.apri&&!sis)k.append(el("p","tenue","Questo modulo non ha ancora pulsanti: per ora si può solo guardare la sua scheda."));
+  if(!m.azioni.length&&!m.apri&&!sis&&!m.pacchetto)k.append(el("p","tenue","Questo modulo non ha ancora pulsanti: per ora si può solo guardare la sua scheda."));
   due.append(k);
   const s=el("section","carta");s.append(el("h2",null,"Scheda"));const l=el("div","elenco");l.style.marginTop="0";
   const v=(a,b,mono)=>{const e=el("div","el voce2");e.append(el("span",null,a));e.append(el("span",mono?"mono":null,b));l.append(e);};

@@ -379,6 +379,9 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         if codice:
             print("ERRORE: la preparazione non è riuscita (dominio o profilo mancante).")
             return codice
+        if isinstance(m.get("pacchetto"), dict) and not (leggi_json(imp.p("pacchetti.json")) or {}).get(mid):
+            print(f"ERRORE: prima va caricato dalla console il file che serve: {m['pacchetto']['nome']}.")
+            return 2
         presenti = leggi_segreti(imp)
         da_dare = [n for n in m.get("segreti_forniti", []) if not presenti.get(n)]
         if da_dare:

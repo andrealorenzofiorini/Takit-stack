@@ -33,6 +33,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import signal
 import ssl
 import stat
@@ -41,6 +42,7 @@ import sys
 import threading
 import time
 import urllib.parse
+import zipfile
 from typing import Dict, List, Optional, Tuple
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -75,6 +77,15 @@ BISCOTTO = "takit_sessione"
 SESSIONE_ORE = 12
 TENTATIVI = 5               # password sbagliate prima della pausa
 PAUSA_SECONDI = 300
+# I file che l'amministratore carica dalla pagina (per esempio il pacchetto di TAK Server da tak.gov).
+# Li riceve il servizio web, in una cartella sua; chi lavora li ricontrolla e li mette al sicuro tra i dati.
+CARICATI = ("servizio", "caricati")
+PACCHETTI = ("pacchetti.json",)
+RE_NOME_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")
+RE_FILE_CARICATO = re.compile(r"^[0-9a-f]{16}\.dato$")
+RE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+PEZZO = 1 << 20
+DENTRO_MASSIMO = 20 * (1 << 30)     # un pacchetto che si apre in piu' di 20 GB non e' un pacchetto
 PASSWORD_MINIMA = 12        # la password la sceglie l'amministratore: almeno cosi' lunga
 PAROLE_OVVIE = ("password", "takit", "soccorso", "cnsas", "admin", "12345", "qwerty")
 
@@ -136,6 +147,15 @@ def genera_stato(imp: Impianto) -> dict:
     misure = {} if errori else salute.misura_tutti(s, imp)
     installati, presenti = leggi_installati(imp), leggi_segreti(imp)
     trovati = leggi_json(imp.p(*aggiornamenti.FILE)) or {}
+    caricati = leggi_json(imp.p(*PACCHETTI)) or {}
+
+    def pacchetto(mid: str, m: dict) -> Optional[dict]:
+        """Il file che questo modulo aspetta dall'amministratore, e quello caricato, se c'e'."""
+        if m.get("formato") != 3 or not isinstance(m.get("pacchetto"), dict):
+            return None
+        p = m["pacchetto"]
+        return {"nome": p["nome"], "descrizione": p["descrizione"], "prefisso": p["prefisso"], "estensione": p["estensione"],
+                "massimo_mb": p["massimo_mb"], "caricato": caricati.get(mid) if isinstance(caricati.get(mid), dict) else None}
 
     def versione(mid: str, m: dict) -> Optional[dict]:
         """La versione in uso e, se l'ultimo controllo l'ha trovata, quella nuova."""
@@ -175,6 +195,7 @@ def genera_stato(imp: Impianto) -> dict:
             "ultimo": ultimo,
             "sistema": sistema(mid, m),
             "versione": versione(mid, m),
+            "pacchetto": pacchetto(mid, m),
             "salute": misure.get(mid) or {"tipo": "ignoto", "testo": ""},
         })
     return {
@@ -229,6 +250,12 @@ def salva_esito(imp: Impianto, esito: dict) -> None:
 
 
 def lavoro_valido(lavoro: dict) -> bool:
+    if lavoro.get("tipo") == "pacchetto":
+        return (all(isinstance(lavoro.get(k), str) for k in ("id", "utente", "modulo", "file", "nome", "sha256"))
+                and isinstance(lavoro.get("byte"), int) and not isinstance(lavoro["byte"], bool) and lavoro["byte"] > 0
+                and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"]))
+                and bool(controlla.RE_ID.match(lavoro["modulo"])) and bool(RE_FILE_CARICATO.match(lavoro["file"]))
+                and bool(RE_NOME_FILE.match(lavoro["nome"])) and bool(RE_SHA256.match(lavoro["sha256"])))
     if lavoro.get("tipo") == "accesso":
         return (lavoro.get("fai") == "chiudi" and all(isinstance(lavoro.get(k), str) for k in ("id", "utente"))
                 and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"])))
@@ -238,10 +265,108 @@ def lavoro_valido(lavoro: dict) -> bool:
             and bool(controlla.RE_ID.match(lavoro["modulo"])) and bool(controlla.RE_ID.match(lavoro["azione"])))
 
 
+def grandezza(n: int) -> str:
+    return f"{n / (1 << 20):.1f} MB" if n >= 1 << 20 else f"{max(1, n // 1024)} KB"
+
+
+def difetto_del_pacchetto(percorso: str, regole: dict) -> str:
+    """Perche' un file caricato non va bene, oppure "". Il file viene solo letto: non si apre e non si lancia nulla."""
+    if not zipfile.is_zipfile(percorso):
+        return "non è un file zip"
+    try:
+        with zipfile.ZipFile(percorso) as z:
+            voci = z.infolist()
+    except (zipfile.BadZipFile, OSError):
+        return "è un file zip rovinato"
+    if not voci or len(voci) > 200000:
+        return "è vuoto, oppure contiene troppi file per essere un pacchetto"
+    nomi = [v.filename for v in voci]
+    if any(n.startswith(("/", "\\")) or "\\" in n or ".." in n.split("/") or ":" in n.split("/")[0] for n in nomi):
+        return "contiene file con percorsi che escono dalla loro cartella"
+    if sum(v.file_size for v in voci) > DENTRO_MASSIMO:
+        return "una volta aperto sarebbe troppo grande"
+    # di solito tutto sta dentro una cartella sola con il nome del pacchetto: si guarda sotto quella
+    prime = {n.split("/")[0] for n in nomi}
+    sotto = [n.split("/", 1)[1] for n in nomi if "/" in n] if len(prime) == 1 else nomi
+    mancano = [d for d in regole.get("dentro", []) if not any(n == d or n.startswith(d if d.endswith("/") else d + "/") or n == d.rstrip("/")
+                                                              for n in sotto)]
+    return ("non sembra il pacchetto giusto: dentro manca " + ", ".join(mancano)) if mancano else ""
+
+
+def esegui_pacchetto(imp: Impianto, lavoro: dict) -> dict:
+    """Mette al sicuro un file caricato dalla pagina, dopo averlo ricontrollato da capo."""
+    mid, adesso = lavoro["modulo"], int(time.time())
+    esito = {"id": lavoro["id"], "tipo": "pacchetto", "modulo": mid, "azione": "carica", "utente": lavoro["utente"],
+             "nome": f"{mid}: Carica un file", "inizio": adesso}
+    sorgente = imp.p(*CARICATI, lavoro["file"])
+
+    def chiudi(codice: int, uscita: str) -> dict:
+        togli(sorgente)
+        esito.update(fine=int(time.time()), codice=codice, uscita=uscita)
+        salva_esito(imp, esito)
+        return esito
+
+    s = carica_stack(imp)
+    if s.errori:
+        return chiudi(2, "ERRORE: le schede hanno errori, quindi non accetto file.")
+    m = s.moduli.get(mid) if mid in moduli_in_uso(s, imp) else None
+    regole = m.get("pacchetto") if m and m.get("formato") == 3 else None
+    if not isinstance(regole, dict):
+        return chiudi(2, f"ERRORE: il modulo {mid} non aspetta nessun file.")
+    esito["nome"] = f"{m['nome']}: Carica {regole['nome']}"
+    nome = lavoro["nome"]
+    if not (nome.startswith(regole["prefisso"]) and nome.endswith(regole["estensione"])):
+        return chiudi(2, f"ERRORE: il file deve chiamarsi {regole['prefisso']}...{regole['estensione']}")
+    if lavoro["byte"] > regole["massimo_mb"] * (1 << 20):
+        return chiudi(2, "ERRORE: il file è più grande del massimo previsto.")
+    cartella = os.path.join(imp.dati, mid, "pacchetto")
+    os.makedirs(cartella, mode=0o700, exist_ok=True)
+    arrivo = os.path.join(cartella, f".arrivo-{lavoro['id']}")
+    # si copia in una cartella dove scrive solo l'amministratore, e i controlli si fanno sulla copia:
+    # cosi' quello che e' stato controllato e' proprio quello che resta
+    impronta_vera, quanti = hashlib.sha256(), 0
+    try:
+        fd = os.open(sorgente, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd, "rb") as da, open(os.open(arrivo, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as a:
+            if not stat.S_ISREG(os.fstat(da.fileno()).st_mode):
+                raise OSError("non e' un file")
+            for pezzo in iter(lambda: da.read(PEZZO), b""):
+                quanti += len(pezzo)
+                if quanti > lavoro["byte"]:
+                    break
+                impronta_vera.update(pezzo)
+                a.write(pezzo)
+    except OSError:
+        togli(arrivo)
+        return chiudi(2, "ERRORE: non riesco a leggere il file caricato. Caricalo di nuovo.")
+    if quanti != lavoro["byte"] or impronta_vera.hexdigest() != lavoro["sha256"]:
+        togli(arrivo)
+        return chiudi(2, "ERRORE: il file arrivato non è quello che la pagina ha mandato. Caricalo di nuovo.")
+    difetto = difetto_del_pacchetto(arrivo, regole)
+    if difetto:
+        togli(arrivo)
+        return chiudi(2, f"ERRORE: il file {nome} non va bene: {difetto}.")
+    for vecchio in os.listdir(cartella):
+        if vecchio != os.path.basename(arrivo):
+            togli(os.path.join(cartella, vecchio))
+    os.replace(arrivo, os.path.join(cartella, nome))
+    tutti = leggi_json(imp.p(*PACCHETTI))
+    tutti = tutti if isinstance(tutti, dict) else {}
+    tutti[mid] = {"nome": nome, "byte": quanti, "sha256": lavoro["sha256"], "quando": int(time.time()), "utente": lavoro["utente"]}
+    scrivi_json(imp.p(*PACCHETTI), tutti, 0o644)
+    return chiudi(0, f"== {regole['nome']}\n  file: {nome}\n  grandezza: {grandezza(quanti)}\n  impronta sha256: {lavoro['sha256']}\n\n"
+                     f"== In breve\n✔ File {nome} caricato e messo al sicuro su questo server ({grandezza(quanti)}).\n"
+                     "! Confronta l'impronta con quella pubblicata dove l'hai scaricato: se è diversa, il file non è quello giusto.")
+
+
 def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     """Esegue una richiesta e ne salva il risultato. Qui si ricontrolla tutto: della pagina non ci si fida."""
     if not lavoro_valido(lavoro):
         return None
+    if lavoro["tipo"] == "pacchetto":
+        scrivi_json(imp.p(*IN_CORSO), {"id": lavoro["id"], "nome": "Controllo il file caricato", "utente": lavoro["utente"],
+                                       "inizio": int(time.time())})
+        return esegui_pacchetto(imp, lavoro)
     if lavoro["tipo"] == "accesso":
         adesso = int(time.time())
         era_aperto = accesso_aperto(imp) is not None
@@ -340,6 +465,7 @@ class Servizio:
     def __init__(self, imp: Impianto):
         self.imp = imp
         self.blocco = threading.Lock()
+        self.blocco_carico = threading.Lock()      # un file alla volta
 
     def coda(self) -> List[str]:
         try:
@@ -361,6 +487,54 @@ class Servizio:
         with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
             json.dump(lavoro, f)
         os.replace(tmp, self.imp.p(*LAVORI, nome))
+
+    def ricevi_pacchetto(self, mid: str, nome: str, lunga: int, flusso, utente: str) -> Tuple[int, dict]:
+        """Riceve un file dalla pagina e lo lascia, con la sua impronta, a chi lavora. Qui non si apre nulla."""
+        stato = leggi_json(self.imp.p(*STATO), {}) or {}
+        m = next((x for x in stato.get("moduli", []) if x.get("id") == mid), None) if controlla.RE_ID.match(mid or "") else None
+        regole = (m or {}).get("pacchetto")
+        if not regole or stato.get("fermo"):
+            return 404, {"errore": "questo modulo non aspetta nessun file"}
+        if not (RE_NOME_FILE.match(nome or "") and nome.startswith(regole["prefisso"]) and nome.endswith(regole["estensione"])):
+            return 400, {"errore": f"il file deve chiamarsi {regole['prefisso']}...{regole['estensione']}, come esce da dove l'hai scaricato"}
+        if lunga <= 0 or lunga > regole["massimo_mb"] * (1 << 20):
+            return 413, {"errore": f"il file è vuoto o più grande di {regole['massimo_mb']} MB"}
+        cartella = self.imp.p(*CARICATI)
+        os.makedirs(cartella, mode=0o700, exist_ok=True)
+        if shutil.disk_usage(cartella).free < lunga * 2 + (1 << 28):
+            return 507, {"errore": "sul server non c'è abbastanza spazio per questo file"}
+        if not self.blocco_carico.acquire(blocking=False):
+            return 409, {"errore": "c'è già un caricamento in corso: aspetta che finisca"}
+        parte = os.path.join(cartella, secrets.token_hex(8))
+        try:
+            for vecchio in os.listdir(cartella):        # avanzi di caricamenti interrotti
+                if time.time() - os.stat(os.path.join(cartella, vecchio)).st_mtime > 3600:
+                    togli(os.path.join(cartella, vecchio))
+            impronta_file, restano = hashlib.sha256(), lunga
+            with open(os.open(parte + ".parte", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+                while restano:
+                    pezzo = flusso.read(min(PEZZO, restano))
+                    if not pezzo:
+                        raise OSError("il caricamento si e' interrotto")
+                    f.write(pezzo)
+                    impronta_file.update(pezzo)
+                    restano -= len(pezzo)
+            os.replace(parte + ".parte", parte + ".dato")
+            with self.blocco:
+                if self.in_corso() or any(e_lavoro_vero(n) for n in self.coda()):
+                    togli(parte + ".dato")
+                    return 409, {"errore": "c'e' gia' un lavoro in corso: aspetta che finisca e carica di nuovo"}
+                lavoro = {"tipo": "pacchetto", "id": secrets.token_hex(8), "utente": utente, "modulo": mid,
+                          "file": os.path.basename(parte) + ".dato", "nome": nome, "sha256": impronta_file.hexdigest(),
+                          "byte": lunga, "ora": int(time.time())}
+                self.accoda(lavoro)
+            return 200, {"id": lavoro["id"]}
+        except OSError:
+            togli(parte + ".parte")
+            togli(parte + ".dato")
+            return 400, {"errore": "il caricamento si è interrotto: riprova"}
+        finally:
+            self.blocco_carico.release()
 
     def chiudi_accesso(self, utente: str, diretto: bool) -> Tuple[int, dict]:
         """Chiudere il secondo accesso si puo' solo entrando dal login: cosi' non si resta chiusi fuori."""
@@ -614,6 +788,28 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
                 codice, risposta = servizio.chiudi_accesso(utente, diretto is not None)
             else:
                 codice, risposta = 404, {"errore": "non trovato"}
+            self._manda(codice, risposta)
+
+        def do_PUT(self):  # noqa: N802
+            """Il caricamento di un file: il corpo della richiesta e' il file, cosi' com'e'."""
+            u = urllib.parse.urlsplit(self.path)
+            origine = urllib.parse.urlsplit(self.headers.get("Origin") or "").netloc
+            utente = self._utente()
+            try:
+                lunga = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                lunga = 0
+            if not utente or self.headers.get("X-Takit-Console") != "1" or (origine and origine != self.headers.get("Host")):
+                self.close_connection = True       # il file non viene letto: si chiude e basta
+                return self._manda(403, {"errore": "serve il login"})
+            if u.path != "/api/pacchetto":
+                self.close_connection = True
+                return self._manda(404, {"errore": "non trovato"})
+            q = urllib.parse.parse_qs(u.query)
+            codice, risposta = servizio.ricevi_pacchetto((q.get("modulo") or [""])[0], (q.get("nome") or [""])[0], lunga,
+                                                         self.rfile, utente)
+            if codice != 200:
+                self.close_connection = True
             self._manda(codice, risposta)
 
     return Gestore

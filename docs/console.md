@@ -49,6 +49,21 @@ mai nulla da solo.** Se trova una versione nuova:
 Il TAK Server non si può controllare da soli: tak.gov non dice in modo automatico quale sia l'ultima versione.
 Lì l'aggiornamento resta legato al file che l'amministratore carica.
 
+## Caricare un file dalla console
+
+Un modulo può aspettare un file che solo l'amministratore può procurarsi (voce `pacchetto` della scheda). Il
+caso che conta è il TAK Server: il suo pacchetto si scarica da tak.gov con il proprio account. Nella pagina del
+modulo c'è "Scegli il file da caricare", con la barra che dice a che punto è.
+
+- Il file lo riceve il servizio web, in una cartella sua, e ne calcola l'impronta. Non lo apre.
+- Chi lavora lo copia in una cartella dove scrive solo l'amministratore e ricontrolla tutto sulla copia:
+  impronta, grandezza, che sia davvero uno zip, che dentro non ci siano percorsi che escono dalla loro cartella,
+  che contenga quello che la scheda si aspetta. Solo allora lo tiene, tra i dati del modulo.
+- Non viene aperto né lanciato nulla al momento del caricamento. Il file resta sul server: non va in chat né nel
+  repository.
+- Nel risultato c'è l'impronta sha256, da confrontare con quella pubblicata dove lo si è scaricato.
+- Un modulo che aspetta un file non si installa finché il file non è caricato.
+
 ## Il secondo accesso
 
 Il primo giorno ingresso e login non ci sono ancora: sono moduli che si installano dalla console. Per questo

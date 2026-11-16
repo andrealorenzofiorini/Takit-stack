@@ -61,7 +61,9 @@ CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina", "icona")   # facoltative, dal for
 # i disegni che la console sa fare: la scheda ne sceglie uno per nome
 ICONE = ("porta", "chiave", "server", "persone", "busta", "schermo", "archivio", "occhio", "antenna", "telefono",
          "flusso", "mappa", "video", "nodi", "nuvola", "cubo")
-CHIAVI_MODULO_FORMATO_3 = ("servizi", "segreti_forniti", "versione")   # facoltative, dal formato 3
+CHIAVI_MODULO_FORMATO_3 = ("servizi", "segreti_forniti", "versione", "pacchetto")   # facoltative, dal formato 3
+RE_PEZZO_DI_NOME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$")
+RE_DENTRO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}(/[A-Za-z0-9][A-Za-z0-9._-]{0,60}){0,4}/?$")
 RE_VERSIONE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]{0,40}$")
 RE_PROGETTO_GITHUB = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}/[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 RE_RELATIVO = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}){0,5}$")
@@ -403,6 +405,19 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
             errori += _file_del_modulo(dove, "'servizi.file'", servizi.get("file"), RE_FILE_SERVIZI, cartella_sul_disco)
             if "accesso_protetto" in servizi and not porta_buona(servizi["accesso_protetto"]):
                 errori.append(f"{dove}: 'servizi.accesso_protetto' e' la porta locale a cui l'ingresso chiede se uno e' entrato")
+    if "pacchetto" in m:
+        p = m["pacchetto"]
+        buono = (isinstance(p, dict) and set(p) <= {"nome", "descrizione", "prefisso", "estensione", "massimo_mb", "dentro"}
+                 and isinstance(p.get("nome"), str) and 0 < len(p["nome"].strip()) <= 80
+                 and isinstance(p.get("descrizione"), str) and len(p["descrizione"]) <= 400
+                 and isinstance(p.get("prefisso"), str) and RE_PEZZO_DI_NOME.match(p["prefisso"])
+                 and p.get("estensione") in (".zip",)
+                 and isinstance(p.get("massimo_mb"), int) and not isinstance(p["massimo_mb"], bool) and 1 <= p["massimo_mb"] <= 8192
+                 and isinstance(p.get("dentro", []), list) and len(p.get("dentro", [])) <= 10
+                 and all(isinstance(x, str) and RE_DENTRO.match(x) and ".." not in x for x in p.get("dentro", [])))
+        if not buono:
+            errori.append(f"{dove}: 'pacchetto' descrive un file da caricare nella console: nome, descrizione, prefisso, "
+                          "estensione (.zip), massimo_mb e, se serve, che cosa deve esserci dentro")
     if "versione" in m:
         v = m["versione"]
         novita = v.get("novita", {}) if isinstance(v, dict) else None
