@@ -107,6 +107,27 @@ python3 strumenti/piano.py centrale-con-droni --estensione ../mia-estensione
 Il modulo compare nell'ordine di accensione, con i suoi indirizzi, i suoi segreti, quello che entra nelle copie
 e quello che la sorveglianza controlla.
 
+### 7. Dagli un pulsante (facoltativo)
+
+Un modulo può portare nella console i suoi pulsanti. Servono due cose:
+
+1. un file `.sh` dentro la cartella del modulo, per esempio `moduli/droni/azioni/controlla.sh`;
+2. nella scheda, `"formato": 2` e la voce `azioni`:
+
+```json
+"azioni": [
+  {"id": "controlla", "nome": "Controlla i droni", "descrizione": "Dice quali droni rispondono.",
+   "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true}
+]
+```
+
+Poi `controlla.py`, come al passo 5: se il file manca o la voce è scritta male lo dice. La console non va
+toccata: alla prossima lettura delle schede il modulo ha la sua linguetta e il suo pulsante.
+
+Il file gira come amministratore del server e riceve solo gli argomenti fissi scritti nella scheda. Che cosa può
+fare, che cosa riceve e come scrivere il testo che stampa è in [console.md](console.md). Un esempio completo è
+in `esempi/estensione-di-esempio/moduli/meteo-esempio/`.
+
 ## Sostituire un modulo
 
 Un'estensione non può ridefinire un modulo esistente. Per cambiare un pezzo:
@@ -120,10 +141,10 @@ lo dice.
 
 ## Cosa non si può ancora fare
 
-- **Accendere davvero il modulo.** Oggi una scheda descrive il modulo; i suoi servizi (file Docker Compose), i
-  suoi pulsanti e la sua pagina nella console arrivano con il formato 2 (tappe 1 e 2).
-- **Dire a un server quali estensioni caricare.** Oggi si passano con `--estensione`. Dove tenerne l'elenco su una
-  macchina si decide con il motore (tappa 1).
+- **Accendere davvero il modulo.** Oggi una scheda descrive il modulo e i suoi pulsanti; i suoi servizi (file
+  Docker Compose) arrivano con il motore (tappa 1).
+- **Vedere se il modulo è acceso o spento.** La console mostra i pulsanti e l'esito dell'ultima operazione; la
+  salute vera arriva con la sorveglianza (tappa 2).
 
 A ogni tappa l'estensione di esempio cresce insieme allo stack: se il modulo di esempio smette di entrare senza
 modifiche, le prove si fermano.

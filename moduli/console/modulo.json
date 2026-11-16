@@ -1,12 +1,12 @@
 {
-  "formato": 1,
+  "formato": 2,
   "id": "console",
   "nome": "Console takit",
   "descrizione": "La pagina unica da cui si gestisce tutto lo stack: stato dei moduli, azioni, aggiornamenti. Ogni modulo vi compare con la propria scheda.",
   "tipo": "servizio",
-  "stato": "previsto",
-  "oggi": {"fornitore": "takit", "nota": "Console di amministrazione 1.4 su admin.takit.org: lancia gli script di Takit-admin elencati in catalogo.json. Non gestisce ancora i moduli installati da infra-TAK."},
-  "origine": {"progetto": "Takit-admin", "indirizzo": "https://github.com/andrealorenzofiorini/Takit-admin", "licenza": "GPL-3.0", "uso": "richiamato"},
+  "stato": "in-lavorazione",
+  "oggi": {"fornitore": "takit", "nota": "Sul server in funzione c'è la console 1.4 di Takit-admin (admin.takit.org), che lancia gli script elencati in catalogo.json. Questa, che legge le schede dei moduli, è in costruzione e gira solo in prova."},
+  "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "GPL-3.0", "uso": "interno"},
   "richiede": ["ingresso", "identita"],
   "offre": [],
   "usa": ["https", "accesso-protetto", "identita-gestione"],
@@ -18,5 +18,9 @@
   "dati": [
     {"nome": "registro", "tipo": "cartella", "nota": "Elenco delle ultime operazioni. Non serve a far funzionare nulla."}
   ],
-  "controllo": {"tipo": "http", "bersaglio": "pagina della console"}
+  "controllo": {"tipo": "http", "bersaglio": "pagina della console"},
+  "azioni": [
+    {"id": "controlla", "nome": "Controlla le schede", "descrizione": "Verifica che i moduli stiano insieme, comprese le estensioni.", "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true},
+    {"id": "piano", "nome": "Mostra il piano", "descrizione": "Ordine di partenza, indirizzi, porte, segreti e dati del profilo di questo server.", "file": "azioni/piano.sh", "argomenti": []}
+  ]
 }

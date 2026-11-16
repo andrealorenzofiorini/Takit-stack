@@ -26,6 +26,13 @@ Il primo comando controlla che l'estensione stia insieme allo stack. Il secondo 
 accendere il profilo: il modulo nuovo compare nell'ordine di accensione, con il suo indirizzo, il suo segreto
 e quello che va salvato nelle copie.
 
+## Il pulsante nella console
+
+Il modulo di esempio porta anche un pulsante suo, "Prova il pulsante", e il collegamento "Apri il meteo". Sono
+scritti nella sua scheda (`azioni` e `pagina`, formato 2); il file lanciato è `moduli/meteo-esempio/azioni/prova.sh`
+e non fa nulla di vero. Serve a dimostrare che un modulo aggiunto da fuori compare nella console con la sua
+linguetta senza che la console venga toccata: è una delle prove automatiche.
+
 ## Per farne una vera
 
 Vedi [docs/aggiungere-un-modulo.md](../../docs/aggiungere-un-modulo.md).

@@ -25,12 +25,13 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 1
+FORMATO = 2          # il formato con cui nascono le schede nuove
+FORMATI = (1, 2)     # i formati che si leggono: le schede di formato 1 restano valide
 TIPI = ("servizio", "strumento", "esterno")
 STATI_MODULO = ("previsto", "in-lavorazione", "pronto")
 STATI_PROFILO = ("bozza", "previsto", "in-lavorazione", "pronto")
 FORNITORI = ("infra-TAK", "takit", "esterno", "nessuno")
-USI = ("immagine-ufficiale", "pacchetto-ufficiale", "richiamato", "servizio-esterno", "da-scrivere")
+USI = ("immagine-ufficiale", "pacchetto-ufficiale", "richiamato", "interno", "servizio-esterno", "da-scrivere")
 ACCESSI = ("pubblico", "login", "login-amministratori", "certificato", "chiave-ssh")
 TIPI_INDIRIZZO = ("sottodominio", "porta")
 TIPI_CONTROLLO = ("tcp", "http", "stato", "nessuno")
@@ -40,6 +41,11 @@ LICENZE_APERTE = ("da verificare", "da decidere")
 RE_ID = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 RE_SEGRETO = re.compile(r"^[A-Z][A-Z0-9_]{2,40}$")
 RE_SOTTODOMINIO = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
+# le azioni: un file .sh dentro la cartella del modulo, con argomenti fissi della forma --parola
+RE_FILE_AZIONE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}(/[a-z0-9][a-z0-9._-]{0,60}){0,3}\.sh$")
+RE_ARGOMENTO = re.compile(r"^--[a-z0-9][a-z0-9-]{0,40}(=[A-Za-z0-9:/._-]{0,200})?$")
+RE_URL = re.compile(r"^https://[A-Za-z0-9.-]{1,120}(:[0-9]{1,5})?(/[A-Za-z0-9._~/?#&=%-]{0,200})?$")
+AZIONI_MASSIME = 12
 
 CHIAVI_MODULO = {
     "formato": int, "id": str, "nome": str, "descrizione": str, "tipo": str, "stato": str,
@@ -51,6 +57,8 @@ CHIAVI_PROFILO = {
     "moduli": list, "esterni": list,
 }
 CHIAVI_PROFILO_FACOLTATIVE = ("estende", "domande_aperte")
+CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina")   # facoltative, solo dal formato 2
+CHIAVI_AZIONE = ("id", "nome", "descrizione", "file", "argomenti", "evidenza", "conferma")
 PREFISSO_LIBERO = "x-"  # le voci che iniziano cosi' sono del modulo: non vengono mai interpretate
 
 
@@ -68,6 +76,7 @@ class Stack:
         self.estensione_del_profilo: Dict[str, str] = {}
         self.dove_modulo: Dict[str, str] = {}
         self.dove_profilo: Dict[str, str] = {}
+        self.cartella_di: Dict[str, str] = {}  # la cartella sul disco di ogni modulo
         # per ogni profilo, i moduli e i servizi esterni contando anche quelli del profilo che estende
         self.effettivi: Dict[str, Tuple[List[str], List[str]]] = {}
 
@@ -112,16 +121,98 @@ def _elenco_di_id(dove: str, nome: str, valore) -> List[str]:
 
 def _voci_sconosciute(dove: str, dati: dict, note: Tuple[str, ...]) -> List[str]:
     """Le voci che il formato non conosce: non sono errori, ma un errore di battitura si vede cosi'."""
-    return [f"{dove}: voce '{k}' non prevista dal formato {FORMATO}, ignorata"
+    formato = dati.get("formato")
+    return [f"{dove}: voce '{k}' non prevista dal formato {formato}, ignorata"
             for k in sorted(dati) if k not in note and not k.startswith(PREFISSO_LIBERO)]
+
+
+def voci_note_del_modulo(m: dict) -> Tuple[str, ...]:
+    return tuple(CHIAVI_MODULO) + (CHIAVI_MODULO_FORMATO_2 if m.get("formato") == 2 else ())
+
+
+def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> List[str]:
+    """Le azioni di un modulo (formato 2): i pulsanti che la console puo' lanciare.
+
+    Regole strette, perche' un'azione gira come amministratore: solo un file .sh dentro la cartella
+    del modulo, solo argomenti fissi, nessuna voce che il formato non conosce."""
+    errori: List[str] = []
+    azioni = m.get("azioni", [])
+    if not isinstance(azioni, list):
+        return [f"{dove}: 'azioni' deve essere un elenco"]
+    if len(azioni) > AZIONI_MASSIME:
+        errori.append(f"{dove}: troppe azioni (al massimo {AZIONI_MASSIME})")
+    visti = set()
+    for i, a in enumerate(azioni):
+        qui = f"{dove}: azione {i + 1}"
+        if not isinstance(a, dict):
+            errori.append(f"{qui}: deve essere un oggetto")
+            continue
+        aid = a.get("id")
+        if not isinstance(aid, str) or not RE_ID.match(aid):
+            errori.append(f"{qui}: 'id' non e' un nome valido")
+        elif aid in visti:
+            errori.append(f"{qui}: l'azione '{aid}' e' scritta due volte")
+        else:
+            visti.add(aid)
+            qui = f"{dove}: azione '{aid}'"
+        for k in sorted(a):
+            if k not in CHIAVI_AZIONE and not k.startswith(PREFISSO_LIBERO):
+                errori.append(f"{qui}: voce '{k}' non prevista in un'azione")
+        if not isinstance(a.get("nome"), str) or not a["nome"].strip() or len(a["nome"]) > 80:
+            errori.append(f"{qui}: serve un 'nome' (al massimo 80 caratteri)")
+        if not isinstance(a.get("descrizione"), str) or len(a["descrizione"]) > 300:
+            errori.append(f"{qui}: serve una 'descrizione' (anche vuota, al massimo 300 caratteri)")
+        if "evidenza" in a and not isinstance(a["evidenza"], bool):
+            errori.append(f"{qui}: 'evidenza' deve essere true o false")
+        if "conferma" in a and (not isinstance(a["conferma"], str) or not a["conferma"].strip()
+                                or len(a["conferma"]) > 300):
+            errori.append(f"{qui}: 'conferma' deve essere una frase (al massimo 300 caratteri)")
+        argomenti = a.get("argomenti")
+        if (not isinstance(argomenti, list) or len(argomenti) > 8
+                or not all(isinstance(x, str) and RE_ARGOMENTO.match(x) for x in argomenti)):
+            errori.append(f"{qui}: 'argomenti' deve essere un elenco di al massimo 8 voci della forma --parola")
+        file = a.get("file")
+        if not isinstance(file, str) or not RE_FILE_AZIONE.match(file) or ".." in file:
+            errori.append(f"{qui}: 'file' deve essere un file .sh dentro la cartella del modulo (per esempio azioni/controlla.sh)")
+        elif cartella_sul_disco is not None:
+            percorso = os.path.join(cartella_sul_disco, file)
+            dentro = os.path.realpath(percorso).startswith(os.path.realpath(cartella_sul_disco) + os.sep)
+            if os.path.islink(percorso) or not dentro:
+                errori.append(f"{qui}: il file {file} deve stare davvero dentro la cartella del modulo (niente collegamenti)")
+            elif not os.path.isfile(percorso):
+                errori.append(f"{qui}: manca il file {file}")
+    return errori
+
+
+def controlla_pagina(dove: str, m: dict) -> List[str]:
+    """La pagina propria di un modulo (formato 2): il pulsante 'Apri' nella console."""
+    pagina = m.get("pagina")
+    if not isinstance(pagina, dict):
+        return [f"{dove}: 'pagina' deve essere un oggetto"]
+    errori: List[str] = []
+    if not isinstance(pagina.get("nome"), str) or not pagina["nome"].strip() or len(pagina["nome"]) > 40:
+        errori.append(f"{dove}: 'pagina.nome' deve essere il testo del pulsante (al massimo 40 caratteri)")
+    ha_sottodominio, ha_indirizzo = "sottodominio" in pagina, "indirizzo" in pagina
+    if ha_sottodominio == ha_indirizzo:
+        errori.append(f"{dove}: 'pagina' deve avere 'sottodominio' oppure 'indirizzo', uno solo dei due")
+    elif ha_sottodominio:
+        suoi = [i.get("valore") for i in m["indirizzi"] if isinstance(i, dict) and i.get("tipo") == "sottodominio"]
+        if pagina["sottodominio"] not in suoi:
+            errori.append(f"{dove}: 'pagina.sottodominio' deve essere uno dei sottodomini scritti in 'indirizzi'")
+    elif not isinstance(pagina["indirizzo"], str) or not RE_URL.match(pagina["indirizzo"]):
+        errori.append(f"{dove}: 'pagina.indirizzo' deve essere un indirizzo https://")
+    for k in sorted(pagina):
+        if k not in ("nome", "sottodominio", "indirizzo") and not k.startswith(PREFISSO_LIBERO):
+            errori.append(f"{dove}: voce '{k}' non prevista in 'pagina'")
+    return errori
 
 
 def controlla_interfacce(dati, dove: str = "moduli/interfacce.json") -> Tuple[Dict[str, dict], List[str]]:
     if not isinstance(dati, dict) or not isinstance(dati.get("interfacce"), list):
         return {}, [f"{dove}: deve contenere un elenco 'interfacce'"]
     errori: List[str] = []
-    if dati.get("formato") != FORMATO:
-        errori.append(f"{dove}: 'formato' deve essere {FORMATO}")
+    if dati.get("formato") not in FORMATI:
+        errori.append(f"{dove}: 'formato' deve essere 1 o 2")
     trovate: Dict[str, dict] = {}
     for voce in dati["interfacce"]:
         if not isinstance(voce, dict) or not isinstance(voce.get("id"), str) or not RE_ID.match(voce["id"]):
@@ -139,16 +230,19 @@ def controlla_interfacce(dati, dove: str = "moduli/interfacce.json") -> Tuple[Di
     return trovate, errori
 
 
-def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict], dove: Optional[str] = None) -> List[str]:
-    """Controlla una scheda da sola: forma, valori ammessi, interfacce note."""
+def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict], dove: Optional[str] = None,
+                     cartella_sul_disco: Optional[str] = None) -> List[str]:
+    """Controlla una scheda da sola: forma, valori ammessi, interfacce note.
+
+    Se si dice dov'e' la cartella del modulo sul disco, controlla anche che i file delle azioni ci siano."""
     dove = dove or f"moduli/{cartella}/modulo.json"
     if not isinstance(m, dict):
         return [f"{dove}: deve essere un oggetto JSON"]
     errori = _tipi_giusti(dove, m, CHIAVI_MODULO)
     if errori:
         return errori
-    if m["formato"] != FORMATO:
-        errori.append(f"{dove}: 'formato' deve essere {FORMATO}")
+    if m["formato"] not in FORMATI:
+        errori.append(f"{dove}: 'formato' deve essere 1 o 2")
     if m["id"] != cartella:
         errori.append(f"{dove}: 'id' ({m['id']}) deve essere uguale al nome della cartella")
     if not RE_ID.match(cartella):
@@ -232,7 +326,18 @@ def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict], dove: Option
     elif controllo["tipo"] != "nessuno" and (
             not isinstance(controllo.get("bersaglio"), str) or not controllo["bersaglio"].strip()):
         errori.append(f"{dove}: 'controllo.bersaglio' deve dire che cosa si controlla")
+
+    if m["formato"] == 2:
+        if "azioni" in m:
+            errori += controlla_azioni(dove, m, cartella_sul_disco)
+        if "pagina" in m:
+            errori += controlla_pagina(dove, m)
     return errori
+
+
+def azioni_di(m: dict) -> List[dict]:
+    """Le azioni di una scheda gia' controllata. Una scheda di formato 1 non ne ha, qualunque cosa ci sia scritto."""
+    return list(m.get("azioni", [])) if m.get("formato") == 2 else []
 
 
 def _giri(nodi: Dict[str, List[str]]) -> List[List[str]]:
@@ -292,8 +397,8 @@ def controlla_forma_profilo(nome_file: str, p, interfacce: Dict[str, dict], dove
     errori = _tipi_giusti(dove, p, CHIAVI_PROFILO)
     if errori:
         return errori
-    if p["formato"] != FORMATO:
-        errori.append(f"{dove}: 'formato' deve essere {FORMATO}")
+    if p["formato"] not in FORMATI:
+        errori.append(f"{dove}: 'formato' deve essere 1 o 2")
     if p["id"] + ".json" != nome_file:
         errori.append(f"{dove}: 'id' ({p['id']}) deve essere uguale al nome del file")
     if p["stato"] not in STATI_PROFILO:
@@ -447,7 +552,8 @@ def carica(radice: str, estensioni: Optional[List[str]] = None) -> Stack:
             if errore:
                 s.errori.append(f"{dove}: {errore}")
                 continue
-            errori = controlla_modulo(nome, dati, s.interfacce, dove)
+            sul_disco = os.path.join(cartella, "moduli", nome)
+            errori = controlla_modulo(nome, dati, s.interfacce, dove, sul_disco)
             if not errori and nome in s.moduli:
                 errori = [f"{dove}: il modulo '{nome}' esiste gia' ({s.dove_modulo[nome]})"]
             s.errori += errori
@@ -455,7 +561,8 @@ def carica(radice: str, estensioni: Optional[List[str]] = None) -> Stack:
                 s.moduli[nome] = dati
                 s.estensione_di[nome] = etichetta
                 s.dove_modulo[nome] = dove
-                s.avvisi += _voci_sconosciute(dove, dati, tuple(CHIAVI_MODULO))
+                s.cartella_di[nome] = sul_disco
+                s.avvisi += _voci_sconosciute(dove, dati, voci_note_del_modulo(dati))
     if not s.moduli and not s.errori:
         s.errori.append("moduli/: nessun modulo trovato")
     s.errori += controlla_insieme(s.moduli, s.interfacce, s.dove_modulo)

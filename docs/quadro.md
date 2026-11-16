@@ -7,7 +7,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Modulo | Cosa fa | Oggi lo fornisce | Viene da | Stato nello stack |
 |---|---|---|---|---|
 | Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | nessuno | takit-stack | previsto |
-| Console takit (`console`) | La pagina unica da cui si gestisce tutto lo stack: stato dei moduli, azioni, aggiornamenti. Ogni modulo vi compare con la propria scheda. | takit | Takit-admin | previsto |
+| Console takit (`console`) | La pagina unica da cui si gestisce tutto lo stack: stato dei moduli, azioni, aggiornamenti. Ogni modulo vi compare con la propria scheda. | takit | takit-stack | in-lavorazione |
 | Copie di sicurezza (`copie`) | Ogni notte manda fuori dal server una copia cifrata di tutto quello che i moduli dichiarano alla voce 'dati'. | takit | Takit-admin | previsto |
 | Federazione (`federazione`) | Collega un nodo da campo al server centrale: quando c'è un'uscita su internet i due server si riallineano. | nessuno | TAK Server | previsto |
 | Flussi di dati (Node-RED) (`flussi`) | Porta sulla mappa i dati che arrivano da internet: oggi gli elicotteri (ADS-B) e CalTopo. | infra-TAK | Node-RED | previsto |

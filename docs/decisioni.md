@@ -39,6 +39,24 @@ indipendenti da infra-TAK.
 
 **CalTopo e AryaOS sono accantonati.** (Andrea)
 
+**La console nuova si scrive qui, partendo da quella di `Takit-admin`.** (Claude, tappa 2)
+Motivo: quella di `Takit-admin` è in servizio sul server di oggi e non si tocca. Questa legge le schede dei
+moduli invece di un elenco fisso. Stesso autore e stessa licenza, quindi il codice si può riusare.
+
+**Il formato 2 delle schede aggiunge i pulsanti (`azioni`) e la pagina propria (`pagina`).** (Claude)
+Le schede di formato 1 restano valide e non vanno riscritte. I servizi (`servizi`) arriveranno con il formato 3.
+
+**Un pulsante è solo un file `.sh` nella cartella del suo modulo, con argomenti fissi.** (Claude)
+Motivo: gira come amministratore. Dalla pagina non arriva mai testo libero; con le schede sbagliate la console
+si ferma del tutto invece di lanciare qualcosa su una mappa incoerente.
+
+**Installare un'estensione vuol dire fidarsi di chi l'ha scritta.** (Claude, da tenere presente)
+I suoi pulsanti girano come amministratore. I controlli proteggono dagli errori e dalla pagina, non da
+un'estensione in malafede.
+
+**Quali estensioni carica un server lo dice il file dell'impianto.** (Claude, provvisoria)
+Insieme al profilo e al dominio. Da confermare quando arriva il motore (tappa 1), che dovrà leggere lo stesso file.
+
 ## Ancora da decidere
 
 - Le domande aperte dei profili (vedi [quadro.md](quadro.md)).

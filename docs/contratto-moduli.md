@@ -3,7 +3,9 @@
 Ogni modulo ha una cartella `moduli/<nome>/` con dentro una scheda, `modulo.json`. La scheda è il contratto tra
 il modulo e il resto dello stack: chi la legge sa cosa aspettarsi senza aprire il codice del modulo.
 
-Formato 1. Tutte le voci della tabella sono obbligatorie; un elenco può essere vuoto.
+I formati sono due e valgono entrambi. Il formato 1 è la scheda di base: tutte le voci della tabella sono
+obbligatorie; un elenco può essere vuoto. Il formato 2 aggiunge due voci facoltative, `azioni` e `pagina`,
+descritte più sotto. Una scheda di formato 1 non va riscritta: si passa a 2 solo quando servono i pulsanti.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
 
@@ -11,7 +13,7 @@ Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md)
 
 | Voce | Cosa contiene |
 |---|---|
-| `formato` | `1` |
+| `formato` | `1` oppure `2` |
 | `id` | Il nome del modulo: lettere minuscole, cifre, trattini. Uguale al nome della cartella |
 | `nome` | Il nome che si legge nella console |
 | `descrizione` | Una o due frasi, in parole semplici |
@@ -47,6 +49,33 @@ Ogni voce ha `tipo` (`sottodominio` o `porta`), `valore` e `accesso`:
 
 `tipo` è `tcp`, `http`, `stato` (si guarda un dato che il modulo scrive, per esempio la data dell'ultima copia)
 o `nessuno`. `bersaglio` dice che cosa si controlla.
+
+### `azioni` (formato 2, facoltativa)
+
+I pulsanti del modulo nella console. Ogni pulsante lancia un file `.sh` che sta nella cartella del modulo.
+
+| Voce | Cosa contiene |
+|---|---|
+| `id` | Il nome del pulsante: lettere minuscole, cifre, trattini. Unico dentro il modulo |
+| `nome` | Il testo del pulsante |
+| `descrizione` | Una riga che dice che cosa fa. Può essere vuota |
+| `file` | Il file da lanciare, dentro la cartella del modulo. Per esempio `azioni/controlla.sh` |
+| `argomenti` | Gli argomenti fissi passati al file, della forma `--parola` o `--parola=valore`. Può essere vuoto |
+| `evidenza` | Facoltativa. `true` per il pulsante principale del modulo, mostrato grande |
+| `conferma` | Facoltativa. La frase mostrata prima di procedere: il pulsante finisce tra le "Azioni delicate" |
+
+Al massimo 12 pulsanti per modulo. In un pulsante una voce sconosciuta è un errore, non un avviso: gira come
+amministratore, quindi niente si ignora in silenzio. Le regole complete sono in [console.md](console.md).
+
+### `pagina` (formato 2, facoltativa)
+
+La pagina propria del modulo: nella console diventa il collegamento "Apri".
+
+| Voce | Cosa contiene |
+|---|---|
+| `nome` | Il testo del collegamento |
+| `sottodominio` | Uno dei sottodomini scritti in `indirizzi`. L'indirizzo intero lo compone la console con il dominio del server |
+| `indirizzo` | In alternativa a `sottodominio`: un indirizzo `https://` scritto per intero |
 
 ### Voci libere e voci sconosciute
 
@@ -136,12 +165,11 @@ Su ogni profilo, contando anche quello che estende:
 Segnala senza fermarsi (sezione "Da guardare" del quadro): licenze non verificate, moduli fuori da ogni profilo,
 interfacce che nessuno usa ancora, voci sconosciute.
 
-## Cosa arriverà nel formato 2
+## Cosa arriverà nei prossimi formati
 
-Non è nel formato 1 di proposito: si aggiunge quando serve davvero. Le schede di formato 1 resteranno valide.
+Si aggiunge quando serve davvero. Le schede di formato 1 e 2 resteranno valide.
 
 - **`servizi`**: il file Docker Compose del modulo, che il motore mette insieme agli altri (tappa 1).
-- **`azioni`**: i pulsanti del modulo nella console, con lo stesso schema di `catalogo.json` di `Takit-admin`
-  (tappa 2).
-- **`pagina`**: la pagina propria del modulo, mostrata dentro la console (tappa 2).
+- **Pulsanti che fanno scegliere da un elenco e pulsanti che mostrano codici una volta sola**: arrivano con i
+  moduli che ne hanno bisogno (tappa 3).
 - **`utenti`**: cosa fare quando un utente viene creato o tolto (tappa 3).

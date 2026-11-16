@@ -20,7 +20,8 @@ di un profilo, le estensioni con un esempio, la creazione guidata di un modulo.
 ## Tappa 1 — Il nucleo in laboratorio
 
 **Risultato.** Su una macchina di prova, un comando accende `ingresso`, `identita`, `nucleo-tak` e `portale`,
-collegati tra loro. Il formato delle schede passa a 2 con la voce `servizi`.
+collegati tra loro. Il formato delle schede passa a 3 con la voce `servizi`. Il motore installa anche la console
+(servizi di sistema, indirizzo dietro all'ingresso e al login).
 
 **Serve da Andrea.**
 1. Un server temporaneo Hetzner, separato da quello di takit. Per la prova 8 GB di memoria dovrebbero bastare:
@@ -54,6 +55,18 @@ da un indirizzo interno di infra-TAK.
    il codice della console.
 2. Una copia contiene tutto quello che le schede dichiarano alla voce `dati`, e niente di dichiarato manca.
 3. Un modulo spento a mano fa arrivare l'email di avviso.
+
+**A che punto è.** La tappa si fa a pezzi, perché i primi si provano senza server.
+
+| Pezzo | Che cosa | Stato |
+|---|---|---|
+| 2a | La console legge le schede: una linguetta per modulo, pulsanti presi dalle schede (formato 2) | Fatto il 16/11/2026. Prova 1 superata, in automatico |
+| 2b | La salute dei moduli dalla voce `controllo`; la sorveglianza la legge e avvisa | Da fare. Porta alla prova 3 |
+| 2c | Le copie leggono la voce `dati` | Da fare. Porta alla prova 2 |
+| 2d | La posta diretta, senza passare da infra-TAK | Da fare, serve il laboratorio |
+
+La console gira per ora solo in prova: per metterla su un server serve il motore (tappa 1). Vedi
+[console.md](console.md).
 
 ## Tappa 3 — Rete radio e ICARO come moduli
 

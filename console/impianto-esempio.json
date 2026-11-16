@@ -1,0 +1,7 @@
+{
+  "formato": 1,
+  "profilo": "centrale",
+  "dominio": "esempio.org",
+  "estensioni": [],
+  "lavoro": "/var/lib/takit-stack/console"
+}
