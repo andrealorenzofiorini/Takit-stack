@@ -36,6 +36,27 @@ Questi pulsanti non stanno nelle schede: la console li mette da sola su ogni mod
 quindi anche su un modulo aggiunto con un'estensione. Un modulo non installato, spento apposta o non ancora
 fornito dallo stack non viene misurato e non fa partire avvisi.
 
+## Il secondo accesso
+
+Il primo giorno ingresso e login non ci sono ancora: sono moduli che si installano dalla console. Per questo
+la console ha un secondo accesso, con una password, su una porta sua (19392) e con un certificato provvisorio
+(il browser avvisa: è previsto).
+
+- Si apre con un comando sul server, `takit_console.py apri-accesso`, che mostra la password una volta sola.
+  Sul server resta solo la sua impronta, mai la password.
+- **Non si chiude da solo.** Resta aperto, anche dopo che ingresso e login sono installati, finché
+  l'amministratore non lo chiude dal Riepilogo. Finché è aperto, il Riepilogo lo ricorda.
+- **Si chiude solo entrando dal login.** Chi è entrato con la password non può chiuderlo: così chi lo chiude ha
+  appena dimostrato che il login funziona, e non resta fuori.
+- Chiuso l'accesso, la porta smette di ascoltare e chi era dentro con la password viene buttato fuori. Per
+  riaprirlo serve di nuovo il comando sul server, che cambia la password.
+- Dopo cinque password sbagliate ci si ferma per cinque minuti. Su quella porta conta solo la password: quello
+  che il browser dice di essere non viene letto.
+
+Finché resta aperto, sulla rete c'è una console con i poteri di amministratore protetta solo da quella
+password. È lunga e casuale, ma è buona regola chiuderlo quando non serve, o limitare quella porta al proprio
+indirizzo dal firewall di Hetzner.
+
 ## Come è fatta
 
 Due programmi, nello stesso file `console/takit_console.py`:

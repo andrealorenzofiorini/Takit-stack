@@ -31,6 +31,8 @@ LAVORO_PREDEFINITO = "/var/lib/takit-stack/console"
 SEGRETI_PREDEFINITI = "/etc/takit-stack/segreti.env"
 DATI_PREDEFINITI = "/var/lib/takit-stack/dati"
 MOTORE_PREDEFINITO = "/etc/takit-stack/motore"
+ACCESSO_PREDEFINITO = "/etc/takit-stack/accesso"
+PORTA_DIRETTA_PREDEFINITA = 19392
 RE_PERCORSO = re.compile(r"^/[A-Za-z0-9_./-]{1,200}$")   # niente spazi ne' due punti: finiscono in un elenco
 RE_DOMINIO = re.compile(r"^(?=.{4,120}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
 RE_OSPITE = re.compile(r"^(?=.{1,120}$)[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$")
@@ -42,7 +44,7 @@ RE_SPORCO = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 USCITA_MAX = 60000          # caratteri tenuti del risultato di un'azione
 ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
 CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
-                   "posta", "copie", "campanello", "motore", "docker")
+                   "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta")
 SICUREZZE_POSTA = ("starttls", "ssl", "nessuna")
 
 
@@ -51,11 +53,14 @@ class Impianto:
                  dominio: str = "", lavoro: str = LAVORO_PREDEFINITO, porta: int = PORTA_PREDEFINITA,
                  segreti: str = SEGRETI_PREDEFINITI, dati: str = DATI_PREDEFINITI,
                  posta: Optional[dict] = None, copie: Optional[dict] = None, campanello: bool = False,
-                 motore: str = MOTORE_PREDEFINITO, docker: str = "docker"):
+                 motore: str = MOTORE_PREDEFINITO, docker: str = "docker",
+                 accesso: str = ACCESSO_PREDEFINITO, porta_diretta: int = PORTA_DIRETTA_PREDEFINITA):
         self.profilo, self.radice, self.estensioni = profilo, radice, tuple(estensioni)
         self.dominio, self.lavoro, self.porta = dominio, lavoro, porta
         self.segreti, self.dati, self.posta, self.copie = segreti, dati, posta, copie
         self.motore, self.docker = motore, docker   # dove il motore scrive, e il programma Docker da usare
+        # il secondo accesso alla console (con password, senza passare dal login): certificato e porta
+        self.accesso, self.porta_diretta = accesso, porta_diretta
         self.file = ""         # da quale file e' stato letto, se da un file
         self.campanello = campanello    # se chiamare, a ogni giro riuscito, l'indirizzo segreto di chi sorveglia da fuori
 
@@ -90,7 +95,7 @@ def leggi_impianto(percorso: str) -> Impianto:
     percorsi = {}
     for chiave, predefinito in (("radice", RADICE_STACK), ("lavoro", LAVORO_PREDEFINITO),
                                 ("segreti", SEGRETI_PREDEFINITI), ("dati", DATI_PREDEFINITI),
-                                ("motore", MOTORE_PREDEFINITO)):
+                                ("motore", MOTORE_PREDEFINITO), ("accesso", ACCESSO_PREDEFINITO)):
         v = d.get(chiave, predefinito)
         if not isinstance(v, str) or not RE_PERCORSO.match(v) or ".." in v:
             raise ValueError(f"{percorso}: '{chiave}' deve essere una cartella scritta per intero (/...)")
@@ -134,8 +139,13 @@ def leggi_impianto(percorso: str) -> Impianto:
     docker = d.get("docker", "docker")
     if docker != "docker" and not (isinstance(docker, str) and RE_PERCORSO.match(docker) and ".." not in docker):
         raise ValueError(f"{percorso}: 'docker' deve essere il programma Docker scritto per intero (/...)")
+    porta_diretta = d.get("porta_diretta", PORTA_DIRETTA_PREDEFINITA)
+    if not isinstance(porta_diretta, int) or isinstance(porta_diretta, bool) or not 1024 <= porta_diretta <= 65535 \
+            or porta_diretta == porta:
+        raise ValueError(f"{percorso}: 'porta_diretta' deve essere un numero tra 1024 e 65535, diverso da 'porta'")
     imp = Impianto(profilo, percorsi["radice"], tuple(estensioni), dominio, percorsi["lavoro"], porta,
-                   percorsi["segreti"], percorsi["dati"], posta, copie, campanello, percorsi["motore"], docker)
+                   percorsi["segreti"], percorsi["dati"], posta, copie, campanello, percorsi["motore"], docker,
+                   percorsi["accesso"], porta_diretta)
     imp.file = os.path.abspath(percorso)
     return imp
 

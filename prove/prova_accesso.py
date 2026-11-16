@@ -1,0 +1,188 @@
+"""Prove del secondo accesso alla console: la porta con la password, e come si chiude."""
+import contextlib
+import http.client
+import http.server
+import io
+import json
+import os
+import shutil
+import socket
+import ssl
+import sys
+import threading
+import time
+import unittest
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+RADICE = os.path.dirname(QUI)
+sys.path.insert(0, os.path.join(RADICE, "strumenti"))
+sys.path.insert(0, os.path.join(RADICE, "console"))
+sys.path.insert(0, QUI)
+
+import finto  # noqa: E402
+import takit_console as c  # noqa: E402
+
+
+@unittest.skipUnless(shutil.which("openssl"), "openssl non c'e': prova saltata")
+class SecondoAccesso(unittest.TestCase):
+    def setUp(self):
+        base = finto.cartella_temporanea(self)
+        self.imp = c.Impianto("centrale", radice=finto.scrivi_repository(self, finto.stack_buono()), dominio="esempio.org",
+                              lavoro=os.path.join(base, "lavoro"), accesso=os.path.join(base, "accesso"))
+        for d in (c.LAVORI, c.TMP, c.ESITI):
+            os.makedirs(self.imp.p(*d))
+        self.password = self.apri()
+        c.cmd_lavora(self.imp)
+        self.servizio = c.Servizio(self.imp)
+        self.diretto = self.accendi(c.server_diretto(self.imp, self.servizio, "127.0.0.1", 0))
+        self.interno = self.accendi(http.server.ThreadingHTTPServer(("127.0.0.1", 0), c.gestore_per(self.servizio)))
+
+    def apri(self):
+        testo = io.StringIO()
+        with contextlib.redirect_stdout(testo):
+            self.assertEqual(c.cmd_apri_accesso(self.imp), 0)
+        self.testo_apertura = testo.getvalue()
+        return next(r.split(": ")[1] for r in self.testo_apertura.split("\n") if r.strip().startswith("password:"))
+
+    def accendi(self, server):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server.server_address[1]
+
+    def chiedi(self, porta, metodo, percorso, corpo=None, **intestazioni):
+        if porta == self.diretto:
+            contesto = ssl.create_default_context()
+            contesto.check_hostname, contesto.verify_mode = False, ssl.CERT_NONE
+            k = http.client.HTTPSConnection("127.0.0.1", porta, timeout=5, context=contesto)
+        else:
+            k = http.client.HTTPConnection("127.0.0.1", porta, timeout=5)
+        self.addCleanup(k.close)
+        k.request(metodo, percorso, body=corpo, headers=intestazioni)
+        r = k.getresponse()
+        return r.status, r.read().decode("utf-8"), dict(r.getheaders())
+
+    def entra(self, password):
+        codice, _, intestazioni = self.chiedi(self.diretto, "POST", "/accedi", "password=" + password,
+                                              **{"Content-Type": "application/x-www-form-urlencoded"})
+        return codice, intestazioni.get("Location"), intestazioni.get("Set-Cookie", "")
+
+    def biscotto(self):
+        codice, dove, biscotto = self.entra(self.password)
+        self.assertEqual((codice, dove), (303, "/"))
+        return biscotto.split(";")[0]
+
+    def test_la_password_si_vede_una_volta_e_non_resta_scritta(self):
+        self.assertRegex(self.password, r"^([0-9a-f]{6}-){4}[0-9a-f]{6}$")
+        with open(self.imp.p(*c.ACCESSO)) as f:
+            scritto = f.read()
+        self.assertNotIn(self.password, scritto)
+        self.assertNotIn(self.password.replace("-", ""), scritto)
+        self.assertEqual(os.stat(os.path.join(self.imp.accesso, "chiave.pem")).st_mode & 0o007, 0)
+        self.assertTrue(c.genera_stato(self.imp)["accesso_diretto"]["aperto"])
+
+    def test_senza_password_si_vede_solo_il_modulo_per_entrare(self):
+        codice, pagina, _ = self.chiedi(self.diretto, "GET", "/")
+        self.assertEqual(codice, 200)
+        self.assertIn('name="password"', pagina)
+        self.assertNotIn("STATO", pagina)
+        self.assertEqual(self.chiedi(self.diretto, "GET", "/api/stato")[0], 403)
+
+    def test_sulla_porta_della_password_le_intestazioni_del_login_non_contano(self):
+        finto_login = {"X-Authentik-Username": "anna", "X-Takit-Console": "1"}
+        self.assertEqual(self.chiedi(self.diretto, "GET", "/api/stato", **finto_login)[0], 403)
+        self.assertEqual(self.chiedi(self.diretto, "POST", "/api/azione", json.dumps({"modulo": "copie", "azione": "fai"}),
+                                     **finto_login)[0], 403)
+
+    def test_con_la_password_giusta_si_entra(self):
+        codice, dove, biscotto = self.entra(self.password)
+        self.assertEqual((codice, dove), (303, "/"))
+        for pezzo in ("HttpOnly", "Secure", "SameSite=Strict"):
+            self.assertIn(pezzo, biscotto)
+        codice, testo, _ = self.chiedi(self.diretto, "GET", "/api/stato", Cookie=biscotto.split(";")[0])
+        stato = json.loads(testo)
+        self.assertEqual((codice, stato["utente"], stato["diretto"]), (200, "accesso-diretto", True))
+        self.assertEqual(self.chiedi(self.diretto, "GET", "/", Cookie=biscotto.split(";")[0])[0], 200)
+
+    def test_con_la_password_sbagliata_no_e_dopo_cinque_volte_ci_si_ferma(self):
+        for _ in range(c.TENTATIVI):
+            codice, dove, biscotto = self.entra("sbagliata")
+            self.assertEqual((codice, dove, biscotto), (303, "/?errore=1", ""))
+        self.assertEqual(self.entra(self.password)[1:], ("/?errore=2", ""), "dopo cinque errori anche quella giusta aspetta")
+        self.assertEqual(self.chiedi(self.diretto, "GET", "/api/stato", Cookie=c.BISCOTTO + "=inventato")[0], 403)
+
+    def test_una_richiesta_che_arriva_da_un_altro_sito_non_entra(self):
+        codice, _, intestazioni = self.chiedi(self.diretto, "POST", "/accedi", "password=" + self.password,
+                                              Origin="https://altro.esempio.org")
+        self.assertEqual(codice, 403)
+        self.assertNotIn("Set-Cookie", intestazioni)
+
+    def test_il_nome_del_secondo_accesso_non_si_puo_fingere_dal_login(self):
+        self.assertEqual(self.chiedi(self.interno, "GET", "/api/stato", **{"X-Authentik-Username": c.UTENTE_DIRETTO})[0], 403)
+
+    def test_si_chiude_solo_entrando_dal_login(self):
+        biscotto = self.biscotto()
+        codice, testo, _ = self.chiedi(self.diretto, "POST", "/api/accesso", "{}", Cookie=biscotto, **{"X-Takit-Console": "1"})
+        self.assertEqual(codice, 403)
+        self.assertIn("login", testo)
+        self.assertIsNotNone(c.accesso_aperto(self.imp))
+        codice, testo, _ = self.chiedi(self.interno, "POST", "/api/accesso", "{}",
+                                       **{"X-Authentik-Username": "anna", "X-Takit-Console": "1"})
+        self.assertEqual(codice, 200)
+        self.assertIsNotNone(c.accesso_aperto(self.imp), "resta aperto finche' chi lavora non esegue la richiesta")
+        c.cmd_lavora(self.imp)
+        self.assertIsNone(c.accesso_aperto(self.imp))
+        esito = self.servizio.esito(json.loads(testo)["id"])[1]
+        self.assertEqual((esito["codice"], esito["utente"]), (0, "anna"))
+        self.assertIn("chiuso", esito["uscita"])
+        # da adesso la porta della password non fa piu' entrare nessuno, nemmeno chi era gia' dentro
+        self.assertEqual(self.chiedi(self.diretto, "GET", "/api/stato", Cookie=biscotto)[0], 403)
+        codice, pagina, _ = self.chiedi(self.diretto, "GET", "/")
+        self.assertEqual(codice, 403)
+        self.assertIn("https://admin.esempio.org/", pagina)
+        self.assertEqual(self.entra(self.password)[1], "/?errore=1")
+        self.assertFalse(c.leggi_json(self.imp.p(*c.STATO))["accesso_diretto"]["aperto"])
+
+    def test_non_si_chiude_da_solo(self):
+        """Anche con tutto installato resta aperto finche' l'amministratore non lo chiude."""
+        c.cmd_lavora(self.imp)
+        c.cmd_lavora(self.imp)
+        self.assertIsNotNone(c.accesso_aperto(self.imp))
+        self.assertEqual(self.entra(self.password)[0:2], (303, "/"))
+
+    def test_riaprirlo_cambia_la_password_e_butta_fuori_chi_era_dentro(self):
+        biscotto, vecchia = self.biscotto(), self.password
+        nuova = self.apri()
+        self.assertNotEqual(nuova, vecchia)
+        self.assertEqual(self.chiedi(self.diretto, "GET", "/api/stato", Cookie=biscotto)[0], 403)
+        self.assertEqual(self.entra(vecchia)[1], "/?errore=1")
+        self.assertEqual(self.entra(nuova)[1], "/")
+
+    def test_la_porta_ascolta_solo_finche_l_accesso_e_aperto(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            self.imp.porta_diretta = s.getsockname()[1]
+        ferma = threading.Event()
+        filo = threading.Thread(target=c.guardia_accesso, args=(self.imp, self.servizio, 0.05, ferma), daemon=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            filo.start()
+
+            def aperta():
+                with socket.socket() as s:
+                    s.settimeout(1)
+                    return s.connect_ex(("127.0.0.1", self.imp.porta_diretta)) == 0
+
+            def aspetta(come):
+                fine = time.time() + 5
+                while aperta() != come and time.time() < fine:
+                    time.sleep(0.05)
+                return aperta()
+            self.assertTrue(aspetta(True))
+            c.togli(self.imp.p(*c.ACCESSO))
+            self.assertFalse(aspetta(False))
+            ferma.set()
+            filo.join(timeout=5)
+
+
+if __name__ == "__main__":
+    unittest.main()

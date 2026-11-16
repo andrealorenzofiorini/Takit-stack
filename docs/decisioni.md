@@ -79,11 +79,15 @@ La console rispetta l'ordine delle dipendenze scritto nelle schede. Chieste anch
 controllo automatico degli aggiornamenti di ogni modulo, il caricamento del pacchetto di tak.gov dalla console,
 l'installazione di tutto a partire dalla console.
 
-## Ancora da decidere
+**Il primo giorno si entra nella console da un secondo accesso con password, che non si chiude da solo.** (Andrea)
+Resta aperto finché l'amministratore non lo chiude dalla console. Aggiunta di Claude: si chiude solo entrando
+dal login, così chi lo chiude non resta fuori; finché è aperto il Riepilogo lo ricorda.
 
-- Come si entra nella console il primo giorno, prima che esistano ingresso e login (che sono moduli installati
-  dalla console stessa).
-- Se gli aggiornamenti si installano da soli o solo con un pulsante.
+**Gli aggiornamenti non si installano da soli.** (Andrea)
+La console controlla e avvisa; installa l'amministratore, con un pulsante. Motivo: un aggiornamento che parte
+da solo durante un intervento può lasciare senza server.
+
+## Ancora da decidere
 
 - Le domande aperte dei profili (vedi [quadro.md](quadro.md)).
 - Se CloudTAK resta, ora che ICARO ha la versione Web.

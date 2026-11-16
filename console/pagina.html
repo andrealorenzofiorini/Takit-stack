@@ -386,6 +386,22 @@ function pannelloRiepilogo(p){
   const conto=(n,nome,tipo)=>{const c=el("span","conto");c.append(el("span","spia "+tipo));c.append(el("b",null,String(n)));c.append(nome);conti.append(c);};
   conto(bene.length,"a posto","ok");conto(giu.length,"da guardare",giu.length?"errore":"");conto(altri,"non misurati","");
   v.append(conti);p.append(v);
+  const acc=stato.accesso_diretto;
+  if(acc&&acc.aperto){
+    /* resta aperto finche' non lo chiude l'amministratore: qui glielo si ricorda, e gli si da' il pulsante */
+    const k=el("section","carta"), r=el("div","cartello");r.append(segno("avviso"));const x=el("div");
+    x.append(el("strong",null,"Il secondo accesso è aperto"));
+    x.append(el("span","tenue","Nella console si entra anche con la password, dalla porta "+acc.porta+", senza passare dal login. Chiudilo quando il login funziona e non ti serve più."));
+    r.append(x);k.append(r);
+    if(stato.diretto)k.append(el("p","tenue","Sei entrato proprio da lì. Per chiuderlo entra dal login: così sei sicuro di non restare fuori."));
+    else{const zona=el("div","conferma");zona.hidden=true;const g=el("div","riga");
+      const b=pulsante("Chiudi il secondo accesso","",()=>{zona.hidden=false;
+        zona.replaceChildren(el("div",null,"Chiudere il secondo accesso? Da quel momento si entra solo dal login. Per riaprirlo serve un comando sul server."));
+        const gg=el("div","riga");gg.append(pulsante("Sì, chiudi","pericolo",()=>{zona.hidden=true;lancia({},"/api/accesso","Chiudi il secondo accesso");}));
+        gg.append(pulsante("Annulla","",()=>{zona.hidden=true;b.focus();}));zona.append(gg);});
+      g.append(b);k.append(g);k.append(zona);}
+    p.append(k);
+  }
   if(stato.errori.length){const k=el("section","carta");k.append(el("h2",null,"Errori nelle schede"));const l=el("div","elenco");l.style.marginTop="0";
     for(const x of stato.errori){const r=el("div","el");r.append(segno("errore"));r.append(el("span","t",x));l.append(r);}k.append(l);p.append(k);}
   const z=el("section");z.append(el("h2",null,"Moduli"));const g=el("div","griglia");

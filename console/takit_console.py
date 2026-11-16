@@ -25,12 +25,15 @@ Solo libreria standard di Python.
 import argparse
 import base64
 import fcntl
+import hashlib
+import hmac
 import http.server
 import json
 import os
 import re
 import secrets
 import signal
+import ssl
 import stat
 import subprocess
 import sys
@@ -61,6 +64,15 @@ ESITI = ("pubblico", "esiti")
 IN_CORSO = ("pubblico", "in-corso.json")
 IN_CORSO_TESTO = ("pubblico", "in-corso.txt")
 BLOCCO = ("pubblico", ".blocco")
+# Il secondo accesso: si entra con una password, senza passare dal login. Serve il primo giorno, quando
+# ingresso e login non ci sono ancora, e resta di riserva finche' l'amministratore non lo chiude.
+# Il file c'e' finche' l'accesso e' aperto; dentro c'e' solo l'impronta della password, mai la password.
+ACCESSO = ("pubblico", "accesso-diretto.json")
+UTENTE_DIRETTO = "accesso-diretto"
+BISCOTTO = "takit_sessione"
+SESSIONE_ORE = 12
+TENTATIVI = 5               # password sbagliate prima della pausa
+PAUSA_SECONDI = 300
 
 RE_LAVORO = re.compile(r"^[0-9a-f]{16}$")
 RE_UTENTE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$")
@@ -155,6 +167,7 @@ def genera_stato(imp: Impianto) -> dict:
         "profilo": {"id": imp.profilo, "nome": profilo["nome"] if profilo else imp.profilo,
                     "stato": profilo["stato"] if profilo else ""},
         "dominio": imp.dominio, "estensioni": len(imp.estensioni),
+        "accesso_diretto": {"aperto": accesso_aperto(imp) is not None, "porta": imp.porta_diretta},
         "fermo": bool(errori), "errori": errori[:30], "avvisi": list(s.avvisi)[:30],
         "moduli": moduli, "esiti": esiti,
     }
@@ -201,6 +214,9 @@ def salva_esito(imp: Impianto, esito: dict) -> None:
 
 
 def lavoro_valido(lavoro: dict) -> bool:
+    if lavoro.get("tipo") == "accesso":
+        return (lavoro.get("fai") == "chiudi" and all(isinstance(lavoro.get(k), str) for k in ("id", "utente"))
+                and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"])))
     return (lavoro.get("tipo") == "azione"
             and all(isinstance(lavoro.get(k), str) for k in ("id", "utente", "modulo", "azione"))
             and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"]))
@@ -211,6 +227,17 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     """Esegue una richiesta e ne salva il risultato. Qui si ricontrolla tutto: della pagina non ci si fida."""
     if not lavoro_valido(lavoro):
         return None
+    if lavoro["tipo"] == "accesso":
+        adesso = int(time.time())
+        era_aperto = accesso_aperto(imp) is not None
+        togli(imp.p(*ACCESSO))
+        esito = {"id": lavoro["id"], "tipo": "accesso", "modulo": "", "azione": "chiudi", "utente": lavoro["utente"],
+                 "nome": "Console: Chiudi il secondo accesso", "inizio": adesso, "fine": adesso, "codice": 0,
+                 "uscita": "== In breve\n" + ("✔ Il secondo accesso è chiuso: da adesso si entra solo dal login.\n"
+                                              "  Per riaprirlo serve un comando sul server."
+                                              if era_aperto else "✔ Il secondo accesso era già chiuso.")}
+        salva_esito(imp, esito)
+        return esito
     mid, aid, utente = lavoro["modulo"], lavoro["azione"], lavoro["utente"]
     esito = {"id": lavoro["id"], "tipo": "azione", "modulo": mid, "azione": aid, "nome": f"{mid}: {aid}",
              "utente": utente, "inizio": int(time.time())}
@@ -320,7 +347,18 @@ class Servizio:
             json.dump(lavoro, f)
         os.replace(tmp, self.imp.p(*LAVORI, nome))
 
-    def stato(self, utente: str) -> dict:
+    def chiudi_accesso(self, utente: str, diretto: bool) -> Tuple[int, dict]:
+        """Chiudere il secondo accesso si puo' solo entrando dal login: cosi' non si resta chiusi fuori."""
+        if diretto:
+            return 403, {"errore": "il secondo accesso si chiude solo entrando dal login: cosi' sei sicuro che il login funziona"}
+        with self.blocco:
+            if self.in_corso() or any(e_lavoro_vero(n) for n in self.coda()):
+                return 409, {"errore": "c'e' gia' un lavoro in corso: aspetta che finisca"}
+            lavoro = {"tipo": "accesso", "fai": "chiudi", "id": secrets.token_hex(8), "utente": utente, "ora": int(time.time())}
+            self.accoda(lavoro)
+        return 200, {"id": lavoro["id"]}
+
+    def stato(self, utente: str, diretto: bool = False) -> dict:
         stato = leggi_json(self.imp.p(*STATO))
         coda, corso = self.coda(), self.in_corso()
         vecchio = not isinstance(stato, dict) or time.time() - int(stato.get("generato") or 0) > 120
@@ -335,6 +373,7 @@ class Servizio:
                      "dominio": self.imp.dominio, "estensioni": 0, "fermo": True, "errori": [], "avvisi": [],
                      "moduli": [], "esiti": [], "in_attesa": True}
         stato["utente"] = utente
+        stato["diretto"] = diretto
         if corso:
             corso["uscita"] = leggi(self.imp.p(*IN_CORSO_TESTO))[-3000:]
         stato["in_corso"] = corso
@@ -389,7 +428,81 @@ def leggi_icona() -> bytes:
         return f.read()
 
 
-def gestore_per(servizio: Servizio):
+# --------------------------------------------------------------------------
+# Il secondo accesso: una password al posto del login
+# --------------------------------------------------------------------------
+def impronta(password: str, sale: bytes) -> str:
+    return hashlib.scrypt(password.encode("utf-8"), salt=sale, n=2 ** 14, r=8, p=1, dklen=32).hex()
+
+
+def accesso_aperto(imp: Impianto) -> Optional[dict]:
+    d = leggi_json(imp.p(*ACCESSO))
+    if isinstance(d, dict) and isinstance(d.get("impronta"), str) and isinstance(d.get("sale"), str):
+        return d
+    return None
+
+
+class AccessoDiretto:
+    """Chi entra con la password. Le sessioni valgono finche' l'accesso resta aperto con quella password."""
+
+    def __init__(self, imp: Impianto):
+        self.imp = imp
+        self.sessioni: Dict[str, Tuple[float, str]] = {}
+        self.falliti: List[float] = []
+        self.blocco = threading.Lock()
+
+    def entra(self, password: str) -> Tuple[int, str]:
+        """Restituisce (200, gettone) oppure (403 password sbagliata o accesso chiuso | 429 troppi tentativi, "")."""
+        adesso = time.time()
+        with self.blocco:
+            self.falliti = [x for x in self.falliti if adesso - x < PAUSA_SECONDI]
+            if len(self.falliti) >= TENTATIVI:
+                return 429, ""
+        d = accesso_aperto(self.imp)
+        if d is None:
+            return 403, ""
+        try:
+            giusta = hmac.compare_digest(impronta(password[:200], bytes.fromhex(d["sale"])), d["impronta"])
+        except ValueError:
+            giusta = False
+        with self.blocco:
+            if not giusta:
+                self.falliti.append(adesso)
+                return 403, ""
+            gettone = secrets.token_urlsafe(32)
+            self.sessioni = {k: v for k, v in self.sessioni.items() if v[0] > adesso}
+            self.sessioni[gettone] = (adesso + SESSIONE_ORE * 3600, d["impronta"])
+        return 200, gettone
+
+    def vale(self, gettone: str) -> bool:
+        voce = self.sessioni.get(gettone)
+        d = accesso_aperto(self.imp)
+        return bool(voce and d and voce[0] > time.time() and hmac.compare_digest(voce[1], d["impronta"]))
+
+
+PAGINA_ACCESSO = """<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Console takit</title><link rel="icon" href="/icona.svg">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d131d;color:#e9eef6;
+font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{width:min(92vw,400px);background:#182233;border:1px solid #283650;border-radius:14px;padding:26px}
+img{width:44px;height:44px;border-radius:11px}h1{font-size:1.3rem;margin:14px 0 4px;letter-spacing:-.01em}
+p{margin:0 0 18px;color:#b3bfd2}label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid #283650;background:#0f1724;color:inherit}
+button{width:100%;margin-top:14px;font:inherit;font-weight:650;padding:12px;border:0;border-radius:10px;background:#5fb4ff;color:#06121f;cursor:pointer}
+.no{color:#ff6b5e;font-weight:600;margin:14px 0 0}input:focus-visible,button:focus-visible{outline:3px solid #5fb4ff;outline-offset:2px}</style></head>
+<body><main><img src="/icona.svg" alt=""><h1>Console takit</h1>@@CORPO@@</main></body></html>
+"""
+MODULO_ACCESSO = """<p>Secondo accesso, con la password data all'installazione.</p>
+<form method="post" action="/accedi"><label for="p">Password</label>
+<input id="p" name="password" type="password" autocomplete="current-password" autofocus required>
+<button type="submit">Entra</button></form>@@NOTA@@"""
+NOTE_ACCESSO = {"1": "Password non giusta.", "2": "Troppi tentativi: riprova tra cinque minuti."}
+
+
+def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
+    """Il gestore delle richieste. Con "diretto" e' quello del secondo accesso: li' conta solo la password,
+    e quello che il browser dice di essere (le intestazioni del login) non viene nemmeno letto."""
     pagina, icona = leggi_pagina().encode("utf-8"), leggi_icona()
 
     class Gestore(http.server.BaseHTTPRequestHandler):
@@ -400,7 +513,7 @@ def gestore_per(servizio: Servizio):
         def log_message(self, *a):
             pass
 
-        def _manda(self, codice: int, dati, tipo: str = "application/json; charset=utf-8") -> None:
+        def _manda(self, codice: int, dati, tipo: str = "application/json; charset=utf-8", in_piu=()) -> None:
             corpo = dati if isinstance(dati, bytes) else json.dumps(dati, ensure_ascii=False).encode("utf-8")
             self.send_response(codice)
             self.send_header("Content-Type", tipo)
@@ -408,14 +521,30 @@ def gestore_per(servizio: Servizio):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("Content-Length", str(len(corpo)))
+            for nome, valore in in_piu:
+                self.send_header(nome, valore)
             self.end_headers()
             self.wfile.write(corpo)
 
         def _utente(self) -> str:
-            """L'amministratore che il login ha fatto entrare: lo scrive l'ingresso, dopo aver tolto
-            quello che eventualmente manda il browser. Senza, la richiesta non e' passata dal login."""
+            if diretto is not None:
+                for pezzo in (self.headers.get("Cookie") or "").split(";"):
+                    nome, _, valore = pezzo.strip().partition("=")
+                    if nome == BISCOTTO and diretto.vale(valore):
+                        return UTENTE_DIRETTO
+                return ""
+            # dal login: l'amministratore lo scrive l'ingresso, dopo aver tolto quello che manda il browser
             u = (self.headers.get("X-Authentik-Username") or "").strip()
-            return u if RE_UTENTE.match(u) else ""
+            return u if RE_UTENTE.match(u) and u != UTENTE_DIRETTO else ""
+
+        def _pagina_accesso(self, nota: str = "") -> None:
+            if accesso_aperto(servizio.imp) is None:
+                dove = f"https://admin.{servizio.imp.dominio}/" if servizio.imp.dominio else "l'indirizzo della console"
+                corpo, codice = f"<p>Il secondo accesso è chiuso. Si entra dal login: {dove}</p>", 403
+            else:
+                riga = f'<p class="no">{NOTE_ACCESSO[nota]}</p>' if nota in NOTE_ACCESSO else ""
+                corpo, codice = MODULO_ACCESSO.replace("@@NOTA@@", riga), 200
+            self._manda(codice, PAGINA_ACCESSO.replace("@@CORPO@@", corpo).encode("utf-8"), "text/html; charset=utf-8")
 
         def do_GET(self):  # noqa: N802
             u = urllib.parse.urlsplit(self.path)
@@ -423,52 +552,150 @@ def gestore_per(servizio: Servizio):
                 return self._manda(200, icona, "image/svg+xml")
             utente = self._utente()
             if not utente:
+                if diretto is not None and u.path in ("/", "/index.html"):
+                    return self._pagina_accesso((urllib.parse.parse_qs(u.query).get("errore") or [""])[0])
                 return self._manda(403, {"errore": "serve il login"})
             if u.path in ("/", "/index.html"):
                 return self._manda(200, pagina, "text/html; charset=utf-8")
             if u.path == "/api/stato":
-                return self._manda(200, servizio.stato(utente))
+                return self._manda(200, servizio.stato(utente, diretto is not None))
             if u.path == "/api/esito":
                 codice, risposta = servizio.esito((urllib.parse.parse_qs(u.query).get("id") or [""])[0])
                 return self._manda(codice, risposta)
             self._manda(404, {"errore": "non trovato"})
 
         def do_POST(self):  # noqa: N802
+            percorso = urllib.parse.urlsplit(self.path).path
             try:
                 n = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 n = -1
             if n < 0 or n > 16384:
                 return self._manda(413, {"errore": "richiesta non valida"})
+            grezzo = self.rfile.read(n)
+            # contro i siti che provano a far cliccare il browser dell'amministratore
+            origine = urllib.parse.urlsplit(self.headers.get("Origin") or "").netloc
+            if origine and origine != self.headers.get("Host"):
+                return self._manda(403, {"errore": "richiesta non accettata"})
+            if diretto is not None and percorso == "/accedi":
+                password = (urllib.parse.parse_qs(grezzo.decode("utf-8", "replace")).get("password") or [""])[0]
+                codice, gettone = diretto.entra(password)
+                if codice == 200:
+                    biscotto = f"{BISCOTTO}={gettone}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={SESSIONE_ORE * 3600}"
+                    return self._manda(303, b"", "text/plain", (("Location", "/"), ("Set-Cookie", biscotto)))
+                return self._manda(303, b"", "text/plain", (("Location", "/?errore=" + ("2" if codice == 429 else "1")),))
             try:
-                dati = json.loads(self.rfile.read(n).decode("utf-8") or "null")
+                dati = json.loads(grezzo.decode("utf-8") or "null")
             except (ValueError, UnicodeDecodeError):
                 return self._manda(400, {"errore": "richiesta non valida"})
             utente = self._utente()
             if not utente:
                 return self._manda(403, {"errore": "serve il login"})
-            # contro i siti che provano a far cliccare il browser dell'amministratore
-            origine = urllib.parse.urlsplit(self.headers.get("Origin") or "").netloc
-            if self.headers.get("X-Takit-Console") != "1" or (origine and origine != self.headers.get("Host")):
+            if self.headers.get("X-Takit-Console") != "1":
                 return self._manda(403, {"errore": "richiesta non accettata"})
-            if urllib.parse.urlsplit(self.path).path != "/api/azione":
-                return self._manda(404, {"errore": "non trovato"})
-            codice, risposta = servizio.azione(dati, utente)
+            if percorso == "/api/azione":
+                codice, risposta = servizio.azione(dati, utente)
+            elif percorso == "/api/accesso":
+                codice, risposta = servizio.chiudi_accesso(utente, diretto is not None)
+            else:
+                codice, risposta = 404, {"errore": "non trovato"}
             self._manda(codice, risposta)
 
     return Gestore
 
 
+class ServerCifrato(http.server.ThreadingHTTPServer):
+    """Il server del secondo accesso: cifrato, e la stretta di mano avviene nel filo di chi si collega,
+    cosi' un collegamento lento non blocca gli altri."""
+    daemon_threads = True
+
+    def __init__(self, indirizzo, gestore, contesto: ssl.SSLContext):
+        self.contesto = contesto
+        super().__init__(indirizzo, gestore)
+
+    def finish_request(self, request, client_address):
+        request.settimeout(15)
+        try:
+            cifrato = self.contesto.wrap_socket(request, server_side=True)
+        except (OSError, ssl.SSLError):
+            return
+        super().finish_request(cifrato, client_address)
+
+
+def server_diretto(imp: Impianto, servizio: Servizio, indirizzo: str = "0.0.0.0", porta: Optional[int] = None):
+    contesto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    contesto.minimum_version = ssl.TLSVersion.TLSv1_2
+    contesto.load_cert_chain(os.path.join(imp.accesso, "cert.pem"), os.path.join(imp.accesso, "chiave.pem"))
+    return ServerCifrato((indirizzo, imp.porta_diretta if porta is None else porta),
+                         gestore_per(servizio, AccessoDiretto(imp)), contesto)
+
+
+def guardia_accesso(imp: Impianto, servizio: Servizio, ogni: float = 3.0, ferma: Optional[threading.Event] = None) -> None:
+    """Tiene la porta del secondo accesso aperta solo finche' l'accesso e' aperto: quando l'amministratore
+    lo chiude la porta smette di ascoltare, quando lo riapre (con un comando sul server) riparte."""
+    server = None
+    while not (ferma and ferma.is_set()):
+        aperto = accesso_aperto(imp) is not None
+        if aperto and server is None:
+            try:
+                server = server_diretto(imp, servizio)
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+                print(f"secondo accesso in ascolto sulla porta {imp.porta_diretta}", flush=True)
+            except (OSError, ssl.SSLError) as e:
+                print(f"secondo accesso non avviato: {e}", flush=True)
+                server = None
+        elif not aperto and server is not None:
+            server.shutdown()
+            server.server_close()
+            server = None
+            print("secondo accesso chiuso", flush=True)
+        time.sleep(ogni)
+    if server is not None:
+        server.shutdown()
+        server.server_close()
+
+
 def cmd_servi(imp: Impianto) -> int:
     for d in (LAVORI, TMP):
         os.makedirs(imp.p(*d), exist_ok=True)
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", imp.porta), gestore_per(Servizio(imp)))
+    servizio = Servizio(imp)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", imp.porta), gestore_per(servizio))
     server.daemon_threads = True
+    threading.Thread(target=guardia_accesso, args=(imp, servizio), daemon=True).start()
     print(f"console takit {VERSIONE} in ascolto su 127.0.0.1:{imp.porta}, profilo {imp.profilo}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    return 0
+
+
+def cmd_apri_accesso(imp: Impianto) -> int:
+    """Apre il secondo accesso con una password nuova, che viene mostrata una volta sola."""
+    cert, chiave = os.path.join(imp.accesso, "cert.pem"), os.path.join(imp.accesso, "chiave.pem")
+    if not (os.path.isfile(cert) and os.path.isfile(chiave)):
+        os.makedirs(imp.accesso, mode=0o750, exist_ok=True)
+        r = subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "825",
+                            "-subj", "/CN=takit-console", "-keyout", chiave, "-out", cert], capture_output=True)
+        if r.returncode != 0:
+            print("ERRORE: non riesco a creare il certificato del secondo accesso (serve openssl).")
+            return 1
+        os.chmod(chiave, 0o640)
+    password = "-".join(secrets.token_hex(3) for _ in range(5))     # 120 bit, facile da ricopiare
+    sale = secrets.token_bytes(16)
+    scrivi_json(imp.p(*ACCESSO), {"sale": sale.hex(), "impronta": impronta(password, sale), "aperto_il": int(time.time())})
+    print("== Secondo accesso alla console")
+    print(f"  porta: {imp.porta_diretta}")
+    print(f"  password: {password}")
+    print("\n== In breve")
+    print(f"✔ Aperto. Si entra da https://INDIRIZZO-DEL-SERVER:{imp.porta_diretta}/ (il browser avvisa del certificato: è previsto).")
+    print("! La password si vede solo adesso: copiala. Per cambiarla rilancia questo comando.")
+    return 0
+
+
+def cmd_chiudi_accesso(imp: Impianto) -> int:
+    togli(imp.p(*ACCESSO))
+    print("✔ Secondo accesso chiuso.")
     return 0
 
 
@@ -478,7 +705,7 @@ def cmd_servi(imp: Impianto) -> int:
 def anteprima(imp: Impianto, utente: str = "anteprima") -> str:
     """La pagina con dentro lo stato di adesso. I pulsanti si vedono ma non fanno nulla."""
     stato = genera_stato(imp)
-    stato.update(utente=utente, in_corso=None, in_coda=False, aggiorno=False)
+    stato.update(utente=utente, diretto=False, in_corso=None, in_coda=False, aggiorno=False)
     esiti = {}
     for e in stato["esiti"]:
         for n in os.listdir(imp.p(*ESITI)):
@@ -495,7 +722,9 @@ def main(argomenti: Optional[List[str]] = None) -> int:
     sotto = ap.add_subparsers(dest="comando", required=True)
     for nome, aiuto in (("servi", "il servizio web"), ("lavora", "esegue le richieste in coda"),
                         ("stato", "stampa lo stato che la pagina mostrerebbe"),
-                        ("anteprima", "scrive la pagina in un file solo")):
+                        ("anteprima", "scrive la pagina in un file solo"),
+                        ("apri-accesso", "apre il secondo accesso e mostra la password nuova"),
+                        ("chiudi-accesso", "chiude il secondo accesso")):
         c = sotto.add_parser(nome, help=aiuto)
         c.add_argument("--impianto", required=True, help="il file che dice profilo ed estensioni di questo server")
         if nome == "lavora":
@@ -510,6 +739,10 @@ def main(argomenti: Optional[List[str]] = None) -> int:
         return 2
     if a.comando == "servi":
         return cmd_servi(imp)
+    if a.comando == "apri-accesso":
+        return cmd_apri_accesso(imp)
+    if a.comando == "chiudi-accesso":
+        return cmd_chiudi_accesso(imp)
     if a.comando == "lavora":
         return cmd_lavora(imp, a.sempre)
     if a.comando == "stato":
