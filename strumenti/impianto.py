@@ -212,6 +212,9 @@ def scrivi(percorso: str, testo: str, modo: int = 0o644) -> None:
     os.makedirs(os.path.dirname(percorso), exist_ok=True)
     tmp = f"{percorso}.{secrets.token_hex(4)}.tmp"
     with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, modo), "w", encoding="utf-8") as f:
+        # i permessi devono essere proprio quelli chiesti, qualunque sia la "maschera" di chi lancia il comando:
+        # un file che il servizio web deve leggere non puo' nascere leggibile solo dall'amministratore
+        os.fchmod(f.fileno(), modo)
         f.write(testo)
     os.replace(tmp, percorso)
 

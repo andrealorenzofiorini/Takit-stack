@@ -934,6 +934,7 @@ def cmd_apri_accesso(imp: Impianto, chiedi=None) -> int:
             print("ERRORE: non riesco a creare il certificato del secondo accesso (serve openssl).")
             return 1
         os.chmod(chiave, 0o640)
+        os.chmod(cert, 0o644)
     sale = secrets.token_bytes(16)
     scrivi_json(imp.p(*ACCESSO), {"sale": sale.hex(), "impronta": impronta(password, sale), "aperto_il": int(time.time())})
     print("\n== In breve")

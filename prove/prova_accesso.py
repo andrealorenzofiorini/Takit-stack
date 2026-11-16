@@ -77,6 +77,18 @@ class SecondoAccesso(unittest.TestCase):
         self.assertEqual((codice, dove), (303, "/"))
         return biscotto.split(";")[0]
 
+    def test_il_servizio_web_riesce_a_leggere_che_l_accesso_e_aperto(self):
+        """Trovato sul server di prova: lanciato da un terminale con i permessi stretti, il file nasceva
+        leggibile solo dall'amministratore e la porta della password non si apriva."""
+        vecchia = os.umask(0o077)
+        self.addCleanup(os.umask, vecchia)
+        self.apri("Cresta-Nord-Poncione-41")
+        for file, atteso in ((self.imp.p(*c.ACCESSO), 0o644), (os.path.join(self.imp.accesso, "cert.pem"), 0o644),
+                             (os.path.join(self.imp.accesso, "chiave.pem"), 0o640)):
+            self.assertEqual(os.stat(file).st_mode & 0o777, atteso, file)
+        c.cmd_lavora(self.imp)
+        self.assertEqual(os.stat(self.imp.p(*c.STATO)).st_mode & 0o777, 0o644)
+
     def test_la_password_scelta_non_si_vede_e_non_resta_scritta(self):
         self.assertNotIn(self.password, self.testo_apertura)
         with open(self.imp.p(*c.ACCESSO)) as f:
@@ -234,6 +246,10 @@ class ComandoDiInstallazione(unittest.TestCase):
         self.assertIn('if [ -f "$IMPIANTO" ]; then', self.testo)
         self.assertIn('[ -f "$ETC/segreti.env" ] ||', self.testo)
         self.assertNotIn("rm -rf", self.testo)
+
+    def test_non_stringe_i_permessi_per_i_comandi_che_seguono(self):
+        righe = [r.strip() for r in self.testo.split("\n") if r.strip().startswith("umask")]
+        self.assertEqual([r.split()[1] for r in righe], ["022"])
 
 
 if __name__ == "__main__":

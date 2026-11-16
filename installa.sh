@@ -21,6 +21,7 @@ dici()   { printf '%s\n' "$*"; }
 fatto()  { printf '  ✔ %s\n' "$*"; }
 errore() { printf 'ERRORE: %s\n' "$*" >&2; exit 1; }
 
+umask 022    # i permessi li decide ogni comando: non devono dipendere da come e' impostato il terminale
 [ "$(id -u)" -eq 0 ] || errore "va lanciato come amministratore: sudo bash $0"
 [ -t 0 ] || errore "va lanciato da un terminale: fa due domande e chiede di scegliere una password"
 [ -f "$QUI/console/takit_console.py" ] || errore "non trovo la console accanto a questo file"
@@ -55,7 +56,6 @@ else
     read -r -p "  Profilo (centrale o campo) [centrale]: " profilo
     profilo=${profilo:-centrale}
   done
-  umask 027
   cat > "$IMPIANTO" <<JSON
 {
   "formato": 1,
@@ -71,7 +71,8 @@ else
   "copie": {"cartella": "$VAR/copie"}
 }
 JSON
-  chgrp "$UTENTE" "$IMPIANTO"
+  chown root:"$UTENTE" "$IMPIANTO"
+  chmod 0640 "$IMPIANTO"
   fatto "scritto $IMPIANTO"
 fi
 [ -f "$ETC/segreti.env" ] || install -m 0600 -o root -g root /dev/null "$ETC/segreti.env"
