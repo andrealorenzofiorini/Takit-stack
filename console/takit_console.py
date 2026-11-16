@@ -871,6 +871,12 @@ def cmd_servi(imp: Impianto) -> int:
     for d in (LAVORI, TMP):
         os.makedirs(imp.p(*d), exist_ok=True)
     servizio = Servizio(imp)
+    try:
+        # a ogni avvio si chiede di rileggere le schede: dopo un aggiornamento la pagina non deve
+        # mostrare per minuti la fotografia vecchia dei moduli
+        servizio.accoda({"tipo": "stato"})
+    except OSError:
+        pass
     server = http.server.ThreadingHTTPServer(("127.0.0.1", imp.porta), gestore_per(servizio))
     server.daemon_threads = True
     threading.Thread(target=guardia_accesso, args=(imp, servizio), daemon=True).start()
