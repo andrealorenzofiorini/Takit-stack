@@ -81,3 +81,19 @@ Conseguenze per il modulo `nucleo-tak`:
 - I dati del database vanno in un volume con nome; certificati e registri in cartelle montate, come fa il file
   di composizione ufficiale della variante "full".
 - L'amministratore del TAK Server si registra dopo l'avvio, con l'impronta del certificato `admin.pem`.
+
+### Come lo fa il modulo (scritto il 17/11/2026, da provare)
+
+`moduli/nucleo-tak/servizi/prepara.sh` apre il pacchetto in `<dati>/nucleo-tak/pacchetto-aperto`, costruisce e
+lancia il contenitore dei certificati (una volta sola), copia i certificati in `tak/certs/files`, scrive
+`CoreConfig.xml` (password del database; la password di fabbrica `atakatak` dei certificati sostituita con un
+segreto del server), dà alla cartella `tak/` i permessi dell'utente 1001 e costruisce le due immagini.
+`servizi/compose.yaml` accende database e server; `servizi/dopo.sh` aspetta la porta 8443 e registra il
+certificato dell'amministratore.
+
+Due scelte diverse dalle istruzioni ufficiali, da tenere d'occhio: la cartella `tak/` è montata in `/opt/tak`
+invece di restare dentro l'immagine (così configurazione, certificati e utenti restano sul server e vanno nelle
+copie), e i certificati non usano la password di fabbrica.
+
+Da decidere prima del server vero: i dati scritti nell'autorità di certificazione (paese, regione, città,
+unità). Oggi sono valori generici (`IT`, `takit`); cambiarli dopo vuol dire rifare tutti i certificati.

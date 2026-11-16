@@ -5,7 +5,7 @@
   "icona": "server",
   "descrizione": "Il server TAK ufficiale con il suo database: riceve e distribuisce posizioni, chat e oggetti, firma i certificati dei dispositivi.",
   "tipo": "servizio",
-  "stato": "previsto",
+  "stato": "in-lavorazione",
   "oggi": {"fornitore": "infra-TAK", "nota": "TAK Server 5.8 installato come pacchetto di sistema (non in Docker), in /opt/tak. Nello stack nuovo andrà in Docker: è un passaggio da provare."},
   "origine": {"progetto": "TAK Server", "indirizzo": "https://tak.gov", "licenza": "da verificare", "uso": "pacchetto-ufficiale", "nota": "Si scarica da tak.gov con un account. Non va mai messo in questo repository."},
   "richiede": ["identita"],
@@ -18,13 +18,14 @@
     {"tipo": "porta", "valore": 8443, "accesso": "certificato"},
     {"tipo": "porta", "valore": 8446, "accesso": "login"}
   ],
-  "segreti": ["TAK_DB_PASSWORD", "TAK_CA_PASSWORD", "TAK_CERT_PASSWORD"],
+  "segreti": ["TAK_DB_PASSWORD", "TAK_CERT_PASSWORD"],
   "dati": [
-    {"nome": "certificati", "tipo": "cartella", "nota": "Certificati e chiavi della CA. Persi questi, tutti i dispositivi rifanno l'arruolamento."},
-    {"nome": "CoreConfig.xml", "tipo": "file", "nota": "Configurazione del server."},
-    {"nome": "UserAuthenticationFile.xml", "tipo": "file", "nota": "Permessi dei certificati di servizio."},
-    {"nome": "cot", "tipo": "database", "nota": "Dati TAK: posizioni, chat, missioni, pacchetti."}
+    {"nome": "certificati", "tipo": "cartella", "nota": "Certificati e chiavi della CA. Persi questi, tutti i dispositivi rifanno l'arruolamento.", "percorso": "pacchetto-aperto/tak/certs/files"},
+    {"nome": "CoreConfig.xml", "tipo": "file", "nota": "Configurazione del server.", "percorso": "pacchetto-aperto/tak/CoreConfig.xml"},
+    {"nome": "UserAuthenticationFile.xml", "tipo": "file", "nota": "Permessi dei certificati di servizio.", "percorso": "pacchetto-aperto/tak/UserAuthenticationFile.xml"},
+    {"nome": "cot", "tipo": "database", "nota": "Dati TAK: posizioni, chat, missioni, pacchetti.", "esporta": "copie/esporta-db.sh"}
   ],
   "controllo": {"tipo": "tcp", "bersaglio": "8089", "porta": 8089},
-  "pacchetto": {"nome": "Pacchetto di TAK Server", "descrizione": "Il file takserver-docker-hardened-…zip che si scarica da tak.gov con il proprio account (per la 5.8 è l'unico pacchetto Docker). Si carica qui e resta su questo server: non va in chat né nel repository.", "prefisso": "takserver-docker-hardened-", "estensione": ".zip", "massimo_mb": 3072, "dentro": ["docker/Dockerfile.ca", "docker/Dockerfile.hardened-takserver", "docker/Dockerfile.hardened-takserver-db", "tak/certs/", "tak/db-utils/"]}
+  "pacchetto": {"nome": "Pacchetto di TAK Server", "descrizione": "Il file takserver-docker-hardened-…zip che si scarica da tak.gov con il proprio account (per la 5.8 è l'unico pacchetto Docker). Si carica qui e resta su questo server: non va in chat né nel repository.", "prefisso": "takserver-docker-hardened-", "estensione": ".zip", "massimo_mb": 3072, "dentro": ["docker/Dockerfile.ca", "docker/Dockerfile.hardened-takserver", "docker/Dockerfile.hardened-takserver-db", "tak/certs/", "tak/db-utils/"]},
+  "servizi": {"file": "servizi/compose.yaml", "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh"}
 }

@@ -96,6 +96,7 @@ Senza questa voce il modulo ha il disegno generico (`cubo`).
 | ogni voce di `dati` | `esporta` | In alternativa: un file `.sh` del modulo che scrive il dato in `$TAKIT_COPIA_CARTELLA` (per i database) |
 | ogni sottodominio di `indirizzi` | `porta_locale` | La porta, su questo server, a cui l'ingresso manda chi arriva a quell'indirizzo |
 | scheda | `servizi.file` | Il file Docker Compose del modulo, dentro la sua cartella |
+| scheda | `servizi.prepara`, `servizi.dopo` | File `.sh` del modulo che il motore lancia prima e dopo l'accensione, come amministratore: per quello che Docker Compose da solo non sa fare (aprire un pacchetto, creare certificati, registrare un amministratore). Devono potersi rilanciare senza danni |
 | scheda | `servizi.accesso_protetto` | Solo per il modulo che fa il login: la porta a cui l'ingresso chiede se uno è entrato |
 | scheda | `versione` | `variabile` (il nome usato nel file dei servizi per la versione), `provata` (la versione provata con questo stack) e `novita` (dove guardare se ne esce una nuova: per ora `github`, un progetto, e `togli`, un prefisso da togliere al nome del rilascio) |
 | scheda | `pacchetto` | Un file che l'amministratore carica dalla console: `nome`, `descrizione`, `prefisso` ed `estensione` del nome del file, `massimo_mb`, e `dentro` (le cartelle che deve contenere) |

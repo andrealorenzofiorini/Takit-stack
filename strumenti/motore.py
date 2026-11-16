@@ -27,7 +27,7 @@ from typing import Dict, List, Tuple
 
 import aggiornamenti
 import piano
-from impianto import (Impianto, carica_stack, e_installato, ha_servizi, leggi_impianto, leggi_installati,
+from impianto import (Impianto, carica_stack, e_installato, file_sicuro, ha_servizi, leggi_impianto, leggi_installati,
                       leggi_json, leggi_segreti, moduli_in_uso, scrivi, scrivi_json)
 
 PROGETTO = "takit"
@@ -329,6 +329,30 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             print(f"ERRORE: non riesco a lanciare Docker: {e.strerror}")
             return 127
 
+    def gancio(quale: str) -> int:
+        """Lancia, se la scheda lo prevede, il file del modulo da eseguire prima ("prepara") o dopo ("dopo")
+        l'accensione: e' li' che un modulo fa quello che Docker Compose da solo non sa fare."""
+        file = m["servizi"].get(quale)
+        if not file:
+            return 0
+        percorso, perche = file_sicuro(s.cartella_di[mid], file)
+        if perche:
+            print(f"ERRORE: {perche}.")
+            return 2
+        ambiente = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8",
+                    "LC_ALL": "C.UTF-8", "HOME": os.environ.get("HOME") or "/root", "TAKIT_RADICE": imp.radice,
+                    "TAKIT_DATI": imp.dati, "TAKIT_SEGRETI": imp.segreti, "TAKIT_DOMINIO": imp.dominio,
+                    "TAKIT_MOTORE": esce, "TAKIT_MODULO": mid, "TAKIT_DOCKER": imp.docker}
+        caricato = (leggi_json(imp.p("pacchetti.json")) or {}).get(mid)
+        if isinstance(caricato, dict) and isinstance(caricato.get("nome"), str):
+            ambiente["TAKIT_PACCHETTO"] = os.path.join(imp.dati, mid, "pacchetto", caricato["nome"])
+        sys.stdout.flush()
+        try:
+            return subprocess.run(["/bin/bash", percorso], cwd=s.cartella_di[mid], env=ambiente).returncode
+        except OSError as e:
+            print(f"ERRORE: non riesco a lanciare {file}: {e.strerror}")
+            return 127
+
     def ricarica_ingresso() -> None:
         """L'ingresso rilegge il suo file: cosi' gli indirizzi seguono i moduli installati."""
         ingresso = next((x for x in installati if x != mid and "https" in s.moduli.get(x, {}).get("offre", [])), None)
@@ -392,6 +416,10 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             return 2
         os.makedirs(os.path.join(imp.dati, mid), mode=0o750, exist_ok=True)
         print("  ✔ segreti e indirizzi pronti", flush=True)
+        if gancio("prepara"):
+            print(f"ERRORE: la preparazione di {m['nome']} non è riuscita: non è stato acceso nulla.")
+            return 1
+        sys.stdout.flush()
         codice = docker("up", "-d")
         if codice:
             print(f"ERRORE: Docker non è riuscito ad accendere {m['nome']} (codice {codice}).")
@@ -399,6 +427,9 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         installati[mid] = {"quando": int(time.time()), "acceso": True}
         scrivi_json(imp.p("installati.json"), installati, 0o644)
         ricarica_ingresso()
+        if gancio("dopo"):
+            print(f"ERRORE: {m['nome']} è acceso, ma l'ultima parte dell'installazione non è riuscita.")
+            return 1
         print("\n== In breve")
         print(f"✔ {m['nome']} è installato e acceso.")
         return 0

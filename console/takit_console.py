@@ -85,6 +85,7 @@ RE_NOME_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")
 RE_FILE_CARICATO = re.compile(r"^[0-9a-f]{16}\.dato$")
 RE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 PEZZO = 1 << 20
+ATTESA_SISTEMA = 90 * 60        # installare un modulo puo' voler dire costruire delle immagini: molto piu' di un pulsante normale
 DENTRO_MASSIMO = 20 * (1 << 30)     # un pacchetto che si apre in piu' di 20 GB non e' un pacchetto
 PASSWORD_MINIMA = 12        # la password la sceglie l'amministratore: almeno cosi' lunga
 PAROLE_OVVIE = ("password", "takit", "soccorso", "cnsas", "admin", "12345", "qwerty")
@@ -405,7 +406,7 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         comando = [sys.executable, os.path.join(RADICE_STACK, "strumenti", "motore.py"), "modulo", "--fai", aid[8:],
                    "--modulo", mid, "--impianto", imp.file]
         codice, uscita = lancia_e_segui(comando, RADICE_STACK, ambiente_azione(imp, mid, s.cartella_di[mid], utente),
-                                        imp.p(*IN_CORSO_TESTO))
+                                        imp.p(*IN_CORSO_TESTO), ATTESA_SISTEMA)
         return chiudi(codice, nascondi_segreti(uscita, leggi_segreti(imp)))
     a = next((x for x in controlla.azioni_di(m) if x["id"] == aid), None)
     if a is None:
@@ -475,7 +476,7 @@ class Servizio:
 
     def in_corso(self) -> Optional[dict]:
         d = leggi_json(self.imp.p(*IN_CORSO))
-        if isinstance(d, dict) and time.time() - int(d.get("inizio") or 0) < ATTESA_SCRIPT + 300:
+        if isinstance(d, dict) and time.time() - int(d.get("inizio") or 0) < ATTESA_SISTEMA + 300:
             return d
         return None
 

@@ -192,7 +192,7 @@ class Motore(Banco):
             comando = json.load(f)
         r = subprocess.run(comando + ["config", "--services"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(sorted(r.stdout.split()), ["identita-db", "identita-server", "identita-worker", "ingresso"])
+        self.assertEqual(sorted(r.stdout.split()), ["identita-db", "identita-server", "identita-worker", "ingresso", "nucleo-tak-db", "nucleo-tak-server"])
 
 
 class UnModulo(Banco):
@@ -317,11 +317,135 @@ class UnModulo(Banco):
         self.fai("ingresso", "spegni")
         self.assertEqual(salute.misura_tutti(s, self.imp)["ingresso"]["tipo"], "ignoto")
 
+    def con_i_ganci(self, prepara="exit 0", dopo="exit 0"):
+        """Aggiunge all'ingresso un file da lanciare prima e uno dopo l'accensione."""
+        cartella = os.path.join(self.radice, "moduli", "ingresso")
+        with open(os.path.join(cartella, "modulo.json")) as f:
+            scheda = json.load(f)
+        scheda["servizi"].update(prepara="servizi/prepara.sh", dopo="servizi/dopo.sh")
+        with open(os.path.join(cartella, "modulo.json"), "w") as f:
+            json.dump(scheda, f)
+        for nome, corpo in (("prepara", prepara), ("dopo", dopo)):
+            with open(os.path.join(cartella, "servizi", nome + ".sh"), "w") as f:
+                f.write(f'echo "{nome} $TAKIT_MODULO $TAKIT_DATI" >> {self.registro}\n{corpo}\n')
+
+    def test_prima_e_dopo_l_accensione_il_modulo_fa_la_sua_parte(self):
+        self.con_i_ganci()
+        codice, testo = self.fai("ingresso", "installa")
+        self.assertEqual(codice, 0, testo)
+        righe = self.chiamate()
+        self.assertEqual(righe[0], f"prepara ingresso {self.imp.dati}")
+        self.assertTrue(righe[1].endswith("up -d"))
+        self.assertEqual(righe[2], f"dopo ingresso {self.imp.dati}")
+
+    def test_se_la_preparazione_non_riesce_non_si_accende_nulla(self):
+        self.con_i_ganci(prepara="exit 3")
+        codice, testo = self.fai("ingresso", "installa")
+        self.assertEqual(codice, 1)
+        self.assertIn("non è stato acceso nulla", testo)
+        self.assertEqual(len(self.chiamate()), 1)
+        self.assertEqual(lib.leggi_installati(self.imp), {})
+
+    def test_se_l_ultima_parte_non_riesce_il_modulo_resta_acceso_e_lo_si_dice(self):
+        self.con_i_ganci(dopo="exit 4")
+        codice, testo = self.fai("ingresso", "installa")
+        self.assertEqual(codice, 1)
+        self.assertIn("è acceso, ma l'ultima parte", testo)
+        self.assertTrue(lib.leggi_installati(self.imp)["ingresso"]["acceso"])
+
     def test_i_nomi_dei_pulsanti_di_sistema_sono_riservati(self):
         import controlla
         m = finto.modulo("uno", formato=2, azioni=[{"id": "sistema-installa", "nome": "x", "descrizione": "",
                                                     "file": "azioni/x.sh", "argomenti": []}])
         self.assertTrue([e for e in controlla.controlla_modulo("uno", m, {}) if "riservati alla console" in e])
+
+
+class PreparazioneDelTakServer(unittest.TestCase):
+    """Il file che prepara il TAK Server, con un Docker finto e un pacchetto finto fatto come quello vero."""
+
+    def setUp(self):
+        import zipfile
+        base = finto.cartella_temporanea(self)
+        self.dati, self.segreti = os.path.join(base, "dati"), os.path.join(base, "segreti.env")
+        self.registro = os.path.join(base, "docker.txt")
+        os.makedirs(os.path.join(self.dati, "nucleo-tak", "pacchetto"))
+        self.pacchetto = os.path.join(self.dati, "nucleo-tak", "pacchetto", "takserver-docker-hardened-9.9-RELEASE-1.zip")
+        cima = "takserver-docker-hardened-9.9-RELEASE-1/"
+        with zipfile.ZipFile(self.pacchetto, "w") as z:
+            for nome, testo in (("docker/Dockerfile.ca", "FROM x"), ("docker/Dockerfile.hardened-takserver", "FROM x"),
+                                ("docker/Dockerfile.hardened-takserver-db", "FROM x"), ("tak/configureInDocker.sh", "#!/bin/sh"),
+                                ("tak/certs/cert-metadata.sh", "COUNTRY=US\nSTATE=${STATE}\n"),
+                                ("tak/CoreConfig.example.xml", '<x><connection url="jdbc:postgresql://tak-database:5432/cot" '
+                                 'username="martiuser" password="" />\n<tls keystorePass="atakatak" truststorePass="atakatak"/></x>')):
+                z.writestr(cima + nome, testo)
+        with open(self.segreti, "w") as f:
+            f.write("TAK_DB_PASSWORD=segreto-del-database\nTAK_CERT_PASSWORD=segreto-dei-certificati\n")
+        self.docker = os.path.join(base, "docker")
+        with open(self.docker, "w") as f:      # fa finta: "cp" lascia i certificati, le immagini non ci sono mai
+            f.write(f"""#!/bin/sh
+echo "$@" >> {self.registro}
+case "$1" in
+  cp) mkdir -p "$3"; echo jks > "$3/takserver.jks"; echo p12 > "$3/admin.p12"; echo pem > "$3/admin.pem" ;;
+  inspect) echo true ;;
+  image) exit 1 ;;
+esac
+exit 0
+""")
+        os.chmod(self.docker, 0o755)
+        self.aperto = os.path.join(self.dati, "nucleo-tak", "pacchetto-aperto")
+
+    def prepara(self):
+        ambiente = {"PATH": os.environ["PATH"], "TAKIT_DATI": self.dati, "TAKIT_SEGRETI": self.segreti,
+                    "TAKIT_PACCHETTO": self.pacchetto, "TAKIT_DOCKER": self.docker}
+        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", "servizi", "prepara.sh")],
+                              env=ambiente, capture_output=True, text=True)
+
+    def docker_chiamato(self):
+        with open(self.registro) as f:
+            return f.read()
+
+    def test_apre_il_pacchetto_crea_i_certificati_scrive_la_configurazione_e_costruisce(self):
+        r = self.prepara()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for nome in ("docker/Dockerfile.ca", "tak/CoreConfig.xml", "tak/certs/files/takserver.jks", "tak/certs/files/admin.p12"):
+            self.assertTrue(os.path.isfile(os.path.join(self.aperto, nome)), nome)
+        with open(os.path.join(self.aperto, "tak", "CoreConfig.xml")) as f:
+            configurazione = f.read()
+        self.assertIn('password="segreto-del-database"', configurazione)
+        self.assertEqual(configurazione.count("segreto-dei-certificati"), 2)
+        self.assertNotIn("atakatak", configurazione)
+        with open(os.path.join(self.aperto, "tak", "certs", "cert-metadata.sh")) as f:
+            self.assertIn("COUNTRY=IT", f.read())
+        self.assertTrue(os.access(os.path.join(self.aperto, "tak", "configureInDocker.sh"), os.X_OK))
+        chiamate = self.docker_chiamato()
+        for pezzo in ("-f docker/Dockerfile.ca", "run -d --name takit-tak-ca -e CAPASS takit/tak-ca:corrente",
+                      "-f docker/Dockerfile.hardened-takserver-db --build-arg TARGETARCH=", "-f docker/Dockerfile.hardened-takserver ",
+                      "tag takit/takserver:takserver-docker-hardened-9.9-RELEASE-1 takit/takserver:corrente"):
+            self.assertIn(pezzo, chiamate)
+        for segreto in ("segreto-del-database", "segreto-dei-certificati"):
+            self.assertNotIn(segreto, r.stdout + r.stderr + chiamate, "un segreto e' finito sullo schermo o sulla riga di comando")
+
+    def test_rilanciato_non_rifa_i_certificati(self):
+        self.prepara()
+        os.unlink(self.registro)
+        r = self.prepara()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("non vengono rifatti", r.stdout)
+        self.assertNotIn("Dockerfile.ca", self.docker_chiamato())
+
+    def test_senza_segreti_o_con_un_altro_pacchetto_si_ferma(self):
+        with open(self.segreti, "w") as f:
+            f.write("TAK_DB_PASSWORD=solo-questo\n")
+        self.assertEqual(self.prepara().returncode, 1)
+        self.assertFalse(os.path.exists(self.aperto))
+        with open(self.segreti, "w") as f:
+            f.write("TAK_DB_PASSWORD=uno-qualsiasi\nTAK_CERT_PASSWORD=un-altro-ancora\n")
+        self.assertEqual(self.prepara().returncode, 0)
+        with open(os.path.join(self.aperto, ".pacchetto"), "w") as f:
+            f.write("un-altro-pacchetto\n")
+        r = self.prepara()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("un altro pacchetto", r.stdout)
 
 
 if __name__ == "__main__":

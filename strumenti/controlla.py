@@ -399,10 +399,13 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
             errori.append(f"{dove}: indirizzo {i + 1}: 'porta_locale' vale solo per un sottodominio, ed e' un numero di porta")
     if "servizi" in m:
         servizi = m["servizi"]
-        if not isinstance(servizi, dict) or set(servizi) - {"file", "accesso_protetto"}:
+        if not isinstance(servizi, dict) or set(servizi) - {"file", "accesso_protetto", "prepara", "dopo"}:
             errori.append(f"{dove}: 'servizi' deve avere la voce 'file' e niente altro di sconosciuto")
         else:
             errori += _file_del_modulo(dove, "'servizi.file'", servizi.get("file"), RE_FILE_SERVIZI, cartella_sul_disco)
+            for gancio in ("prepara", "dopo"):      # file lanciati dal motore prima e dopo l'accensione
+                if gancio in servizi:
+                    errori += _file_del_modulo(dove, f"'servizi.{gancio}'", servizi[gancio], RE_FILE_AZIONE, cartella_sul_disco)
             if "accesso_protetto" in servizi and not porta_buona(servizi["accesso_protetto"]):
                 errori.append(f"{dove}: 'servizi.accesso_protetto' e' la porta locale a cui l'ingresso chiede se uno e' entrato")
     if "pacchetto" in m:

@@ -1,0 +1,33 @@
+# TAK Server 5.8, pacchetto Docker "hardened" di tak.gov: database e server.
+# Le due immagini non si scaricano: le costruisce servizi/prepara.sh dal pacchetto caricato nella console,
+# seguendo le istruzioni ufficiali (README_hardened_docker.md nel sorgente pubblico di TAK Server).
+# Differenze volute rispetto alle istruzioni:
+#  - la cartella tak/ del pacchetto aperto e' montata in /opt/tak, cosi' configurazione, certificati,
+#    utenti e registri restano sul server e finiscono nelle copie (le istruzioni la tengono dentro l'immagine);
+#  - i dati del database stanno in un volume con nome.
+services:
+  nucleo-tak-db:
+    image: takit/tak-db:corrente
+    restart: unless-stopped
+    networks:
+      default:
+        aliases:
+          - tak-database        # e' il nome che il file di configurazione di esempio si aspetta
+    volumes:
+      - nucleo-tak-db:/var/lib/postgresql/data
+  nucleo-tak-server:
+    image: takit/takserver:corrente
+    restart: unless-stopped
+    depends_on:
+      - nucleo-tak-db
+    environment:
+      ADMIN_CERT_NAME: admin
+      ADMIN_CERT_PASS: ${TAK_CERT_PASSWORD:?}
+    ports:
+      - "8089:8089"   # dispositivi (posizioni, chat), con certificato
+      - "8443:8443"   # pagina di amministrazione e servizi, con certificato
+      - "8446:8446"   # arruolamento con nome utente e password
+    volumes:
+      - ${TAKIT_DATI:?}/nucleo-tak/pacchetto-aperto/tak:/opt/tak
+volumes:
+  nucleo-tak-db:

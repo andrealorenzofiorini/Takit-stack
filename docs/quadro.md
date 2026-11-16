@@ -15,7 +15,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Login unico (Authentik) (`identita`) | Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali. | infra-TAK | authentik | in-lavorazione |
 | Ingresso (Caddy) (`ingresso`) | La porta d'ingresso di tutte le pagine: riceve le richieste https, tiene i certificati e le passa al modulo giusto. | infra-TAK | Caddy | in-lavorazione |
 | Mappa nel browser (CloudTAK) (`mappa-web`) | La mappa TAK dentro il browser, per la sala operativa. | infra-TAK | CloudTAK | previsto |
-| TAK Server (`nucleo-tak`) | Il server TAK ufficiale con il suo database: riceve e distribuisce posizioni, chat e oggetti, firma i certificati dei dispositivi. | infra-TAK | TAK Server | previsto |
+| TAK Server (`nucleo-tak`) | Il server TAK ufficiale con il suo database: riceve e distribuisce posizioni, chat e oggetti, firma i certificati dei dispositivi. | infra-TAK | TAK Server | in-lavorazione |
 | Portale di arruolamento (TAK Portal) (`portale`) | Dove un volontario chiede l'accesso, un responsabile lo approva e arriva il QR. Gestisce agenzie, gruppi e nominativi. | infra-TAK | TAK Portal | previsto |
 | Posta di servizio (`posta`) | Gli avvisi dello stack (sorveglianza, copie) mandati direttamente al fornitore di posta, senza passare da altri programmi del server. Gli stessi dati servono ai moduli che mandano email per conto loro. | infra-TAK | takit-stack | in-lavorazione |
 | Rete radio (mesh2tak) (`rete-radio`) | Porta sulla mappa TAK le radio LoRa (Meshtastic) attraverso i gateway su Raspberry, e ne gestisce la rete da una pagina. | takit | mesh2tak | previsto |
