@@ -37,12 +37,17 @@ class SecondoAccesso(unittest.TestCase):
         self.diretto = self.accendi(c.server_diretto(self.imp, self.servizio, "127.0.0.1", 0))
         self.interno = self.accendi(http.server.ThreadingHTTPServer(("127.0.0.1", 0), c.gestore_per(self.servizio)))
 
-    def apri(self):
-        testo = io.StringIO()
+    def scegli(self, *risposte):
+        """Lancia il comando come da terminale, rispondendo alle domande con queste righe."""
+        da_dare, testo = list(risposte), io.StringIO()
         with contextlib.redirect_stdout(testo):
-            self.assertEqual(c.cmd_apri_accesso(self.imp), 0)
-        self.testo_apertura = testo.getvalue()
-        return next(r.split(": ")[1] for r in self.testo_apertura.split("\n") if r.strip().startswith("password:"))
+            codice = c.cmd_apri_accesso(self.imp, chiedi=lambda domanda: da_dare.pop(0) if da_dare else "")
+        return codice, testo.getvalue()
+
+    def apri(self, password="Rifugio-Campo-dei-Fiori-1226"):
+        codice, self.testo_apertura = self.scegli(password, password)
+        self.assertEqual(codice, 0, self.testo_apertura)
+        return password
 
     def accendi(self, server):
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -72,12 +77,37 @@ class SecondoAccesso(unittest.TestCase):
         self.assertEqual((codice, dove), (303, "/"))
         return biscotto.split(";")[0]
 
-    def test_la_password_si_vede_una_volta_e_non_resta_scritta(self):
-        self.assertRegex(self.password, r"^([0-9a-f]{6}-){4}[0-9a-f]{6}$")
+    def test_la_password_scelta_non_si_vede_e_non_resta_scritta(self):
+        self.assertNotIn(self.password, self.testo_apertura)
         with open(self.imp.p(*c.ACCESSO)) as f:
             scritto = f.read()
         self.assertNotIn(self.password, scritto)
-        self.assertNotIn(self.password.replace("-", ""), scritto)
+
+    def test_una_password_debole_non_viene_accettata(self):
+        deboli = ("corta1A!", "tuttominuscolo", "123456789012", "Password-2026!", "takit-Varese-2026", "aaaaaaAAAAAA111111",
+                  " Spazio-Davanti-2026", "solominuscoleelunga")
+        for debole in deboli:
+            with self.subTest(password=debole):
+                self.assertTrue(c.password_debole(debole))
+        for buona in ("Rifugio-Campo-dei-Fiori-1226", "una frase lunga che ricordo bene", "Xk9$mP2vLq7w"):
+            with self.subTest(password=buona):
+                self.assertEqual(c.password_debole(buona), "")
+
+    def test_se_la_scelta_non_riesce_l_accesso_resta_com_era(self):
+        prima = c.leggi_json(self.imp.p(*c.ACCESSO))
+        codice, testo = self.scegli("corta", "Cresta-Nord-Poncione-41", "diversa", "tuttominuscolo")
+        self.assertEqual(codice, 1)
+        self.assertIn("non sono uguali", testo)
+        self.assertNotIn("Cresta-Nord-Poncione-41", testo)
+        self.assertEqual(c.leggi_json(self.imp.p(*c.ACCESSO)), prima)
+        self.assertEqual(self.entra(self.password)[1], "/")           # vale ancora quella di prima
+
+    def test_senza_terminale_non_si_sceglie_nulla(self):
+        vero = sys.stdin
+        sys.stdin = io.StringIO("Cresta-Nord-Poncione-41\n")
+        self.addCleanup(setattr, sys, "stdin", vero)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(c.cmd_apri_accesso(self.imp), 2)
         self.assertEqual(os.stat(os.path.join(self.imp.accesso, "chiave.pem")).st_mode & 0o007, 0)
         self.assertTrue(c.genera_stato(self.imp)["accesso_diretto"]["aperto"])
 
@@ -152,8 +182,7 @@ class SecondoAccesso(unittest.TestCase):
 
     def test_riaprirlo_cambia_la_password_e_butta_fuori_chi_era_dentro(self):
         biscotto, vecchia = self.biscotto(), self.password
-        nuova = self.apri()
-        self.assertNotEqual(nuova, vecchia)
+        nuova = self.apri("Sentiero-Tre-Croci-Nord-77")
         self.assertEqual(self.chiedi(self.diretto, "GET", "/api/stato", Cookie=biscotto)[0], 403)
         self.assertEqual(self.entra(vecchia)[1], "/?errore=1")
         self.assertEqual(self.entra(nuova)[1], "/")
@@ -182,6 +211,29 @@ class SecondoAccesso(unittest.TestCase):
             self.assertFalse(aspetta(False))
             ferma.set()
             filo.join(timeout=5)
+
+
+class ComandoDiInstallazione(unittest.TestCase):
+    """Il comando unico di installazione non si puo' provare qui (serve un server): si controlla com'e' scritto."""
+
+    def setUp(self):
+        with open(os.path.join(RADICE, "installa.sh"), encoding="utf-8") as f:
+            self.testo = f.read()
+
+    def test_e_scritto_bene(self):
+        import subprocess
+        r = subprocess.run(["bash", "-n", os.path.join(RADICE, "installa.sh")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_la_password_la_chiede_la_console_e_lo_script_non_la_tocca(self):
+        self.assertIn("takit_console.py\" apri-accesso", self.testo)
+        for vietato in ("getpass", "read -s", "PASSWORD=", "password=", "--password"):
+            self.assertNotIn(vietato, self.testo, f"lo script non deve maneggiare la password ({vietato})")
+
+    def test_non_tocca_quello_che_c_e_gia(self):
+        self.assertIn('if [ -f "$IMPIANTO" ]; then', self.testo)
+        self.assertIn('[ -f "$ETC/segreti.env" ] ||', self.testo)
+        self.assertNotIn("rm -rf", self.testo)
 
 
 if __name__ == "__main__":

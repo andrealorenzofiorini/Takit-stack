@@ -83,6 +83,14 @@ l'installazione di tutto a partire dalla console.
 Resta aperto finché l'amministratore non lo chiude dalla console. Aggiunta di Claude: si chiude solo entrando
 dal login, così chi lo chiude non resta fuori; finché è aperto il Riepilogo lo ricorda.
 
+**La password del secondo accesso la sceglie l'amministratore, al primo lancio del comando di installazione.** (Andrea)
+Scritta due volte nel terminale, mai mostrata. Aggiunta di Claude: almeno 12 caratteri e niente di ovvio, perché
+una password scelta è più debole di una casuale.
+
+**Un solo comando nel terminale, `installa.sh`; tutto il resto dalla console.** (Andrea, con la precisazione di Claude)
+La console non può installare se stessa: quel comando mette Docker e la console sul server e apre il secondo
+accesso. Da lì in poi si lavora dal browser.
+
 **Gli aggiornamenti non si installano da soli.** (Andrea)
 La console controlla e avvisa; installa l'amministratore, con un pulsante. Motivo: un aggiornamento che parte
 da solo durante un intervento può lasciare senza server.

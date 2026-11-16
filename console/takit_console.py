@@ -25,6 +25,7 @@ Solo libreria standard di Python.
 import argparse
 import base64
 import fcntl
+import getpass
 import hashlib
 import hmac
 import http.server
@@ -73,6 +74,8 @@ BISCOTTO = "takit_sessione"
 SESSIONE_ORE = 12
 TENTATIVI = 5               # password sbagliate prima della pausa
 PAUSA_SECONDI = 300
+PASSWORD_MINIMA = 12        # la password la sceglie l'amministratore: almeno cosi' lunga
+PAROLE_OVVIE = ("password", "takit", "soccorso", "cnsas", "admin", "12345", "qwerty")
 
 RE_LAVORO = re.compile(r"^[0-9a-f]{16}$")
 RE_UTENTE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$")
@@ -493,7 +496,7 @@ button{width:100%;margin-top:14px;font:inherit;font-weight:650;padding:12px;bord
 .no{color:#ff6b5e;font-weight:600;margin:14px 0 0}input:focus-visible,button:focus-visible{outline:3px solid #5fb4ff;outline-offset:2px}</style></head>
 <body><main><img src="/icona.svg" alt=""><h1>Console takit</h1>@@CORPO@@</main></body></html>
 """
-MODULO_ACCESSO = """<p>Secondo accesso, con la password data all'installazione.</p>
+MODULO_ACCESSO = """<p>Secondo accesso, con la password scelta all'installazione.</p>
 <form method="post" action="/accedi"><label for="p">Password</label>
 <input id="p" name="password" type="password" autocomplete="current-password" autofocus required>
 <button type="submit">Entra</button></form>@@NOTA@@"""
@@ -670,8 +673,50 @@ def cmd_servi(imp: Impianto) -> int:
     return 0
 
 
-def cmd_apri_accesso(imp: Impianto) -> int:
-    """Apre il secondo accesso con una password nuova, che viene mostrata una volta sola."""
+def password_debole(password: str) -> str:
+    """Perche' una password scelta non va bene, oppure "" se va bene. La sceglie una persona, quindi qui
+    si chiede il minimo che la tenga lontana da chi prova a indovinarla: lunghezza e niente di ovvio."""
+    if len(password) < PASSWORD_MINIMA:
+        return f"deve avere almeno {PASSWORD_MINIMA} caratteri"
+    if len(password) > 200:
+        return "deve avere al massimo 200 caratteri"
+    if password != password.strip():
+        return "non deve iniziare o finire con uno spazio"
+    if len(set(password)) < 6:
+        return "ripete troppo gli stessi caratteri"
+    if any(x in password.lower() for x in PAROLE_OVVIE):
+        return "non deve contenere parole ovvie come password, takit, admin o 12345"
+    tipi = sum(bool(re.search(r, password)) for r in (r"[a-z]", r"[A-Z]", r"[0-9]", r"[^A-Za-z0-9]"))
+    if tipi < 3 and len(password) < 20:
+        return "deve mescolare almeno tre tra minuscole, maiuscole, cifre e segni, oppure essere una frase di almeno 20 caratteri"
+    return ""
+
+
+def cmd_apri_accesso(imp: Impianto, chiedi=None) -> int:
+    """Apre il secondo accesso. La password la sceglie l'amministratore, scrivendola due volte nel terminale:
+    non viene mai mostrata, e sul server resta solo la sua impronta."""
+    if chiedi is None:
+        if not sys.stdin.isatty():
+            print("ERRORE: questo comando va lanciato da un terminale: chiede di scegliere una password.")
+            return 2
+        chiedi = getpass.getpass
+    print("== Secondo accesso alla console")
+    print(f"  Scegli la password: almeno {PASSWORD_MINIMA} caratteri, non ovvia. Mentre scrivi non si vede nulla: è normale.")
+    password = ""
+    for _ in range(3):
+        prima = chiedi("  Password: ")
+        perche = password_debole(prima)
+        if perche:
+            print(f"  ! Questa password non va bene: {perche}.")
+            continue
+        if chiedi("  Ripetila: ") != prima:
+            print("  ! Le due password non sono uguali.")
+            continue
+        password = prima
+        break
+    if not password:
+        print("ERRORE: password non scelta. Il secondo accesso resta com'era: rilancia il comando.")
+        return 1
     cert, chiave = os.path.join(imp.accesso, "cert.pem"), os.path.join(imp.accesso, "chiave.pem")
     if not (os.path.isfile(cert) and os.path.isfile(chiave)):
         os.makedirs(imp.accesso, mode=0o750, exist_ok=True)
@@ -681,15 +726,11 @@ def cmd_apri_accesso(imp: Impianto) -> int:
             print("ERRORE: non riesco a creare il certificato del secondo accesso (serve openssl).")
             return 1
         os.chmod(chiave, 0o640)
-    password = "-".join(secrets.token_hex(3) for _ in range(5))     # 120 bit, facile da ricopiare
     sale = secrets.token_bytes(16)
     scrivi_json(imp.p(*ACCESSO), {"sale": sale.hex(), "impronta": impronta(password, sale), "aperto_il": int(time.time())})
-    print("== Secondo accesso alla console")
-    print(f"  porta: {imp.porta_diretta}")
-    print(f"  password: {password}")
     print("\n== In breve")
-    print(f"✔ Aperto. Si entra da https://INDIRIZZO-DEL-SERVER:{imp.porta_diretta}/ (il browser avvisa del certificato: è previsto).")
-    print("! La password si vede solo adesso: copiala. Per cambiarla rilancia questo comando.")
+    print(f"✔ Aperto. Si entra da https://INDIRIZZO-DEL-SERVER:{imp.porta_diretta}/ con la password che hai scelto.")
+    print("! Il browser avvisa del certificato: è previsto. La password non è scritta da nessuna parte: ricordala.")
     return 0
 
 
@@ -723,7 +764,7 @@ def main(argomenti: Optional[List[str]] = None) -> int:
     for nome, aiuto in (("servi", "il servizio web"), ("lavora", "esegue le richieste in coda"),
                         ("stato", "stampa lo stato che la pagina mostrerebbe"),
                         ("anteprima", "scrive la pagina in un file solo"),
-                        ("apri-accesso", "apre il secondo accesso e mostra la password nuova"),
+                        ("apri-accesso", "apre il secondo accesso: chiede di scegliere la password"),
                         ("chiudi-accesso", "chiude il secondo accesso")):
         c = sotto.add_parser(nome, help=aiuto)
         c.add_argument("--impianto", required=True, help="il file che dice profilo ed estensioni di questo server")

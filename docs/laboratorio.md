@@ -15,10 +15,11 @@ per la prima prova vera e che cosa ci si aspetta di trovare rotto.
 
 ## Che cosa si fa, in ordine
 
-1. Docker sul server, poi questo repository in `/opt/takit-stack`.
-2. Il file dell'impianto in `/etc/takit-stack/impianto.json` (profilo, dominio, posta, copie).
-3. `takit_console.py apri-accesso`: apre il secondo accesso alla console e mostra la password. Da qui in poi si
-   lavora dal browser.
+1. Questo repository in `/opt/takit-stack` (è privato: serve una chiave di sola lettura, come per `Takit-admin`).
+2. `sudo bash /opt/takit-stack/installa.sh`: installa Docker e la console, chiede dominio e profilo e fa
+   scegliere la password del secondo accesso.
+3. Da qui in poi si lavora dal browser, sulla porta 19392. Posta e archivio delle copie si aggiungono al file
+   dell'impianto.
 4. Dalla console: "Installa" su Ingresso, poi su Login. I segreti che può creare li crea il motore; dice quali
    vanno scritti a mano.
 4. `motore.py accendi`: accende ingresso e login. Si guarda se le pagine rispondono con il certificato.

@@ -42,8 +42,11 @@ Il primo giorno ingresso e login non ci sono ancora: sono moduli che si installa
 la console ha un secondo accesso, con una password, su una porta sua (19392) e con un certificato provvisorio
 (il browser avvisa: è previsto).
 
-- Si apre con un comando sul server, `takit_console.py apri-accesso`, che mostra la password una volta sola.
-  Sul server resta solo la sua impronta, mai la password.
+- Si apre con il comando di installazione (`installa.sh`), che al primo lancio chiede di **scegliere la
+  password**, scrivendola due volte nel terminale. Non viene mai mostrata e sul server resta solo la sua
+  impronta. Deve avere almeno 12 caratteri e non essere ovvia: una password scelta da una persona è più
+  debole di una casuale, quindi qui si chiede il minimo che la protegge da chi prova a indovinarla.
+- Per cambiarla o riaprire l'accesso: `takit_console.py apri-accesso`, sempre dal terminale del server.
 - **Non si chiude da solo.** Resta aperto, anche dopo che ingresso e login sono installati, finché
   l'amministratore non lo chiude dal Riepilogo. Finché è aperto, il Riepilogo lo ricorda.
 - **Si chiude solo entrando dal login.** Chi è entrato con la password non può chiuderlo: così chi lo chiude ha
@@ -54,8 +57,8 @@ la console ha un secondo accesso, con una password, su una porta sua (19392) e c
   che il browser dice di essere non viene letto.
 
 Finché resta aperto, sulla rete c'è una console con i poteri di amministratore protetta solo da quella
-password. È lunga e casuale, ma è buona regola chiuderlo quando non serve, o limitare quella porta al proprio
-indirizzo dal firewall di Hetzner.
+password. È buona regola chiuderlo quando non serve, o limitare quella porta al proprio indirizzo dal firewall
+di Hetzner.
 
 ## Come è fatta
 
