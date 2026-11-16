@@ -484,7 +484,7 @@ function cartaPacchetto(m){
     const t=el("p","tenue",mio.fatto+"%");t.id="testo-carico";z.append(t);
     z.append(el("p","tenue","Non chiudere questa pagina finché non ha finito."));k.append(z);return k;}
   if(mio&&mio.errore){const n=el("div","nota");n.append(el("strong",null,"File non caricato"));n.append(el("div",null,mio.errore));k.append(n);}
-  const z=el("div","gruppo"),scelta=el("input");scelta.type="file";scelta.accept=pk.estensione;scelta.hidden=true;
+  const z=el("div","gruppo"),scelta=el("input");z.style.marginTop="14px";scelta.type="file";scelta.accept=pk.estensione;scelta.hidden=true;
   scelta.addEventListener("change",()=>{if(scelta.files.length)caricaFile(m,scelta.files[0]);});
   const b=pulsante(pk.caricato?"Carica un altro file":"Scegli il file da caricare",pk.caricato?"":"primo",()=>scelta.click());
   z.append(scelta);z.append(b);
@@ -552,7 +552,8 @@ function pannelloModulo(p,m){
     if(sis&&sis.installato&&sis.acceso)filaAzione(x,m,{id:"sistema-spegni",nome:"Spegni",descrizione:"Ferma i suoi servizi. I dati restano.",
       conferma:"Spegnere "+m.nome+"? Chi lo sta usando resta fuori finché non lo riaccendi."},"pericolo");
     k.append(x);}
-  if(!m.azioni.length&&!m.apri&&!sis&&!m.pacchetto)k.append(el("p","tenue","Questo modulo non ha ancora pulsanti: per ora si può solo guardare la sua scheda."));
+  if(!m.azioni.length&&!m.apri&&!sis)k.append(el("p","tenue",m.pacchetto?"Per ora qui c'è solo il file da caricare. Il resto arriva quando il modulo avrà i suoi servizi."
+    :"Questo modulo non ha ancora pulsanti: per ora si può solo guardare la sua scheda."));
   due.append(k);
   const s=el("section","carta");s.append(el("h2",null,"Scheda"));const l=el("div","elenco");l.style.marginTop="0";
   const v=(a,b,mono)=>{const e=el("div","el voce2");e.append(el("span",null,a));e.append(el("span",mono?"mono":null,b));l.append(e);};
