@@ -1,20 +1,23 @@
 {
-  "formato": 1,
+  "formato": 3,
   "id": "copie",
   "nome": "Copie di sicurezza",
-  "descrizione": "Ogni notte manda fuori dal server una copia cifrata di tutto quello che i moduli dichiarano alla voce 'dati'.",
+  "descrizione": "Ogni notte raccoglie i dati che le schede dei moduli dichiarano, li cifra e li mette al sicuro, anche fuori dal server. Se manca anche un solo dato dichiarato lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono.",
   "tipo": "strumento",
-  "stato": "previsto",
-  "oggi": {"fornitore": "takit", "nota": "copia-sicurezza.sh 1.1.1 di Takit-admin verso Cloudflare R2. L'elenco di cosa copiare oggi è scritto nel programma; nello stack nuovo lo leggerà dalle schede dei moduli. Il ripristino non è mai stato provato."},
-  "origine": {"progetto": "Takit-admin", "indirizzo": "https://github.com/andrealorenzofiorini/Takit-admin", "licenza": "GPL-3.0", "uso": "richiamato"},
+  "stato": "in-lavorazione",
+  "oggi": {"fornitore": "takit", "nota": "Sul server in funzione c'è la copia di Takit-admin verso Cloudflare R2, con un elenco fisso di cose da copiare. Questa legge le schede."},
+  "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "GPL-3.0", "uso": "interno"},
   "richiede": [],
   "offre": [],
   "usa": ["archivio-s3"],
   "usa_se_presente": ["posta"],
   "indirizzi": [],
   "segreti": ["COPIE_CHIAVE_CIFRATURA", "COPIE_ARCHIVIO_ID", "COPIE_ARCHIVIO_SEGRETO"],
-  "dati": [
-    {"nome": "chiave di cifratura", "tipo": "file", "nota": "Va tenuta anche fuori dal server: senza, le copie non si aprono."}
-  ],
-  "controllo": {"tipo": "stato", "bersaglio": "ultima copia riuscita da meno di 36 ore"}
+  "dati": [],
+  "controllo": {"tipo": "stato", "bersaglio": "ultima copia riuscita da meno di 36 ore", "file": "controllo/stato.sh"},
+  "segreti_forniti": ["COPIE_ARCHIVIO_ID", "COPIE_ARCHIVIO_SEGRETO"],
+  "azioni": [
+    {"id": "copia", "nome": "Fai una copia adesso", "descrizione": "Raccoglie i dati di tutti i moduli, li cifra e li mette al sicuro.", "file": "azioni/copia.sh", "argomenti": [], "evidenza": true},
+    {"id": "verifica", "nome": "Verifica l'ultima copia", "descrizione": "La riapre e controlla che ci sia tutto quello che le schede dichiarano.", "file": "azioni/verifica.sh", "argomenti": []}
+  ]
 }

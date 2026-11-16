@@ -25,8 +25,8 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 2          # il formato con cui nascono le schede nuove
-FORMATI = (1, 2)     # i formati che si leggono: le schede di formato 1 restano valide
+FORMATO = 3          # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3)  # i formati che si leggono: le schede dei formati vecchi restano valide
 TIPI = ("servizio", "strumento", "esterno")
 STATI_MODULO = ("previsto", "in-lavorazione", "pronto")
 STATI_PROFILO = ("bozza", "previsto", "in-lavorazione", "pronto")
@@ -57,7 +57,11 @@ CHIAVI_PROFILO = {
     "moduli": list, "esterni": list,
 }
 CHIAVI_PROFILO_FACOLTATIVE = ("estende", "domande_aperte")
-CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina")   # facoltative, solo dal formato 2
+CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina")   # facoltative, dal formato 2
+CHIAVI_MODULO_FORMATO_3 = ("servizi", "segreti_forniti")   # facoltative, dal formato 3
+RE_RELATIVO = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}){0,5}$")
+RE_FILE_SERVIZI = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}(/[a-z0-9][a-z0-9._-]{0,60}){0,3}\.ya?ml$")
+RE_PERCORSO_WEB = re.compile(r"^/[A-Za-z0-9._~/?&=%-]{0,200}$")
 CHIAVI_AZIONE = ("id", "nome", "descrizione", "file", "argomenti", "evidenza", "conferma")
 PREFISSO_LIBERO = "x-"  # le voci che iniziano cosi' sono del modulo: non vengono mai interpretate
 
@@ -127,7 +131,9 @@ def _voci_sconosciute(dove: str, dati: dict, note: Tuple[str, ...]) -> List[str]
 
 
 def voci_note_del_modulo(m: dict) -> Tuple[str, ...]:
-    return tuple(CHIAVI_MODULO) + (CHIAVI_MODULO_FORMATO_2 if m.get("formato") == 2 else ())
+    formato = m.get("formato") if isinstance(m.get("formato"), int) else 1
+    return (tuple(CHIAVI_MODULO) + (CHIAVI_MODULO_FORMATO_2 if formato >= 2 else ())
+            + (CHIAVI_MODULO_FORMATO_3 if formato >= 3 else ()))
 
 
 def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> List[str]:
@@ -212,7 +218,7 @@ def controlla_interfacce(dati, dove: str = "moduli/interfacce.json") -> Tuple[Di
         return {}, [f"{dove}: deve contenere un elenco 'interfacce'"]
     errori: List[str] = []
     if dati.get("formato") not in FORMATI:
-        errori.append(f"{dove}: 'formato' deve essere 1 o 2")
+        errori.append(f"{dove}: 'formato' deve essere 1, 2 o 3")
     trovate: Dict[str, dict] = {}
     for voce in dati["interfacce"]:
         if not isinstance(voce, dict) or not isinstance(voce.get("id"), str) or not RE_ID.match(voce["id"]):
@@ -242,7 +248,7 @@ def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict], dove: Option
     if errori:
         return errori
     if m["formato"] not in FORMATI:
-        errori.append(f"{dove}: 'formato' deve essere 1 o 2")
+        errori.append(f"{dove}: 'formato' deve essere 1, 2 o 3")
     if m["id"] != cartella:
         errori.append(f"{dove}: 'id' ({m['id']}) deve essere uguale al nome della cartella")
     if not RE_ID.match(cartella):
@@ -327,17 +333,78 @@ def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict], dove: Option
             not isinstance(controllo.get("bersaglio"), str) or not controllo["bersaglio"].strip()):
         errori.append(f"{dove}: 'controllo.bersaglio' deve dire che cosa si controlla")
 
-    if m["formato"] == 2:
+    formato = m["formato"] if m["formato"] in FORMATI else 1
+    if formato >= 2:
         if "azioni" in m:
             errori += controlla_azioni(dove, m, cartella_sul_disco)
         if "pagina" in m:
             errori += controlla_pagina(dove, m)
+    if formato >= 3:
+        errori += controlla_formato_3(dove, m, cartella_sul_disco)
+    return errori
+
+
+def _file_del_modulo(dove: str, che_cosa: str, file, regola, cartella_sul_disco: Optional[str]) -> List[str]:
+    """Un file che la scheda nomina: deve stare davvero dentro la cartella del modulo."""
+    if not isinstance(file, str) or not regola.match(file) or ".." in file:
+        return [f"{dove}: {che_cosa} deve essere un file dentro la cartella del modulo"]
+    if cartella_sul_disco is None:
+        return []
+    percorso = os.path.join(cartella_sul_disco, file)
+    if os.path.islink(percorso) or not os.path.realpath(percorso).startswith(os.path.realpath(cartella_sul_disco) + os.sep):
+        return [f"{dove}: {che_cosa}: il file {file} deve stare davvero dentro la cartella del modulo (niente collegamenti)"]
+    return [] if os.path.isfile(percorso) else [f"{dove}: {che_cosa}: manca il file {file}"]
+
+
+def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> List[str]:
+    """Le voci che servono a una macchina: come si misura il modulo, dove stanno i suoi dati, i suoi servizi."""
+    errori: List[str] = []
+    c = m["controllo"]
+    porta_buona = lambda x: isinstance(x, int) and not isinstance(x, bool) and 1 <= x <= 65535  # noqa: E731
+    if "porta" in c and (c.get("tipo") not in ("tcp", "http") or not porta_buona(c["porta"])):
+        errori.append(f"{dove}: 'controllo.porta' vale solo per i controlli tcp e http, ed e' un numero di porta")
+    if "percorso" in c and (c.get("tipo") != "http" or not isinstance(c["percorso"], str)
+                            or not RE_PERCORSO_WEB.match(c["percorso"])):
+        errori.append(f"{dove}: 'controllo.percorso' vale solo per i controlli http, e inizia con /")
+    if "file" in c:
+        if c.get("tipo") != "stato":
+            errori.append(f"{dove}: 'controllo.file' vale solo per i controlli di tipo stato")
+        else:
+            errori += _file_del_modulo(dove, "'controllo.file'", c["file"], RE_FILE_AZIONE, cartella_sul_disco)
+    for i, d in enumerate(m["dati"]):
+        if not isinstance(d, dict):
+            continue
+        qui = f"{dove}: dati {i + 1}"
+        if "percorso" in d and "esporta" in d:
+            errori.append(f"{qui}: 'percorso' oppure 'esporta', non tutti e due")
+        if "percorso" in d and (not isinstance(d["percorso"], str) or not RE_RELATIVO.match(d["percorso"])
+                                or ".." in d["percorso"]):
+            errori.append(f"{qui}: 'percorso' e' una cartella o un file dentro i dati del modulo, senza / all'inizio")
+        if "esporta" in d:
+            errori += _file_del_modulo(qui, "'esporta'", d["esporta"], RE_FILE_AZIONE, cartella_sul_disco)
+    for i, x in enumerate(m["indirizzi"]):
+        if isinstance(x, dict) and "porta_locale" in x and (x.get("tipo") != "sottodominio"
+                                                             or not porta_buona(x["porta_locale"])):
+            errori.append(f"{dove}: indirizzo {i + 1}: 'porta_locale' vale solo per un sottodominio, ed e' un numero di porta")
+    if "servizi" in m:
+        servizi = m["servizi"]
+        if not isinstance(servizi, dict) or set(servizi) - {"file", "accesso_protetto"}:
+            errori.append(f"{dove}: 'servizi' deve avere la voce 'file' e niente altro di sconosciuto")
+        else:
+            errori += _file_del_modulo(dove, "'servizi.file'", servizi.get("file"), RE_FILE_SERVIZI, cartella_sul_disco)
+            if "accesso_protetto" in servizi and not porta_buona(servizi["accesso_protetto"]):
+                errori.append(f"{dove}: 'servizi.accesso_protetto' e' la porta locale a cui l'ingresso chiede se uno e' entrato")
+    if "segreti_forniti" in m:
+        forniti = m["segreti_forniti"]
+        if not isinstance(forniti, list) or not set(x for x in forniti if isinstance(x, str)) <= set(m["segreti"]) \
+                or not all(isinstance(x, str) for x in forniti):
+            errori.append(f"{dove}: 'segreti_forniti' elenca, tra i segreti del modulo, quelli che deve dare l'amministratore")
     return errori
 
 
 def azioni_di(m: dict) -> List[dict]:
     """Le azioni di una scheda gia' controllata. Una scheda di formato 1 non ne ha, qualunque cosa ci sia scritto."""
-    return list(m.get("azioni", [])) if m.get("formato") == 2 else []
+    return list(m.get("azioni", [])) if m.get("formato") in (2, 3) else []
 
 
 def _giri(nodi: Dict[str, List[str]]) -> List[List[str]]:
@@ -398,7 +465,7 @@ def controlla_forma_profilo(nome_file: str, p, interfacce: Dict[str, dict], dove
     if errori:
         return errori
     if p["formato"] not in FORMATI:
-        errori.append(f"{dove}: 'formato' deve essere 1 o 2")
+        errori.append(f"{dove}: 'formato' deve essere 1, 2 o 3")
     if p["id"] + ".json" != nome_file:
         errori.append(f"{dove}: 'id' ({p['id']}) deve essere uguale al nome del file")
     if p["stato"] not in STATI_PROFILO:

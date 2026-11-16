@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""L'impianto: che cosa gira su questo server, e gli attrezzi comuni a console, sorveglianza, copie e motore.
+
+Il file dell'impianto (per esempio /etc/takit-stack/impianto.json) dice quale profilo gira su questo server,
+con quale dominio, con quali estensioni, dove stanno i segreti e i dati, a chi mandare gli avvisi e dove
+mandare le copie. Nel file non ci sono segreti: quelli stanno in un file a parte, leggibile solo
+dall'amministratore.
+
+Solo libreria standard di Python.
+"""
+import json
+import os
+import re
+import secrets
+import signal
+import stat
+import subprocess
+import sys
+import threading
+import time
+from typing import Dict, List, Optional, Tuple
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+RADICE_STACK = os.path.dirname(QUI)
+sys.path.insert(0, QUI)
+import controlla  # noqa: E402
+
+FORMATO_IMPIANTO = 1
+PORTA_PREDEFINITA = 19391
+LAVORO_PREDEFINITO = "/var/lib/takit-stack/console"
+SEGRETI_PREDEFINITI = "/etc/takit-stack/segreti.env"
+DATI_PREDEFINITI = "/var/lib/takit-stack/dati"
+RE_PERCORSO = re.compile(r"^/[A-Za-z0-9_./-]{1,200}$")   # niente spazi ne' due punti: finiscono in un elenco
+RE_DOMINIO = re.compile(r"^(?=.{4,120}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
+RE_OSPITE = re.compile(r"^(?=.{1,120}$)[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$")
+RE_EMAIL = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,24}$")
+RE_CONTENITORE = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
+RE_SEGRETO_RIGA = re.compile(r"^([A-Z][A-Z0-9_]{2,40})=(.*)$")
+RE_COLORI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][A-Za-z0-9]|\r")
+RE_SPORCO = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+USCITA_MAX = 60000          # caratteri tenuti del risultato di un'azione
+ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
+CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
+                   "posta", "copie", "campanello")
+SICUREZZE_POSTA = ("starttls", "ssl", "nessuna")
+
+
+class Impianto:
+    def __init__(self, profilo: str, radice: str = RADICE_STACK, estensioni: Tuple[str, ...] = (),
+                 dominio: str = "", lavoro: str = LAVORO_PREDEFINITO, porta: int = PORTA_PREDEFINITA,
+                 segreti: str = SEGRETI_PREDEFINITI, dati: str = DATI_PREDEFINITI,
+                 posta: Optional[dict] = None, copie: Optional[dict] = None, campanello: bool = False):
+        self.profilo, self.radice, self.estensioni = profilo, radice, tuple(estensioni)
+        self.dominio, self.lavoro, self.porta = dominio, lavoro, porta
+        self.segreti, self.dati, self.posta, self.copie = segreti, dati, posta, copie
+        self.file = ""         # da quale file e' stato letto, se da un file
+        self.campanello = campanello    # se chiamare, a ogni giro riuscito, l'indirizzo segreto di chi sorveglia da fuori
+
+    def p(self, *pezzi: str) -> str:
+        return os.path.join(self.lavoro, *pezzi)
+
+
+def leggi_impianto(percorso: str) -> Impianto:
+    """Legge il file dell'impianto. Se qualcosa non va lo dice con ValueError, in parole semplici."""
+    try:
+        with open(percorso, encoding="utf-8") as f:
+            d = json.load(f)
+    except OSError as e:
+        raise ValueError(f"non riesco a leggere {percorso}: {e.strerror}")
+    except ValueError as e:
+        raise ValueError(f"{percorso} non e' scritto bene: {e}")
+    if not isinstance(d, dict) or d.get("formato") != FORMATO_IMPIANTO:
+        raise ValueError(f"{percorso}: 'formato' deve essere {FORMATO_IMPIANTO}")
+    for k in d:
+        if k not in CHIAVI_IMPIANTO and not k.startswith(controlla.PREFISSO_LIBERO):
+            raise ValueError(f"{percorso}: voce '{k}' non prevista")
+    profilo = d.get("profilo")
+    if not isinstance(profilo, str) or not controlla.RE_ID.match(profilo):
+        raise ValueError(f"{percorso}: 'profilo' deve essere il nome di un profilo, per esempio centrale")
+    dominio = d.get("dominio", "")
+    if not isinstance(dominio, str) or (dominio and not RE_DOMINIO.match(dominio)):
+        raise ValueError(f"{percorso}: 'dominio' deve essere un dominio, per esempio takit.org")
+    estensioni = d.get("estensioni", [])
+    if (not isinstance(estensioni, list) or len(estensioni) > 20
+            or not all(isinstance(x, str) and RE_PERCORSO.match(x) and ".." not in x for x in estensioni)):
+        raise ValueError(f"{percorso}: 'estensioni' deve essere un elenco di cartelle scritte per intero (/...)")
+    percorsi = {}
+    for chiave, predefinito in (("radice", RADICE_STACK), ("lavoro", LAVORO_PREDEFINITO),
+                                ("segreti", SEGRETI_PREDEFINITI), ("dati", DATI_PREDEFINITI)):
+        v = d.get(chiave, predefinito)
+        if not isinstance(v, str) or not RE_PERCORSO.match(v) or ".." in v:
+            raise ValueError(f"{percorso}: '{chiave}' deve essere una cartella scritta per intero (/...)")
+        percorsi[chiave] = v
+    porta = d.get("porta", PORTA_PREDEFINITA)
+    if not isinstance(porta, int) or isinstance(porta, bool) or not 1024 <= porta <= 65535:
+        raise ValueError(f"{percorso}: 'porta' deve essere un numero tra 1024 e 65535")
+    posta = d.get("posta")
+    if posta is not None:
+        buona = (isinstance(posta, dict) and set(posta) <= {"server", "porta", "sicurezza", "mittente", "destinatari"}
+                 and isinstance(posta.get("server"), str) and RE_OSPITE.match(posta["server"])
+                 and isinstance(posta.get("porta"), int) and 1 <= posta["porta"] <= 65535
+                 and posta.get("sicurezza", "starttls") in SICUREZZE_POSTA
+                 and isinstance(posta.get("mittente"), str) and RE_EMAIL.match(posta["mittente"])
+                 and isinstance(posta.get("destinatari"), list) and 1 <= len(posta["destinatari"]) <= 10
+                 and all(isinstance(x, str) and RE_EMAIL.match(x) for x in posta["destinatari"]))
+        if not buona:
+            raise ValueError(f"{percorso}: 'posta' deve avere server, porta, mittente e destinatari scritti bene")
+        if posta.get("sicurezza") == "nessuna" and posta["server"] not in ("127.0.0.1", "localhost"):
+            raise ValueError(f"{percorso}: la posta senza cifratura si puo' usare solo verso questo stesso server")
+        posta = dict(posta, sicurezza=posta.get("sicurezza", "starttls"))
+    copie = d.get("copie")
+    if copie is not None:
+        archivio = copie.get("archivio") if isinstance(copie, dict) else None
+        buona = (isinstance(copie, dict) and set(copie) <= {"cartella", "tieni", "archivio"}
+                 and isinstance(copie.get("cartella"), str) and RE_PERCORSO.match(copie["cartella"])
+                 and ".." not in copie["cartella"]
+                 and isinstance(copie.get("tieni", 7), int) and 1 <= copie.get("tieni", 7) <= 400
+                 and (archivio is None or (isinstance(archivio, dict) and set(archivio) == {"indirizzo", "contenitore"}
+                                           and isinstance(archivio["indirizzo"], str)
+                                           and re.match(r"^https://[A-Za-z0-9.-]{4,120}$", archivio["indirizzo"])
+                                           and isinstance(archivio["contenitore"], str)
+                                           and RE_CONTENITORE.match(archivio["contenitore"]))))
+        if not buona:
+            raise ValueError(f"{percorso}: 'copie' deve avere una cartella scritta per intero; 'tieni' e 'archivio' "
+                             "sono facoltativi")
+        copie = dict(copie, tieni=copie.get("tieni", 7))
+    campanello = d.get("campanello", False)
+    if not isinstance(campanello, bool):
+        raise ValueError(f"{percorso}: 'campanello' deve essere true o false")
+    imp = Impianto(profilo, percorsi["radice"], tuple(estensioni), dominio, percorsi["lavoro"], porta,
+                   percorsi["segreti"], percorsi["dati"], posta, copie, campanello)
+    imp.file = os.path.abspath(percorso)
+    return imp
+
+
+def leggi_segreti(imp: Impianto) -> Dict[str, str]:
+    """I segreti di questo server: righe NOME=valore in un file che legge solo l'amministratore."""
+    trovati: Dict[str, str] = {}
+    try:
+        with open(imp.segreti, encoding="utf-8") as f:
+            for riga in f:
+                m = RE_SEGRETO_RIGA.match(riga.rstrip("\n"))
+                if m:
+                    trovati[m.group(1)] = m.group(2)
+    except OSError:
+        pass
+    return trovati
+
+
+def nascondi_segreti(testo: str, segreti: Dict[str, str]) -> str:
+    """Toglie dal testo i valori dei segreti: un risultato finisce nella pagina e nelle email."""
+    for valore in sorted((v for v in segreti.values() if len(v) >= 6), key=len, reverse=True):
+        testo = testo.replace(valore, "•••")
+    return testo
+
+
+def leggi_json(percorso: str, altrimenti=None):
+    try:
+        with open(percorso, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return altrimenti
+
+
+def leggi(percorso: str) -> str:
+    try:
+        with open(percorso, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def scrivi(percorso: str, testo: str, modo: int = 0o644) -> None:
+    os.makedirs(os.path.dirname(percorso), exist_ok=True)
+    tmp = f"{percorso}.{secrets.token_hex(4)}.tmp"
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, modo), "w", encoding="utf-8") as f:
+        f.write(testo)
+    os.replace(tmp, percorso)
+
+
+def scrivi_json(percorso: str, dati, modo: int = 0o644) -> None:
+    scrivi(percorso, json.dumps(dati, ensure_ascii=False), modo)
+
+
+def togli(percorso: str) -> None:
+    try:
+        os.unlink(percorso)
+    except OSError:
+        pass
+
+
+def carica_stack(imp: Impianto) -> "controlla.Stack":
+    return controlla.carica(imp.radice, list(imp.estensioni))
+
+def moduli_in_uso(s, imp: Impianto) -> List[str]:
+    """I moduli del profilo di questo impianto, nell'ordine in cui il profilo li elenca."""
+    if imp.profilo not in s.effettivi:
+        return []
+    return [mid for mid in s.effettivi[imp.profilo][0] if mid in s.moduli]
+
+def pulisci_uscita(grezzo: bytes) -> str:
+    testo = grezzo.decode("utf-8", errors="replace")
+    return RE_SPORCO.sub("", RE_COLORI.sub("", testo))
+
+def file_sicuro(cartella: str, file: str) -> Tuple[str, str]:
+    """Il file di un'azione, solo se sta davvero nella cartella del modulo e nessun altro puo' cambiarlo.
+
+    Restituisce (percorso, "") oppure ("", perche' no)."""
+    percorso = os.path.join(cartella, file)
+    vera = os.path.realpath(cartella)
+    if os.path.islink(percorso) or not os.path.realpath(percorso).startswith(vera + os.sep):
+        return "", f"il file {file} non sta nella cartella del modulo"
+    try:
+        st = os.lstat(percorso)
+    except OSError:
+        return "", f"manca il file {file}"
+    if not stat.S_ISREG(st.st_mode):
+        return "", f"{file} non e' un file"
+    da_guardare, qui = [percorso], os.path.dirname(os.path.realpath(percorso))
+    while qui.startswith(vera):
+        da_guardare.append(qui)
+        if qui == vera:
+            break
+        qui = os.path.dirname(qui)
+    for x in da_guardare:
+        st = os.stat(x)
+        if st.st_mode & 0o022 or st.st_uid not in (0, os.geteuid()):
+            return "", f"{os.path.relpath(x, vera)} puo' essere cambiato da altri utenti del server: non lo lancio"
+    return percorso, ""
+
+def ambiente_azione(imp: Impianto, mid: str, cartella: str, utente: str,
+                    in_piu: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """Quello che un file lanciato sa del posto in cui gira. Niente altro passa dall'ambiente di chi lavora."""
+    ambiente = {
+        "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "HOME": os.environ.get("HOME") or "/root",
+        "TAKIT_RADICE": imp.radice, "TAKIT_PROFILO": imp.profilo, "TAKIT_DOMINIO": imp.dominio,
+        "TAKIT_ESTENSIONI": ":".join(imp.estensioni),
+        "TAKIT_MODULO": mid, "TAKIT_CARTELLA_MODULO": cartella, "TAKIT_UTENTE": utente,
+        "TAKIT_IMPIANTO": imp.file or "", "TAKIT_DATI": imp.dati, "TAKIT_SEGRETI": imp.segreti,
+    }
+    ambiente.update(in_piu or {})
+    return ambiente
+
+def lancia_e_segui(comando: List[str], cartella: str, ambiente: Dict[str, str], file_vivo: Optional[str],
+                   attesa: int = ATTESA_SCRIPT) -> Tuple[int, str]:
+    """Lancia un comando e intanto tiene aggiornato un file con le ultime righe, per la pagina."""
+    try:
+        p = subprocess.Popen(comando, cwd=cartella, env=ambiente, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    except OSError as e:
+        return 127, f"ERRORE: non riesco ad avviarlo: {e.strerror}"
+    pezzi: List[bytes] = []
+    quanti = [0, 0.0]
+
+    def leggi_uscita() -> None:
+        for riga in iter(p.stdout.readline, b""):
+            if quanti[0] < USCITA_MAX:
+                pezzi.append(riga)
+                quanti[0] += len(riga)
+            if file_vivo and time.time() - quanti[1] > 0.4:
+                quanti[1] = time.time()
+                try:
+                    scrivi(file_vivo, pulisci_uscita(b"".join(pezzi[-12:]))[-3000:])
+                except OSError:
+                    pass
+
+    lettore = threading.Thread(target=leggi_uscita, daemon=True)
+    lettore.start()
+    fermato = False
+    try:
+        codice = p.wait(timeout=attesa)
+    except subprocess.TimeoutExpired:
+        fermato = True
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        p.wait()
+        codice = 124
+    lettore.join(timeout=5)
+    try:
+        p.stdout.close()
+    except OSError:
+        pass
+    uscita = pulisci_uscita(b"".join(pezzi))[:USCITA_MAX]
+    if quanti[0] >= USCITA_MAX:
+        uscita += "\n! Il resto del testo e' stato tagliato: era troppo lungo."
+    if fermato:
+        uscita += f"\nERRORE: fermato dopo {attesa // 60} minuti senza finire."
+    return codice, uscita

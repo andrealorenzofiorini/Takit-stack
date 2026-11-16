@@ -247,9 +247,13 @@ const TIPI={"servizio":"Servizio che resta acceso","strumento":"Strumento che si
 const USI={"immagine-ufficiale":"immagine ufficiale","pacchetto-ufficiale":"pacchetto ufficiale","richiamato":"richiamato dal suo repository",
   "interno":"scritto in questo repository","servizio-esterno":"servizio esterno","da-scrivere":"da scrivere"};
 const ACCESSI={"pubblico":"aperto a tutti","login":"con il login","login-amministratori":"solo amministratori","certificato":"con il certificato","chiave-ssh":"con la chiave SSH"};
-/* il pallino diventa rosso solo se l'ultima operazione e' fallita: la salute dei servizi non si misura ancora */
+/* il pallino: verde se il modulo risponde, rosso se non risponde o se l'ultima operazione e' fallita,
+   grigio se la sua scheda non dice come misurarlo */
 function statoModulo(m){
+  const s=m.salute||{tipo:"ignoto"};
+  if(s.tipo==="errore")return {tipo:"errore",testo:"Non risponde"+(s.testo?": "+s.testo:"")};
   if(m.ultimo&&m.ultimo.codice!==0)return {tipo:"errore",testo:"L'ultima operazione non è riuscita"};
+  if(s.tipo==="ok")return {tipo:"ok",testo:"Risponde"+(s.testo?" · "+s.testo:"")};
   let testo=STATI[m.stato]||m.stato;
   if(m.stato!=="pronto"&&OGGI[m.oggi.fornitore])testo+=" · "+OGGI[m.oggi.fornitore];
   if(m.ultimo)testo+=" · ultima operazione "+quando(m.ultimo.fine);
@@ -291,6 +295,11 @@ function pannelloRiepilogo(p){
   if(stato.in_attesa){const k=el("section","carta");k.append(el("p","tenue","Leggo le schede dei moduli…"));p.append(k);return;}
   if(stato.errori.length)p.append(cartaElenco("Le schede hanno errori: i pulsanti sono fermi",
     "Vanno sistemate nel repository. Finché ci sono errori la console non lancia nulla.","errore",stato.errori));
+  const giu=stato.moduli.filter(m=>m.salute&&m.salute.tipo==="errore"), misurati=stato.moduli.filter(m=>m.salute&&m.salute.tipo!=="ignoto");
+  if(misurati.length){const k=el("section","carta");const r=el("div","cartello");r.append(segno(giu.length?"errore":"ok"));const t=el("div");
+    t.append(el("strong",null,giu.length?(giu.length===1?"Un modulo non risponde":giu.length+" moduli non rispondono"):"Tutto risponde"));
+    t.append(el("span","tenue",giu.length?giu.map(m=>m.nome).join(", "):misurati.length+" moduli controllati "+quando(stato.generato)));
+    r.append(t);k.append(r);p.append(k);}
   const c=el("section","carta");c.append(el("h3",null,"Moduli · "+stato.profilo.nome));
   for(const m of stato.moduli){const st=statoModulo(m);inFila(c,fila(m.nome,st.testo,el("span","punto "+st.tipo),()=>vai(m.id,true)));}
   if(!stato.moduli.length)c.append(el("p","tenue","Nessun modulo da mostrare."));

@@ -1,5 +1,5 @@
 {
-  "formato": 1,
+  "formato": 3,
   "id": "ingresso",
   "nome": "Ingresso (Caddy)",
   "descrizione": "La porta d'ingresso di tutte le pagine: riceve le richieste https, tiene i certificati e le passa al modulo giusto.",
@@ -19,5 +19,5 @@
   "dati": [
     {"nome": "certificati", "tipo": "cartella", "nota": "Certificati https. Si possono rigenerare, ma tenerli evita i limiti di Let's Encrypt."}
   ],
-  "controllo": {"tipo": "tcp", "bersaglio": "443"}
+  "controllo": {"tipo": "tcp", "bersaglio": "443", "porta": 443}
 }

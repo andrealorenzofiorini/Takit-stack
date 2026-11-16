@@ -43,11 +43,12 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE_STACK = os.path.dirname(QUI)
 sys.path.insert(0, os.path.join(RADICE_STACK, "strumenti"))
 import controlla  # noqa: E402
+import salute  # noqa: E402
+from impianto import (ATTESA_SCRIPT, Impianto, ambiente_azione, carica_stack, file_sicuro,  # noqa: E402,F401
+                      lancia_e_segui, leggi, leggi_impianto, leggi_json, leggi_segreti, moduli_in_uso,
+                      nascondi_segreti, pulisci_uscita, scrivi, scrivi_json, togli)
 
 VERSIONE = "2.0.0-alfa.1"
-FORMATO_IMPIANTO = 1
-PORTA_PREDEFINITA = 19391
-LAVORO_PREDEFINITO = "/var/lib/takit-stack/console"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -59,118 +60,16 @@ BLOCCO = ("pubblico", ".blocco")
 
 RE_LAVORO = re.compile(r"^[0-9a-f]{16}$")
 RE_UTENTE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$")
-RE_PERCORSO = re.compile(r"^/[A-Za-z0-9_./-]{1,200}$")   # niente spazi ne' due punti: finiscono in un elenco
-RE_DOMINIO = re.compile(r"^(?=.{4,120}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
-RE_COLORI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][A-Za-z0-9]|\r")
-RE_SPORCO = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
-USCITA_MAX = 60000          # caratteri tenuti del risultato di un'azione
-ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
 ESITI_TENUTI = 40
 LAVORO_MAX = 4096           # una richiesta piu' grande di cosi' non e' una richiesta
 SENZA_ATTESA = ("stato",)   # lavori di servizio: non occupano la console
-CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta")
-
-
-# --------------------------------------------------------------------------
-# L'impianto: quale profilo gira su questo server, con quali estensioni
-# --------------------------------------------------------------------------
-class Impianto:
-    def __init__(self, profilo: str, radice: str = RADICE_STACK, estensioni: Tuple[str, ...] = (),
-                 dominio: str = "", lavoro: str = LAVORO_PREDEFINITO, porta: int = PORTA_PREDEFINITA):
-        self.profilo, self.radice, self.estensioni = profilo, radice, tuple(estensioni)
-        self.dominio, self.lavoro, self.porta = dominio, lavoro, porta
-
-    def p(self, *pezzi: str) -> str:
-        return os.path.join(self.lavoro, *pezzi)
-
-
-def leggi_impianto(percorso: str) -> Impianto:
-    """Legge il file dell'impianto. Se qualcosa non va lo dice con ValueError, in parole semplici."""
-    try:
-        with open(percorso, encoding="utf-8") as f:
-            d = json.load(f)
-    except OSError as e:
-        raise ValueError(f"non riesco a leggere {percorso}: {e.strerror}")
-    except ValueError as e:
-        raise ValueError(f"{percorso} non e' scritto bene: {e}")
-    if not isinstance(d, dict) or d.get("formato") != FORMATO_IMPIANTO:
-        raise ValueError(f"{percorso}: 'formato' deve essere {FORMATO_IMPIANTO}")
-    for k in d:
-        if k not in CHIAVI_IMPIANTO and not k.startswith(controlla.PREFISSO_LIBERO):
-            raise ValueError(f"{percorso}: voce '{k}' non prevista")
-    profilo = d.get("profilo")
-    if not isinstance(profilo, str) or not controlla.RE_ID.match(profilo):
-        raise ValueError(f"{percorso}: 'profilo' deve essere il nome di un profilo, per esempio centrale")
-    dominio = d.get("dominio", "")
-    if not isinstance(dominio, str) or (dominio and not RE_DOMINIO.match(dominio)):
-        raise ValueError(f"{percorso}: 'dominio' deve essere un dominio, per esempio takit.org")
-    estensioni = d.get("estensioni", [])
-    if (not isinstance(estensioni, list) or len(estensioni) > 20
-            or not all(isinstance(x, str) and RE_PERCORSO.match(x) and ".." not in x for x in estensioni)):
-        raise ValueError(f"{percorso}: 'estensioni' deve essere un elenco di cartelle scritte per intero (/...)")
-    percorsi = {}
-    for chiave, predefinito in (("radice", RADICE_STACK), ("lavoro", LAVORO_PREDEFINITO)):
-        v = d.get(chiave, predefinito)
-        if not isinstance(v, str) or not RE_PERCORSO.match(v) or ".." in v:
-            raise ValueError(f"{percorso}: '{chiave}' deve essere una cartella scritta per intero (/...)")
-        percorsi[chiave] = v
-    porta = d.get("porta", PORTA_PREDEFINITA)
-    if not isinstance(porta, int) or isinstance(porta, bool) or not 1024 <= porta <= 65535:
-        raise ValueError(f"{percorso}: 'porta' deve essere un numero tra 1024 e 65535")
-    return Impianto(profilo, percorsi["radice"], tuple(estensioni), dominio, percorsi["lavoro"], porta)
-
-
-# --------------------------------------------------------------------------
-# File: letture e scritture che non lasciano mai un file a meta'
-# --------------------------------------------------------------------------
-def leggi_json(percorso: str, altrimenti=None):
-    try:
-        with open(percorso, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return altrimenti
-
-
-def leggi(percorso: str) -> str:
-    try:
-        with open(percorso, encoding="utf-8", errors="replace") as f:
-            return f.read()
-    except OSError:
-        return ""
-
-
-def scrivi(percorso: str, testo: str, modo: int = 0o644) -> None:
-    os.makedirs(os.path.dirname(percorso), exist_ok=True)
-    tmp = f"{percorso}.{secrets.token_hex(4)}.tmp"
-    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, modo), "w", encoding="utf-8") as f:
-        f.write(testo)
-    os.replace(tmp, percorso)
-
-
-def scrivi_json(percorso: str, dati, modo: int = 0o644) -> None:
-    scrivi(percorso, json.dumps(dati, ensure_ascii=False), modo)
-
-
-def togli(percorso: str) -> None:
-    try:
-        os.unlink(percorso)
-    except OSError:
-        pass
 
 
 # --------------------------------------------------------------------------
 # Lo stato: quello che la pagina mostra, costruito dalle schede
 # --------------------------------------------------------------------------
-def carica_stack(imp: Impianto) -> "controlla.Stack":
-    return controlla.carica(imp.radice, list(imp.estensioni))
 
-
-def moduli_in_uso(s, imp: Impianto) -> List[str]:
-    """I moduli del profilo di questo impianto, nell'ordine in cui il profilo li elenca."""
-    if imp.profilo not in s.effettivi:
-        return []
-    return [mid for mid in s.effettivi[imp.profilo][0] if mid in s.moduli]
 
 
 def elenco_esiti(imp: Impianto) -> List[dict]:
@@ -197,7 +96,7 @@ def _indirizzo(imp: Impianto, i: dict) -> dict:
 
 
 def _apri(imp: Impianto, m: dict) -> Optional[dict]:
-    pagina = m.get("pagina") if m.get("formato") == 2 else None
+    pagina = m.get("pagina") if m.get("formato") in (2, 3) else None
     if not isinstance(pagina, dict):
         return None
     if "indirizzo" in pagina:
@@ -214,6 +113,7 @@ def genera_stato(imp: Impianto) -> dict:
     if profilo is None and not errori:
         errori.append(f"il profilo '{imp.profilo}' scritto nel file dell'impianto non esiste")
     esiti = elenco_esiti(imp)
+    misure = {} if errori else salute.misura_tutti(s, imp)
     moduli = []
     for mid in moduli_in_uso(s, imp):
         m = s.moduli[mid]
@@ -230,6 +130,7 @@ def genera_stato(imp: Impianto) -> dict:
                        for a in controlla.azioni_di(m)],
             "apri": _apri(imp, m),
             "ultimo": ultimo,
+            "salute": misure.get(mid) or {"tipo": "ignoto", "testo": ""},
         })
     return {
         "console": VERSIONE, "generato": int(time.time()),
@@ -250,96 +151,7 @@ def scrivi_stato(imp: Impianto) -> dict:
 # --------------------------------------------------------------------------
 # Chi lavora: prende una richiesta, ricontrolla tutto, lancia il file
 # --------------------------------------------------------------------------
-def pulisci_uscita(grezzo: bytes) -> str:
-    testo = grezzo.decode("utf-8", errors="replace")
-    return RE_SPORCO.sub("", RE_COLORI.sub("", testo))
 
-
-def file_sicuro(cartella: str, file: str) -> Tuple[str, str]:
-    """Il file di un'azione, solo se sta davvero nella cartella del modulo e nessun altro puo' cambiarlo.
-
-    Restituisce (percorso, "") oppure ("", perche' no)."""
-    percorso = os.path.join(cartella, file)
-    vera = os.path.realpath(cartella)
-    if os.path.islink(percorso) or not os.path.realpath(percorso).startswith(vera + os.sep):
-        return "", f"il file {file} non sta nella cartella del modulo"
-    try:
-        st = os.lstat(percorso)
-    except OSError:
-        return "", f"manca il file {file}"
-    if not stat.S_ISREG(st.st_mode):
-        return "", f"{file} non e' un file"
-    da_guardare, qui = [percorso], os.path.dirname(os.path.realpath(percorso))
-    while qui.startswith(vera):
-        da_guardare.append(qui)
-        if qui == vera:
-            break
-        qui = os.path.dirname(qui)
-    for x in da_guardare:
-        st = os.stat(x)
-        if st.st_mode & 0o022 or st.st_uid not in (0, os.geteuid()):
-            return "", f"{os.path.relpath(x, vera)} puo' essere cambiato da altri utenti del server: non lo lancio"
-    return percorso, ""
-
-
-def ambiente_azione(imp: Impianto, mid: str, cartella: str, utente: str) -> Dict[str, str]:
-    """Quello che un'azione sa del posto in cui gira. Niente altro passa dall'ambiente di chi lavora."""
-    return {
-        "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-        "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "HOME": os.environ.get("HOME") or "/root",
-        "TAKIT_RADICE": imp.radice, "TAKIT_PROFILO": imp.profilo, "TAKIT_DOMINIO": imp.dominio,
-        "TAKIT_ESTENSIONI": ":".join(imp.estensioni),
-        "TAKIT_MODULO": mid, "TAKIT_CARTELLA_MODULO": cartella, "TAKIT_UTENTE": utente,
-    }
-
-
-def lancia_e_segui(comando: List[str], cartella: str, ambiente: Dict[str, str], file_vivo: str,
-                   attesa: int = ATTESA_SCRIPT) -> Tuple[int, str]:
-    """Lancia un comando e intanto tiene aggiornato un file con le ultime righe, per la pagina."""
-    try:
-        p = subprocess.Popen(comando, cwd=cartella, env=ambiente, stdin=subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
-    except OSError as e:
-        return 127, f"ERRORE: non riesco ad avviarlo: {e.strerror}"
-    pezzi: List[bytes] = []
-    quanti = [0, 0.0]
-
-    def leggi_uscita() -> None:
-        for riga in iter(p.stdout.readline, b""):
-            if quanti[0] < USCITA_MAX:
-                pezzi.append(riga)
-                quanti[0] += len(riga)
-            if time.time() - quanti[1] > 0.4:
-                quanti[1] = time.time()
-                try:
-                    scrivi(file_vivo, pulisci_uscita(b"".join(pezzi[-12:]))[-3000:])
-                except OSError:
-                    pass
-
-    lettore = threading.Thread(target=leggi_uscita, daemon=True)
-    lettore.start()
-    fermato = False
-    try:
-        codice = p.wait(timeout=attesa)
-    except subprocess.TimeoutExpired:
-        fermato = True
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except OSError:
-            pass
-        p.wait()
-        codice = 124
-    lettore.join(timeout=5)
-    try:
-        p.stdout.close()
-    except OSError:
-        pass
-    uscita = pulisci_uscita(b"".join(pezzi))[:USCITA_MAX]
-    if quanti[0] >= USCITA_MAX:
-        uscita += "\n! Il resto del testo e' stato tagliato: era troppo lungo."
-    if fermato:
-        uscita += f"\nERRORE: fermato dopo {attesa // 60} minuti senza finire."
-    return codice, uscita
 
 
 def leggi_lavoro(percorso: str) -> Optional[dict]:
@@ -408,7 +220,7 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
                                    "inizio": esito["inizio"]})
     codice, uscita = lancia_e_segui(["/bin/bash", percorso] + list(a["argomenti"]), cartella,
                                     ambiente_azione(imp, mid, cartella, utente), imp.p(*IN_CORSO_TESTO))
-    return chiudi(codice, uscita)
+    return chiudi(codice, nascondi_segreti(uscita, leggi_segreti(imp)))
 
 
 def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:

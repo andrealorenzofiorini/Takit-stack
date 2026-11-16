@@ -8,7 +8,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 |---|---|---|---|---|
 | Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | nessuno | takit-stack | previsto |
 | Console takit (`console`) | La pagina unica da cui si gestisce tutto lo stack: stato dei moduli, azioni, aggiornamenti. Ogni modulo vi compare con la propria scheda. | takit | takit-stack | in-lavorazione |
-| Copie di sicurezza (`copie`) | Ogni notte manda fuori dal server una copia cifrata di tutto quello che i moduli dichiarano alla voce 'dati'. | takit | Takit-admin | previsto |
+| Copie di sicurezza (`copie`) | Ogni notte raccoglie i dati che le schede dei moduli dichiarano, li cifra e li mette al sicuro, anche fuori dal server. Se manca anche un solo dato dichiarato lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit | takit-stack | in-lavorazione |
 | Federazione (`federazione`) | Collega un nodo da campo al server centrale: quando c'è un'uscita su internet i due server si riallineano. | nessuno | TAK Server | previsto |
 | Flussi di dati (Node-RED) (`flussi`) | Porta sulla mappa i dati che arrivano da internet: oggi gli elicotteri (ADS-B) e CalTopo. | infra-TAK | Node-RED | previsto |
 | ICARO (`icaro`) | Carte, meteo e pianificazione per gli interventi, con l'app usata dai volontari. Gira su una macchina di un altro gestore: lo stack ne tiene solo il collegamento. | esterno | ICARO | previsto |
@@ -17,9 +17,9 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Mappa nel browser (CloudTAK) (`mappa-web`) | La mappa TAK dentro il browser, per la sala operativa. | infra-TAK | CloudTAK | previsto |
 | TAK Server (`nucleo-tak`) | Il server TAK ufficiale con il suo database: riceve e distribuisce posizioni, chat e oggetti, firma i certificati dei dispositivi. | infra-TAK | TAK Server | previsto |
 | Portale di arruolamento (TAK Portal) (`portale`) | Dove un volontario chiede l'accesso, un responsabile lo approva e arriva il QR. Gestisce agenzie, gruppi e nominativi. | infra-TAK | TAK Portal | previsto |
-| Posta di servizio (`posta`) | Spedisce le email dello stack (avvisi, inviti) attraverso un fornitore esterno. Gli altri moduli consegnano qui e non sanno quale fornitore c'è dietro. | infra-TAK | da scegliere | previsto |
+| Posta di servizio (`posta`) | Gli avvisi dello stack (sorveglianza, copie) mandati direttamente al fornitore di posta, senza passare da altri programmi del server. Gli stessi dati servono ai moduli che mandano email per conto loro. | infra-TAK | takit-stack | in-lavorazione |
 | Rete radio (mesh2tak) (`rete-radio`) | Porta sulla mappa TAK le radio LoRa (Meshtastic) attraverso i gateway su Raspberry, e ne gestisce la rete da una pagina. | takit | mesh2tak | previsto |
-| Sorveglianza (`sorveglianza`) | Ogni dieci minuti esegue il 'controllo' dichiarato da ogni modulo e avvisa per email se qualcosa si rompe. | takit | Takit-admin | previsto |
+| Sorveglianza (`sorveglianza`) | Ogni pochi minuti misura se i moduli rispondono, come dice la scheda di ciascuno, e manda un'email quando uno cade e quando torna. Un modulo nuovo viene sorvegliato da solo. | takit | takit-stack | in-lavorazione |
 | Video (MediaMTX) (`video`) | Riceve e distribuisce video in diretta, per esempio quello di un drone. | infra-TAK | MediaMTX | previsto |
 
 ## Chi offre e chi usa ogni interfaccia
@@ -78,7 +78,6 @@ Domande aperte:
 - mappa-web: licenza da verificare
 - nucleo-tak: licenza da verificare
 - portale: licenza da verificare
-- posta: licenza da verificare
 - video: licenza da verificare
 - video: non e' in nessun profilo
 - interfaccia 'carte-pacchetti': nessun modulo la usa ancora

@@ -1,5 +1,5 @@
 {
-  "formato": 1,
+  "formato": 3,
   "id": "identita",
   "nome": "Login unico (Authentik)",
   "descrizione": "Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali.",
@@ -16,5 +16,5 @@
   "dati": [
     {"nome": "database", "tipo": "database", "nota": "Utenti, gruppi, applicazioni, regole. Senza, cambiano anche i codici consegnati a ICARO."}
   ],
-  "controllo": {"tipo": "http", "bersaglio": "pagina di login"}
+  "controllo": {"tipo": "http", "bersaglio": "pagina di login", "porta": 9000, "percorso": "/-/health/live/"}
 }

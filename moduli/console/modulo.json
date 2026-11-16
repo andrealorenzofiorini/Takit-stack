@@ -1,5 +1,5 @@
 {
-  "formato": 2,
+  "formato": 3,
   "id": "console",
   "nome": "Console takit",
   "descrizione": "La pagina unica da cui si gestisce tutto lo stack: stato dei moduli, azioni, aggiornamenti. Ogni modulo vi compare con la propria scheda.",
@@ -15,10 +15,8 @@
     {"tipo": "sottodominio", "valore": "admin", "accesso": "login-amministratori"}
   ],
   "segreti": [],
-  "dati": [
-    {"nome": "registro", "tipo": "cartella", "nota": "Elenco delle ultime operazioni. Non serve a far funzionare nulla."}
-  ],
-  "controllo": {"tipo": "http", "bersaglio": "pagina della console"},
+  "dati": [],
+  "controllo": {"tipo": "http", "bersaglio": "pagina della console", "porta": 19391, "percorso": "/icona.svg"},
   "azioni": [
     {"id": "controlla", "nome": "Controlla le schede", "descrizione": "Verifica che i moduli stiano insieme, comprese le estensioni.", "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true},
     {"id": "piano", "nome": "Mostra il piano", "descrizione": "Ordine di partenza, indirizzi, porte, segreti e dati del profilo di questo server.", "file": "azioni/piano.sh", "argomenti": []}

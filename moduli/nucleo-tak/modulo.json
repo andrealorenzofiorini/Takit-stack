@@ -1,5 +1,5 @@
 {
-  "formato": 1,
+  "formato": 3,
   "id": "nucleo-tak",
   "nome": "TAK Server",
   "descrizione": "Il server TAK ufficiale con il suo database: riceve e distribuisce posizioni, chat e oggetti, firma i certificati dei dispositivi.",
@@ -24,5 +24,5 @@
     {"nome": "UserAuthenticationFile.xml", "tipo": "file", "nota": "Permessi dei certificati di servizio."},
     {"nome": "cot", "tipo": "database", "nota": "Dati TAK: posizioni, chat, missioni, pacchetti."}
   ],
-  "controllo": {"tipo": "tcp", "bersaglio": "8089"}
+  "controllo": {"tipo": "tcp", "bersaglio": "8089", "porta": 8089}
 }
