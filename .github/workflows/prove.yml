@@ -22,5 +22,12 @@ jobs:
         run: python3 strumenti/controlla.py
       - name: Quadro aggiornato
         run: python3 strumenti/controlla.py --verifica-quadro
-      - name: Prove del programma di controllo
+      - name: Lo stack con l'estensione di esempio
+        run: python3 strumenti/controlla.py --estensione esempi/estensione-di-esempio
+      - name: Piano dei profili
+        run: |
+          python3 strumenti/piano.py centrale
+          python3 strumenti/piano.py campo
+          python3 strumenti/piano.py centrale-con-meteo --estensione esempi/estensione-di-esempio
+      - name: Tutte le prove
         run: python3 -m unittest discover -s prove -p "prova_*.py" -v

@@ -1,0 +1,10 @@
+{
+  "formato": 1,
+  "id": "centrale-con-meteo",
+  "nome": "Server centrale con il meteo (esempio)",
+  "descrizione": "Esempio di profilo che ne estende un altro: tutto quello che ha il server centrale, più il modulo di esempio.",
+  "stato": "bozza",
+  "estende": "centrale",
+  "moduli": ["meteo-esempio"],
+  "esterni": []
+}

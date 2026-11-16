@@ -1,0 +1,11 @@
+{
+  "formato": 1,
+  "nota": "Le interfacce che questa estensione aggiunge a quelle di takit-stack. Non puo' ridefinire quelle che esistono gia'.",
+  "interfacce": [
+    {
+      "id": "meteo-dati",
+      "nome": "Dati meteo",
+      "descrizione": "Previsioni e allerte per zona, da mostrare sulla mappa."
+    }
+  ]
+}

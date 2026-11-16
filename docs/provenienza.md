@@ -9,12 +9,14 @@ e che cosa non si può copiare.
    (immagine o pacchetto ufficiale) a una versione precisa, scritta nella scheda del modulo.
 2. **Da un progetto senza licenza chiara si prendono le idee, non il codice.** Vale per FastTAK e PVARKI finché
    la loro licenza non è verificata.
-3. **Da infra-TAK si prendono i fatti, non il codice.** È AGPL-3.0: copiarne il codice obbligherebbe a dare la
-   stessa licenza a questo repository. I fatti (quali porte, quali impostazioni, quali trappole) si possono usare
+3. **Da infra-TAK si prendono i fatti, non il codice.** È AGPL-3.0, questo repository è GPL-3.0: copiarne il
+   codice obbligherebbe a cambiare licenza. I fatti (quali porte, quali impostazioni, quali trappole) si possono usare
    liberamente, e sono raccolti nel suo `PLATFORM_REFERENCE.md`.
 4. **TAK Server non si ridistribuisce.** Lo scarica l'amministratore da tak.gov con il proprio account.
 5. **Il codice di ICARO è di un altro gestore.** Qui c'è solo il suo collegamento.
 6. **Nessun segreto**, mai.
+7. **Un'estensione ha la sua licenza**, scritta nella scheda di ogni suo modulo. Non entra in questo repository,
+   quindi non ne prende la licenza e non gliela impone.
 
 ## I pezzi
 
@@ -45,6 +47,5 @@ takit-stack. Il programma di controllo ricorda quelle ancora aperte.
 ## Prima di rendere pubblico il repository
 
 1. Verificare le licenze segnate "no".
-2. Scegliere la licenza di takit-stack. Con GPL-3.0 resta coerente con `Takit-admin` e `mesh2tak`.
-3. Rileggere tutto il repository alla ricerca di indirizzi, nomi e dettagli della squadra che non devono essere
+2. Rileggere tutto il repository alla ricerca di indirizzi, nomi e dettagli della squadra che non devono essere
    pubblici.

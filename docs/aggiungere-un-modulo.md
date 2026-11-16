@@ -1,0 +1,129 @@
+# Aggiungere un modulo
+
+Lo stack è fatto per crescere. Questa guida dice come si aggiunge un modulo e quali garanzie dà lo stack a chi
+lo fa.
+
+## Le garanzie
+
+1. **Un modulo è una cartella con una scheda.** Lo stack la trova da sola: non c'è un elenco centrale da
+   aggiornare e non c'è codice da toccare.
+2. **Un modulo può vivere fuori da questo repository**, in una *estensione*: una cartella fatta allo stesso modo
+   (`moduli/`, `profili/`), che può stare in un altro repository, anche di altri.
+3. **Un'estensione aggiunge, non sostituisce.** Può portare moduli, interfacce e profili nuovi; non può
+   ridefinire quelli che esistono. Così un'estensione non può rompere lo stack di nascosto.
+4. **I moduli si parlano per interfacce, non per nome.** Per cambiare un pezzo si scrive un modulo che offre le
+   stesse interfacce e un profilo che usa quello al posto dell'altro.
+5. **Tutti gli strumenti leggono le stesse schede.** Un modulo nuovo compare nel controllo e nel piano; quando ci
+   saranno, anche nel motore, nella console, nelle copie e nella sorveglianza, senza modifiche a nessuno di loro.
+6. **Il formato delle schede ha un numero.** Le schede scritte oggi resteranno leggibili. Le voci che un formato
+   non conosce vengono ignorate e segnalate; quelle che iniziano con `x-` sono libere.
+
+L'estensione di esempio in [`esempi/estensione-di-esempio`](../esempi/estensione-di-esempio/) dimostra tutto
+questo ed è controllata dalle prove a ogni modifica.
+
+## Dove metterlo
+
+| Caso | Dove |
+|---|---|
+| Fa parte del prodotto e serve a tutti | In questo repository, cartella `moduli/` |
+| Serve solo a una squadra, è di altri, o è una prova | In un'estensione |
+
+Nel dubbio: estensione. Si sposta dentro in un secondo momento, senza cambiare la scheda.
+
+## I passi
+
+Gli esempi creano un modulo `droni` in un'estensione chiamata `mia-estensione`, accanto alla cartella di
+takit-stack. Per crearlo dentro questo repository basta togliere `--in ...` e `--estensione ...`.
+
+### 1. Crea la scheda
+
+```
+python3 strumenti/nuovo_modulo.py droni --nome "Droni" --in ../mia-estensione
+```
+
+Nasce `../mia-estensione/moduli/droni/modulo.json`, già scritta nel modo giusto.
+
+### 2. Completa la scheda
+
+Apri il file e scrivi, in parole semplici:
+
+- `descrizione`: che cosa fa;
+- `richiede`: quali moduli devono esserci perché parta;
+- `usa`: le interfacce di cui non può fare a meno; `usa_se_presente`: quelle che usa solo se ci sono;
+- `offre`: le interfacce che mette a disposizione degli altri;
+- `indirizzi`: i sottodomini e le porte che occupa;
+- `segreti`: i **nomi** dei segreti che gli servono (mai i valori);
+- `dati`: che cosa va salvato nelle copie, e che cosa si perde senza;
+- `controllo`: come si capisce da fuori se funziona.
+
+Tutte le voci sono spiegate in [contratto-moduli.md](contratto-moduli.md). Le interfacce che esistono sono in
+[quadro.md](quadro.md).
+
+### 3. Se offre qualcosa di nuovo, aggiungi l'interfaccia
+
+Crea `../mia-estensione/moduli/interfacce.json`:
+
+```json
+{
+  "formato": 1,
+  "interfacce": [
+    {"id": "droni-posizioni", "nome": "Posizioni dei droni", "descrizione": "Dove sono i droni in volo."}
+  ]
+}
+```
+
+### 4. Mettilo in un profilo
+
+Senza toccare i profili di takit-stack, crea un profilo che ne estende uno. File
+`../mia-estensione/profili/centrale-con-droni.json`:
+
+```json
+{
+  "formato": 1,
+  "id": "centrale-con-droni",
+  "nome": "Server centrale con i droni",
+  "descrizione": "Tutto il server centrale, più il modulo dei droni.",
+  "stato": "bozza",
+  "estende": "centrale",
+  "moduli": ["droni"],
+  "esterni": []
+}
+```
+
+### 5. Controlla
+
+```
+python3 strumenti/controlla.py --estensione ../mia-estensione
+```
+
+Se qualcosa non torna, il messaggio dice in quale file e che cosa correggere.
+
+### 6. Guarda il piano
+
+```
+python3 strumenti/piano.py centrale-con-droni --estensione ../mia-estensione
+```
+
+Il modulo compare nell'ordine di accensione, con i suoi indirizzi, i suoi segreti, quello che entra nelle copie
+e quello che la sorveglianza controlla.
+
+## Sostituire un modulo
+
+Un'estensione non può ridefinire un modulo esistente. Per cambiare un pezzo:
+
+1. si scrive un modulo nuovo, con un altro nome, che **offre le stesse interfacce** (per esempio un login più
+   leggero che offre `ldap`);
+2. si scrive un profilo che usa quello al posto dell'altro.
+
+Il controllo verifica che il profilo resti chiuso: se il modulo nuovo non offre tutto quello che gli altri usano,
+lo dice.
+
+## Cosa non si può ancora fare
+
+- **Accendere davvero il modulo.** Oggi una scheda descrive il modulo; i suoi servizi (file Docker Compose), i
+  suoi pulsanti e la sua pagina nella console arrivano con il formato 2 (tappe 1 e 2).
+- **Dire a un server quali estensioni caricare.** Oggi si passano con `--estensione`. Dove tenerne l'elenco su una
+  macchina si decide con il motore (tappa 1).
+
+A ogni tappa l'estensione di esempio cresce insieme allo stack: se il modulo di esempio smette di entrare senza
+modifiche, le prove si fermano.

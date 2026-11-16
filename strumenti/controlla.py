@@ -5,11 +5,16 @@ Legge moduli/interfacce.json, moduli/<id>/modulo.json e profili/<id>.json e dice
 se sono scritti bene e se stanno insieme: ogni modulo trova quello che richiede,
 ogni interfaccia usata e' offerta da qualcuno, nessun indirizzo e' usato due volte.
 
+Lo stack si allarga con le estensioni: cartelle fatte come questo repository
+(moduli/, profili/) che vivono altrove e aggiungono moduli, interfacce e profili
+senza che qui si tocchi nulla.
+
 Uso:
-    python3 strumenti/controlla.py                 controlla tutto
-    python3 strumenti/controlla.py --quadro        stampa il quadro dei moduli
-    python3 strumenti/controlla.py --scrivi-quadro riscrive docs/quadro.md
-    python3 strumenti/controlla.py --verifica-quadro  errore se docs/quadro.md non e' aggiornato
+    python3 strumenti/controlla.py                         controlla tutto
+    python3 strumenti/controlla.py --estensione CARTELLA   controlla anche un'estensione (si puo' ripetere)
+    python3 strumenti/controlla.py --quadro                stampa il quadro dei moduli
+    python3 strumenti/controlla.py --scrivi-quadro         riscrive docs/quadro.md
+    python3 strumenti/controlla.py --verifica-quadro       errore se docs/quadro.md non e' aggiornato
 
 Solo libreria standard di Python. Non tocca nessun server.
 """
@@ -45,10 +50,12 @@ CHIAVI_PROFILO = {
     "formato": int, "id": str, "nome": str, "descrizione": str, "stato": str,
     "moduli": list, "esterni": list,
 }
+CHIAVI_PROFILO_FACOLTATIVE = ("estende", "domande_aperte")
+PREFISSO_LIBERO = "x-"  # le voci che iniziano cosi' sono del modulo: non vengono mai interpretate
 
 
 class Stack:
-    """Tutto quello che e' stato letto dal repository."""
+    """Tutto quello che e' stato letto: il repository e le eventuali estensioni."""
 
     def __init__(self) -> None:
         self.interfacce: Dict[str, dict] = {}
@@ -56,6 +63,13 @@ class Stack:
         self.profili: Dict[str, dict] = {}
         self.errori: List[str] = []
         self.avvisi: List[str] = []
+        # da dove viene ogni cosa: "" = questo repository, altrimenti il nome dell'estensione
+        self.estensione_di: Dict[str, str] = {}
+        self.estensione_del_profilo: Dict[str, str] = {}
+        self.dove_modulo: Dict[str, str] = {}
+        self.dove_profilo: Dict[str, str] = {}
+        # per ogni profilo, i moduli e i servizi esterni contando anche quelli del profilo che estende
+        self.effettivi: Dict[str, Tuple[List[str], List[str]]] = {}
 
 
 def leggi_json(percorso: str) -> Tuple[Optional[object], Optional[str]]:
@@ -66,6 +80,10 @@ def leggi_json(percorso: str) -> Tuple[Optional[object], Optional[str]]:
         return None, "manca"
     except (OSError, ValueError) as e:
         return None, f"non si legge: {e}"
+
+
+def _dove(etichetta: str, percorso: str) -> str:
+    return f"[{etichetta}] {percorso}" if etichetta else percorso
 
 
 def _tipi_giusti(dove: str, dati: dict, attese: dict) -> List[str]:
@@ -92,8 +110,13 @@ def _elenco_di_id(dove: str, nome: str, valore) -> List[str]:
     return errori
 
 
-def controlla_interfacce(dati) -> Tuple[Dict[str, dict], List[str]]:
-    dove = "moduli/interfacce.json"
+def _voci_sconosciute(dove: str, dati: dict, note: Tuple[str, ...]) -> List[str]:
+    """Le voci che il formato non conosce: non sono errori, ma un errore di battitura si vede cosi'."""
+    return [f"{dove}: voce '{k}' non prevista dal formato {FORMATO}, ignorata"
+            for k in sorted(dati) if k not in note and not k.startswith(PREFISSO_LIBERO)]
+
+
+def controlla_interfacce(dati, dove: str = "moduli/interfacce.json") -> Tuple[Dict[str, dict], List[str]]:
     if not isinstance(dati, dict) or not isinstance(dati.get("interfacce"), list):
         return {}, [f"{dove}: deve contenere un elenco 'interfacce'"]
     errori: List[str] = []
@@ -116,9 +139,9 @@ def controlla_interfacce(dati) -> Tuple[Dict[str, dict], List[str]]:
     return trovate, errori
 
 
-def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict]) -> List[str]:
+def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict], dove: Optional[str] = None) -> List[str]:
     """Controlla una scheda da sola: forma, valori ammessi, interfacce note."""
-    dove = f"moduli/{cartella}/modulo.json"
+    dove = dove or f"moduli/{cartella}/modulo.json"
     if not isinstance(m, dict):
         return [f"{dove}: deve essere un oggetto JSON"]
     errori = _tipi_giusti(dove, m, CHIAVI_MODULO)
@@ -212,55 +235,58 @@ def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict]) -> List[str]
     return errori
 
 
-def _giri(moduli: Dict[str, dict]) -> List[List[str]]:
-    """I giri nelle dipendenze (A richiede B che richiede A), ognuno una volta sola."""
+def _giri(nodi: Dict[str, List[str]]) -> List[List[str]]:
+    """I giri in un grafo (A porta a B che porta ad A), ognuno una volta sola."""
     trovati: List[List[str]] = []
     visti = set()
     stato: Dict[str, int] = {}  # 1 = in corso, 2 = finito
 
-    def visita(mid: str, percorso: List[str]) -> None:
-        stato[mid] = 1
-        percorso.append(mid)
-        for dip in moduli[mid].get("richiede", []):
-            if dip not in moduli:
+    def visita(nodo: str, percorso: List[str]) -> None:
+        stato[nodo] = 1
+        percorso.append(nodo)
+        for prossimo in nodi[nodo]:
+            if prossimo not in nodi:
                 continue
-            if stato.get(dip) == 1:
-                giro = percorso[percorso.index(dip):]
+            if stato.get(prossimo) == 1:
+                giro = percorso[percorso.index(prossimo):]
                 chiave = frozenset(giro)
                 if chiave not in visti:
                     visti.add(chiave)
-                    trovati.append(giro + [dip])
-            elif dip not in stato:
-                visita(dip, percorso)
+                    trovati.append(giro + [prossimo])
+            elif prossimo not in stato:
+                visita(prossimo, percorso)
         percorso.pop()
-        stato[mid] = 2
+        stato[nodo] = 2
 
-    for mid in sorted(moduli):
-        if mid not in stato:
-            visita(mid, [])
+    for nodo in sorted(nodi):
+        if nodo not in stato:
+            visita(nodo, [])
     return trovati
 
 
-def controlla_insieme(moduli: Dict[str, dict], interfacce: Dict[str, dict]) -> List[str]:
+def controlla_insieme(moduli: Dict[str, dict], interfacce: Dict[str, dict],
+                      dove_modulo: Optional[Dict[str, str]] = None) -> List[str]:
     """Controlla che i moduli stiano insieme, senza guardare i profili."""
     errori: List[str] = []
+    dove_modulo = dove_modulo or {}
     offerte = {iid for m in moduli.values() for iid in m["offre"]}
     for mid in sorted(moduli):
         m = moduli[mid]
-        dove = f"moduli/{mid}/modulo.json"
+        dove = dove_modulo.get(mid, f"moduli/{mid}/modulo.json")
         for dip in m["richiede"]:
             if dip not in moduli:
                 errori.append(f"{dove}: richiede '{dip}', che non esiste")
         for iid in m["usa"]:
             if iid in interfacce and not interfacce[iid].get("esterna") and iid not in offerte:
                 errori.append(f"{dove}: usa '{iid}', che nessun modulo offre")
-    for giro in _giri(moduli):
+    for giro in _giri({mid: list(m["richiede"]) for mid, m in moduli.items()}):
         errori.append("dipendenze in giro: " + " -> ".join(giro))
     return errori
 
 
-def controlla_profilo(nome_file: str, p, moduli: Dict[str, dict], interfacce: Dict[str, dict]) -> List[str]:
-    dove = f"profili/{nome_file}"
+def controlla_forma_profilo(nome_file: str, p, interfacce: Dict[str, dict], dove: Optional[str] = None) -> List[str]:
+    """Controlla un profilo da solo: forma e valori ammessi."""
+    dove = dove or f"profili/{nome_file}"
     if not isinstance(p, dict):
         return [f"{dove}: deve essere un oggetto JSON"]
     errori = _tipi_giusti(dove, p, CHIAVI_PROFILO)
@@ -277,29 +303,83 @@ def controlla_profilo(nome_file: str, p, moduli: Dict[str, dict], interfacce: Di
     aperte = p.get("domande_aperte", [])
     if not isinstance(aperte, list) or not all(isinstance(x, str) and x.strip() for x in aperte):
         errori.append(f"{dove}: 'domande_aperte' deve essere un elenco di frasi")
+    if "estende" in p:
+        if not isinstance(p["estende"], str) or not RE_ID.match(p["estende"]):
+            errori.append(f"{dove}: 'estende' deve essere il nome di un profilo")
+        elif p["estende"] == p["id"]:
+            errori.append(f"{dove}: il profilo estende se stesso")
     if errori:
         return errori
-
     for iid in p["esterni"]:
         if iid not in interfacce:
             errori.append(f"{dove}: l'esterno '{iid}' non e' in moduli/interfacce.json")
         elif not interfacce[iid].get("esterna"):
             errori.append(f"{dove}: '{iid}' non e' un'interfaccia esterna")
-    presenti = [mid for mid in p["moduli"] if mid in moduli]
-    for mid in p["moduli"]:
+    return errori
+
+
+def _senza_doppioni(voci: List[str]) -> List[str]:
+    viste = set()
+    return [v for v in voci if not (v in viste or viste.add(v))]
+
+
+def risolvi_profili(profili: Dict[str, dict], dove_profilo: Dict[str, str]
+                    ) -> Tuple[Dict[str, Tuple[List[str], List[str]]], List[str]]:
+    """Per ogni profilo, moduli e servizi esterni contando quelli del profilo che estende."""
+    errori: List[str] = []
+    rotti = set()
+    for pid in sorted(profili):
+        padre = profili[pid].get("estende")
+        if padre and padre not in profili:
+            errori.append(f"{dove_profilo[pid]}: estende '{padre}', che non esiste")
+            rotti.add(pid)
+    for giro in _giri({pid: [p["estende"]] if p.get("estende") else [] for pid, p in profili.items()}):
+        errori.append("profili che si estendono in giro: " + " -> ".join(giro))
+        rotti.update(giro)
+
+    effettivi: Dict[str, Tuple[List[str], List[str]]] = {}
+
+    def risolvi(pid: str) -> Optional[Tuple[List[str], List[str]]]:
+        if pid in effettivi:
+            return effettivi[pid]
+        if pid in rotti:
+            return None
+        p = profili[pid]
+        moduli: List[str] = []
+        esterni: List[str] = []
+        if p.get("estende"):
+            base = risolvi(p["estende"])
+            if base is None:
+                rotti.add(pid)
+                return None
+            moduli, esterni = list(base[0]), list(base[1])
+        effettivi[pid] = (_senza_doppioni(moduli + p["moduli"]), _senza_doppioni(esterni + p["esterni"]))
+        return effettivi[pid]
+
+    for pid in sorted(profili):
+        risolvi(pid)
+    return effettivi, errori
+
+
+def controlla_chiusura(dove: str, nel_profilo: List[str], esterni: List[str],
+                       moduli: Dict[str, dict], interfacce: Dict[str, dict]) -> List[str]:
+    """Controlla che un profilo sia chiuso: ogni modulo trova quello che gli serve."""
+    errori: List[str] = []
+    presenti = [mid for mid in nel_profilo if mid in moduli]
+    for mid in nel_profilo:
         if mid not in moduli:
             errori.append(f"{dove}: il modulo '{mid}' non esiste")
     offerte = {iid for mid in presenti for iid in moduli[mid]["offre"]}
     for mid in presenti:
         m = moduli[mid]
         for dip in m["richiede"]:
-            if dip not in p["moduli"]:
+            if dip not in nel_profilo:
                 errori.append(f"{dove}: '{mid}' richiede '{dip}', che non e' nel profilo")
         for iid in m["usa"]:
             if iid not in interfacce:
                 continue
             if interfacce[iid].get("esterna"):
-                if iid not in p["esterni"]:
+                if iid not in esterni:
                     errori.append(f"{dove}: '{mid}' usa il servizio esterno '{iid}', che il profilo non prevede")
             elif iid not in offerte:
                 errori.append(f"{dove}: '{mid}' usa '{iid}', che nessun modulo del profilo offre")
@@ -317,48 +397,93 @@ def controlla_profilo(nome_file: str, p, moduli: Dict[str, dict], interfacce: Di
     return errori
 
 
-def carica(radice: str) -> Stack:
-    """Legge tutto il repository e riempie errori e avvisi."""
-    s = Stack()
-    dati, errore = leggi_json(os.path.join(radice, "moduli", "interfacce.json"))
-    if errore:
-        s.errori.append(f"moduli/interfacce.json: {errore}")
-    else:
-        s.interfacce, errori = controlla_interfacce(dati)
-        s.errori += errori
+def _cartelle(percorso: str) -> List[str]:
+    if not os.path.isdir(percorso):
+        return []
+    return sorted(n for n in os.listdir(percorso) if os.path.isdir(os.path.join(percorso, n)))
 
-    cartella_moduli = os.path.join(radice, "moduli")
-    nomi = sorted(os.listdir(cartella_moduli)) if os.path.isdir(cartella_moduli) else []
-    for nome in nomi:
-        if not os.path.isdir(os.path.join(cartella_moduli, nome)):
-            continue
-        dati, errore = leggi_json(os.path.join(cartella_moduli, nome, "modulo.json"))
+
+def _file_json(percorso: str) -> List[str]:
+    if not os.path.isdir(percorso):
+        return []
+    return sorted(n for n in os.listdir(percorso) if n.endswith(".json"))
+
+
+def carica(radice: str, estensioni: Optional[List[str]] = None) -> Stack:
+    """Legge il repository e le estensioni, e riempie errori e avvisi."""
+    s = Stack()
+    sorgenti: List[Tuple[str, str]] = [("", radice)]
+    for cartella in estensioni or []:
+        etichetta = os.path.basename(os.path.normpath(cartella)) or cartella
+        if not os.path.isdir(cartella):
+            s.errori.append(f"estensione '{cartella}': la cartella non esiste")
+        elif etichetta in [e for e, _ in sorgenti]:
+            s.errori.append(f"estensione '{cartella}': un'altra estensione ha lo stesso nome ({etichetta})")
+        elif not (_cartelle(os.path.join(cartella, "moduli")) or _file_json(os.path.join(cartella, "profili"))):
+            s.errori.append(f"estensione '{cartella}': non contiene moduli ne' profili")
+        else:
+            sorgenti.append((etichetta, cartella))
+
+    for etichetta, cartella in sorgenti:
+        dove = _dove(etichetta, "moduli/interfacce.json")
+        dati, errore = leggi_json(os.path.join(cartella, "moduli", "interfacce.json"))
+        if errore == "manca" and etichetta:
+            continue  # un'estensione puo' non aggiungere interfacce
         if errore:
-            s.errori.append(f"moduli/{nome}/modulo.json: {errore}")
+            s.errori.append(f"{dove}: {errore}")
             continue
-        errori = controlla_modulo(nome, dati, s.interfacce)
+        nuove, errori = controlla_interfacce(dati, dove)
         s.errori += errori
-        if not errori:
-            s.moduli[nome] = dati
+        for iid, voce in nuove.items():
+            if iid in s.interfacce:
+                s.errori.append(f"{dove}: l'interfaccia '{iid}' esiste gia': un'estensione non puo' ridefinirla")
+            else:
+                s.interfacce[iid] = voce
+
+    for etichetta, cartella in sorgenti:
+        for nome in _cartelle(os.path.join(cartella, "moduli")):
+            dove = _dove(etichetta, f"moduli/{nome}/modulo.json")
+            dati, errore = leggi_json(os.path.join(cartella, "moduli", nome, "modulo.json"))
+            if errore:
+                s.errori.append(f"{dove}: {errore}")
+                continue
+            errori = controlla_modulo(nome, dati, s.interfacce, dove)
+            if not errori and nome in s.moduli:
+                errori = [f"{dove}: il modulo '{nome}' esiste gia' ({s.dove_modulo[nome]})"]
+            s.errori += errori
+            if not errori:
+                s.moduli[nome] = dati
+                s.estensione_di[nome] = etichetta
+                s.dove_modulo[nome] = dove
+                s.avvisi += _voci_sconosciute(dove, dati, tuple(CHIAVI_MODULO))
     if not s.moduli and not s.errori:
         s.errori.append("moduli/: nessun modulo trovato")
-    s.errori += controlla_insieme(s.moduli, s.interfacce)
+    s.errori += controlla_insieme(s.moduli, s.interfacce, s.dove_modulo)
 
-    cartella_profili = os.path.join(radice, "profili")
-    nomi = sorted(os.listdir(cartella_profili)) if os.path.isdir(cartella_profili) else []
-    for nome in nomi:
-        if not nome.endswith(".json"):
-            continue
-        dati, errore = leggi_json(os.path.join(cartella_profili, nome))
-        if errore:
-            s.errori.append(f"profili/{nome}: {errore}")
-            continue
-        errori = controlla_profilo(nome, dati, s.moduli, s.interfacce)
-        s.errori += errori
-        if not errori:
-            s.profili[dati["id"]] = dati
+    for etichetta, cartella in sorgenti:
+        for nome in _file_json(os.path.join(cartella, "profili")):
+            dove = _dove(etichetta, f"profili/{nome}")
+            dati, errore = leggi_json(os.path.join(cartella, "profili", nome))
+            if errore:
+                s.errori.append(f"{dove}: {errore}")
+                continue
+            errori = controlla_forma_profilo(nome, dati, s.interfacce, dove)
+            if not errori and dati["id"] in s.profili:
+                errori = [f"{dove}: il profilo '{dati['id']}' esiste gia' ({s.dove_profilo[dati['id']]})"]
+            s.errori += errori
+            if not errori:
+                s.profili[dati["id"]] = dati
+                s.estensione_del_profilo[dati["id"]] = etichetta
+                s.dove_profilo[dati["id"]] = dove
+                s.avvisi += _voci_sconosciute(dove, dati, tuple(CHIAVI_PROFILO) + CHIAVI_PROFILO_FACOLTATIVE)
 
-    in_profilo = {mid for p in s.profili.values() for mid in p["moduli"]}
+    s.effettivi, errori = risolvi_profili(s.profili, s.dove_profilo)
+    s.errori += errori
+    for pid in sorted(s.effettivi):
+        nel_profilo, esterni = s.effettivi[pid]
+        s.errori += controlla_chiusura(s.dove_profilo[pid], nel_profilo, esterni, s.moduli, s.interfacce)
+
+    in_profilo = {mid for nel_profilo, _ in s.effettivi.values() for mid in nel_profilo}
     for mid in sorted(s.moduli):
         m = s.moduli[mid]
         if m["origine"]["licenza"] in LICENZE_APERTE:
@@ -391,8 +516,9 @@ def quadro(s: Stack) -> str:
     ]
     for mid in sorted(s.moduli):
         m = s.moduli[mid]
-        righe.append("| {nome} (`{mid}`) | {cosa} | {oggi} | {origine} | {stato} |".format(
-            nome=_cella(m["nome"]), mid=mid, cosa=_cella(m["descrizione"]),
+        estensione = f" — estensione {s.estensione_di[mid]}" if s.estensione_di.get(mid) else ""
+        righe.append("| {nome} (`{mid}`){est} | {cosa} | {oggi} | {origine} | {stato} |".format(
+            nome=_cella(m["nome"]), mid=mid, est=estensione, cosa=_cella(m["descrizione"]),
             oggi=m["oggi"]["fornitore"], origine=_cella(m["origine"]["progetto"]), stato=m["stato"]))
     righe += ["", "## Chi offre e chi usa ogni interfaccia", "",
               "| Interfaccia | A cosa serve | La offre | La usa |", "|---|---|---|---|"]
@@ -407,10 +533,13 @@ def quadro(s: Stack) -> str:
     righe += ["", "## Profili", ""]
     for pid in sorted(s.profili):
         p = s.profili[pid]
-        righe += [f"### {p['nome']} (`{pid}`, {p['stato']})", "", p["descrizione"], "",
-                  "Moduli: " + ", ".join(p["moduli"]) + ".", ""]
-        if p["esterni"]:
-            righe += ["Servizi esterni: " + ", ".join(p["esterni"]) + ".", ""]
+        nel_profilo, esterni = s.effettivi.get(pid, (p["moduli"], p["esterni"]))
+        righe += [f"### {p['nome']} (`{pid}`, {p['stato']})", "", p["descrizione"], ""]
+        if p.get("estende"):
+            righe += [f"Estende `{p['estende']}` e aggiunge: " + (", ".join(p["moduli"]) or "niente") + ".", ""]
+        righe += ["Moduli: " + ", ".join(nel_profilo) + ".", ""]
+        if esterni:
+            righe += ["Servizi esterni: " + ", ".join(esterni) + ".", ""]
         aperte = p.get("domande_aperte", [])
         if aperte:
             righe += ["Domande aperte:", ""] + [f"- {d}" for d in aperte] + [""]
@@ -419,21 +548,32 @@ def quadro(s: Stack) -> str:
     return "\n".join(righe).rstrip() + "\n"
 
 
+def stampa_errori(s: Stack) -> None:
+    print(f"ERRORE: {len(s.errori)} cose da correggere")
+    for e in s.errori:
+        print(f"  - {e}")
+
+
 def main(argomenti: Optional[List[str]] = None) -> int:
     qui = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     ap = argparse.ArgumentParser(description="Controlla le schede dei moduli e i profili di takit-stack.")
     ap.add_argument("--radice", default=qui, help="cartella del repository (di solito non serve)")
+    ap.add_argument("--estensione", action="append", default=[], metavar="CARTELLA",
+                    help="una cartella con moduli e profili in piu' (si puo' ripetere)")
     gruppo = ap.add_mutually_exclusive_group()
     gruppo.add_argument("--quadro", action="store_true", help="stampa il quadro dei moduli")
     gruppo.add_argument("--scrivi-quadro", action="store_true", help="riscrive docs/quadro.md")
     gruppo.add_argument("--verifica-quadro", action="store_true", help="errore se docs/quadro.md non e' aggiornato")
     a = ap.parse_args(argomenti)
 
-    s = carica(a.radice)
+    if a.estensione and (a.scrivi_quadro or a.verifica_quadro):
+        print("ERRORE: docs/quadro.md descrive solo questo repository: non si scrive insieme a un'estensione. "
+              "Per vedere il quadro con l'estensione usa --quadro.")
+        return 1
+
+    s = carica(a.radice, a.estensione)
     if s.errori:
-        print(f"ERRORE: {len(s.errori)} cose da correggere")
-        for e in s.errori:
-            print(f"  - {e}")
+        stampa_errori(s)
         return 1
 
     percorso_quadro = os.path.join(a.radice, "docs", "quadro.md")
@@ -458,7 +598,9 @@ def main(argomenti: Optional[List[str]] = None) -> int:
         print("docs/quadro.md e' aggiornato.")
         return 0
 
-    print(f"Schede a posto: {len(s.moduli)} moduli, {len(s.interfacce)} interfacce, {len(s.profili)} profili.")
+    quante = len(a.estensione)
+    con = f", {quante} {'estensione' if quante == 1 else 'estensioni'}" if quante else ""
+    print(f"Schede a posto: {len(s.moduli)} moduli, {len(s.interfacce)} interfacce, {len(s.profili)} profili{con}.")
     if s.avvisi:
         print(f"Da guardare ({len(s.avvisi)}):")
         for avviso in s.avvisi:

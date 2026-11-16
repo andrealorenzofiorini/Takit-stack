@@ -3,18 +3,24 @@
 Ogni tappa ha un risultato che si può provare. Non si passa alla successiva finché le prove non passano.
 Il server takit in funzione non viene toccato fino alla tappa 5, che è una decisione a parte.
 
+**Regola che vale per tutte le tappe.** Lo stack deve restare espandibile: a ogni tappa il modulo dell'estensione
+di esempio deve fare tutto quello che fanno i moduli veri (essere controllato, acceso, mostrato nella console,
+copiato, sorvegliato) **senza modificare lo stack**. Se non ci riesce, la tappa non è chiusa.
+
 ## Tappa 0 — La mappa (fatta, 16/11/2026)
 
-**Risultato.** Le schede di tutti i moduli, le interfacce, i due profili, il programma che li controlla.
+**Risultato.** Le schede di tutti i moduli, le interfacce, i due profili, il programma che li controlla, il piano
+di un profilo, le estensioni con un esempio, la creazione guidata di un modulo.
 
 **Prove.**
-- `python3 strumenti/controlla.py` non trova errori.
-- Le 33 prove del programma di controllo passano, qui e su GitHub.
+- `python3 strumenti/controlla.py` non trova errori, da solo e con l'estensione di esempio.
+- `python3 strumenti/piano.py` dà il piano dei profili `centrale`, `campo` e di quello dell'esempio.
+- Le 65 prove passano, qui e su GitHub.
 
 ## Tappa 1 — Il nucleo in laboratorio
 
 **Risultato.** Su una macchina di prova, un comando accende `ingresso`, `identita`, `nucleo-tak` e `portale`,
-collegati tra loro.
+collegati tra loro. Il formato delle schede passa a 2 con la voce `servizi`.
 
 **Serve da Andrea.**
 1. Un server temporaneo Hetzner, separato da quello di takit. Per la prova 8 GB di memoria dovrebbero bastare:
@@ -29,6 +35,7 @@ collegati tra loro.
 3. Un gruppo `tak_...` creato dal portale compare come canale.
 4. Spento e riacceso tutto, non si perde niente.
 5. Copia su una seconda macchina e ripristino: il telefono si ricollega senza rifare l'arruolamento.
+6. Il modulo dell'estensione di esempio si accende insieme agli altri, senza modifiche al motore.
 
 La prova 5 chiude anche un debito del server di oggi: il ripristino non è mai stato provato.
 
@@ -43,8 +50,9 @@ La prova 5 chiude anche un debito del server di oggi: il ripristino non è mai s
 da un indirizzo interno di infra-TAK.
 
 **Prove.**
-1. Aggiungere un modulo di prova fa comparire la sua scheda senza toccare il codice della console.
-2. Una copia contiene tutto quello che le schede dichiarano alla voce `dati`, e niente di non dichiarato manca.
+1. Il modulo dell'estensione di esempio compare nella console con la sua scheda e un suo pulsante, senza toccare
+   il codice della console.
+2. Una copia contiene tutto quello che le schede dichiarano alla voce `dati`, e niente di dichiarato manca.
 3. Un modulo spento a mano fa arrivare l'email di avviso.
 
 ## Tappa 3 — Rete radio e ICARO come moduli

@@ -73,7 +73,6 @@ Domande aperte:
 
 ## Da guardare
 
-- carte-offline: licenza da decidere
 - federazione: licenza da verificare
 - identita: licenza da verificare
 - mappa-web: licenza da verificare

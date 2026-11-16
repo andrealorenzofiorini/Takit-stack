@@ -12,7 +12,6 @@ import io
 import json
 import os
 import sys
-import tempfile
 import unittest
 from contextlib import redirect_stdout
 
@@ -20,73 +19,12 @@ RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(RADICE, "strumenti"))
 import controlla  # noqa: E402
 
-INTERFACCE = {
-    "formato": 1,
-    "interfacce": [
-        {"id": "https", "nome": "HTTPS", "descrizione": "Pubblica una pagina."},
-        {"id": "ldap", "nome": "LDAP", "descrizione": "Elenco utenti."},
-        {"id": "posta", "nome": "Posta", "descrizione": "Email."},
-        {"id": "archivio-s3", "nome": "Archivio", "descrizione": "Fuori dal server.", "esterna": True},
-    ],
-}
-
-
-def modulo(mid, **cambi):
-    base = {
-        "formato": 1, "id": mid, "nome": mid.capitalize(), "descrizione": "Fa una cosa.",
-        "tipo": "servizio", "stato": "previsto",
-        "oggi": {"fornitore": "nessuno", "nota": "Non c'e'."},
-        "origine": {"progetto": "prova", "indirizzo": "", "licenza": "GPL-3.0", "uso": "da-scrivere"},
-        "richiede": [], "offre": [], "usa": [], "usa_se_presente": [],
-        "indirizzi": [], "segreti": [], "dati": [],
-        "controllo": {"tipo": "nessuno"},
-    }
-    base.update(cambi)
-    return base
-
-
-def profilo(pid, moduli, **cambi):
-    base = {"formato": 1, "id": pid, "nome": pid, "descrizione": "Un profilo.", "stato": "bozza",
-            "moduli": moduli, "esterni": []}
-    base.update(cambi)
-    return base
-
-
-def stack_buono():
-    return {
-        "moduli": {
-            "ingresso": modulo("ingresso", offre=["https"],
-                               indirizzi=[{"tipo": "porta", "valore": 443, "accesso": "pubblico"}]),
-            "identita": modulo("identita", richiede=["ingresso"], offre=["ldap"], usa=["https"],
-                               usa_se_presente=["posta"]),
-            "copie": modulo("copie", tipo="strumento", usa=["archivio-s3"]),
-        },
-        "profili": {"centrale": profilo("centrale", ["ingresso", "identita", "copie"], esterni=["archivio-s3"])},
-    }
+from finto import INTERFACCE, scrivi_repository, stack_buono, modulo  # noqa: E402
 
 
 class ConRepositoryFinto(unittest.TestCase):
     def scrivi(self, stack, interfacce=None, grezzi=None):
-        cartella = tempfile.TemporaryDirectory()
-        self.addCleanup(cartella.cleanup)
-        radice = cartella.name
-        os.makedirs(os.path.join(radice, "moduli"))
-        os.makedirs(os.path.join(radice, "profili"))
-        with open(os.path.join(radice, "moduli", "interfacce.json"), "w", encoding="utf-8") as f:
-            json.dump(interfacce if interfacce is not None else INTERFACCE, f)
-        for mid, dati in stack["moduli"].items():
-            os.makedirs(os.path.join(radice, "moduli", mid))
-            with open(os.path.join(radice, "moduli", mid, "modulo.json"), "w", encoding="utf-8") as f:
-                json.dump(dati, f)
-        for pid, dati in stack["profili"].items():
-            with open(os.path.join(radice, "profili", pid + ".json"), "w", encoding="utf-8") as f:
-                json.dump(dati, f)
-        for percorso, testo in (grezzi or {}).items():
-            pieno = os.path.join(radice, percorso)
-            os.makedirs(os.path.dirname(pieno), exist_ok=True)
-            with open(pieno, "w", encoding="utf-8") as f:
-                f.write(testo)
-        return radice
+        return scrivi_repository(self, stack, interfacce, grezzi)
 
     def errori(self, stack, **altro):
         return controlla.carica(self.scrivi(stack, **altro)).errori

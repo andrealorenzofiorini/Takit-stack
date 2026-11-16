@@ -59,6 +59,26 @@ Un profilo è l'elenco dei moduli accesi su una macchina.
 Il programma di controllo verifica che ogni profilo sia chiuso: ogni modulo trova i moduli che richiede e le
 interfacce che usa, e nessun indirizzo è usato due volte.
 
+## Come si allarga
+
+Lo stack deve poter crescere con moduli che oggi non immaginiamo, senza essere modificato ogni volta. È il
+limite che ci ha fatto lasciare la console di infra-TAK, e non va ricreato qui. Le regole:
+
+- **Scoperta, non elenco.** Un modulo è una cartella con una scheda: gli strumenti la trovano da soli.
+- **Estensioni.** Un modulo può vivere in un'altra cartella o in un altro repository, anche di altri. Si passa
+  agli strumenti con `--estensione`.
+- **Aggiungere sì, ridefinire no.** Un'estensione porta moduli, interfacce e profili nuovi; non può toccare quelli
+  che esistono. Per cambiare un pezzo si scrive un modulo che offre le stesse interfacce e un profilo che lo usa.
+- **Profili che estendono profili.** `"estende": "centrale"` aggiunge moduli al server centrale senza modificarne
+  il profilo.
+- **Una sola fonte.** Controllo, piano e, più avanti, motore, console, copie e sorveglianza leggono le stesse
+  schede. Un modulo nuovo compare ovunque senza toccare nessuno di loro.
+- **Formato numerato.** Le voci nuove arrivano con un formato nuovo; le schede vecchie restano valide.
+
+La guida è in [aggiungere-un-modulo.md](aggiungere-un-modulo.md). L'estensione di esempio
+(`esempi/estensione-di-esempio`) è la prova vivente: cresce a ogni tappa, e se smette di entrare senza modifiche
+allo stack le prove si fermano.
+
 ## Cosa dipende da cosa
 
 ```
@@ -94,6 +114,6 @@ decisione separata, a prove fatte (tappa 5).
 ## Cosa non è deciso
 
 - Le domande aperte dei due profili (in `profili/*.json`, riportate in [quadro.md](quadro.md)).
-- La licenza del repository.
+- Dove tenere, su una macchina, l'elenco delle estensioni da caricare (si decide con il motore).
 - Come passare il TAK Server di oggi, installato come pacchetto di sistema, a quello in Docker senza far rifare
   l'arruolamento ai dispositivi.

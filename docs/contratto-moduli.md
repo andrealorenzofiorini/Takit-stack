@@ -3,9 +3,11 @@
 Ogni modulo ha una cartella `moduli/<nome>/` con dentro una scheda, `modulo.json`. La scheda è il contratto tra
 il modulo e il resto dello stack: chi la legge sa cosa aspettarsi senza aprire il codice del modulo.
 
-Formato 1. Tutte le voci sono obbligatorie; un elenco può essere vuoto.
+Formato 1. Tutte le voci della tabella sono obbligatorie; un elenco può essere vuoto.
 
-## Le voci
+Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
+
+## Le voci di un modulo
 
 | Voce | Cosa contiene |
 |---|---|
@@ -46,35 +48,70 @@ Ogni voce ha `tipo` (`sottodominio` o `porta`), `valore` e `accesso`:
 `tipo` è `tcp`, `http`, `stato` (si guarda un dato che il modulo scrive, per esempio la data dell'ultima copia)
 o `nessuno`. `bersaglio` dice che cosa si controlla.
 
+### Voci libere e voci sconosciute
+
+- Una voce che inizia con `x-` è del modulo: lo stack non la legge e non la segnala. Serve per appunti o per
+  dati che usa solo il modulo.
+- Qualunque altra voce che il formato non conosce viene ignorata e segnalata tra le cose "da guardare". Non è un
+  errore, ma così un errore di battitura si vede.
+
 ## Le interfacce
 
-L'elenco è in `moduli/interfacce.json`. Per aggiungerne una: `id`, `nome`, `descrizione`, ed eventualmente
+L'elenco è in `moduli/interfacce.json`. Ogni voce ha `id`, `nome`, `descrizione` ed eventualmente
 `"esterna": true` se la fornisce un servizio fuori dallo stack.
 
-## Un esempio
+## I profili
 
-```json
-{
-  "formato": 1,
-  "id": "sorveglianza",
-  "nome": "Sorveglianza",
-  "descrizione": "Ogni dieci minuti esegue il 'controllo' dichiarato da ogni modulo e avvisa per email.",
-  "tipo": "strumento",
-  "stato": "previsto",
-  "oggi": {"fornitore": "takit", "nota": "sorveglianza.sh di Takit-admin."},
-  "origine": {"progetto": "Takit-admin", "indirizzo": "https://github.com/...", "licenza": "GPL-3.0", "uso": "richiamato"},
-  "richiede": [],
-  "offre": [],
-  "usa": ["posta"],
-  "usa_se_presente": [],
-  "indirizzi": [],
-  "segreti": ["SORVEGLIANZA_CAMPANELLO"],
-  "dati": [],
-  "controllo": {"tipo": "stato", "bersaglio": "ultimo giro di controlli da meno di 30 minuti"}
-}
+Un profilo (`profili/<nome>.json`) è l'elenco dei moduli accesi su una macchina.
+
+| Voce | Cosa contiene |
+|---|---|
+| `formato` | `1` |
+| `id` | Il nome del profilo, uguale al nome del file |
+| `nome`, `descrizione` | Per chi legge |
+| `stato` | `bozza`, `previsto`, `in-lavorazione`, `pronto` |
+| `moduli` | I moduli del profilo |
+| `esterni` | I servizi esterni su cui il profilo può contare |
+| `estende` | Facoltativa. Il nome di un altro profilo: questo ne prende tutti i moduli e i servizi esterni e aggiunge i propri |
+| `domande_aperte` | Facoltativa. Quello che non è ancora deciso |
+
+Con `estende` si aggiunge un modulo a un profilo esistente senza modificarlo.
+
+## Le estensioni
+
+Un'estensione è una cartella fatta come questo repository, che vive altrove:
+
+```
+mia-estensione/
+  moduli/
+    interfacce.json        facoltativo: le interfacce che l'estensione aggiunge
+    <nome>/modulo.json     i moduli dell'estensione
+  profili/
+    <nome>.json            facoltativo: i profili dell'estensione
 ```
 
-## Cosa controlla `strumenti/controlla.py`
+Regole:
+
+- un'estensione può **aggiungere** moduli, interfacce e profili;
+- non può **ridefinire** un modulo, un'interfaccia o un profilo che esiste già (né di takit-stack né di un'altra
+  estensione): è un errore;
+- i suoi moduli possono richiedere moduli e usare interfacce dello stack. Lo stack invece non dipende mai da
+  un'estensione: deve passare il controllo anche da solo;
+- negli errori, quello che viene da un'estensione è segnato con il suo nome tra parentesi quadre.
+
+Un esempio completo è in [`esempi/estensione-di-esempio`](../esempi/estensione-di-esempio/).
+
+## Gli strumenti
+
+| Comando | Cosa fa |
+|---|---|
+| `python3 strumenti/controlla.py` | Controlla schede, interfacce e profili |
+| `python3 strumenti/controlla.py --estensione CARTELLA` | Controlla lo stack insieme a un'estensione (si può ripetere) |
+| `python3 strumenti/controlla.py --scrivi-quadro` | Riscrive `docs/quadro.md` |
+| `python3 strumenti/piano.py PROFILO` | Dice che cosa comporta accendere un profilo |
+| `python3 strumenti/nuovo_modulo.py NOME --nome "..."` | Crea la scheda di un modulo nuovo |
+
+## Cosa viene controllato
 
 Su ogni scheda:
 - ci sono tutte le voci, del tipo giusto, con valori ammessi;
@@ -86,20 +123,22 @@ Su ogni scheda:
 
 Su tutti i moduli insieme:
 - i moduli richiesti esistono e non ci sono dipendenze in giro (A richiede B che richiede A);
-- ogni interfaccia usata è offerta da qualcuno.
+- ogni interfaccia usata è offerta da qualcuno;
+- nessun modulo, interfaccia o profilo è scritto due volte.
 
-Su ogni profilo:
+Su ogni profilo, contando anche quello che estende:
 - i moduli esistono, e ognuno trova nel profilo quelli che richiede;
 - ogni interfaccia usata è offerta da un modulo **del profilo**;
 - i servizi esterni usati sono tra quelli che il profilo prevede;
-- nessun sottodominio e nessuna porta sono usati due volte.
+- nessun sottodominio e nessuna porta sono usati due volte;
+- il profilo esteso esiste, e i profili non si estendono in giro.
 
 Segnala senza fermarsi (sezione "Da guardare" del quadro): licenze non verificate, moduli fuori da ogni profilo,
-interfacce che nessuno usa ancora.
+interfacce che nessuno usa ancora, voci sconosciute.
 
 ## Cosa arriverà nel formato 2
 
-Non è nel formato 1 di proposito: si aggiunge quando serve davvero.
+Non è nel formato 1 di proposito: si aggiunge quando serve davvero. Le schede di formato 1 resteranno valide.
 
 - **`servizi`**: il file Docker Compose del modulo, che il motore mette insieme agli altri (tappa 1).
 - **`azioni`**: i pulsanti del modulo nella console, con lo stesso schema di `catalogo.json` di `Takit-admin`

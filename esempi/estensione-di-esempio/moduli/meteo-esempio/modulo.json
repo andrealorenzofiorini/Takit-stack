@@ -1,0 +1,23 @@
+{
+  "formato": 1,
+  "id": "meteo-esempio",
+  "nome": "Meteo (esempio)",
+  "descrizione": "Modulo finto, da copiare: mostra come un modulo nuovo si aggancia allo stack senza modificarlo.",
+  "tipo": "servizio",
+  "stato": "previsto",
+  "oggi": {"fornitore": "nessuno", "nota": "È un esempio: non esiste e non va installato."},
+  "origine": {"progetto": "estensione di esempio", "indirizzo": "", "licenza": "GPL-3.0", "uso": "da-scrivere"},
+  "richiede": ["ingresso", "nucleo-tak"],
+  "offre": ["meteo-dati"],
+  "usa": ["https", "tak-dati"],
+  "usa_se_presente": ["accesso-protetto", "posta"],
+  "indirizzi": [
+    {"tipo": "sottodominio", "valore": "meteo", "accesso": "login"}
+  ],
+  "segreti": ["METEO_CHIAVE_FORNITORE"],
+  "dati": [
+    {"nome": "impostazioni", "tipo": "cartella", "nota": "Le zone seguite. I dati meteo si riscaricano."}
+  ],
+  "controllo": {"tipo": "http", "bersaglio": "pagina del meteo"},
+  "x-nota": "Le voci che iniziano con x- sono libere: lo stack non le legge e non le segnala."
+}
