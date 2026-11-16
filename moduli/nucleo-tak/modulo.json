@@ -2,6 +2,7 @@
   "formato": 3,
   "id": "nucleo-tak",
   "nome": "TAK Server",
+  "icona": "server",
   "descrizione": "Il server TAK ufficiale con il suo database: riceve e distribuisce posizioni, chat e oggetti, firma i certificati dei dispositivi.",
   "tipo": "servizio",
   "stato": "previsto",

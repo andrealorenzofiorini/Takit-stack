@@ -182,6 +182,15 @@ class Stato(unittest.TestCase):
         self.assertNotIn("fai.sh", testo)
         self.assertNotIn("--uno", testo)
 
+    def test_il_disegno_scelto_nella_scheda_arriva_alla_pagina(self):
+        stato = c.genera_stato(impianto(self, repository(self, stack_con_azione(icona="archivio"))))
+        self.assertEqual([m["icona"] for m in stato["moduli"]], ["", "", "archivio"])
+        self.assertTrue(controlla.carica(repository(self, stack_con_azione(icona="inventata"))).errori)
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        for nome in controlla.ICONE:
+            self.assertIn(f" {nome}:'<", pagina, f"la pagina non sa disegnare '{nome}'")
+
     def test_la_pagina_propria_ha_bisogno_del_dominio(self):
         stack = stack_con_azione(indirizzi=[{"tipo": "sottodominio", "valore": "copie", "accesso": "login"}],
                                  pagina={"nome": "Apri le copie", "sottodominio": "copie"})

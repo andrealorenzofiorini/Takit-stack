@@ -1,7 +1,8 @@
 {
-  "formato": 1,
+  "formato": 2,
   "id": "icaro",
   "nome": "ICARO",
+  "icona": "telefono",
   "descrizione": "Carte, meteo e pianificazione per gli interventi, con l'app usata dai volontari. Gira su una macchina di un altro gestore: lo stack ne tiene solo il collegamento.",
   "tipo": "esterno",
   "stato": "previsto",

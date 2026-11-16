@@ -1,7 +1,8 @@
 {
-  "formato": 1,
+  "formato": 2,
   "id": "rete-radio",
   "nome": "Rete radio (mesh2tak)",
+  "icona": "antenna",
   "descrizione": "Porta sulla mappa TAK le radio LoRa (Meshtastic) attraverso i gateway su Raspberry, e ne gestisce la rete da una pagina.",
   "tipo": "servizio",
   "stato": "previsto",

@@ -79,6 +79,12 @@ La pagina propria del modulo: nella console diventa il collegamento "Apri".
 | `sottodominio` | Uno dei sottodomini scritti in `indirizzi`. L'indirizzo intero lo compone la console con il dominio del server |
 | `indirizzo` | In alternativa a `sottodominio`: un indirizzo `https://` scritto per intero |
 
+### `icona` (formato 2, facoltativa)
+
+Il disegno del modulo nella console. È uno di questi nomi: `porta`, `chiave`, `server`, `persone`, `busta`,
+`schermo`, `archivio`, `occhio`, `antenna`, `telefono`, `flusso`, `mappa`, `video`, `nodi`, `nuvola`, `cubo`.
+Senza questa voce il modulo ha il disegno generico (`cubo`).
+
 ### Voci per la macchina (formato 3, tutte facoltative)
 
 | Dove | Voce | Cosa contiene |

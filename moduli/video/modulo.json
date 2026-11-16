@@ -1,7 +1,8 @@
 {
-  "formato": 1,
+  "formato": 2,
   "id": "video",
   "nome": "Video (MediaMTX)",
+  "icona": "video",
   "descrizione": "Riceve e distribuisce video in diretta, per esempio quello di un drone.",
   "tipo": "servizio",
   "stato": "previsto",

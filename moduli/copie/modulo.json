@@ -2,6 +2,7 @@
   "formato": 3,
   "id": "copie",
   "nome": "Copie di sicurezza",
+  "icona": "archivio",
   "descrizione": "Ogni notte raccoglie i dati che le schede dei moduli dichiarano, li cifra e li mette al sicuro, anche fuori dal server. Se manca anche un solo dato dichiarato lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono.",
   "tipo": "strumento",
   "stato": "in-lavorazione",

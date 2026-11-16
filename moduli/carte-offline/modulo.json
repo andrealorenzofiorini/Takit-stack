@@ -1,7 +1,8 @@
 {
-  "formato": 1,
+  "formato": 2,
   "id": "carte-offline",
   "nome": "Carte offline",
+  "icona": "mappa",
   "descrizione": "Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete.",
   "tipo": "servizio",
   "stato": "previsto",

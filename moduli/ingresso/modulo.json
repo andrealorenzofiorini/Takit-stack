@@ -2,6 +2,7 @@
   "formato": 3,
   "id": "ingresso",
   "nome": "Ingresso (Caddy)",
+  "icona": "porta",
   "descrizione": "La porta d'ingresso di tutte le pagine: riceve le richieste https, tiene i certificati e le passa al modulo giusto.",
   "tipo": "servizio",
   "stato": "in-lavorazione",

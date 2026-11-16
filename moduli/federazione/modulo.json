@@ -1,7 +1,8 @@
 {
-  "formato": 1,
+  "formato": 2,
   "id": "federazione",
   "nome": "Federazione",
+  "icona": "nodi",
   "descrizione": "Collega un nodo da campo al server centrale: quando c'è un'uscita su internet i due server si riallineano.",
   "tipo": "servizio",
   "stato": "previsto",

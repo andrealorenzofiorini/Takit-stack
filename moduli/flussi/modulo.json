@@ -1,7 +1,8 @@
 {
-  "formato": 1,
+  "formato": 2,
   "id": "flussi",
   "nome": "Flussi di dati (Node-RED)",
+  "icona": "flusso",
   "descrizione": "Porta sulla mappa i dati che arrivano da internet: oggi gli elicotteri (ADS-B) e CalTopo.",
   "tipo": "servizio",
   "stato": "previsto",

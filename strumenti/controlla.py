@@ -57,7 +57,10 @@ CHIAVI_PROFILO = {
     "moduli": list, "esterni": list,
 }
 CHIAVI_PROFILO_FACOLTATIVE = ("estende", "domande_aperte")
-CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina")   # facoltative, dal formato 2
+CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina", "icona")   # facoltative, dal formato 2
+# i disegni che la console sa fare: la scheda ne sceglie uno per nome
+ICONE = ("porta", "chiave", "server", "persone", "busta", "schermo", "archivio", "occhio", "antenna", "telefono",
+         "flusso", "mappa", "video", "nodi", "nuvola", "cubo")
 CHIAVI_MODULO_FORMATO_3 = ("servizi", "segreti_forniti")   # facoltative, dal formato 3
 RE_RELATIVO = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}){0,5}$")
 RE_FILE_SERVIZI = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}(/[a-z0-9][a-z0-9._-]{0,60}){0,3}\.ya?ml$")
@@ -339,6 +342,8 @@ def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict], dove: Option
             errori += controlla_azioni(dove, m, cartella_sul_disco)
         if "pagina" in m:
             errori += controlla_pagina(dove, m)
+        if "icona" in m and m["icona"] not in ICONE:
+            errori.append(f"{dove}: 'icona' deve essere uno di questi nomi: {', '.join(ICONE)}")
     if formato >= 3:
         errori += controlla_formato_3(dove, m, cartella_sul_disco)
     return errori

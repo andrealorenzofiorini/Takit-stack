@@ -121,6 +121,7 @@ def genera_stato(imp: Impianto) -> dict:
         moduli.append({
             "id": mid, "nome": m["nome"], "descrizione": m["descrizione"], "tipo": m["tipo"], "stato": m["stato"],
             "estensione": s.estensione_di.get(mid) or "",
+            "icona": m.get("icona", "") if m.get("formato") in (2, 3) else "",
             "oggi": {"fornitore": m["oggi"]["fornitore"], "nota": m["oggi"]["nota"]},
             "origine": {k: m["origine"][k] for k in ("progetto", "indirizzo", "licenza", "uso")},
             "indirizzi": [_indirizzo(imp, i) for i in m["indirizzi"]],

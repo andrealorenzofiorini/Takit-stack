@@ -2,6 +2,7 @@
   "formato": 2,
   "id": "meteo-esempio",
   "nome": "Meteo (esempio)",
+  "icona": "nuvola",
   "descrizione": "Modulo finto, da copiare: mostra come un modulo nuovo si aggancia allo stack senza modificarlo.",
   "tipo": "servizio",
   "stato": "previsto",

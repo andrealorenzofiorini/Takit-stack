@@ -2,6 +2,7 @@
   "formato": 3,
   "id": "console",
   "nome": "Console takit",
+  "icona": "schermo",
   "descrizione": "La pagina unica da cui si gestisce tutto lo stack: stato dei moduli, azioni, aggiornamenti. Ogni modulo vi compare con la propria scheda.",
   "tipo": "servizio",
   "stato": "in-lavorazione",

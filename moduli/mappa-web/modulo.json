@@ -1,7 +1,8 @@
 {
-  "formato": 1,
+  "formato": 2,
   "id": "mappa-web",
   "nome": "Mappa nel browser (CloudTAK)",
+  "icona": "mappa",
   "descrizione": "La mappa TAK dentro il browser, per la sala operativa.",
   "tipo": "servizio",
   "stato": "previsto",

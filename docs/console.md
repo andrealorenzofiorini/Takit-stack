@@ -9,10 +9,17 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
 
 ## Che cosa si vede
 
-- **Riepilogo**: tutti i moduli del profilo, con il loro stato; le ultime cose fatte; gli errori delle schede.
-- **Una linguetta per ogni modulo che ha pulsanti o una pagina sua.** Gli altri si aprono dal Riepilogo.
-- Dentro un modulo: descrizione, pulsanti, il collegamento alla sua pagina, la scheda riassunta, il risultato
-  dell'ultima operazione.
+- **A sinistra, l'elenco di tutti i moduli**, ognuno con la sua spia. Sul telefono l'elenco diventa una fila di
+  linguette in alto, con i soli moduli che hanno pulsanti o qualcosa da guardare.
+- **Riepilogo**: una frase che dice come va ("Tutto a posto", "2 moduli da guardare"), il conto, poi una
+  tessera per modulo con il suo disegno e una parola sola di stato. Sotto, le ultime operazioni.
+- **Pagina di un modulo**: nome, stato e descrizione in cima; a sinistra che cosa si può fare, a destra la
+  scheda; sotto, il risultato dell'ultima operazione.
+- Il tema è scuro; il pulsante "Tema chiaro" lo cambia, e la scelta resta su quel dispositivo.
+
+L'impostazione (elenco a sinistra, tessere dei moduli, tema scuro) segue l'esempio delle console di gestione
+più curate, quella di infra-TAK compresa. Il codice e lo stile sono scritti da capo: da infra-TAK non è stato
+copiato nulla.
 
 Il pallino accanto a un modulo è verde se risponde, rosso se non risponde o se l'ultima operazione è fallita,
 grigio se la sua scheda non dice come misurarlo. La misura è la stessa della sorveglianza: la fa

@@ -1,7 +1,8 @@
 {
-  "formato": 1,
+  "formato": 2,
   "id": "portale",
   "nome": "Portale di arruolamento (TAK Portal)",
+  "icona": "persone",
   "descrizione": "Dove un volontario chiede l'accesso, un responsabile lo approva e arriva il QR. Gestisce agenzie, gruppi e nominativi.",
   "tipo": "servizio",
   "stato": "previsto",

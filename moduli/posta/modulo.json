@@ -2,6 +2,7 @@
   "formato": 3,
   "id": "posta",
   "nome": "Posta di servizio",
+  "icona": "busta",
   "descrizione": "Gli avvisi dello stack (sorveglianza, copie) mandati direttamente al fornitore di posta, senza passare da altri programmi del server. Gli stessi dati servono ai moduli che mandano email per conto loro.",
   "tipo": "strumento",
   "stato": "in-lavorazione",
