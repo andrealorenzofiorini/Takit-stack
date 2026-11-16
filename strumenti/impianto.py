@@ -44,7 +44,7 @@ RE_SPORCO = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 USCITA_MAX = 60000          # caratteri tenuti del risultato di un'azione
 ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
 CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
-                   "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta")
+                   "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta", "github")
 SICUREZZE_POSTA = ("starttls", "ssl", "nessuna")
 
 
@@ -61,6 +61,7 @@ class Impianto:
         self.motore, self.docker = motore, docker   # dove il motore scrive, e il programma Docker da usare
         # il secondo accesso alla console (con password, senza passare dal login): certificato e porta
         self.accesso, self.porta_diretta = accesso, porta_diretta
+        self.github = "https://api.github.com"      # dove si chiede se un modulo ha una versione nuova
         self.file = ""         # da quale file e' stato letto, se da un file
         self.campanello = campanello    # se chiamare, a ogni giro riuscito, l'indirizzo segreto di chi sorveglia da fuori
 
@@ -146,6 +147,10 @@ def leggi_impianto(percorso: str) -> Impianto:
     imp = Impianto(profilo, percorsi["radice"], tuple(estensioni), dominio, percorsi["lavoro"], porta,
                    percorsi["segreti"], percorsi["dati"], posta, copie, campanello, percorsi["motore"], docker,
                    percorsi["accesso"], porta_diretta)
+    github = d.get("github", imp.github)
+    if not isinstance(github, str) or not re.match(r"^(https://[A-Za-z0-9.-]{4,120}|http://127\.0\.0\.1:[0-9]{2,5})$", github):
+        raise ValueError(f"{percorso}: 'github' deve essere un indirizzo https://")
+    imp.github = github
     imp.file = os.path.abspath(percorso)
     return imp
 

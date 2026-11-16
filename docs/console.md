@@ -36,6 +36,19 @@ Questi pulsanti non stanno nelle schede: la console li mette da sola su ogni mod
 quindi anche su un modulo aggiunto con un'estensione. Un modulo non installato, spento apposta o non ancora
 fornito dallo stack non viene misurato e non fa partire avvisi.
 
+## Gli aggiornamenti
+
+Ogni giorno, e quando si preme "Controlla gli aggiornamenti" nella pagina della console, lo stack guarda se è
+uscita una versione nuova di ogni modulo che dice dove guardare (voce `versione` della scheda). **Non installa
+mai nulla da solo.** Se trova una versione nuova:
+
+- manda un'email, una volta sola per ogni versione;
+- la mostra nel Riepilogo e nella pagina del modulo, con il pulsante "Aggiorna alla ...", che chiede conferma;
+- se l'aggiornamento non riesce, rimette la versione di prima e lo dice.
+
+Il TAK Server non si può controllare da soli: tak.gov non dice in modo automatico quale sia l'ultima versione.
+Lì l'aggiornamento resta legato al file che l'amministratore carica.
+
 ## Il secondo accesso
 
 Il primo giorno ingresso e login non ci sono ancora: sono moduli che si installano dalla console. Per questo

@@ -25,9 +25,10 @@ import sys
 import time
 from typing import Dict, List, Tuple
 
+import aggiornamenti
 import piano
 from impianto import (Impianto, carica_stack, e_installato, ha_servizi, leggi_impianto, leggi_installati,
-                      leggi_segreti, moduli_in_uso, scrivi, scrivi_json)
+                      leggi_json, leggi_segreti, moduli_in_uso, scrivi, scrivi_json)
 
 PROGETTO = "takit"
 INTESTAZIONI_LOGIN = ("X-Authentik-Username", "X-Authentik-Groups", "X-Authentik-Email", "X-Authentik-Name",
@@ -135,9 +136,12 @@ def comando_compose(s, imp: Impianto, esce: str) -> Tuple[List[str], List[str], 
     return comando, dentro, fuori
 
 
-def ambiente(imp: Impianto, esce: str) -> str:
-    """Le cose non segrete che i file dei servizi possono usare."""
+def ambiente(imp: Impianto, esce: str, s=None) -> str:
+    """Le cose non segrete che i file dei servizi possono usare, comprese le versioni dei moduli."""
     voci = {"TAKIT_DOMINIO": imp.dominio, "TAKIT_DATI": imp.dati, "TAKIT_RADICE": imp.radice, "TAKIT_MOTORE": esce}
+    for mid in (moduli_in_uso(s, imp) if s is not None else []):
+        if aggiornamenti.con_versione(s.moduli[mid]):
+            voci[s.moduli[mid]["versione"]["variabile"]] = aggiornamenti.installata(imp, mid, s.moduli[mid])
     if imp.posta:
         voci.update(TAKIT_POSTA_SERVER=imp.posta["server"], TAKIT_POSTA_PORTA=str(imp.posta["porta"]),
                     TAKIT_POSTA_MITTENTE=imp.posta["mittente"])
@@ -203,6 +207,24 @@ OnUnitActiveSec=5min
 [Install]
 WantedBy=timers.target
 """,
+        "takit-aggiornamenti.service": testa + f"""[Unit]
+Description=takit: controllo degli aggiornamenti dei moduli (non installa nulla)
+
+[Service]
+Type=oneshot
+ExecStart={py} {imp.radice}/strumenti/aggiornamenti.py controlla --impianto {file}
+""",
+        "takit-aggiornamenti.timer": testa + """[Unit]
+Description=takit: controllo degli aggiornamenti ogni giorno
+
+[Timer]
+OnCalendar=*-*-* 06:20:00
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+""",
         "takit-copie.service": testa + f"""[Unit]
 Description=takit: copia di sicurezza
 
@@ -242,7 +264,7 @@ def prepara(imp: Impianto, esce: str, zitto: bool = False, solo=None) -> Tuple[i
     comando, dentro, fuori = comando_compose(s, imp, esce)
     testo_ingresso, note = caddyfile(s, imp, solo)
     scrivi(os.path.join(esce, "Caddyfile"), testo_ingresso, 0o644)
-    scrivi(os.path.join(esce, "ambiente.env"), ambiente(imp, esce), 0o644)
+    scrivi(os.path.join(esce, "ambiente.env"), ambiente(imp, esce, s), 0o644)
     scrivi(os.path.join(esce, "comando.json"), json.dumps(comando, indent=1), 0o644)
     for nome, testo in unita_di_sistema(imp).items():
         scrivi(os.path.join(esce, "systemd", nome), testo, 0o644)
@@ -276,7 +298,7 @@ def lancia(comando: List[str], a_secco: bool) -> int:
         return 127
 
 
-COSE_SU_UN_MODULO = ("installa", "spegni", "riavvia", "registro")
+COSE_SU_UN_MODULO = ("installa", "spegni", "riavvia", "registro", "aggiorna")
 
 
 def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
@@ -317,6 +339,34 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     if fai != "installa" and mid not in installati:
         print(f"ERRORE: {m['nome']} non è installato.")
         return 2
+    if fai == "aggiorna":
+        # passa alla versione nuova trovata dall'ultimo controllo; se Docker non riesce, si torna a quella di prima
+        trovata = ((leggi_json(imp.p(*aggiornamenti.FILE)) or {}).get("moduli", {}).get(mid) or {})
+        nuova, vecchia = trovata.get("ultima", ""), aggiornamenti.installata(imp, mid, m) if aggiornamenti.con_versione(m) else ""
+        if not (vecchia and nuova and aggiornamenti.RE_VERSIONE.match(nuova) and aggiornamenti.piu_nuova(nuova, vecchia)):
+            print(f"ERRORE: per {m['nome']} non risulta una versione nuova. Lancia prima il controllo degli aggiornamenti.")
+            return 2
+        print(f"== Aggiornamento di {m['nome']}: dalla {vecchia} alla {nuova}", flush=True)
+        scelte = leggi_json(imp.p(*aggiornamenti.VERSIONI))
+        scelte = scelte if isinstance(scelte, dict) else {}
+        scrivi_json(imp.p(*aggiornamenti.VERSIONI), dict(scelte, **{mid: nuova}), 0o644)
+        codice, _ = prepara(imp, esce, zitto=True, solo=set(installati) | {x for x in moduli_in_uso(s, imp)
+                                                                            if s.moduli[x]["origine"]["uso"] == "interno"})
+        codice = codice or docker("up", "-d")
+        if codice:
+            scrivi_json(imp.p(*aggiornamenti.VERSIONI), dict(scelte, **{mid: vecchia}), 0o644)
+            prepara(imp, esce, zitto=True, solo=set(installati))
+            print(f"ERRORE: l'aggiornamento non è riuscito. È stata rimessa la versione {vecchia}: premi \"Aggiorna l'installazione\" per riaccenderla.")
+            return 1
+        trovata.update(installata=nuova, nuova=False)
+        tutto = leggi_json(imp.p(*aggiornamenti.FILE))
+        tutto["moduli"][mid] = trovata
+        scrivi_json(imp.p(*aggiornamenti.FILE), tutto, 0o644)
+        installati[mid] = dict(installati[mid], acceso=True)
+        scrivi_json(imp.p("installati.json"), installati, 0o644)
+        print("\n== In breve")
+        print(f"✔ {m['nome']} è aggiornato alla versione {nuova}.")
+        return 0
     if fai == "installa":
         print(f"== Installazione di {m['nome']}", flush=True)
         mancano = [s.moduli[x]["nome"] for x in m["richiede"]

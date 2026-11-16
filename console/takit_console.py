@@ -46,6 +46,7 @@ from typing import Dict, List, Optional, Tuple
 QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE_STACK = os.path.dirname(QUI)
 sys.path.insert(0, os.path.join(RADICE_STACK, "strumenti"))
+import aggiornamenti  # noqa: E402
 import controlla  # noqa: E402
 import salute  # noqa: E402
 from impianto import (ATTESA_SCRIPT, Impianto, ambiente_azione, carica_stack, e_installato,  # noqa: E402,F401
@@ -54,7 +55,7 @@ from impianto import (ATTESA_SCRIPT, Impianto, ambiente_azione, carica_stack, e_
 
 # quello che la console sa fare da sola su ogni modulo che ha i suoi servizi: non sta nelle schede
 AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni", "sistema-riavvia": "Riavvia",
-                     "sistema-registro": "Mostra il registro"}
+                     "sistema-registro": "Mostra il registro", "sistema-aggiorna": "Aggiorna alla versione nuova"}
 
 VERSIONE = "2.0.0-alfa.1"
 
@@ -134,6 +135,16 @@ def genera_stato(imp: Impianto) -> dict:
     esiti = elenco_esiti(imp)
     misure = {} if errori else salute.misura_tutti(s, imp)
     installati, presenti = leggi_installati(imp), leggi_segreti(imp)
+    trovati = leggi_json(imp.p(*aggiornamenti.FILE)) or {}
+
+    def versione(mid: str, m: dict) -> Optional[dict]:
+        """La versione in uso e, se l'ultimo controllo l'ha trovata, quella nuova."""
+        if not aggiornamenti.con_versione(m):
+            return None
+        attuale, voce = aggiornamenti.installata(imp, mid, m), (trovati.get("moduli") or {}).get(mid) or {}
+        ultima = voce.get("ultima") if isinstance(voce.get("ultima"), str) else ""
+        return {"installata": attuale, "ultima": ultima, "nuova": bool(ultima) and aggiornamenti.piu_nuova(ultima, attuale),
+                "controllato": int(trovati.get("quando") or 0), "errore": str(voce.get("errore") or "")}
 
     def sistema(mid: str, m: dict) -> Optional[dict]:
         """Per i moduli che si installano da qui: a che punto sono e che cosa manca per installarli."""
@@ -163,6 +174,7 @@ def genera_stato(imp: Impianto) -> dict:
             "apri": _apri(imp, m),
             "ultimo": ultimo,
             "sistema": sistema(mid, m),
+            "versione": versione(mid, m),
             "salute": misure.get(mid) or {"tipo": "ignoto", "testo": ""},
         })
     return {

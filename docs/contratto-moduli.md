@@ -97,6 +97,7 @@ Senza questa voce il modulo ha il disegno generico (`cubo`).
 | ogni sottodominio di `indirizzi` | `porta_locale` | La porta, su questo server, a cui l'ingresso manda chi arriva a quell'indirizzo |
 | scheda | `servizi.file` | Il file Docker Compose del modulo, dentro la sua cartella |
 | scheda | `servizi.accesso_protetto` | Solo per il modulo che fa il login: la porta a cui l'ingresso chiede se uno è entrato |
+| scheda | `versione` | `variabile` (il nome usato nel file dei servizi per la versione), `provata` (la versione provata con questo stack) e `novita` (dove guardare se ne esce una nuova: per ora `github`, un progetto, e `togli`, un prefisso da togliere al nome del rilascio) |
 | scheda | `segreti_forniti` | Tra i `segreti`, quelli che deve dare l'amministratore. Gli altri li crea il motore |
 
 Un modulo senza queste voci resta valido: semplicemente non viene misurato, i suoi dati risultano mancanti

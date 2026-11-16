@@ -35,7 +35,7 @@ funzione non viene toccato da questo repository.
   che controlla che la mappa stia insieme; il piano di un profilo (ordine di accensione, indirizzi, segreti, copie,
   controlli); le estensioni, con un esempio; la creazione guidata di un modulo; la console che legge le schede;
   la sorveglianza che misura i moduli e avvisa per email; le copie cifrate di tutto quello che le schede
-  dichiarano; il motore che prepara e accende i moduli. L'installazione di un modulo alla volta dalla console. 167 prove, tutte con servizi finti.
+  dichiarano; il motore che prepara e accende i moduli. L'installazione di un modulo alla volta dalla console. 175 prove, tutte con servizi finti.
 - **Non c'è ancora**: una prova su un server vero (niente di tutto questo è mai stato acceso su una macchina);
   i servizi di TAK Server e del portale; i collegamenti tra i moduli; il nodo da campo (tappa 4).
 

@@ -402,6 +402,12 @@ function pannelloRiepilogo(p){
       g.append(b);k.append(g);k.append(zona);}
     p.append(k);
   }
+  const nuove=stato.moduli.filter(m=>m.versione&&m.versione.nuova&&m.sistema&&m.sistema.installato);
+  if(nuove.length){const k=el("section","carta"), r=el("div","cartello");r.append(segno("avviso"));const x=el("div");
+    x.append(el("strong",null,nuove.length===1?"C'è un aggiornamento":"Ci sono "+nuove.length+" aggiornamenti"));
+    x.append(el("span","tenue","Non è stato installato nulla: si aggiorna dalla pagina di ogni modulo, quando vuoi."));r.append(x);k.append(r);
+    const z=el("div","gruppo");for(const m of nuove)inFila(z,fila(m.nome,"Dalla "+m.versione.installata+" alla "+m.versione.ultima,null,()=>vai(m.id,true)));
+    k.append(z);p.append(k);}
   if(stato.errori.length){const k=el("section","carta");k.append(el("h2",null,"Errori nelle schede"));const l=el("div","elenco");l.style.marginTop="0";
     for(const x of stato.errori){const r=el("div","el");r.append(segno("errore"));r.append(el("span","t",x));l.append(r);}k.append(l);p.append(k);}
   const z=el("section");z.append(el("h2",null,"Moduli"));const g=el("div","griglia");
@@ -476,6 +482,18 @@ function pannelloModulo(p,m){
       const f=el("span","freccia","↗");f.setAttribute("aria-hidden","true");a.append(f);inFila(z,a);}
     k.append(z);
   }
+  const ver=m.versione;
+  if(ver&&ver.nuova&&sis&&sis.installato){
+    /* la console avvisa, non installa: decide l'amministratore quando */
+    const z=el("div","nota");z.append(el("strong",null,"È uscita la versione "+ver.ultima));
+    z.append(el("div",null,"Quella installata è la "+ver.installata+". Non è stato cambiato nulla."));
+    const zona=el("div","conferma");zona.hidden=true;const g=el("div","riga");
+    const b=pulsante("Aggiorna alla "+ver.ultima,"",()=>{zona.hidden=false;
+      zona.replaceChildren(el("div",null,"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Fallo quando nessuno lo sta usando."));
+      const gg=el("div","riga");gg.append(pulsante("Sì, aggiorna","pericolo",di("aggiorna","Aggiorna alla "+ver.ultima)));
+      gg.append(pulsante("Annulla","",()=>{zona.hidden=true;b.focus();}));zona.append(gg);});
+    g.append(b);z.append(g);z.append(zona);k.append(z);
+  }
   if(sis&&sis.installato){
     const z=el("div","gruppo");
     const riga=(nome,sotto,a)=>{const b=fila(nome,sotto,null,di(a,nome));b.disabled=fermi();inFila(z,b);};
@@ -499,6 +517,7 @@ function pannelloModulo(p,m){
   v("Da dove viene",m.origine.progetto+", "+(USI[m.origine.uso]||m.origine.uso)+" (licenza "+m.origine.licenza+")");
   for(const i of m.indirizzi)v(ACCESSI[i.accesso]?"Indirizzo, "+ACCESSI[i.accesso]:"Indirizzo",i.mostra,true);
   if(m.dati.length)v("Dati nelle copie",m.dati.join(", "));
+  if(ver)v("Versione",ver.installata+(ver.nuova?" (è uscita la "+ver.ultima+")":ver.ultima?", è l'ultima":""),true);
   if(m.segreti)v("Segreti",m.segreti===1?"uno":String(m.segreti));
   if(m.estensione)v("Aggiunto da",'estensione "'+m.estensione+'"');
   s.append(l);due.append(s);p.append(due);

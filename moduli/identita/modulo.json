@@ -20,5 +20,6 @@
     {"nome": "database", "tipo": "database", "nota": "Utenti, gruppi, applicazioni, regole. Senza, cambiano anche i codici consegnati a ICARO.", "esporta": "copie/esporta-db.sh"}
   ],
   "controllo": {"tipo": "http", "bersaglio": "pagina di login", "porta": 9000, "percorso": "/-/health/live/"},
-  "servizi": {"file": "servizi/compose.yaml", "accesso_protetto": 9000}
+  "servizi": {"file": "servizi/compose.yaml", "accesso_protetto": 9000},
+  "versione": {"variabile": "IDENTITA_VERSIONE", "provata": "2026.8.3", "novita": {"github": "goauthentik/authentik", "togli": "version/"}}
 }

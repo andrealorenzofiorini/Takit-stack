@@ -20,6 +20,7 @@
   "controllo": {"tipo": "http", "bersaglio": "pagina della console", "porta": 19391, "percorso": "/icona.svg"},
   "azioni": [
     {"id": "controlla", "nome": "Controlla le schede", "descrizione": "Verifica che i moduli stiano insieme, comprese le estensioni.", "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true},
-    {"id": "piano", "nome": "Mostra il piano", "descrizione": "Ordine di partenza, indirizzi, porte, segreti e dati del profilo di questo server.", "file": "azioni/piano.sh", "argomenti": []}
+    {"id": "piano", "nome": "Mostra il piano", "descrizione": "Ordine di partenza, indirizzi, porte, segreti e dati del profilo di questo server.", "file": "azioni/piano.sh", "argomenti": []},
+    {"id": "aggiornamenti", "nome": "Controlla gli aggiornamenti", "descrizione": "Guarda se è uscita una versione nuova di ogni modulo. Non installa nulla.", "file": "azioni/aggiornamenti.sh", "argomenti": []}
   ]
 }

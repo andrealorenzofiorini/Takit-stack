@@ -61,7 +61,9 @@ CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina", "icona")   # facoltative, dal for
 # i disegni che la console sa fare: la scheda ne sceglie uno per nome
 ICONE = ("porta", "chiave", "server", "persone", "busta", "schermo", "archivio", "occhio", "antenna", "telefono",
          "flusso", "mappa", "video", "nodi", "nuvola", "cubo")
-CHIAVI_MODULO_FORMATO_3 = ("servizi", "segreti_forniti")   # facoltative, dal formato 3
+CHIAVI_MODULO_FORMATO_3 = ("servizi", "segreti_forniti", "versione")   # facoltative, dal formato 3
+RE_VERSIONE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]{0,40}$")
+RE_PROGETTO_GITHUB = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}/[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 RE_RELATIVO = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}){0,5}$")
 RE_FILE_SERVIZI = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}(/[a-z0-9][a-z0-9._-]{0,60}){0,3}\.ya?ml$")
 RE_PERCORSO_WEB = re.compile(r"^/[A-Za-z0-9._~/?&=%-]{0,200}$")
@@ -401,6 +403,17 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
             errori += _file_del_modulo(dove, "'servizi.file'", servizi.get("file"), RE_FILE_SERVIZI, cartella_sul_disco)
             if "accesso_protetto" in servizi and not porta_buona(servizi["accesso_protetto"]):
                 errori.append(f"{dove}: 'servizi.accesso_protetto' e' la porta locale a cui l'ingresso chiede se uno e' entrato")
+    if "versione" in m:
+        v = m["versione"]
+        novita = v.get("novita", {}) if isinstance(v, dict) else None
+        buona = (isinstance(v, dict) and set(v) <= {"variabile", "provata", "novita"}
+                 and isinstance(v.get("variabile"), str) and RE_SEGRETO.match(v["variabile"])
+                 and isinstance(v.get("provata"), str) and RE_VERSIONE.match(v["provata"])
+                 and isinstance(novita, dict) and set(novita) <= {"github", "togli"}
+                 and ("github" not in novita or (isinstance(novita["github"], str) and RE_PROGETTO_GITHUB.match(novita["github"])))
+                 and isinstance(novita.get("togli", ""), str) and len(novita.get("togli", "")) <= 30)
+        if not buona:
+            errori.append(f"{dove}: 'versione' deve avere 'variabile' e 'provata'; 'novita' dice dove guardare se ne esce una nuova")
     if "segreti_forniti" in m:
         forniti = m["segreti_forniti"]
         if not isinstance(forniti, list) or not set(x for x in forniti if isinstance(x, str)) <= set(m["segreti"]) \
