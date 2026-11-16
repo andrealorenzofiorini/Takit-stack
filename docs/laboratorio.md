@@ -52,6 +52,32 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 16/11/2026 | Secondo accesso, porta 19392 | Funziona, con la password scelta dal terminale |
 | 16/11/2026 | "Installa" su Ingresso (Caddy) | Funziona al primo colpo. `https://lab.takit.org` risponde con il certificato vero |
 | 16/11/2026 | "Installa" su Login (Authentik 2026.8.3) | Parte e risponde su `authentik.lab.takit.org`. La prima impostazione va aperta dall'indirizzo di base: l'indirizzo lungo `/if/flow/initial-setup/` viene rifiutato da questa versione |
+| 16/11/2026 | Prima impostazione di Authentik | Fatta dall'indirizzo di base: amministratore `akadmin` creato |
+| 16/11/2026 | Caricamento del pacchetto di TAK Server dalla console | Riuscito con il file vero: `takserver-docker-hardened-5.8-RELEASE-103.zip` |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
 pagina può farlo al posto suo. Va fatto subito dopo l'installazione.
+
+## TAK Server 5.8: quello che si sa dal pacchetto vero
+
+Per la 5.8 tak.gov offre un solo pacchetto Docker, quello **hardened**. Non serve nessun account in più: le tre
+immagini partono da archivi pubblici (Red Hat UBI 10 per i certificati e per il database, `eclipse-temurin` di
+Docker Hub per il TAK Server). Le istruzioni ufficiali stanno nel codice sorgente pubblico
+(`TAK-Product-Center/Server` su GitHub, GPL-3.0, cartella `src/takserver-core/docker/hardened`), che però è
+fermo alla 5.7: per i dettagli della 5.8 fanno fede i file del pacchetto.
+
+| Contenitore | File di costruzione | Che cosa fa |
+|---|---|---|
+| Certificati | `docker/Dockerfile.ca` | Crea autorità e certificati (`generateClusterCertsIfNoneExist.sh`) in `/tak/certs/files`, poi resta fermo. Serve una volta sola: i file si copiano fuori e finiscono in `tak/certs/files` |
+| Database | `docker/Dockerfile.hardened-takserver-db` | PostgreSQL 18 con PostGIS. Copia `tak/` dentro l'immagine; parte con `db-utils/configureInDocker.sh` |
+| TAK Server | `docker/Dockerfile.hardened-takserver` | Copia `tak/` dentro l'immagine (configurazione e certificati compresi), utente `tak` (1001). Parte con `configureInDocker.sh init`: cinque processi Java |
+
+Conseguenze per il modulo `nucleo-tak`:
+
+- Prima di costruire le immagini vanno preparati, dentro la cartella `tak/` del pacchetto aperto, i certificati e
+  `CoreConfig.xml` (indirizzo del database e password): l'immagine se li porta dentro.
+- Le costruzioni durano molti minuti: il limite di 15 minuti dei pulsanti della console non basta per questa
+  installazione.
+- I dati del database vanno in un volume con nome; certificati e registri in cartelle montate, come fa il file
+  di composizione ufficiale della variante "full".
+- L'amministratore del TAK Server si registra dopo l'avvio, con l'impronta del certificato `admin.pem`.
