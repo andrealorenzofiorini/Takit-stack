@@ -128,6 +128,22 @@ Il file gira come amministratore del server e riceve solo gli argomenti fissi sc
 fare, che cosa riceve e come scrivere il testo che stampa è in [console.md](console.md). Un esempio completo è
 in `esempi/estensione-di-esempio/moduli/meteo-esempio/`.
 
+### 8. Rendilo misurabile, copiabile, accendibile (facoltativo)
+
+Con `"formato": 3` la scheda può dire alla macchina tre cose in più:
+
+```json
+"controllo": {"tipo": "http", "bersaglio": "pagina dei droni", "porta": 8200},
+"dati": [{"nome": "voli", "tipo": "cartella", "nota": "Lo storico dei voli.", "percorso": "voli"}],
+"servizi": {"file": "servizi/compose.yaml"}
+```
+
+- con `controllo.porta` la console mostra il pallino verde o rosso e la sorveglianza avvisa se il modulo cade;
+- con `dati[].percorso` (o `esporta`) le copie di ogni notte prendono anche i suoi dati;
+- con `servizi` il motore lo accende insieme agli altri.
+
+Nessuno dei tre programmi va toccato. Le voci sono descritte in [contratto-moduli.md](contratto-moduli.md).
+
 ## Sostituire un modulo
 
 Un'estensione non può ridefinire un modulo esistente. Per cambiare un pezzo:
@@ -141,10 +157,8 @@ lo dice.
 
 ## Cosa non si può ancora fare
 
-- **Accendere davvero il modulo.** Oggi una scheda descrive il modulo e i suoi pulsanti; i suoi servizi (file
-  Docker Compose) arrivano con il motore (tappa 1).
-- **Vedere se il modulo è acceso o spento.** La console mostra i pulsanti e l'esito dell'ultima operazione; la
-  salute vera arriva con la sorveglianza (tappa 2).
+- **Dire che è stato provato su un server.** Il motore, la sorveglianza e le copie sono provati con servizi
+  finti; la prima accensione vera si fa in laboratorio (vedi [laboratorio.md](laboratorio.md)).
 
 A ogni tappa l'estensione di esempio cresce insieme allo stack: se il modulo di esempio smette di entrare senza
 modifiche, le prove si fermano.

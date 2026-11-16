@@ -1,0 +1,59 @@
+# Identità: Authentik (database, server, worker). Dalla versione 2025.10 Authentik non usa più Redis.
+# Segue lo schema del file ufficiale (docs.goauthentik.io, "Docker Compose installation"), con due
+# differenze volute: la porta 9000 è aperta solo su questo server (ci arriva l'ingresso) e i dati
+# stanno nella cartella dei dati dello stack.
+# NON ANCORA PROVATO SU UNA MACCHINA: in laboratorio va confrontato con il file ufficiale della
+# versione scelta (cartelle montate comprese) prima di fidarsi.
+services:
+  identita-db:
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${IDENTITA_DB_PASSWORD:?}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d authentik -U authentik"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    volumes:
+      - ${TAKIT_DATI:?}/identita/database:/var/lib/postgresql/data
+  identita-server:
+    image: ghcr.io/goauthentik/server:${IDENTITA_VERSIONE:-2026.8.3}
+    restart: unless-stopped
+    command: server
+    shm_size: 512mb
+    environment:
+      AUTHENTIK_SECRET_KEY: ${IDENTITA_CHIAVE_SEGRETA:?}
+      AUTHENTIK_POSTGRESQL__HOST: identita-db
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${IDENTITA_DB_PASSWORD:?}
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - ${TAKIT_DATI:?}/identita/media:/media
+      - ${TAKIT_DATI:?}/identita/templates:/templates
+    depends_on:
+      identita-db:
+        condition: service_healthy
+  identita-worker:
+    image: ghcr.io/goauthentik/server:${IDENTITA_VERSIONE:-2026.8.3}
+    restart: unless-stopped
+    command: worker
+    shm_size: 512mb
+    environment:
+      AUTHENTIK_SECRET_KEY: ${IDENTITA_CHIAVE_SEGRETA:?}
+      AUTHENTIK_POSTGRESQL__HOST: identita-db
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${IDENTITA_DB_PASSWORD:?}
+    volumes:
+      - ${TAKIT_DATI:?}/identita/media:/media
+      - ${TAKIT_DATI:?}/identita/templates:/templates
+      - ${TAKIT_DATI:?}/identita/certs:/certs
+    depends_on:
+      identita-db:
+        condition: service_healthy

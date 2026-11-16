@@ -57,6 +57,23 @@ un'estensione in malafede.
 **Quali estensioni carica un server lo dice il file dell'impianto.** (Claude, provvisoria)
 Insieme al profilo e al dominio. Da confermare quando arriva il motore (tappa 1), che dovrà leggere lo stesso file.
 
+**L'ingresso usa la rete del server e ogni modulo apre le sue pagine solo su 127.0.0.1.** (Claude, tappa 1)
+Motivo: così l'ingresso, la sorveglianza e la console (che non sta in Docker) raggiungono tutti i moduli allo
+stesso modo, e nessuna pagina è raggiungibile da fuori senza passare dall'ingresso.
+
+**Un modulo è dato per caduto dopo due giri di sorveglianza falliti di fila.** (Claude)
+Motivo: un singolo intoppo non deve mandare un'email. L'avviso parte quando cade e quando torna, non a ogni giro.
+
+**Una copia a cui manca anche un solo dato dichiarato è "incompleta" e lo dice con un'email.** (Claude)
+Viene tenuta lo stesso. Un dato che la scheda dichiara senza dire dove sta conta come mancante.
+
+**I segreti stanno in un file a parte, mai nelle schede né nel file dell'impianto.** (Claude)
+Quelli che si possono inventare li crea il motore, una volta sola; quelli che vengono da fuori (posta, archivio
+delle copie) li scrive l'amministratore. La chiave che cifra le copie va conservata anche fuori dal server.
+
+**I servizi di TAK Server e del portale non si scrivono alla cieca.** (Claude)
+Motivo: dipendono dal pacchetto ufficiale e da collegamenti che vanno visti funzionare. Si scrivono in laboratorio.
+
 ## Ancora da decidere
 
 - Le domande aperte dei profili (vedi [quadro.md](quadro.md)).

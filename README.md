@@ -26,16 +26,18 @@ funzione non viene toccato da questo repository.
 | [docs/contratto-moduli.md](docs/contratto-moduli.md) | Tutte le voci di schede, profili ed estensioni |
 | [docs/provenienza.md](docs/provenienza.md) | Da dove viene ogni pezzo e cosa si può o non si può copiare |
 | [docs/console.md](docs/console.md) | La console: come è fatta, che cosa può fare un pulsante, come provarla |
+| [docs/laboratorio.md](docs/laboratorio.md) | Che cosa serve e che cosa si fa alla prima prova su un server |
 | [docs/decisioni.md](docs/decisioni.md) | Le decisioni prese, con la data |
 
 ## Cosa c'è già e cosa no
 
 - **C'è**: la mappa completa dei moduli (15), dei punti di contatto tra loro (15) e dei due profili; il programma
   che controlla che la mappa stia insieme; il piano di un profilo (ordine di accensione, indirizzi, segreti, copie,
-  controlli); le estensioni, con un esempio; la creazione guidata di un modulo; la console che legge le schede e
-  mostra una linguetta e i pulsanti di ogni modulo (primo pezzo della tappa 2, per ora solo in prova); 109 prove.
-- **Non c'è ancora**: il programma che accende i moduli su una macchina (tappa 1), la salute dei moduli nella
-  console, copie e sorveglianza che leggono le schede (resto della tappa 2), il nodo da campo (tappa 4).
+  controlli); le estensioni, con un esempio; la creazione guidata di un modulo; la console che legge le schede;
+  la sorveglianza che misura i moduli e avvisa per email; le copie cifrate di tutto quello che le schede
+  dichiarano; il motore che prepara e accende i moduli. 140 prove, tutte con servizi finti.
+- **Non c'è ancora**: una prova su un server vero (niente di tutto questo è mai stato acceso su una macchina);
+  i servizi di TAK Server e del portale; i collegamenti tra i moduli; il nodo da campo (tappa 4).
 
 ## I comandi
 
@@ -48,6 +50,9 @@ python3 strumenti/nuovo_modulo.py droni --nome "Droni"  # crea la scheda di un m
 python3 strumenti/controlla.py --scrivi-quadro          # riscrive docs/quadro.md dopo aver cambiato una scheda
 python3 -m unittest discover -s prove -p "prova_*.py"   # tutte le prove
 python3 console/takit_console.py anteprima --impianto FILE --esce pagina.html   # la console in un file solo
+python3 strumenti/motore.py prepara --impianto FILE --esce CARTELLA             # che cosa farebbe su un server
+python3 strumenti/salute.py stato --impianto FILE                               # quali moduli rispondono
+python3 strumenti/copie.py copia --impianto FILE                                # una copia di sicurezza adesso
 ```
 
 Con un'estensione si aggiunge `--estensione CARTELLA`:

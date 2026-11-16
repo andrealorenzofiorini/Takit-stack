@@ -44,6 +44,17 @@ La prova 5 chiude anche un debito del server di oggi: il ripristino non è mai s
 `PLATFORM_REFERENCE.md`), e come FastTAK organizza i servizi. Da entrambi si prendono idee e fatti, non codice
 (vedi [provenienza.md](provenienza.md)).
 
+**A che punto è (16/11/2026).** Scritto senza server, quindi **non ancora provato su una macchina**.
+
+| Pezzo | Stato |
+|---|---|
+| Il motore (`strumenti/motore.py`): segreti, file dell'ingresso, progetto Docker Compose, servizi di sistema | Fatto e provato con un Docker finto. Docker Compose vero legge il progetto senza errori |
+| Servizi di `ingresso` (Caddy) e `identita` (Authentik) | Scritti. Mai accesi |
+| Servizi di `nucleo-tak` e `portale` | Da scrivere in laboratorio: dipendono dal pacchetto di TAK Server e vanno visti girare |
+| I collegamenti tra i quattro (utenti LDAP, certificati, arruolamento) | Da fare in laboratorio |
+
+Che cosa serve e che cosa si fa il primo giorno è in [laboratorio.md](laboratorio.md).
+
 ## Tappa 2 — La console come portale dei moduli
 
 **Risultato.** La console legge le schede: ogni modulo ha la sua scheda nella pagina, con stato e azioni.
@@ -61,12 +72,13 @@ da un indirizzo interno di infra-TAK.
 | Pezzo | Che cosa | Stato |
 |---|---|---|
 | 2a | La console legge le schede: una linguetta per modulo, pulsanti presi dalle schede (formato 2) | Fatto il 16/11/2026. Prova 1 superata, in automatico |
-| 2b | La salute dei moduli dalla voce `controllo`; la sorveglianza la legge e avvisa | Da fare. Porta alla prova 3 |
-| 2c | Le copie leggono la voce `dati` | Da fare. Porta alla prova 2 |
-| 2d | La posta diretta, senza passare da infra-TAK | Da fare, serve il laboratorio |
+| 2b | La salute dei moduli dalla voce `controllo`; la sorveglianza la legge e avvisa | Fatto il 16/11/2026. Prova 3 superata con servizi finti |
+| 2c | Le copie leggono la voce `dati` | Fatto il 16/11/2026. Prova 2 superata con dati finti |
+| 2d | La posta diretta, senza passare da infra-TAK | Scritta e provata con un fornitore finto. Verso Brevo va provata in laboratorio |
 
-La console gira per ora solo in prova: per metterla su un server serve il motore (tappa 1). Vedi
-[console.md](console.md).
+Le tre prove sono superate **in automatico, con servizi finti**. La tappa si chiude davvero quando le stesse
+tre prove passano in laboratorio, con i servizi veri. Manca ancora, da provare lì: il caricamento delle copie
+su Cloudflare R2 (il codice è quello della copia di oggi) e l'email vera. Vedi [console.md](console.md).
 
 ## Tappa 3 — Rete radio e ICARO come moduli
 

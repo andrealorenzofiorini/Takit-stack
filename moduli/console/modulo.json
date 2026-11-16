@@ -12,7 +12,7 @@
   "usa": ["https", "accesso-protetto", "identita-gestione"],
   "usa_se_presente": [],
   "indirizzi": [
-    {"tipo": "sottodominio", "valore": "admin", "accesso": "login-amministratori"}
+    {"tipo": "sottodominio", "valore": "admin", "accesso": "login-amministratori", "porta_locale": 19391}
   ],
   "segreti": [],
   "dati": [],

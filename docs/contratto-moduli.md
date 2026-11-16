@@ -3,9 +3,11 @@
 Ogni modulo ha una cartella `moduli/<nome>/` con dentro una scheda, `modulo.json`. La scheda è il contratto tra
 il modulo e il resto dello stack: chi la legge sa cosa aspettarsi senza aprire il codice del modulo.
 
-I formati sono due e valgono entrambi. Il formato 1 è la scheda di base: tutte le voci della tabella sono
+I formati sono tre e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
 obbligatorie; un elenco può essere vuoto. Il formato 2 aggiunge due voci facoltative, `azioni` e `pagina`,
-descritte più sotto. Una scheda di formato 1 non va riscritta: si passa a 2 solo quando servono i pulsanti.
+descritte più sotto. Il formato 3 aggiunge le voci che servono a una macchina: come si misura il modulo, dove
+stanno i suoi dati, quali servizi accende. Una scheda vecchia non va riscritta: si passa al formato successivo
+solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
 
@@ -13,7 +15,7 @@ Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md)
 
 | Voce | Cosa contiene |
 |---|---|
-| `formato` | `1` oppure `2` |
+| `formato` | `1`, `2` oppure `3` |
 | `id` | Il nome del modulo: lettere minuscole, cifre, trattini. Uguale al nome della cartella |
 | `nome` | Il nome che si legge nella console |
 | `descrizione` | Una o due frasi, in parole semplici |
@@ -76,6 +78,27 @@ La pagina propria del modulo: nella console diventa il collegamento "Apri".
 | `nome` | Il testo del collegamento |
 | `sottodominio` | Uno dei sottodomini scritti in `indirizzi`. L'indirizzo intero lo compone la console con il dominio del server |
 | `indirizzo` | In alternativa a `sottodominio`: un indirizzo `https://` scritto per intero |
+
+### Voci per la macchina (formato 3, tutte facoltative)
+
+| Dove | Voce | Cosa contiene |
+|---|---|---|
+| `controllo` | `porta` | Per i controlli `tcp` e `http`: la porta, su questo server, a cui il modulo deve rispondere |
+| `controllo` | `percorso` | Per i controlli `http`: la pagina da chiedere. Se manca è `/` |
+| `controllo` | `file` | Per i controlli `stato`: un file `.sh` del modulo. Esce con 0 se va bene; l'ultima riga dice perché |
+| ogni voce di `dati` | `percorso` | Dove sta il dato, dentro la cartella dei dati del modulo (`<dati>/<modulo>/...`) |
+| ogni voce di `dati` | `esporta` | In alternativa: un file `.sh` del modulo che scrive il dato in `$TAKIT_COPIA_CARTELLA` (per i database) |
+| ogni sottodominio di `indirizzi` | `porta_locale` | La porta, su questo server, a cui l'ingresso manda chi arriva a quell'indirizzo |
+| scheda | `servizi.file` | Il file Docker Compose del modulo, dentro la sua cartella |
+| scheda | `servizi.accesso_protetto` | Solo per il modulo che fa il login: la porta a cui l'ingresso chiede se uno è entrato |
+| scheda | `segreti_forniti` | Tra i `segreti`, quelli che deve dare l'amministratore. Gli altri li crea il motore |
+
+Un modulo senza queste voci resta valido: semplicemente non viene misurato, i suoi dati risultano mancanti
+nelle copie, e il motore non lo accende. Sono tre cose che si vedono, non tre errori nascosti.
+
+Regole per i file dei servizi: i nomi dei servizi iniziano con il nome del modulo; le cartelle si scrivono con
+`${TAKIT_DATI}/<modulo>/...`; le porte si aprono solo su `127.0.0.1`, tranne quelle dichiarate pubbliche in
+`indirizzi`; i segreti si leggono con `${NOME:?}`.
 
 ### Voci libere e voci sconosciute
 
@@ -167,9 +190,8 @@ interfacce che nessuno usa ancora, voci sconosciute.
 
 ## Cosa arriverà nei prossimi formati
 
-Si aggiunge quando serve davvero. Le schede di formato 1 e 2 resteranno valide.
+Si aggiunge quando serve davvero. Le schede dei formati di oggi resteranno valide.
 
-- **`servizi`**: il file Docker Compose del modulo, che il motore mette insieme agli altri (tappa 1).
 - **Pulsanti che fanno scegliere da un elenco e pulsanti che mostrano codici una volta sola**: arrivano con i
   moduli che ne hanno bisogno (tappa 3).
 - **`utenti`**: cosa fare quando un utente viene creato o tolto (tappa 3).

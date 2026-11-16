@@ -14,8 +14,9 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
 - Dentro un modulo: descrizione, pulsanti, il collegamento alla sua pagina, la scheda riassunta, il risultato
   dell'ultima operazione.
 
-Il pallino accanto a un modulo diventa rosso solo se l'ultima operazione è fallita. La salute vera dei servizi
-(acceso, spento) non si misura ancora: arriva con la sorveglianza, nel prossimo pezzo della tappa 2.
+Il pallino accanto a un modulo è verde se risponde, rosso se non risponde o se l'ultima operazione è fallita,
+grigio se la sua scheda non dice come misurarlo. La misura è la stessa della sorveglianza: la fa
+`strumenti/salute.py`, leggendo la voce `controllo` di ogni scheda. In cima al Riepilogo c'è il conto.
 
 ## Come è fatta
 
@@ -56,6 +57,7 @@ volte: quando si controllano le schede e di nuovo un attimo prima di lanciare.
 - Dell'ambiente di chi lavora non passa nulla: il file riceve solo le variabili `TAKIT_...` (dove sta lo stack,
   quale profilo, quale modulo, chi ha premuto il pulsante).
 - Un pulsante alla volta. Dopo 15 minuti viene fermato.
+- Se nel testo che stampa compare il valore di un segreto del server, nella pagina viene sostituito con `•••`.
 - Se le schede hanno un errore, la console si ferma del tutto e lo dice: non lancia nulla finché non è sistemato.
 - Un modulo che non fa parte del profilo del server non si può lanciare.
 
@@ -88,9 +90,7 @@ Come si scrive il testo che un pulsante stampa perché la pagina lo mostri bene:
 
 ## Che cosa manca
 
-- **Installarla su un server**: i servizi di sistema, l'indirizzo dietro all'ingresso e al login. Arriva con il
-  motore (tappa 1), che sa come si accende un modulo.
-- **La salute dei moduli**, letta dalla voce `controllo` delle schede (tappa 2, con la sorveglianza).
+- **Provarla su un server**: il motore scrive i suoi servizi di sistema e il blocco dell'ingresso con il login,
+  ma la prima installazione vera si fa in laboratorio.
 - **Pulsanti che chiedono di scegliere da un elenco** e **pulsanti che mostrano codici una volta sola**. La
   console di `Takit-admin` li ha; qui arrivano con i moduli che ne hanno bisogno (certificati, ICARO).
-- **Nascondere i segreti nel testo dei risultati**: arriva insieme ai segreti, con il motore.

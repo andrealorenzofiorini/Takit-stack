@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Il motore: prepara e accende su un server i moduli del profilo, leggendo le loro schede.
+
+Per ogni modulo del profilo che ha la voce "servizi" (formato 3) prende il suo file Docker Compose; li
+mette insieme in un solo progetto, nell'ordine in cui i moduli dipendono uno dall'altro. Dalle schede
+ricava anche i segreti da creare, gli indirizzi da pubblicare (il Caddyfile dell'ingresso) e i servizi
+di sistema di console, sorveglianza e copie.
+
+Uso
+  motore.py prepara --impianto FILE [--esce CARTELLA]   scrive tutto in una cartella; non accende nulla
+  motore.py accendi --impianto FILE [--a-secco]         prepara e poi accende i servizi
+  motore.py spegni  --impianto FILE [--a-secco]         spegne i servizi (i dati restano)
+  motore.py stato   --impianto FILE                     chiede a Docker che cosa e' acceso
+
+"prepara" si puo' lanciare su qualunque computer per vedere che cosa succederebbe: crea solo i segreti
+che mancano (mai quelli che ci sono gia') e scrive nella cartella indicata.
+Solo libreria standard di Python, piu' Docker con Compose sul server.
+"""
+import argparse
+import json
+import os
+import secrets
+import subprocess
+import sys
+from typing import Dict, List, Tuple
+
+import piano
+from impianto import Impianto, carica_stack, leggi_impianto, leggi_segreti, moduli_in_uso, scrivi
+
+PROGETTO = "takit"
+ESCE_PREDEFINITA = "/etc/takit-stack/motore"
+INTESTAZIONI_LOGIN = ("X-Authentik-Username", "X-Authentik-Groups", "X-Authentik-Email", "X-Authentik-Name",
+                      "X-Authentik-Uid")
+
+
+def ordine_di_accensione(s, imp: Impianto) -> List[str]:
+    return piano.ordine(moduli_in_uso(s, imp), s.moduli)
+
+
+def con_servizi(s, mid: str) -> bool:
+    m = s.moduli[mid]
+    return m.get("formato") == 3 and isinstance(m.get("servizi"), dict)
+
+
+def prepara_segreti(s, imp: Impianto) -> Tuple[List[str], List[str]]:
+    """Crea i segreti che mancano e che si possono creare da soli. Non tocca mai quelli che ci sono.
+
+    Restituisce (nomi creati, nomi che deve dare l'amministratore e non ci sono ancora)."""
+    presenti = leggi_segreti(imp)
+    creati, da_dare = [], []
+    for mid in moduli_in_uso(s, imp):
+        m = s.moduli[mid]
+        forniti = set(m.get("segreti_forniti", [])) if m.get("formato") == 3 else set()
+        for nome in m["segreti"]:
+            if presenti.get(nome):
+                continue
+            if nome in forniti:
+                da_dare.append(nome)
+            elif nome not in creati:
+                creati.append(nome)
+    if creati:
+        vecchio = ""
+        try:
+            with open(imp.segreti, encoding="utf-8") as f:
+                vecchio = f.read()
+        except OSError:
+            pass
+        if vecchio and not vecchio.endswith("\n"):
+            vecchio += "\n"
+        scrivi(imp.segreti, vecchio + "".join(f"{n}={secrets.token_urlsafe(36)}\n" for n in creati), 0o600)
+    return creati, sorted(set(da_dare))
+
+
+def caddyfile(s, imp: Impianto) -> Tuple[str, List[str]]:
+    """Il file dell'ingresso: un blocco per ogni sottodominio che dice a quale porta locale mandare.
+
+    Restituisce (testo, cose da sapere)."""
+    note: List[str] = []
+    porta_login = next((s.moduli[m]["servizi"]["accesso_protetto"] for m in moduli_in_uso(s, imp)
+                        if con_servizi(s, m) and "accesso_protetto" in s.moduli[m]["servizi"]), None)
+    r = ["# Scritto dal motore di takit-stack leggendo le schede dei moduli. Non modificare a mano:",
+         "# alla prossima preparazione viene riscritto.", ""]
+    for mid in ordine_di_accensione(s, imp):
+        m = s.moduli[mid]
+        for i in m["indirizzi"]:
+            if i["tipo"] != "sottodominio":
+                continue
+            nome = f"{i['valore']}.{imp.dominio}"
+            porta = i.get("porta_locale") if m.get("formato") == 3 else None
+            if not porta:
+                note.append(f"{nome} ({m['nome']}): la scheda non dice ancora a quale porta mandare, non lo pubblico")
+                continue
+            if i["accesso"] == "certificato":
+                note.append(f"{nome} ({m['nome']}): si entra con il certificato, non passa dall'ingresso")
+                continue
+            r += [f"# {m['nome']}", f"{nome} {{"]
+            if i["accesso"] in ("login", "login-amministratori"):
+                if not porta_login:
+                    note.append(f"{nome} ({m['nome']}): chiede il login ma nessun modulo acceso lo offre, non lo pubblico")
+                    r = r[:-2]
+                    continue
+                # "route" tiene l'ordine scritto: prima si toglie quello che manda il browser, poi si chiede al login
+                r += ["\troute {"] + [f"\t\trequest_header -{h}" for h in INTESTAZIONI_LOGIN] + [
+                    f"\t\treverse_proxy /outpost.goauthentik.io/* http://127.0.0.1:{porta_login}",
+                    f"\t\tforward_auth http://127.0.0.1:{porta_login} {{",
+                    "\t\t\turi /outpost.goauthentik.io/auth/caddy",
+                    "\t\t\tcopy_headers " + " ".join(INTESTAZIONI_LOGIN),
+                    "\t\t\ttrusted_proxies private_ranges",
+                    "\t\t}",
+                    f"\t\treverse_proxy 127.0.0.1:{porta}",
+                    "\t}"]
+                if i["accesso"] == "login-amministratori":
+                    note.append(f"{nome} ({m['nome']}): che entrino solo gli amministratori va impostato nel login (Authentik)")
+            else:
+                r.append(f"\treverse_proxy 127.0.0.1:{porta}")
+            r += ["}", ""]
+    return "\n".join(r), note
+
+
+def comando_compose(s, imp: Impianto, esce: str) -> Tuple[List[str], List[str], List[str]]:
+    """Il comando Docker Compose di tutto il progetto. Restituisce (comando, moduli dentro, moduli senza servizi)."""
+    dentro = [m for m in ordine_di_accensione(s, imp) if con_servizi(s, m)]
+    # i moduli scritti qui dentro (console) girano come servizi di sistema, non in Docker
+    fuori = [m for m in ordine_di_accensione(s, imp) if not con_servizi(s, m) and s.moduli[m]["tipo"] == "servizio"
+             and s.moduli[m]["origine"]["uso"] != "interno"]
+    comando = ["docker", "compose", "--project-name", PROGETTO, "--project-directory", esce,
+               "--env-file", imp.segreti, "--env-file", os.path.join(esce, "ambiente.env")]
+    for mid in dentro:
+        comando += ["-f", os.path.join(s.cartella_di[mid], s.moduli[mid]["servizi"]["file"])]
+    return comando, dentro, fuori
+
+
+def ambiente(imp: Impianto, esce: str) -> str:
+    """Le cose non segrete che i file dei servizi possono usare."""
+    voci = {"TAKIT_DOMINIO": imp.dominio, "TAKIT_DATI": imp.dati, "TAKIT_RADICE": imp.radice, "TAKIT_MOTORE": esce}
+    if imp.posta:
+        voci.update(TAKIT_POSTA_SERVER=imp.posta["server"], TAKIT_POSTA_PORTA=str(imp.posta["porta"]),
+                    TAKIT_POSTA_MITTENTE=imp.posta["mittente"])
+    return "".join(f"{k}={v}\n" for k, v in voci.items())
+
+
+def unita_di_sistema(imp: Impianto) -> Dict[str, str]:
+    """I servizi di sistema di console, sorveglianza e copie: girano sul server, non in Docker."""
+    py, file = "/usr/bin/python3", imp.file
+    console = f"{py} {imp.radice}/console/takit_console.py"
+    testa = "# Scritto dal motore di takit-stack. Non modificare a mano.\n"
+    return {
+        "takit-console.service": testa + f"""[Unit]
+Description=Console takit (pagina web, senza privilegi)
+After=network.target
+
+[Service]
+User=takit-console
+Group=takit-console
+ExecStart={console} servi --impianto {file}
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths={imp.lavoro}/servizio
+
+[Install]
+WantedBy=multi-user.target
+""",
+        "takit-console-lavori.path": testa + f"""[Unit]
+Description=Console takit: c'e' una richiesta in coda
+
+[Path]
+PathExistsGlob={imp.lavoro}/servizio/lavori/*.json
+Unit=takit-console-lavori.service
+
+[Install]
+WantedBy=multi-user.target
+""",
+        "takit-console-lavori.service": testa + f"""[Unit]
+Description=Console takit: esegue le richieste in coda
+
+[Service]
+Type=oneshot
+ExecStart={console} lavora --impianto {file}
+""",
+        "takit-salute.service": testa + f"""[Unit]
+Description=takit: giro di sorveglianza dei moduli
+
+[Service]
+Type=oneshot
+ExecStart={py} {imp.radice}/strumenti/salute.py giro --impianto {file}
+SuccessExitStatus=1
+""",
+        "takit-salute.timer": testa + """[Unit]
+Description=takit: sorveglianza ogni cinque minuti
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
+""",
+        "takit-copie.service": testa + f"""[Unit]
+Description=takit: copia di sicurezza
+
+[Service]
+Type=oneshot
+ExecStart={py} {imp.radice}/strumenti/copie.py copia --impianto {file}
+SuccessExitStatus=1
+""",
+        "takit-copie.timer": testa + """[Unit]
+Description=takit: copia di sicurezza ogni notte
+
+[Timer]
+OnCalendar=*-*-* 03:40:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+""",
+    }
+
+
+def prepara(imp: Impianto, esce: str, zitto: bool = False) -> Tuple[int, List[str]]:
+    """Scrive in una cartella tutto quello che serve per accendere. Restituisce (codice, comando compose)."""
+    dici = (lambda *a: None) if zitto else print
+    dici("== Preparazione")
+    s = carica_stack(imp)
+    if s.errori:
+        dici("ERRORE: le schede hanno errori, quindi non preparo nulla: " + s.errori[0])
+        return 2, []
+    if imp.profilo not in s.effettivi:
+        dici(f"ERRORE: il profilo {imp.profilo} non esiste.")
+        return 2, []
+    if not imp.dominio:
+        dici("ERRORE: nel file dell'impianto manca il dominio: senza, non so che indirizzi pubblicare.")
+        return 2, []
+    creati, da_dare = prepara_segreti(s, imp)
+    comando, dentro, fuori = comando_compose(s, imp, esce)
+    testo_ingresso, note = caddyfile(s, imp)
+    scrivi(os.path.join(esce, "Caddyfile"), testo_ingresso, 0o644)
+    scrivi(os.path.join(esce, "ambiente.env"), ambiente(imp, esce), 0o644)
+    scrivi(os.path.join(esce, "comando.json"), json.dumps(comando, indent=1), 0o644)
+    for nome, testo in unita_di_sistema(imp).items():
+        scrivi(os.path.join(esce, "systemd", nome), testo, 0o644)
+    for mid in dentro:
+        os.makedirs(os.path.join(imp.dati, mid), mode=0o750, exist_ok=True)
+    dici(f"  cartella: {esce}")
+    dici(f"  profilo: {imp.profilo}")
+    dici("  si accendono, in ordine: " + (", ".join(s.moduli[m]["nome"] for m in dentro) or "nessuno"))
+    for mid in fuori:
+        dici(f"  ! {s.moduli[mid]['nome']}: la scheda non ha ancora i suoi servizi, resta spento")
+    for n in note:
+        dici(f"  ! {n}")
+    dici(f"  ✔ segreti creati adesso: {len(creati)}" + (" (" + ", ".join(creati) + ")" if creati else ""))
+    for nome in da_dare:
+        dici(f"  ! segreto da scrivere a mano in {imp.segreti}: {nome}")
+    dici("\n== In breve")
+    dici(f"✔ Pronto: {len(dentro)} moduli da accendere, {len(fuori)} ancora senza servizi.")
+    if da_dare:
+        dici(f"! Mancano {len(da_dare)} segreti che deve dare l'amministratore: finché mancano, le parti che li usano non vanno.")
+    return 0, comando
+
+
+def lancia(comando: List[str], a_secco: bool) -> int:
+    if a_secco:
+        print("  (a secco) " + " ".join(comando))
+        return 0
+    try:
+        return subprocess.run(comando).returncode
+    except OSError as e:
+        print(f"ERRORE: non riesco a lanciare Docker: {e.strerror}")
+        return 127
+
+
+def main(argomenti=None) -> int:
+    ap = argparse.ArgumentParser(description="Il motore di takit-stack.")
+    ap.add_argument("comando", choices=("prepara", "accendi", "spegni", "stato"))
+    ap.add_argument("--impianto", required=True)
+    ap.add_argument("--esce", default=ESCE_PREDEFINITA, help="la cartella in cui scrivere")
+    ap.add_argument("--a-secco", action="store_true", help="dice che cosa farebbe, senza farlo")
+    a = ap.parse_args(argomenti)
+    try:
+        imp = leggi_impianto(a.impianto)
+    except ValueError as e:
+        print(f"ERRORE: {e}")
+        return 2
+    esce = os.path.abspath(a.esce)
+    codice, comando = prepara(imp, esce, zitto=a.comando != "prepara" and not a.a_secco)
+    if codice or a.comando == "prepara":
+        return codice
+    coda = {"accendi": ["up", "-d", "--remove-orphans"], "spegni": ["down"], "stato": ["ps"]}[a.comando]
+    print(f"== {a.comando.capitalize()}")
+    return lancia(comando + coda, a.a_secco)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

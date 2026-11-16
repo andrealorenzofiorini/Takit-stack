@@ -1,0 +1,12 @@
+# Ingresso: Caddy. Usa la rete del server, così raggiunge gli altri moduli su 127.0.0.1
+# e le porte 80 e 443 sono le sue. Il Caddyfile lo scrive il motore, leggendo le schede.
+# NON ANCORA PROVATO SU UNA MACCHINA: va acceso la prima volta in laboratorio.
+services:
+  ingresso:
+    image: docker.io/library/caddy:2
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ${TAKIT_MOTORE:?}/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${TAKIT_DATI:?}/ingresso/caddy:/data
+      - ${TAKIT_DATI:?}/ingresso/config:/config

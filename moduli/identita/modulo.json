@@ -4,17 +4,20 @@
   "nome": "Login unico (Authentik)",
   "descrizione": "Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali.",
   "tipo": "servizio",
-  "stato": "previsto",
+  "stato": "in-lavorazione",
   "oggi": {"fornitore": "infra-TAK", "nota": "Authentik con il suo collegamento LDAP, installati dalla console infra-TAK. L'indirizzo pubblico va rilevato dal server."},
   "origine": {"progetto": "authentik", "indirizzo": "https://github.com/goauthentik/authentik", "licenza": "da verificare", "uso": "immagine-ufficiale"},
   "richiede": ["ingresso"],
   "offre": ["oidc", "ldap", "accesso-protetto", "identita-gestione"],
   "usa": ["https"],
   "usa_se_presente": ["posta"],
-  "indirizzi": [],
+  "indirizzi": [
+    {"tipo": "sottodominio", "valore": "authentik", "accesso": "pubblico", "porta_locale": 9000}
+  ],
   "segreti": ["IDENTITA_CHIAVE_SEGRETA", "IDENTITA_DB_PASSWORD", "IDENTITA_TOKEN_GESTIONE", "LDAP_SERVIZIO_PASSWORD"],
   "dati": [
-    {"nome": "database", "tipo": "database", "nota": "Utenti, gruppi, applicazioni, regole. Senza, cambiano anche i codici consegnati a ICARO."}
+    {"nome": "database", "tipo": "database", "nota": "Utenti, gruppi, applicazioni, regole. Senza, cambiano anche i codici consegnati a ICARO.", "esporta": "copie/esporta-db.sh"}
   ],
-  "controllo": {"tipo": "http", "bersaglio": "pagina di login", "porta": 9000, "percorso": "/-/health/live/"}
+  "controllo": {"tipo": "http", "bersaglio": "pagina di login", "porta": 9000, "percorso": "/-/health/live/"},
+  "servizi": {"file": "servizi/compose.yaml", "accesso_protetto": 9000}
 }
