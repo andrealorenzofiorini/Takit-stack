@@ -312,9 +312,15 @@ Che cosa è cambiato:
 
 Sul server, in ordine: `bash /opt/takit-stack/aggiorna.sh`; nella pagina del login "Aggiorna l'installazione"
 (Authentik riparte: la console aperta dal login resta senza risposta per qualche minuto, meglio farlo dal
-secondo accesso); poi nella pagina del TAK Server "Aggiorna l'installazione". Prova senza telefono: in
-Authentik un gruppo `tak_Prova` con dentro un utente; "Controlla l'elenco" deve nominarlo; con quell'utente
-si entra in `https://takserver.lab.takit.org:8446`.
+secondo accesso); poi nella pagina del TAK Server "Aggiorna l'installazione". Prova senza telefono: nella
+pagina del login "Crea o cambia un utente" (nome, password, canale `Prova`): crea l'utente e il gruppo
+`tak_Prova` e chiede all'elenco se li vede; con quell'utente si entra in `https://takserver.lab.takit.org:8446`.
+
+Il pulsante è nato perché Andrea non sa usare le pagine di Authentik e ha proposto di lasciare a Claude la
+password del secondo accesso. Non serviva (quella password apre la console, non Authentik) e una password
+non deve passare dalla conversazione: il pulsante fa la stessa cosa senza che nessuno debba conoscerle.
+Lavora dentro Authentik con il suo ambiente di gestione (`ak shell`), senza chiavi; non provato su Authentik
+vero.
 
 Come è stato provato senza il server: il file di Authentik contro lo schema dei "blueprint" di Authentik
 2026.8.3 (l'unica differenza è il nome del permesso, che lo schema vuole corto e il programma, come le prove

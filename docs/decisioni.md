@@ -217,6 +217,14 @@ Il file dell'elenco (un "blueprint") crea fornitore, applicazione, utente di ser
 due cose segrete Authentik le legge dal suo ambiente. L'avamposto non apre porte sul server: lo raggiungono
 solo gli altri contenitori dello stack.
 
+**Un utente si può creare dalla console, senza aprire le pagine di Authentik.** (Claude, 17/11, dopo una richiesta di Andrea)
+Pagina del login, "Crea o cambia un utente": nome, password, canale. Crea l'utente, crea se manca il gruppo
+`tak_<canale>` e ce lo mette. Di norma gli utenti li creerà il portale: questo serve per le prove e per i
+server senza portale. Non tocca gli amministratori del login né gli utenti di servizio, e non mette nessuno
+in un gruppo che dà i poteri di amministratore. Andrea aveva proposto di dare a Claude la password del
+secondo accesso perché lo facesse lui: no, le password non passano dalla conversazione, e uno strumento che
+resta nella console serve anche la volta dopo.
+
 **Dove c'è il login, il pulsante dell'utente di prova non crea più utenti.** (Claude)
 Con `default="ldap"` nome e password si controllano sull'elenco: un utente scritto nel file del TAK Server non
 entrerebbe. Il pulsante resta per i server senza login, e dove il login c'è dice dove si creano gli utenti.
