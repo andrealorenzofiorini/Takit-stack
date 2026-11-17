@@ -1053,7 +1053,7 @@ exit 0
         r = self.utente("mario-rossi\nCima-Rosa-Vento-2026!\n")
         self.assertEqual(r.returncode, 1)
         self.assertIn("utenti e password stanno nel login", r.stdout)
-        self.assertIn("tak_", r.stdout)
+        self.assertIn('dalla pagina del login, con il pulsante "Crea o cambia un utente"', r.stdout)
         self.assertNotIn("usermod", self.docker_chiamato())
 
     def utente(self, ingresso):
