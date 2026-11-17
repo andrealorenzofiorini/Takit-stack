@@ -97,3 +97,12 @@ copie), e i certificati non usano la password di fabbrica.
 
 Da decidere prima del server vero: i dati scritti nell'autorità di certificazione (paese, regione, città,
 unità). Oggi sono valori generici (`IT`, `takit`); cambiarli dopo vuol dire rifare tutti i certificati.
+
+### Primo tentativo sul server (17/11/2026)
+
+Pacchetto aperto, certificati creati dal contenitore ufficiale e configurazione scritta: tutti e tre riusciti
+al primo colpo. La costruzione dell'immagine del database è fallita, ma il motivo non si è visto: la console
+teneva solo l'inizio dei testi lunghi e Docker, quando fallisce, li stampa per intero. Corretto: di un testo
+lungo restano inizio e fine, e le costruzioni scrivono in `<dati>/nucleo-tak/costruzione/*.log`, mostrando
+solo le ultime righe se vanno male. Sul server manca `docker-buildx`: si costruisce con il costruttore
+vecchio di Docker, che funziona ma è deprecato.

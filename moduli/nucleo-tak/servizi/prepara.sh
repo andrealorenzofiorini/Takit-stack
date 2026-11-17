@@ -13,6 +13,19 @@ PASS_DB=$(segreto TAK_DB_PASSWORD)
 PASS_CERT=$(segreto TAK_CERT_PASSWORD)
 [ -n "$PASS_DB" ] && [ -n "$PASS_CERT" ] || { echo "ERRORE: tra i segreti mancano quelli del TAK Server."; exit 1; }
 case "$(uname -m)" in aarch64|arm64) ARCH=arm64 ;; *) ARCH=amd64 ;; esac
+REGISTRI="$TAKIT_DATI/nucleo-tak/costruzione"
+mkdir -p "$REGISTRI"
+
+# Costruisce un'immagine. Quello che Docker scrive (migliaia di righe) finisce in un file; sullo schermo
+# arriva solo se va male, e solo la fine, che e' dove sta scritto il motivo.
+costruzione() {   # nome del registro, poi gli argomenti di "docker build"
+  local registro="$REGISTRI/$1.log"; shift
+  if ! "$D" build "$@" > "$registro" 2>&1; then
+    echo "ERRORE: la costruzione non e' riuscita. Ultime righe (il resto e' in $registro):"
+    tail -n 45 "$registro" | sed -e "s/$PASS_CERT/•••/g" -e "s/$PASS_DB/•••/g"
+    exit 1
+  fi
+}
 
 echo "== Pacchetto"
 if [ -d "$APERTO" ] && [ "$(cat "$APERTO/.pacchetto" 2>/dev/null)" != "$nome" ]; then
@@ -64,9 +77,9 @@ else
   # Il paese nei certificati: il pacchetto lo lascia fisso a US in questo file, che va adattato a mano
   sed -i 's/^COUNTRY=US$/COUNTRY='"${TAKIT_CERT_PAESE:-IT}"'/' tak/certs/cert-metadata.sh
   echo "  costruisco il contenitore che crea i certificati (qualche minuto)..."
-  "$D" build -q -t takit/tak-ca:corrente -f docker/Dockerfile.ca \
+  costruzione certificati -t takit/tak-ca:corrente -f docker/Dockerfile.ca \
     --build-arg ARG_CA_NAME="${TAKIT_CERT_AUTORITA:-takit-ca}" --build-arg ARG_STATE="${TAKIT_CERT_REGIONE:-IT}" \
-    --build-arg ARG_CITY="${TAKIT_CERT_CITTA:-takit}" --build-arg ARG_ORGANIZATIONAL_UNIT="${TAKIT_CERT_UNITA:-takit}" . >/dev/null
+    --build-arg ARG_CITY="${TAKIT_CERT_CITTA:-takit}" --build-arg ARG_ORGANIZATIONAL_UNIT="${TAKIT_CERT_UNITA:-takit}" .
   "$D" rm -f takit-tak-ca >/dev/null 2>&1 || true
   # la password dei certificati passa dall'ambiente, non dalla riga di comando
   CAPASS="$PASS_CERT" "$D" run -d --name takit-tak-ca -e CAPASS takit/tak-ca:corrente >/dev/null
@@ -118,7 +131,7 @@ costruisci() {   # nome dell'immagine, file di costruzione, descrizione
     echo "  ✔ $3: gia' costruita"
   else
     echo "  costruisco $3 (puo' volerci una decina di minuti)..."
-    "$D" build -q -t "$1:$nome" -f "$2" --build-arg TARGETARCH="$ARCH" . >/dev/null
+    costruzione "$(basename "$1")" -t "$1:$nome" -f "$2" --build-arg TARGETARCH="$ARCH" .
     echo "  ✔ $3: costruita"
   fi
   "$D" tag "$1:$nome" "$1:corrente"

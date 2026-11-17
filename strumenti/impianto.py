@@ -42,6 +42,7 @@ RE_SEGRETO_RIGA = re.compile(r"^([A-Z][A-Z0-9_]{2,40})=(.*)$")
 RE_COLORI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][A-Za-z0-9]|\r")
 RE_SPORCO = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 USCITA_MAX = 60000          # caratteri tenuti del risultato di un'azione
+USCITA_INIZIO = 15000       # di questi, quanti dall'inizio; il resto dalla fine
 ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
 CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
                    "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta", "github")
@@ -291,18 +292,26 @@ def lancia_e_segui(comando: List[str], cartella: str, ambiente: Dict[str, str], 
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
     except OSError as e:
         return 127, f"ERRORE: non riesco ad avviarlo: {e.strerror}"
-    pezzi: List[bytes] = []
-    quanti = [0, 0.0]
+    # Di un testo molto lungo si tengono l'inizio e la fine: la causa di un errore sta quasi sempre in fondo.
+    pezzi: List[bytes] = []          # l'inizio
+    fondo: List[bytes] = []          # le ultime righe, quando l'inizio e' pieno
+    quanti = [0, 0.0, 0, 0]          # caratteri dell'inizio, ultimo aggiornamento, caratteri del fondo, righe saltate
 
     def leggi_uscita() -> None:
         for riga in iter(p.stdout.readline, b""):
-            if quanti[0] < USCITA_MAX:
+            if quanti[0] < USCITA_INIZIO:
                 pezzi.append(riga)
                 quanti[0] += len(riga)
+            else:
+                fondo.append(riga)
+                quanti[2] += len(riga)
+                while quanti[2] > USCITA_MAX - USCITA_INIZIO and len(fondo) > 1:
+                    quanti[2] -= len(fondo.pop(0))
+                    quanti[3] += 1
             if file_vivo and time.time() - quanti[1] > 0.4:
                 quanti[1] = time.time()
                 try:
-                    scrivi(file_vivo, pulisci_uscita(b"".join(pezzi[-12:]))[-3000:])
+                    scrivi(file_vivo, pulisci_uscita(b"".join((pezzi + fondo)[-12:]))[-3000:])
                 except OSError:
                     pass
 
@@ -324,9 +333,11 @@ def lancia_e_segui(comando: List[str], cartella: str, ambiente: Dict[str, str], 
         p.stdout.close()
     except OSError:
         pass
-    uscita = pulisci_uscita(b"".join(pezzi))[:USCITA_MAX]
-    if quanti[0] >= USCITA_MAX:
-        uscita += "\n! Il resto del testo e' stato tagliato: era troppo lungo."
+    uscita = pulisci_uscita(b"".join(pezzi))
+    if fondo:
+        if quanti[3]:
+            uscita += f"\n! Qui in mezzo sono state tolte {quanti[3]} righe: il testo era troppo lungo.\n"
+        uscita += pulisci_uscita(b"".join(fondo))[-(USCITA_MAX - USCITA_INIZIO):]
     if fermato:
         uscita += f"\nERRORE: fermato dopo {attesa // 60} minuti senza finire."
     return codice, uscita

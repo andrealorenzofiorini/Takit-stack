@@ -324,6 +324,19 @@ class Lavori(unittest.TestCase):
         self.assertIn("parto", uscita)
         self.assertIn("ERRORE: fermato", uscita)
 
+    def test_di_un_testo_lunghissimo_restano_l_inizio_e_la_fine(self):
+        """Trovato sul server di prova: una costruzione fallita stampava migliaia di righe e il motivo,
+        che stava in fondo, veniva tagliato via."""
+        comando = ["/bin/bash", "-c", "echo PRIMA RIGA; for i in $(seq 1 6000); do echo riga numero $i di riempimento; done; "
+                                      "echo 'ERRORE: il motivo vero sta qui in fondo'; exit 7"]
+        codice, uscita = c.lancia_e_segui(comando, self.radice, {"PATH": "/usr/bin:/bin"}, None)
+        self.assertEqual(codice, 7)
+        self.assertTrue(uscita.startswith("PRIMA RIGA"))
+        self.assertIn("ERRORE: il motivo vero sta qui in fondo", uscita[-200:])
+        self.assertIn("riga numero 6000 di riempimento", uscita)
+        self.assertIn("sono state tolte", uscita)
+        self.assertLess(len(uscita), 62000)
+
     def test_si_tengono_solo_gli_ultimi_risultati(self):
         for i in range(c.ESITI_TENUTI + 3):
             c.salva_esito(self.imp, {"id": f"{i:016x}", "codice": 0})

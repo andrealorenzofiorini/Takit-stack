@@ -418,7 +418,7 @@ exit 0
             self.assertIn("COUNTRY=IT", f.read())
         self.assertTrue(os.access(os.path.join(self.aperto, "tak", "configureInDocker.sh"), os.X_OK))
         chiamate = self.docker_chiamato()
-        for pezzo in ("-f docker/Dockerfile.ca", "run -d --name takit-tak-ca -e CAPASS takit/tak-ca:corrente",
+        for pezzo in ("-f docker/Dockerfile.ca", "run -d --name takit-tak-ca -e CAPASS takit/tak-ca:corrente", "build -t takit/tak-db:",
                       "-f docker/Dockerfile.hardened-takserver-db --build-arg TARGETARCH=", "-f docker/Dockerfile.hardened-takserver ",
                       "tag takit/takserver:takserver-docker-hardened-9.9-RELEASE-1 takit/takserver:corrente"):
             self.assertIn(pezzo, chiamate)
@@ -432,6 +432,23 @@ exit 0
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("non vengono rifatti", r.stdout)
         self.assertNotIn("Dockerfile.ca", self.docker_chiamato())
+
+    def test_se_una_costruzione_fallisce_si_vede_il_motivo_e_non_tutto_il_resto(self):
+        with open(self.docker, "w") as f:
+            f.write(f"""#!/bin/sh
+case "$1" in
+  build) for i in $(seq 1 3000); do echo "riga di costruzione $i"; done; echo "Error: pacchetto introvabile"; exit 1 ;;
+  image) exit 1 ;;
+esac
+exit 0
+""")
+        r = self.prepara()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Error: pacchetto introvabile", r.stdout)
+        self.assertNotIn("riga di costruzione 100\n", r.stdout)
+        self.assertLess(r.stdout.count("\n"), 70)
+        with open(os.path.join(self.dati, "nucleo-tak", "costruzione", "certificati.log")) as f:
+            self.assertIn("riga di costruzione 1\n", f.read())
 
     def test_senza_segreti_o_con_un_altro_pacchetto_si_ferma(self):
         with open(self.segreti, "w") as f:
