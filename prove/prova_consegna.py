@@ -121,6 +121,20 @@ class Formato4(unittest.TestCase):
             with self.subTest(consegna=consegna):
                 self.assertNotEqual(self.errori(stack(azioni=[azione(consegna=consegna)])), [])
 
+    def test_un_modulo_puo_chiedere_all_ingresso_un_certificato_pubblico(self):
+        def con(formato=4, **indirizzo):
+            s = finto.stack_buono()
+            base = {"tipo": "sottodominio", "valore": "server", "accesso": "certificato", "certificato_pubblico": True}
+            base.update(indirizzo)
+            s["moduli"]["identita"].update(formato=formato, indirizzi=[base])
+            return self.errori(s)
+        self.assertEqual(con(), [])
+        for sbagliato in ({"formato": 3}, {"certificato_pubblico": "si"}, {"certificato_pubblico": False}, {"accesso": "login"},
+                          {"accesso": "pubblico"}, {"tipo": "porta", "valore": 8446}):
+            with self.subTest(sbagliato=sbagliato):
+                errori = con(**sbagliato)
+                self.assertTrue(any("'certificato_pubblico'" in e for e in errori), errori)
+
     def test_quello_che_un_formato_aggiunge_vale_anche_nei_successivi(self):
         m = finto.modulo("x", formato=4, servizi={"file": "servizi/compose.yaml"})
         self.assertTrue(attrezzi.ha_servizi(m))
@@ -190,6 +204,18 @@ class CampiEConsegna(unittest.TestCase):
         c.scrivi_stato(self.imp)
         self.assertNotIn(PASSWORD, tutto_il_testo(self.imp.lavoro))
         self.assertNotIn(PASSWORD, json.dumps(c.genera_stato(self.imp)))
+
+    def test_un_nome_scritto_in_un_campo_si_vede_nel_risultato_la_password_no(self):
+        chi = {"id": "chi", "nome": "Nome utente", "descrizione": "", "tipo": "nome", "esempio": "mario-rossi"}
+        s = stack(azioni=[azione(chiede=[chi, dict(CAMPO)])])
+        self.radice = finto.scrivi_repository(self, s, grezzi={"moduli/copie/azioni/dammi.sh": (
+            '#!/bin/bash\nIFS= read -r chi\nIFS= read -r parola\necho "== In breve"\necho "utente $chi pronto, password $parola"\n'
+            "printf dato > \"$TAKIT_CONSEGNA\"\n")})
+        self.imp = impianto(self, self.radice)
+        esito = c.esegui_lavoro(self.imp, lavoro({"chi": "mario-rossi", "password": PASSWORD}))
+        self.assertEqual(esito["codice"], 0, esito["uscita"])
+        self.assertIn("utente mario-rossi pronto, password •••", esito["uscita"])     # i campi arrivano nell'ordine della scheda
+        self.assertNotIn(PASSWORD, tutto_il_testo(self.imp.lavoro))
 
     def test_il_file_lasciato_si_scarica_una_volta_sola(self):
         esito = c.esegui_lavoro(self.imp, lavoro({"password": PASSWORD}))
@@ -425,7 +451,7 @@ class CertificatoDellAmministratore(unittest.TestCase):
         self.assertNotEqual(self.openssl("pkcs12", "-in", self.esce, "-passin", "pass:" + self.SEGRETO, "-noout").returncode, 0)
         for segreto in (PASSWORD, self.SEGRETO, "altro-segreto-456"):
             self.assertNotIn(segreto, r.stdout + r.stderr)
-        self.assertIn("https://lab.esempio.org:8443", r.stdout)
+        self.assertIn("https://takserver.lab.esempio.org:8443", r.stdout)
         self.assertRegex(r.stdout, r"Vale fino al \d{1,2}/\d{1,2}/\d{4}\.")
         self.assertNotIn("\n!", r.stdout)       # un risultato riuscito non porta avvisi: la pagina lo mostrerebbe a meta'
 

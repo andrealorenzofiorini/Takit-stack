@@ -469,6 +469,11 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
         if isinstance(x, dict) and "porta_locale" in x and (x.get("tipo") != "sottodominio"
                                                              or not porta_buona(x["porta_locale"])):
             errori.append(f"{dove}: indirizzo {i + 1}: 'porta_locale' vale solo per un sottodominio, ed e' un numero di porta")
+        if isinstance(x, dict) and "certificato_pubblico" in x and (
+                not almeno(m, 4) or x["certificato_pubblico"] is not True
+                or x.get("tipo") != "sottodominio" or x.get("accesso") != "certificato"):
+            errori.append(f"{dove}: indirizzo {i + 1}: 'certificato_pubblico' (dal formato 4) si scrive true, e solo su un "
+                          "sottodominio a cui si entra con il certificato: chiede all'ingresso un certificato pubblico per quel nome")
     if "servizi" in m:
         servizi = m["servizi"]
         note = {"file", "accesso_protetto", "prepara", "dopo"} | ({"chiede"} if almeno(m, 4) else set())

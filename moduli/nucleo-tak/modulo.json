@@ -13,7 +13,7 @@
   "usa": ["ldap"],
   "usa_se_presente": [],
   "indirizzi": [
-    {"tipo": "sottodominio", "valore": "takserver", "accesso": "certificato"},
+    {"tipo": "sottodominio", "valore": "takserver", "accesso": "certificato", "certificato_pubblico": true},
     {"tipo": "porta", "valore": 8089, "accesso": "certificato"},
     {"tipo": "porta", "valore": 8443, "accesso": "certificato"},
     {"tipo": "porta", "valore": 8446, "accesso": "login"}
@@ -42,6 +42,13 @@
        "descrizione": "Firma il server, l'amministratore e i dispositivi. Deve chiamarsi in modo diverso dalla radice."}
     ]},
   "azioni": [
+    {"id": "utente", "nome": "Crea o cambia un utente per l'arruolamento",
+     "descrizione": "Un nome e una password con cui un dispositivo chiede il suo certificato. È il modo semplice della guida, in attesa degli utenti presi dal login.",
+     "file": "azioni/utente.sh", "argomenti": [],
+     "chiede": [{"id": "utente", "nome": "Nome utente", "tipo": "nome", "esempio": "mario-rossi",
+                 "descrizione": "Compare sulla mappa come nome del dispositivo."},
+                {"id": "password", "nome": "Password dell'utente", "tipo": "password-nuova",
+                 "descrizione": "Il TAK Server la vuole di almeno 15 caratteri, con maiuscole, minuscole, cifre e un segno."}]},
     {"id": "rifai-certificati", "nome": "Rifai autorità e certificati",
      "descrizione": "Crea da capo autorità radice, intermedia e certificati con i dati scritti nella console.",
      "file": "azioni/rifai-certificati.sh", "argomenti": [],

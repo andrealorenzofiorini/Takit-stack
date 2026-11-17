@@ -145,7 +145,39 @@ quello ufficiale, e passa. Da rivedere a ogni pacchetto nuovo.
 I file di costruzione del pacchetto sono scritti per quello. Con il costruttore vecchio di Docker il database
 non nasce. `installa.sh` mette `docker-buildx`.
 
+**Let's Encrypt ovunque arrivi un browser o un telefono per la prima volta; mai dove ci si riconosce con i certificati.** (Andrea ha chiesto Let's Encrypt per tutti; i limiti li mette la guida ufficiale, Appendice E)
+Console, login e ogni pagina che passa dall'ingresso hanno già il certificato pubblico. Il TAK Server lo riceve
+sulla porta dell'arruolamento (8446), e solo lì: è il "Quick Connect" della guida, con cui un telefono si
+arruola senza ricevere prima nessun file. Sulle porte 8089 (dispositivi) e 8443 (amministrazione con il
+certificato) resta l'autorità privata creata all'installazione: la guida dice che un certificato pubblico lì
+non va mai messo, perché toglierebbe la garanzia che dall'altra parte ci sia proprio questo server. Quindi il
+browser dell'amministratore, sulla 8443, continuerà a mostrare l'avviso finché non gli si dà la radice.
+
+**Il certificato pubblico lo ottiene l'ingresso; il TAK Server ne riceve una copia.** (Claude)
+Caddy lo chiede e lo rinnova già per tutti i nomi: un secondo programma che parla con Let's Encrypt sarebbe un
+doppione e si contenderebbe la porta 80. Una scheda dichiara `certificato_pubblico` su un suo nome, il motore
+aggiunge il nome al file dell'ingresso, e il modulo trova il certificato in una cartella. Il modulo del TAK
+Server lo converte nel deposito che vuole la guida (`letsencrypt-server-cert.jks`) con lo strumento di Java
+preso da una delle sue immagini, e lo scrive sul connettore 8446. Il TAK Server riparte solo quando il
+certificato è cambiato davvero.
+
+**Il certificato del server porta il nome vero, `takserver.<dominio>`, non il nome d'esempio della guida.** (Claude)
+Il comando è quello della guida, `./makeCert.sh server <nome>`; la guida come nome scrive `takserver`. Con il
+nome vero il certificato va bene sia ai programmi che controllano che nome e indirizzo coincidano, sia a
+quelli che non lo controllano; con `takserver` solo ai secondi. Non ho trovato scritto da nessuna parte quali
+versioni di ATAK e iTAK lo controllino sulla porta 8089: è una prudenza, non un obbligo dimostrato. Costo: sul
+server di prova, installato prima, i certificati vanno rifatti una volta.
+
+**In attesa degli utenti presi dal login, un utente di prova si crea con il comando della guida.** (Claude)
+`UserManager.jar usermod -p`, da un pulsante della console che chiede nome e password. Serve a provare
+l'arruolamento di un telefono prima di aver collegato il TAK Server ad Authentik. Quando gli utenti arriveranno
+dal login il pulsante andrà tolto o tenuto solo per i casi d'emergenza: da decidere allora.
+
 ## Ancora da decidere
+
+- Dopo un rinnovo del certificato pubblico (l'ingresso lo fa da solo, circa un mese prima della scadenza) il
+  TAK Server va fatto ripartire per leggerlo: di notte da solo, oppure solo con un avviso e un pulsante. Oggi
+  lo fa "Aggiorna l'installazione".
 
 - Le domande aperte dei profili (vedi [quadro.md](quadro.md)).
 - Se CloudTAK resta, ora che ICARO ha la versione Web.

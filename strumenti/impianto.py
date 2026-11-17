@@ -197,6 +197,12 @@ def domande_senza_risposta(imp: "Impianto", mid: str, m: dict) -> List[str]:
     return [c["nome"] for c in domande_di(m) if not date.get(c["id"])]
 
 
+def cartella_dei_certificati_pubblici(imp: "Impianto") -> str:
+    """Dove l'ingresso (Caddy) tiene i certificati pubblici che ottiene: una cartella per nome.
+    I moduli che dichiarano "certificato_pubblico" li trovano li', in sola lettura."""
+    return os.path.join(imp.dati, "ingresso", "caddy", "caddy", "certificates")
+
+
 def ambiente_delle_risposte(risposte: Dict[str, str]) -> Dict[str, str]:
     """Le risposte come le riceve un file del modulo: TAKIT_RISPOSTA_<NOME DELLA DOMANDA>."""
     return {"TAKIT_RISPOSTA_" + k.upper().replace("-", "_"): v for k, v in risposte.items()}
@@ -312,6 +318,7 @@ def ambiente_azione(imp: Impianto, mid: str, cartella: str, utente: str,
         "TAKIT_ESTENSIONI": ":".join(imp.estensioni),
         "TAKIT_MODULO": mid, "TAKIT_CARTELLA_MODULO": cartella, "TAKIT_UTENTE": utente,
         "TAKIT_IMPIANTO": imp.file or "", "TAKIT_DATI": imp.dati, "TAKIT_SEGRETI": imp.segreti,
+        "TAKIT_CERTIFICATI_PUBBLICI": cartella_dei_certificati_pubblici(imp), "TAKIT_DOCKER": imp.docker,
     }
     ambiente.update(ambiente_delle_risposte(risposte_del_modulo(imp, mid)))
     ambiente.update(in_piu or {})

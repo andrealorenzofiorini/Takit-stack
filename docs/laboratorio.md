@@ -68,6 +68,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 17/11/2026 | Riavvio del server (`reboot`, nucleo nuovo 6.8.0-149) | Dopo un minuto tutti i contenitori sono di nuovo accesi e sani, senza toccare nulla. Da confermare: console riaperta sulla porta 19392 e pagina del TAK Server riaperta con il certificato |
 | 17/11/2026 | Dopo il riavvio: console dal secondo accesso | Si riapre (Andrea ci ha premuto "Aggiorna l'installazione" sul Login). La pagina del TAK Server dopo il riavvio non è stata riportata |
 | 17/11/2026 | La console dietro al login: `https://admin.lab.takit.org` | Funziona al primo colpo: la console si apre "Collegato come akadmin". Il file scritto dal motore è stato applicato da Authentik senza toccare nulla a mano. La pagina di login non è comparsa perché nel browser c'era già la sessione di Authentik del giorno prima: da confermare con una finestra anonima |
+| 17/11/2026 | Preparato, da provare: certificato pubblico sulla porta dell'arruolamento, certificato del server con il nome vero, utente di prova | Vedi sotto, "L'arruolamento di un telefono" |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
 pagina può farlo al posto suo. Va fatto subito dopo l'installazione.
@@ -240,3 +241,40 @@ Il secondo accesso non va chiuso finché l'ingresso dal login non ha retto almen
 Esito (17/11/2026): riuscito, vedi il diario. Come si sa che si è passati davvero dal login anche senza vedere
 la sua pagina: la console mostra un nome solo se glielo dà l'ingresso, e l'ingresso glielo dà solo dopo il sì
 di Authentik; senza, la console risponde "serve il login".
+
+### L'arruolamento di un telefono (17/11/2026, da provare)
+
+Che cosa è cambiato, seguendo la guida ufficiale (Appendice E, "Proper Use of Trusted CAs"):
+
+1. la scheda del TAK Server chiede all'ingresso un certificato pubblico per `takserver.<dominio>`; il motore
+   aggiunge quel nome al file dell'ingresso, che lo ottiene da Let's Encrypt e lo rinnova;
+2. dopo l'accensione il modulo converte quel certificato nel deposito `certs/files/letsencrypt-server-cert.jks`
+   e lo scrive sul connettore 8446, esattamente come nella guida. Nella voce `<tls>` e tra le autorità di cui
+   il server si fida non entra;
+3. il certificato del server si crea con il nome vero (`./makeCert.sh server takserver.<dominio>`);
+4. un pulsante "Crea o cambia un utente per l'arruolamento" lancia `UserManager.jar usermod -p`.
+
+Sul server di prova, in ordine: `git pull`, riavvio della console; nella pagina del TAK Server "Aggiorna
+l'installazione" (arriva il certificato pubblico, il server riparte una volta); poi, tra le azioni delicate,
+"Rifai autorità e certificati" (il certificato del server prende il nome vero); poi un certificato nuovo per
+l'amministratore, un utente di prova, e l'arruolamento da un telefono con indirizzo `takserver.lab.takit.org`,
+nome utente e password.
+
+Come è stato provato, senza il server: script ufficiali 5.7, openssl e keytool veri; un certificato finto al
+posto di quello di Let's Encrypt, nella stessa cartella e con gli stessi nomi che usa Caddy. Il deposito
+ottenuto è un JKS con la catena intera; la configurazione supera lo stesso confronto con lo schema di prima.
+
+**Non provato**, e si vede solo in laboratorio:
+
+- che Caddy ottenga il certificato per un nome che non manda a nessuna porta (non c'è motivo che non lo faccia);
+- che il TAK Server 5.8 parta con quel deposito sul connettore 8446. Il certificato di Caddy ha una chiave a
+  curve ellittiche; se il server non la accettasse, il rimedio è chiedere a Caddy una chiave RSA per quel nome;
+- che ATAK e iTAK si arruolino davvero, e che poi restino collegati sulla 8089.
+
+Se l'arruolamento non va, le righe che servono:
+`echo | openssl s_client -connect takserver.lab.takit.org:8446 2>/dev/null | openssl x509 -noout -issuer -subject -enddate`
+(deve rispondere Let's Encrypt, con il nome del server) e
+`docker logs --tail 60 takit-nucleo-tak-server-1 2>&1 | grep -i -E "8446|keystore|letsencrypt"`.
+
+Resta da fare: il rinnovo. L'ingresso rinnova da solo, ma il deposito del TAK Server si aggiorna solo con
+"Aggiorna l'installazione". Finché non c'è un automatismo, va premuto almeno una volta ogni due mesi.

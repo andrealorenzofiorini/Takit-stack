@@ -7,7 +7,6 @@ set -euo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}" "${TAKIT_SEGRETI:?}"
 QUI=$(cd "$(dirname "$0")" && pwd)
 source "$QUI/../servizi/comune.sh"
-SERVER=takit-nucleo-tak-server-1
 
 [ -d "$APERTO/tak/certs" ] || { echo "ERRORE: il TAK Server non e' ancora stato installato: i certificati si creano all'installazione."; exit 1; }
 if ! dati_dell_autorita; then
@@ -55,15 +54,12 @@ fi
 permessi_del_pacchetto
 
 if "$D" inspect "$SERVER" >/dev/null 2>&1; then
-  echo "== Riavvio"
-  echo "  riavvio il TAK Server con i certificati nuovi..."
-  "$D" restart "$SERVER" >/dev/null || { echo "ERRORE: non riesco a riavviare il TAK Server. Prova con \"Riavvia\" nella sua pagina."; exit 1; }
-  sleep 10    # la porta di prima resta aperta qualche istante: si aspetta che il server sia davvero ripartito
-  TAKIT_DOCKER="$D" bash "$QUI/../servizi/dopo.sh" || exit 1
+  # il resto e' lo stesso di ogni installazione: certificato pubblico, riavvio, amministratore
+  TAKIT_RIAVVIA=si bash "$QUI/../servizi/dopo.sh" || exit 1
 fi
 
 echo "== In breve"
 echo "✔ Autorita' radice \"$C_RADICE\" e intermedia \"$C_INTERMEDIA\" create con i dati scritti nella console."
-echo "✔ Certificati del server e dell'amministratore rifatti, firmati dall'intermedia."
+echo "✔ Certificati del server ($NOME_SERVER) e dell'amministratore rifatti, firmati dall'intermedia."
 echo "! Il certificato dell'amministratore di prima non vale piu': preparane uno nuovo con \"Consegna il certificato dell'amministratore\"."
 echo "! Ogni dispositivo collegato con i certificati di prima deve rifare l'arruolamento."

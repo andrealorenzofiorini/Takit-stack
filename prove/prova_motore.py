@@ -124,6 +124,33 @@ class Motore(Banco):
         self.assertIn("\troute {", blocco)
         self.assertNotIn("dopo.esempio.org", testo)       # non dice a quale porta mandare: non si pubblica
 
+    def con_il_certificato_pubblico(self):
+        """Il modulo "dopo" risponde da solo sulle sue porte, ma chiede all'ingresso un certificato pubblico per il suo nome."""
+        cartella = os.path.join(self.radice, "moduli", "dopo")
+        with open(os.path.join(cartella, "modulo.json")) as f:
+            scheda = json.load(f)
+        scheda.update(formato=4, indirizzi=[{"tipo": "sottodominio", "valore": "server", "accesso": "certificato",
+                                             "certificato_pubblico": True}])
+        with open(os.path.join(cartella, "modulo.json"), "w") as f:
+            json.dump(scheda, f)
+
+    def test_l_ingresso_ottiene_il_certificato_pubblico_per_chi_risponde_da_solo(self):
+        self.prepara()
+        self.con_il_certificato_pubblico()
+        codice, uscita = self.lancia("prepara")
+        self.assertEqual(codice, 0, uscita)
+        with open(os.path.join(self.esce, "Caddyfile")) as f:
+            testo = f.read()
+        # un blocco con il nome basta perche' l'ingresso chieda e rinnovi il certificato; non manda niente a nessuna porta
+        self.assertIn('server.esempio.org {\n\trespond "takit: questo nome serve a dopo, che risponde sulle sue porte. '
+                      'Qui non c\'e\' una pagina." 200\n}', testo)
+        blocco = testo.split("server.esempio.org {")[1].split("\n}\n")[0]
+        self.assertNotIn("reverse_proxy", blocco)
+        self.assertNotIn("forward_auth", blocco)
+        self.assertNotIn("server.esempio.org", uscita)           # non e' una pagina rimasta senza porta: niente avviso
+        with open(os.path.join(self.esce, "login", "takit-pagine-protette.yaml")) as f:
+            self.assertNotIn("server.esempio.org", f.read())      # e non e' una pagina protetta dal login
+
     def test_il_login_riceve_l_elenco_delle_pagine_che_protegge(self):
         imp = self.prepara()
         self.lancia("prepara")
@@ -393,6 +420,16 @@ class UnModulo(Banco):
             with open(os.path.join(cartella, "servizi", nome + ".sh"), "w") as f:
                 f.write(f'echo "{nome} $TAKIT_MODULO $TAKIT_DATI" >> {self.registro}\n{corpo}\n')
 
+    def test_i_file_del_modulo_sanno_dove_stanno_i_certificati_pubblici(self):
+        self.con_i_ganci(dopo=f'echo "pubblici: $TAKIT_CERTIFICATI_PUBBLICI" >> {self.registro}')
+        codice, testo = self.fai("ingresso", "installa")
+        self.assertEqual(codice, 0, testo)
+        dove = os.path.join(self.imp.dati, "ingresso", "caddy", "caddy", "certificates")
+        self.assertIn(f"pubblici: {dove}", self.chiamate())
+        ai_pulsanti = lib.ambiente_azione(self.imp, "ingresso", "/x", "anna")      # i pulsanti ricevono le stesse cose
+        self.assertEqual(ai_pulsanti["TAKIT_CERTIFICATI_PUBBLICI"], dove)
+        self.assertEqual(ai_pulsanti["TAKIT_DOCKER"], self.imp.docker)
+
     def test_prima_e_dopo_l_accensione_il_modulo_fa_la_sua_parte(self):
         self.con_i_ganci()
         codice, testo = self.fai("ingresso", "installa")
@@ -528,6 +565,11 @@ class UnModulo(Banco):
 RISPOSTE = {"ORGANIZZAZIONE": "Ente di Prova", "UNITA": "Unita 1", "CITTA": "Varese", "REGIONE": "Lombardia",
             "PAESE": "IT", "RADICE": "prova-radice", "INTERMEDIA": "prova-intermedia"}
 ESEMPIO = """<Configuration>
+    <network>
+        <!-- <connector port="8446" _name="vecchio"/> -->
+        <connector port="8443" _name="https"/>
+        <connector port="8446" clientAuth="false" _name="cert_https"/>
+    </network>
     <auth>
         <!-- <ldap password="atakatak"/> -->
     </auth>
@@ -550,7 +592,10 @@ ESEMPIO = """<Configuration>
 """
 
 
-def autorita_finta(cartella, radice, intermedia):
+NOME_SERVER = "takserver.prova.esempio.org"
+
+
+def autorita_finta(cartella, radice, intermedia, server=NOME_SERVER):
     """Quello che gli script del pacchetto lasciano in certs/files: qui fatto con openssl, in piccolo.
     Con intermedia vuota e' la situazione di prima: tutto firmato dalla radice."""
     os.makedirs(cartella)
@@ -576,7 +621,7 @@ def autorita_finta(cartella, radice, intermedia):
     openssl("req", "-new", *chiave, "-keyout", "admin.key", "-out", "a.csr", "-subj", "/C=IT/O=Prova/CN=admin")
     openssl("x509", "-req", "-in", "a.csr", "-CA", firma, "-CAkey", chiave_firma, "-out", "admin.pem", "-days", "10", "-set_serial", "3")
     shutil.copy(os.path.join(cartella, firma), os.path.join(cartella, "ca.pem"))
-    for nome in ("takserver.jks", "truststore-root.jks"):
+    for nome in (server + ".jks", "truststore-root.jks"):
         with open(os.path.join(cartella, nome), "w") as f:
             f.write("deposito finto\n")
 
@@ -607,6 +652,7 @@ class PreparazioneDelTakServer(unittest.TestCase):
         self.aperto = os.path.join(self.dati, "nucleo-tak", "pacchetto-aperto")
         self.files = os.path.join(self.aperto, "tak", "certs", "files")
         self.risposte = dict(RISPOSTE)
+        self.pubblici = os.path.join(self.dati, "ingresso", "caddy", "caddy", "certificates")
 
     def scrivi_docker(self, in_piu=""):
         """Fa finta: segna le chiamate (con l'ambiente che conta), "cp" lascia i certificati preparati dalla prova."""
@@ -616,9 +662,14 @@ echo "$@" >> {self.registro}
 {in_piu}
 case "$1" in
   build) echo "buildkit=$DOCKER_BUILDKIT" >> {self.registro} ;;
-  run) echo "ambiente: CA_NAME=$CA_NAME INTERMEDIA=$INTERMEDIA STATE=$STATE CITY=$CITY ORGANIZATION=$ORGANIZATION UNIT=$ORGANIZATIONAL_UNIT CAPASS=${{CAPASS:+c-e}}" >> {self.registro} ;;
+  run) case "$*" in
+         *importkeystore*) echo "ambiente di keytool: P=${{P:+c-e}}" >> {self.registro}
+           echo deposito > {self.dati}/nucleo-tak/pacchetto-aperto/tak/certs/files/letsencrypt-server-cert.jks.nuovo ;;
+         *) echo "ambiente: CA_NAME=$CA_NAME INTERMEDIA=$INTERMEDIA STATE=$STATE CITY=$CITY ORGANIZATION=$ORGANIZATION UNIT=$ORGANIZATIONAL_UNIT CAPASS=${{CAPASS:+c-e}}" >> {self.registro} ;;
+       esac ;;
   cp) mkdir -p "$3"; cp -r {self.fatti}/. "$3/" ;;
-  inspect) exit 1 ;;
+  exec) case "$*" in *usermod*) echo "ambiente di usermod: U=$U P=${{P:+c-e}}" >> {self.registro} ;; esac ;;
+  inspect) [ -f {self.dati}/server-acceso ] && echo true || exit 1 ;;
   image) exit 1 ;;
 esac
 exit 0
@@ -627,7 +678,8 @@ exit 0
 
     def ambiente(self):
         ambiente = {"PATH": os.environ["PATH"], "TAKIT_DATI": self.dati, "TAKIT_SEGRETI": self.segreti,
-                    "TAKIT_PACCHETTO": self.pacchetto, "TAKIT_DOCKER": self.docker}
+                    "TAKIT_PACCHETTO": self.pacchetto, "TAKIT_DOCKER": self.docker, "TAKIT_DOMINIO": "prova.esempio.org",
+                    "TAKIT_CERTIFICATI_PUBBLICI": self.pubblici, "TAKIT_ATTESA_CERTIFICATO": "1"}
         ambiente.update({"TAKIT_RISPOSTA_" + k: v for k, v in self.risposte.items()})
         return ambiente
 
@@ -661,14 +713,15 @@ exit 0
             self.assertIn("COUNTRY=IT\n", f.read())
         for pezzo in ("-f docker/Dockerfile.ca --build-arg ARG_CA_NAME=prova-radice --build-arg ARG_STATE=Lombardia "
                       "--build-arg ARG_CITY=Varese --build-arg ARG_ORGANIZATIONAL_UNIT=Unita 1 .",
-                      "run --name takit-tak-ca --entrypoint /bin/bash -e CAPASS -e CA_NAME -e INTERMEDIA -e STATE -e CITY "
-                      "-e ORGANIZATION -e ORGANIZATIONAL_UNIT takit/tak-ca:corrente -c",
+                      "run --name takit-tak-ca --entrypoint /bin/bash -e CAPASS -e CA_NAME -e INTERMEDIA -e STATE -e CITY ",
                       "ambiente: CA_NAME=prova-radice INTERMEDIA=prova-intermedia STATE=Lombardia CITY=Varese "
                       "ORGANIZATION=Ente di Prova UNIT=Unita 1 CAPASS=c-e"):
             self.assertIn(pezzo, chiamate)
+        self.assertIn("-e ORGANIZATIONAL_UNIT -e NOME_SERVER takit/tak-ca:corrente", chiamate)
+        self.assertIn("con il nome takserver.prova.esempio.org", r.stdout)       # il certificato del server porta il nome pubblico
         # i comandi della guida, in quest'ordine: radice, intermedia, server, amministratore
         ordine = [chiamate.index(x) for x in ('./makeRootCa.sh --ca-name "$CA_NAME"', 'echo y | ./makeCert.sh ca "$INTERMEDIA"',
-                                              "./makeCert.sh server takserver", "./makeCert.sh client admin")]
+                                              './makeCert.sh server "$NOME_SERVER"', "./makeCert.sh client admin")]
         self.assertEqual(ordine, sorted(ordine))
         self.assertNotIn("makeCert.sh client user", chiamate)       # nessun certificato di prova che nessuno ha chiesto
         self.assertIn('radice "prova-radice"', r.stdout)
@@ -682,7 +735,8 @@ exit 0
         self.assertIn('password="segreto-del-database"', testo)
         self.assertNotIn("atakatak", testo)
         # Appendice B: deposito del server e deposito delle autorita' di cui fidarsi (qui quello dell'intermedia)
-        self.assertIn('keystoreFile="/opt/tak/certs/files/takserver.jks" keystorePass="segreto-dei-certificati"', testo)
+        self.assertIn('keystoreFile="/opt/tak/certs/files/takserver.prova.esempio.org.jks" keystorePass="segreto-dei-certificati"', testo)
+        self.assertIn('<connector port="8446" clientAuth="false" _name="cert_https"/>', testo)     # la preparazione non lo tocca
         self.assertIn('truststoreFile="/opt/tak/certs/files/truststore-prova-intermedia.jks"', testo)
         self.assertIn('<!-- <tls truststoreFile="certs/vecchio/truststore-root.jks"/> -->', testo)      # i commenti non si toccano
         # Appendice C: il server firma con il deposito dell'intermedia, e nei certificati mette ente e unita'
@@ -730,6 +784,145 @@ exit 0
                 self.assertIn("ERRORE:", r.stdout)
                 self.assertFalse(os.path.exists(self.aperto))
                 self.assertNotIn("build ", self.docker_chiamato())
+
+    def test_un_certificato_del_server_con_il_nome_di_prima_resta_e_lo_dice(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        os.rename(os.path.join(self.files, NOME_SERVER + ".jks"), os.path.join(self.files, "takserver.jks"))
+        r = self.prepara()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('porta il nome "takserver" e non takserver.prova.esempio.org', r.stdout)
+        self.assertIn('keystoreFile="/opt/tak/certs/files/takserver.jks"', self.configurazione())    # segue quello che c'e'
+
+    # ---- il certificato pubblico sulla porta dell'arruolamento (guida, Appendice E)
+
+    def certificato_dell_ingresso(self, giorni="40"):
+        """Quello che l'ingresso lascia quando ha ottenuto il certificato pubblico: catena e chiave."""
+        cartella = os.path.join(self.pubblici, "acme-v02.api.letsencrypt.org-directory", NOME_SERVER)
+        os.makedirs(cartella, exist_ok=True)
+        r = subprocess.run(["openssl", "req", "-new", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                            "-keyout", NOME_SERVER + ".key", "-out", NOME_SERVER + ".crt", "-days", giorni,
+                            "-subj", "/CN=" + NOME_SERVER], cwd=cartella, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def arruolamento(self):
+        """Le due funzioni che il passo dopo l'accensione chiama per il certificato pubblico."""
+        comandi = ('source "$1/comune.sh"; source "$1/arruolamento.sh"; certificato_dell_arruolamento || exit 1; '
+                   'scrivi_il_connettore_dell_arruolamento || exit 1; echo "cambiati: [$LE_CAMBIATO] [$CONNETTORE_CAMBIATO]"')
+        return subprocess.run(["bash", "-c", comandi, "prova", os.path.join(RADICE, "moduli", "nucleo-tak", "servizi")],
+                              env=self.ambiente(), capture_output=True, text=True)
+
+    def test_il_certificato_pubblico_va_sulla_porta_dell_arruolamento_e_solo_li(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        self.certificato_dell_ingresso()
+        os.unlink(self.registro)
+        r = self.arruolamento()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("cambiati: [si] [si]", r.stdout)
+        testo, chiamate = self.configurazione(), self.docker_chiamato()
+        # come nella guida: il deposito sul connettore 8446
+        self.assertIn('<connector port="8446" clientAuth="false" _name="cert_https" keystore="JKS" '
+                      'keystoreFile="certs/files/letsencrypt-server-cert.jks" keystorePass="segreto-dei-certificati"/>', testo)
+        self.assertIn('<!-- <connector port="8446" _name="vecchio"/> -->', testo)
+        self.assertIn('<connector port="8443" _name="https"/>', testo)
+        # e mai nella voce <tls> ne' tra le autorita' di cui fidarsi
+        self.assertEqual(testo.count("letsencrypt"), 1)
+        self.assertIn("truststore-prova-intermedia.jks", testo)
+        self.assertTrue(os.path.isfile(os.path.join(self.files, "letsencrypt-server-cert.jks")))
+        self.assertFalse(os.path.exists(os.path.join(self.files, "letsencrypt-server-cert.p12")))    # il passaggio intermedio non resta
+        self.assertIn("run --rm --network none --user 0:0 --entrypoint /bin/bash -e P -v " + self.files + ":/lavoro "
+                      "takit/takserver:corrente -c", chiamate)
+        self.assertIn('-deststoretype JKS -deststorepass:env P', chiamate)
+        self.assertIn("ambiente di keytool: P=c-e", chiamate)
+        self.assertNotIn("segreto-dei-certificati", r.stdout + r.stderr + chiamate)
+        # rilanciato non rifa' nulla; quando l'ingresso rinnova il certificato, si'
+        r = self.arruolamento()
+        self.assertIn("gia' a posto", r.stdout)
+        self.assertIn("cambiati: [] []", r.stdout)
+        self.certificato_dell_ingresso(giorni="80")
+        self.assertIn("cambiati: [si] []", self.arruolamento().stdout)
+
+    def test_senza_certificato_pubblico_lo_dice_e_non_tocca_la_configurazione(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        prima = self.configurazione()
+        r = self.arruolamento()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("non c'e' ancora", r.stdout)
+        self.assertIn("Il nome takserver.prova.esempio.org non esiste", r.stdout)
+        self.assertIn("cambiati: [] []", r.stdout)
+        self.assertEqual(self.configurazione(), prima)
+
+    def dopo(self, **in_piu):
+        """Il passo dopo l'accensione, con una porta aperta al posto di quella del TAK Server."""
+        import socket
+        ascolto = socket.socket()
+        self.addCleanup(ascolto.close)
+        ascolto.bind(("127.0.0.1", 0))
+        ascolto.listen(8)
+        ambiente = dict(self.ambiente(), TAKIT_PORTA_DEL_SERVER=str(ascolto.getsockname()[1]), TAKIT_ATTESA_RIAVVIO="0",
+                        TAKIT_ATTESA_PARTI="0", **in_piu)
+        with open(os.path.join(self.dati, "server-acceso"), "w") as f:
+            f.write("")
+        if os.path.exists(self.registro):
+            os.unlink(self.registro)
+        r = subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", "servizi", "dopo.sh")],
+                           env=ambiente, capture_output=True, text=True)
+        ascolto.close()
+        # in ordine: il contenitore di keytool, il riavvio, la registrazione dell'amministratore
+        return r, [nome for riga in self.docker_chiamato().splitlines()
+                   for inizio, nome in (("run --rm ", "run keytool"), ("restart ", "restart"), ("exec takit-", "exec certmod"))
+                   if riga.startswith(inizio)]
+
+    def test_dopo_l_accensione_il_server_riparte_solo_se_il_certificato_pubblico_e_cambiato(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        # senza certificato pubblico: nessun riavvio, e l'installazione riesce lo stesso
+        r, chiamate = self.dopo()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("non c'e' ancora", r.stdout)
+        self.assertEqual(chiamate, ["exec certmod"])
+        # arriva il certificato: deposito, un riavvio, poi l'amministratore
+        self.certificato_dell_ingresso()
+        r, chiamate = self.dopo()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(chiamate, ["run keytool", "restart", "exec certmod"])
+        self.assertLess(r.stdout.index("== Avvio del TAK Server"), r.stdout.index("== Certificato pubblico"))   # prima lo si lascia partire
+        self.assertIn('keystoreFile="certs/files/letsencrypt-server-cert.jks"', self.configurazione())
+        # tutto a posto: non si riavvia piu'
+        r, chiamate = self.dopo()
+        self.assertEqual(chiamate, ["exec certmod"])
+        # chi ha appena rifatto i certificati chiede comunque un riavvio, uno solo
+        r, chiamate = self.dopo(TAKIT_RIAVVIA="si")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(chiamate, ["restart", "exec certmod"])
+        self.assertNotIn("segreto-dei-certificati", r.stdout + r.stderr)
+
+    def utente(self, ingresso):
+        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", "azioni", "utente.sh")],
+                              input=ingresso, env=self.ambiente(), capture_output=True, text=True)
+
+    def test_un_utente_per_l_arruolamento_si_crea_con_il_comando_della_guida(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        r = self.utente("mario-rossi\nUna-Password-Lunga-42\n")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("non e' acceso", r.stdout)
+        with open(os.path.join(self.dati, "server-acceso"), "w") as f:
+            f.write("")
+        os.unlink(self.registro)
+        for ingresso, perche in (("mario-rossi\ncorta-1A\n", "almeno 15 caratteri"), ("mario-rossi\ntuttaminuscola-senza-cifre\n", "almeno 15"),
+                                 ("mario-rossi\nSenzaNessunSegno12345\n", "una cifra e un segno"),
+                                 ("mario-rossi\nCon Solo Uno Spazio 12345\n", "I segni che accetta"),
+                                 ("due parole\nUna-Password-Lunga-42\n", "nome utente"), ("", "nome utente")):
+            r = self.utente(ingresso)
+            self.assertEqual(r.returncode, 1, ingresso)
+            self.assertIn(perche, r.stdout)
+        self.assertNotIn("usermod", self.docker_chiamato())
+        r = self.utente("mario-rossi\nUna-Password-Lunga-42\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        chiamate = self.docker_chiamato()
+        self.assertIn('java -jar utils/UserManager.jar usermod -p "$P" "$U"', chiamate)
+        self.assertIn("ambiente di usermod: U=mario-rossi P=c-e", chiamate)
+        self.assertNotIn("Una-Password-Lunga-42", r.stdout + r.stderr + chiamate)
+        self.assertIn("takserver.prova.esempio.org", r.stdout)
+        self.assertIn("certificato pubblico per l'arruolamento non c'e' ancora", r.stdout)
 
     def test_i_certificati_fatti_con_altri_dati_restano_e_lo_dice(self):
         self.assertEqual(self.prepara().returncode, 0)
@@ -786,7 +979,7 @@ exit 0
         # la situazione del primo server di prova: una radice sola, nessuna intermedia, dati mai chiesti
         self.assertEqual(self.prepara().returncode, 0)
         shutil.rmtree(self.files)
-        autorita_finta(self.files, "takit-ca", "")
+        autorita_finta(self.files, "takit-ca", "", server="takserver")
         shutil.rmtree(self.fatti)
         autorita_finta(self.fatti, "prova-radice", "prova-intermedia")
         os.unlink(self.registro)
@@ -799,6 +992,7 @@ exit 0
         self.assertTrue(os.path.isfile(os.path.join(self.files, "prova-intermedia-signing.jks")))
         testo = self.configurazione()
         self.assertIn("truststore-prova-intermedia.jks", testo)
+        self.assertIn('keystoreFile="/opt/tak/certs/files/takserver.prova.esempio.org.jks"', testo)
         self.assertEqual(testo.count('<certificateSigning CA="TAKServer">'), 1)
         self.assertIn("deve rifare l'arruolamento", r.stdout)
         self.assertNotIn("segreto-dei-certificati", r.stdout + r.stderr + self.docker_chiamato())

@@ -76,7 +76,7 @@ Due voci facoltative in più dentro un pulsante.
 
 | Voce | Cosa contiene |
 |---|---|
-| `chiede` | Da 1 a 4 campi che la console chiede all'amministratore prima di lanciare il file. Ogni campo ha `id`, `nome` (l'etichetta), `descrizione` (una riga di aiuto, anche vuota) e `tipo` |
+| `chiede` | Da 1 a 8 campi che la console chiede all'amministratore prima di lanciare il file. Ogni campo ha `id`, `nome` (l'etichetta), `descrizione` (una riga di aiuto, anche vuota) e `tipo` |
 | `consegna` | Il file che il pulsante lascia da scaricare: `nome` (il nome con cui viene scaricato), `descrizione`, `minuti` (da 1 a 60: per quanto resta disponibile) |
 
 I tipi di campo:
@@ -99,8 +99,9 @@ Come arrivano al file `.sh`:
 - il file da consegnare va scritto nel percorso che la console dà in `$TAKIT_CONSEGNA`. Se il file `.sh` esce
   con 0 senza averlo scritto, il pulsante risulta fallito.
 
-Che cosa garantisce la console: quello che l'amministratore scrive in un campo non resta in nessun file del
-server e viene tolto da ogni testo mostrato; il file consegnato si scarica **una volta sola**, solo dalla pagina
+Che cosa garantisce la console: una password scritta in un campo non resta in nessun file del server e viene
+tolta da ogni testo mostrato (gli altri campi, che non sono segreti, possono comparire nel risultato: per
+esempio il nome dell'utente appena creato); il file consegnato si scarica **una volta sola**, solo dalla pagina
 della console, entro i minuti dichiarati, poi viene cancellato; premere di nuovo il pulsante annulla il file
 precedente.
 
@@ -130,6 +131,7 @@ Senza questa voce il modulo ha il disegno generico (`cubo`).
 | ogni voce di `dati` | `percorso` | Dove sta il dato, dentro la cartella dei dati del modulo (`<dati>/<modulo>/...`) |
 | ogni voce di `dati` | `esporta` | In alternativa: un file `.sh` del modulo che scrive il dato in `$TAKIT_COPIA_CARTELLA` (per i database) |
 | ogni sottodominio di `indirizzi` | `porta_locale` | La porta, su questo server, a cui l'ingresso manda chi arriva a quell'indirizzo |
+| un sottodominio di `indirizzi` con accesso `certificato` | `certificato_pubblico` (formato 4) | Si scrive `true`. Il modulo risponde da solo sulle sue porte, ma gli serve un certificato pubblico (Let's Encrypt) per quel nome: l'ingresso lo ottiene e lo rinnova, senza mandare niente a nessuna porta. I file del modulo lo trovano in `$TAKIT_CERTIFICATI_PUBBLICI/<chi lo ha rilasciato>/<nome>/<nome>.crt` e `.key`. Che cosa farne lo decide il modulo |
 | scheda | `servizi.file` | Il file Docker Compose del modulo, dentro la sua cartella |
 | scheda | `servizi.prepara`, `servizi.dopo` | File `.sh` del modulo che il motore lancia prima e dopo l'accensione, come amministratore: per quello che Docker Compose da solo non sa fare (aprire un pacchetto, creare certificati, registrare un amministratore). Devono potersi rilanciare senza danni |
 | scheda | `servizi.accesso_protetto` | Solo per il modulo che fa il login: la porta a cui l'ingresso chiede se uno è entrato |

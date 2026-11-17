@@ -27,7 +27,8 @@ from typing import Dict, List, Tuple
 
 import aggiornamenti
 import piano
-from impianto import (Impianto, almeno, ambiente_delle_risposte, carica_stack, domande_senza_risposta, e_installato,
+from impianto import (Impianto, almeno, ambiente_delle_risposte, carica_stack, cartella_dei_certificati_pubblici,
+                      domande_senza_risposta, e_installato,
                       file_sicuro, ha_servizi, leggi_impianto, leggi_installati, leggi_json, leggi_segreti,
                       moduli_in_uso, risposte_del_modulo, scrivi, scrivi_json)
 
@@ -96,6 +97,12 @@ def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
             if i["tipo"] != "sottodominio":
                 continue
             nome = f"{i['valore']}.{imp.dominio}"
+            if i["accesso"] == "certificato" and almeno(m, 4) and i.get("certificato_pubblico") is True:
+                # Il modulo risponde da solo sulle sue porte, ma gli serve un certificato pubblico per questo nome
+                # (per esempio per l'arruolamento dei dispositivi): l'ingresso lo ottiene e lo rinnova.
+                r += [f"# {m['nome']}: solo per ottenere il certificato pubblico di questo nome", f"{nome} {{",
+                      f'\trespond "takit: questo nome serve a {mid}, che risponde sulle sue porte. Qui non c\'e\' una pagina." 200', "}", ""]
+                continue
             porta = i.get("porta_locale") if almeno(m, 3) else None
             if not porta:
                 note.append(f"{nome} ({m['nome']}): la scheda non dice ancora a quale porta mandare, non lo pubblico")
@@ -462,7 +469,8 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         ambiente = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8",
                     "LC_ALL": "C.UTF-8", "HOME": os.environ.get("HOME") or "/root", "TAKIT_RADICE": imp.radice,
                     "TAKIT_DATI": imp.dati, "TAKIT_SEGRETI": imp.segreti, "TAKIT_DOMINIO": imp.dominio,
-                    "TAKIT_MOTORE": esce, "TAKIT_MODULO": mid, "TAKIT_DOCKER": imp.docker}
+                    "TAKIT_MOTORE": esce, "TAKIT_MODULO": mid, "TAKIT_DOCKER": imp.docker,
+                    "TAKIT_CERTIFICATI_PUBBLICI": cartella_dei_certificati_pubblici(imp)}
         ambiente.update(ambiente_delle_risposte(risposte_del_modulo(imp, mid)))
         caricato = (leggi_json(imp.p("pacchetti.json")) or {}).get(mid)
         if isinstance(caricato, dict) and isinstance(caricato.get("nome"), str):

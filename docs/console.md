@@ -173,6 +173,8 @@ primo a usarlo è il TAK Server, con "Consegna il certificato dell'amministrator
 - Arriva al file `.sh` sul suo ingresso, non sulla riga di comando. La richiesta che la contiene viene
   cancellata prima che il file parta. Non compare nei risultati, nello stato, nelle righe mostrate mentre il
   pulsante lavora.
+- Un pulsante può chiedere insieme anche campi che non sono segreti (un nome, una riga di testo): quelli nel
+  risultato si vedono. Lo usa "Crea o cambia un utente per l'arruolamento" del TAK Server.
 - Il file consegnato sta in una cartella che legge solo il servizio web. Si scarica una volta sola, entro i
   minuti scritti nella scheda, e solo dalla pagina della console (un collegamento aperto da un altro sito non
   lo consuma). Poi viene cancellato dal server.

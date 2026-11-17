@@ -45,5 +45,5 @@ echo "✔ Certificato dell'amministratore preparato e protetto dalla password ch
 echo "  Se dimentichi la password premi di nuovo questo pulsante e scegline un'altra: non è stata salvata da nessuna parte."
 echo "== Come si usa"
 echo "  - Scarica il file e importalo nel browser (in Firefox: Impostazioni, Certificati, Importa) oppure nel computer con un doppio clic."
-echo "  - Poi apri https://${TAKIT_DOMINIO:-IL-TUO-DOMINIO}:8443 e, quando il browser lo chiede, scegli questo certificato."
+echo "  - Poi apri https://takserver.${TAKIT_DOMINIO:-IL-TUO-DOMINIO}:8443 e, quando il browser lo chiede, scegli questo certificato."
 echo "  - Il browser avvisa che non riconosce il certificato del server: per ora è previsto, si prosegue lo stesso."

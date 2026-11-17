@@ -603,14 +603,14 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     percorso, perche = file_sicuro(cartella, a["file"])
     if perche:
         return chiudi(2, f"ERRORE: {perche}.")
-    # quello che l'amministratore ha scritto nei campi: si ricontrolla qui, e non finisce in nessun risultato
+    # quello che l'amministratore ha scritto nei campi: si ricontrolla qui; le password non finiscono in nessun risultato
     chiede, campi = chiede_di(m, a), lavoro.get("campi") or {}
     difetto = difetto_dei_campi(chiede, campi)
     if difetto:
         return chiudi(2, f"ERRORE: {difetto}.")
     ingresso = ("".join(campi[c["id"]] + "\n" for c in chiede)).encode("utf-8") if chiede else None
     nascosti = dict(leggi_segreti(imp))
-    nascosti.update({f"campo {k}": v for k, v in campi.items()})
+    nascosti.update({f"campo {c['id']}": campi[c["id"]] for c in chiede if c["tipo"] == "password-nuova"})
     in_piu, regole, preparato = {}, consegna_di(m, a), ""
     if regole:
         os.makedirs(imp.p(*PREPARAZIONE), mode=0o700, exist_ok=True)

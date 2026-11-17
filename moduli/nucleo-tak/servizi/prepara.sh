@@ -58,12 +58,15 @@ cd "$APERTO"
 find tak docker -type f -name "*.sh" -exec chmod u+rx {} +
 
 echo "== Certificati"
-if [ -s "$FILES/takserver.jks" ] && [ -s "$FILES/admin.pem" ]; then
+if [ -n "$(deposito_del_server)" ] && [ -s "$FILES/admin.pem" ]; then
   echo "  ✔ ci sono gia': non vengono rifatti"
   autorita_sul_disco || true
   if [ "$C_RADICE" != "$AUT_RADICE" ] || [ "$C_INTERMEDIA" != "$AUT_INTERMEDIA" ]; then
     echo "! Sono stati creati con altri dati: $(descrivi_autorita)."
     echo "    Per rifarli con i dati scritti nella console: Azioni delicate, \"Rifai autorita' e certificati\"."
+  elif [ "$(deposito_del_server)" != "$NOME_SERVER.jks" ]; then
+    echo "! Il certificato del server porta il nome \"takserver\" e non $NOME_SERVER: chi controlla il nome non si collega."
+    echo "    Per rifarlo: Azioni delicate, \"Rifai autorita' e certificati\"."
   fi
 else
   costruisci_il_contenitore_dei_certificati || exit 1

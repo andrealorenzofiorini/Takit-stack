@@ -5,17 +5,26 @@
 # pacchetto cosi' come sono:
 #   Appendice B  cert-metadata.sh con paese, regione, citta', organizzazione, unita';
 #                ./makeRootCa.sh                     l'autorita' radice
-#                ./makeCert.sh server takserver      il certificato del server
+#                ./makeCert.sh server <nome>         il certificato del server (la guida usa "takserver";
+#                                                    qui il nome pubblico, takserver.<dominio>)
 #                ./makeCert.sh client admin          il certificato dell'amministratore
 #   Appendice C  l'autorita' intermedia che firma i certificati chiesti dai dispositivi:
 #                ./makeCert.sh ca <nome>             che produce anche il deposito "<nome>-signing.jks"
 #                e la voce certificateSigning in CoreConfig.xml
+#   Appendice E  "Quick Connect": sulla porta dell'arruolamento (8446), e solo li', un certificato pubblico
+#                (Let's Encrypt), nel deposito letsencrypt-server-cert.jks scritto sul connettore 8446.
+#                Mai nella voce <tls> e mai tra le autorita' di cui fidarsi.
 # Alla domanda di makeCert.sh "le prossime firme le fa questa autorita'?" si risponde si': server,
 # amministratore e dispositivi sono firmati dall'intermedia, come sul server takit di oggi.
 
 D=${TAKIT_DOCKER:-docker}
 APERTO="$TAKIT_DATI/nucleo-tak/pacchetto-aperto"
 FILES="$APERTO/tak/certs/files"
+SERVER=takit-nucleo-tak-server-1
+# Il nome con cui i dispositivi raggiungono il server. Il certificato del server porta questo nome (cosi' chi
+# controlla il nome lo trova), e per questo nome l'ingresso ottiene il certificato pubblico dell'arruolamento.
+NOME_SERVER="takserver.${TAKIT_DOMINIO:-}"
+LE_NOME=letsencrypt-server-cert      # il nome che usa la guida per il deposito del certificato pubblico
 segreto() { sed -n "s/^$1=//p" "$TAKIT_SEGRETI" | head -n 1; }
 PASS_DB=$(segreto TAK_DB_PASSWORD)
 PASS_CERT=$(segreto TAK_CERT_PASSWORD)
@@ -67,6 +76,9 @@ dati_dell_autorita() {
   AUT_REGIONE=${TAKIT_RISPOSTA_REGIONE:-}; AUT_PAESE=${TAKIT_RISPOSTA_PAESE:-}
   AUT_RADICE=${TAKIT_RISPOSTA_RADICE:-}; AUT_INTERMEDIA=${TAKIT_RISPOSTA_INTERMEDIA:-}
   AUT_DIFETTO=""
+  if [ -z "${TAKIT_DOMINIO:-}" ]; then
+    AUT_DIFETTO="manca il dominio del server: senza, il certificato del server non puo' portare il suo nome."; return 1
+  fi
   local v
   for v in "$AUT_ORG" "$AUT_UNITA" "$AUT_CITTA" "$AUT_REGIONE"; do
     if ! [[ $v =~ $RE_TESTO_AUT ]]; then
@@ -106,6 +118,11 @@ autorita_sul_disco() {
   [ "$firma" = "$C_RADICE" ] || C_INTERMEDIA=$firma
   [ -n "$C_RADICE" ]
 }
+# Il deposito del certificato del server che c'e' sul disco: quello con il nome pubblico, oppure quello di prima.
+deposito_del_server() {
+  if [ -s "$FILES/$NOME_SERVER.jks" ]; then printf '%s' "$NOME_SERVER.jks"
+  elif [ -s "$FILES/takserver.jks" ]; then printf 'takserver.jks'; fi
+}
 
 descrivi_autorita() {   # una riga che dice che cosa c'e' sul disco, dopo autorita_sul_disco
   if [ -n "${C_INTERMEDIA:-}" ]; then printf 'radice "%s", intermedia "%s"' "${C_RADICE:-sconosciuta}" "$C_INTERMEDIA"
@@ -120,9 +137,9 @@ cd /tak/certs || exit 10
 rm -rf files    # si parte da zero: nel contenitore non deve esserci nessun certificato di prima
 ./makeRootCa.sh --ca-name "$CA_NAME" || exit 11
 echo y | ./makeCert.sh ca "$INTERMEDIA" || exit 12
-./makeCert.sh server takserver || exit 13
+./makeCert.sh server "$NOME_SERVER" || exit 13
 ./makeCert.sh client admin || exit 14
-for f in root-ca.pem ca.pem takserver.jks admin.pem admin.key "truststore-$INTERMEDIA.jks" "$INTERMEDIA-signing.jks"; do
+for f in root-ca.pem ca.pem "$NOME_SERVER.jks" admin.pem admin.key "truststore-$INTERMEDIA.jks" "$INTERMEDIA-signing.jks"; do
   [ -s "files/$f" ] || { echo "MANCA: $f"; exit 15; }
 done
 '
@@ -155,9 +172,9 @@ crea_certificati() {
   echo "  creo l'autorita' radice \"$AUT_RADICE\" e l'intermedia \"$AUT_INTERMEDIA\"..."
   # la password dei certificati e i dati passano dall'ambiente, non dalla riga di comando
   if ! CAPASS="$PASS_CERT" CA_NAME="$AUT_RADICE" INTERMEDIA="$AUT_INTERMEDIA" STATE="$AUT_REGIONE" CITY="$AUT_CITTA" \
-       ORGANIZATION="$AUT_ORG" ORGANIZATIONAL_UNIT="$AUT_UNITA" \
+       ORGANIZATION="$AUT_ORG" ORGANIZATIONAL_UNIT="$AUT_UNITA" NOME_SERVER="$NOME_SERVER" \
        "$D" run --name takit-tak-ca --entrypoint /bin/bash \
-         -e CAPASS -e CA_NAME -e INTERMEDIA -e STATE -e CITY -e ORGANIZATION -e ORGANIZATIONAL_UNIT \
+         -e CAPASS -e CA_NAME -e INTERMEDIA -e STATE -e CITY -e ORGANIZATION -e ORGANIZATIONAL_UNIT -e NOME_SERVER \
          takit/tak-ca:corrente -c "$COMANDI_DELLA_GUIDA" > "$REGISTRI/certificati-creazione.log" 2>&1; then
     echo "ERRORE: gli script del pacchetto non hanno creato i certificati. Ultime righe (il resto e' in $REGISTRI/certificati-creazione.log):"
     tail -n 25 "$REGISTRI/certificati-creazione.log" | nascondi
@@ -179,7 +196,7 @@ crea_certificati() {
   fi
   echo "  ✔ autorita' radice \"$C_RADICE\" (vale fino al $(scadenza "$FILES/root-ca.pem"))"
   echo "  ✔ autorita' intermedia \"$C_INTERMEDIA\" (vale fino al $(scadenza "$FILES/ca.pem")): firma server, amministratore e dispositivi"
-  echo "  ✔ certificati del server e dell'amministratore creati"
+  echo "  ✔ certificato del server (con il nome $NOME_SERVER) e certificato dell'amministratore creati"
 }
 
 # Scrive in CoreConfig.xml quello che la guida chiede: il deposito del server e quello delle autorita' di cui
@@ -189,7 +206,7 @@ scrivi_configurazione() {
   [ -f "$APERTO/tak/CoreConfig.xml" ] || cp "$APERTO/tak/CoreConfig.example.xml" "$APERTO/tak/CoreConfig.xml"
   autorita_sul_disco || true
   PASS_DB="$PASS_DB" PASS_CERT="$PASS_CERT" C_INTERMEDIA="${C_INTERMEDIA:-}" AUT_ORG="${AUT_ORG:-}" AUT_UNITA="${AUT_UNITA:-}" \
-    python3 - "$APERTO/tak/CoreConfig.xml" <<'PY' || return 1
+    C_DEPOSITO="$(deposito_del_server)" python3 - "$APERTO/tak/CoreConfig.xml" <<'PY' || return 1
 import os, re, sys
 from xml.dom import minidom
 from xml.sax.saxutils import quoteattr
@@ -197,6 +214,7 @@ from xml.sax.saxutils import quoteattr
 percorso = sys.argv[1]
 db, cert = os.environ["PASS_DB"], os.environ["PASS_CERT"]
 intermedia, org, unita = os.environ["C_INTERMEDIA"], os.environ["AUT_ORG"], os.environ["AUT_UNITA"]
+deposito = os.environ["C_DEPOSITO"]
 with open(percorso, encoding="utf-8") as f:
     testo = prima = f.read()
 
@@ -228,7 +246,10 @@ if intermedia:
     m = tls[0]
     voce, quante = re.subn(r'(truststoreFile="[^"]*?)truststore-[^"/]*\.jks(")',
                            lambda x: f"{x.group(1)}truststore-{intermedia}.jks{x.group(2)}", m.group(0), count=1)
-    if quante != 1 or "takserver.jks" not in voce:
+    # ... e il deposito del certificato del server, con il nome che ha davvero sul disco
+    voce, quanti = re.subn(r'(keystoreFile="[^"]*?)[^"/]+\.jks(")',
+                           lambda x: f"{x.group(1)}{deposito}{x.group(2)}", voce, count=1) if deposito else (voce, 0)
+    if quante != 1 or quanti != 1:
         sys.exit("ERRORE: la voce <tls> della configurazione non è fatta come nella guida: non la tocco")
     testo = testo[:m.start()] + voce + testo[m.end():]
     # Appendice C: il server firma i certificati chiesti dai dispositivi, con il deposito dell'intermedia
