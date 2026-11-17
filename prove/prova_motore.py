@@ -353,6 +353,107 @@ class UnModulo(Banco):
         self.assertIn("è acceso, ma l'ultima parte", testo)
         self.assertTrue(lib.leggi_installati(self.imp)["ingresso"]["acceso"])
 
+    def con_le_domande(self):
+        """L'ingresso, prima di installarsi, chiede due cose all'amministratore e le passa al suo file."""
+        cartella = os.path.join(self.radice, "moduli", "ingresso")
+        with open(os.path.join(cartella, "modulo.json")) as f:
+            scheda = json.load(f)
+        scheda["formato"] = 4
+        scheda["servizi"].update(prepara="servizi/prepara.sh", chiede=[
+            {"id": "ente", "nome": "Ente", "descrizione": "Chi usa il server.", "tipo": "testo", "esempio": "CNSAS"},
+            {"id": "paese-di-casa", "nome": "Paese", "descrizione": "", "tipo": "paese"}])
+        with open(os.path.join(cartella, "modulo.json"), "w") as f:
+            json.dump(scheda, f)
+        with open(os.path.join(cartella, "servizi", "prepara.sh"), "w") as f:
+            f.write(f'echo "prepara: ente=$TAKIT_RISPOSTA_ENTE paese=$TAKIT_RISPOSTA_PAESE_DI_CASA" >> {self.registro}\n')
+
+    def test_senza_le_risposte_alle_sue_domande_un_modulo_non_si_installa(self):
+        self.con_le_domande()
+        codice, testo = self.fai("ingresso", "installa")
+        self.assertEqual(codice, 2)
+        self.assertIn("prima di installare vanno dati dalla console: Ente, Paese", testo)
+        self.assertEqual(self.chiamate(), [])
+
+    def test_installa_chiede_prima_i_dati_e_li_passa_al_modulo(self):
+        self.con_le_domande()
+        sys.path.insert(0, os.path.join(RADICE, "console"))
+        import takit_console as c
+        for d in (c.LAVORI, c.TMP, c.ESITI):
+            os.makedirs(self.imp.p(*d))
+        c.cmd_lavora(self.imp)
+        servizio = c.Servizio(self.imp)
+
+        def sistema():
+            return next(m for m in c.leggi_json(self.imp.p(*c.STATO))["moduli"] if m["id"] == "ingresso")["sistema"]
+
+        self.assertEqual([(d["id"], d["tipo"], d["esempio"], d["risposta"]) for d in sistema()["domande"]],
+                         [("ente", "testo", "CNSAS", ""), ("paese-di-casa", "paese", "", "")])
+        self.assertTrue(sistema()["senza_risposta"])
+        # senza i dati, o con dati scritti male, non parte nemmeno
+        premi = lambda campi=None, azione="sistema-installa", modulo="ingresso": servizio.azione(  # noqa: E731
+            dict({"modulo": modulo, "azione": azione}, **({} if campi is None else {"campi": campi})), "anna")
+        self.assertEqual(premi()[0], 400)
+        for campi, perche in (({"ente": "CNSAS"}, "mancano"), ({"ente": "CNSAS", "paese-di-casa": "it"}, "Paese"),
+                              ({"ente": "Forlì", "paese-di-casa": "IT"}, "Ente")):
+            codice, risposta = premi(campi)
+            self.assertEqual(codice, 400)
+            self.assertIn(perche, risposta["errore"])
+        self.assertEqual(os.listdir(self.imp.p(*c.LAVORI)), [])
+        # con i dati giusti installa, e il file del modulo li riceve
+        codice, risposta = premi({"ente": "Soccorso Alpino", "paese-di-casa": "IT"})
+        self.assertEqual(codice, 200, risposta)
+        c.cmd_lavora(self.imp)
+        esito = servizio.esito(risposta["id"])[1]
+        self.assertEqual(esito["codice"], 0, esito["uscita"])
+        self.assertEqual(self.chiamate()[0], "prepara: ente=Soccorso Alpino paese=IT")
+        self.assertEqual(c.leggi_json(self.imp.p("risposte.json")), {"ingresso": {"ente": "Soccorso Alpino", "paese-di-casa": "IT"}})
+        self.assertEqual([d["risposta"] for d in sistema()["domande"]], ["Soccorso Alpino", "IT"])
+        self.assertFalse(sistema()["senza_risposta"])
+        # la volta dopo non le chiede piu'
+        codice, risposta = premi()
+        self.assertEqual(codice, 200)
+        c.cmd_lavora(self.imp)
+        self.assertEqual(self.chiamate()[-2], "prepara: ente=Soccorso Alpino paese=IT")
+        # si possono cambiare, e basta: da soli non rifanno niente
+        quante = len(self.chiamate())
+        codice, risposta = premi({"ente": "CNSAS Varese", "paese-di-casa": "IT"}, azione="sistema-risposte")
+        self.assertEqual(codice, 200)
+        c.cmd_lavora(self.imp)
+        esito = servizio.esito(risposta["id"])[1]
+        self.assertEqual(esito["codice"], 0)
+        self.assertIn("Ente: CNSAS Varese", esito["uscita"])
+        self.assertIn("non cambia da solo", esito["uscita"])
+        self.assertEqual(len(self.chiamate()), quante)
+        self.assertEqual(sistema()["domande"][0]["risposta"], "CNSAS Varese")
+        # un modulo che non fa domande non ne accetta
+        self.assertEqual(premi({"ente": "x"}, azione="sistema-risposte", modulo="identita")[0], 404)
+        self.assertEqual(premi({"ente": "CNSAS"}, azione="sistema-riavvia")[0], 400)
+
+    def test_due_nomi_uguali_non_si_accettano(self):
+        sys.path.insert(0, os.path.join(RADICE, "console"))
+        import takit_console as c
+        chiede = [{"id": "radice", "nome": "Radice", "tipo": "nome"}, {"id": "intermedia", "nome": "Intermedia", "tipo": "nome"},
+                  {"id": "ente", "nome": "Ente", "tipo": "testo"}]
+        self.assertIn('Intermedia: deve essere diverso da "Radice"',
+                      c.difetto_dei_campi(chiede, {"radice": "takit-radice", "intermedia": "Takit-Radice", "ente": "takit-radice"}))
+        self.assertEqual(c.difetto_dei_campi(chiede, {"radice": "takit-radice", "intermedia": "takit-intermedia",
+                                                      "ente": "takit-radice"}), "")
+
+    def test_chi_lavora_ricontrolla_le_risposte(self):
+        self.con_le_domande()
+        sys.path.insert(0, os.path.join(RADICE, "console"))
+        import takit_console as c
+        for d in (c.LAVORI, c.TMP, c.ESITI):
+            os.makedirs(self.imp.p(*d))
+        for azione, campi in (("sistema-installa", {"ente": "CNSAS", "paese-di-casa": "it"}), ("sistema-risposte", {}),
+                              ("sistema-risposte", {"ente": "CNSAS"}), ("sistema-riavvia", {"ente": "CNSAS", "paese-di-casa": "IT"})):
+            with self.subTest(azione=azione, campi=campi):
+                esito = c.esegui_lavoro(self.imp, {"tipo": "azione", "id": "0123456789abcdef", "utente": "anna",
+                                                   "modulo": "ingresso", "azione": azione, "campi": campi})
+                self.assertEqual(esito["codice"], 2)
+        self.assertIsNone(c.leggi_json(self.imp.p("risposte.json")))
+        self.assertEqual(self.chiamate(), [])
+
     def test_i_nomi_dei_pulsanti_di_sistema_sono_riservati(self):
         import controlla
         m = finto.modulo("uno", formato=2, azioni=[{"id": "sistema-installa", "nome": "x", "descrizione": "",
@@ -360,14 +461,72 @@ class UnModulo(Banco):
         self.assertTrue([e for e in controlla.controlla_modulo("uno", m, {}) if "riservati alla console" in e])
 
 
+RISPOSTE = {"ORGANIZZAZIONE": "Ente di Prova", "UNITA": "Unita 1", "CITTA": "Varese", "REGIONE": "Lombardia",
+            "PAESE": "IT", "RADICE": "prova-radice", "INTERMEDIA": "prova-intermedia"}
+ESEMPIO = """<Configuration>
+    <auth>
+        <!-- <ldap password="atakatak"/> -->
+    </auth>
+    <repository>
+        <connection url="jdbc:postgresql://tak-database:5432/cot" username="martiuser" password="" />
+    </repository>
+    <security>
+        <!-- <tls truststoreFile="certs/vecchio/truststore-root.jks"/> -->
+        <tls context="TLSv1.2"
+             keystore="JKS" keystoreFile="/opt/tak/certs/files/takserver.jks" keystorePass="atakatak"
+             truststore="JKS" truststoreFile="/opt/tak/certs/files/truststore-root.jks" truststorePass="atakatak">
+        </tls>
+    </security>
+    <!--
+    <certificateSigning CA="{TAKServer | MicrosoftCA}">
+        <TAKServerCAConfig keystoreFile="certs/files/intermediate-signing.jks" keystorePass="atakatak"/>
+    </certificateSigning>
+    -->
+</Configuration>
+"""
+
+
+def autorita_finta(cartella, radice, intermedia):
+    """Quello che gli script del pacchetto lasciano in certs/files: qui fatto con openssl, in piccolo.
+    Con intermedia vuota e' la situazione di prima: tutto firmato dalla radice."""
+    os.makedirs(cartella)
+
+    def openssl(*argomenti):
+        r = subprocess.run(["openssl", *argomenti], cwd=cartella, capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+
+    chiave = ("-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes")
+    openssl("req", "-new", "-x509", *chiave, "-keyout", "root-ca-do-not-share.key", "-out", "root-ca.pem", "-days", "30",
+            "-subj", f"/C=IT/O=Prova/CN={radice}", "-addext", "basicConstraints=critical,CA:TRUE")
+    firma, chiave_firma = "root-ca.pem", "root-ca-do-not-share.key"
+    if intermedia:
+        with open(os.path.join(cartella, "est.cnf"), "w") as f:
+            f.write("basicConstraints=critical,CA:TRUE\n")
+        openssl("req", "-new", *chiave, "-keyout", f"{intermedia}.key", "-out", "i.csr", "-subj", f"/C=IT/O=Prova/CN={intermedia}")
+        openssl("x509", "-req", "-in", "i.csr", "-CA", "root-ca.pem", "-CAkey", "root-ca-do-not-share.key", "-out", f"{intermedia}.pem",
+                "-days", "20", "-set_serial", "2", "-extfile", "est.cnf")
+        firma, chiave_firma = f"{intermedia}.pem", f"{intermedia}.key"
+        for nome in (f"truststore-{intermedia}.jks", f"{intermedia}-signing.jks"):
+            with open(os.path.join(cartella, nome), "w") as f:
+                f.write("deposito finto\n")
+    openssl("req", "-new", *chiave, "-keyout", "admin.key", "-out", "a.csr", "-subj", "/C=IT/O=Prova/CN=admin")
+    openssl("x509", "-req", "-in", "a.csr", "-CA", firma, "-CAkey", chiave_firma, "-out", "admin.pem", "-days", "10", "-set_serial", "3")
+    shutil.copy(os.path.join(cartella, firma), os.path.join(cartella, "ca.pem"))
+    for nome in ("takserver.jks", "truststore-root.jks"):
+        with open(os.path.join(cartella, nome), "w") as f:
+            f.write("deposito finto\n")
+
+
+@unittest.skipUnless(shutil.which("openssl"), "serve openssl")
 class PreparazioneDelTakServer(unittest.TestCase):
-    """Il file che prepara il TAK Server, con un Docker finto e un pacchetto finto fatto come quello vero."""
+    """I file che preparano il TAK Server, con un Docker finto e un pacchetto finto fatto come quello vero.
+    Gli script veri del pacchetto qui non ci sono: il Docker finto lascia i certificati che loro lascerebbero."""
 
     def setUp(self):
         import zipfile
         base = finto.cartella_temporanea(self)
         self.dati, self.segreti = os.path.join(base, "dati"), os.path.join(base, "segreti.env")
-        self.registro = os.path.join(base, "docker.txt")
+        self.registro, self.fatti = os.path.join(base, "docker.txt"), os.path.join(base, "fatti")
         os.makedirs(os.path.join(self.dati, "nucleo-tak", "pacchetto"))
         self.pacchetto = os.path.join(self.dati, "nucleo-tak", "pacchetto", "takserver-docker-hardened-9.9-RELEASE-1.zip")
         cima = "takserver-docker-hardened-9.9-RELEASE-1/"
@@ -375,74 +534,160 @@ class PreparazioneDelTakServer(unittest.TestCase):
             for nome, testo in (("docker/Dockerfile.ca", "FROM x"), ("docker/Dockerfile.hardened-takserver", "FROM x"),
                                 ("docker/Dockerfile.hardened-takserver-db", "FROM x"), ("tak/configureInDocker.sh", "#!/bin/sh"),
                                 ("tak/certs/cert-metadata.sh", "COUNTRY=US\nSTATE=${STATE}\n"),
-                                ("tak/CoreConfig.example.xml", '<x><connection url="jdbc:postgresql://tak-database:5432/cot" '
-                                 'username="martiuser" password="" />\n<tls keystorePass="atakatak" truststorePass="atakatak"/></x>')):
+                                ("tak/CoreConfig.example.xml", ESEMPIO)):
                 z.writestr(cima + nome, testo)
         with open(self.segreti, "w") as f:
             f.write("TAK_DB_PASSWORD=segreto-del-database\nTAK_CERT_PASSWORD=segreto-dei-certificati\n")
         self.docker = os.path.join(base, "docker")
-        with open(self.docker, "w") as f:      # fa finta: "cp" lascia i certificati, le immagini non ci sono mai
+        self.scrivi_docker()
+        self.aperto = os.path.join(self.dati, "nucleo-tak", "pacchetto-aperto")
+        self.files = os.path.join(self.aperto, "tak", "certs", "files")
+        self.risposte = dict(RISPOSTE)
+
+    def scrivi_docker(self, in_piu=""):
+        """Fa finta: segna le chiamate (con l'ambiente che conta), "cp" lascia i certificati preparati dalla prova."""
+        with open(self.docker, "w") as f:
             f.write(f"""#!/bin/sh
 echo "$@" >> {self.registro}
+{in_piu}
 case "$1" in
-  cp) mkdir -p "$3"; echo jks > "$3/takserver.jks"; echo p12 > "$3/admin.p12"; echo pem > "$3/admin.pem" ;;
-  inspect) echo true ;;
+  build) echo "buildkit=$DOCKER_BUILDKIT" >> {self.registro} ;;
+  run) echo "ambiente: CA_NAME=$CA_NAME INTERMEDIA=$INTERMEDIA STATE=$STATE CITY=$CITY ORGANIZATION=$ORGANIZATION UNIT=$ORGANIZATIONAL_UNIT CAPASS=${{CAPASS:+c-e}}" >> {self.registro} ;;
+  cp) mkdir -p "$3"; cp -r {self.fatti}/. "$3/" ;;
+  inspect) exit 1 ;;
   image) exit 1 ;;
 esac
 exit 0
 """)
         os.chmod(self.docker, 0o755)
-        self.aperto = os.path.join(self.dati, "nucleo-tak", "pacchetto-aperto")
 
-    def prepara(self):
+    def ambiente(self):
         ambiente = {"PATH": os.environ["PATH"], "TAKIT_DATI": self.dati, "TAKIT_SEGRETI": self.segreti,
                     "TAKIT_PACCHETTO": self.pacchetto, "TAKIT_DOCKER": self.docker}
+        ambiente.update({"TAKIT_RISPOSTA_" + k: v for k, v in self.risposte.items()})
+        return ambiente
+
+    def prepara(self, radice="prova-radice", intermedia="prova-intermedia"):
+        shutil.rmtree(self.fatti, ignore_errors=True)
+        autorita_finta(self.fatti, radice, intermedia)
         return subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", "servizi", "prepara.sh")],
-                              env=ambiente, capture_output=True, text=True)
+                              env=self.ambiente(), capture_output=True, text=True)
+
+    def rifai(self):
+        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", "azioni", "rifai-certificati.sh")],
+                              env=self.ambiente(), capture_output=True, text=True)
 
     def docker_chiamato(self):
-        with open(self.registro) as f:
+        try:
+            with open(self.registro) as f:
+                return f.read()
+        except OSError:
+            return ""
+
+    def configurazione(self):
+        with open(os.path.join(self.aperto, "tak", "CoreConfig.xml")) as f:
             return f.read()
 
-    def test_apre_il_pacchetto_crea_i_certificati_scrive_la_configurazione_e_costruisce(self):
+    def test_crea_autorita_e_certificati_con_i_comandi_della_guida_e_i_dati_dell_amministratore(self):
         r = self.prepara()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        for nome in ("docker/Dockerfile.ca", "tak/CoreConfig.xml", "tak/certs/files/takserver.jks", "tak/certs/files/admin.p12"):
-            self.assertTrue(os.path.isfile(os.path.join(self.aperto, nome)), nome)
-        with open(os.path.join(self.aperto, "tak", "CoreConfig.xml")) as f:
-            configurazione = f.read()
-        self.assertIn('password="segreto-del-database"', configurazione)
-        self.assertEqual(configurazione.count("segreto-dei-certificati"), 2)
-        self.assertNotIn("atakatak", configurazione)
-        with open(os.path.join(self.aperto, "tak", "certs", "cert-metadata.sh")) as f:
-            self.assertIn("COUNTRY=IT", f.read())
-        self.assertTrue(os.access(os.path.join(self.aperto, "tak", "configureInDocker.sh"), os.X_OK))
         chiamate = self.docker_chiamato()
-        for pezzo in ("-f docker/Dockerfile.ca", "run -d --name takit-tak-ca -e CAPASS takit/tak-ca:corrente",
-                      "build --progress=plain -t takit/tak-db:",
-                      "-f docker/Dockerfile.hardened-takserver-db .", "-f docker/Dockerfile.hardened-takserver .",
-                      "tag takit/takserver:takserver-docker-hardened-9.9-RELEASE-1 takit/takserver:corrente"):
+        # Appendice B: il paese va scritto nel file; gli altri dati arrivano al contenitore
+        with open(os.path.join(self.aperto, "tak", "certs", "cert-metadata.sh")) as f:
+            self.assertIn("COUNTRY=IT\n", f.read())
+        for pezzo in ("-f docker/Dockerfile.ca --build-arg ARG_CA_NAME=prova-radice --build-arg ARG_STATE=Lombardia "
+                      "--build-arg ARG_CITY=Varese --build-arg ARG_ORGANIZATIONAL_UNIT=Unita 1 .",
+                      "run --name takit-tak-ca --entrypoint /bin/bash -e CAPASS -e CA_NAME -e INTERMEDIA -e STATE -e CITY "
+                      "-e ORGANIZATION -e ORGANIZATIONAL_UNIT takit/tak-ca:corrente -c",
+                      "ambiente: CA_NAME=prova-radice INTERMEDIA=prova-intermedia STATE=Lombardia CITY=Varese "
+                      "ORGANIZATION=Ente di Prova UNIT=Unita 1 CAPASS=c-e"):
             self.assertIn(pezzo, chiamate)
+        # i comandi della guida, in quest'ordine: radice, intermedia, server, amministratore
+        ordine = [chiamate.index(x) for x in ('./makeRootCa.sh --ca-name "$CA_NAME"', 'echo y | ./makeCert.sh ca "$INTERMEDIA"',
+                                              "./makeCert.sh server takserver", "./makeCert.sh client admin")]
+        self.assertEqual(ordine, sorted(ordine))
+        self.assertNotIn("makeCert.sh client user", chiamate)       # nessun certificato di prova che nessuno ha chiesto
+        self.assertIn('radice "prova-radice"', r.stdout)
+        self.assertIn('intermedia "prova-intermedia"', r.stdout)
         for segreto in ("segreto-del-database", "segreto-dei-certificati"):
             self.assertNotIn(segreto, r.stdout + r.stderr + chiamate, "un segreto e' finito sullo schermo o sulla riga di comando")
 
-    def test_rilanciato_non_rifa_i_certificati(self):
+    def test_la_configurazione_segue_la_guida(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        testo = self.configurazione()
+        self.assertIn('password="segreto-del-database"', testo)
+        self.assertNotIn("atakatak", testo)
+        # Appendice B: deposito del server e deposito delle autorita' di cui fidarsi (qui quello dell'intermedia)
+        self.assertIn('keystoreFile="/opt/tak/certs/files/takserver.jks" keystorePass="segreto-dei-certificati"', testo)
+        self.assertIn('truststoreFile="/opt/tak/certs/files/truststore-prova-intermedia.jks"', testo)
+        self.assertIn('<!-- <tls truststoreFile="certs/vecchio/truststore-root.jks"/> -->', testo)      # i commenti non si toccano
+        # Appendice C: il server firma con il deposito dell'intermedia, e nei certificati mette ente e unita'
+        self.assertEqual(testo.count('<certificateSigning CA="TAKServer">'), 1)
+        for pezzo in ('<nameEntry name="O" value="Ente di Prova"/>', '<nameEntry name="OU" value="Unita 1"/>',
+                      'keystoreFile="certs/files/prova-intermedia-signing.jks" keystorePass="segreto-dei-certificati"',
+                      'signatureAlg="SHA256WithRSA"'):
+            self.assertIn(pezzo, testo)
+        from xml.dom import minidom
+        minidom.parseString(testo.encode("utf-8"))
+        self.assertTrue(os.access(os.path.join(self.aperto, "tak", "configureInDocker.sh"), os.X_OK))
+        self.assertTrue(os.path.isdir(os.path.join(self.aperto, "tak", "logs")))
+
+    def test_costruisce_le_due_immagini_con_buildkit(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        chiamate = self.docker_chiamato()
+        for pezzo in ("build --progress=plain -t takit/tak-db:", "-f docker/Dockerfile.hardened-takserver-db .",
+                      "-f docker/Dockerfile.hardened-takserver .",
+                      "tag takit/takserver:takserver-docker-hardened-9.9-RELEASE-1 takit/takserver:corrente"):
+            self.assertIn(pezzo, chiamate)
+        self.assertEqual(chiamate.count("buildkit=1"), 3)
+
+    def test_rilanciato_non_rifa_i_certificati_e_non_cambia_la_configurazione(self):
         self.prepara()
+        prima = self.configurazione()
         os.unlink(self.registro)
         r = self.prepara()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("non vengono rifatti", r.stdout)
+        self.assertNotIn("Sono stati creati con altri dati", r.stdout)
         self.assertNotIn("Dockerfile.ca", self.docker_chiamato())
+        self.assertEqual(self.configurazione(), prima)
+
+    def test_senza_i_dati_dell_autorita_non_tocca_nulla(self):
+        for manca, storto in (("RADICE", None), ("ORGANIZZAZIONE", None), ("PAESE", "it"), ("CITTA", "Varese/Como"),
+                              ("INTERMEDIA", "prova-radice"), ("INTERMEDIA", "takserver"), ("RADICE", "abc")):
+            with self.subTest(manca=manca, storto=storto):
+                self.risposte = dict(RISPOSTE)
+                if storto is None:
+                    del self.risposte[manca]
+                else:
+                    self.risposte[manca] = storto
+                r = self.prepara()
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("ERRORE:", r.stdout)
+                self.assertFalse(os.path.exists(self.aperto))
+                self.assertNotIn("build ", self.docker_chiamato())
+
+    def test_i_certificati_fatti_con_altri_dati_restano_e_lo_dice(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        prima = self.configurazione()
+        self.risposte["RADICE"], self.risposte["INTERMEDIA"] = "altra-radice", "altra-intermedia"
+        os.unlink(self.registro)
+        r = self.prepara()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('Sono stati creati con altri dati: radice "prova-radice", intermedia "prova-intermedia".', r.stdout)
+        self.assertIn("Rifai autorita' e certificati", r.stdout)
+        self.assertNotIn("Dockerfile.ca", self.docker_chiamato())
+        self.assertEqual(self.configurazione(), prima)       # la configurazione segue quello che c'e' sul disco
+
+    def test_se_gli_script_del_pacchetto_non_fanno_l_intermedia_si_ferma(self):
+        r = self.prepara(intermedia="")         # come farebbe un pacchetto i cui script si comportano diversamente
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("non sono quelli attesi", r.stdout)
+        self.assertNotIn("Dockerfile.hardened", self.docker_chiamato())
 
     def test_se_una_costruzione_fallisce_si_vede_il_motivo_e_non_tutto_il_resto(self):
-        with open(self.docker, "w") as f:
-            f.write(f"""#!/bin/sh
-case "$1" in
-  build) for i in $(seq 1 3000); do echo "riga di costruzione $i"; done; echo "Error: pacchetto introvabile"; exit 1 ;;
-  image) exit 1 ;;
-esac
-exit 0
-""")
+        self.scrivi_docker('[ "$1" = build ] && { for i in $(seq 1 3000); do echo "riga di costruzione $i"; done; '
+                           'echo "Error: pacchetto introvabile"; exit 1; }')
         r = self.prepara()
         self.assertEqual(r.returncode, 1)
         self.assertIn("Error: pacchetto introvabile", r.stdout)
@@ -452,31 +697,12 @@ exit 0
             self.assertIn("riga di costruzione 1\n", f.read())
 
     def test_senza_il_costruttore_nuovo_si_ferma_subito_e_dice_come_metterlo(self):
-        with open(self.docker, "w") as f:      # un Docker senza "buildx", come quello del primo server di prova
-            f.write(f"""#!/bin/sh
-echo "$@" >> {self.registro}
-[ "$1" = buildx ] && exit 1
-exit 0
-""")
+        self.scrivi_docker('[ "$1" = buildx ] && exit 1')      # un Docker senza "buildx", come quello del primo server di prova
         r = self.prepara()
         self.assertEqual(r.returncode, 1)
         self.assertIn("apt-get install -y docker-buildx", r.stdout)
         self.assertNotIn("build ", self.docker_chiamato(), "senza il costruttore giusto non deve costruire niente")
         self.assertFalse(os.path.exists(self.aperto), "si deve fermare prima di toccare qualsiasi cosa")
-
-    def test_le_costruzioni_chiedono_buildkit(self):
-        with open(self.docker, "w") as f:      # segna se la costruzione e' stata chiesta con BuildKit
-            f.write(f"""#!/bin/sh
-[ "$1" = build ] && echo "buildkit=$DOCKER_BUILDKIT" >> {self.registro}
-case "$1" in
-  cp) mkdir -p "$3"; echo jks > "$3/takserver.jks"; echo p12 > "$3/admin.p12" ;;
-  inspect) echo true ;;
-  image) exit 1 ;;
-esac
-exit 0
-""")
-        self.assertEqual(self.prepara().returncode, 0)
-        self.assertEqual(self.docker_chiamato().split(), ["buildkit=1"] * 3)
 
     def test_senza_segreti_o_con_un_altro_pacchetto_si_ferma(self):
         with open(self.segreti, "w") as f:
@@ -491,6 +717,39 @@ exit 0
         r = self.prepara()
         self.assertEqual(r.returncode, 1)
         self.assertIn("un altro pacchetto", r.stdout)
+
+    def test_rifare_i_certificati_mette_da_parte_quelli_di_prima_e_aggiorna_la_configurazione(self):
+        # la situazione del primo server di prova: una radice sola, nessuna intermedia, dati mai chiesti
+        self.assertEqual(self.prepara().returncode, 0)
+        shutil.rmtree(self.files)
+        autorita_finta(self.files, "takit-ca", "")
+        shutil.rmtree(self.fatti)
+        autorita_finta(self.fatti, "prova-radice", "prova-intermedia")
+        os.unlink(self.registro)
+        r = self.rifai()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('messi da parte (radice "takit-ca", nessuna intermedia)', r.stdout)
+        vecchi = os.path.join(self.dati, "nucleo-tak", "certificati-di-prima")
+        self.assertEqual(len(os.listdir(vecchi)), 1)
+        self.assertTrue(os.path.isfile(os.path.join(vecchi, os.listdir(vecchi)[0], "root-ca.pem")))
+        self.assertTrue(os.path.isfile(os.path.join(self.files, "prova-intermedia-signing.jks")))
+        testo = self.configurazione()
+        self.assertIn("truststore-prova-intermedia.jks", testo)
+        self.assertEqual(testo.count('<certificateSigning CA="TAKServer">'), 1)
+        self.assertIn("deve rifare l'arruolamento", r.stdout)
+        self.assertNotIn("segreto-dei-certificati", r.stdout + r.stderr + self.docker_chiamato())
+
+    def test_se_rifare_i_certificati_non_riesce_tornano_quelli_di_prima(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        prima = sorted(os.listdir(self.files))
+        self.scrivi_docker('[ "$1" = run ] && { echo "gli script si sono fermati"; exit 12; }')
+        self.risposte["INTERMEDIA"] = "altra-intermedia"
+        r = self.rifai()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("gli script si sono fermati", r.stdout)
+        self.assertIn("Ho rimesso i certificati di prima", r.stdout)
+        self.assertEqual(sorted(os.listdir(self.files)), prima)
+        self.assertIn("truststore-prova-intermedia.jks", self.configurazione())
 
 
 if __name__ == "__main__":

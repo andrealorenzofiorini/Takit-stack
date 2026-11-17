@@ -173,6 +173,34 @@ def leggi_segreti(imp: Impianto) -> Dict[str, str]:
 
 almeno = controlla.almeno      # "la scheda e' almeno di questo formato?": lo usano tutti gli attrezzi
 
+# Le risposte date dall'amministratore alle domande che un modulo fa all'installazione (voce "servizi.chiede").
+# Le scrive chi lavora per la console; le leggono il motore e i file dei moduli. Non sono segreti.
+RISPOSTE = ("risposte.json",)
+
+
+def domande_di(m: dict) -> List[dict]:
+    """Le domande che un modulo fa all'installazione. Solo dal formato 4."""
+    servizi = m.get("servizi")
+    chiede = servizi.get("chiede") if almeno(m, 4) and isinstance(servizi, dict) else None
+    return list(chiede) if isinstance(chiede, list) else []
+
+
+def risposte_del_modulo(imp: "Impianto", mid: str) -> Dict[str, str]:
+    tutte = leggi_json(imp.p(*RISPOSTE))
+    sue = tutte.get(mid) if isinstance(tutte, dict) else None
+    return {k: v for k, v in sue.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(sue, dict) else {}
+
+
+def domande_senza_risposta(imp: "Impianto", mid: str, m: dict) -> List[str]:
+    """I nomi delle domande a cui l'amministratore non ha ancora risposto."""
+    date = risposte_del_modulo(imp, mid)
+    return [c["nome"] for c in domande_di(m) if not date.get(c["id"])]
+
+
+def ambiente_delle_risposte(risposte: Dict[str, str]) -> Dict[str, str]:
+    """Le risposte come le riceve un file del modulo: TAKIT_RISPOSTA_<NOME DELLA DOMANDA>."""
+    return {"TAKIT_RISPOSTA_" + k.upper().replace("-", "_"): v for k, v in risposte.items()}
+
 
 def ha_servizi(m: dict) -> bool:
     """Il modulo si installa con il motore (ha i suoi servizi Docker)?"""
@@ -285,6 +313,7 @@ def ambiente_azione(imp: Impianto, mid: str, cartella: str, utente: str,
         "TAKIT_MODULO": mid, "TAKIT_CARTELLA_MODULO": cartella, "TAKIT_UTENTE": utente,
         "TAKIT_IMPIANTO": imp.file or "", "TAKIT_DATI": imp.dati, "TAKIT_SEGRETI": imp.segreti,
     }
+    ambiente.update(ambiente_delle_risposte(risposte_del_modulo(imp, mid)))
     ambiente.update(in_piu or {})
     return ambiente
 

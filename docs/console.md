@@ -132,6 +132,18 @@ volte: quando si controllano le schede e di nuovo un attimo prima di lanciare.
 - Se le schede hanno un errore, la console si ferma del tutto e lo dice: non lancia nulla finché non è sistemato.
 - Un modulo che non fa parte del profilo del server non si può lanciare.
 
+### Moduli che fanno domande prima di installarsi
+
+Un modulo può dichiarare nella scheda delle domande (`servizi.chiede`). Il primo è il TAK Server, che chiede i
+dati dell'autorità di certificazione radice e dell'intermedia.
+
+- Premendo "Installa" la console apre le domande sotto il pulsante. Si installa solo dopo aver risposto a tutte.
+- Le risposte sono controllate nella pagina, dal servizio web e da chi lavora. Restano scritte in
+  `<lavoro>/risposte.json` e compaiono nella scheda del modulo: non sono segreti.
+- Dopo si possono cambiare ("Cambia i dati scritti all'installazione"). Cambiarle le salva e basta: quello che
+  il modulo ha già creato non cambia da solo. Per il TAK Server c'è il pulsante "Rifai autorità e certificati".
+- Un modulo installato prima che le domande esistessero mostra un avviso e chiede di scriverle.
+
 ### Pulsanti che chiedono una password e lasciano un file
 
 Dal formato 4 delle schede un pulsante può chiedere una password scelta sul momento e consegnare un file. Il

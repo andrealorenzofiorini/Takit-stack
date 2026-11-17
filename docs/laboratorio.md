@@ -193,14 +193,26 @@ Un fatto da non ripetere: lo script ufficiale dà all'intermedia due anni di vit
 qualsiasi. È coerente con quello che si vede sul server di oggi, dove l'intermedia scade il 14/09/2028, prima
 di certificati che ha firmato.
 
-Che cosa va fatto, prima di arruolare qualunque telefono (adesso rifare costa zero):
+Fatto lo stesso giorno, su indicazione di Andrea ("i dati di radice e intermedia devono essere chiesti durante
+l'installazione; segui la guida di TAK con attenzione"):
 
-1. la console chiede i dati dell'autorità **prima** di installare il TAK Server: organizzazione, unità, città,
-   regione, paese, nome della radice, nome dell'intermedia;
-2. il modulo crea radice e intermedia; server, amministratore e telefoni sono firmati dall'intermedia;
-3. l'intermedia vive molto più a lungo dei certificati che firma;
-4. si configura la firma all'arruolamento;
-5. sul server di prova si rifanno i certificati con un pulsante esplicito.
+1. "Installa TAK Server" chiede prima i sette dati: organizzazione, unità, città, regione, paese, nome della
+   radice, nome dell'intermedia;
+2. autorità e certificati si creano con i comandi della guida ufficiale (Appendici B e C), nel contenitore
+   ufficiale dei certificati, con gli script del pacchetto: `makeRootCa.sh`, `makeCert.sh ca`, `makeCert.sh
+   server takserver`, `makeCert.sh client admin`;
+3. `CoreConfig.xml` riceve il deposito dell'intermedia e la voce `certificateSigning`;
+4. per il server di prova, già installato con i dati generici: nella pagina del TAK Server si scrivono i dati
+   ("Scrivi i dati") e poi, tra le azioni delicate, "Rifai autorità e certificati". I certificati di prima
+   vengono messi da parte in `<dati>/nucleo-tak/certificati-di-prima/`.
+
+Come è stato provato, senza il server: gli script ufficiali della versione pubblica 5.7 sono stati eseguiti
+davvero, con Java e openssl veri, attraverso i file del modulo. La catena radice, intermedia, server e
+amministratore si verifica; la configurazione ottenuta è stata confrontata con lo schema ufficiale (gli unici
+due difetti che segnala stanno già nel file di esempio). **Non provato**: gli script del pacchetto 5.8 sul
+server, e un TAK Server vero che parte con questa configurazione.
+
+Resta aperto: la durata dell'intermedia (2 anni, come da script ufficiale) e l'arruolamento vero di un telefono.
 
 Da decidere più avanti, per il passaggio del server vero: portare nello stack l'autorità di oggi (i telefoni
 restano collegati) oppure farne una nuova (tutti rifanno l'arruolamento).

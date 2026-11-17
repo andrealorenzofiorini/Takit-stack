@@ -51,15 +51,19 @@ sys.path.insert(0, os.path.join(RADICE_STACK, "strumenti"))
 import aggiornamenti  # noqa: E402
 import controlla  # noqa: E402
 import salute  # noqa: E402
-from impianto import (ATTESA_SCRIPT, Impianto, ambiente_azione, carica_stack, e_installato,  # noqa: E402,F401
+from impianto import (ATTESA_SCRIPT, RISPOSTE, Impianto, ambiente_azione, carica_stack, domande_di,  # noqa: E402,F401
+                      domande_senza_risposta, e_installato, risposte_del_modulo,
                       file_sicuro, ha_servizi, lancia_e_segui, leggi, leggi_impianto, leggi_installati, leggi_json,
                       leggi_segreti, moduli_in_uso, nascondi_segreti, pulisci_uscita, scrivi, scrivi_json, togli)
 
 # quello che la console sa fare da sola su ogni modulo che ha i suoi servizi: non sta nelle schede
 AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni", "sistema-riavvia": "Riavvia",
-                     "sistema-registro": "Mostra il registro", "sistema-aggiorna": "Aggiorna alla versione nuova"}
+                     "sistema-registro": "Mostra il registro", "sistema-aggiorna": "Aggiorna alla versione nuova",
+                     "sistema-risposte": "Scrivi i dati chiesti all'installazione"}
+# le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
+CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.2"
+VERSIONE = "2.0.0-alfa.3"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -99,6 +103,10 @@ RE_GETTONE = re.compile(r"^[0-9a-f]{32}$")
 CONSEGNA_MAX = 64 * (1 << 20)
 CAMPO_MAX = 128                          # caratteri di quello che l'amministratore scrive in un campo
 RE_CAMPO = re.compile(r"^[\x20-\x7e]{1,%d}$" % CAMPO_MAX)      # una riga, caratteri della tastiera senza accenti
+# I campi che restano scritti (finiscono, per esempio, dentro un certificato): solo quello che ogni programma legge uguale
+RE_TESTO = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9 .-]{0,62}[A-Za-z0-9.])?$")
+RE_NOME_SENZA_SPAZI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{4,39}$")
+RE_PAESE = re.compile(r"^[A-Z]{2}$")
 
 RE_LAVORO = re.compile(r"^[0-9a-f]{16}$")
 RE_UTENTE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$")
@@ -171,6 +179,14 @@ def difetto_del_campo(tipo: str, valore) -> str:
             # leggono tutti allo stesso modo, e una password "giusta" risulterebbe sbagliata
             return "può contenere solo lettere senza accento, cifre, spazi e segni della tastiera"
         return password_debole(valore)
+    if tipo == "testo":
+        return "" if RE_TESTO.match(valore) and "  " not in valore else \
+            "può contenere solo lettere senza accento, cifre, spazi, punto e trattino (al massimo 64 caratteri)"
+    if tipo == "nome":
+        return "" if RE_NOME_SENZA_SPAZI.match(valore) else \
+            "deve essere un nome senza spazi, da 5 a 40 caratteri: lettere senza accento, cifre e trattini"
+    if tipo == "paese":
+        return "" if RE_PAESE.match(valore) else "deve essere la sigla di due lettere maiuscole del paese (per l'Italia: IT)"
     return "non so leggere questo tipo di campo"
 
 
@@ -184,6 +200,14 @@ def difetto_dei_campi(chiede: List[dict], campi) -> str:
         difetto = difetto_del_campo(c["tipo"], campi[c["id"]])
         if difetto:
             return f"{c['nome']}: {difetto}"
+    # i campi di tipo "nome" danno il nome a cose diverse: due uguali sarebbero la stessa cosa
+    visti: Dict[str, str] = {}
+    for c in chiede:
+        if c["tipo"] == "nome":
+            v = campi[c["id"]].lower()
+            if v in visti:
+                return f"{c['nome']}: deve essere diverso da \"{visti[v]}\""
+            visti[v] = c["nome"]
     return ""
 
 
@@ -310,8 +334,11 @@ def genera_stato(imp: Impianto) -> dict:
         """Per i moduli che si installano da qui: a che punto sono e che cosa manca per installarli."""
         if not ha_servizi(m):
             return None
-        voce = installati.get(mid) or {}
+        voce, date = installati.get(mid) or {}, risposte_del_modulo(imp, mid)
+        domande = [dict({k: c.get(k, "") for k in ("id", "nome", "descrizione", "tipo", "esempio")},
+                        risposta=date.get(c["id"], "")) for c in domande_di(m)]
         return {"installato": bool(voce), "acceso": bool(voce.get("acceso")), "quando": int(voce.get("quando") or 0),
+                "domande": domande, "senza_risposta": any(not d["risposta"] for d in domande),
                 "mancano": [s.moduli[x]["nome"] for x in m["richiede"]
                             if x in s.moduli and not e_installato(s.moduli[x], x, installati)],
                 "segreti": [n for n in m.get("segreti_forniti", []) if not presenti.get(n)]}
@@ -542,16 +569,29 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     if aid in AZIONI_DI_SISTEMA:
         if not ha_servizi(m):
             return chiudi(2, f"ERRORE: {m['nome']} non ha i suoi servizi: non si installa da qui.")
+        esito["nome"] = f"{m['nome']}: {AZIONI_DI_SISTEMA[aid]}"
+        # le risposte alle domande dell'installazione: si ricontrollano qui e si mettono da parte, per il motore
+        domande, campi = (domande_di(m) if aid in CON_RISPOSTE else []), lavoro.get("campi") or {}
+        if campi or aid == "sistema-risposte":
+            difetto = difetto_dei_campi(domande, campi) if domande else "questo pulsante non chiede nulla"
+            if difetto:
+                return chiudi(2, f"ERRORE: {difetto}.")
+            tutte = leggi_json(imp.p(*RISPOSTE))
+            tutte = tutte if isinstance(tutte, dict) else {}
+            tutte[mid] = {c["id"]: campi[c["id"]] for c in domande}
+            scrivi_json(imp.p(*RISPOSTE), tutte)
+        if aid == "sistema-risposte":
+            righe = "".join(f"\n  {c['nome']}: {campi[c['id']]}" for c in domande)
+            dopo = ("\n  Il modulo è già installato: quello che è stato creato con i dati di prima non cambia da solo. "
+                    "Guarda tra i suoi pulsanti." if e_installato(m, mid, leggi_installati(imp)) else "")
+            return chiudi(0, "== In breve\n✔ Dati salvati." + dopo + "\n== I dati" + righe)
         if not imp.file:
             return chiudi(2, "ERRORE: manca il file dell'impianto: il motore non sa dove lavorare.")
-        esito["nome"] = f"{m['nome']}: {AZIONI_DI_SISTEMA[aid]}"
         scrivi_json(imp.p(*IN_CORSO), {"id": esito["id"], "nome": esito["nome"], "utente": utente,
                                        "inizio": esito["inizio"]})
         # il motore e' quello che sta accanto a questa console, non uno preso dalla cartella delle schede
         comando = [sys.executable, os.path.join(RADICE_STACK, "strumenti", "motore.py"), "modulo", "--fai", aid[8:],
                    "--modulo", mid, "--impianto", imp.file]
-        if lavoro.get("campi"):
-            return chiudi(2, "ERRORE: questo pulsante non chiede nulla.")
         codice, uscita = lancia_e_segui(comando, RADICE_STACK, ambiente_azione(imp, mid, s.cartella_di[mid], utente),
                                         imp.p(*IN_CORSO_TESTO), ATTESA_SISTEMA, nascosti=leggi_segreti(imp))
         return chiudi(codice, nascondi_segreti(uscita, leggi_segreti(imp)))
@@ -769,7 +809,15 @@ class Servizio:
             return 404, {"errore": "questo pulsante non c'e' piu': ricarica la pagina"}
         # i campi scritti dall'amministratore: qui un primo controllo, per dirgli subito che cosa non va
         campi = dati.get("campi")
-        difetto = difetto_dei_campi([] if di_sistema else list((a or {}).get("chiede") or []), campi)
+        if di_sistema:
+            domande = list(m["sistema"].get("domande") or []) if aid in CON_RISPOSTE else []
+            if aid == "sistema-risposte" and not domande:
+                return 404, {"errore": "questo modulo non chiede nulla all'installazione"}
+            servono = aid == "sistema-risposte" or (aid == "sistema-installa" and m["sistema"].get("senza_risposta"))
+            difetto = difetto_dei_campi(domande, campi) if (servono or campi) and domande else \
+                difetto_dei_campi([], campi)
+        else:
+            difetto = difetto_dei_campi(list((a or {}).get("chiede") or []), campi)
         if difetto:
             return 400, {"errore": difetto}
         with self.blocco:

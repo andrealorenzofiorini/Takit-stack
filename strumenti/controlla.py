@@ -73,9 +73,13 @@ CHIAVI_AZIONE = ("id", "nome", "descrizione", "file", "argomenti", "evidenza", "
 # dal formato 4 un'azione puo' chiedere qualcosa all'amministratore prima di partire ("chiede")
 # e lasciargli un file da scaricare una volta sola ("consegna")
 CHIAVI_AZIONE_FORMATO_4 = ("chiede", "consegna")
-TIPI_CAMPO = ("password-nuova",)     # una password che l'amministratore sceglie in quel momento, scritta due volte
-CAMPI_MASSIMI = 4
-CHIAVI_CAMPO = ("id", "nome", "descrizione", "tipo")
+# I tipi di campo. "password-nuova": una password scelta in quel momento, scritta due volte, mai conservata.
+# "testo": una riga semplice (lettere senza accento, cifre, spazi, punto, trattino). "nome": un nome senza spazi.
+# "paese": la sigla di due lettere di un paese.
+TIPI_CAMPO = ("password-nuova", "testo", "nome", "paese")
+TIPI_CAMPO_DA_CONSERVARE = ("testo", "nome", "paese")     # quelli che si possono chiedere all'installazione
+CAMPI_MASSIMI = 8
+CHIAVI_CAMPO = ("id", "nome", "descrizione", "tipo", "esempio")
 CHIAVI_CONSEGNA = ("nome", "descrizione", "minuti")
 RE_NOME_CONSEGNA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 MINUTI_CONSEGNA = 60                 # un file da scaricare non resta in attesa piu' di cosi'
@@ -158,8 +162,8 @@ def almeno(m: dict, formato: int) -> bool:
     return isinstance(f, int) and not isinstance(f, bool) and f in FORMATI and f >= formato
 
 
-def _controlla_chiede(qui: str, chiede) -> List[str]:
-    """Quello che un'azione chiede all'amministratore prima di partire (formato 4)."""
+def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO) -> List[str]:
+    """Quello che la console chiede all'amministratore prima di lanciare un'azione o un'installazione (formato 4)."""
     if not isinstance(chiede, list) or not 1 <= len(chiede) <= CAMPI_MASSIMI:
         return [f"{qui}: 'chiede' deve essere un elenco da 1 a {CAMPI_MASSIMI} campi"]
     errori: List[str] = []
@@ -183,8 +187,10 @@ def _controlla_chiede(qui: str, chiede) -> List[str]:
             errori.append(f"{campo}: serve un 'nome' (al massimo 60 caratteri)")
         if not isinstance(c.get("descrizione"), str) or len(c["descrizione"]) > 300:
             errori.append(f"{campo}: serve una 'descrizione' (anche vuota, al massimo 300 caratteri)")
-        if c.get("tipo") not in TIPI_CAMPO:
-            errori.append(f"{campo}: 'tipo' deve essere uno tra {', '.join(TIPI_CAMPO)}")
+        if c.get("tipo") not in tipi:
+            errori.append(f"{campo}: 'tipo' deve essere uno tra {', '.join(tipi)}")
+        if "esempio" in c and (not isinstance(c["esempio"], str) or not c["esempio"].strip() or len(c["esempio"]) > 64):
+            errori.append(f"{campo}: 'esempio' deve essere un breve testo di esempio (al massimo 64 caratteri)")
     return errori
 
 
@@ -465,9 +471,13 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
             errori.append(f"{dove}: indirizzo {i + 1}: 'porta_locale' vale solo per un sottodominio, ed e' un numero di porta")
     if "servizi" in m:
         servizi = m["servizi"]
-        if not isinstance(servizi, dict) or set(servizi) - {"file", "accesso_protetto", "prepara", "dopo"}:
-            errori.append(f"{dove}: 'servizi' deve avere la voce 'file' e niente altro di sconosciuto")
+        note = {"file", "accesso_protetto", "prepara", "dopo"} | ({"chiede"} if almeno(m, 4) else set())
+        if not isinstance(servizi, dict) or set(servizi) - note:
+            errori.append(f"{dove}: 'servizi' deve avere la voce 'file' e niente altro di sconosciuto"
+                          + (" ('chiede' c'e' dal formato 4)" if isinstance(servizi, dict) and "chiede" in servizi else ""))
         else:
+            if "chiede" in servizi:     # le domande fatte all'installazione: le risposte restano, quindi niente password
+                errori += _controlla_chiede(f"{dove}: 'servizi'", servizi["chiede"], TIPI_CAMPO_DA_CONSERVARE)
             errori += _file_del_modulo(dove, "'servizi.file'", servizi.get("file"), RE_FILE_SERVIZI, cartella_sul_disco)
             for gancio in ("prepara", "dopo"):      # file lanciati dal motore prima e dopo l'accensione
                 if gancio in servizi:

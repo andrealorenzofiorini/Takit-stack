@@ -79,10 +79,18 @@ Due voci facoltative in più dentro un pulsante.
 | `chiede` | Da 1 a 4 campi che la console chiede all'amministratore prima di lanciare il file. Ogni campo ha `id`, `nome` (l'etichetta), `descrizione` (una riga di aiuto, anche vuota) e `tipo` |
 | `consegna` | Il file che il pulsante lascia da scaricare: `nome` (il nome con cui viene scaricato), `descrizione`, `minuti` (da 1 a 60: per quanto resta disponibile) |
 
-L'unico `tipo` di campo, per ora, è `password-nuova`: una password che l'amministratore sceglie in quel momento.
-La console la fa scrivere due volte e la accetta solo se ha almeno 12 caratteri, non è ovvia e usa solo lettere
-senza accento, cifre, spazi e segni della tastiera (un file protetto da password viene aperto da programmi
-diversi, e le lettere accentate non le leggono tutti allo stesso modo).
+I tipi di campo:
+
+| `tipo` | Che cosa si scrive |
+|---|---|
+| `password-nuova` | Una password scelta in quel momento. Si scrive due volte; almeno 12 caratteri, non ovvia, solo lettere senza accento, cifre, spazi e segni della tastiera. Non viene conservata |
+| `testo` | Una riga semplice: lettere senza accento, cifre, spazi, punto e trattino, al massimo 64 caratteri |
+| `nome` | Un nome senza spazi, da 5 a 40 caratteri: lettere senza accento, cifre e trattini. Due campi `nome` nella stessa domanda non possono avere lo stesso valore |
+| `paese` | La sigla di due lettere maiuscole di un paese (`IT`) |
+
+Niente lettere accentate, da nessuna parte: quello che si scrive finisce dentro file e certificati che vengono
+letti da programmi diversi, e le lettere accentate non le leggono tutti allo stesso modo. Un campo può avere anche
+la voce `esempio`, mostrata dentro la casella vuota. Al massimo 8 campi.
 
 Come arrivano al file `.sh`:
 
@@ -125,6 +133,7 @@ Senza questa voce il modulo ha il disegno generico (`cubo`).
 | scheda | `servizi.file` | Il file Docker Compose del modulo, dentro la sua cartella |
 | scheda | `servizi.prepara`, `servizi.dopo` | File `.sh` del modulo che il motore lancia prima e dopo l'accensione, come amministratore: per quello che Docker Compose da solo non sa fare (aprire un pacchetto, creare certificati, registrare un amministratore). Devono potersi rilanciare senza danni |
 | scheda | `servizi.accesso_protetto` | Solo per il modulo che fa il login: la porta a cui l'ingresso chiede se uno è entrato |
+| scheda | `servizi.chiede` (formato 4) | Le domande che la console fa all'amministratore **quando preme "Installa"**, prima di installare. Stessa forma dei campi di un pulsante, ma solo dei tipi `testo`, `nome` e `paese`: le risposte restano scritte. Senza tutte le risposte il modulo non si installa. I file del modulo le ricevono nelle variabili `TAKIT_RISPOSTA_<ID>` (maiuscolo, i trattini diventano `_`). Si possono cambiare dalla console: che cosa fare dopo lo decide il modulo, con i suoi pulsanti |
 | scheda | `versione` | `variabile` (il nome usato nel file dei servizi per la versione), `provata` (la versione provata con questo stack) e `novita` (dove guardare se ne esce una nuova: per ora `github`, un progetto, e `togli`, un prefisso da togliere al nome del rilascio) |
 | scheda | `pacchetto` | Un file che l'amministratore carica dalla console: `nome`, `descrizione`, `prefisso` ed `estensione` del nome del file, `massimo_mb`, e `dentro` (le cartelle che deve contenere) |
 | scheda | `segreti_forniti` | Tra i `segreti`, quelli che deve dare l'amministratore. Gli altri li crea il motore |

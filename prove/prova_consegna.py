@@ -105,9 +105,9 @@ class Formato4(unittest.TestCase):
 
     def test_i_campi_scritti_male_si_rifiutano(self):
         sbagliati = (
-            [], "password", [dict(CAMPO, tipo="testo")], [dict(CAMPO, id="Pass word")], [dict(CAMPO), dict(CAMPO)],
+            [], "password", [dict(CAMPO, tipo="numero")], [dict(CAMPO, id="Pass word")], [dict(CAMPO), dict(CAMPO)],
             [dict(CAMPO, nome="")], [dict(CAMPO, altro=1)], [{k: v for k, v in CAMPO.items() if k != "descrizione"}],
-            [dict(CAMPO, id=f"campo-{i}") for i in range(5)],
+            [dict(CAMPO, id=f"campo-{i}") for i in range(9)], [dict(CAMPO, esempio="")], [dict(CAMPO, esempio=12)],
         )
         for chiede in sbagliati:
             with self.subTest(chiede=chiede):
@@ -128,6 +128,38 @@ class Formato4(unittest.TestCase):
         self.assertFalse(controlla.almeno(finto.modulo("x", formato=3), 4))
         for strano in (True, "4", 9, None):
             self.assertFalse(controlla.almeno(finto.modulo("x", formato=strano), 1))
+
+    def test_un_modulo_puo_fare_domande_all_installazione(self):
+        domande = [{"id": "ente", "nome": "Ente", "descrizione": "", "tipo": "testo", "esempio": "CNSAS"},
+                   {"id": "paese", "nome": "Paese", "descrizione": "", "tipo": "paese"},
+                   {"id": "autorita", "nome": "Nome", "descrizione": "", "tipo": "nome"}]
+
+        def errori(formato, chiede):
+            s = finto.stack_buono()
+            s["moduli"]["copie"] = finto.modulo("copie", tipo="strumento", usa=["archivio-s3"], formato=formato,
+                                                servizi={"file": "servizi/compose.yaml", "chiede": chiede})
+            radice = finto.scrivi_repository(self, s, grezzi={"moduli/copie/servizi/compose.yaml": "services: {}\n"})
+            return controlla.carica(radice).errori
+
+        self.assertEqual(errori(4, domande), [])
+        self.assertTrue(any("formato 4" in e for e in errori(3, domande)))
+        # le risposte restano scritte: una password non si puo' chiedere qui
+        self.assertNotEqual(errori(4, [dict(CAMPO)]), [])
+        self.assertNotEqual(errori(4, []), [])
+        self.assertNotEqual(errori(4, [dict(domande[0], tipo="numero")]), [])
+
+    def test_i_campi_che_restano_scritti_accettano_solo_quello_che_tutti_leggono_uguale(self):
+        buoni = (("testo", "CNSAS"), ("testo", "Stazione di Varese"), ("testo", "XIX Delegazione"), ("testo", "S. Maria-Nord"),
+                 ("nome", "takit-radice"), ("nome", "CA123"), ("paese", "IT"))
+        storti = (("testo", ""), ("testo", "Forlì"), ("testo", "A/B"), ("testo", "a=b"), ("testo", " Varese"), ("testo", "Due  spazi"),
+                  ("testo", "x" * 65), ("testo", "virgola, qui"), ("nome", "con spazio"), ("nome", "abc"), ("nome", "x" * 41),
+                  ("nome", "radice_1"), ("paese", "it"), ("paese", "ITA"), ("paese", "I"), ("altro", "x"), ("testo", 12))
+        for tipo, valore in buoni:
+            with self.subTest(tipo=tipo, valore=valore):
+                self.assertEqual(c.difetto_del_campo(tipo, valore), "")
+        for tipo, valore in storti:
+            with self.subTest(tipo=tipo, valore=valore):
+                self.assertNotEqual(c.difetto_del_campo(tipo, valore), "")
 
     def test_le_schede_nuove_nascono_nel_formato_4(self):
         self.assertEqual((controlla.FORMATO, controlla.FORMATI), (4, (1, 2, 3, 4)))
@@ -236,7 +268,7 @@ class CampiEConsegna(unittest.TestCase):
 
     def test_una_richiesta_con_campi_storti_non_e_una_richiesta(self):
         for campi in ({"password": "una\nriga in più 42X"}, {"password": 12}, {"Pass word": PASSWORD}, [PASSWORD],
-                      {"password": "x" * 200}, {f"campo-{i}": PASSWORD for i in range(5)}, {"password": "tab\tdentro 42X"}):
+                      {"password": "x" * 200}, {f"campo-{i}": PASSWORD for i in range(9)}, {"password": "tab\tdentro 42X"}):
             with self.subTest(campi=campi):
                 self.assertFalse(c.lavoro_valido(lavoro(campi)))
         self.assertTrue(c.lavoro_valido(lavoro({"password": PASSWORD})))

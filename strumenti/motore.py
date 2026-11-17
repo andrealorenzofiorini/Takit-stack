@@ -27,8 +27,9 @@ from typing import Dict, List, Tuple
 
 import aggiornamenti
 import piano
-from impianto import (Impianto, almeno, carica_stack, e_installato, file_sicuro, ha_servizi, leggi_impianto, leggi_installati,
-                      leggi_json, leggi_segreti, moduli_in_uso, scrivi, scrivi_json)
+from impianto import (Impianto, almeno, ambiente_delle_risposte, carica_stack, domande_senza_risposta, e_installato,
+                      file_sicuro, ha_servizi, leggi_impianto, leggi_installati, leggi_json, leggi_segreti,
+                      moduli_in_uso, risposte_del_modulo, scrivi, scrivi_json)
 
 PROGETTO = "takit"
 INTESTAZIONI_LOGIN = ("X-Authentik-Username", "X-Authentik-Groups", "X-Authentik-Email", "X-Authentik-Name",
@@ -343,6 +344,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
                     "LC_ALL": "C.UTF-8", "HOME": os.environ.get("HOME") or "/root", "TAKIT_RADICE": imp.radice,
                     "TAKIT_DATI": imp.dati, "TAKIT_SEGRETI": imp.segreti, "TAKIT_DOMINIO": imp.dominio,
                     "TAKIT_MOTORE": esce, "TAKIT_MODULO": mid, "TAKIT_DOCKER": imp.docker}
+        ambiente.update(ambiente_delle_risposte(risposte_del_modulo(imp, mid)))
         caricato = (leggi_json(imp.p("pacchetti.json")) or {}).get(mid)
         if isinstance(caricato, dict) and isinstance(caricato.get("nome"), str):
             ambiente["TAKIT_PACCHETTO"] = os.path.join(imp.dati, mid, "pacchetto", caricato["nome"])
@@ -413,6 +415,10 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         da_dare = [n for n in m.get("segreti_forniti", []) if not presenti.get(n)]
         if da_dare:
             print(f"ERRORE: prima vanno scritti in {imp.segreti} questi segreti: " + ", ".join(da_dare) + ".")
+            return 2
+        senza = domande_senza_risposta(imp, mid, m)
+        if senza:
+            print("ERRORE: prima di installare vanno dati dalla console: " + ", ".join(senza) + ".")
             return 2
         os.makedirs(os.path.join(imp.dati, mid), mode=0o750, exist_ok=True)
         print("  ✔ segreti e indirizzi pronti", flush=True)

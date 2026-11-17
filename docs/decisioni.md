@@ -97,6 +97,23 @@ da solo durante un intervento può lasciare senza server.
 
 ## 17/11/2026
 
+**I dati dell'autorità radice e dell'intermedia si chiedono durante l'installazione, e si segue la guida di TAK.** (Andrea)
+"Installa TAK Server" chiede prima paese, regione, città, organizzazione, unità, nome della radice e nome
+dell'intermedia. Autorità e certificati si creano con i comandi della guida ufficiale (TAK Server Configuration
+Guide, Appendici B e C) e con gli script del pacchetto così come sono: `makeRootCa.sh`, `makeCert.sh ca <nome>`,
+`makeCert.sh server takserver`, `makeCert.sh client admin`.
+
+Dove la guida non è esplicita, le scelte fatte (Claude):
+- alla domanda di `makeCert.sh ca` "le prossime firme le fa questa autorità?" si risponde sì: server,
+  amministratore e dispositivi sono firmati dall'intermedia, come sul server takit di oggi;
+- il server si fida del deposito dell'intermedia (`truststore-<nome>.jks`); la firma all'arruolamento usa
+  `<nome>-signing.jks`, come dice l'Appendice C;
+- i certificati chiesti dai dispositivi valgono 730 giorni, come quelli fatti da `makeCert.sh` (l'esempio della
+  guida dice 30, che è un valore di esempio);
+- non si crea il certificato di prova `user`: con l'arruolamento ogni dispositivo chiede il suo;
+- la durata dell'intermedia resta quella dello script ufficiale, 2 anni. Allungarla vuol dire modificare lo
+  script del pacchetto: **da decidere con Andrea prima del server vero**.
+
 **Il certificato dell'amministratore del TAK Server si consegna dalla console, con una password scelta lì.** (Claude, proposta ad Andrea senza obiezioni)
 Il certificato vero resta sul server, protetto da un segreto che non esce. Il pulsante ne prepara una copia
 protetta dalla password che l'amministratore sceglie in quel momento, scaricabile una volta sola entro 15

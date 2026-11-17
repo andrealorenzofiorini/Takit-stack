@@ -104,7 +104,9 @@ button:focus-visible,summary:focus-visible,a:focus-visible,[tabindex]:focus-visi
 .campi input:focus-visible{outline:3px solid var(--accento);outline-offset:2px}
 .campi .mostra{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-weight:400;color:var(--testo2)}
 .campi .mostra input{width:18px;height:18px;accent-color:var(--accento)}
-.campi p{margin:8px 0 0}
+.campi p{margin:8px 0 0}.campi p.sopra{margin:0 0 14px}
+.campi input.corto{max-width:7em;text-transform:uppercase}
+.campi input::placeholder{text-transform:none;color:var(--tenue)}
 .sbaglio{color:var(--male);font-weight:600}
 button.deciso{background:var(--accento);color:var(--accento-t);border-color:var(--accento);font-weight:650}
 button.deciso:hover:not(:disabled){filter:brightness(1.08)}
@@ -484,28 +486,45 @@ function pannelloRiepilogo(p){
 
 /* ---- pagina di un modulo: tutto quello che mostra viene dalla sua scheda ---- */
 const REGOLA_PASSWORD="Almeno 12 caratteri, senza lettere accentate. Mescola maiuscole, minuscole, cifre o segni; oppure una frase di almeno 20 caratteri.";
-/* i campi che un'azione chiede: si aprono sotto la sua riga; quello che viene scritto parte una volta e non resta nella pagina */
+const REGOLE_CAMPO={testo:"",nome:"Senza spazi, da 5 a 40 caratteri: lettere, cifre e trattini.",paese:"Due lettere: per l'Italia IT."};
+const REGOLA_TESTI="Si scrive tutto senza lettere accentate: solo lettere, cifre, spazi, punto e trattino.";
+/* i campi che un pulsante chiede: si aprono sotto di lui. Le password si scrivono due volte, partono una volta e non
+   restano nella pagina; gli altri campi sono dati che restano, e si ritrovano gia' scritti la volta dopo */
 function apriCampi(zona,m,a,ritorno){
   campiAperti=true;zona.className="campi";zona.hidden=false;
-  const f=el("form");f.noValidate=true;f.autocomplete="off";const coppie=[];
-  if(a.conferma)f.append(el("p","sbaglio",a.conferma));
+  const f=el("form");f.noValidate=true;f.autocomplete="off";const coppie=[],semplici=[];
+  if(a.titolo)f.append(el("p","sopra",a.titolo));
+  if(a.conferma)f.append(el("p","sbaglio sopra",a.conferma));
+  if(a.chiede.some(c=>c.tipo!=="password-nuova"))f.append(el("p","tenue sopra",REGOLA_TESTI));
   for(const c of a.chiede){
     const base="campo-"+m.id+"-"+a.id+"-"+c.id;
-    const nuovo=(id,nome)=>{const l=el("label",null,nome);l.htmlFor=id;const i=el("input");i.id=id;i.type="password";
-      i.autocomplete="new-password";i.maxLength=128;i.spellcheck=false;f.append(l);f.append(i);return i;};
-    const uno=nuovo(base,c.nome),due=nuovo(base+"-2","Scrivila di nuovo");coppie.push({c,uno,due});
-    f.append(el("p","tenue",(c.descrizione?c.descrizione+" ":"")+REGOLA_PASSWORD));
+    const nuovo=(id,nome,tipo)=>{const l=el("label",null,nome);l.htmlFor=id;const i=el("input");i.id=id;i.type=tipo;
+      i.autocomplete=tipo==="password"?"new-password":"off";i.spellcheck=false;f.append(l);f.append(i);return i;};
+    if(c.tipo==="password-nuova"){
+      const uno=nuovo(base,c.nome,"password"),due=nuovo(base+"-2","Scrivila di nuovo","password");uno.maxLength=due.maxLength=128;
+      coppie.push({c,uno,due});f.append(el("p","tenue",(c.descrizione?c.descrizione+" ":"")+REGOLA_PASSWORD));
+    }else{
+      const i=nuovo(base,c.nome,"text");i.maxLength=c.tipo==="paese"?2:c.tipo==="nome"?40:64;i.value=c.risposta||"";
+      if(c.esempio)i.placeholder=c.tipo==="paese"?c.esempio:"Per esempio: "+c.esempio;if(c.tipo==="paese")i.className="corto";
+      const aiuto=((c.descrizione?c.descrizione+" ":"")+(REGOLE_CAMPO[c.tipo]||"")).trim();
+      semplici.push({c,i});if(aiuto)f.append(el("p","tenue",aiuto));
+    }
   }
-  const m1=el("label","mostra"),v=el("input");v.type="checkbox";m1.append(v);m1.append("Mostra quello che scrivo");
-  v.addEventListener("change",()=>{for(const x of coppie)x.uno.type=x.due.type=v.checked?"text":"password";});f.append(m1);
+  if(coppie.length){const m1=el("label","mostra"),v=el("input");v.type="checkbox";m1.append(v);m1.append("Mostra quello che scrivo");
+    v.addEventListener("change",()=>{for(const x of coppie)x.uno.type=x.due.type=v.checked?"text":"password";});f.append(m1);}
   const sb=el("p","sbaglio");sb.hidden=true;sb.setAttribute("role","alert");f.append(sb);
-  const g=el("div","riga"),vai2=el("button","deciso","Procedi");vai2.type="submit";
+  const g=el("div","riga"),vai2=el("button","deciso",a.vai||"Procedi");vai2.type="submit";
   const no=el("button",null,"Annulla");no.type="button";g.append(vai2);g.append(no);f.append(g);
   const chiudi=()=>{for(const x of coppie)x.uno.value=x.due.value="";campiAperti=false;};
   no.addEventListener("click",()=>{chiudi();zona.hidden=true;zona.replaceChildren();ritorno.focus();});
   f.addEventListener("submit",async ev=>{ev.preventDefault();
     const sbaglia=(testo,dove)=>{sb.textContent=testo;sb.hidden=false;if(dove)dove.focus();};
     const campi={};
+    for(const x of semplici){
+      let v=x.i.value.trim().replace(/\s+/g," ");if(x.c.tipo==="paese")v=v.toUpperCase();
+      if(!v)return sbaglia(x.c.nome+": va scritto.",x.i);
+      x.i.value=v;campi[x.c.id]=v;
+    }
     for(const x of coppie){
       if(x.uno.value.length<12)return sbaglia(x.c.nome+": deve avere almeno 12 caratteri.",x.uno);
       if(x.uno.value!==x.due.value)return sbaglia("Le due scritture non sono uguali: riscrivile.",x.due);
@@ -515,9 +534,11 @@ function apriCampi(zona,m,a,ritorno){
     try{const d=await chiedi("/api/azione",{modulo:m.id,azione:a.id,campi});
       chiudi();ultimoErrore="";atteso=d.id||null;attesoDa=Date.now();stato.in_coda=true;
       disegna(true);window.scrollTo({top:0,behavior:"smooth"});await aggiorna();}
-    catch(e){vai2.disabled=false;sbaglia(e.message.charAt(0).toUpperCase()+e.message.slice(1)+(/[.!?]$/.test(e.message)?"":"."),coppie[0]&&coppie[0].uno);}
+    catch(e){vai2.disabled=false;const primo=(semplici[0]&&semplici[0].i)||(coppie[0]&&coppie[0].uno);
+      const dove=semplici.find(x=>e.message.startsWith(x.c.nome+":"));
+      sbaglia(e.message.charAt(0).toUpperCase()+e.message.slice(1)+(/[.!?]$/.test(e.message)?"":"."),dove?dove.i:primo);}
   });
-  zona.replaceChildren(f);if(coppie.length)coppie[0].uno.focus();
+  zona.replaceChildren(f);const primo=(semplici[0]&&semplici[0].i)||(coppie[0]&&coppie[0].uno);if(primo)primo.focus();
 }
 function filaAzione(contenitore,m,a,classe){
   const zona=el("div","conferma");zona.hidden=true;
@@ -582,14 +603,31 @@ function pannelloModulo(p,m){
   const due=el("div","due");
   const k=el("section","carta");k.append(el("h2",null,"Cosa puoi fare"));
   const sis=m.sistema, di=(a,nome)=>()=>lancia({modulo:m.id,azione:"sistema-"+a},null,nome);
+  if(sis&&!sis.domande)sis.domande=[];   /* uno stato scritto da una console piu' vecchia non le ha */
   if(sis&&!sis.installato){
     /* si installa da qui, un modulo alla volta, nell'ordine in cui dipendono uno dall'altro */
-    const z=el("div","gruppo"), fermo=sis.mancano.length||sis.segreti.length;
-    const b=pulsante("Installa "+m.nome,"primo",di("installa","Installa"));if(fermo)b.disabled=true;z.append(b);
+    const z=el("div","gruppo"), fermo=sis.mancano.length||sis.segreti.length, zona=el("div","campi");zona.hidden=true;
+    /* se il modulo fa delle domande, "Installa" le fa prima: si installa solo dopo aver risposto */
+    const b=pulsante("Installa "+m.nome,"primo",sis.senza_risposta?()=>apriCampi(zona,m,{id:"sistema-installa",chiede:sis.domande,
+      titolo:"Prima di installare servono questi dati. Restano scritti dentro quello che viene creato: dopo non si cambiano senza rifare tutto.",
+      vai:"Salva e installa"},b):di("installa","Installa"));if(fermo)b.disabled=true;z.append(b);z.append(zona);
     if(sis.mancano.length)z.append(el("p","tenue","Prima vanno installati: "+sis.mancano.join(", ")+"."));
     else if(sis.segreti.length)z.append(el("p","tenue","Prima vanno dati questi segreti: "+sis.segreti.join(", ")+"."));
+    else if(sis.senza_risposta)z.append(el("p","tenue","Prima ti chiede "+(sis.domande.length===1?"un dato":sis.domande.length+" dati")+", poi scarica e accende i suoi servizi su questo server."));
     else z.append(el("p","tenue","Scarica e accende i suoi servizi su questo server. Gli altri moduli non vengono toccati."));
     k.append(z);
+  }
+  /* i dati chiesti all'installazione si possono rivedere: che cosa succede dopo lo decide il modulo, con i suoi pulsanti */
+  const rivedi=(dentro,nome,sotto)=>{const zona=el("div","campi");zona.hidden=true;
+    const b=fila(nome,sotto,null,()=>apriCampi(zona,m,{id:"sistema-risposte",chiede:sis.domande,vai:"Salva"},b));
+    b.disabled=fermi();inFila(dentro,b);dentro.append(zona);};
+  if(sis&&!sis.installato&&sis.domande.length&&!sis.senza_risposta){
+    const z=el("div","gruppo");rivedi(z,"Cambia i dati scritti per l'installazione","Li salva e basta: l'installazione parte quando premi Installa.");k.append(z);
+  }
+  if(sis&&sis.installato&&sis.senza_risposta){
+    const z=el("div","nota");z.append(el("strong",null,"Mancano i dati che si danno all'installazione"));
+    z.append(el("div",null,"Questo modulo è stato installato prima che la console li chiedesse. Scrivili adesso."));
+    const g=el("div","gruppo");rivedi(g,"Scrivi i dati","Non cambia nulla da solo: i dati vengono solo salvati.");z.append(g);k.append(z);
   }
   /* un'azione che chiede qualcosa sta sempre in una riga: i suoi campi si aprono li' sotto */
   const chiede=a=>!!(a.chiede&&a.chiede.length);
@@ -626,6 +664,7 @@ function pannelloModulo(p,m){
     else riga("Riavvia","Spegne e riaccende i suoi servizi. Dura qualche secondo.","riavvia");
     riga("Mostra il registro","Le ultime righe scritte dai suoi servizi.","registro");
     riga("Aggiorna l'installazione","Rilegge la scheda e riaccende quello che è cambiato.","installa");
+    if(sis.domande.length&&!sis.senza_risposta)rivedi(z,"Cambia i dati scritti all'installazione","Li salva e basta: quello che è già stato creato non cambia da solo.");
     k.append(z);
   }
   if(delicate.length||(sis&&sis.installato&&sis.acceso)){const x=el("details");x.style.marginTop="8px";x.append(el("summary",null,"Azioni delicate"));
@@ -644,6 +683,7 @@ function pannelloModulo(p,m){
   for(const i of m.indirizzi)v(ACCESSI[i.accesso]?"Indirizzo, "+ACCESSI[i.accesso]:"Indirizzo",i.mostra,true);
   if(m.dati.length)v("Dati nelle copie",m.dati.join(", "));
   if(ver)v("Versione",ver.installata+(ver.nuova?" (è uscita la "+ver.ultima+")":ver.ultima?", è l'ultima":""),true);
+  if(sis)for(const d of sis.domande)if(d.risposta)v(d.nome,d.risposta);
   if(m.segreti)v("Segreti",m.segreti===1?"uno":String(m.segreti));
   if(m.estensione)v("Aggiunto da",'estensione "'+m.estensione+'"');
   s.append(l);due.append(s);p.append(due);
