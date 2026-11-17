@@ -104,5 +104,26 @@ Pacchetto aperto, certificati creati dal contenitore ufficiale e configurazione 
 al primo colpo. La costruzione dell'immagine del database è fallita, ma il motivo non si è visto: la console
 teneva solo l'inizio dei testi lunghi e Docker, quando fallisce, li stampa per intero. Corretto: di un testo
 lungo restano inizio e fine, e le costruzioni scrivono in `<dati>/nucleo-tak/costruzione/*.log`, mostrando
-solo le ultime righe se vanno male. Sul server manca `docker-buildx`: si costruisce con il costruttore
-vecchio di Docker, che funziona ma è deprecato.
+solo le ultime righe se vanno male.
+
+### Il motivo: il costruttore vecchio di Docker (17/11/2026)
+
+La costruzione del database si ferma al passo `initdb` con
+`could not change permissions of directory "/var/lib/postgresql/data": Operation not permitted`.
+
+Non è un difetto del pacchetto: il suo file di costruzione dichiara quella cartella `VOLUME` e **dopo** le
+cambia proprietario e ci crea il database. Il costruttore vecchio di Docker butta via ogni modifica fatta a una
+cartella dopo che è stata dichiarata `VOLUME`; quello attuale (BuildKit) la tiene. È una differenza
+documentata da Docker. Sul server di prova c'era solo il costruttore vecchio, perché su Ubuntu quello nuovo sta
+in un pacchetto a parte, `docker-buildx`, che `installa.sh` non metteva.
+
+Corretto così:
+
+- `installa.sh` installa anche `docker-buildx` e controlla che risponda;
+- `prepara.sh` si ferma subito, prima di toccare qualsiasi cosa, se BuildKit manca, e dice il comando per
+  metterlo; le costruzioni lo chiedono in modo esplicito (`DOCKER_BUILDKIT=1`);
+- l'architettura (`TARGETARCH`) non viene più passata a mano: con BuildKit arriva da sola, come il file di
+  costruzione si aspetta.
+
+Nota: i certificati erano stati creati con il costruttore vecchio e sono buoni lo stesso, perché quel file di
+costruzione non usa `VOLUME`.

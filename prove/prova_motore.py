@@ -418,8 +418,9 @@ exit 0
             self.assertIn("COUNTRY=IT", f.read())
         self.assertTrue(os.access(os.path.join(self.aperto, "tak", "configureInDocker.sh"), os.X_OK))
         chiamate = self.docker_chiamato()
-        for pezzo in ("-f docker/Dockerfile.ca", "run -d --name takit-tak-ca -e CAPASS takit/tak-ca:corrente", "build -t takit/tak-db:",
-                      "-f docker/Dockerfile.hardened-takserver-db --build-arg TARGETARCH=", "-f docker/Dockerfile.hardened-takserver ",
+        for pezzo in ("-f docker/Dockerfile.ca", "run -d --name takit-tak-ca -e CAPASS takit/tak-ca:corrente",
+                      "build --progress=plain -t takit/tak-db:",
+                      "-f docker/Dockerfile.hardened-takserver-db .", "-f docker/Dockerfile.hardened-takserver .",
                       "tag takit/takserver:takserver-docker-hardened-9.9-RELEASE-1 takit/takserver:corrente"):
             self.assertIn(pezzo, chiamate)
         for segreto in ("segreto-del-database", "segreto-dei-certificati"):
@@ -449,6 +450,33 @@ exit 0
         self.assertLess(r.stdout.count("\n"), 70)
         with open(os.path.join(self.dati, "nucleo-tak", "costruzione", "certificati.log")) as f:
             self.assertIn("riga di costruzione 1\n", f.read())
+
+    def test_senza_il_costruttore_nuovo_si_ferma_subito_e_dice_come_metterlo(self):
+        with open(self.docker, "w") as f:      # un Docker senza "buildx", come quello del primo server di prova
+            f.write(f"""#!/bin/sh
+echo "$@" >> {self.registro}
+[ "$1" = buildx ] && exit 1
+exit 0
+""")
+        r = self.prepara()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("apt-get install -y docker-buildx", r.stdout)
+        self.assertNotIn("build ", self.docker_chiamato(), "senza il costruttore giusto non deve costruire niente")
+        self.assertFalse(os.path.exists(self.aperto), "si deve fermare prima di toccare qualsiasi cosa")
+
+    def test_le_costruzioni_chiedono_buildkit(self):
+        with open(self.docker, "w") as f:      # segna se la costruzione e' stata chiesta con BuildKit
+            f.write(f"""#!/bin/sh
+[ "$1" = build ] && echo "buildkit=$DOCKER_BUILDKIT" >> {self.registro}
+case "$1" in
+  cp) mkdir -p "$3"; echo jks > "$3/takserver.jks"; echo p12 > "$3/admin.p12" ;;
+  inspect) echo true ;;
+  image) exit 1 ;;
+esac
+exit 0
+""")
+        self.assertEqual(self.prepara().returncode, 0)
+        self.assertEqual(self.docker_chiamato().split(), ["buildkit=1"] * 3)
 
     def test_senza_segreti_o_con_un_altro_pacchetto_si_ferma(self):
         with open(self.segreti, "w") as f:

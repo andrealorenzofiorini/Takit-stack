@@ -12,15 +12,25 @@ segreto() { sed -n "s/^$1=//p" "$TAKIT_SEGRETI" | head -n 1; }
 PASS_DB=$(segreto TAK_DB_PASSWORD)
 PASS_CERT=$(segreto TAK_CERT_PASSWORD)
 [ -n "$PASS_DB" ] && [ -n "$PASS_CERT" ] || { echo "ERRORE: tra i segreti mancano quelli del TAK Server."; exit 1; }
-case "$(uname -m)" in aarch64|arm64) ARCH=arm64 ;; *) ARCH=amd64 ;; esac
 REGISTRI="$TAKIT_DATI/nucleo-tak/costruzione"
 mkdir -p "$REGISTRI"
+
+# I file di costruzione del pacchetto sono scritti per BuildKit, il costruttore attuale di Docker. Con quello
+# vecchio il database non nasce: dopo la riga "VOLUME" butta via quello che viene scritto in quella cartella,
+# e "initdb" si ferma con "Operation not permitted" (visto in laboratorio il 17/11/2026). Su Ubuntu BuildKit
+# arriva con il pacchetto "docker-buildx", che l'installazione mette da sola.
+if ! "$D" buildx version >/dev/null 2>&1; then
+  echo "ERRORE: su questo server manca il costruttore di immagini che il pacchetto del TAK Server richiede."
+  echo "  Si mette una volta sola, dal terminale del server, con:  apt-get install -y docker-buildx"
+  echo "  Poi si preme di nuovo Installa."
+  exit 1
+fi
 
 # Costruisce un'immagine. Quello che Docker scrive (migliaia di righe) finisce in un file; sullo schermo
 # arriva solo se va male, e solo la fine, che e' dove sta scritto il motivo.
 costruzione() {   # nome del registro, poi gli argomenti di "docker build"
   local registro="$REGISTRI/$1.log"; shift
-  if ! "$D" build "$@" > "$registro" 2>&1; then
+  if ! DOCKER_BUILDKIT=1 "$D" build --progress=plain "$@" > "$registro" 2>&1; then
     echo "ERRORE: la costruzione non e' riuscita. Ultime righe (il resto e' in $registro):"
     tail -n 45 "$registro" | sed -e "s/$PASS_CERT/•••/g" -e "s/$PASS_DB/•••/g"
     exit 1
@@ -119,7 +129,9 @@ if nuovo != testo:
 PY
 echo "  ✔ password del database e dei certificati scritte nella configurazione"
 
-# Gli stessi permessi che da' il file di costruzione: dentro il contenitore lavora l'utente "tak" (1001)
+# Gli stessi permessi che da' il file di costruzione: dentro il contenitore lavora l'utente "tak" (1001).
+# La cartella dei registri deve esistere prima dell'avvio: il server ci scrive dal primo istante.
+mkdir -p tak/logs
 find tak -type d -exec chmod u+rwx {} +
 find tak -type f -exec chmod u+rw {} +
 find tak -type f -name "*.sh" -exec chmod u+rx {} +
@@ -131,7 +143,7 @@ costruisci() {   # nome dell'immagine, file di costruzione, descrizione
     echo "  ✔ $3: gia' costruita"
   else
     echo "  costruisco $3 (puo' volerci una decina di minuti)..."
-    costruzione "$(basename "$1")" -t "$1:$nome" -f "$2" --build-arg TARGETARCH="$ARCH" .
+    costruzione "$(basename "$1")" -t "$1:$nome" -f "$2" .
     echo "  ✔ $3: costruita"
   fi
   "$D" tag "$1:$nome" "$1:corrente"

@@ -29,9 +29,10 @@ umask 022    # i permessi li decide ogni comando: non devono dipendere da come e
 dici "== Programmi che servono"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq python3 git gnupg openssl ca-certificates docker.io docker-compose-v2 >/dev/null
+apt-get install -y -qq python3 git gnupg openssl ca-certificates docker.io docker-compose-v2 docker-buildx >/dev/null
 systemctl enable --now docker >/dev/null 2>&1 || true
 docker compose version >/dev/null 2>&1 || errore "Docker Compose non risponde dopo l'installazione"
+docker buildx version >/dev/null 2>&1 || errore "il costruttore di immagini (docker-buildx) non risponde dopo l'installazione"
 fatto "Python, Docker, gpg e openssl ci sono"
 
 dici "== Utente e cartelle"
