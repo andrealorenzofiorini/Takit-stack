@@ -73,6 +73,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 17/11/2026 | Lucchetto su `https://takserver.lab.takit.org:8446` | **Senza avvisi**: Caddy ha ottenuto il certificato e il TAK Server 5.8 lo usa sulla porta dell'arruolamento |
 | 17/11/2026 | `aggiorna.sh` e giro di ogni notte | `systemctl list-timers takit-notte.timer`: prossima partenza 18/11 alle 04:30:52. Il comando nuovo ha installato il servizio |
 | 17/11/2026 | Prova dei telefoni | Rimandata da Andrea a quando tutta la parte della console è finita |
+| 17/11/2026 | Utenti e gruppi dal login (commit da `6f804e3`) | **Non applicato al server**: Andrea ha chiesto di studiare prima TAK Portal. Corretto di conseguenza, vedi sotto |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -304,23 +305,61 @@ Che cosa è cambiato:
 
 - il login ha un contenitore in più, `identita-ldap`: l'elenco di utenti e gruppi (LDAP) di Authentik. Il
   file `takit-elenco.yaml`, che Authentik applica da solo, crea il fornitore `takit-elenco` (radice
-  `dc=takldap`), la sua applicazione, l'utente di servizio `takit-elenco`, l'avamposto e la sua chiave;
+  `dc=takldap`), la sua applicazione, l'utente di servizio `adm_ldapservice`, l'avamposto e la sua chiave;
 - il login ha un pulsante, "Controlla l'elenco di utenti e gruppi": fa all'elenco le domande del TAK Server,
   con il suo utente, e dice quanti utenti e quali canali trova;
-- il TAK Server, se il login è installato, scrive nella sua configurazione `<auth default="ldap">` e la voce
-  `<ldap>`, riparte una volta e controlla di raggiungere l'elenco.
+- il TAK Server, se il login è installato, scrive nella sua configurazione le voci `<auth>` e `<ldap>` come
+  le documenta TAK Portal (vedi sotto), riparte una volta e controlla di raggiungere l'elenco.
 
 Sul server, in ordine: `bash /opt/takit-stack/aggiorna.sh`; nella pagina del login "Aggiorna l'installazione"
 (Authentik riparte: la console aperta dal login resta senza risposta per qualche minuto, meglio farlo dal
-secondo accesso); poi nella pagina del TAK Server "Aggiorna l'installazione". Prova senza telefono: nella
-pagina del login "Crea o cambia un utente" (nome, password, canale `Prova`): crea l'utente e il gruppo
-`tak_Prova` e chiede all'elenco se li vede; con quell'utente si entra in `https://takserver.lab.takit.org:8446`.
+secondo accesso); poi nella pagina del TAK Server "Aggiorna l'installazione"; poi nella pagina del login
+"Controlla l'elenco di utenti e gruppi". Senza utenti e senza canali la risposta giusta è: l'elenco risponde,
+nessun canale. Utenti e canali arrivano con il portale.
 
-Il pulsante è nato perché Andrea non sa usare le pagine di Authentik e ha proposto di lasciare a Claude la
-password del secondo accesso. Non serviva (quella password apre la console, non Authentik) e una password
-non deve passare dalla conversazione: il pulsante fa la stessa cosa senza che nessuno debba conoscerle.
-Lavora dentro Authentik con il suo ambiente di gestione (`ak shell`), senza chiavi; non provato su Authentik
-vero.
+### TAK Portal, studiato prima di aggiornare il server (17/11/2026)
+
+Andrea ha fermato l'aggiornamento: utenti e gruppi li gestisce TAK Portal, quindi prima va capito che cosa
+si aspetta. Letto il suo repository (`ValleyTacticalSolutions/TAK-Portal`, versione 2.0.36 del 15/11/2026,
+licenza AGPL-3.0 verificata sul file LICENSE: si usa così com'è, senza copiarne il codice). I fatti:
+
+- **Che cos'è.** Un programma (pagina web, lavoratore, database Postgres) che crea e gestisce *tutti* gli
+  utenti e i gruppi dentro Authentik: agenzie, modelli di gruppi, richieste di accesso, QR di arruolamento.
+  Tiene nel suo database una copia di utenti e gruppi di Authentik e la tiene allineata.
+- **Con Authentik** parla con una chiave di amministratore: crea utenti, gruppi, password e le chiavi
+  personali che finiscono nei QR. Sugli utenti scrive gli attributi che poi legge ICARO (`agency`,
+  `radio_callsign`, `role`, `current_template`...). I gruppi che crea iniziano con `tak_`.
+- **Con il TAK Server** parla con un certificato di amministratore (porta 8443): elenco e revoca dei
+  certificati, canali accesi e spenti per chi è collegato, missioni. Il nome scritto nei QR è quello
+  dell'indirizzo del TAK Server che gli si dà: deve essere il nome pubblico, `takserver.<dominio>`.
+- **Come vuole la configurazione del TAK Server** lo documenta in `docs/authentik-tak-server.md`. Coincideva
+  già con la nostra per indirizzo, nome dell'utente, intervallo, filtro dei gruppi e posizione di utenti e
+  gruppi. Mancavano: cinque valori sulla voce `<auth>` (gruppi letti dall'elenco per chi entra con il
+  certificato, memoria dei gruppi con i canali accesi in partenza, niente gruppo di tutti per chi non ha
+  gruppi, controllo dei certificati revocati) e due sulla voce `<ldap>` (`dnAttributeName`, `nameAttr`). Sono
+  le voci lasciate in sospeso "da copiare dal server di oggi": ora sono scritte, e la configurazione è
+  validata contro lo schema di CoreConfig del TAK Server 5.7 pubblico. Nel sorgente pubblico 5.7 la pagina
+  che dà i canali di un utente collegato legge proprio la memoria dei gruppi; il comando con cui TAK Portal
+  li cambia (`activeForce`) lì non c'è: è del 5.8, che non è pubblico, e si vedrà funzionare solo sul server.
+- **L'utente di servizio** nella sua documentazione si chiama `adm_ldapservice`. Il nostro si chiamava
+  `takit-elenco`: rinominato, e marcato con l'attributo (`tak_portal_hidden`) con cui TAK Portal riconosce un
+  utente di sistema e non lo mostra tra le persone.
+- **Il pulsante "Crea o cambia un utente" del login è stato tolto** prima di arrivare su un server: creava
+  utenti senza agenzia e senza gli attributi di TAK Portal, cioè utenti che TAK Portal avrebbe mostrato a
+  metà e ICARO ricevuto incompleti. Era nato perché Andrea non sa usare le pagine di Authentik e aveva
+  proposto di lasciare a Claude la password del secondo accesso (no: le password non passano dalla
+  conversazione). La risposta giusta a quel bisogno è il portale.
+
+Che cosa servirà al modulo `portale` (da scrivere, non c'è ancora):
+
+- TAK Portal non pubblica un'immagine pronta: si costruisce sul server dal suo codice, a una versione
+  precisa. Nella scheda manca un valore di `origine.uso` per questo caso;
+- una chiave di amministratore di Authentik creata dal file che Authentik applica da solo
+  (`PORTALE_TOKEN_IDENTITA`), senza passare dalle pagine;
+- un certificato di amministratore del TAK Server tutto suo e il certificato dell'autorità;
+- la pagina dietro al login per tutti gli utenti (non solo per gli amministratori dello stack), con alcune
+  pagine aperte a chi non è entrato (la richiesta di accesso): è una capacità che il motore oggi non ha;
+- chi amministra il portale lo decide un gruppo di Authentik, da scegliere.
 
 Come è stato provato senza il server: il file di Authentik contro lo schema dei "blueprint" di Authentik
 2026.8.3 (l'unica differenza è il nome del permesso, che lo schema vuole corto e il programma, come le prove

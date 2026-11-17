@@ -1007,7 +1007,8 @@ exit 0
         self.assertIn("da adesso il TAK Server li legge dall'elenco del login", r.stdout)
         testo = self.configurazione()
         # nome e password si controllano sull'elenco; il resto della voce <auth> resta com'era
-        self.assertIn('<auth default="ldap">', testo)
+        self.assertIn('<auth default="ldap" x509groups="true" x509addAnonymous="false" x509useGroupCache="true" '
+                      'x509useGroupCacheDefaultActive="true" x509checkRevocation="true">', testo)
         self.assertIn('<File location="UserAuthenticationFile.xml"/>', testo)
         self.assertIn("<!-- Example OpenLDAP -->", testo)
         # la voce dell'elenco, come nell'esempio ufficiale (indirizzo, nome utente, intervallo, stile DS) piu' l'utente di servizio
@@ -1015,7 +1016,8 @@ exit 0
         self.assertEqual(len(voce), 1)
         for pezzo in ('url="ldap://takit-elenco:3389"', 'userstring="cn={username},ou=users,dc=takldap"', 'updateinterval="60"',
                       'style="DS"', 'groupprefix="cn=tak_"', 'groupNameExtractorRegex="cn=tak_(.*?)(?:,|$)"',
-                      'serviceAccountDN="cn=takit-elenco,ou=users,dc=takldap"', 'serviceAccountCredential="segreto-dell-elenco"',
+                      'serviceAccountDN="cn=adm_ldapservice,ou=users,dc=takldap"', 'serviceAccountCredential="segreto-dell-elenco"',
+                      'dnAttributeName="DN"', 'nameAttr="CN"',
                       'groupBaseRDN="ou=groups,dc=takldap"', 'userBaseRDN="ou=users,dc=takldap"'):
             self.assertIn(pezzo, voce[0])
         # per lo schema del file l'elenco viene prima della voce <File>
@@ -1053,7 +1055,7 @@ exit 0
         r = self.utente("mario-rossi\nCima-Rosa-Vento-2026!\n")
         self.assertEqual(r.returncode, 1)
         self.assertIn("utenti e password stanno nel login", r.stdout)
-        self.assertIn('dalla pagina del login, con il pulsante "Crea o cambia un utente"', r.stdout)
+        self.assertIn("li gestisce il portale", r.stdout)
         self.assertNotIn("usermod", self.docker_chiamato())
 
     def utente(self, ingresso):

@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """Scrive in CoreConfig.xml da dove il TAK Server legge utenti e gruppi: l'elenco (LDAP) del login.
 
-Segue la guida ufficiale (9.6 "Group Assignment using Client Certificates", 9.7.2 "Active Directory (AD) /
-LDAP") e l'esempio "OpenLDAP" del file di configurazione ufficiale: indirizzo, come si scrive il nome di un
-utente, ogni quanto rileggere, stile "DS" (un elenco che non e' Active Directory), e l'utente di servizio che
-la guida chiede per trovare i gruppi di chi si presenta con il certificato. In piu', per questo elenco:
-  - solo i gruppi che iniziano con tak_ diventano canali, e il canale prende il nome senza "tak_";
-  - dove stanno utenti e gruppi, per le pagine del TAK Server che li elencano.
-Nella voce <auth> cambia una cosa sola: default="ldap", cioe' nome e password si controllano sull'elenco.
+La guida ufficiale (9.6 "Group Assignment using Client Certificates", 9.7.2 "Active Directory (AD) / LDAP")
+dice che cosa serve: indirizzo, come si scrive il nome di un utente, e un utente di servizio per trovare i
+gruppi di chi si presenta con il certificato. I valori per l'elenco di Authentik non stanno nella guida:
+sono quelli che documenta TAK Portal, il programma che poi gestisce utenti e gruppi
+(docs/authentik-tak-server.md del suo repository). Qui si scrivono uguali, perche' TAK Portal ci conta:
+  - voce <auth>: nome e password si controllano sull'elenco (default="ldap"); i gruppi di chi entra con il
+    certificato si leggono dall'elenco e si tengono in memoria (x509groups, x509useGroupCache, con i gruppi
+    attivi in partenza), che e' quello che permette a TAK Portal di accendere e spegnere i canali; chi non ha
+    gruppi non finisce nel gruppo di tutti (x509addAnonymous="false"); un certificato revocato non entra
+    (x509checkRevocation), che e' quello che rende vera la revoca fatta da TAK Portal;
+  - voce <ldap>: solo i gruppi che iniziano con tak_ diventano canali, e il canale prende il nome senza
+    "tak_"; utente di servizio adm_ldapservice; dove stanno utenti e gruppi e con quale attributo si chiamano.
+L'unica differenza e' l'indirizzo, che qui e' il nome del contenitore dell'elenco dentro lo stack. Lo stile
+"DS" (un elenco che non e' Active Directory) e' quello dell'esempio "OpenLDAP" del file ufficiale.
 
 Uso: elenco.py CoreConfig.xml     (PASS_ELENCO arriva dall'ambiente)
 Stampa "cambiata" se ha cambiato il file. Guarda i valori, non com'e' scritta la riga: il TAK Server ogni
@@ -37,11 +44,24 @@ def voluti(password: str) -> dict:
         "style": "DS",
         "groupprefix": "cn=tak_",
         "groupNameExtractorRegex": "cn=tak_(.*?)(?:,|$)",
-        "serviceAccountDN": "cn=takit-elenco,ou=users," + BASE,
+        "serviceAccountDN": "cn=adm_ldapservice,ou=users," + BASE,
         "serviceAccountCredential": password,
         "groupBaseRDN": "ou=groups," + BASE,
         "userBaseRDN": "ou=users," + BASE,
+        "dnAttributeName": "DN",
+        "nameAttr": "CN",
     }
+
+
+# quello che deve dire la voce <auth>; gli altri suoi valori, se ci sono, restano
+AUTH = {
+    "default": "ldap",
+    "x509groups": "true",
+    "x509addAnonymous": "false",
+    "x509useGroupCache": "true",
+    "x509useGroupCacheDefaultActive": "true",
+    "x509checkRevocation": "true",
+}
 
 
 def main() -> int:
@@ -82,12 +102,16 @@ def main() -> int:
     else:
         # per lo schema del file l'elenco viene prima della voce <File>: subito dopo l'apertura di <auth>
         testo = testo[:apre.end()] + "\n        " + nuova + testo[apre.end():]
-    if attributi(apre.group(0)).get("default") != "ldap":
+    adesso = attributi(apre.group(0))
+    if any(adesso.get(k) != v for k, v in AUTH.items()):
         voce = apre.group(0)
-        if re.search(r'\sdefault\s*=\s*"[^"]*"', voce):
-            voce = re.sub(r'(\sdefault\s*=\s*)"[^"]*"', r'\1"ldap"', voce, count=1)
-        else:
-            voce = voce[:-1] + ' default="ldap">'
+        for k, v in AUTH.items():
+            if adesso.get(k) == v:
+                continue
+            if k in adesso:
+                voce = re.sub(r'(\s' + k + r"""\s*=\s*)(?:"[^"]*"|'[^']*')""", lambda x: f'{x.group(1)}"{v}"', voce, count=1)
+            else:
+                voce = voce[:-1].rstrip() + f' {k}="{v}">'
         testo = testo[:apre.start()] + voce + testo[apre.end():]
     if testo == prima:
         return 0

@@ -12,7 +12,7 @@ import os
 import sys
 
 BASE = "dc=takldap"
-UTENTE = "cn=takit-elenco,ou=users," + BASE
+UTENTE = "cn=adm_ldapservice,ou=users," + BASE
 
 
 def main() -> int:

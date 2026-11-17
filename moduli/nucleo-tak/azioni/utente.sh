@@ -20,7 +20,7 @@ if [ "${#PAROLA}" -lt 15 ] || ! [[ $PAROLA =~ [A-Z] ]] || ! [[ $PAROLA =~ [a-z] 
 fi
 if elenco_in_uso; then
   echo "ERRORE: su questo server utenti e password stanno nel login, non nel TAK Server: un utente creato qui non potrebbe entrare."
-  echo "  Nella console si crea dalla pagina del login, con il pulsante \"Crea o cambia un utente\"."
+  echo "  Utenti e gruppi li gestisce il portale (TAK Portal): si creano da li'."
   exit 1
 fi
 if [ "$("$D" inspect -f '{{.State.Running}}' "$SERVER" 2>/dev/null)" != "true" ]; then

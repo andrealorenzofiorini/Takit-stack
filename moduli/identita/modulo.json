@@ -1,5 +1,5 @@
 {
-  "formato": 4,
+  "formato": 3,
   "id": "identita",
   "nome": "Login unico (Authentik)",
   "icona": "chiave",
@@ -22,15 +22,6 @@
   "controllo": {"tipo": "http", "bersaglio": "pagina di login", "porta": 9000, "percorso": "/-/health/live/"},
   "servizi": {"file": "servizi/compose.yaml", "accesso_protetto": 9000, "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh"},
   "azioni": [
-    {"id": "utente", "nome": "Crea o cambia un utente",
-     "descrizione": "Un nome e una password per una persona, e il canale in cui metterla. Serve per le prove e dove il portale non c'è: di norma gli utenti li crea il portale.",
-     "file": "azioni/utente.sh", "argomenti": [],
-     "chiede": [{"id": "utente", "nome": "Nome utente", "tipo": "nome", "esempio": "mario-rossi",
-                 "descrizione": "Quello con cui la persona entra. Se esiste già, cambia solo la password e il canale."},
-                {"id": "password", "nome": "Password dell'utente", "tipo": "password-nuova",
-                 "descrizione": "Da dare alla persona. Non resta scritta da nessuna parte."},
-                {"id": "canale", "nome": "Canale", "tipo": "nome", "esempio": "Varese",
-                 "descrizione": "Il gruppo di lavoro in cui la persona compare sul TAK Server. Se non esiste viene creato."}]},
     {"id": "controlla-elenco", "nome": "Controlla l'elenco di utenti e gruppi",
      "descrizione": "Fa all'elenco (LDAP) le stesse domande che gli fa il TAK Server e dice quanti utenti e quali canali trova. Non cambia nulla.",
      "file": "azioni/controlla-elenco.sh", "argomenti": []}

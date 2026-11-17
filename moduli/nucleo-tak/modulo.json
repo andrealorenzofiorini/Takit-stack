@@ -46,7 +46,7 @@
      "descrizione": "Prende dall'ingresso il certificato pubblico più recente. Se è cambiato il TAK Server riparte: due o tre minuti in cui i dispositivi si scollegano e poi rientrano.",
      "file": "azioni/certificato-pubblico.sh", "argomenti": [], "ogni_notte": true},
     {"id": "utente", "nome": "Crea o cambia un utente per l'arruolamento",
-     "descrizione": "Un nome e una password con cui un dispositivo chiede il suo certificato. Serve solo dove non c'è il login: dove c'è, gli utenti si creano lì.",
+     "descrizione": "Un nome e una password con cui un dispositivo chiede il suo certificato. Serve solo dove non c'è il login: dove c'è, utenti e gruppi li gestisce il portale.",
      "file": "azioni/utente.sh", "argomenti": [],
      "chiede": [{"id": "utente", "nome": "Nome utente", "tipo": "nome", "esempio": "mario-rossi",
                  "descrizione": "Compare sulla mappa come nome del dispositivo."},

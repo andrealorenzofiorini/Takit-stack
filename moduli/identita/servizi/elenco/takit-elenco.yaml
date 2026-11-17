@@ -21,14 +21,18 @@ entries:
         path: default/flow-default-invalidation-flow.yaml
       required: false
   # L'utente di servizio con cui il TAK Server legge l'elenco. Non e' una persona e non entra da nessuna pagina.
+  # Si chiama come nella configurazione che documenta TAK Portal, e porta il segno (tak_portal_hidden) con cui
+  # TAK Portal riconosce un utente di sistema e non lo mostra tra le persone.
   - model: authentik_core.user
     id: servizio
     identifiers:
-      username: takit-elenco
+      username: adm_ldapservice
     attrs:
       name: "takit: lettura dell'elenco (TAK Server)"
       type: service_account
       path: takit/servizi
+      attributes:
+        tak_portal_hidden: "true"
       password: !Env TAKIT_ELENCO_PASSWORD
   # L'elenco. Chi si presenta con nome e password passa dal flusso di accesso normale; l'utente di servizio
   # puo' leggere tutto l'elenco, gli altri vedono solo se' stessi.

@@ -7,7 +7,7 @@
   "tipo": "servizio",
   "stato": "previsto",
   "oggi": {"fornitore": "infra-TAK", "nota": "TAK Portal installato dalla console infra-TAK, su takportal.takit.org. ICARO dipende dagli attributi che scrive sugli utenti."},
-  "origine": {"progetto": "TAK Portal", "indirizzo": "https://github.com/ValleyTacticalSolutions/TAK-Portal", "licenza": "da verificare", "uso": "immagine-ufficiale"},
+  "origine": {"progetto": "TAK Portal", "indirizzo": "https://github.com/ValleyTacticalSolutions/TAK-Portal", "licenza": "AGPL-3.0", "uso": "immagine-ufficiale"},
   "richiede": ["ingresso", "identita", "nucleo-tak"],
   "offre": ["arruolamento-utenti"],
   "usa": ["https", "identita-gestione", "tak-api"],

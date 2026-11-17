@@ -202,12 +202,17 @@ avvisi), non da un telefono.
 **Gli utenti del TAK Server sono quelli del login: il TAK Server li legge da un elenco (LDAP).** (Claude, seguendo la guida ufficiale, 9.6 e 9.7.2)
 È il modo che la guida prevede per avere utenti e gruppi in un posto solo. Authentik offre l'elenco con il
 suo "avamposto LDAP"; il TAK Server lo legge con un utente di servizio, come chiede la guida. I gruppi di
-Authentik il cui nome inizia con `tak_` diventano canali (senza il `tak_`). Nella configurazione del TAK
-Server si scrive solo quello che sta nell'esempio ufficiale (indirizzo, nome dell'utente, intervallo, stile
-"DS"), l'utente di servizio, il filtro dei gruppi e dove stanno utenti e gruppi; nella voce `<auth>` cambia
-solo `default="ldap"`. Restano fuori, da decidere guardando la configurazione del server di oggi: i canali
-scelti dall'app (`x509useGroupCache`), il gruppo degli amministratori (`adminGroup`), la revoca dei
-certificati.
+Authentik il cui nome inizia con `tak_` diventano canali (senza il `tak_`).
+
+**La configurazione dell'elenco nel TAK Server è quella che documenta TAK Portal, uguale.** (Claude, 17/11, dopo lo studio chiesto da Andrea)
+La guida ufficiale dice che cosa serve ma non dà i valori per Authentik. TAK Portal li documenta e ci conta
+per due cose: leggere e cambiare i canali accesi di chi è collegato (memoria dei gruppi) e far valere la
+revoca di un certificato (controllo dei revocati). Il server takit di oggi, installato da infra-TAK, non è
+stato letto: lo si confronterà quando serve, senza toccarlo. Quindi si scrivono
+quelli, compreso il nome dell'utente di servizio (`adm_ldapservice`), e non una variante nostra. L'unica
+differenza è l'indirizzo dell'elenco, che dentro lo stack è il nome di un contenitore. Resta fuori il gruppo
+degli amministratori del TAK Server (`adminGroup`): la configurazione di TAK Portal non lo prevede e
+l'amministratore entra con il certificato.
 
 **L'avamposto LDAP lo accende lo stack, non Authentik.** (Claude)
 Authentik lo accenderebbe da solo, ma solo ricevendo in mano Docker, cioè il controllo di tutto il server, e
@@ -217,21 +222,22 @@ Il file dell'elenco (un "blueprint") crea fornitore, applicazione, utente di ser
 due cose segrete Authentik le legge dal suo ambiente. L'avamposto non apre porte sul server: lo raggiungono
 solo gli altri contenitori dello stack.
 
-**Un utente si può creare dalla console, senza aprire le pagine di Authentik.** (Claude, 17/11, dopo una richiesta di Andrea)
-Pagina del login, "Crea o cambia un utente": nome, password, canale. Crea l'utente, crea se manca il gruppo
-`tak_<canale>` e ce lo mette. Di norma gli utenti li creerà il portale: questo serve per le prove e per i
-server senza portale. Non tocca gli amministratori del login né gli utenti di servizio, e non mette nessuno
-in un gruppo che dà i poteri di amministratore. Andrea aveva proposto di dare a Claude la password del
-secondo accesso perché lo facesse lui: no, le password non passano dalla conversazione, e uno strumento che
-resta nella console serve anche la volta dopo.
+**Utenti e gruppi li gestisce TAK Portal, e solo lui.** (Andrea, 17/11)
+È il modulo deputato: crea gli utenti con l'agenzia e gli attributi che ICARO legge, e i gruppi con il loro
+modello. Un secondo modo di creare utenti produrrebbe utenti a metà. Per questo il pulsante "Crea o cambia un
+utente" scritto il 17/11 nella pagina del login è stato tolto prima di arrivare su un server. Nella pagina
+del login resta solo il controllo dell'elenco. Chi non sa usare le pagine di Authentik non deve averne
+bisogno: quello che serve si fa dal portale o dalla console.
 
 **Dove c'è il login, il pulsante dell'utente di prova non crea più utenti.** (Claude)
 Con `default="ldap"` nome e password si controllano sull'elenco: un utente scritto nel file del TAK Server non
-entrerebbe. Il pulsante resta per i server senza login, e dove il login c'è dice dove si creano gli utenti.
+entrerebbe. Il pulsante resta per i server senza login, e dove il login c'è dice che utenti e gruppi li
+gestisce il portale.
 
 ## Ancora da decidere
 
-- Canali scelti dall'app, gruppo degli amministratori del TAK Server e revoca dei certificati: tre voci della
-  configurazione che la guida pubblica non spiega. Vanno copiate dal server di oggi, non inventate.
+- Quale gruppo di Authentik amministra il portale (su takit oggi infra-TAK usa `authentik Admins`).
+- Se il portale deve avere anche l'accesso SSH al server del TAK Server (TAK Portal lo usa per i certificati
+  degli utenti "integrazione" e per alcune manutenzioni): proposta di Claude, no, finché non serve.
 - Le domande aperte dei profili (vedi [quadro.md](quadro.md)).
 - Se CloudTAK resta, ora che ICARO ha la versione Web.

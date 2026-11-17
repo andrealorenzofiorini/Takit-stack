@@ -24,7 +24,7 @@ e che cosa non si può copiare.
 |---|---|---|---|---|
 | TAK Server | TAK Product Center | da verificare | Pacchetto ufficiale da tak.gov | no |
 | Authentik | Authentik Security | da verificare | Immagine ufficiale | no |
-| TAK Portal | ValleyTacticalSolutions | da verificare | Immagine o codice ufficiale | no |
+| TAK Portal | ValleyTacticalSolutions | AGPL-3.0 (verificata: file LICENSE, 17/11/2026) | Codice ufficiale costruito sul server, senza modifiche (non pubblica un'immagine) | sì |
 | Caddy | Caddy | Apache-2.0 | Immagine ufficiale | no |
 | Node-RED | OpenJS Foundation | Apache-2.0 | Immagine ufficiale | no |
 | CloudTAK | Stato del Colorado (DFPC) | da verificare | Immagine o codice ufficiale | no |

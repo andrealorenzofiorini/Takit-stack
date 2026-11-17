@@ -74,8 +74,10 @@ class FileDiAuthentik(unittest.TestCase):
         self.assertIn("[slug, default-authentication-flow]", fornitore)
         self.assertIn("[slug, default-invalidation-flow]", fornitore)
         # l'utente di servizio: stesso nome dai due lati, e il permesso di leggere tutto l'elenco
-        self.assertIn("username: takit-elenco", self.voce("authentik_core.user"))
-        self.assertEqual(elenco["serviceAccountDN"], "cn=takit-elenco,ou=users,dc=takldap")
+        # (il nome e' quello della configurazione che documenta TAK Portal; il segno lo nasconde tra le persone)
+        self.assertIn("username: adm_ldapservice", self.voce("authentik_core.user"))
+        self.assertIn('attributes:\n        tak_portal_hidden: "true"', self.voce("authentik_core.user"))
+        self.assertEqual(elenco["serviceAccountDN"], "cn=adm_ldapservice,ou=users,dc=takldap")
         self.assertIn("- permission: authentik_providers_ldap.search_full_directory\n        user: !KeyOf servizio", fornitore)
         self.assertTrue(all(elenco[k].endswith(",dc=takldap") for k in ("userstring", "groupBaseRDN", "userBaseRDN")))
 
@@ -171,7 +173,7 @@ class LaProva(unittest.TestCase):
     def test_fa_le_domande_del_tak_server_con_il_suo_utente(self):
         codice, detto, chiamate = self.lancia()
         self.assertEqual((codice, detto), (0, "PRONTO 3 TAK_Soccorso, tak_Varese"))
-        self.assertEqual(chiamate[0], ("collegamento", "takit-elenco:3389", "cn=takit-elenco,ou=users,dc=takldap", "segreto-dell-elenco"))
+        self.assertEqual(chiamate[0], ("collegamento", "takit-elenco:3389", "cn=adm_ldapservice,ou=users,dc=takldap", "segreto-dell-elenco"))
         self.assertIn(("cerca", "ou=users,dc=takldap", "(objectClass=user)"), chiamate)
         self.assertIn(("cerca", "ou=groups,dc=takldap", "(objectClass=group)"), chiamate)
         self.assertEqual(chiamate[-1], ("chiude",))
@@ -278,208 +280,6 @@ esac
         self.assertEqual(self.chiamate().count("exec -i"), 3)      # una volta la prima, due tentativi la seconda
 
 
-class UtenteDelLogin(unittest.TestCase):
-    """utente.py gira dentro Authentik: qui i suoi utenti e gruppi sono finti."""
-
-    def lancia(self, nome="mario-rossi", canale="Varese", utenti=(), gruppi=(), rotto=False):
-        import runpy
-        mondo = {"utenti": {u.username: u for u in utenti}, "gruppi": {g.name: g for g in gruppi}, "salvati": []}
-
-        class Legame:
-            def __init__(self, di):
-                self.di = di
-
-            def add(self, gruppo):
-                self.di.dentro.append(gruppo.name)
-
-        class Utente:
-            def __init__(self, username, name="", type="internal", is_superuser=False):
-                self.username, self.name, self.type, self.is_superuser = username, name, type, is_superuser
-                self.is_active, self.password, self.dentro = False, None, []
-                self.groups = Legame(self)
-
-            def set_password(self, parola):
-                if rotto:
-                    raise RuntimeError("il database non risponde, password " + parola)
-                self.password = parola
-
-            def save(self):
-                mondo["utenti"][self.username] = self
-                mondo["salvati"].append(self.username)
-
-        class Gruppo:
-            def __init__(self, name, is_superuser=False):
-                self.name, self.is_superuser = name, is_superuser
-
-        class Elenco:
-            def __init__(self, dove, fabbrica):
-                self.dove, self.fabbrica = dove, fabbrica
-
-            def filter(self, **quale):
-                trovato = mondo[self.dove].get(next(iter(quale.values())))
-                return types.SimpleNamespace(first=lambda: trovato)
-
-            def create(self, name):
-                mondo["gruppi"][name] = self.fabbrica(name)
-                return mondo["gruppi"][name]
-
-        Utente.objects, Gruppo.objects = Elenco("utenti", Utente), Elenco("gruppi", Gruppo)
-        mondo["Utente"], mondo["Gruppo"] = Utente, Gruppo
-        if utenti or gruppi:        # quelli che c'erano gia' diventano della stessa specie
-            mondo["utenti"] = {u.username: Utente(u.username, type=u.type, is_superuser=u.is_superuser) for u in utenti}
-            mondo["gruppi"] = {g.name: Gruppo(g.name, g.is_superuser) for g in gruppi}
-        finti = {"authentik": types.ModuleType("authentik"), "authentik.core": types.ModuleType("authentik.core"),
-                 "authentik.core.models": types.ModuleType("authentik.core.models")}
-        finti["authentik.core.models"].User, finti["authentik.core.models"].Group = Utente, Gruppo
-        vecchi = {k: sys.modules.get(k) for k in finti}
-        sys.modules.update(finti)
-        os.environ.update(U=nome, P="Cima-Rosa-Vento-2026!", C=canale)
-        try:
-            with contextlib.redirect_stdout(io.StringIO()) as detto:
-                runpy.run_path(os.path.join(LOGIN, "servizi", "elenco", "utente.py"))
-        finally:
-            for k in ("U", "P", "C"):
-                del os.environ[k]
-            for k, v in vecchi.items():
-                if v is None:
-                    del sys.modules[k]
-                else:
-                    sys.modules[k] = v
-        return detto.getvalue().strip(), mondo
-
-    def gia(self, username, type="internal", is_superuser=False):
-        return types.SimpleNamespace(username=username, type=type, is_superuser=is_superuser)
-
-    def test_un_utente_nuovo_nasce_con_la_sua_password_dentro_il_canale(self):
-        detto, mondo = self.lancia()
-        self.assertEqual(detto, "TAKIT-ESITO CREATO GRUPPO-NUOVO")
-        utente = mondo["utenti"]["mario-rossi"]
-        self.assertEqual((utente.name, utente.type, utente.is_active, utente.password), ("mario-rossi", "internal", True, "Cima-Rosa-Vento-2026!"))
-        self.assertEqual(utente.dentro, ["tak_Varese"])                    # il gruppo che il TAK Server legge come canale
-        self.assertIn("tak_Varese", mondo["gruppi"])
-
-    def test_un_utente_che_c_e_gia_cambia_password_e_si_aggiunge_al_canale(self):
-        detto, mondo = self.lancia(utenti=[self.gia("mario-rossi")], gruppi=[types.SimpleNamespace(name="tak_Varese", is_superuser=False)])
-        self.assertEqual(detto, "TAKIT-ESITO CAMBIATO GRUPPO-ESISTENTE")
-        self.assertEqual(mondo["utenti"]["mario-rossi"].password, "Cima-Rosa-Vento-2026!")
-
-    def test_chi_non_e_una_persona_qualunque_non_si_tocca(self):
-        for protetto in (self.gia("akadmin", is_superuser=True), self.gia("takit-elenco", type="service_account"),
-                         self.gia("ak-outpost-1234", type="internal_service_account")):
-            with self.subTest(utente=protetto.username):
-                detto, mondo = self.lancia(nome=protetto.username, utenti=[protetto])
-                self.assertEqual(detto, "TAKIT-ESITO PROTETTO")
-                self.assertEqual(mondo["salvati"], [])
-                self.assertIsNone(mondo["utenti"][protetto.username].password)
-        # e nemmeno si mette qualcuno in un gruppo che da' i poteri di amministratore
-        detto, mondo = self.lancia(canale="Capi", gruppi=[types.SimpleNamespace(name="tak_Capi", is_superuser=True)])
-        self.assertEqual(detto, "TAKIT-ESITO GRUPPO-PROTETTO")
-        self.assertEqual(mondo["salvati"], [])
-
-    def test_se_qualcosa_va_storto_dice_che_cosa_senza_la_password(self):
-        detto, _ = self.lancia(rotto=True)
-        self.assertEqual(detto, "TAKIT-ESITO ERRORE RuntimeError")
-
-
-class PulsanteDellUtente(unittest.TestCase):
-    """azioni/utente.sh, con un Docker finto al posto di Authentik."""
-
-    def setUp(self):
-        self.base = finto.cartella_temporanea(self)
-        self.segreti, self.registro = os.path.join(self.base, "segreti.env"), os.path.join(self.base, "docker.txt")
-        with open(self.segreti, "w") as f:
-            f.write("LDAP_SERVIZIO_PASSWORD=segreto-dell-elenco\n")
-        self.docker = os.path.join(self.base, "docker")
-        self.risponde("TAKIT-ESITO CREATO GRUPPO-NUOVO", "PRONTO 4 tak_Prova, tak_Varese")
-
-    def risponde(self, autentica, elenco, acceso="true"):
-        with open(self.docker, "w") as f:
-            f.write(f"""#!/bin/bash
-echo "$*" | head -n 1 | cut -c1-90 >> {self.registro}
-case "$1" in
-  inspect) echo {acceso} ;;
-  exec) case "$*" in
-          *"ak shell -c"*) echo "ambiente: U=$U C=$C P=${{P:+c-e}}" >> {self.registro}
-                          echo "### authentik shell"; echo "{autentica}"; echo "riga di errore di authentik" >&2 ;;
-          *) cat > /dev/null; echo "{elenco}" ;;
-        esac ;;
-esac
-""")
-        os.chmod(self.docker, 0o755)
-
-    def premi(self, ingresso="mario-rossi\nCima-Rosa-Vento-2026!\nVarese\n"):
-        return subprocess.run(["bash", os.path.join(LOGIN, "azioni", "utente.sh")], input=ingresso, capture_output=True, text=True,
-                              env={"PATH": os.environ["PATH"], "TAKIT_SEGRETI": self.segreti, "TAKIT_DOCKER": self.docker})
-
-    def chiamate(self):
-        try:
-            with open(self.registro) as f:
-                return f.read()
-        except OSError:
-            return ""
-
-    def test_crea_l_utente_dentro_authentik_e_chiede_all_elenco_se_si_vede(self):
-        r = self.premi()
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        for pezzo in ('✔ Utente "mario-rossi" creato nel login.', '✔ Canale "Varese" creato (nel login e\' il gruppo tak_Varese)',
-                      "✔ L'elenco che legge il TAK Server lo mostra gia'."):
-            self.assertIn(pezzo, r.stdout)
-        chiamate = self.chiamate()
-        # dentro il contenitore di Authentik, con il suo ambiente di gestione; i tre valori passano dall'ambiente
-        self.assertIn("exec -e U -e P -e C takit-identita-server-1 ak shell -c", chiamate)
-        self.assertIn("ambiente: U=mario-rossi C=Varese P=c-e", chiamate)
-        self.assertNotIn("Cima-Rosa-Vento-2026!", chiamate + r.stdout + r.stderr)
-
-    def test_dice_se_l_utente_c_era_gia_e_se_l_elenco_non_lo_mostra_ancora(self):
-        self.risponde("TAKIT-ESITO CAMBIATO GRUPPO-ESISTENTE", "PRONTO 4 tak_Prova")
-        r = self.premi()
-        self.assertEqual(r.returncode, 0)
-        self.assertIn("c'era gia'. La password e' quella nuova.", r.stdout)
-        self.assertIn("! L'utente e' nel login, ma l'elenco che legge il TAK Server non mostra ancora il canale", r.stdout)
-        self.risponde("TAKIT-ESITO CREATO GRUPPO-NUOVO", "NON-RISPONDE OSError")
-        self.assertIn("l'elenco che legge il TAK Server non risponde", self.premi().stdout)
-
-    def test_i_guasti_si_spiegano(self):
-        self.risponde("TAKIT-ESITO PROTETTO", "")
-        r = self.premi("akadmin\nCima-Rosa-Vento-2026!\nVarese\n")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("non e' un utente qualunque", r.stdout)
-        self.risponde("TAKIT-ESITO GRUPPO-PROTETTO", "")
-        self.assertIn("da' i poteri di amministratore", self.premi().stdout)
-        self.risponde("TAKIT-ESITO ERRORE OperationalError", "")
-        r = self.premi()
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("il login non ha creato l'utente (OperationalError)", r.stdout)
-        self.assertIn("riga di errore di authentik", r.stdout)
-        self.risponde("", "")                                    # Authentik non dice niente di comprensibile
-        r = self.premi()
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("il login non ha creato l'utente.", r.stdout)
-
-    def test_quello_che_arriva_storto_non_parte(self):
-        for ingresso, perche in (("due parole\nCima-Rosa-Vento-2026!\nVarese\n", "nome utente"), ("mario-rossi\ncorta\nVarese\n", "almeno 12"),
-                                 ("mario-rossi\nCima-Rosa-Vento-2026!\nNo\n", "canale"), ("", "nome utente")):
-            with self.subTest(ingresso=ingresso):
-                r = self.premi(ingresso)
-                self.assertEqual(r.returncode, 1)
-                self.assertIn(perche, r.stdout)
-        self.assertEqual(self.chiamate(), "")
-        self.risponde("", "", acceso="false")
-        r = self.premi()
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("il login non e' acceso", r.stdout)
-        self.assertNotIn("ak shell", self.chiamate())
-
-    def test_la_scheda_chiede_i_tre_campi_nell_ordine_in_cui_il_file_li_legge(self):
-        import json
-        with open(os.path.join(LOGIN, "modulo.json"), encoding="utf-8") as f:
-            scheda = json.load(f)
-        azione = [a for a in scheda["azioni"] if a["id"] == "utente"][0]
-        self.assertEqual([(c["id"], c["tipo"]) for c in azione["chiede"]],
-                         [("utente", "nome"), ("password", "password-nuova"), ("canale", "nome")])
-        self.assertEqual(scheda["formato"], 4)
-
-
 class ConfigurazioneDelTakServer(unittest.TestCase):
     """I due programmi che cambiano CoreConfig.xml guardano i valori, non com'e' scritta la riga: il TAK
     Server ogni tanto riscrive il file a modo suo, e un confronto alla lettera lo farebbe ripartire per niente."""
@@ -522,6 +322,13 @@ class ConfigurazioneDelTakServer(unittest.TestCase):
     def test_l_elenco_si_scrive_una_volta_e_poi_si_lascia_stare(self):
         self.assertEqual(self.elenco(), (0, "cambiata"))
         scritta = self.leggi()
+        # le due voci come nella configurazione che documenta TAK Portal (docs/authentik-tak-server.md)
+        self.assertIn('<auth default="ldap" x509groups="true" x509addAnonymous="false" x509useGroupCache="true" '
+                      'x509useGroupCacheDefaultActive="true" x509checkRevocation="true">', scritta)
+        for pezzo in ('userstring="cn={username},ou=users,dc=takldap"', 'updateinterval="60"', 'groupprefix="cn=tak_"',
+                      'groupNameExtractorRegex="cn=tak_(.*?)(?:,|$)"', 'serviceAccountDN="cn=adm_ldapservice,ou=users,dc=takldap"',
+                      'groupBaseRDN="ou=groups,dc=takldap"', 'userBaseRDN="ou=users,dc=takldap"', 'dnAttributeName="DN"', 'nameAttr="CN"'):
+            self.assertIn(pezzo, scritta)
         self.assertEqual(self.elenco(), (0, ""))
         self.assertEqual(self.leggi(), scritta)
         # cambia la password dell'utente di servizio: cambia solo quella
@@ -538,12 +345,23 @@ class ConfigurazioneDelTakServer(unittest.TestCase):
         connettore = re.search(r'<connector port="8446"[^>]*/>', testo).group(0)
         girato = ('<connector keystorePass="segreto-dei-certificati" keystoreFile="certs/files/letsencrypt-server-cert.jks" '
                   'keystore="JKS" _name="cert_https" clientAuth="false" port="8446" />')
-        nuovo = testo.replace(voce, girata).replace(connettore, girato).replace('<auth default="ldap">', '<auth x509groups="true" default="ldap">')
+        nuovo = testo.replace(voce, girata).replace(connettore, girato).replace('<auth default="ldap" x509groups="true"', "<auth x509groups='true'  default = \"ldap\"")
         self.assertNotEqual(nuovo, testo)
         self.scrivi(nuovo)
         self.assertEqual(self.elenco(), (0, ""))
         self.assertEqual(self.connettore(), (0, ""))
         self.assertEqual(self.leggi(), nuovo)
+
+    def test_la_voce_auth_tiene_quello_che_aveva_di_suo_e_prende_quello_che_serve(self):
+        self.scrivi(self.ESEMPIO.replace("<auth>", '<auth x509groups="false" default="file" x509tokenAuth="true">'))
+        self.assertEqual(self.elenco(), (0, "cambiata"))
+        from xml.dom import minidom
+        voce = minidom.parse(self.file).getElementsByTagName("auth")[0]
+        self.assertEqual({k: voce.getAttribute(k) for k in ("default", "x509groups", "x509addAnonymous", "x509useGroupCache",
+                                                             "x509useGroupCacheDefaultActive", "x509checkRevocation", "x509tokenAuth")},
+                         {"default": "ldap", "x509groups": "true", "x509addAnonymous": "false", "x509useGroupCache": "true",
+                          "x509useGroupCacheDefaultActive": "true", "x509checkRevocation": "true", "x509tokenAuth": "true"})
+        self.assertEqual(self.elenco(), (0, ""))
 
     def test_una_password_con_segni_strani_resta_un_file_valido(self):
         strana = 'con "virgolette" & <segni> \'vari\''
