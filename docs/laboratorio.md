@@ -168,3 +168,39 @@ Non dipende dalle scelte dello stack: il contenitore del database non usa la car
 servizi ora sostituisce quel controllo con la sola risposta del database (`pg_isready`). Si perde la verifica
 dei file del database, che comunque non riusciva nemmeno a partire. Per applicarlo: "Aggiorna l'installazione"
 nella pagina del TAK Server; il database viene ricreato, i dati restano nel loro volume.
+
+### L'autorità di certificazione: che cosa c'è e che cosa manca (17/11/2026)
+
+Osservazione di Andrea: l'installazione non gli ha mai chiesto i dati dell'autorità di certificazione né
+dell'autorità intermedia. Ha ragione, e per un server vero non va bene.
+
+Che cosa c'è oggi sul server di prova:
+
+- una sola autorità, la radice, di nome `takit-ca`, con dati generici scelti dallo stack senza chiedere:
+  paese `IT`, regione `IT`, città `takit`, organizzazione `TAK` (il valore di fabbrica del pacchetto), unità
+  `takit`. Vale dieci anni;
+- **nessuna autorità intermedia**: i certificati del server, dell'amministratore e quello di prova `user` sono
+  firmati direttamente dalla radice e valgono due anni;
+- la firma dei certificati dei telefoni all'arruolamento (porta 8446) non è configurata: nel file di esempio
+  la voce `certificateSigning` è solo un segnaposto.
+
+Da dove viene: il contenitore ufficiale dei certificati del pacchetto hardened (`generateClusterCerts.sh`)
+crea solo la radice e tre certificati, e non chiede nulla. L'intermedia è un passo in più della guida di TAK
+Server (`makeCert.sh ca <nome>`), quello che fa infra-TAK sul server di oggi (intermedia `INTERMEDIATECA`,
+organizzazione `TAKIT`).
+
+Un fatto da non ripetere: lo script ufficiale dà all'intermedia due anni di vita, come a un certificato
+qualsiasi. È coerente con quello che si vede sul server di oggi, dove l'intermedia scade il 14/09/2028, prima
+di certificati che ha firmato.
+
+Che cosa va fatto, prima di arruolare qualunque telefono (adesso rifare costa zero):
+
+1. la console chiede i dati dell'autorità **prima** di installare il TAK Server: organizzazione, unità, città,
+   regione, paese, nome della radice, nome dell'intermedia;
+2. il modulo crea radice e intermedia; server, amministratore e telefoni sono firmati dall'intermedia;
+3. l'intermedia vive molto più a lungo dei certificati che firma;
+4. si configura la firma all'arruolamento;
+5. sul server di prova si rifanno i certificati con un pulsante esplicito.
+
+Da decidere più avanti, per il passaggio del server vero: portare nello stack l'autorità di oggi (i telefoni
+restano collegati) oppure farne una nuova (tutti rifanno l'arruolamento).
