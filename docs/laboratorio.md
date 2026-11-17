@@ -277,4 +277,6 @@ Se l'arruolamento non va, le righe che servono:
 `docker logs --tail 60 takit-nucleo-tak-server-1 2>&1 | grep -i -E "8446|keystore|letsencrypt"`.
 
 Resta da fare: il rinnovo. L'ingresso rinnova da solo, ma il deposito del TAK Server si aggiorna solo con
-"Aggiorna l'installazione". Finché non c'è un automatismo, va premuto almeno una volta ogni due mesi.
+"Aggiorna l'installazione". Il certificato vale 90 giorni e Caddy lo rinnova circa 30 giorni prima della
+scadenza: finché non c'è un automatismo il pulsante va premuto una volta al mese, così un giro cade di sicuro
+tra il rinnovo e la scadenza.
