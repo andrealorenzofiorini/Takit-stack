@@ -8,6 +8,7 @@ import http.client
 import http.server
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -380,10 +381,15 @@ class CertificatoDellAmministratore(unittest.TestCase):
         self.assertEqual(os.stat(self.esce).st_mode & 0o777, 0o600)
         dentro = self.openssl("pkcs12", "-in", self.esce, "-passin", "env:P", "-info", "-nodes", P=PASSWORD)
         self.assertEqual(dentro.returncode, 0, dentro.stderr)
-        self.assertIn("CN = admin", dentro.stdout)            # il certificato dell'amministratore
-        self.assertIn("CN = takit-ca", dentro.stdout)         # e quello dell'autorita' che lo ha firmato
-        self.assertIn("PRIVATE KEY", dentro.stdout)
-        self.assertIn("pbeWithSHA1And3-KeyTripleDES-CBC", dentro.stdout + dentro.stderr)    # la cifratura che importano tutti
+        # i nomi, senza spazi: le versioni di openssl li scrivono in modi diversi. Qui non si stampa mai tutto
+        # quello che c'e' dentro, nemmeno quando una prova fallisce: c'e' una chiave, anche se fatta per la prova
+        soggetti = [s.replace(" ", "") for s in re.findall(r"^subject=(.*)$", dentro.stdout, re.M)]
+        self.assertEqual(len(soggetti), 2, soggetti)
+        self.assertTrue(soggetti[0].endswith("CN=admin"), soggetti)          # il certificato dell'amministratore
+        self.assertTrue(soggetti[1].endswith("CN=takit-ca"), soggetti)       # e quello dell'autorita' che lo ha firmato
+        self.assertTrue("PRIVATE KEY" in dentro.stdout, "nel file manca la chiave")
+        self.assertTrue("pbeWithSHA1And3-KeyTripleDES-CBC" in dentro.stdout + dentro.stderr,
+                        "la cifratura non e' quella che importano tutti")
         self.assertNotEqual(self.openssl("pkcs12", "-in", self.esce, "-passin", "pass:" + self.SEGRETO, "-noout").returncode, 0)
         for segreto in (PASSWORD, self.SEGRETO, "altro-segreto-456"):
             self.assertNotIn(segreto, r.stdout + r.stderr)
