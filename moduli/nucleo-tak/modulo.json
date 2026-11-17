@@ -18,7 +18,7 @@
     {"tipo": "porta", "valore": 8443, "accesso": "certificato"},
     {"tipo": "porta", "valore": 8446, "accesso": "login"}
   ],
-  "segreti": ["TAK_DB_PASSWORD", "TAK_CERT_PASSWORD"],
+  "segreti": ["TAK_DB_PASSWORD", "TAK_CERT_PASSWORD", "LDAP_SERVIZIO_PASSWORD"],
   "dati": [
     {"nome": "certificati", "tipo": "cartella", "nota": "Certificati e chiavi della CA. Persi questi, tutti i dispositivi rifanno l'arruolamento.", "percorso": "pacchetto-aperto/tak/certs/files"},
     {"nome": "CoreConfig.xml", "tipo": "file", "nota": "Configurazione del server.", "percorso": "pacchetto-aperto/tak/CoreConfig.xml"},
@@ -46,7 +46,7 @@
      "descrizione": "Prende dall'ingresso il certificato pubblico più recente. Se è cambiato il TAK Server riparte: due o tre minuti in cui i dispositivi si scollegano e poi rientrano.",
      "file": "azioni/certificato-pubblico.sh", "argomenti": [], "ogni_notte": true},
     {"id": "utente", "nome": "Crea o cambia un utente per l'arruolamento",
-     "descrizione": "Un nome e una password con cui un dispositivo chiede il suo certificato. È il modo semplice della guida, in attesa degli utenti presi dal login.",
+     "descrizione": "Un nome e una password con cui un dispositivo chiede il suo certificato. Serve solo dove non c'è il login: dove c'è, gli utenti si creano lì.",
      "file": "azioni/utente.sh", "argomenti": [],
      "chiede": [{"id": "utente", "nome": "Nome utente", "tipo": "nome", "esempio": "mario-rossi",
                  "descrizione": "Compare sulla mappa come nome del dispositivo."},

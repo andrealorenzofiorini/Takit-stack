@@ -28,10 +28,48 @@ LE_NOME=letsencrypt-server-cert      # il nome che usa la guida per il deposito 
 segreto() { sed -n "s/^$1=//p" "$TAKIT_SEGRETI" | head -n 1; }
 PASS_DB=$(segreto TAK_DB_PASSWORD)
 PASS_CERT=$(segreto TAK_CERT_PASSWORD)
+PASS_ELENCO=$(segreto LDAP_SERVIZIO_PASSWORD)      # c'e' solo dove c'e' un login; vedi piu' sotto
 [ -n "$PASS_DB" ] && [ -n "$PASS_CERT" ] || { echo "ERRORE: tra i segreti mancano quelli del TAK Server."; exit 1; }
 REGISTRI="$TAKIT_DATI/nucleo-tak/costruzione"
 mkdir -p "$REGISTRI"
-nascondi() { sed -e "s/$PASS_CERT/•••/g" -e "s/$PASS_DB/•••/g"; }
+nascondi() {
+  if [ -n "$PASS_ELENCO" ]; then sed -e "s/$PASS_CERT/•••/g" -e "s/$PASS_DB/•••/g" -e "s/$PASS_ELENCO/•••/g"
+  else sed -e "s/$PASS_CERT/•••/g" -e "s/$PASS_DB/•••/g"; fi
+}
+
+# ---- Utenti e gruppi: l'elenco (LDAP) del login, se su questo server c'e'.
+# Il motore dice quali interfacce sono pronte davvero; l'elenco e' l'interfaccia "ldap", che offre il login.
+# Chi la offre risponde al nome "takit-elenco", porta 3389, e lascia tra i segreti la password dell'utente
+# di servizio. Senza elenco il TAK Server resta con gli utenti scritti nel suo file, com'e' appena installato.
+DA_RIAVVIARE="$TAKIT_DATI/nucleo-tak/da-riavviare"     # lo lascia chi cambia la configurazione a server acceso
+elenco_pronto() {
+  case " ${TAKIT_INTERFACCE_PRONTE:-} " in *" ldap "*) [ -n "$PASS_ELENCO" ] ;; *) return 1 ;; esac
+}
+# La configurazione dice gia' di leggere utenti e password dall'elenco?
+elenco_in_uso() {
+  grep -Eq '<auth\b[^>]*\bdefault="ldap"' "$APERTO/tak/CoreConfig.xml" 2>/dev/null
+}
+# Scrive nella configurazione da dove leggere utenti e gruppi (servizi/elenco.py). Si puo' rilanciare.
+scrivi_l_elenco() {
+  if ! elenco_pronto; then
+    if elenco_in_uso; then
+      echo "  ✔ utenti e gruppi: dall'elenco del login (gia' scritto nella configurazione)"
+    else
+      echo "  - utenti e gruppi: su questo server non c'e' un login con l'elenco; restano quelli del TAK Server"
+    fi
+    return 0
+  fi
+  local esito
+  esito=$(PASS_ELENCO="$PASS_ELENCO" python3 "$(dirname "${BASH_SOURCE[0]}")/elenco.py" "$APERTO/tak/CoreConfig.xml") \
+    || { echo "$esito"; return 1; }
+  if [ "$esito" = "cambiata" ]; then
+    echo "  ✔ utenti e gruppi: da adesso il TAK Server li legge dall'elenco del login"
+    # a server acceso la configurazione nuova vale solo dopo un riavvio: lo fa il passo dopo l'accensione
+    if [ "$("$D" inspect -f '{{.State.Running}}' "$SERVER" 2>/dev/null)" = "true" ]; then : > "$DA_RIAVVIARE"; fi
+  else
+    echo "  ✔ utenti e gruppi: dall'elenco del login"
+  fi
+}
 
 # I file di costruzione del pacchetto sono scritti per BuildKit, il costruttore attuale di Docker. Con quello
 # vecchio il database non nasce: dopo la riga "VOLUME" butta via quello che viene scritto in quella cartella,

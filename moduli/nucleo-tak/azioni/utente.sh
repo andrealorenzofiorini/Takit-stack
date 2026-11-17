@@ -18,6 +18,11 @@ if [ "${#PAROLA}" -lt 15 ] || ! [[ $PAROLA =~ [A-Z] ]] || ! [[ $PAROLA =~ [a-z] 
   echo "  I segni che accetta: - _ ! @ # \$ % ^ & * ( ) { } [ ] + = ~ | : ; < > , . / ?"
   exit 1
 fi
+if elenco_in_uso; then
+  echo "ERRORE: su questo server utenti e password stanno nel login, non nel TAK Server: un utente creato qui non potrebbe entrare."
+  echo "  L'utente va creato nella pagina del login. Per farlo vedere in un canale va messo in un gruppo il cui nome inizia con tak_"
+  exit 1
+fi
 if [ "$("$D" inspect -f '{{.State.Running}}' "$SERVER" 2>/dev/null)" != "true" ]; then
   echo "ERRORE: il TAK Server non e' acceso: l'utente si crea a server acceso."
   exit 1

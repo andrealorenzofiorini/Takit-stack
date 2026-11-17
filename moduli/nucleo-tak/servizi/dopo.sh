@@ -8,6 +8,9 @@ QUI_SERVIZI=$(cd "$(dirname "$0")" && pwd)
 source "$QUI_SERVIZI/comune.sh"
 source "$QUI_SERVIZI/arruolamento.sh"
 
+# la configurazione e' stata cambiata a server acceso (lo dice prepara.sh): va riletta
+if [ -e "$DA_RIAVVIARE" ]; then TAKIT_RIAVVIA=si; fi
+
 # In una installazione il server sta partendo proprio adesso: lo si lascia finire prima di qualunque riavvio.
 # Chi ha appena cambiato i certificati (TAKIT_RIAVVIA) lo riavvia comunque: inutile aspettarlo due volte.
 if [ -z "${TAKIT_RIAVVIA:-}" ]; then
@@ -28,7 +31,19 @@ if [ -n "$LE_CAMBIATO$CONNETTORE_CAMBIATO${TAKIT_RIAVVIA:-}" ]; then
   "$D" restart "$SERVER" >/dev/null || { echo "ERRORE: non riesco a riavviare il TAK Server. Prova con \"Riavvia\" nella sua pagina."; exit 1; }
   sleep "${TAKIT_ATTESA_RIAVVIO:-15}"    # la porta di prima resta aperta qualche istante: si aspetta che riparta davvero
   aspetta_il_server || exit 1
+  rm -f "$DA_RIAVVIARE"
   echo "  ✔ ripartito: risponde sulla porta 8443"
+fi
+
+if elenco_in_uso; then
+  echo "== Utenti e gruppi"
+  # il TAK Server deve arrivare all'elenco del login: stesso controllo che farebbe lui, dal suo contenitore
+  if "$D" exec "$SERVER" bash -c '(exec 3<>/dev/tcp/takit-elenco/3389) 2>/dev/null'; then
+    echo "  ✔ il TAK Server raggiunge l'elenco del login"
+  else
+    echo "! Il TAK Server non raggiunge l'elenco di utenti e gruppi: nome e password non verranno accettati."
+    echo "    Nella pagina del login premi \"Controlla l'elenco di utenti e gruppi\"."
+  fi
 fi
 
 echo "== Amministratore"

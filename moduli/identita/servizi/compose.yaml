@@ -4,6 +4,13 @@
 # nella cartella dei dati dello stack, e Authentik legge dalla cartella "login" del motore il file con le
 # pagine dello stack che passano dal login (un "blueprint": lo applica da solo).
 # Acceso sul server di prova dal 16/11/2026.
+#
+# In piu' c'e' l'elenco di utenti e gruppi (LDAP) che legge il TAK Server: e' l'"avamposto LDAP" di
+# Authentik, un contenitore a parte (identita-ldap). Authentik saprebbe accenderlo da solo, ma solo avendo in
+# mano Docker, cioe' tutto il server: qui lo accende questo file, come dice la sua documentazione
+# ("Manual outpost deployment in Docker Compose"), e ad Authentik si da' soltanto la chiave con cui
+# riconoscerlo. Non apre nessuna porta sul server: gli altri contenitori dello stack lo raggiungono con il
+# nome "takit-elenco", porta 3389.
 services:
   identita-db:
     image: docker.io/library/postgres:16-alpine
@@ -31,6 +38,9 @@ services:
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_POSTGRESQL__USER: authentik
       AUTHENTIK_POSTGRESQL__PASSWORD: ${IDENTITA_DB_PASSWORD:?}
+      # per il file dell'elenco (LDAP): la password dell'utente di servizio e la chiave dell'avamposto
+      TAKIT_ELENCO_PASSWORD: ${LDAP_SERVIZIO_PASSWORD:?}
+      TAKIT_ELENCO_CHIAVE: ${IDENTITA_TOKEN_LDAP:?}
     ports:
       - "127.0.0.1:9000:9000"
     volumes:
@@ -51,6 +61,9 @@ services:
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_POSTGRESQL__USER: authentik
       AUTHENTIK_POSTGRESQL__PASSWORD: ${IDENTITA_DB_PASSWORD:?}
+      # per il file dell'elenco (LDAP): la password dell'utente di servizio e la chiave dell'avamposto
+      TAKIT_ELENCO_PASSWORD: ${LDAP_SERVIZIO_PASSWORD:?}
+      TAKIT_ELENCO_CHIAVE: ${IDENTITA_TOKEN_LDAP:?}
     volumes:
       - ${TAKIT_DATI:?}/identita/media:/media
       - ${TAKIT_DATI:?}/identita/templates:/templates
@@ -59,3 +72,16 @@ services:
     depends_on:
       identita-db:
         condition: service_healthy
+  identita-ldap:
+    image: ghcr.io/goauthentik/ldap:${IDENTITA_VERSIONE:-2026.8.3}
+    restart: unless-stopped
+    environment:
+      AUTHENTIK_HOST: http://identita-server:9000
+      AUTHENTIK_INSECURE: "true"
+      AUTHENTIK_TOKEN: ${IDENTITA_TOKEN_LDAP:?}
+    networks:
+      default:
+        aliases:
+          - takit-elenco        # il nome con cui lo cercano gli altri moduli (interfaccia "ldap")
+    depends_on:
+      - identita-server

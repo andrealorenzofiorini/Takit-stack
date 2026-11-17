@@ -283,7 +283,8 @@ class Motore(Banco):
             comando = json.load(f)
         r = subprocess.run(comando + ["config", "--services"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(sorted(r.stdout.split()), ["identita-db", "identita-server", "identita-worker", "ingresso", "nucleo-tak-db", "nucleo-tak-server"])
+        self.assertEqual(sorted(r.stdout.split()), ["identita-db", "identita-ldap", "identita-server", "identita-worker", "ingresso", "nucleo-tak-db",
+                                                   "nucleo-tak-server"])
 
 
 class UnModulo(Banco):
@@ -430,6 +431,16 @@ class UnModulo(Banco):
         self.assertEqual(ai_pulsanti["TAKIT_CERTIFICATI_PUBBLICI"], dove)
         self.assertEqual(ai_pulsanti["TAKIT_DOCKER"], self.imp.docker)
 
+    def test_i_file_del_modulo_sanno_quali_interfacce_sono_pronte_davvero(self):
+        self.con_i_ganci(prepara=f'echo "pronte: [$TAKIT_INTERFACCE_PRONTE]" >> {self.registro}')
+        codice, testo = self.fai("ingresso", "installa")
+        self.assertEqual(codice, 0, testo)
+        # solo quelle dei moduli gia' installati: l'ingresso si sta installando adesso, il login non c'e' ancora
+        self.assertIn("pronte: []", self.chiamate())
+        codice, testo = self.fai("ingresso", "installa")
+        self.assertIn("pronte: [https]", self.chiamate())
+        self.assertEqual(lib.interfacce_pronte(lib.carica_stack(self.imp), self.imp), ["https"])
+
     def test_prima_e_dopo_l_accensione_il_modulo_fa_la_sua_parte(self):
         self.con_i_ganci()
         codice, testo = self.fai("ingresso", "installa")
@@ -571,7 +582,9 @@ ESEMPIO = """<Configuration>
         <connector port="8446" clientAuth="false" _name="cert_https"/>
     </network>
     <auth>
-        <!-- <ldap password="atakatak"/> -->
+        <!-- Example OpenLDAP -->
+        <!-- <ldap url="ldap://hostname.bbn.com/" userstring="uid={username},ou=People" updateinterval="60" style="DS"/> -->
+        <File location="UserAuthenticationFile.xml"/>
     </auth>
     <repository>
         <connection url="jdbc:postgresql://tak-database:5432/cot" username="martiuser" password="" />
@@ -653,6 +666,7 @@ class PreparazioneDelTakServer(unittest.TestCase):
         self.files = os.path.join(self.aperto, "tak", "certs", "files")
         self.risposte = dict(RISPOSTE)
         self.pubblici = os.path.join(self.dati, "ingresso", "caddy", "caddy", "certificates")
+        self.in_piu = {}
 
     def scrivi_docker(self, in_piu=""):
         """Fa finta: segna le chiamate (con l'ambiente che conta), "cp" lascia i certificati preparati dalla prova."""
@@ -681,6 +695,7 @@ exit 0
                     "TAKIT_PACCHETTO": self.pacchetto, "TAKIT_DOCKER": self.docker, "TAKIT_DOMINIO": "prova.esempio.org",
                     "TAKIT_CERTIFICATI_PUBBLICI": self.pubblici, "TAKIT_ATTESA_CERTIFICATO": "1"}
         ambiente.update({"TAKIT_RISPOSTA_" + k: v for k, v in self.risposte.items()})
+        ambiente.update(self.in_piu)
         return ambiente
 
     def prepara(self, radice="prova-radice", intermedia="prova-intermedia"):
@@ -968,6 +983,78 @@ exit 0
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(chiamate, ["restart", "exec certmod"])
         self.assertNotIn("segreto-dei-certificati", r.stdout + r.stderr)
+
+    # ---- utenti e gruppi dall'elenco (LDAP) del login
+
+    def con_l_elenco(self):
+        """Su questo server c'e' un login installato che offre l'elenco, e il suo segreto."""
+        with open(self.segreti, "a") as f:
+            f.write("LDAP_SERVIZIO_PASSWORD=segreto-dell-elenco\n")
+        self.in_piu = {"TAKIT_INTERFACCE_PRONTE": "accesso-protetto https ldap oidc"}
+
+    def test_senza_un_login_utenti_e_gruppi_restano_quelli_del_tak_server(self):
+        r = self.prepara()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("non c'e' un login con l'elenco", r.stdout)
+        testo = self.configurazione()
+        self.assertIn("    <auth>\n", testo)
+        self.assertNotIn("takit-elenco", testo)
+
+    def test_con_il_login_il_tak_server_legge_utenti_e_gruppi_dall_elenco(self):
+        self.con_l_elenco()
+        r = self.prepara()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("da adesso il TAK Server li legge dall'elenco del login", r.stdout)
+        testo = self.configurazione()
+        # nome e password si controllano sull'elenco; il resto della voce <auth> resta com'era
+        self.assertIn('<auth default="ldap">', testo)
+        self.assertIn('<File location="UserAuthenticationFile.xml"/>', testo)
+        self.assertIn("<!-- Example OpenLDAP -->", testo)
+        # la voce dell'elenco, come nell'esempio ufficiale (indirizzo, nome utente, intervallo, stile DS) piu' l'utente di servizio
+        voce = [x for x in testo.split("\n") if x.strip().startswith("<ldap ")]
+        self.assertEqual(len(voce), 1)
+        for pezzo in ('url="ldap://takit-elenco:3389"', 'userstring="cn={username},ou=users,dc=takldap"', 'updateinterval="60"',
+                      'style="DS"', 'groupprefix="cn=tak_"', 'groupNameExtractorRegex="cn=tak_(.*?)(?:,|$)"',
+                      'serviceAccountDN="cn=takit-elenco,ou=users,dc=takldap"', 'serviceAccountCredential="segreto-dell-elenco"',
+                      'groupBaseRDN="ou=groups,dc=takldap"', 'userBaseRDN="ou=users,dc=takldap"'):
+            self.assertIn(pezzo, voce[0])
+        # per lo schema del file l'elenco viene prima della voce <File>
+        self.assertLess(testo.index("<ldap url="), testo.index("<File location="))
+        self.assertNotIn("segreto-dell-elenco", r.stdout + r.stderr)
+        # a server spento non serve segnare un riavvio; rilanciata, non cambia nulla
+        self.assertFalse(os.path.exists(os.path.join(self.dati, "nucleo-tak", "da-riavviare")))
+        r = self.prepara()
+        self.assertIn("utenti e gruppi: dall'elenco del login", r.stdout)
+        self.assertEqual(self.configurazione(), testo)
+
+    def test_se_la_configurazione_cambia_a_server_acceso_il_passo_dopo_lo_riavvia_una_volta(self):
+        self.assertEqual(self.prepara().returncode, 0)             # installato quando il login non c'era
+        with open(os.path.join(self.dati, "server-acceso"), "w") as f:
+            f.write("")
+        self.con_l_elenco()
+        self.assertEqual(self.prepara().returncode, 0)             # "Aggiorna l'installazione", adesso che il login c'e'
+        segno = os.path.join(self.dati, "nucleo-tak", "da-riavviare")
+        self.assertTrue(os.path.exists(segno))
+        r, chiamate = self.dopo()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual([x for x in chiamate if x == "restart"], ["restart"])
+        self.assertFalse(os.path.exists(segno))
+        self.assertIn("il TAK Server raggiunge l'elenco del login", r.stdout)
+        self.assertIn("exec takit-nucleo-tak-server-1 bash -c (exec 3<>/dev/tcp/takit-elenco/3389)", self.docker_chiamato())
+        r, chiamate = self.dopo()                                   # la volta dopo non c'e' piu' niente da rileggere
+        self.assertNotIn("restart", chiamate)
+
+    def test_dove_c_e_l_elenco_il_pulsante_dell_utente_dice_dove_si_creano_gli_utenti(self):
+        self.con_l_elenco()
+        self.assertEqual(self.prepara().returncode, 0)
+        with open(os.path.join(self.dati, "server-acceso"), "w") as f:
+            f.write("")
+        os.unlink(self.registro)
+        r = self.utente("mario-rossi\nCima-Rosa-Vento-2026!\n")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("utenti e password stanno nel login", r.stdout)
+        self.assertIn("tak_", r.stdout)
+        self.assertNotIn("usermod", self.docker_chiamato())
 
     def utente(self, ingresso):
         return subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", "azioni", "utente.sh")],

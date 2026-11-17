@@ -194,7 +194,36 @@ di sistema, riavvia la console. Non tocca moduli, dati, segreti, password. Con l
 riscrive più il file dell'ingresso e quello del login: rilanciato su un server già in uso avrebbe pubblicato
 gli indirizzi di moduli non installati.
 
+**La prova dei telefoni si fa quando tutta la parte della console è finita.** (Andrea, 17/11)
+Prima si completano utenti dal login e portale, poi si arruola un telefono una volta sola, con il percorso
+vero. Fino ad allora il certificato pubblico sulla porta 8446 è confermato solo dal browser (lucchetto senza
+avvisi), non da un telefono.
+
+**Gli utenti del TAK Server sono quelli del login: il TAK Server li legge da un elenco (LDAP).** (Claude, seguendo la guida ufficiale, 9.6 e 9.7.2)
+È il modo che la guida prevede per avere utenti e gruppi in un posto solo. Authentik offre l'elenco con il
+suo "avamposto LDAP"; il TAK Server lo legge con un utente di servizio, come chiede la guida. I gruppi di
+Authentik il cui nome inizia con `tak_` diventano canali (senza il `tak_`). Nella configurazione del TAK
+Server si scrive solo quello che sta nell'esempio ufficiale (indirizzo, nome dell'utente, intervallo, stile
+"DS"), l'utente di servizio, il filtro dei gruppi e dove stanno utenti e gruppi; nella voce `<auth>` cambia
+solo `default="ldap"`. Restano fuori, da decidere guardando la configurazione del server di oggi: i canali
+scelti dall'app (`x509useGroupCache`), il gruppo degli amministratori (`adminGroup`), la revoca dei
+certificati.
+
+**L'avamposto LDAP lo accende lo stack, non Authentik.** (Claude)
+Authentik lo accenderebbe da solo, ma solo ricevendo in mano Docker, cioè il controllo di tutto il server, e
+Authentik è il programma più esposto a Internet dello stack. La sua documentazione prevede anche l'altro
+modo: il contenitore lo accende chi gestisce il server e ad Authentik si dà la chiave con cui riconoscerlo.
+Il file dell'elenco (un "blueprint") crea fornitore, applicazione, utente di servizio, avamposto e chiave; le
+due cose segrete Authentik le legge dal suo ambiente. L'avamposto non apre porte sul server: lo raggiungono
+solo gli altri contenitori dello stack.
+
+**Dove c'è il login, il pulsante dell'utente di prova non crea più utenti.** (Claude)
+Con `default="ldap"` nome e password si controllano sull'elenco: un utente scritto nel file del TAK Server non
+entrerebbe. Il pulsante resta per i server senza login, e dove il login c'è dice dove si creano gli utenti.
+
 ## Ancora da decidere
 
+- Canali scelti dall'app, gruppo degli amministratori del TAK Server e revoca dei certificati: tre voci della
+  configurazione che la guida pubblica non spiega. Vanno copiate dal server di oggi, non inventate.
 - Le domande aperte dei profili (vedi [quadro.md](quadro.md)).
 - Se CloudTAK resta, ora che ICARO ha la versione Web.

@@ -98,6 +98,12 @@ chi scrive il file: di notte, **se non c'è niente da fare si esce con 0 senza s
 non registra niente, e nell'elenco delle operazioni restano solo le notti in cui il pulsante ha fatto qualcosa
 (lo dice) o non c'è riuscito (esce con un codice diverso da 0). Premuto a mano, risponde sempre.
 
+Tutti i file di un modulo (i passi `prepara` e `dopo`, i pulsanti) ricevono anche
+`TAKIT_INTERFACCE_PRONTE`: le interfacce offerte dai moduli installati su questo server, separate da uno
+spazio. Serve a un modulo che si comporta in due modi secondo quello che trova: il TAK Server legge utenti e
+gruppi dall'elenco del login solo se `ldap` è tra quelle pronte, altrimenti resta con i suoi. Le regole di
+un'interfaccia (nomi, porte, segreti) stanno nella sua descrizione, in `moduli/interfacce.json`.
+
 Come arrivano al file `.sh`:
 
 - i campi arrivano **sull'ingresso** del file, uno per riga, nell'ordine in cui sono scritti nella scheda

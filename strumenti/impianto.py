@@ -278,6 +278,16 @@ def moduli_in_uso(s, imp: Impianto) -> List[str]:
         return []
     return [mid for mid in s.effettivi[imp.profilo][0] if mid in s.moduli]
 
+def interfacce_pronte(s, imp: Impianto) -> List[str]:
+    """Le interfacce offerte dai moduli installati su questo server: quelle su cui un modulo puo' contare
+    davvero, adesso. I file dei moduli le ricevono in TAKIT_INTERFACCE_PRONTE, separate da uno spazio."""
+    installati, pronte = leggi_installati(imp), set()
+    for mid in moduli_in_uso(s, imp):
+        if e_installato(s.moduli[mid], mid, installati):
+            pronte.update(s.moduli[mid].get("offre", []))
+    return sorted(pronte)
+
+
 def pulisci_uscita(grezzo: bytes) -> str:
     testo = grezzo.decode("utf-8", errors="replace")
     return RE_SPORCO.sub("", RE_COLORI.sub("", testo))

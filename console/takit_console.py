@@ -52,7 +52,7 @@ import aggiornamenti  # noqa: E402
 import controlla  # noqa: E402
 import salute  # noqa: E402
 from impianto import (ATTESA_SCRIPT, RISPOSTE, Impianto, ambiente_azione, carica_stack, domande_di,  # noqa: E402,F401
-                      domande_senza_risposta, e_installato, risposte_del_modulo,
+                      domande_senza_risposta, e_installato, interfacce_pronte, risposte_del_modulo,
                       file_sicuro, ha_servizi, lancia_e_segui, leggi, leggi_impianto, leggi_installati, leggi_json,
                       leggi_segreti, moduli_in_uso, nascondi_segreti, pulisci_uscita, scrivi, scrivi_json, togli)
 
@@ -624,6 +624,7 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     nascosti = dict(leggi_segreti(imp))
     nascosti.update({f"campo {c['id']}": campi[c["id"]] for c in chiede if c["tipo"] == "password-nuova"})
     in_piu, regole, preparato = ({"TAKIT_DI_NOTTE": "1"} if di_notte else {}), consegna_di(m, a), ""
+    in_piu["TAKIT_INTERFACCE_PRONTE"] = " ".join(interfacce_pronte(s, imp))
     if regole:
         os.makedirs(imp.p(*PREPARAZIONE), mode=0o700, exist_ok=True)
         os.chmod(imp.p(*PREPARAZIONE), 0o700)

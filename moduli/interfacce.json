@@ -20,7 +20,7 @@
     {
       "id": "ldap",
       "nome": "Elenco di utenti e gruppi (LDAP)",
-      "descrizione": "Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali."
+      "descrizione": "Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali. Chi lo offre risponde, dentro lo stack, al nome takit-elenco sulla porta 3389, con radice dc=takldap (utenti in ou=users, gruppi in ou=groups) e l'utente di servizio cn=takit-elenco, la cui password è il segreto LDAP_SERVIZIO_PASSWORD."
     },
     {
       "id": "identita-gestione",

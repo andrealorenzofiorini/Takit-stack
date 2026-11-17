@@ -1,0 +1,79 @@
+# Elenco di utenti e gruppi (LDAP) per il TAK Server. Lo scrive lo stack takit (moduli/identita): non
+# modificarlo a mano, viene rimesso com'era a ogni "Aggiorna l'installazione" del login.
+# Authentik lo legge e lo applica da solo. Modelli e campi sono quelli di Authentik 2026.8, controllati sul
+# suo sorgente. Le due cose segrete (la password dell'utente di servizio e la chiave dell'avamposto) non
+# stanno qui: Authentik le legge dal suo ambiente, dove le mette il file dei servizi.
+version: 1
+metadata:
+  name: takit - elenco di utenti e gruppi (LDAP)
+  labels:
+    blueprints.goauthentik.io/description: "L'elenco di utenti e gruppi che il TAK Server legge. Lo scrive lo stack takit."
+entries:
+  # prima servono i due flussi che Authentik crea da solo: quello con cui si entra e quello con cui si esce
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        path: default/flow-default-authentication-flow.yaml
+      required: false
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        path: default/flow-default-invalidation-flow.yaml
+      required: false
+  # L'utente di servizio con cui il TAK Server legge l'elenco. Non e' una persona e non entra da nessuna pagina.
+  - model: authentik_core.user
+    id: servizio
+    identifiers:
+      username: takit-elenco
+    attrs:
+      name: "takit: lettura dell'elenco (TAK Server)"
+      type: service_account
+      path: takit/servizi
+      password: !Env TAKIT_ELENCO_PASSWORD
+  # L'elenco. Chi si presenta con nome e password passa dal flusso di accesso normale; l'utente di servizio
+  # puo' leggere tutto l'elenco, gli altri vedono solo se' stessi.
+  - model: authentik_providers_ldap.ldapprovider
+    id: fornitore
+    identifiers:
+      name: takit-elenco
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      base_dn: dc=takldap
+      bind_mode: direct
+      search_mode: direct
+    permissions:
+      - permission: authentik_providers_ldap.search_full_directory
+        user: !KeyOf servizio
+  - model: authentik_core.application
+    id: applicazione
+    identifiers:
+      slug: takit-elenco
+    attrs:
+      name: "Elenco di utenti e gruppi (TAK Server)"
+      provider: !KeyOf fornitore
+      policy_engine_mode: any
+  # L'avamposto: il programma, in un contenitore a parte (identita-ldap), che risponde alle domande LDAP.
+  # Authentik non lo accende: lo accende il file dei servizi dello stack.
+  - model: authentik_outposts.outpost
+    id: avamposto
+    identifiers:
+      name: takit-elenco
+    attrs:
+      type: ldap
+      providers:
+        - !KeyOf fornitore
+      config:
+        authentik_host: http://identita-server:9000/
+        authentik_host_insecure: true
+  # La chiave con cui quel contenitore si presenta ad Authentik. Authentik, creando l'avamposto, gli crea
+  # anche un utente tutto suo: la chiave e' di quell'utente, e vale quanto quella che Authentik farebbe da solo.
+  - model: authentik_core.token
+    identifiers:
+      identifier: takit-elenco-avamposto
+    attrs:
+      key: !Env TAKIT_ELENCO_CHIAVE
+      user: !Find [authentik_core.user, [name, "Outpost takit-elenco Service-Account"]]
+      intent: api
+      expiring: false
+      description: "takit: chiave dell'avamposto dell'elenco (LDAP). La scrive lo stack."

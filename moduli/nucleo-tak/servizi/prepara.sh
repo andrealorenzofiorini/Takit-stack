@@ -75,6 +75,7 @@ fi
 
 echo "== Configurazione"
 scrivi_configurazione || exit 1
+scrivi_l_elenco || exit 1
 permessi_del_pacchetto
 
 echo "== Immagini"

@@ -70,6 +70,9 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 17/11/2026 | La console dietro al login: `https://admin.lab.takit.org` | Funziona al primo colpo: la console si apre "Collegato come akadmin". Il file scritto dal motore è stato applicato da Authentik senza toccare nulla a mano. La pagina di login non è comparsa perché nel browser c'era già la sessione di Authentik del giorno prima: da confermare con una finestra anonima |
 | 17/11/2026 | Preparato, da provare: certificato pubblico sulla porta dell'arruolamento, certificato del server con il nome vero, utente di prova | Vedi sotto, "L'arruolamento di un telefono" |
 | 17/11/2026 | Finestra anonima su `https://admin.lab.takit.org` | Porta al login: chi non è entrato non vede la console |
+| 17/11/2026 | Lucchetto su `https://takserver.lab.takit.org:8446` | **Senza avvisi**: Caddy ha ottenuto il certificato e il TAK Server 5.8 lo usa sulla porta dell'arruolamento |
+| 17/11/2026 | `aggiorna.sh` e giro di ogni notte | `systemctl list-timers takit-notte.timer`: prossima partenza 18/11 alle 04:30:52. Il comando nuovo ha installato il servizio |
+| 17/11/2026 | Prova dei telefoni | Rimandata da Andrea a quando tutta la parte della console è finita |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -294,3 +297,35 @@ già il più recente. Con `systemctl list-timers takit-notte.timer` si vede la p
 
 Non provato: il servizio di sistema vero e il primo rinnovo vero. Se il certificato del 17/11/2026 è di quelli
 da 90 giorni, l'ingresso lo rinnoverà verso metà gennaio 2027: è allora che si vede se di notte tutto gira.
+
+### Utenti e gruppi dal login (17/11/2026, da provare)
+
+Che cosa è cambiato:
+
+- il login ha un contenitore in più, `identita-ldap`: l'elenco di utenti e gruppi (LDAP) di Authentik. Il
+  file `takit-elenco.yaml`, che Authentik applica da solo, crea il fornitore `takit-elenco` (radice
+  `dc=takldap`), la sua applicazione, l'utente di servizio `takit-elenco`, l'avamposto e la sua chiave;
+- il login ha un pulsante, "Controlla l'elenco di utenti e gruppi": fa all'elenco le domande del TAK Server,
+  con il suo utente, e dice quanti utenti e quali canali trova;
+- il TAK Server, se il login è installato, scrive nella sua configurazione `<auth default="ldap">` e la voce
+  `<ldap>`, riparte una volta e controlla di raggiungere l'elenco.
+
+Sul server, in ordine: `bash /opt/takit-stack/aggiorna.sh`; nella pagina del login "Aggiorna l'installazione"
+(Authentik riparte: la console aperta dal login resta senza risposta per qualche minuto, meglio farlo dal
+secondo accesso); poi nella pagina del TAK Server "Aggiorna l'installazione". Prova senza telefono: in
+Authentik un gruppo `tak_Prova` con dentro un utente; "Controlla l'elenco" deve nominarlo; con quell'utente
+si entra in `https://takserver.lab.takit.org:8446`.
+
+Come è stato provato senza il server: il file di Authentik contro lo schema dei "blueprint" di Authentik
+2026.8.3 (l'unica differenza è il nome del permesso, che lo schema vuole corto e il programma, come le prove
+di Authentik stesso, vuole completo); i modelli e l'ordine in cui Authentik crea utente e chiave
+dell'avamposto letti sul suo sorgente; la voce `<ldap>` contro lo schema di CoreConfig e contro il programma
+del TAK Server che la legge (5.7 pubblico); Docker Compose ha letto il progetto con il contenitore nuovo.
+
+**Non provato**, e si vede solo in laboratorio: che Authentik applichi il file al primo colpo (in
+particolare la chiave dell'avamposto, che dipende dall'utente creato da Authentik un attimo prima); che il
+contenitore dell'elenco si colleghi; che il TAK Server 5.8 accetti nome e password di un utente di Authentik.
+
+Se qualcosa non va, le righe che servono:
+`docker logs --tail 30 takit-identita-ldap-1` e
+`docker logs takit-identita-worker-1 2>&1 | grep -i -E "takit-elenco|blueprint" | tail -20`.
