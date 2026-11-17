@@ -32,7 +32,7 @@ from typing import Dict, List, Optional, Tuple
 
 import archivio_s3
 import posta
-from impianto import (Impianto, ambiente_azione, carica_stack, file_sicuro, lancia_e_segui, leggi_impianto,
+from impianto import (Impianto, almeno, ambiente_azione, carica_stack, file_sicuro, lancia_e_segui, leggi_impianto,
                       leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti, scrivi_json)
 
 FILE = ("copie.json",)
@@ -51,7 +51,7 @@ def dati_dichiarati(s, imp: Impianto) -> List[dict]:
     for mid in moduli_in_uso(s, imp):
         m = s.moduli[mid]
         for d in m["dati"]:
-            macchina = m.get("formato") == 3
+            macchina = almeno(m, 3)
             voci.append({"modulo": mid, "nome": d["nome"], "tipo": d["tipo"], "posto": f"{mid}/{cartella_del_dato(d['nome'])}",
                          "percorso": d.get("percorso") if macchina else None,
                          "esporta": d.get("esporta") if macchina else None})

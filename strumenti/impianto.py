@@ -44,6 +44,7 @@ RE_SPORCO = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 USCITA_MAX = 60000          # caratteri tenuti del risultato di un'azione
 USCITA_INIZIO = 15000       # di questi, quanti dall'inizio; il resto dalla fine
 ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
+INGRESSO_MAX = 4096         # quello che un'azione riceve "da tastiera": poche righe
 CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
                    "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta", "github")
 SICUREZZE_POSTA = ("starttls", "ssl", "nessuna")
@@ -170,9 +171,12 @@ def leggi_segreti(imp: Impianto) -> Dict[str, str]:
     return trovati
 
 
+almeno = controlla.almeno      # "la scheda e' almeno di questo formato?": lo usano tutti gli attrezzi
+
+
 def ha_servizi(m: dict) -> bool:
     """Il modulo si installa con il motore (ha i suoi servizi Docker)?"""
-    return m.get("formato") == 3 and isinstance(m.get("servizi"), dict)
+    return almeno(m, 3) and isinstance(m.get("servizi"), dict)
 
 
 def leggi_installati(imp: Impianto) -> Dict[str, dict]:
@@ -285,13 +289,24 @@ def ambiente_azione(imp: Impianto, mid: str, cartella: str, utente: str,
     return ambiente
 
 def lancia_e_segui(comando: List[str], cartella: str, ambiente: Dict[str, str], file_vivo: Optional[str],
-                   attesa: int = ATTESA_SCRIPT) -> Tuple[int, str]:
-    """Lancia un comando e intanto tiene aggiornato un file con le ultime righe, per la pagina."""
+                   attesa: int = ATTESA_SCRIPT, ingresso: Optional[bytes] = None,
+                   nascosti: Optional[Dict[str, str]] = None) -> Tuple[int, str]:
+    """Lancia un comando e intanto tiene aggiornato un file con le ultime righe, per la pagina.
+
+    "ingresso" e' quello che il comando legge da tastiera (poche righe: i campi scritti dall'amministratore).
+    "nascosti" sono valori che non devono comparire nemmeno nelle righe mostrate mentre lavora."""
     try:
-        p = subprocess.Popen(comando, cwd=cartella, env=ambiente, stdin=subprocess.DEVNULL,
+        p = subprocess.Popen(comando, cwd=cartella, env=ambiente,
+                             stdin=subprocess.DEVNULL if ingresso is None else subprocess.PIPE,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
     except OSError as e:
         return 127, f"ERRORE: non riesco ad avviarlo: {e.strerror}"
+    if ingresso is not None:
+        try:        # poche righe: stanno nel tubo senza aspettare che il comando le legga
+            p.stdin.write(ingresso[:INGRESSO_MAX])
+            p.stdin.close()
+        except OSError:
+            pass
     # Di un testo molto lungo si tengono l'inizio e la fine: la causa di un errore sta quasi sempre in fondo.
     pezzi: List[bytes] = []          # l'inizio
     fondo: List[bytes] = []          # le ultime righe, quando l'inizio e' pieno
@@ -311,7 +326,8 @@ def lancia_e_segui(comando: List[str], cartella: str, ambiente: Dict[str, str], 
             if file_vivo and time.time() - quanti[1] > 0.4:
                 quanti[1] = time.time()
                 try:
-                    scrivi(file_vivo, pulisci_uscita(b"".join((pezzi + fondo)[-12:]))[-3000:])
+                    scrivi(file_vivo, nascondi_segreti(pulisci_uscita(b"".join((pezzi + fondo)[-12:])),
+                                                       nascosti or {})[-3000:])
                 except OSError:
                     pass
 

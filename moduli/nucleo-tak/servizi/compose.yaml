@@ -4,7 +4,8 @@
 # Differenze volute rispetto alle istruzioni:
 #  - la cartella tak/ del pacchetto aperto e' montata in /opt/tak, cosi' configurazione, certificati,
 #    utenti e registri restano sul server e finiscono nelle copie (le istruzioni la tengono dentro l'immagine);
-#  - i dati del database stanno in un volume con nome.
+#  - i dati del database stanno in un volume con nome;
+#  - il controllo di salute del database e' ridotto alla sola risposta del database (vedi sotto perche').
 services:
   nucleo-tak-db:
     image: takit/tak-db:corrente
@@ -15,6 +16,17 @@ services:
           - tak-database        # e' il nome che il file di configurazione di esempio si aspetta
     volumes:
       - nucleo-tak-db:/var/lib/postgresql/data
+    # Il controllo di salute ufficiale di questo contenitore, oltre a chiedere al database se risponde, verifica
+    # una lista di file. Nell'immagine costruita dal pacchetto 5.8-RELEASE-103 un file della lista non esiste
+    # (/usr/share/crypto-policies/back-ends/FUTURE/openssl.config): il controllo fallisce sempre e il
+    # contenitore risulta "unhealthy" anche se il database lavora (visto in laboratorio il 17/11/2026).
+    # Qui resta la parte che dice qualcosa: il database risponde. Da rivedere a ogni pacchetto nuovo.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 30s
+      timeout: 30s
+      retries: 10
+      start_period: 120s
   nucleo-tak-server:
     image: takit/takserver:corrente
     restart: unless-stopped

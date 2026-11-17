@@ -21,7 +21,7 @@ import urllib.request
 from typing import Dict, Tuple
 
 import posta
-from impianto import Impianto, carica_stack, leggi_impianto, leggi_json, moduli_in_uso, scrivi_json
+from impianto import Impianto, almeno, carica_stack, leggi_impianto, leggi_json, moduli_in_uso, scrivi_json
 
 FILE = ("aggiornamenti.json",)
 VERSIONI = ("versioni.json",)
@@ -29,7 +29,7 @@ RE_VERSIONE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]{0,40}$")
 
 
 def con_versione(m: dict) -> bool:
-    return m.get("formato") == 3 and isinstance(m.get("versione"), dict)
+    return almeno(m, 3) and isinstance(m.get("versione"), dict)
 
 
 def installata(imp: Impianto, mid: str, m: dict) -> str:

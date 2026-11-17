@@ -95,6 +95,27 @@ accesso. Da lì in poi si lavora dal browser.
 La console controlla e avvisa; installa l'amministratore, con un pulsante. Motivo: un aggiornamento che parte
 da solo durante un intervento può lasciare senza server.
 
+## 17/11/2026
+
+**Il certificato dell'amministratore del TAK Server si consegna dalla console, con una password scelta lì.** (Claude, proposta ad Andrea senza obiezioni)
+Il certificato vero resta sul server, protetto da un segreto che non esce. Il pulsante ne prepara una copia
+protetta dalla password che l'amministratore sceglie in quel momento, scaricabile una volta sola entro 15
+minuti. L'alternativa scartata era una password creata dalla console e mostrata una volta: meno da scrivere, ma
+da copiare dallo schermo. La scelta è coerente con quella fatta per il secondo accesso.
+
+**La copia consegnata usa la cifratura 3DES, non quella più recente di openssl.** (Claude)
+È quella che importano tutti i sistemi e tutti i browser. Quella più recente viene rifiutata da alcuni con
+"password sbagliata" anche quando è giusta, e un amministratore non ha modo di capire perché.
+
+**Il controllo di salute del database del TAK Server è ridotto alla sola risposta del database.** (Claude)
+Quello ufficiale verifica anche una lista di file, e nell'immagine costruita dal pacchetto 5.8-RELEASE-103 uno
+di quei file non esiste: il contenitore risultava "non sano" anche se lavorava. Il controllo del server resta
+quello ufficiale, e passa. Da rivedere a ogni pacchetto nuovo.
+
+**Le immagini del TAK Server si costruiscono solo con BuildKit.** (Claude)
+I file di costruzione del pacchetto sono scritti per quello. Con il costruttore vecchio di Docker il database
+non nasce. `installa.sh` mette `docker-buildx`.
+
 ## Ancora da decidere
 
 - Le domande aperte dei profili (vedi [quadro.md](quadro.md)).

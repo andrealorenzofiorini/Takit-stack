@@ -3,11 +3,12 @@
 Ogni modulo ha una cartella `moduli/<nome>/` con dentro una scheda, `modulo.json`. La scheda è il contratto tra
 il modulo e il resto dello stack: chi la legge sa cosa aspettarsi senza aprire il codice del modulo.
 
-I formati sono tre e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
+I formati sono quattro e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
 obbligatorie; un elenco può essere vuoto. Il formato 2 aggiunge due voci facoltative, `azioni` e `pagina`,
 descritte più sotto. Il formato 3 aggiunge le voci che servono a una macchina: come si misura il modulo, dove
-stanno i suoi dati, quali servizi accende. Una scheda vecchia non va riscritta: si passa al formato successivo
-solo quando servono le sue voci.
+stanno i suoi dati, quali servizi accende. Il formato 4 permette a un pulsante di chiedere qualcosa
+all'amministratore e di lasciargli un file da scaricare. Ogni formato tiene tutto quello dei precedenti. Una
+scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
 
@@ -68,6 +69,32 @@ I pulsanti del modulo nella console. Ogni pulsante lancia un file `.sh` che sta 
 
 Al massimo 12 pulsanti per modulo. In un pulsante una voce sconosciuta è un errore, non un avviso: gira come
 amministratore, quindi niente si ignora in silenzio. Le regole complete sono in [console.md](console.md).
+
+#### Pulsanti che chiedono qualcosa e lasciano un file (formato 4)
+
+Due voci facoltative in più dentro un pulsante.
+
+| Voce | Cosa contiene |
+|---|---|
+| `chiede` | Da 1 a 4 campi che la console chiede all'amministratore prima di lanciare il file. Ogni campo ha `id`, `nome` (l'etichetta), `descrizione` (una riga di aiuto, anche vuota) e `tipo` |
+| `consegna` | Il file che il pulsante lascia da scaricare: `nome` (il nome con cui viene scaricato), `descrizione`, `minuti` (da 1 a 60: per quanto resta disponibile) |
+
+L'unico `tipo` di campo, per ora, è `password-nuova`: una password che l'amministratore sceglie in quel momento.
+La console la fa scrivere due volte e la accetta solo se ha almeno 12 caratteri, non è ovvia e usa solo lettere
+senza accento, cifre, spazi e segni della tastiera (un file protetto da password viene aperto da programmi
+diversi, e le lettere accentate non le leggono tutti allo stesso modo).
+
+Come arrivano al file `.sh`:
+
+- i campi arrivano **sull'ingresso** del file, uno per riga, nell'ordine in cui sono scritti nella scheda
+  (in bash: `IFS= read -r password`). Non passano dalla riga di comando né dalle variabili d'ambiente;
+- il file da consegnare va scritto nel percorso che la console dà in `$TAKIT_CONSEGNA`. Se il file `.sh` esce
+  con 0 senza averlo scritto, il pulsante risulta fallito.
+
+Che cosa garantisce la console: quello che l'amministratore scrive in un campo non resta in nessun file del
+server e viene tolto da ogni testo mostrato; il file consegnato si scarica **una volta sola**, solo dalla pagina
+della console, entro i minuti dichiarati, poi viene cancellato; premere di nuovo il pulsante annulla il file
+precedente.
 
 ### `pagina` (formato 2, facoltativa)
 
@@ -202,5 +229,5 @@ interfacce che nessuno usa ancora, voci sconosciute.
 Si aggiunge quando serve davvero. Le schede dei formati di oggi resteranno valide.
 
 - **Pulsanti che fanno scegliere da un elenco e pulsanti che mostrano codici una volta sola**: arrivano con i
-  moduli che ne hanno bisogno (tappa 3).
+  moduli che ne hanno bisogno (tappa 3). I campi da riempire e i file da scaricare ci sono dal formato 4.
 - **`utenti`**: cosa fare quando un utente viene creato o tolto (tappa 3).

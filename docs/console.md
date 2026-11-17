@@ -122,7 +122,8 @@ Un pulsante gira come amministratore del server. Per questo le regole sono stret
 volte: quando si controllano le schede e di nuovo un attimo prima di lanciare.
 
 - È un file `.sh` che sta dentro la cartella del suo modulo. Niente collegamenti verso altri posti.
-- Riceve solo gli argomenti fissi scritti nella scheda. Dalla pagina non arriva nessun testo libero.
+- Riceve solo gli argomenti fissi scritti nella scheda. Dalla pagina non arriva nessun testo libero, con una
+  sola eccezione dichiarata nella scheda: i campi della voce `chiede` (vedi sotto).
 - Il file e le sue cartelle non devono poter essere cambiati da altri utenti del server.
 - Dell'ambiente di chi lavora non passa nulla: il file riceve solo le variabili `TAKIT_...` (dove sta lo stack,
   quale profilo, quale modulo, chi ha premuto il pulsante).
@@ -130,6 +131,23 @@ volte: quando si controllano le schede e di nuovo un attimo prima di lanciare.
 - Se nel testo che stampa compare il valore di un segreto del server, nella pagina viene sostituito con `•••`.
 - Se le schede hanno un errore, la console si ferma del tutto e lo dice: non lancia nulla finché non è sistemato.
 - Un modulo che non fa parte del profilo del server non si può lanciare.
+
+### Pulsanti che chiedono una password e lasciano un file
+
+Dal formato 4 delle schede un pulsante può chiedere una password scelta sul momento e consegnare un file. Il
+primo a usarlo è il TAK Server, con "Consegna il certificato dell'amministratore".
+
+- La password si scrive due volte nella pagina, sotto la riga del pulsante. Mentre si scrive la pagina non si
+  ridisegna.
+- Viene controllata tre volte: nella pagina, dal servizio web (che risponde subito se non va bene) e da chi
+  lavora, un attimo prima di lanciare il file.
+- Arriva al file `.sh` sul suo ingresso, non sulla riga di comando. La richiesta che la contiene viene
+  cancellata prima che il file parta. Non compare nei risultati, nello stato, nelle righe mostrate mentre il
+  pulsante lavora.
+- Il file consegnato sta in una cartella che legge solo il servizio web. Si scarica una volta sola, entro i
+  minuti scritti nella scheda, e solo dalla pagina della console (un collegamento aperto da un altro sito non
+  lo consuma). Poi viene cancellato dal server.
+- Se lo scaricamento si interrompe, il file è comunque consumato: si preme di nuovo il pulsante.
 
 **Installare un'estensione vuol dire fidarsi di chi l'ha scritta.** I suoi pulsanti girano come amministratore,
 come quelli dello stack. Le regole sopra impediscono gli errori e gli abusi dalla pagina, non proteggono da
@@ -163,4 +181,5 @@ Come si scrive il testo che un pulsante stampa perché la pagina lo mostri bene:
 - **Provarla su un server**: il motore scrive i suoi servizi di sistema e il blocco dell'ingresso con il login,
   ma la prima installazione vera si fa in laboratorio.
 - **Pulsanti che chiedono di scegliere da un elenco** e **pulsanti che mostrano codici una volta sola**. La
-  console di `Takit-admin` li ha; qui arrivano con i moduli che ne hanno bisogno (certificati, ICARO).
+  console di `Takit-admin` li ha; qui arrivano con i moduli che ne hanno bisogno (certificati, ICARO). Ci sono
+  già i pulsanti che chiedono una password e consegnano un file.

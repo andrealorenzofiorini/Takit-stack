@@ -36,9 +36,8 @@ Aggiornato al 17/11/2026, dopo le prime accensioni vere (vedi il diario qui sott
 
 - **Il TAK Server visto da fuori**: la console dice che è acceso e che risponde sulla porta 8443, ma nessuno è
   ancora entrato nella sua pagina di amministrazione e nessun telefono si è collegato.
-- **Lo stato di salute dei due contenitori del TAK Server** (quello che calcolano da soli, compreso il
-  controllo dei file): non ancora letto. È il punto dove può pesare la scelta di montare la cartella `tak/`.
-- **La memoria del server di prova** con tutto acceso: non ancora misurata.
+- **Entrare nella pagina del TAK Server con il certificato consegnato dalla console**: il pulsante è scritto e
+  provato qui con openssl vero e un browser vero, ma non ancora sul server.
 - **Il login davanti alla console**: il blocco dell'ingresso è lo stesso che funziona oggi su `admin.takit.org`,
   ma l'applicazione dentro Authentik va ancora creata. Finché non c'è, si entra dal secondo accesso.
 - **L'email verso Brevo e il caricamento su R2**: provati solo contro un fornitore finto (la posta) o non
@@ -62,6 +61,8 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 16/11/2026 | Caricamento del pacchetto di TAK Server dalla console | Riuscito con il file vero: `takserver-docker-hardened-5.8-RELEASE-103.zip` |
 | 17/11/2026 | "Installa" su TAK Server, primo tentativo | Pacchetto aperto, certificati e configurazione riusciti. Costruzione del database fallita: sul server c'era solo il costruttore vecchio di Docker. Corretto (`44ab340`) |
 | 17/11/2026 | "Installa" su TAK Server, secondo tentativo, dopo `apt-get install -y docker-buildx` | Riuscito: immagini costruite, database e server accesi, porta 8443 che risponde, certificato dell'amministratore registrato |
+| 17/11/2026 | Stato di salute dei contenitori, sette ore dopo | Server del TAK Server: sano (risponde all'amministratore con il certificato e supera il controllo dei file, anche con la cartella `tak/` montata). Database: funziona ma risultava "non sano" per un difetto della lista di file del pacchetto. Corretto nel file dei servizi |
+| 17/11/2026 | Memoria con ingresso, login e TAK Server accesi | 7,6 GB in tutto, 4,3 usati, 3,3 disponibili. Nessuna memoria di scambio |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
 pagina può farlo al posto suo. Va fatto subito dopo l'installazione.
@@ -153,3 +154,17 @@ Da fare prima di un server vero, e da non dimenticare:
   l'arruolamento dei telefoni sulla porta 8446 andrà sistemato quando si collegano i moduli.
 - Le porte 8089, 8443 e 8446 sono pubblicate da Docker su tutte le interfacce, quindi raggiungibili da
   internet anche se sul server c'è un firewall locale: Docker lo scavalca.
+
+### Il database "non sano" (17/11/2026)
+
+`docker ps` mostrava `takit-nucleo-tak-db-1` come `unhealthy` mentre tutto funzionava. Il controllo ufficiale
+di quel contenitore fa due cose: chiede al database se risponde (risponde) e verifica una lista di file,
+`/opt/tak/health/takserver-db/critical_file_list.txt`. Se anche un solo file della lista manca, fallisce. Nel
+contenitore costruito dal pacchetto 5.8-RELEASE-103 manca
+`/usr/share/crypto-policies/back-ends/FUTURE/openssl.config`: la lista lo nomina, l'immagine di base aggiornata
+non lo ha più.
+
+Non dipende dalle scelte dello stack: il contenitore del database non usa la cartella montata. Il file dei
+servizi ora sostituisce quel controllo con la sola risposta del database (`pg_isready`). Si perde la verifica
+dei file del database, che comunque non riusciva nemmeno a partire. Per applicarlo: "Aggiorna l'installazione"
+nella pagina del TAK Server; il database viene ricreato, i dati restano nel loro volume.

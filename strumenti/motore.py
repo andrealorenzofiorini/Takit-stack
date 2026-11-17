@@ -27,7 +27,7 @@ from typing import Dict, List, Tuple
 
 import aggiornamenti
 import piano
-from impianto import (Impianto, carica_stack, e_installato, file_sicuro, ha_servizi, leggi_impianto, leggi_installati,
+from impianto import (Impianto, almeno, carica_stack, e_installato, file_sicuro, ha_servizi, leggi_impianto, leggi_installati,
                       leggi_json, leggi_segreti, moduli_in_uso, scrivi, scrivi_json)
 
 PROGETTO = "takit"
@@ -41,7 +41,7 @@ def ordine_di_accensione(s, imp: Impianto) -> List[str]:
 
 def con_servizi(s, mid: str) -> bool:
     m = s.moduli[mid]
-    return m.get("formato") == 3 and isinstance(m.get("servizi"), dict)
+    return almeno(m, 3) and isinstance(m.get("servizi"), dict)
 
 
 def prepara_segreti(s, imp: Impianto) -> Tuple[List[str], List[str]]:
@@ -52,7 +52,7 @@ def prepara_segreti(s, imp: Impianto) -> Tuple[List[str], List[str]]:
     creati, da_dare = [], []
     for mid in moduli_in_uso(s, imp):
         m = s.moduli[mid]
-        forniti = set(m.get("segreti_forniti", [])) if m.get("formato") == 3 else set()
+        forniti = set(m.get("segreti_forniti", [])) if almeno(m, 3) else set()
         for nome in m["segreti"]:
             if presenti.get(nome):
                 continue
@@ -95,7 +95,7 @@ def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
             if i["tipo"] != "sottodominio":
                 continue
             nome = f"{i['valore']}.{imp.dominio}"
-            porta = i.get("porta_locale") if m.get("formato") == 3 else None
+            porta = i.get("porta_locale") if almeno(m, 3) else None
             if not porta:
                 note.append(f"{nome} ({m['nome']}): la scheda non dice ancora a quale porta mandare, non lo pubblico")
                 continue

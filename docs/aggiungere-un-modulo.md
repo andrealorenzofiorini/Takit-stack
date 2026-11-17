@@ -144,6 +144,22 @@ Con `"formato": 3` la scheda può dire alla macchina tre cose in più:
 
 Nessuno dei tre programmi va toccato. Le voci sono descritte in [contratto-moduli.md](contratto-moduli.md).
 
+### 9. Un pulsante che chiede una password e lascia un file (facoltativo)
+
+Con `"formato": 4` un pulsante può chiedere una password scelta sul momento e consegnare un file, per esempio
+un certificato:
+
+```json
+{"id": "certificato", "nome": "Consegna il certificato", "descrizione": "Lo prepara e te lo fa scaricare.",
+ "file": "azioni/certificato.sh", "argomenti": [],
+ "chiede": [{"id": "password", "nome": "Password per il certificato", "descrizione": "", "tipo": "password-nuova"}],
+ "consegna": {"nome": "certificato.p12", "descrizione": "Il tuo certificato.", "minuti": 15}}
+```
+
+Nel file `.sh` la password si legge dall'ingresso (`IFS= read -r password`) e il file si scrive in
+`$TAKIT_CONSEGNA`. Al resto pensa la console: la password non resta scritta da nessuna parte e il file si
+scarica una volta sola. Un esempio vero è `moduli/nucleo-tak/azioni/certificato-amministratore.sh`.
+
 ## Sostituire un modulo
 
 Un'estensione non può ridefinire un modulo esistente. Per cambiare un pezzo:
@@ -157,8 +173,9 @@ lo dice.
 
 ## Cosa non si può ancora fare
 
-- **Dire che è stato provato su un server.** Il motore, la sorveglianza e le copie sono provati con servizi
-  finti; la prima accensione vera si fa in laboratorio (vedi [laboratorio.md](laboratorio.md)).
+- **Dire che tutto è stato provato su un server.** Installazione, ingresso, login e TAK Server girano sul
+  server di prova; sorveglianza, copie e ripristino sono ancora provati solo con servizi finti (vedi
+  [laboratorio.md](laboratorio.md)).
 
 A ogni tappa l'estensione di esempio cresce insieme allo stack: se il modulo di esempio smette di entrare senza
 modifiche, le prove si fermano.

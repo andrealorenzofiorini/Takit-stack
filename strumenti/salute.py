@@ -24,7 +24,7 @@ import urllib.request
 from typing import Dict, List
 
 import posta
-from impianto import (Impianto, ambiente_azione, carica_stack, file_sicuro, ha_servizi, lancia_e_segui,
+from impianto import (Impianto, almeno, ambiente_azione, carica_stack, file_sicuro, ha_servizi, lancia_e_segui,
                       leggi_impianto, leggi_installati, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti,
                       scrivi_json)
 
@@ -38,7 +38,7 @@ def misura(s, imp: Impianto, mid: str) -> dict:
     """Misura un modulo. Restituisce {"tipo": "ok" | "errore" | "ignoto", "testo": perche'}."""
     m = s.moduli[mid]
     c = m["controllo"]
-    if m.get("formato") != 3:
+    if not almeno(m, 3):
         return {"tipo": "ignoto", "testo": ""}
     tipo, porta = c.get("tipo"), c.get("porta")
     if tipo == "tcp" and porta:

@@ -173,7 +173,7 @@ class Stato(unittest.TestCase):
         self.assertEqual([m["id"] for m in stato["moduli"]], ["ingresso", "identita", "copie"])
         copie = stato["moduli"][2]
         self.assertEqual(copie["azioni"], [{"id": "fai", "nome": "Fai la cosa", "descrizione": "La fa.",
-                                             "evidenza": False, "conferma": ""}])
+                                             "evidenza": False, "conferma": "", "chiede": [], "consegna": None}])
         self.assertEqual(stato["moduli"][0]["azioni"], [])
         self.assertEqual(stato["moduli"][0]["indirizzi"], [{"tipo": "porta", "mostra": "porta 443", "accesso": "pubblico"}])
 

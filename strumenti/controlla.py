@@ -25,8 +25,8 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 3          # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 4             # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4)  # i formati che si leggono: le schede dei formati vecchi restano valide
 TIPI = ("servizio", "strumento", "esterno")
 STATI_MODULO = ("previsto", "in-lavorazione", "pronto")
 STATI_PROFILO = ("bozza", "previsto", "in-lavorazione", "pronto")
@@ -70,6 +70,15 @@ RE_RELATIVO = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}(/[A-Za-z0-9_][A-Za-
 RE_FILE_SERVIZI = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}(/[a-z0-9][a-z0-9._-]{0,60}){0,3}\.ya?ml$")
 RE_PERCORSO_WEB = re.compile(r"^/[A-Za-z0-9._~/?&=%-]{0,200}$")
 CHIAVI_AZIONE = ("id", "nome", "descrizione", "file", "argomenti", "evidenza", "conferma")
+# dal formato 4 un'azione puo' chiedere qualcosa all'amministratore prima di partire ("chiede")
+# e lasciargli un file da scaricare una volta sola ("consegna")
+CHIAVI_AZIONE_FORMATO_4 = ("chiede", "consegna")
+TIPI_CAMPO = ("password-nuova",)     # una password che l'amministratore sceglie in quel momento, scritta due volte
+CAMPI_MASSIMI = 4
+CHIAVI_CAMPO = ("id", "nome", "descrizione", "tipo")
+CHIAVI_CONSEGNA = ("nome", "descrizione", "minuti")
+RE_NOME_CONSEGNA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
+MINUTI_CONSEGNA = 60                 # un file da scaricare non resta in attesa piu' di cosi'
 PREFISSO_LIBERO = "x-"  # le voci che iniziano cosi' sono del modulo: non vengono mai interpretate
 
 
@@ -143,6 +152,57 @@ def voci_note_del_modulo(m: dict) -> Tuple[str, ...]:
             + (CHIAVI_MODULO_FORMATO_3 if formato >= 3 else ()))
 
 
+def almeno(m: dict, formato: int) -> bool:
+    """La scheda e' scritta in questo formato o in uno piu' nuovo? Quello che un formato aggiunge resta nei successivi."""
+    f = m.get("formato")
+    return isinstance(f, int) and not isinstance(f, bool) and f in FORMATI and f >= formato
+
+
+def _controlla_chiede(qui: str, chiede) -> List[str]:
+    """Quello che un'azione chiede all'amministratore prima di partire (formato 4)."""
+    if not isinstance(chiede, list) or not 1 <= len(chiede) <= CAMPI_MASSIMI:
+        return [f"{qui}: 'chiede' deve essere un elenco da 1 a {CAMPI_MASSIMI} campi"]
+    errori: List[str] = []
+    visti = set()
+    for i, c in enumerate(chiede):
+        campo = f"{qui}: campo {i + 1}"
+        if not isinstance(c, dict):
+            errori.append(f"{campo}: deve essere un oggetto")
+            continue
+        for k in sorted(c):
+            if k not in CHIAVI_CAMPO:
+                errori.append(f"{campo}: voce '{k}' non prevista in un campo")
+        cid = c.get("id")
+        if not isinstance(cid, str) or not RE_ID.match(cid):
+            errori.append(f"{campo}: 'id' non e' un nome valido")
+        elif cid in visti:
+            errori.append(f"{campo}: il campo '{cid}' e' scritto due volte")
+        else:
+            visti.add(cid)
+        if not isinstance(c.get("nome"), str) or not c["nome"].strip() or len(c["nome"]) > 60:
+            errori.append(f"{campo}: serve un 'nome' (al massimo 60 caratteri)")
+        if not isinstance(c.get("descrizione"), str) or len(c["descrizione"]) > 300:
+            errori.append(f"{campo}: serve una 'descrizione' (anche vuota, al massimo 300 caratteri)")
+        if c.get("tipo") not in TIPI_CAMPO:
+            errori.append(f"{campo}: 'tipo' deve essere uno tra {', '.join(TIPI_CAMPO)}")
+    return errori
+
+
+def _controlla_consegna(qui: str, consegna) -> List[str]:
+    """Il file che un'azione lascia da scaricare, una volta sola (formato 4)."""
+    if not isinstance(consegna, dict):
+        return [f"{qui}: 'consegna' deve essere un oggetto"]
+    errori = [f"{qui}: voce '{k}' non prevista in 'consegna'" for k in sorted(consegna) if k not in CHIAVI_CONSEGNA]
+    if not isinstance(consegna.get("nome"), str) or not RE_NOME_CONSEGNA.match(consegna["nome"]):
+        errori.append(f"{qui}: 'consegna.nome' deve essere il nome del file da scaricare (per esempio certificato.p12)")
+    if not isinstance(consegna.get("descrizione"), str) or len(consegna["descrizione"]) > 300:
+        errori.append(f"{qui}: 'consegna.descrizione' deve essere una frase (anche vuota, al massimo 300 caratteri)")
+    minuti = consegna.get("minuti")
+    if not isinstance(minuti, int) or isinstance(minuti, bool) or not 1 <= minuti <= MINUTI_CONSEGNA:
+        errori.append(f"{qui}: 'consegna.minuti' deve essere un numero da 1 a {MINUTI_CONSEGNA}: per quanto il file resta da scaricare")
+    return errori
+
+
 def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> List[str]:
     """Le azioni di un modulo (formato 2): i pulsanti che la console puo' lanciare.
 
@@ -154,6 +214,7 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
         return [f"{dove}: 'azioni' deve essere un elenco"]
     if len(azioni) > AZIONI_MASSIME:
         errori.append(f"{dove}: troppe azioni (al massimo {AZIONI_MASSIME})")
+    permesse = CHIAVI_AZIONE + (CHIAVI_AZIONE_FORMATO_4 if almeno(m, 4) else ())
     visti = set()
     for i, a in enumerate(azioni):
         qui = f"{dove}: azione {i + 1}"
@@ -171,8 +232,13 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
             visti.add(aid)
             qui = f"{dove}: azione '{aid}'"
         for k in sorted(a):
-            if k not in CHIAVI_AZIONE and not k.startswith(PREFISSO_LIBERO):
-                errori.append(f"{qui}: voce '{k}' non prevista in un'azione")
+            if k not in permesse and not k.startswith(PREFISSO_LIBERO):
+                dal_4 = " (c'e' dal formato 4)" if k in CHIAVI_AZIONE_FORMATO_4 else ""
+                errori.append(f"{qui}: voce '{k}' non prevista in un'azione{dal_4}")
+        if "chiede" in a and "chiede" in permesse:
+            errori += _controlla_chiede(qui, a["chiede"])
+        if "consegna" in a and "consegna" in permesse:
+            errori += _controlla_consegna(qui, a["consegna"])
         if not isinstance(a.get("nome"), str) or not a["nome"].strip() or len(a["nome"]) > 80:
             errori.append(f"{qui}: serve un 'nome' (al massimo 80 caratteri)")
         if not isinstance(a.get("descrizione"), str) or len(a["descrizione"]) > 300:
@@ -442,7 +508,7 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
 
 def azioni_di(m: dict) -> List[dict]:
     """Le azioni di una scheda gia' controllata. Una scheda di formato 1 non ne ha, qualunque cosa ci sia scritto."""
-    return list(m.get("azioni", [])) if m.get("formato") in (2, 3) else []
+    return list(m.get("azioni", [])) if almeno(m, 2) else []
 
 
 def _giri(nodi: Dict[str, List[str]]) -> List[List[str]]:

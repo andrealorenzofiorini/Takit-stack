@@ -59,7 +59,7 @@ from impianto import (ATTESA_SCRIPT, Impianto, ambiente_azione, carica_stack, e_
 AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni", "sistema-riavvia": "Riavvia",
                      "sistema-registro": "Mostra il registro", "sistema-aggiorna": "Aggiorna alla versione nuova"}
 
-VERSIONE = "2.0.0-alfa.1"
+VERSIONE = "2.0.0-alfa.2"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -90,12 +90,22 @@ DENTRO_MASSIMO = 20 * (1 << 30)     # un pacchetto che si apre in piu' di 20 GB 
 PASSWORD_MINIMA = 12        # la password la sceglie l'amministratore: almeno cosi' lunga
 PAROLE_OVVIE = ("password", "takit", "soccorso", "cnsas", "admin", "12345", "qwerty")
 
+# I file che un'azione lascia all'amministratore (per esempio un certificato). Li scrive chi lavora, in una
+# cartella che il servizio web puo' solo leggere; si scaricano una volta sola e poi spariscono.
+CONSEGNE = ("pubblico", "consegne")
+PREPARAZIONE = ("preparazione",)         # dove l'azione scrive il file: ci entra solo l'amministratore del server
+RITIRATE = ("servizio", "ritirate")      # i gettoni gia' usati: li segna il servizio web, nella sua cartella
+RE_GETTONE = re.compile(r"^[0-9a-f]{32}$")
+CONSEGNA_MAX = 64 * (1 << 20)
+CAMPO_MAX = 128                          # caratteri di quello che l'amministratore scrive in un campo
+RE_CAMPO = re.compile(r"^[\x20-\x7e]{1,%d}$" % CAMPO_MAX)      # una riga, caratteri della tastiera senza accenti
+
 RE_LAVORO = re.compile(r"^[0-9a-f]{16}$")
 RE_UTENTE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$")
 
 ESITI_TENUTI = 40
 LAVORO_MAX = 4096           # una richiesta piu' grande di cosi' non e' una richiesta
-SENZA_ATTESA = ("stato",)   # lavori di servizio: non occupano la console
+SENZA_ATTESA = ("stato", "consegna")   # lavori di servizio: non occupano la console
 
 
 # --------------------------------------------------------------------------
@@ -128,7 +138,7 @@ def _indirizzo(imp: Impianto, i: dict) -> dict:
 
 
 def _apri(imp: Impianto, m: dict) -> Optional[dict]:
-    pagina = m.get("pagina") if m.get("formato") in (2, 3) else None
+    pagina = m.get("pagina") if controlla.almeno(m, 2) else None
     if not isinstance(pagina, dict):
         return None
     if "indirizzo" in pagina:
@@ -136,6 +146,135 @@ def _apri(imp: Impianto, m: dict) -> Optional[dict]:
     if not imp.dominio:
         return None
     return {"nome": pagina["nome"], "url": f"https://{pagina['sottodominio']}.{imp.dominio}/"}
+
+
+def chiede_di(m: dict, a: dict) -> List[dict]:
+    """I campi che un'azione chiede all'amministratore. Solo dal formato 4: prima la voce non esiste."""
+    return list(a.get("chiede") or []) if controlla.almeno(m, 4) else []
+
+
+def consegna_di(m: dict, a: dict) -> Optional[dict]:
+    """Il file che un'azione lascia da scaricare, se ne lascia uno."""
+    c = a.get("consegna") if controlla.almeno(m, 4) else None
+    return {k: c[k] for k in ("nome", "descrizione", "minuti")} if isinstance(c, dict) else None
+
+
+def difetto_del_campo(tipo: str, valore) -> str:
+    """Perche' quello che l'amministratore ha scritto in un campo non va bene, oppure ""."""
+    if not isinstance(valore, str) or not valore:
+        return "manca"
+    if tipo == "password-nuova":
+        if len(valore) > CAMPO_MAX:
+            return f"deve avere al massimo {CAMPO_MAX} caratteri"
+        if not RE_CAMPO.match(valore):
+            # un file protetto da password viene aperto da programmi diversi: le lettere accentate non le
+            # leggono tutti allo stesso modo, e una password "giusta" risulterebbe sbagliata
+            return "può contenere solo lettere senza accento, cifre, spazi e segni della tastiera"
+        return password_debole(valore)
+    return "non so leggere questo tipo di campo"
+
+
+def difetto_dei_campi(chiede: List[dict], campi) -> str:
+    """Controlla che i campi arrivati siano proprio quelli che l'azione chiede, e scritti bene."""
+    if not chiede:
+        return "" if not campi else "questo pulsante non chiede nulla"
+    if not isinstance(campi, dict) or set(campi) != {c["id"] for c in chiede}:
+        return "mancano dei campi oppure ce ne sono di troppo: ricarica la pagina"
+    for c in chiede:
+        difetto = difetto_del_campo(c["tipo"], campi[c["id"]])
+        if difetto:
+            return f"{c['nome']}: {difetto}"
+    return ""
+
+
+def gruppo_del_servizio(imp: Impianto) -> int:
+    """Il gruppo del servizio web: e' quello della cartella dove scrive lui. -1 se non si riesce a saperlo."""
+    try:
+        return os.stat(imp.p("servizio")).st_gid
+    except OSError:
+        return -1
+
+
+def _solo_per_il_servizio(imp: Impianto, percorso: str, modo: int) -> None:
+    """Un file o una cartella che deve leggere il servizio web e nessun altro utente del server."""
+    os.chmod(percorso, modo)
+    try:
+        os.chown(percorso, -1, gruppo_del_servizio(imp))
+    except OSError:
+        pass
+
+
+def consegne_presenti(imp: Impianto) -> Dict[str, dict]:
+    """I file in attesa di essere scaricati: gettone -> quello che se ne sa."""
+    presenti: Dict[str, dict] = {}
+    try:
+        nomi = os.listdir(imp.p(*CONSEGNE))
+    except OSError:
+        return presenti
+    for n in nomi:
+        if n.endswith(".json") and RE_GETTONE.match(n[:-5]):
+            d = leggi_json(imp.p(*CONSEGNE, n))
+            if isinstance(d, dict) and isinstance(d.get("nome"), str) and isinstance(d.get("scade"), int):
+                presenti[n[:-5]] = d
+    return presenti
+
+
+def togli_consegna(imp: Impianto, gettone: str) -> None:
+    if RE_GETTONE.match(gettone or ""):
+        togli(imp.p(*CONSEGNE, gettone + ".dato"))
+        togli(imp.p(*CONSEGNE, gettone + ".json"))
+
+
+def pulisci_consegne(imp: Impianto) -> None:
+    """Toglie i file scaduti e quelli rimasti a meta'. Lo fa chi lavora, a ogni giro."""
+    presenti = consegne_presenti(imp)
+    for gettone, d in presenti.items():
+        if d["scade"] < time.time():
+            togli_consegna(imp, gettone)
+    try:
+        for n in os.listdir(imp.p(*CONSEGNE)):
+            if not (n.endswith((".dato", ".json")) and n[:-5] in presenti):
+                togli(imp.p(*CONSEGNE, n))
+    except OSError:
+        pass
+    try:        # quello che un'azione interrotta ha lasciato a meta'
+        for n in os.listdir(imp.p(*PREPARAZIONE)):
+            if time.time() - os.lstat(imp.p(*PREPARAZIONE, n)).st_mtime > ATTESA_SISTEMA:
+                togli(imp.p(*PREPARAZIONE, n))
+    except OSError:
+        pass
+
+
+def pubblica_consegna(imp: Impianto, preparato: str, regole: dict, mid: str, aid: str, lid: str) -> Tuple[Optional[dict], str]:
+    """Mette il file lasciato da un'azione dove il servizio web lo puo' dare, una volta, all'amministratore.
+
+    Restituisce (quello che se ne sa, "") oppure (None, perche' no)."""
+    try:
+        st = os.lstat(preparato)
+    except OSError:
+        return None, "l'azione è finita ma non ha lasciato il file promesso"
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+        return None, "quello che l'azione ha lasciato non è un file normale"
+    if not 0 < st.st_size <= CONSEGNA_MAX:
+        return None, "il file lasciato dall'azione è vuoto o troppo grande"
+    cartella = imp.p(*CONSEGNE)
+    os.makedirs(cartella, mode=0o750, exist_ok=True)
+    _solo_per_il_servizio(imp, cartella, 0o750)
+    for gettone, d in consegne_presenti(imp).items():      # ne resta una sola per pulsante: l'ultima
+        if d.get("modulo") == mid and d.get("azione") == aid:
+            togli_consegna(imp, gettone)
+    gettone = secrets.token_hex(16)
+    arrivo = os.path.join(cartella, gettone + ".dato")
+    try:
+        shutil.move(preparato, arrivo)
+    except OSError:
+        return None, "non riesco a mettere il file dove si scarica"
+    _solo_per_il_servizio(imp, arrivo, 0o640)
+    voce = {"gettone": gettone, "nome": regole["nome"], "byte": st.st_size, "scade": int(time.time()) + regole["minuti"] * 60,
+            "modulo": mid, "azione": aid, "lavoro": lid}
+    scrivi_json(os.path.join(cartella, gettone + ".json"), voce, 0o640)
+    _solo_per_il_servizio(imp, os.path.join(cartella, gettone + ".json"), 0o640)
+    return voce, ""
 
 
 def genera_stato(imp: Impianto) -> dict:
@@ -152,7 +291,7 @@ def genera_stato(imp: Impianto) -> dict:
 
     def pacchetto(mid: str, m: dict) -> Optional[dict]:
         """Il file che questo modulo aspetta dall'amministratore, e quello caricato, se c'e'."""
-        if m.get("formato") != 3 or not isinstance(m.get("pacchetto"), dict):
+        if not controlla.almeno(m, 3) or not isinstance(m.get("pacchetto"), dict):
             return None
         p = m["pacchetto"]
         return {"nome": p["nome"], "descrizione": p["descrizione"], "prefisso": p["prefisso"], "estensione": p["estensione"],
@@ -184,13 +323,15 @@ def genera_stato(imp: Impianto) -> dict:
         moduli.append({
             "id": mid, "nome": m["nome"], "descrizione": m["descrizione"], "tipo": m["tipo"], "stato": m["stato"],
             "estensione": s.estensione_di.get(mid) or "",
-            "icona": m.get("icona", "") if m.get("formato") in (2, 3) else "",
+            "icona": m.get("icona", "") if controlla.almeno(m, 2) else "",
             "oggi": {"fornitore": m["oggi"]["fornitore"], "nota": m["oggi"]["nota"]},
             "origine": {k: m["origine"][k] for k in ("progetto", "indirizzo", "licenza", "uso")},
             "indirizzi": [_indirizzo(imp, i) for i in m["indirizzi"]],
             "dati": [d["nome"] for d in m["dati"]], "segreti": len(m["segreti"]),
             "azioni": [{"id": a["id"], "nome": a["nome"], "descrizione": a["descrizione"],
-                        "evidenza": bool(a.get("evidenza")), "conferma": a.get("conferma") or ""}
+                        "evidenza": bool(a.get("evidenza")), "conferma": a.get("conferma") or "",
+                        "chiede": [{k: c[k] for k in ("id", "nome", "descrizione", "tipo")} for c in chiede_di(m, a)],
+                        "consegna": consegna_di(m, a)}
                        for a in controlla.azioni_di(m)],
             "apri": _apri(imp, m),
             "ultimo": ultimo,
@@ -260,10 +401,14 @@ def lavoro_valido(lavoro: dict) -> bool:
     if lavoro.get("tipo") == "accesso":
         return (lavoro.get("fai") == "chiudi" and all(isinstance(lavoro.get(k), str) for k in ("id", "utente"))
                 and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"])))
+    campi = lavoro.get("campi", {})
     return (lavoro.get("tipo") == "azione"
             and all(isinstance(lavoro.get(k), str) for k in ("id", "utente", "modulo", "azione"))
             and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"]))
-            and bool(controlla.RE_ID.match(lavoro["modulo"])) and bool(controlla.RE_ID.match(lavoro["azione"])))
+            and bool(controlla.RE_ID.match(lavoro["modulo"])) and bool(controlla.RE_ID.match(lavoro["azione"]))
+            and isinstance(campi, dict) and len(campi) <= controlla.CAMPI_MASSIMI
+            and all(isinstance(k, str) and controlla.RE_ID.match(k) and isinstance(v, str) and RE_CAMPO.match(v)
+                    for k, v in campi.items()))
 
 
 def grandezza(n: int) -> str:
@@ -311,7 +456,7 @@ def esegui_pacchetto(imp: Impianto, lavoro: dict) -> dict:
     if s.errori:
         return chiudi(2, "ERRORE: le schede hanno errori, quindi non accetto file.")
     m = s.moduli.get(mid) if mid in moduli_in_uso(s, imp) else None
-    regole = m.get("pacchetto") if m and m.get("formato") == 3 else None
+    regole = m.get("pacchetto") if m and controlla.almeno(m, 3) else None
     if not isinstance(regole, dict):
         return chiudi(2, f"ERRORE: il modulo {mid} non aspetta nessun file.")
     esito["nome"] = f"{m['nome']}: Carica {regole['nome']}"
@@ -405,8 +550,10 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         # il motore e' quello che sta accanto a questa console, non uno preso dalla cartella delle schede
         comando = [sys.executable, os.path.join(RADICE_STACK, "strumenti", "motore.py"), "modulo", "--fai", aid[8:],
                    "--modulo", mid, "--impianto", imp.file]
+        if lavoro.get("campi"):
+            return chiudi(2, "ERRORE: questo pulsante non chiede nulla.")
         codice, uscita = lancia_e_segui(comando, RADICE_STACK, ambiente_azione(imp, mid, s.cartella_di[mid], utente),
-                                        imp.p(*IN_CORSO_TESTO), ATTESA_SISTEMA)
+                                        imp.p(*IN_CORSO_TESTO), ATTESA_SISTEMA, nascosti=leggi_segreti(imp))
         return chiudi(codice, nascondi_segreti(uscita, leggi_segreti(imp)))
     a = next((x for x in controlla.azioni_di(m) if x["id"] == aid), None)
     if a is None:
@@ -416,11 +563,37 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     percorso, perche = file_sicuro(cartella, a["file"])
     if perche:
         return chiudi(2, f"ERRORE: {perche}.")
+    # quello che l'amministratore ha scritto nei campi: si ricontrolla qui, e non finisce in nessun risultato
+    chiede, campi = chiede_di(m, a), lavoro.get("campi") or {}
+    difetto = difetto_dei_campi(chiede, campi)
+    if difetto:
+        return chiudi(2, f"ERRORE: {difetto}.")
+    ingresso = ("".join(campi[c["id"]] + "\n" for c in chiede)).encode("utf-8") if chiede else None
+    nascosti = dict(leggi_segreti(imp))
+    nascosti.update({f"campo {k}": v for k, v in campi.items()})
+    in_piu, regole, preparato = {}, consegna_di(m, a), ""
+    if regole:
+        os.makedirs(imp.p(*PREPARAZIONE), mode=0o700, exist_ok=True)
+        os.chmod(imp.p(*PREPARAZIONE), 0o700)
+        preparato = imp.p(*PREPARAZIONE, esito["id"] + ".dato")
+        togli(preparato)
+        in_piu["TAKIT_CONSEGNA"] = preparato
     scrivi_json(imp.p(*IN_CORSO), {"id": esito["id"], "nome": esito["nome"], "utente": utente,
                                    "inizio": esito["inizio"]})
     codice, uscita = lancia_e_segui(["/bin/bash", percorso] + list(a["argomenti"]), cartella,
-                                    ambiente_azione(imp, mid, cartella, utente), imp.p(*IN_CORSO_TESTO))
-    return chiudi(codice, nascondi_segreti(uscita, leggi_segreti(imp)))
+                                    ambiente_azione(imp, mid, cartella, utente, in_piu), imp.p(*IN_CORSO_TESTO),
+                                    ingresso=ingresso, nascosti=nascosti)
+    uscita = nascondi_segreti(uscita, nascosti)
+    if regole:
+        if codice == 0:
+            voce, perche = pubblica_consegna(imp, preparato, regole, mid, aid, esito["id"])
+            if voce:
+                esito["consegna"] = {k: voce[k] for k in ("gettone", "nome", "byte", "scade")}
+                uscita += f"\n✔ {voce['nome']} è pronto: si scarica una volta sola, entro {regole['minuti']} minuti."
+            else:
+                codice, uscita = 1, uscita + f"\nERRORE: {perche}."
+        togli(preparato)
+    return chiudi(codice, uscita)
 
 
 def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
@@ -435,6 +608,12 @@ def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
             for nome in sorted(os.listdir(imp.p(*LAVORI))):
                 percorso = imp.p(*LAVORI, nome)
                 lavoro = leggi_lavoro(percorso)
+                if lavoro and lavoro.get("tipo") == "consegna":     # un file e' stato scaricato: si toglie
+                    togli(percorso)
+                    togli_consegna(imp, str(lavoro.get("gettone") or ""))
+                    pulisci_consegne(imp)
+                    scrivi_stato(imp)
+                    continue
                 if lavoro and lavoro_valido(lavoro):
                     # prima si dice che e' in corso, poi si toglie la richiesta: la pagina non vede mai un vuoto
                     scrivi_json(imp.p(*IN_CORSO), {"id": lavoro["id"], "nome": "Sta partendo…",
@@ -442,11 +621,13 @@ def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
                 togli(percorso)
                 if lavoro:
                     esegui_lavoro(imp, lavoro)
+                pulisci_consegne(imp)
                 scrivi_stato(imp)
                 togli(imp.p(*IN_CORSO))
                 togli(imp.p(*IN_CORSO_TESTO))
             if os.listdir(imp.p(*LAVORI)):
                 continue
+            pulisci_consegne(imp)
             scrivi_stato(imp)
             if not sempre:
                 return 0
@@ -583,15 +764,62 @@ class Servizio:
             return 409, {"errore": "le schede hanno errori: i pulsanti sono fermi finche' non si sistemano"}
         m = next((x for x in stato.get("moduli", []) if x.get("id") == mid), None)
         di_sistema = bool(m) and aid in AZIONI_DI_SISTEMA and bool(m.get("sistema"))
-        if not m or not (di_sistema or any(a.get("id") == aid for a in m.get("azioni", []))):
+        a = next((x for x in (m or {}).get("azioni", []) if x.get("id") == aid), None)
+        if not m or not (di_sistema or a):
             return 404, {"errore": "questo pulsante non c'e' piu': ricarica la pagina"}
+        # i campi scritti dall'amministratore: qui un primo controllo, per dirgli subito che cosa non va
+        campi = dati.get("campi")
+        difetto = difetto_dei_campi([] if di_sistema else list((a or {}).get("chiede") or []), campi)
+        if difetto:
+            return 400, {"errore": difetto}
         with self.blocco:
             if self.in_corso() or any(e_lavoro_vero(n) for n in self.coda()):
                 return 409, {"errore": "c'e' gia' un lavoro in corso: aspetta che finisca"}
             lavoro = {"tipo": "azione", "id": secrets.token_hex(8), "utente": utente, "modulo": mid, "azione": aid,
                       "ora": int(time.time())}
+            if campi:
+                lavoro["campi"] = campi
             self.accoda(lavoro)
         return 200, {"id": lavoro["id"]}
+
+    def consegna_pronta(self, gettone: str) -> bool:
+        d = leggi_json(self.imp.p(*CONSEGNE, gettone + ".json")) if RE_GETTONE.match(gettone or "") else None
+        return (isinstance(d, dict) and int(d.get("scade") or 0) > time.time()
+                and not os.path.exists(self.imp.p(*RITIRATE, gettone)))
+
+    def consegna(self, gettone: str) -> Tuple[int, dict, bytes]:
+        """Da' il file una volta sola. Chi arriva per secondo, o tardi, non lo trova piu'."""
+        sparito = (410, {"errore": "questo file non c'è più: è già stato scaricato oppure è scaduto. "
+                                    "Premi di nuovo il pulsante per prepararne un altro."}, b"")
+        if not RE_GETTONE.match(gettone or ""):
+            return 400, {"errore": "richiesta non valida"}, b""
+        d = leggi_json(self.imp.p(*CONSEGNE, gettone + ".json"))
+        if not isinstance(d, dict) or int(d.get("scade") or 0) <= time.time() or not isinstance(d.get("nome"), str):
+            return sparito
+        segni = self.imp.p(*RITIRATE)
+        os.makedirs(segni, mode=0o700, exist_ok=True)
+        try:        # il segno si mette prima di dare il file: due richieste insieme non lo ricevono tutte e due
+            os.close(os.open(os.path.join(segni, gettone), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        except OSError:
+            return sparito
+        try:
+            for vecchio in os.listdir(segni):
+                if time.time() - os.stat(os.path.join(segni, vecchio)).st_mtime > 86400:
+                    togli(os.path.join(segni, vecchio))
+            fd = os.open(self.imp.p(*CONSEGNE, gettone + ".dato"), os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                st = os.fstat(fd)
+                if not stat.S_ISREG(st.st_mode) or not 0 < st.st_size <= CONSEGNA_MAX:
+                    return sparito
+                with os.fdopen(os.dup(fd), "rb") as f:
+                    corpo = f.read(CONSEGNA_MAX + 1)
+            finally:
+                os.close(fd)
+        except OSError:
+            return sparito
+        with self.blocco:       # a chi lavora: il file e' stato dato, va tolto dal server
+            self.accoda({"tipo": "consegna", "gettone": gettone})
+        return 200, {"nome": d["nome"]}, corpo
 
     def esito(self, lid: str) -> Tuple[int, dict]:
         if not RE_LAVORO.match(lid):
@@ -604,6 +832,8 @@ class Servizio:
             if n.endswith(f"-{lid}.json"):
                 e = leggi_json(self.imp.p(*ESITI, n))
                 if isinstance(e, dict):
+                    if isinstance(e.get("consegna"), dict):     # c'e' ancora, quel file?
+                        e["consegna"]["pronta"] = self.consegna_pronta(str(e["consegna"].get("gettone") or ""))
                     return 200, e
         return 404, {"errore": "non trovato"}
 
@@ -752,6 +982,16 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
             if u.path == "/api/esito":
                 codice, risposta = servizio.esito((urllib.parse.parse_qs(u.query).get("id") or [""])[0])
                 return self._manda(codice, risposta)
+            if u.path == "/api/consegna":
+                # scaricare consuma il file: lo puo' chiedere solo la pagina della console, non un collegamento qualsiasi
+                origine = urllib.parse.urlsplit(self.headers.get("Origin") or "").netloc
+                if self.headers.get("X-Takit-Console") != "1" or (origine and origine != self.headers.get("Host")):
+                    return self._manda(403, {"errore": "richiesta non accettata"})
+                codice, risposta, corpo = servizio.consegna((urllib.parse.parse_qs(u.query).get("id") or [""])[0])
+                if codice != 200:
+                    return self._manda(codice, risposta)
+                return self._manda(200, corpo, "application/octet-stream",
+                                   (("Content-Disposition", f'attachment; filename="{risposta["nome"]}"'),))
             self._manda(404, {"errore": "non trovato"})
 
         def do_POST(self):  # noqa: N802
