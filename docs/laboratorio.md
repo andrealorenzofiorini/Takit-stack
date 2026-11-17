@@ -32,15 +32,21 @@ per la prima prova vera e che cosa ci si aspetta di trovare rotto.
 
 ## Che cosa non è stato verificato
 
-- **Nessun contenitore è mai stato acceso.** Docker Compose legge il progetto senza errori, ma non è la stessa cosa.
-- **Il file dei servizi di Authentik** segue lo schema ufficiale ma non è stato confrontato riga per riga con
-  quello della versione che si installerà (le cartelle montate vanno controllate).
+Aggiornato al 17/11/2026, dopo le prime accensioni vere (vedi il diario qui sotto).
+
+- **Il TAK Server visto da fuori**: la console dice che è acceso e che risponde sulla porta 8443, ma nessuno è
+  ancora entrato nella sua pagina di amministrazione e nessun telefono si è collegato.
+- **Lo stato di salute dei due contenitori del TAK Server** (quello che calcolano da soli, compreso il
+  controllo dei file): non ancora letto. È il punto dove può pesare la scelta di montare la cartella `tak/`.
+- **La memoria del server di prova** con tutto acceso: non ancora misurata.
 - **Il login davanti alla console**: il blocco dell'ingresso è lo stesso che funziona oggi su `admin.takit.org`,
-  ma l'applicazione dentro Authentik va creata a mano la prima volta.
+  ma l'applicazione dentro Authentik va ancora creata. Finché non c'è, si entra dal secondo accesso.
 - **L'email verso Brevo e il caricamento su R2**: provati solo contro un fornitore finto (la posta) o non
   provati affatto (R2, il cui codice però è quello in uso oggi).
-- **I servizi di sistema**: scritti, mai installati.
-- **TAK Server e portale**: non c'è ancora nulla.
+- **Sorveglianza, copie e controllo degli aggiornamenti a orario**: i servizi di sistema sono installati, ma
+  nessuno ha ancora guardato un loro giro vero.
+- **Il portale** e i collegamenti tra i moduli (utenti, certificati, arruolamento): non c'è ancora nulla.
+- **Spegnere e riaccendere tutto, copia e ripristino**: mai provati.
 
 ## Diario del laboratorio
 
@@ -54,6 +60,8 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 16/11/2026 | "Installa" su Login (Authentik 2026.8.3) | Parte e risponde su `authentik.lab.takit.org`. La prima impostazione va aperta dall'indirizzo di base: l'indirizzo lungo `/if/flow/initial-setup/` viene rifiutato da questa versione |
 | 16/11/2026 | Prima impostazione di Authentik | Fatta dall'indirizzo di base: amministratore `akadmin` creato |
 | 16/11/2026 | Caricamento del pacchetto di TAK Server dalla console | Riuscito con il file vero: `takserver-docker-hardened-5.8-RELEASE-103.zip` |
+| 17/11/2026 | "Installa" su TAK Server, primo tentativo | Pacchetto aperto, certificati e configurazione riusciti. Costruzione del database fallita: sul server c'era solo il costruttore vecchio di Docker. Corretto (`44ab340`) |
+| 17/11/2026 | "Installa" su TAK Server, secondo tentativo, dopo `apt-get install -y docker-buildx` | Riuscito: immagini costruite, database e server accesi, porta 8443 che risponde, certificato dell'amministratore registrato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
 pagina può farlo al posto suo. Va fatto subito dopo l'installazione.
@@ -127,3 +135,21 @@ Corretto così:
 
 Nota: i certificati erano stati creati con il costruttore vecchio e sono buoni lo stesso, perché quel file di
 costruzione non usa `VOLUME`.
+
+### Secondo tentativo: riuscito (17/11/2026)
+
+Con `docker-buildx` installato l'installazione dalla console arriva in fondo. "Riuscita" vuol dire, in
+ordine: le due immagini costruite dal pacchetto, database e server accesi, la porta 8443 che risponde, il
+certificato dell'amministratore registrato con `UserManager.jar`.
+
+Non vuol dire ancora che il TAK Server sia stato usato: vedi "Che cosa non è stato verificato".
+
+Da fare prima di un server vero, e da non dimenticare:
+
+- Il contenitore ufficiale dei certificati crea anche un certificato di prova, `user`. Su un server vero va
+  tolto o revocato: è un certificato valido che nessuno ha chiesto.
+- I dati scritti nell'autorità di certificazione sono ancora quelli generici (`IT`, `takit`).
+- Il certificato del server porta il nome `takserver`, non il nome del dominio: il browser avvisa, e
+  l'arruolamento dei telefoni sulla porta 8446 andrà sistemato quando si collegano i moduli.
+- Le porte 8089, 8443 e 8446 sono pubblicate da Docker su tutte le interfacce, quindi raggiungibili da
+  internet anche se sul server c'è un firewall locale: Docker lo scavalca.

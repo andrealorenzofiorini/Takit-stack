@@ -44,14 +44,19 @@ La prova 5 chiude anche un debito del server di oggi: il ripristino non è mai s
 `PLATFORM_REFERENCE.md`), e come FastTAK organizza i servizi. Da entrambi si prendono idee e fatti, non codice
 (vedi [provenienza.md](provenienza.md)).
 
-**A che punto è (16/11/2026).** Scritto senza server, quindi **non ancora provato su una macchina**.
+**A che punto è (17/11/2026).** In laboratorio, sul server di prova `lab.takit.org`. Il diario è in
+[laboratorio.md](laboratorio.md).
 
 | Pezzo | Stato |
 |---|---|
-| Il motore (`strumenti/motore.py`): segreti, file dell'ingresso, progetto Docker Compose, servizi di sistema | Fatto e provato con un Docker finto. Docker Compose vero legge il progetto senza errori |
-| Servizi di `ingresso` (Caddy) e `identita` (Authentik) | Scritti. Mai accesi |
-| Servizi di `nucleo-tak` e `portale` | Da scrivere in laboratorio: dipendono dal pacchetto di TAK Server e vanno visti girare |
-| I collegamenti tra i quattro (utenti LDAP, certificati, arruolamento) | Da fare in laboratorio |
+| Il motore (`strumenti/motore.py`) e `installa.sh` | Provati sul server vero: installazione con un comando, poi tutto dalla console |
+| Servizi di `ingresso` (Caddy) e `identita` (Authentik) | Accesi sul server vero. L'ingresso risponde con il certificato vero; l'amministratore del login è creato |
+| Servizi di `nucleo-tak` (TAK Server 5.8, pacchetto hardened) | Installato dalla console sul server vero: immagini costruite dal pacchetto caricato, acceso, amministratore registrato. Non ancora usato da un browser o da un telefono |
+| Servizi di `portale` | Da scrivere |
+| I collegamenti tra i quattro (utenti LDAP, certificati, arruolamento) | Da fare |
+| La console dietro all'ingresso e al login | Da fare: oggi si entra dal secondo accesso |
+
+Nessuna delle sei prove della tappa è ancora superata.
 
 Che cosa serve e che cosa si fa il primo giorno è in [laboratorio.md](laboratorio.md).
 
