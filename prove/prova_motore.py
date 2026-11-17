@@ -124,6 +124,70 @@ class Motore(Banco):
         self.assertIn("\troute {", blocco)
         self.assertNotIn("dopo.esempio.org", testo)       # non dice a quale porta mandare: non si pubblica
 
+    def test_il_login_riceve_l_elenco_delle_pagine_che_protegge(self):
+        imp = self.prepara()
+        self.lancia("prepara")
+        percorso = os.path.join(self.esce, "login", "takit-pagine-protette.yaml")
+        with open(percorso) as f:
+            testo = f.read()
+        # la pagina dell'ingresso e quella del login dicono la stessa cosa: una pagina protetta, admin
+        self.assertEqual(testo.count("model: authentik_providers_proxy.proxyprovider"), 1)
+        for pezzo in ('name: "takit-pannello-admin"', "mode: forward_single", 'external_host: "https://admin.esempio.org"',
+                      "authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]",
+                      "invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]",
+                      'slug: "takit-pannello-admin"', "provider: !KeyOf fornitore-takit-pannello-admin",
+                      # solo gli amministratori: l'applicazione e' legata al loro gruppo
+                      "target: !KeyOf applicazione-takit-pannello-admin",
+                      'group: !Find [authentik_core.group, [name, "authentik Admins"]]',
+                      # l'avamposto a cui l'ingresso fa la domanda riceve la pagina, e sa dov'e' il login
+                      'name: "authentik Embedded Outpost"', "type: proxy",
+                      "      providers:\n        - !KeyOf fornitore-takit-pannello-admin\n",
+                      'authentik_host: "https://accedi.esempio.org/"'):
+            self.assertIn(pezzo, testo)
+        self.assertNotIn("dopo.esempio.org", testo)       # non pubblicata dall'ingresso, quindi nemmeno qui
+        # prima di tutto chiede ad Authentik di aver creato i suoi flussi e il gruppo degli amministratori
+        self.assertLess(testo.index("path: system/bootstrap.yaml"), testo.index("authentik_providers_proxy"))
+        self.assertEqual(os.stat(percorso).st_mode & 0o777, 0o644)
+        self.assertEqual(os.stat(os.path.dirname(percorso)).st_mode & 0o777, 0o755)
+        self.assertEqual(motore.pagine_protette(lib.carica_stack(imp), imp),
+                         [{"sigla": "takit-pannello-admin", "nome": "Pannello", "indirizzo": "https://admin.esempio.org",
+                           "solo_amministratori": True}])
+
+    def test_il_file_per_il_login_si_riscrive_sul_posto_e_solo_se_cambia(self):
+        self.prepara()
+        self.lancia("prepara")
+        percorso = os.path.join(self.esce, "login", "takit-pagine-protette.yaml")
+        prima = os.stat(percorso)
+        os.utime(percorso, (1, 1))
+        self.lancia("prepara")
+        self.assertEqual(os.stat(percorso).st_mtime, 1, "se non cambia non va toccato: Authentik lo riapplicherebbe")
+        with open(percorso, "a") as f:
+            f.write("# cambiato a mano\n")
+        self.lancia("prepara")
+        dopo = os.stat(percorso)
+        self.assertEqual(dopo.st_ino, prima.st_ino, "va riscritto sul posto: Authentik si accorge solo dei file modificati")
+        with open(percorso) as f:
+            self.assertNotIn("cambiato a mano", f.read())
+
+    def test_una_pagina_per_tutti_quelli_che_sono_entrati_non_ha_il_legame_con_gli_amministratori(self):
+        pagine = [{"sigla": "takit-a-uno", "nome": "Uno (di prova)", "indirizzo": "https://uno.esempio.org", "solo_amministratori": False},
+                  {"sigla": "takit-b-due", "nome": "Due", "indirizzo": "https://due.esempio.org", "solo_amministratori": True}]
+        testo = motore.blueprint_del_login(pagine, "https://accedi.esempio.org")
+        self.assertEqual(testo.count("authentik_policies.policybinding"), 1)
+        self.assertIn("target: !KeyOf applicazione-takit-b-due", testo)
+        self.assertIn('name: "Uno (di prova)"', testo)
+        self.assertIn("        - !KeyOf fornitore-takit-a-uno\n        - !KeyOf fornitore-takit-b-due\n", testo)
+        self.assertIn("providers: []", motore.blueprint_del_login([], "https://accedi.esempio.org"))
+        for riga in testo.split("\n"):
+            self.assertFalse("\t" in riga)
+
+    def test_senza_un_modulo_che_fa_il_login_non_si_scrive_niente_per_lui(self):
+        imp = self.prepara()
+        s = lib.carica_stack(imp)
+        del s.moduli["identita"]["servizi"]["accesso_protetto"]
+        self.assertEqual(motore.scrivi_il_login(s, imp, self.esce), 0)
+        self.assertFalse(os.path.exists(os.path.join(self.esce, "login", "takit-pagine-protette.yaml")))
+
     def test_senza_un_modulo_che_fa_il_login_le_pagine_protette_non_si_pubblicano(self):
         imp = self.prepara()
         s = lib.carica_stack(imp)

@@ -119,6 +119,13 @@ voleva dire modificare lo script del pacchetto. Andrea ha scelto di restare sull
 gestire: la scadenza dell'intermedia va sorvegliata e il rinnovo preparato per tempo. La console non avvisa
 ancora: è da fare.
 
+**Le pagine protette dal login si dichiarano ad Authentik con un file scritto dal motore.** (Claude)
+Niente passi a mano nella pagina di amministrazione di Authentik: il motore scrive un "blueprint" dalle stesse
+schede da cui scrive il file dell'ingresso, e Authentik lo applica da solo. Le pagine `login-amministratori`
+sono legate al gruppo `authentik Admins`. Nomi dei modelli e dei campi controllati sul sorgente e sullo schema
+ufficiale di Authentik 2026.8.3; Authentik in questa sessione non si può accendere, quindi la prima prova vera
+è in laboratorio.
+
 **Il certificato dell'amministratore del TAK Server si consegna dalla console, con una password scelta lì.** (Claude, proposta ad Andrea senza obiezioni)
 Il certificato vero resta sul server, protetto da un segreto che non esce. Il pulsante ne prepara una copia
 protetta dalla password che l'amministratore sceglie in quel momento, scaricabile una volta sola entro 15

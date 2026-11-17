@@ -119,12 +119,130 @@ def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
                     "\t\t}",
                     f"\t\treverse_proxy 127.0.0.1:{porta}",
                     "\t}"]
-                if i["accesso"] == "login-amministratori":
-                    note.append(f"{nome} ({m['nome']}): che entrino solo gli amministratori va impostato nel login (Authentik)")
             else:
                 r.append(f"\treverse_proxy 127.0.0.1:{porta}")
             r += ["}", ""]
     return "\n".join(r), note
+
+
+# --------------------------------------------------------------------------
+# Il login davanti alle pagine: quello che il modulo del login (Authentik) deve sapere
+# --------------------------------------------------------------------------
+# L'ingresso chiede al login se chi arriva e' entrato; il login deve sapere di quali pagine si tratta e chi
+# le puo' aprire. Il motore lo scrive in un file che Authentik legge da solo (un "blueprint"), dalle stesse
+# schede da cui nasce il file dell'ingresso: cosi' i due non possono dire cose diverse.
+CARTELLA_LOGIN, FILE_LOGIN = "login", "takit-pagine-protette.yaml"
+GRUPPO_AMMINISTRATORI = "authentik Admins"
+
+
+def pagine_protette(s, imp: Impianto, solo=None) -> List[dict]:
+    """Le pagine che l'ingresso pubblica dietro al login, una per sottodominio."""
+    pagine = []
+    for mid in ordine_di_accensione(s, imp):
+        m = s.moduli[mid]
+        if solo is not None and mid not in solo:
+            continue
+        for i in m["indirizzi"]:
+            if (i["tipo"] == "sottodominio" and almeno(m, 3) and i.get("porta_locale")
+                    and i["accesso"] in ("login", "login-amministratori")):
+                pagine.append({"sigla": f"takit-{mid}-{i['valore']}", "nome": m["nome"],
+                               "indirizzo": f"https://{i['valore']}.{imp.dominio}",
+                               "solo_amministratori": i["accesso"] == "login-amministratori"})
+    return pagine
+
+
+def indirizzo_del_login(s, imp: Impianto, solo=None) -> str:
+    """L'indirizzo pubblico del modulo che fa il login, oppure "" se non e' acceso."""
+    for mid in moduli_in_uso(s, imp):
+        m = s.moduli[mid]
+        if con_servizi(s, mid) and "accesso_protetto" in m["servizi"] and (solo is None or mid in solo):
+            for i in m["indirizzi"]:
+                if i["tipo"] == "sottodominio" and i["accesso"] == "pubblico":
+                    return f"https://{i['valore']}.{imp.dominio}"
+    return ""
+
+
+def blueprint_del_login(pagine: List[dict], login: str) -> str:
+    """Il file che Authentik legge: per ogni pagina protetta un fornitore, un'applicazione e, se la pagina e'
+    solo per gli amministratori, il legame con il loro gruppo; in fondo l'elenco per l'avamposto incorporato.
+
+    I nomi dei modelli e dei campi sono quelli di Authentik 2026.8 (controllati sul suo sorgente)."""
+    testo = json.dumps      # una stringa tra virgolette, valida anche in YAML
+    r = ["# Scritto dal motore di takit-stack leggendo le schede dei moduli. Non modificare a mano:",
+         "# alla prossima preparazione viene riscritto. Authentik lo legge e lo applica da solo.",
+         "version: 1",
+         "metadata:",
+         "  name: takit - pagine protette dal login",
+         "  labels:",
+         '    blueprints.goauthentik.io/description: "Le pagine dello stack takit che passano dal login. Lo scrive il motore."',
+         "entries:",
+         "  # prima servono i flussi e il gruppo degli amministratori che Authentik crea da solo"]
+    for dipendenza in ("default/flow-default-provider-authorization-implicit-consent.yaml",
+                       "default/flow-default-provider-invalidation.yaml", "system/bootstrap.yaml"):
+        r += ["  - model: authentik_blueprints.metaapplyblueprint", "    attrs:", "      identifiers:",
+              f"        path: {dipendenza}", "      required: false"]
+    for p in pagine:
+        r += [f"  # {p['nome']}: {p['indirizzo']}",
+              "  - model: authentik_providers_proxy.proxyprovider",
+              f"    id: fornitore-{p['sigla']}",
+              "    identifiers:",
+              f"      name: {testo(p['sigla'])}",
+              "    attrs:",
+              "      mode: forward_single",
+              f"      external_host: {testo(p['indirizzo'])}",
+              "      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]",
+              "      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]",
+              "  - model: authentik_core.application",
+              f"    id: applicazione-{p['sigla']}",
+              "    identifiers:",
+              f"      slug: {testo(p['sigla'])}",
+              "    attrs:",
+              f"      name: {testo(p['nome'])}",
+              f"      provider: !KeyOf fornitore-{p['sigla']}",
+              f"      meta_launch_url: {testo(p['indirizzo'] + '/')}",
+              "      policy_engine_mode: any"]
+        if p["solo_amministratori"]:
+            r += ["  - model: authentik_policies.policybinding",
+                  "    identifiers:",
+                  "      order: 0",
+                  f"      target: !KeyOf applicazione-{p['sigla']}",
+                  f"      group: !Find [authentik_core.group, [name, {testo(GRUPPO_AMMINISTRATORI)}]]",
+                  "    attrs:",
+                  "      enabled: true"]
+    r += ["  # l'avamposto dentro Authentik, quello a cui l'ingresso fa la domanda: queste sono le sue pagine",
+          "  - model: authentik_outposts.outpost",
+          "    identifiers:",
+          '      name: "authentik Embedded Outpost"',
+          "    attrs:",
+          "      type: proxy",
+          "      providers:" + ("" if pagine else " []")]
+    r += [f"        - !KeyOf fornitore-{p['sigla']}" for p in pagine]
+    r += ["      config:", f"        authentik_host: {testo(login + '/')}"]
+    return "\n".join(r) + "\n"
+
+
+def scrivi_il_login(s, imp: Impianto, esce: str, solo=None) -> int:
+    """Scrive il file per il login, se c'e' un login acceso. Restituisce quante pagine protegge."""
+    login = indirizzo_del_login(s, imp, solo)
+    cartella = os.path.join(esce, CARTELLA_LOGIN)
+    os.makedirs(cartella, mode=0o755, exist_ok=True)
+    os.chmod(cartella, 0o755)
+    if not login:
+        return 0
+    pagine, percorso = pagine_protette(s, imp, solo), os.path.join(cartella, FILE_LOGIN)
+    testo = blueprint_del_login(pagine, login)
+    try:
+        with open(percorso, encoding="utf-8") as f:
+            uguale = f.read() == testo
+    except OSError:
+        uguale = False
+    if not uguale:
+        # Scritto sul posto, non sostituito: Authentik tiene d'occhio la cartella e si accorge solo dei file
+        # creati o modificati. Un file messo al posto di un altro non lo vedrebbe fino al giro successivo.
+        with open(percorso, "w", encoding="utf-8") as f:
+            f.write(testo)
+        os.chmod(percorso, 0o644)
+    return len(pagine)
 
 
 def comando_compose(s, imp: Impianto, esce: str) -> Tuple[List[str], List[str], List[str]]:
@@ -268,6 +386,7 @@ def prepara(imp: Impianto, esce: str, zitto: bool = False, solo=None) -> Tuple[i
     comando, dentro, fuori = comando_compose(s, imp, esce)
     testo_ingresso, note = caddyfile(s, imp, solo)
     scrivi(os.path.join(esce, "Caddyfile"), testo_ingresso, 0o644)
+    scrivi_il_login(s, imp, esce, solo)
     scrivi(os.path.join(esce, "ambiente.env"), ambiente(imp, esce, s), 0o644)
     scrivi(os.path.join(esce, "comando.json"), json.dumps(comando, indent=1), 0o644)
     for nome, testo in unita_di_sistema(imp).items():

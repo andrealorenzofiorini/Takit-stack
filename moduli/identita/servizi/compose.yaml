@@ -1,9 +1,9 @@
 # Identità: Authentik (database, server, worker). Dalla versione 2025.10 Authentik non usa più Redis.
-# Segue lo schema del file ufficiale (docs.goauthentik.io, "Docker Compose installation"), con due
-# differenze volute: la porta 9000 è aperta solo su questo server (ci arriva l'ingresso) e i dati
-# stanno nella cartella dei dati dello stack.
-# NON ANCORA PROVATO SU UNA MACCHINA: in laboratorio va confrontato con il file ufficiale della
-# versione scelta (cartelle montate comprese) prima di fidarsi.
+# Segue lo schema del file ufficiale (docs.goauthentik.io, "Docker Compose installation"), con tre
+# differenze volute: la porta 9000 è aperta solo su questo server (ci arriva l'ingresso), i dati stanno
+# nella cartella dei dati dello stack, e Authentik legge dalla cartella "login" del motore il file con le
+# pagine dello stack che passano dal login (un "blueprint": lo applica da solo).
+# Acceso sul server di prova dal 16/11/2026.
 services:
   identita-db:
     image: docker.io/library/postgres:16-alpine
@@ -36,6 +36,7 @@ services:
     volumes:
       - ${TAKIT_DATI:?}/identita/media:/media
       - ${TAKIT_DATI:?}/identita/templates:/templates
+      - ${TAKIT_MOTORE:?}/login:/blueprints/takit:ro
     depends_on:
       identita-db:
         condition: service_healthy
@@ -54,6 +55,7 @@ services:
       - ${TAKIT_DATI:?}/identita/media:/media
       - ${TAKIT_DATI:?}/identita/templates:/templates
       - ${TAKIT_DATI:?}/identita/certs:/certs
+      - ${TAKIT_MOTORE:?}/login:/blueprints/takit:ro
     depends_on:
       identita-db:
         condition: service_healthy

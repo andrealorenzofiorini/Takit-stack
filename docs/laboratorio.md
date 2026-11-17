@@ -220,3 +220,17 @@ di un telefono.
 
 Da decidere più avanti, per il passaggio del server vero: portare nello stack l'autorità di oggi (i telefoni
 restano collegati) oppure farne una nuova (tutti rifanno l'arruolamento).
+
+### La console dietro al login (17/11/2026, da provare)
+
+L'ingresso pubblicava già `admin.lab.takit.org` chiedendo al login, ma ad Authentik nessuno aveva detto che
+quella pagina esiste. Ora il motore scrive il file che glielo dice (vedi `docs/console.md`, "Il login davanti
+alle pagine"), e il file dei servizi di Authentik monta la cartella dove sta.
+
+Sul server: `git pull`, riavvio della console, poi "Aggiorna l'installazione" nella pagina del Login (i
+contenitori di Authentik vengono ricreati con la cartella montata). Dopo due o tre minuti
+`https://admin.lab.takit.org` deve chiedere il login e poi mostrare la console, "Collegato come akadmin".
+
+Se non va, le righe che servono: `docker logs takit-identita-worker-1 2>&1 | grep -i blueprint | tail -20`.
+
+Il secondo accesso non va chiuso finché l'ingresso dal login non ha retto almeno un riavvio del server.

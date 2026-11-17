@@ -132,6 +132,23 @@ volte: quando si controllano le schede e di nuovo un attimo prima di lanciare.
 - Se le schede hanno un errore, la console si ferma del tutto e lo dice: non lancia nulla finché non è sistemato.
 - Un modulo che non fa parte del profilo del server non si può lanciare.
 
+### Il login davanti alle pagine
+
+Una pagina che nella scheda ha l'accesso `login` o `login-amministratori` passa dal login. Servono due cose che
+dicano la stessa cosa, e il motore le scrive tutte e due dalle stesse schede:
+
+- il file dell'ingresso (Caddy), che prima di lasciar passare chiede al login se chi arriva è entrato;
+- il file per il login (Authentik), `<motore>/login/takit-pagine-protette.yaml`: per ogni pagina un fornitore,
+  un'applicazione e, per le pagine `login-amministratori`, il legame con il gruppo degli amministratori di
+  Authentik (`authentik Admins`). In fondo c'è l'elenco per l'avamposto incorporato di Authentik, che è quello
+  a cui l'ingresso fa la domanda, e l'indirizzo del login.
+
+Authentik legge quella cartella da solo (è montata dentro i suoi contenitori) e applica il file all'avvio e a
+ogni modifica. Non c'è niente da impostare a mano nella sua pagina di amministrazione.
+
+Da sapere: l'elenco delle pagine dell'avamposto incorporato lo decide lo stack. Una pagina aggiunta a mano a
+quell'avamposto dentro Authentik viene tolta alla preparazione successiva.
+
 ### Moduli che fanno domande prima di installarsi
 
 Un modulo può dichiarare nella scheda delle domande (`servizi.chiede`). Il primo è il TAK Server, che chiede i
