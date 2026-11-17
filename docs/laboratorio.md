@@ -66,6 +66,8 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 17/11/2026 | Console 2.0.0-alfa.3: dati dell'autorità, "Rifai autorità e certificati", "Aggiorna l'installazione", "Consegna il certificato dell'amministratore" | Andrea è entrato nella pagina di amministrazione del TAK Server con il certificato consegnato dalla console. Tutti i contenitori risultano sani, database compreso: la correzione al suo controllo è applicata, e il database ricreato ha ritrovato i suoi dati. Il testo del rifacimento dei certificati non è stato riportato: la catena nuova è da confermare leggendo il certificato del server |
 | 17/11/2026 | Catena dei certificati sul server, letta con openssl | Confermata: il certificato del server porta i dati scritti nella console (CNSAS, Stazione di Varese, Varese, Lombardia, IT) ed è firmato dall'intermedia `takit-lab-intermedia`; scade il 16/11/2028. Gli script del pacchetto 5.8 si comportano come quelli della guida |
 | 17/11/2026 | Riavvio del server (`reboot`, nucleo nuovo 6.8.0-149) | Dopo un minuto tutti i contenitori sono di nuovo accesi e sani, senza toccare nulla. Da confermare: console riaperta sulla porta 19392 e pagina del TAK Server riaperta con il certificato |
+| 17/11/2026 | Dopo il riavvio: console dal secondo accesso | Si riapre (Andrea ci ha premuto "Aggiorna l'installazione" sul Login). La pagina del TAK Server dopo il riavvio non è stata riportata |
+| 17/11/2026 | La console dietro al login: `https://admin.lab.takit.org` | Funziona al primo colpo: la console si apre "Collegato come akadmin". Il file scritto dal motore è stato applicato da Authentik senza toccare nulla a mano. La pagina di login non è comparsa perché nel browser c'era già la sessione di Authentik del giorno prima: da confermare con una finestra anonima |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
 pagina può farlo al posto suo. Va fatto subito dopo l'installazione.
@@ -234,3 +236,7 @@ contenitori di Authentik vengono ricreati con la cartella montata). Dopo due o t
 Se non va, le righe che servono: `docker logs takit-identita-worker-1 2>&1 | grep -i blueprint | tail -20`.
 
 Il secondo accesso non va chiuso finché l'ingresso dal login non ha retto almeno un riavvio del server.
+
+Esito (17/11/2026): riuscito, vedi il diario. Come si sa che si è passati davvero dal login anche senza vedere
+la sua pagina: la console mostra un nome solo se glielo dà l'ingresso, e l'ingresso glielo dà solo dopo il sì
+di Authentik; senza, la console risponde "serve il login".
