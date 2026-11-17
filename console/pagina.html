@@ -177,6 +177,8 @@ const SEGNI={ok:"✓",avviso:"!",errore:"✕",neutro:"·"};
 function tra(ms){clearTimeout(orologio);if(!FINTO)orologio=setTimeout(aggiorna,ms);}
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
 const segno=t=>{const s=el("span","segno "+t,SEGNI[t]);s.setAttribute("aria-hidden","true");return s;};
+// chi ha lanciato un'operazione: i pulsanti che lo stack preme da solo, ogni notte, non hanno una persona dietro
+function daChi(u){return u==="takit-di-notte"?"lo stack, da solo":u;}
 function quando(s){
   if(!s)return "";
   const d=new Date(s*1000), ora=new Date(), min=Math.round((ora-d)/60000);
@@ -288,7 +290,7 @@ function corpoRisultato(e,conTitolo){
   const tipo=!riuscito?"errore":righe.some(r=>r.tipo==="avviso")?"avviso":"ok";
   if(conTitolo){const c=el("div","cartello");c.append(segno(tipo));const t=el("div");
     t.append(el("strong",null,azioneDi(e)+": "+(riuscito?"riuscito":"non riuscito")));
-    t.append(el("span","tenue",e.utente+", "+quando(e.fine)));c.append(t);k.append(c);}
+    t.append(el("span","tenue",daChi(e.utente)+", "+quando(e.fine)));c.append(t);k.append(c);}
   if(righe.length){const l=el("div","elenco");for(const r of righe){const d=el("div","el");d.append(segno(r.tipo));d.append(el("span","t",r.testo));l.append(d);}k.append(l);}
   if(e.consegna)k.append(bloccoConsegna(e));
   const altre=sez.filter(s=>!eBreve(s));
@@ -472,7 +474,7 @@ function pannelloRiepilogo(p){
   for(const e of lista){
     const r=el("details","riga-storia");if(!k.querySelector(".riga-storia"))r.classList.add("prima");
     const su=el("summary");su.append(segno(e.codice===0?"ok":"errore"));su.append(el("span","cosa",e.nome||e.tipo));
-    su.append(el("span","meta",e.utente+", "+quando(e.fine)));r.append(su);
+    su.append(el("span","meta",daChi(e.utente)+", "+quando(e.fine)));r.append(su);
     const posto=el("div");posto.style.padding="0 0 14px 34px";r.append(posto);
     r.addEventListener("toggle",async()=>{if(!r.open||posto.childNodes.length)return;posto.append(el("p","tenue","Carico…"));
       try{posto.replaceChildren(corpoRisultato(await esito(e.id),false));}catch(x){posto.firstChild.textContent=x.message;}});
@@ -542,7 +544,7 @@ function apriCampi(zona,m,a,ritorno){
 }
 function filaAzione(contenitore,m,a,classe){
   const zona=el("div","conferma");zona.hidden=true;
-  const b=fila(a.nome,a.descrizione,null,()=>{
+  const b=fila(a.nome,(a.descrizione||"")+(a.ogni_notte?" Lo stack lo fa anche da solo, ogni notte.":""),null,()=>{
     if(a.chiede&&a.chiede.length){apriCampi(zona,m,a,b);return;}
     if(!a.conferma){lancia({modulo:m.id,azione:a.id},null,a.nome);return;}
     zona.hidden=false;zona.replaceChildren(el("div",null,a.conferma));const g=el("div","riga");
@@ -700,7 +702,7 @@ function disegnaLavoro(){
   t.append(el("strong",null,corso?corso.nome:"Sta partendo…"));
   const sotto=el("span","tenue",corso?("in corso da "):"Parte tra un momento.");
   if(corso){const cron=el("span",null,durata(Date.now()/1000-corso.inizio));cron.id="cronometro";cron.dataset.inizio=corso.inizio;sotto.append(cron);
-    if(corso.utente!==stato.utente)sotto.append(" · chiesto da "+corso.utente);}
+    if(corso.utente!==stato.utente)sotto.append(" · chiesto da "+daChi(corso.utente));}
   t.append(sotto);r.append(t);k.append(r);
   if(corso&&corso.uscita){const v=el("div");v.id="vivo";
     for(const riga of corso.uscita.split("\n").filter(x=>x.trim()).slice(-4)){

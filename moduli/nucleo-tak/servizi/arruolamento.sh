@@ -15,9 +15,9 @@ exec "$k" -importkeystore -noprompt -srckeystore "/lavoro/$1.p12" -srcstoretype 
 '
 
 # Cerca il certificato dell'ingresso e, se e' nuovo, ne fa il deposito per la porta 8446.
-# Lascia in LE_CAMBIATO "si" se ha cambiato qualcosa.
+# Lascia in LE_CAMBIATO "si" se ha cambiato qualcosa, e in LE_CRT il certificato dell'ingresso (vuoto se non c'e').
 certificato_dell_arruolamento() {
-  LE_CAMBIATO=""
+  LE_CAMBIATO="" LE_CRT=""
   local radice="${TAKIT_CERTIFICATI_PUBBLICI:-}" crt="" chiave="" n
   for n in $(seq 1 "${TAKIT_ATTESA_CERTIFICATO:-18}"); do      # l'ingresso lo chiede quando parte: puo' servire un minuto
     crt=$(ls -t "$radice"/*/"$NOME_SERVER"/"$NOME_SERVER".crt 2>/dev/null | head -n 1 || true)   # il piu' recente
@@ -37,6 +37,7 @@ certificato_dell_arruolamento() {
     fi
     return 0
   fi
+  LE_CRT=$crt
   local impronta; impronta=$(sha256sum "$crt" | cut -d' ' -f1)
   if [ -s "$FILES/$LE_NOME.jks" ] && [ "$(cat "$FILES/$LE_NOME.sha256" 2>/dev/null)" = "$impronta" ]; then
     echo "  ✔ certificato pubblico per $NOME_SERVER gia' a posto (vale fino al $(scadenza "$crt"))"

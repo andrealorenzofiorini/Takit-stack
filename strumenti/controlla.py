@@ -72,7 +72,7 @@ RE_PERCORSO_WEB = re.compile(r"^/[A-Za-z0-9._~/?&=%-]{0,200}$")
 CHIAVI_AZIONE = ("id", "nome", "descrizione", "file", "argomenti", "evidenza", "conferma")
 # dal formato 4 un'azione puo' chiedere qualcosa all'amministratore prima di partire ("chiede")
 # e lasciargli un file da scaricare una volta sola ("consegna")
-CHIAVI_AZIONE_FORMATO_4 = ("chiede", "consegna")
+CHIAVI_AZIONE_FORMATO_4 = ("chiede", "consegna", "ogni_notte")
 # I tipi di campo. "password-nuova": una password scelta in quel momento, scritta due volte, mai conservata.
 # "testo": una riga semplice (lettere senza accento, cifre, spazi, punto, trattino). "nome": un nome senza spazi.
 # "paese": la sigla di due lettere di un paese.
@@ -245,6 +245,12 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
             errori += _controlla_chiede(qui, a["chiede"])
         if "consegna" in a and "consegna" in permesse:
             errori += _controlla_consegna(qui, a["consegna"])
+        if "ogni_notte" in a and "ogni_notte" in permesse:
+            # un pulsante che lo stack preme anche da solo: di notte non c'e' nessuno a rispondere
+            if a["ogni_notte"] is not True:
+                errori.append(f"{qui}: 'ogni_notte' si scrive true, oppure non si scrive")
+            elif any(k in a for k in ("chiede", "consegna", "conferma")):
+                errori.append(f"{qui}: un'azione con 'ogni_notte' non puo' chiedere nulla, consegnare un file o volere una conferma")
         if not isinstance(a.get("nome"), str) or not a["nome"].strip() or len(a["nome"]) > 80:
             errori.append(f"{qui}: serve un 'nome' (al massimo 80 caratteri)")
         if not isinstance(a.get("descrizione"), str) or len(a["descrizione"]) > 300:

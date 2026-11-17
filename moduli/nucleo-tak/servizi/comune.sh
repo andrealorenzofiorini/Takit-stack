@@ -288,3 +288,18 @@ PY
     echo "  ✔ password del database e dei certificati scritte nella configurazione"
   fi
 }
+
+# Aspetta che il TAK Server risponda sulla sua porta 8443; se non ce la fa, dice perche'.
+aspetta_il_server() {
+  local pronto=""
+  for _ in $(seq 1 90); do
+    if (exec 3<>"/dev/tcp/127.0.0.1/${TAKIT_PORTA_DEL_SERVER:-8443}") 2>/dev/null; then pronto=si; break; fi
+    if [ "$("$D" inspect -f '{{.State.Running}}' "$SERVER" 2>/dev/null)" != "true" ]; then break; fi
+    sleep 5
+  done
+  if [ -z "$pronto" ]; then
+    echo "ERRORE: il TAK Server non risponde sulla porta 8443. Ultime righe del suo registro:"
+    "$D" logs --tail 25 "$SERVER" 2>&1 | nascondi || true
+    return 1
+  fi
+}

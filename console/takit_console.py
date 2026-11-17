@@ -77,6 +77,8 @@ BLOCCO = ("pubblico", ".blocco")
 # Il file c'e' finche' l'accesso e' aperto; dentro c'e' solo l'impronta della password, mai la password.
 ACCESSO = ("pubblico", "accesso-diretto.json")
 UTENTE_DIRETTO = "accesso-diretto"
+# Chi risulta aver premuto i pulsanti che lo stack preme da solo, ogni notte (voce "ogni_notte" di un'azione).
+UTENTE_DI_NOTTE = "takit-di-notte"
 BISCOTTO = "takit_sessione"
 SESSIONE_ORE = 12
 TENTATIVI = 5               # password sbagliate prima della pausa
@@ -159,6 +161,11 @@ def _apri(imp: Impianto, m: dict) -> Optional[dict]:
 def chiede_di(m: dict, a: dict) -> List[dict]:
     """I campi che un'azione chiede all'amministratore. Solo dal formato 4: prima la voce non esiste."""
     return list(a.get("chiede") or []) if controlla.almeno(m, 4) else []
+
+
+def ogni_notte(m: dict, a: dict) -> bool:
+    """Il pulsante lo preme anche lo stack, da solo, ogni notte (formato 4 delle schede)."""
+    return controlla.almeno(m, 4) and a.get("ogni_notte") is True
 
 
 def consegna_di(m: dict, a: dict) -> Optional[dict]:
@@ -358,7 +365,7 @@ def genera_stato(imp: Impianto) -> dict:
             "azioni": [{"id": a["id"], "nome": a["nome"], "descrizione": a["descrizione"],
                         "evidenza": bool(a.get("evidenza")), "conferma": a.get("conferma") or "",
                         "chiede": [{k: c[k] for k in ("id", "nome", "descrizione", "tipo")} for c in chiede_di(m, a)],
-                        "consegna": consegna_di(m, a)}
+                        "consegna": consegna_di(m, a), "ogni_notte": ogni_notte(m, a)}
                        for a in controlla.azioni_di(m)],
             "apri": _apri(imp, m),
             "ultimo": ultimo,
@@ -433,6 +440,7 @@ def lavoro_valido(lavoro: dict) -> bool:
             and all(isinstance(lavoro.get(k), str) for k in ("id", "utente", "modulo", "azione"))
             and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"]))
             and bool(controlla.RE_ID.match(lavoro["modulo"])) and bool(controlla.RE_ID.match(lavoro["azione"]))
+            and lavoro.get("di_notte", False) in (True, False)
             and isinstance(campi, dict) and len(campi) <= controlla.CAMPI_MASSIMI
             and all(isinstance(k, str) and controlla.RE_ID.match(k) and isinstance(v, str) and RE_CAMPO.match(v)
                     for k, v in campi.items()))
@@ -608,10 +616,14 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     difetto = difetto_dei_campi(chiede, campi)
     if difetto:
         return chiudi(2, f"ERRORE: {difetto}.")
+    # il giro di notte preme solo i pulsanti che la scheda gli affida
+    di_notte = lavoro.get("di_notte") is True
+    if di_notte and not ogni_notte(m, a):
+        return chiudi(2, f"ERRORE: l'azione {aid} non è tra quelle che lo stack lancia da solo.")
     ingresso = ("".join(campi[c["id"]] + "\n" for c in chiede)).encode("utf-8") if chiede else None
     nascosti = dict(leggi_segreti(imp))
     nascosti.update({f"campo {c['id']}": campi[c["id"]] for c in chiede if c["tipo"] == "password-nuova"})
-    in_piu, regole, preparato = {}, consegna_di(m, a), ""
+    in_piu, regole, preparato = ({"TAKIT_DI_NOTTE": "1"} if di_notte else {}), consegna_di(m, a), ""
     if regole:
         os.makedirs(imp.p(*PREPARAZIONE), mode=0o700, exist_ok=True)
         os.chmod(imp.p(*PREPARAZIONE), 0o700)
@@ -624,6 +636,11 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
                                     ambiente_azione(imp, mid, cartella, utente, in_piu), imp.p(*IN_CORSO_TESTO),
                                     ingresso=ingresso, nascosti=nascosti)
     uscita = nascondi_segreti(uscita, nascosti)
+    if di_notte and codice == 0 and not uscita.strip():
+        # di notte un pulsante che non aveva niente da fare non dice niente, e non lascia un risultato:
+        # nella console restano solo le notti in cui e' successo qualcosa
+        esito.update(fine=int(time.time()), codice=0, uscita="")
+        return esito
     if regole:
         if codice == 0:
             voce, perche = pubblica_consegna(imp, preparato, regole, mid, aid, esito["id"])
@@ -679,6 +696,42 @@ def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
 # --------------------------------------------------------------------------
 # Il servizio web: mostra lo stato e mette in coda le richieste
 # --------------------------------------------------------------------------
+def metti_in_coda(imp: Impianto, lavoro: dict) -> None:
+    """Lascia una richiesta nella coda: chi lavora la trova e la esegue."""
+    tipo = str(lavoro.get("tipo") or "")
+    coda = tipo if tipo in SENZA_ATTESA else lavoro["id"]
+    nome = f"{int(time.time() * 1000):015d}-{secrets.token_hex(3)}-{coda}.json"
+    tmp = imp.p(*TMP, nome)
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+        json.dump(lavoro, f)
+    os.replace(tmp, imp.p(*LAVORI, nome))
+
+
+def cmd_notte(imp: Impianto) -> int:
+    """Il giro di ogni notte: mette in coda i pulsanti che le schede dei moduli installati segnano con
+    "ogni_notte". Li esegue chi lavora, come ogni altra richiesta e dopo quelle gia' in coda; nella console
+    resta un risultato solo quando un pulsante ha fatto qualcosa o non c'e' riuscito."""
+    s = carica_stack(imp)
+    if s.errori:
+        print("ERRORE: le schede hanno errori: il giro di questa notte non parte.\n  - " + "\n  - ".join(s.errori[:5]))
+        return 2
+    for d in (LAVORI, TMP):
+        os.makedirs(imp.p(*d), exist_ok=True)
+    installati, quanti = leggi_installati(imp), 0
+    for mid in moduli_in_uso(s, imp):
+        m = s.moduli[mid]
+        if not e_installato(m, mid, installati):
+            continue
+        for a in controlla.azioni_di(m):
+            if ogni_notte(m, a):
+                metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DI_NOTTE,
+                                    "modulo": mid, "azione": a["id"], "di_notte": True})
+                print(f"  in coda: {m['nome']}, {a['nome']}")
+                quanti += 1
+    print(f"Giro di notte: {quanti} " + ("pulsante" if quanti == 1 else "pulsanti") + " da premere.")
+    return 0
+
+
 def e_lavoro_vero(nome: str) -> bool:
     return not any(nome.endswith(f"-{t}.json") for t in SENZA_ATTESA)
 
@@ -702,13 +755,7 @@ class Servizio:
         return None
 
     def accoda(self, lavoro: dict) -> None:
-        tipo = str(lavoro.get("tipo") or "")
-        coda = tipo if tipo in SENZA_ATTESA else lavoro["id"]
-        nome = f"{int(time.time() * 1000):015d}-{secrets.token_hex(3)}-{coda}.json"
-        tmp = self.imp.p(*TMP, nome)
-        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
-            json.dump(lavoro, f)
-        os.replace(tmp, self.imp.p(*LAVORI, nome))
+        metti_in_coda(self.imp, lavoro)
 
     def ricevi_pacchetto(self, mid: str, nome: str, lunga: int, flusso, utente: str) -> Tuple[int, dict]:
         """Riceve un file dalla pagina e lo lascia, con la sua impronta, a chi lavora. Qui non si apre nulla."""
@@ -1268,6 +1315,7 @@ def main(argomenti: Optional[List[str]] = None) -> int:
     for nome, aiuto in (("servi", "il servizio web"), ("lavora", "esegue le richieste in coda"),
                         ("stato", "stampa lo stato che la pagina mostrerebbe"),
                         ("anteprima", "scrive la pagina in un file solo"),
+                        ("notte", "il giro di ogni notte: mette in coda i pulsanti che lo stack preme da solo"),
                         ("apri-accesso", "apre il secondo accesso: chiede di scegliere la password"),
                         ("chiudi-accesso", "chiude il secondo accesso")):
         c = sotto.add_parser(nome, help=aiuto)
@@ -1290,6 +1338,8 @@ def main(argomenti: Optional[List[str]] = None) -> int:
         return cmd_chiudi_accesso(imp)
     if a.comando == "lavora":
         return cmd_lavora(imp, a.sempre)
+    if a.comando == "notte":
+        return cmd_notte(imp)
     if a.comando == "stato":
         print(json.dumps(genera_stato(imp), ensure_ascii=False, indent=1))
         return 0

@@ -372,7 +372,55 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 """,
+        "takit-notte.service": testa + f"""[Unit]
+Description=takit: il giro di ogni notte (i pulsanti che i moduli chiedono di premere da soli)
+
+[Service]
+Type=oneshot
+ExecStart={console} notte --impianto {file}
+""",
+        # Dopo la copia di sicurezza. Senza "Persistent": se a quell'ora il server era spento si salta alla
+        # notte dopo, perche' un riavvio di un modulo a meta' giornata non lo vuole nessuno.
+        "takit-notte.timer": testa + """[Unit]
+Description=takit: il giro di ogni notte
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
+""",
     }
+
+
+# quelle da tenere accese: le altre partono da queste
+DA_ACCENDERE = ("takit-console.service", "takit-console-lavori.path", "takit-salute.timer", "takit-copie.timer",
+                "takit-aggiornamenti.timer", "takit-notte.timer")
+FILE_DA_ACCENDERE = "da-accendere.txt"
+
+
+def scrivi_le_unita(imp: Impianto, esce: str) -> List[str]:
+    """Scrive i servizi di sistema in <esce>/systemd, con l'elenco di quelli da tenere accesi."""
+    unita = unita_di_sistema(imp)
+    for nome, testo in unita.items():
+        scrivi(os.path.join(esce, "systemd", nome), testo, 0o644)
+    scrivi(os.path.join(esce, "systemd", FILE_DA_ACCENDERE), "".join(n + "\n" for n in DA_ACCENDERE), 0o644)
+    return sorted(unita)
+
+
+def solo_il_sistema(imp: Impianto, esce: str) -> int:
+    """Scrive soltanto i servizi di sistema. Serve a chi installa o aggiorna lo stack su un server: non tocca
+    il file dell'ingresso ne' quello del login, che dipendono da quali moduli sono installati."""
+    s = carica_stack(imp)
+    if s.errori:
+        print("ERRORE: le schede hanno errori, quindi non scrivo nulla: " + s.errori[0])
+        return 2
+    print("== Servizi di sistema")
+    for nome in scrivi_le_unita(imp, esce):
+        print(f"  {nome}")
+    print(f"  cartella: {os.path.join(esce, 'systemd')}")
+    return 0
 
 
 def prepara(imp: Impianto, esce: str, zitto: bool = False, solo=None) -> Tuple[int, List[str]]:
@@ -396,8 +444,7 @@ def prepara(imp: Impianto, esce: str, zitto: bool = False, solo=None) -> Tuple[i
     scrivi_il_login(s, imp, esce, solo)
     scrivi(os.path.join(esce, "ambiente.env"), ambiente(imp, esce, s), 0o644)
     scrivi(os.path.join(esce, "comando.json"), json.dumps(comando, indent=1), 0o644)
-    for nome, testo in unita_di_sistema(imp).items():
-        scrivi(os.path.join(esce, "systemd", nome), testo, 0o644)
+    scrivi_le_unita(imp, esce)
     for mid in dentro:
         os.makedirs(os.path.join(imp.dati, mid), mode=0o750, exist_ok=True)
     dici(f"  cartella: {esce}")
@@ -579,7 +626,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
 
 def main(argomenti=None) -> int:
     ap = argparse.ArgumentParser(description="Il motore di takit-stack.")
-    ap.add_argument("comando", choices=("prepara", "accendi", "spegni", "stato", "modulo"))
+    ap.add_argument("comando", choices=("prepara", "accendi", "spegni", "stato", "modulo", "sistema"))
     ap.add_argument("--impianto", required=True)
     ap.add_argument("--modulo", help="per 'modulo': quale modulo")
     ap.add_argument("--fai", choices=COSE_SU_UN_MODULO, help="per 'modulo': che cosa fare")
@@ -592,6 +639,8 @@ def main(argomenti=None) -> int:
         print(f"ERRORE: {e}")
         return 2
     esce = os.path.abspath(a.esce or imp.motore)
+    if a.comando == "sistema":
+        return solo_il_sistema(imp, esce)
     if a.comando == "modulo":
         if not a.modulo or not a.fai:
             print("ERRORE: servono --modulo e --fai.")

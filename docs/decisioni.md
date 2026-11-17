@@ -173,11 +173,28 @@ server di prova, installato prima, i certificati vanno rifatti una volta.
 l'arruolamento di un telefono prima di aver collegato il TAK Server ad Authentik. Quando gli utenti arriveranno
 dal login il pulsante andrà tolto o tenuto solo per i casi d'emergenza: da decidere allora.
 
-## Ancora da decidere
+**Dopo un rinnovo del certificato pubblico il TAK Server riparte da solo, di notte.** (Andrea, 17/11, su consiglio di Claude)
+L'ingresso rinnova il certificato da solo, ma il TAK Server lo rilegge solo ripartendo: due o tre minuti in cui
+i dispositivi si scollegano e poi rientrano. L'alternativa era un avviso e un pulsante da premere a mano. Con il
+riavvio automatico un certificato scaduto non può bloccare l'arruolamento dei telefoni nuovi proprio quando
+servono; il prezzo è un riavvio di notte, circa ogni due mesi, anche se in quel momento c'è un intervento.
 
-- Dopo un rinnovo del certificato pubblico (l'ingresso lo fa da solo, circa un mese prima della scadenza) il
-  TAK Server va fatto ripartire per leggerlo: di notte da solo, oppure solo con un avviso e un pulsante. Oggi
-  lo fa "Aggiorna l'installazione".
+**Quello che lo stack fa da solo di notte è un pulsante della scheda, non un meccanismo a parte.** (Claude)
+Un'azione con `ogni_notte: true` è un pulsante normale, che l'amministratore può premere quando vuole, e che
+in più lo stack preme da solo ogni notte alle 4:30, dopo la copia di sicurezza. Passa dalla stessa coda e
+dagli stessi controlli di ogni altro pulsante. Di notte, se non c'era niente da fare, non lascia traccia:
+nella console restano solo le notti in cui è successo qualcosa o qualcosa è andato storto. Il primo a usarlo
+è "Aggiorna il certificato pubblico dell'arruolamento" del TAK Server, che di notte fa rumore anche quando il
+certificato sta per scadere e l'ingresso non l'ha rinnovato.
+
+**Per aggiornare lo stack su un server c'è un comando solo, `aggiorna.sh`.** (Claude)
+Prima erano due comandi scritti a mano, che non rimettevano a posto i servizi di sistema: un servizio nuovo
+(come il giro di notte) non sarebbe mai partito. `aggiorna.sh` scarica la versione nuova, installa i servizi
+di sistema, riavvia la console. Non tocca moduli, dati, segreti, password. Con l'occasione `installa.sh` non
+riscrive più il file dell'ingresso e quello del login: rilanciato su un server già in uso avrebbe pubblicato
+gli indirizzi di moduli non installati.
+
+## Ancora da decidere
 
 - Le domande aperte dei profili (vedi [quadro.md](quadro.md)).
 - Se CloudTAK resta, ora che ICARO ha la versione Web.

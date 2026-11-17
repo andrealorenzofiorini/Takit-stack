@@ -79,15 +79,18 @@ fi
 [ -f "$ETC/segreti.env" ] || install -m 0600 -o root -g root /dev/null "$ETC/segreti.env"
 
 dici "== Servizi di sistema"
-python3 "$QUI/strumenti/motore.py" prepara --impianto "$IMPIANTO" >/dev/null \
-  || errore "il motore non riesce a preparare: controlla le schede con  python3 $QUI/strumenti/controlla.py"
+# Solo i servizi di sistema: il file dell'ingresso e quello del login li scrive la console quando installa
+# un modulo, e rilanciando questo comando su un server già in uso non vanno toccati.
+python3 "$QUI/strumenti/motore.py" sistema --impianto "$IMPIANTO" >/dev/null \
+  || errore "il motore non riesce a scrivere i servizi: controlla le schede con  python3 $QUI/strumenti/controlla.py"
 install -m 0644 "$ETC"/motore/systemd/takit-*.service "$ETC"/motore/systemd/takit-*.timer \
   "$ETC"/motore/systemd/takit-*.path /etc/systemd/system/
 systemctl daemon-reload
 python3 "$QUI/console/takit_console.py" lavora --impianto "$IMPIANTO"
-systemctl enable --now takit-console.service takit-console-lavori.path takit-salute.timer takit-copie.timer \
-  takit-aggiornamenti.timer >/dev/null
-fatto "console, sorveglianza e copie installate"
+# quali tenere accesi lo dice il motore, in un elenco: lo stesso che usa aggiorna.sh
+# shellcheck disable=SC2046
+systemctl enable --now $(cat "$ETC/motore/systemd/da-accendere.txt") >/dev/null
+fatto "console, sorveglianza, copie e giro di ogni notte installati"
 
 # La password del secondo accesso la sceglie chi installa, qui, scrivendola due volte.
 python3 "$QUI/console/takit_console.py" apri-accesso --impianto "$IMPIANTO"

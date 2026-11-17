@@ -851,8 +851,9 @@ exit 0
         self.assertIn("cambiati: [] []", r.stdout)
         self.assertEqual(self.configurazione(), prima)
 
-    def dopo(self, **in_piu):
-        """Il passo dopo l'accensione, con una porta aperta al posto di quella del TAK Server."""
+    def con_il_server(self, file, acceso=True, **in_piu):
+        """Lancia un file del modulo con una porta aperta al posto di quella del TAK Server.
+        Restituisce il risultato e, in ordine, le chiamate a Docker che contano."""
         import socket
         ascolto = socket.socket()
         self.addCleanup(ascolto.close)
@@ -860,17 +861,90 @@ exit 0
         ascolto.listen(8)
         ambiente = dict(self.ambiente(), TAKIT_PORTA_DEL_SERVER=str(ascolto.getsockname()[1]), TAKIT_ATTESA_RIAVVIO="0",
                         TAKIT_ATTESA_PARTI="0", **in_piu)
-        with open(os.path.join(self.dati, "server-acceso"), "w") as f:
-            f.write("")
+        segno = os.path.join(self.dati, "server-acceso")
+        if acceso:
+            with open(segno, "w") as f:
+                f.write("")
+        elif os.path.exists(segno):
+            os.unlink(segno)
         if os.path.exists(self.registro):
             os.unlink(self.registro)
-        r = subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", "servizi", "dopo.sh")],
+        r = subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", *file)],
                            env=ambiente, capture_output=True, text=True)
         ascolto.close()
         # in ordine: il contenitore di keytool, il riavvio, la registrazione dell'amministratore
         return r, [nome for riga in self.docker_chiamato().splitlines()
                    for inizio, nome in (("run --rm ", "run keytool"), ("restart ", "restart"), ("exec takit-", "exec certmod"))
                    if riga.startswith(inizio)]
+
+    def dopo(self, **in_piu):
+        """Il passo dopo l'accensione."""
+        return self.con_il_server(("servizi", "dopo.sh"), **in_piu)
+
+    def pubblico(self, di_notte=False, **altro):
+        """Il pulsante "Aggiorna il certificato pubblico dell'arruolamento": a mano, o dal giro di notte."""
+        return self.con_il_server(("azioni", "certificato-pubblico.sh"), **({"TAKIT_DI_NOTTE": "1"} if di_notte else {}), **altro)
+
+    def test_di_notte_il_certificato_rinnovato_arriva_al_server_che_riparte(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        self.certificato_dell_ingresso()
+        r, chiamate = self.dopo()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        # una notte qualunque: niente di nuovo, non dice niente e non tocca niente
+        r, chiamate = self.pubblico(di_notte=True)
+        self.assertEqual((r.returncode, r.stdout, chiamate), (0, "", []), r.stderr)
+        # l'ingresso ha rinnovato: deposito nuovo, un riavvio, e lo dice
+        self.certificato_dell_ingresso(giorni="80")
+        r, chiamate = self.pubblico(di_notte=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(chiamate, ["run keytool", "restart"])
+        self.assertIn("✔ Certificato pubblico nuovo sulla porta dell'arruolamento", r.stdout)
+        self.assertIn("ripartito", r.stdout)
+        self.assertNotIn("segreto-dei-certificati", r.stdout + r.stderr)
+        # la notte dopo e' di nuovo tutto fermo
+        r, chiamate = self.pubblico(di_notte=True)
+        self.assertEqual((r.returncode, r.stdout, chiamate), (0, "", []))
+
+    def test_premuto_a_mano_il_pulsante_del_certificato_pubblico_risponde_sempre(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        r, chiamate = self.pubblico()                          # l'ingresso non ha ancora il certificato
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("non c'e' ancora", r.stdout)
+        self.assertEqual(chiamate, [])
+        self.certificato_dell_ingresso()
+        r, chiamate = self.pubblico()
+        self.assertEqual((r.returncode, chiamate), (0, ["run keytool", "restart"]), r.stdout + r.stderr)
+        r, chiamate = self.pubblico()
+        self.assertEqual((r.returncode, chiamate), (0, []))
+        self.assertIn("gia' il piu' recente", r.stdout)
+        r, chiamate = self.pubblico(acceso=False)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("non e' acceso", r.stdout)
+
+    def test_di_notte_non_si_lamenta_di_quello_che_e_spento_o_non_c_e_mai_stato(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        r, chiamate = self.pubblico(di_notte=True)             # un server senza nome pubblico: nessun certificato, mai
+        self.assertEqual((r.returncode, r.stdout, chiamate), (0, "", []), r.stderr)
+        self.certificato_dell_ingresso()
+        r, chiamate = self.pubblico(di_notte=True, acceso=False)     # spento apposta: non lo si riaccende
+        self.assertEqual((r.returncode, r.stdout, chiamate), (0, "", []), r.stderr)
+
+    def test_un_certificato_pubblico_che_l_ingresso_non_rinnova_fa_rumore_anche_di_notte(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        self.certificato_dell_ingresso(giorni="90")
+        self.assertEqual(self.dopo()[0].returncode, 0)
+        cartella = os.path.join(self.pubblici, "acme-v02.api.letsencrypt.org-directory", NOME_SERVER)
+        # lo stesso certificato, guardato quando gli restano 10 giorni su 90: l'ingresso avrebbe dovuto rinnovarlo da venti
+        orologio = os.path.join(self.dati, "bin")
+        os.makedirs(orologio)
+        with open(os.path.join(orologio, "date"), "w") as f:
+            f.write('#!/bin/bash\nif [ "$*" = "+%s" ]; then echo $(( $(/bin/date +%s) + 80 * 86400 )); else exec /bin/date "$@"; fi\n')
+        os.chmod(os.path.join(orologio, "date"), 0o755)
+        r, chiamate = self.pubblico(di_notte=True, PATH=orologio + os.pathsep + os.environ["PATH"])
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("l'ingresso non l'ha ancora rinnovato", r.stdout)
+        self.assertEqual(chiamate, [])
+        self.assertTrue(os.path.isdir(cartella))
 
     def test_dopo_l_accensione_il_server_riparte_solo_se_il_certificato_pubblico_e_cambiato(self):
         self.assertEqual(self.prepara().returncode, 0)

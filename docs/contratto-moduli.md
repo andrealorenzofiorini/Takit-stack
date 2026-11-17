@@ -78,6 +78,7 @@ Due voci facoltative in più dentro un pulsante.
 |---|---|
 | `chiede` | Da 1 a 8 campi che la console chiede all'amministratore prima di lanciare il file. Ogni campo ha `id`, `nome` (l'etichetta), `descrizione` (una riga di aiuto, anche vuota) e `tipo` |
 | `consegna` | Il file che il pulsante lascia da scaricare: `nome` (il nome con cui viene scaricato), `descrizione`, `minuti` (da 1 a 60: per quanto resta disponibile) |
+| `ogni_notte` | Si scrive `true`. Il pulsante lo preme anche lo stack, da solo, ogni notte alle 4:30 (solo se il modulo è installato). Non può avere `chiede`, `consegna` o `conferma`: di notte non c'è nessuno a rispondere |
 
 I tipi di campo:
 
@@ -91,6 +92,11 @@ I tipi di campo:
 Niente lettere accentate, da nessuna parte: quello che si scrive finisce dentro file e certificati che vengono
 letti da programmi diversi, e le lettere accentate non le leggono tutti allo stesso modo. Un campo può avere anche
 la voce `esempio`, mostrata dentro la casella vuota. Al massimo 8 campi.
+
+Un pulsante con `ogni_notte` riceve la variabile `TAKIT_DI_NOTTE=1` quando lo preme lo stack. La regola per
+chi scrive il file: di notte, **se non c'è niente da fare si esce con 0 senza scrivere nulla**. Così la console
+non registra niente, e nell'elenco delle operazioni restano solo le notti in cui il pulsante ha fatto qualcosa
+(lo dice) o non c'è riuscito (esce con un codice diverso da 0). Premuto a mano, risponde sempre.
 
 Come arrivano al file `.sh`:
 

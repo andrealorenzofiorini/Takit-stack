@@ -184,6 +184,27 @@ primo a usarlo è il TAK Server, con "Consegna il certificato dell'amministrator
 come quelli dello stack. Le regole sopra impediscono gli errori e gli abusi dalla pagina, non proteggono da
 un'estensione scritta male o in malafede.
 
+### Pulsanti che lo stack preme da solo, ogni notte
+
+Un pulsante la cui scheda dice `ogni_notte` resta un pulsante normale, ma in più lo stack lo preme da solo
+ogni notte alle 4:30, dopo la copia di sicurezza. Nella pagina, sotto la sua descrizione, c'è scritto.
+
+- Il servizio di sistema `takit-notte` lancia `takit_console.py notte`, che mette in coda una richiesta per
+  ogni pulsante di questo tipo dei moduli installati. Le esegue chi lavora, come le altre: se la console è
+  occupata aspettano il loro turno.
+- Se il pulsante non aveva niente da fare, non resta scritto nulla. Se ha fatto qualcosa, o non c'è riuscito,
+  il risultato compare tra le operazioni con "lo stack, da solo" al posto del nome di una persona.
+- Se a quell'ora il server è spento, il giro salta alla notte dopo.
+
+Per vedere se e quando è partito: `systemctl list-timers takit-notte.timer`.
+
+## Aggiornare lo stack su un server
+
+Un comando nel terminale: `sudo bash /opt/takit-stack/aggiorna.sh`. Scarica la versione nuova, rimette a
+posto i servizi di sistema dello stack e riavvia la console. Non tocca i moduli installati, i dati, i segreti
+né la password del secondo accesso. Se la versione nuova cambia un modulo installato, nella sua pagina si
+preme poi "Aggiorna l'installazione".
+
 ## Provarla su un computer
 
 Non serve nessun servizio vero. Si prepara un file dell'impianto che usa una cartella temporanea, poi:

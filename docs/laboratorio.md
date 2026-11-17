@@ -69,6 +69,8 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 17/11/2026 | Dopo il riavvio: console dal secondo accesso | Si riapre (Andrea ci ha premuto "Aggiorna l'installazione" sul Login). La pagina del TAK Server dopo il riavvio non è stata riportata |
 | 17/11/2026 | La console dietro al login: `https://admin.lab.takit.org` | Funziona al primo colpo: la console si apre "Collegato come akadmin". Il file scritto dal motore è stato applicato da Authentik senza toccare nulla a mano. La pagina di login non è comparsa perché nel browser c'era già la sessione di Authentik del giorno prima: da confermare con una finestra anonima |
 | 17/11/2026 | Preparato, da provare: certificato pubblico sulla porta dell'arruolamento, certificato del server con il nome vero, utente di prova | Vedi sotto, "L'arruolamento di un telefono" |
+| 17/11/2026 | Finestra anonima su `https://admin.lab.takit.org` | Porta al login: chi non è entrato non vede la console |
+| 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
 pagina può farlo al posto suo. Va fatto subito dopo l'installazione.
@@ -276,7 +278,19 @@ Se l'arruolamento non va, le righe che servono:
 (deve rispondere Let's Encrypt, con il nome del server) e
 `docker logs --tail 60 takit-nucleo-tak-server-1 2>&1 | grep -i -E "8446|keystore|letsencrypt"`.
 
-Resta da fare: il rinnovo. L'ingresso rinnova da solo, ma il deposito del TAK Server si aggiorna solo con
-"Aggiorna l'installazione". Il certificato vale 90 giorni e Caddy lo rinnova circa 30 giorni prima della
-scadenza: finché non c'è un automatismo il pulsante va premuto una volta al mese, così un giro cade di sicuro
-tra il rinnovo e la scadenza.
+### Il rinnovo del certificato pubblico (17/11/2026, da provare)
+
+Andrea ha scelto il riavvio automatico di notte. Com'è fatto:
+
+- il TAK Server ha un pulsante in più, "Aggiorna il certificato pubblico dell'arruolamento": prende
+  dall'ingresso il certificato più recente e, solo se è cambiato, rifà il deposito e riavvia il TAK Server;
+- lo stesso pulsante lo preme lo stack ogni notte alle 4:30 (`takit-notte.timer`). Se non c'è niente di nuovo
+  non lascia traccia; se il certificato sta per scadere e l'ingresso non l'ha rinnovato, lo scrive come errore;
+- "Aggiorna l'installazione" non serve più per questo.
+
+Sul server: `sudo bash /opt/takit-stack/aggiorna.sh` (comando nuovo, che installa anche il servizio del giro
+di notte), poi nella pagina del TAK Server premere una volta il pulsante: deve rispondere che il certificato è
+già il più recente. Con `systemctl list-timers takit-notte.timer` si vede la prossima partenza.
+
+Non provato: il servizio di sistema vero e il primo rinnovo vero. Se il certificato del 17/11/2026 è di quelli
+da 90 giorni, l'ingresso lo rinnoverà verso metà gennaio 2027: è allora che si vede se di notte tutto gira.
