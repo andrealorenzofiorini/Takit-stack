@@ -111,8 +111,13 @@ Dove la guida non è esplicita, le scelte fatte (Claude):
 - i certificati chiesti dai dispositivi valgono 730 giorni, come quelli fatti da `makeCert.sh` (l'esempio della
   guida dice 30, che è un valore di esempio);
 - non si crea il certificato di prova `user`: con l'arruolamento ogni dispositivo chiede il suo;
-- la durata dell'intermedia resta quella dello script ufficiale, 2 anni. Allungarla vuol dire modificare lo
-  script del pacchetto: **da decidere con Andrea prima del server vero**.
+- la durata dell'intermedia resta quella dello script ufficiale, 2 anni (vedi sotto).
+
+**L'autorità intermedia dura 2 anni, come da script ufficiale.** (Andrea, 17/11/2026)
+Claude aveva proposto di allungarla, perché alla scadenza tutti i dispositivi rifanno l'arruolamento; farlo
+voleva dire modificare lo script del pacchetto. Andrea ha scelto di restare sulla guida. Conseguenza da
+gestire: la scadenza dell'intermedia va sorvegliata e il rinnovo preparato per tempo. La console non avvisa
+ancora: è da fare.
 
 **Il certificato dell'amministratore del TAK Server si consegna dalla console, con una password scelta lì.** (Claude, proposta ad Andrea senza obiezioni)
 Il certificato vero resta sul server, protetto da un segreto che non esce. Il pulsante ne prepara una copia

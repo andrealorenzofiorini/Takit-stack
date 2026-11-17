@@ -63,6 +63,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 17/11/2026 | "Installa" su TAK Server, secondo tentativo, dopo `apt-get install -y docker-buildx` | Riuscito: immagini costruite, database e server accesi, porta 8443 che risponde, certificato dell'amministratore registrato |
 | 17/11/2026 | Stato di salute dei contenitori, sette ore dopo | Server del TAK Server: sano (risponde all'amministratore con il certificato e supera il controllo dei file, anche con la cartella `tak/` montata). Database: funziona ma risultava "non sano" per un difetto della lista di file del pacchetto. Corretto nel file dei servizi |
 | 17/11/2026 | Memoria con ingresso, login e TAK Server accesi | 7,6 GB in tutto, 4,3 usati, 3,3 disponibili. Nessuna memoria di scambio |
+| 17/11/2026 | Console 2.0.0-alfa.3: dati dell'autorità, "Rifai autorità e certificati", "Aggiorna l'installazione", "Consegna il certificato dell'amministratore" | Andrea è entrato nella pagina di amministrazione del TAK Server con il certificato consegnato dalla console. Tutti i contenitori risultano sani, database compreso: la correzione al suo controllo è applicata, e il database ricreato ha ritrovato i suoi dati. Il testo del rifacimento dei certificati non è stato riportato: la catena nuova è da confermare leggendo il certificato del server |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
 pagina può farlo al posto suo. Va fatto subito dopo l'installazione.
@@ -212,7 +213,8 @@ amministratore si verifica; la configurazione ottenuta è stata confrontata con 
 due difetti che segnala stanno già nel file di esempio). **Non provato**: gli script del pacchetto 5.8 sul
 server, e un TAK Server vero che parte con questa configurazione.
 
-Resta aperto: la durata dell'intermedia (2 anni, come da script ufficiale) e l'arruolamento vero di un telefono.
+Deciso da Andrea il 17/11: l'intermedia dura 2 anni, come da script ufficiale. Resta aperto l'arruolamento vero
+di un telefono.
 
 Da decidere più avanti, per il passaggio del server vero: portare nello stack l'autorità di oggi (i telefoni
 restano collegati) oppure farne una nuova (tutti rifanno l'arruolamento).
