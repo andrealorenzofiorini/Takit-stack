@@ -543,6 +543,13 @@ dal login, console riavviata entrando dal secondo accesso. **Non provato sul ser
 "Aggiorna lo stack". La pagina aperta in quel momento è ancora quella vecchia: dal secondo accesso, per
 quella volta, serve ancora un F5.
 
+Il comando usato per guardare, quando la console sembra ferma e il rapporto non si può chiedere (legge
+soltanto; l'ultimo pezzo nasconde una chiave di GitHub che comparisse nella riga di un processo di git):
+
+```
+( echo "== versione"; git -C /opt/takit-stack rev-parse --short HEAD; echo "== servizi"; systemctl is-active takit-console.service takit-console-lavori.service takit-console-lavori.path; echo "== in attesa"; systemctl list-jobs --no-pager; echo "== chi lavora"; systemctl status takit-console-lavori.service --no-pager -l | head -25; echo "== coda"; ls -l /var/lib/takit-stack/console/servizio/lavori; cat /var/lib/takit-stack/console/pubblico/in-corso.json; echo; echo "== registro"; journalctl --since "-90min" --no-pager | grep -E "takit-console|console takit|Reload" | tail -40 ) 2>&1 | sed -E 's#://[^/@[:space:]]+@#://***@#g'
+```
+
 Non scelto: far sopravvivere il login del secondo accesso a una ripartenza della console (un biscotto
 firmato al posto dell'elenco in memoria). Tocca il codice che decide chi entra, per un accesso che è fatto
 per essere chiuso.
