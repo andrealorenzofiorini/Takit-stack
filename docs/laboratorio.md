@@ -82,6 +82,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 18/11/2026 | Correzione: elenco che risponde dalla memoria, flusso suo, ripartenza e verifica dell'elenco, portale che non si accende con l'elenco nel modo lento | Scritta e pubblicata, **da provare sul server** |
 | 18/11/2026 | Console 2.0.0-alfa.4, dallo studio della console di infra-TAK: server nel Riepilogo, moduli a gruppi, "Aggiorna lo stack", "Riavvia il server", pagina di aiuto, limite ai registri | Scritta e provata con un browser vero sul computer di lavoro. **Da vedere sul server**: i numeri veri del server e i nomi dei contenitori, il pulsante che aggiorna lo stack (riavvia la console mentre lavora), i contenitori ricreati con il limite ai registri |
 | 18/11/2026 | Memoria di scambio da 4 GB (decisione di Andrea): pulsante "Crea la memoria di scambio" | Scritto, **da premere sul server**. Dopo, nel Riepilogo, sotto "Memoria" deve comparire "scambio: 0 MB di 4 GB" |
+| 18/11/2026, sera | Tutti i passi sul server (versione `3433cab`), poi il rapporto delle 19:36 con il portale acceso | **La correzione del sovraccarico regge.** L'elenco risponde dalla memoria (6 utenti, in 1 secondo); nel suo registro le domande del TAK Server sono servite in 0 millisecondi; dal contenitore del portale il TAK Server risponde in 0,0 secondi in tutte e sette le varianti (la mattina: fino a 25 secondi o niente); carico del server 0,19 (la mattina 11-14), database del login al 6% (la mattina 240%). Il flusso riservato agli avamposti accetta l'avamposto dello stack. Memoria di scambio: 4 GB, usati 0. Contenitori ricreati con il limite ai registri, tutti in salute, nessun riavvio. `https://takportal.lab.takit.org` porta al login e, entrati come `akadmin`, al portale |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -503,9 +504,28 @@ E attorno:
 "Aggiorna l'installazione" nella pagina del login. Una password cambiata o una chiave di arruolamento
 scaduta, per l'elenco, restano buone finché l'elenco non riparte (vedi `decisioni.md`).
 
-**Non provato**, si vede solo sul server: che Authentik applichi il file nuovo (flusso, passi, fornitore
-cambiato) e che l'avamposto venga riconosciuto dal flusso riservato agli avamposti. Se uno dei due non va,
-"Aggiorna l'installazione" del login finisce con un errore che lo dice.
+**Provato sul server la sera del 18/11** (vedi il diario): Authentik applica il file nuovo e il flusso
+riservato agli avamposti riconosce l'avamposto dello stack.
+
+**Visto nel rapporto della sera, senza conseguenze.**
+
+- Nel registro di Authentik, ogni cinque minuti, un avviso `Flow not applicable to current user` per il
+  flusso `takit-elenco-accesso`. È la chiamata con cui l'avamposto "scalda" il flusso
+  (`TimerFlowCacheExpiry`): a differenza dei controlli veri non porta l'indirizzo di chi chiede, Authentik
+  non la riconosce come di un avamposto e il flusso la rifiuta. I controlli veri passano. Il rapporto ora
+  toglie questi avvisi e dice quanti erano.
+- Authentik avvisa che la sua chiave segreta ha meno di 50 caratteri (`security.W009`). È di 48 caratteri
+  casuali, come tutti i segreti creati dallo stack (288 bit): l'avviso guarda la lunghezza, la chiave è
+  robusta. Non si cambia su un server in uso.
+- Il TAK Server avvisa `TLS enabled, but no certificate revocation lists`: non ha un elenco di certificati
+  revocati da file. Da guardare insieme alla gestione dei certificati dalla console.
+- Nel registro del portale, righe `ECONNREFUSED` verso il TAK Server: sono del minuto in cui il TAK Server
+  ripartiva per "Aggiorna l'installazione". Dopo non ce ne sono più.
+
+**Ancora da vedere sul server**: il risultato di "Controlla le scadenze dei certificati"; i nomi dei moduli
+in "Chi sta usando il server"; il pulsante "Aggiorna lo stack" (questa volta è stato usato il terminale); la
+guardia che gira dopo il giro di sorveglianza. Dal prossimo rapporto i risultati dei pulsanti si leggono nella
+sezione "le ultime operazioni della console".
 
 **Visto nel rapporto, da guardare dopo.** All'avvio il TAK Server scrive un avviso: non trova
 `/opt/tak/certs/files/takserver.jks` per "il contesto SSL predefinito". Qualche impostazione punta ancora al

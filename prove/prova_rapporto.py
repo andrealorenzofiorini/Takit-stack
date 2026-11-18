@@ -1,5 +1,6 @@
 """Prove del rapporto per l'assistenza (pulsante della console): con un Docker finto che lascia scappare dei
 segreti nei registri, e su un server dove non risponde niente."""
+import json
 import os
 import stat
 import subprocess
@@ -55,7 +56,19 @@ exit 0
         os.chmod(self.docker, 0o755)
 
     def lancia(self):
-        ambiente = {"PATH": os.environ["PATH"], "TAKIT_RADICE": RADICE, "TAKIT_DATI": os.path.join(self.base, "dati"),
+        # due operazioni gia' fatte dalla console: una riuscita di una persona, una fallita premuta dallo stack
+        esiti = os.path.join(self.base, "lavoro", "pubblico", "esiti")
+        os.makedirs(esiti, exist_ok=True)
+        impianto = os.path.join(self.base, "impianto.json")
+        with open(impianto, "w") as f:
+            json.dump({"lavoro": os.path.join(self.base, "lavoro")}, f)
+        for nome, e in (("000000000000001-aa.json", {"nome": "identita: controlla-elenco", "utente": "andrea", "inizio": 1000, "fine": 1003, "codice": 0,
+                                                     "uscita": "== Dettagli\nmolte righe\n== In breve\n✔ L'elenco di utenti e gruppi risponde: 6 utenti.\n"}),
+                        ("000000000000002-bb.json", {"nome": "identita: riavvia-elenco", "utente": "takit-di-guardia", "inizio": 2000, "fine": 2040, "codice": 1,
+                                                     "uscita": "== In breve\nERRORE: l'elenco risponde, ma non accetta l'utente di servizio (segreto-dei-certificati).\n"})):
+            with open(os.path.join(esiti, nome), "w") as f:
+                json.dump(e, f)
+        ambiente = {"PATH": os.environ["PATH"], "TAKIT_RADICE": RADICE, "TAKIT_DATI": os.path.join(self.base, "dati"), "TAKIT_IMPIANTO": impianto,
                     "TAKIT_SEGRETI": self.segreti, "TAKIT_DOCKER": self.docker, "TAKIT_DOMINIO": "prova.esempio.org",
                     "TAKIT_CONSEGNA": self.consegna, "TAKIT_RAPPORTO_ATTESA": "0"}
         return subprocess.run(["bash", RAPPORTO], capture_output=True, text=True, env=ambiente)
@@ -71,6 +84,11 @@ exit 0
         self.assertIn("✔ Rapporto pronto", r.stdout)
         self.assertEqual(stat.S_IMODE(os.stat(self.consegna).st_mode), 0o600)
         testo = self.rapporto()
+        # le ultime operazioni della console, dalla piu' recente, con chi le ha premute e com'e' finita
+        self.assertRegex(testo, r"FALLITA  identita: riavvia-elenco  \(lo stack, per rimedio, 40 secondi\)\n      ERRORE: l'elenco risponde, ma non accetta")
+        self.assertRegex(testo, r"riuscita  identita: controlla-elenco  \(andrea, 3 secondi\)\n      ✔ L'elenco di utenti e gruppi risponde: 6 utenti\.")
+        self.assertLess(testo.index("identita: riavvia-elenco"), testo.index("identita: controlla-elenco"))
+        self.assertNotIn("molte righe", testo)
         for titolo in ("Memoria e disco", "Contenitori", "Login (Authentik)", "TAK Server, chiamato da dentro il contenitore del portale",
                        "TAK Server: che cosa sta facendo", "Portale e ingresso"):
             self.assertIn("======== " + titolo, testo)

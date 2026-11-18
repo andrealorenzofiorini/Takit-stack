@@ -36,6 +36,33 @@ prova "versione dello stack" 10 git -C "$TAKIT_RADICE" log -1 --format='%h %cI %
 prova "da quanto e' acceso il server, e quanto lavora" 5 uptime
 prova "processori" 5 nproc
 
+# Che cosa e' stato fatto dalla console negli ultimi tempi, e com'e' finito: cosi' chi legge il rapporto non deve
+# chiedere "che cosa hai premuto, e che cosa ha risposto?" (l'idea e' quella di infra-TAK: "che cosa e' cambiato").
+prova "le ultime operazioni della console, dalla piu' recente" 20 python3 -I -c '
+import json, os, sys, time
+try:
+    lavoro = json.load(open(sys.argv[1], encoding="utf-8"))["lavoro"]
+    cartella = os.path.join(lavoro, "pubblico", "esiti")
+    nomi = sorted(os.listdir(cartella), reverse=True)[:14]
+except (OSError, ValueError, KeyError, IndexError):
+    nomi = []
+for nome in nomi:
+    try:
+        e = json.load(open(os.path.join(cartella, nome), encoding="utf-8"))
+    except (OSError, ValueError):
+        continue
+    chi = {"takit-di-notte": "lo stack, di notte", "takit-di-guardia": "lo stack, per rimedio"}.get(str(e.get("utente")), str(e.get("utente"))[:40])
+    quando = time.strftime("%d/%m %H:%M", time.localtime(e.get("fine") or e.get("inizio") or 0))
+    durata = (e.get("fine") or 0) - (e.get("inizio") or e.get("fine") or 0)
+    print("%s  %s  %s  (%s, %d secondi)" % (quando, "riuscita" if e.get("codice") == 0 else "FALLITA", str(e.get("nome") or e.get("azione"))[:70], chi, durata))
+    righe = str(e.get("uscita") or "").split("\n")
+    breve = righe[max(i for i, r in enumerate(righe) if r.strip() == "== In breve") + 1:] if any(r.strip() == "== In breve" for r in righe) else righe[-3:]
+    for r in [x for x in breve if x.strip()][:6]:
+        print("      " + r[:220])
+if not nomi:
+    print("(nessuna operazione da mostrare)")
+' "${TAKIT_IMPIANTO:-}"
+
 sezione "Memoria e disco"
 prova "memoria (MB)" 5 free -m
 prova "i processi che ne usano di piu' (KB)" 10 bash -c 'ps -eo rss,pid,etime,comm --sort=-rss | head -n 16'
@@ -71,7 +98,10 @@ if [ -f "$MODULI/identita/azioni/controlla-elenco.sh" ]; then
 fi
 prova "registro dell'elenco (ultime righe)" 20 "$D" logs --tail 40 takit-identita-ldap-1
 prova "registro del login: errori e avvisi recenti" 30 bash -c \
-  '"$0" logs --tail 600 takit-identita-server-1 2>&1 | grep -i -E "error|exception|critical|timeout|killed|\"status\": ?5" | tail -n 40; echo "(fine elenco)"' "$D"
+  '"$0" logs --tail 600 takit-identita-server-1 2>&1 | grep -i -E "error|exception|critical|timeout|killed|\"status\": ?5" \
+     | awk "/FlowNonApplicableException/ && /takit-elenco-accesso/ {n++; next} {r[++k]=\$0}
+            END {for (i = (k > 40 ? k - 39 : 1); i <= k; i++) print r[i]
+                 print \"(fine elenco\" (n ? \"; tolti \" n \" avvisi attesi: ogni cinque minuti l avamposto prova il flusso dell elenco senza presentarsi, e il flusso riservato agli avamposti lo rifiuta. I controlli veri passano)\" : \")\")}"' "$D"
 prova "registro del login: ultime righe" 20 "$D" logs --tail 15 takit-identita-server-1
 prova "registro del lavoratore del login: errori e avvisi recenti" 30 bash -c \
   '"$0" logs --tail 600 takit-identita-worker-1 2>&1 | grep -i -E "error|exception|critical|timeout|killed" | tail -n 30; echo "(fine elenco)"' "$D"

@@ -226,6 +226,10 @@ pagina di quelli si preme "Aggiorna l'installazione".
 Che una versione nuova è uscita lo dice il Riepilogo: lo guarda il controllo di ogni mattina (e il pulsante
 "Controlla gli aggiornamenti"), con `git fetch`, senza cambiare i file.
 
+**Nel rapporto per l'assistenza** (dal 18/11) ci sono anche le ultime 14 operazioni della console, dalla più
+recente: quando, chi le ha premute (una persona, lo stack di notte, lo stack per rimedio), se sono riuscite e
+le righe "In breve" del risultato.
+
 **La guardia** (dal 18/11): dopo ogni giro di sorveglianza `takit_console.py guardia` guarda se un modulo ha
 un controllo in più che non va da due giri e un rimedio nella scheda, e in quel caso mette in coda quel
 pulsante, con le protezioni contro i rimedi a catena. Nelle "Ultime operazioni" compare premuto da "lo stack,

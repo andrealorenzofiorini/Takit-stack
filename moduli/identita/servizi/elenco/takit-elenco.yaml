@@ -77,6 +77,10 @@ entries:
       title: "Accesso dell'elenco di utenti e gruppi"
       designation: authentication
       authentication: require_outpost
+  # Nel registro di Authentik, ogni cinque minuti, c'e' un avviso "Flow not applicable to current user" per
+  # questo flusso: e' la chiamata con cui l'avamposto "scalda" il flusso, che a differenza dei controlli veri non
+  # porta l'indirizzo di chi chiede, e quindi Authentik non la riconosce come sua (visto sul server il 18/11/2026;
+  # internal/outpost/ldap/bind/direct/direct.go, TimerFlowCacheExpiry). Non fa danni: i controlli veri passano.
   # Sui tre passi: "evaluate_on_plan: false" e "re_evaluate_policies: true", come nel flusso delle pagine. Sono gia'
   # i valori che Authentik 2026.8.3 mette da solo, ma qui si scrivono: con tutti e due a "true" su un flusso LDAP
   # Authentik ricalcola le regole a ogni passo e il suo database va al massimo anche a riposo (lo documenta
