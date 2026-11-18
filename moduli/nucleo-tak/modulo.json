@@ -18,7 +18,7 @@
     {"tipo": "porta", "valore": 8443, "accesso": "certificato"},
     {"tipo": "porta", "valore": 8446, "accesso": "login"}
   ],
-  "segreti": ["TAK_DB_PASSWORD", "TAK_CERT_PASSWORD", "LDAP_SERVIZIO_PASSWORD"],
+  "segreti": ["TAK_DB_PASSWORD", "TAK_CERT_PASSWORD", "LDAP_SERVIZIO_PASSWORD", "TAK_SERVIZI_PASSWORD"],
   "dati": [
     {"nome": "certificati", "tipo": "cartella", "nota": "Certificati e chiavi della CA. Persi questi, tutti i dispositivi rifanno l'arruolamento.", "percorso": "pacchetto-aperto/tak/certs/files"},
     {"nome": "CoreConfig.xml", "tipo": "file", "nota": "Configurazione del server.", "percorso": "pacchetto-aperto/tak/CoreConfig.xml"},

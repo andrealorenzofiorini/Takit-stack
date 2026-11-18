@@ -74,6 +74,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 17/11/2026 | `aggiorna.sh` e giro di ogni notte | `systemctl list-timers takit-notte.timer`: prossima partenza 18/11 alle 04:30:52. Il comando nuovo ha installato il servizio |
 | 17/11/2026 | Prova dei telefoni | Rimandata da Andrea a quando tutta la parte della console è finita |
 | 17/11/2026 | Utenti e gruppi dal login (commit da `6f804e3`) | **Non applicato al server**: Andrea ha chiesto di studiare prima TAK Portal. Corretto di conseguenza, vedi sotto |
+| 18/11/2026 | Modulo del portale (TAK Portal 2.0.36), certificato dei moduli, chiave del login, percorsi aperti | Scritti e pubblicati, **da provare sul server**. Vedi sotto, "Il portale" |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -344,22 +345,89 @@ licenza AGPL-3.0 verificata sul file LICENSE: si usa così com'è, senza copiarn
 - **L'utente di servizio** nella sua documentazione si chiama `adm_ldapservice`. Il nostro si chiamava
   `takit-elenco`: rinominato, e marcato con l'attributo (`tak_portal_hidden`) con cui TAK Portal riconosce un
   utente di sistema e non lo mostra tra le persone.
+- **Chi entra nel portale** lo decide un gruppo di Authentik scritto nelle sue impostazioni; senza login
+  attivo, per TAK Portal chiunque arrivi è amministratore. Le pagine dietro al login per tutti gli utenti il
+  motore le sapeva già fare; mancavano i percorsi aperti a chi non è entrato (arrivati con il formato 5).
 - **Il pulsante "Crea o cambia un utente" del login è stato tolto** prima di arrivare su un server: creava
   utenti senza agenzia e senza gli attributi di TAK Portal, cioè utenti che TAK Portal avrebbe mostrato a
   metà e ICARO ricevuto incompleti. Era nato perché Andrea non sa usare le pagine di Authentik e aveva
   proposto di lasciare a Claude la password del secondo accesso (no: le password non passano dalla
   conversazione). La risposta giusta a quel bisogno è il portale.
 
-Che cosa servirà al modulo `portale` (da scrivere, non c'è ancora):
+### Il portale: TAK Portal 2.0.36 (18/11/2026, da provare)
 
-- TAK Portal non pubblica un'immagine pronta: si costruisce sul server dal suo codice, a una versione
-  precisa. Nella scheda manca un valore di `origine.uso` per questo caso;
-- una chiave di amministratore di Authentik creata dal file che Authentik applica da solo
-  (`PORTALE_TOKEN_IDENTITA`), senza passare dalle pagine;
-- un certificato di amministratore del TAK Server tutto suo e il certificato dell'autorità;
-- la pagina dietro al login per tutti gli utenti (non solo per gli amministratori dello stack), con alcune
-  pagine aperte a chi non è entrato (la richiesta di accesso): è una capacità che il motore oggi non ha;
-- chi amministra il portale lo decide un gruppo di Authentik, da scegliere.
+Andrea: "procedi con TAK Portal, con un controllo automatico degli aggiornamenti che saranno installati solo
+dopo autorizzazione". Il modulo `portale` c'è. Com'è fatto:
+
+- **Il codice.** TAK Portal non pubblica un'immagine pronta. `servizi/prepara.sh` scarica dal progetto
+  ufficiale la versione scritta nella scheda (2.0.36), controlla che sotto quel numero ci sia proprio il
+  codice provato con lo stack (il nome di una versione, su GitHub, si può spostare; il codice no) e
+  costruisce l'immagine con il file di costruzione del progetto. Niente viene modificato.
+- **I servizi.** Database (Postgres 18), pagina web e lavoratore, come nel file ufficiale. La pagina è aperta
+  solo sul server (porta 19330): ci arriva l'ingresso, che la mette dietro al login su
+  `takportal.<dominio>`. Il database non apre porte e ha una password sua.
+- **Chi entra.** Tutti quelli che sono entrati dal login arrivano al portale; lo amministra chi sta nel
+  gruppo `authentik Admins`. Restano aperti a chi non è entrato solo i percorsi che TAK Portal documenta
+  (richiesta di accesso, ricerca del proprio nome utente, condivisione della posizione di un disperso,
+  immagini). Il portale non può essere acceso "senza login": le impostazioni vengono rimesse a posto a ogni
+  aggiornamento dell'installazione, e un gruppo di amministratori vuoto (che per TAK Portal vuol dire
+  "tutti") non viene mai lasciato.
+- **Il collegamento con il login.** Authentik applica un secondo file dello stack (`takit-gestione.yaml`):
+  crea l'utente di servizio `adm_takit-gestione`, amministratore, e la sua chiave (segreto
+  `IDENTITA_TOKEN_GESTIONE`). È la chiave con cui TAK Portal crea utenti, gruppi, password e i codici dei QR.
+- **Il collegamento con il TAK Server.** Il TAK Server prepara un certificato di amministratore tutto per i
+  moduli, `takit-servizi` (stesso script ufficiale e stesso comando di registrazione di quello
+  dell'amministratore), e ne lascia una copia con una password sua. Dentro lo stack il TAK Server risponde
+  anche al suo nome pubblico, `takserver.<dominio>`: il portale lo chiama con lo stesso nome che scrive nei QR.
+- **Le prove dal vivo.** Dopo l'accensione, e con il pulsante "Controlla i collegamenti del portale", un
+  piccolo programma dello stack gira dentro il contenitore del portale e fa le sue due strade: il login con
+  la chiave, il TAK Server con il certificato. Dice in parole che cosa non va e dove premere.
+- **Gli aggiornamenti.** Ogni giorno lo stack guarda se TAK Portal ha pubblicato una versione nuova e, se
+  c'è, lo mostra nella console (e manda un'email, quando la posta sarà impostata). Non installa nulla. La
+  versione nuova si installa solo premendo "Aggiorna alla versione nuova" nella pagina del portale. In quel
+  momento: scarica e costruisce la versione nuova; se il suo file dei servizi è diverso da quello che lo
+  stack conosce **si ferma e non cambia nulla** (vuol dire che TAK Portal si accende in un altro modo, e
+  prima va aggiornato lo stack); mette da parte database e impostazioni della versione di prima
+  (`<dati>/portale/prima-di-aggiornare/`, le ultime cinque); solo allora accende la nuova e rifà le prove.
+
+Sul server, in ordine (ogni passo dipende dal precedente):
+
+1. `bash /opt/takit-stack/aggiorna.sh`
+2. dal secondo accesso, pagina del Login: "Aggiorna l'installazione" (Authentik riparte e applica i due file);
+3. pagina del TAK Server: "Aggiorna l'installazione" (riparte una volta; prepara il certificato dei moduli);
+4. pagina del Login: "Controlla l'elenco di utenti e gruppi";
+5. pagina del Portale: "Installa" (una decina di minuti: scarica e costruisce);
+6. `https://takportal.lab.takit.org`: si entra con l'amministratore del login.
+
+Come è stato provato senza il server:
+
+- lo scarico vero da GitHub della versione 2.0.36: il codice è `393fc48e44bb`, e file dei servizi, file di
+  costruzione e impostazioni di partenza sono identici a quelli studiati;
+- il certificato dei moduli creato davvero con gli script ufficiali del TAK Server (5.7 pubblico): firmato
+  dall'intermedia, valido come certificato di un programma, la catena torna;
+- la copia del certificato aperta **con il programma stesso di TAK Portal** (`services/p12Pem.js`, con la
+  sua libreria alla versione che usa): si apre. Si apre anche con Node 22, che è quello dell'immagine;
+- il programma delle prove, contro un TAK Server finto che come quello vero vuole un certificato firmato
+  dalla sua autorità, e un login finto: i casi buoni e quelli cattivi (certificato di un'altra autorità,
+  server non riconosciuto, password sbagliata, chiave rifiutata, chiave non di amministratore);
+- il file per Authentik contro lo schema dei "blueprint" di Authentik 2026.8.3;
+- il progetto intero letto da Docker Compose, con i servizi del portale e il nome pubblico del TAK Server.
+
+Non provato, e si vedrà solo sul server: la costruzione dell'immagine (serve la rete: una decina di minuti
+e qualche gigabyte), TAK Portal acceso, Authentik che applica il file della chiave, l'ingresso con i
+percorsi aperti, che il TAK Server 5.8 risponda al certificato dei moduli quando utenti e gruppi vengono
+dal login, e che GitHub dica allo stack qual è l'ultimo rilascio di TAK Portal (si vede con "Controlla gli
+aggiornamenti" nella pagina della console). Se qualcosa non va, i registri sono in
+`/var/lib/takit-stack/dati/portale/costruzione/` (scarico e costruzione) e in "Mostra il registro".
+
+Cose da sapere:
+
+- la chiave del portale è una chiave di **amministratore del login**: chi mette le mani sul portale le mette
+  sugli utenti di tutto. È quello che TAK Portal chiede; sta nel file dei segreti e nelle impostazioni del
+  portale, in una cartella che legge solo l'amministratore del server;
+- il portale si fida di chi l'ingresso gli dice essere entrato. Dall'esterno non si può fingere (l'ingresso
+  toglie quelle intestazioni a chi arriva); un altro contenitore dello stack, da dentro, potrebbe;
+- non collegati: la posta (le email di TAK Portal), gli SMS, l'accesso SSH al server del TAK Server.
 
 Come è stato provato senza il server: il file di Authentik contro lo schema dei "blueprint" di Authentik
 2026.8.3 (l'unica differenza è il nome del permesso, che lo schema vuole corto e il programma, come le prove

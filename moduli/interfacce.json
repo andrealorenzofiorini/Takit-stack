@@ -10,7 +10,7 @@
     {
       "id": "accesso-protetto",
       "nome": "Pagina dietro il login",
-      "descrizione": "Mette una pagina dietro il login unico: chi non è entrato viene mandato al login, e alla pagina arriva il nome di chi è entrato."
+      "descrizione": "Mette una pagina dietro il login unico: chi non è entrato viene mandato al login, e alla pagina arrivano il nome e i gruppi di chi è entrato. Una pagina può lasciare aperti alcuni percorsi a chi non è entrato."
     },
     {
       "id": "oidc",
@@ -25,7 +25,7 @@
     {
       "id": "identita-gestione",
       "nome": "Gestione di utenti e applicazioni",
-      "descrizione": "Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico."
+      "descrizione": "Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico. Chi la offre risponde, dentro lo stack, a http://identita-server:9000 (su questo server: 127.0.0.1:9000) e accetta come chiave di amministratore il segreto IDENTITA_TOKEN_GESTIONE, che appartiene all'utente di servizio adm_takit-gestione."
     },
     {
       "id": "tak-dati",
@@ -35,7 +35,7 @@
     {
       "id": "tak-api",
       "nome": "API del TAK Server",
-      "descrizione": "API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni."
+      "descrizione": "API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni, certificati. Chi la offre risponde, dentro lo stack, al suo nome pubblico takserver.<dominio> sulla porta 8443, e lascia in <dati>/nucleo-tak/per-i-servizi/ un certificato di amministratore per gli altri moduli (takit-servizi.p12, la cui password è il segreto TAK_SERVIZI_PASSWORD) e le autorità con cui riconoscere il server (ca.pem)."
     },
     {
       "id": "tak-arruolamento",

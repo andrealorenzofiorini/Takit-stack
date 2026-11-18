@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Dopo l'accensione: mette sulla porta dell'arruolamento il certificato pubblico ottenuto dall'ingresso,
-# aspetta che il TAK Server risponda e registra il certificato dell'amministratore.
+# aspetta che il TAK Server risponda, registra il certificato dell'amministratore e prepara quello per gli
+# altri moduli dello stack.
 # Si puo' rilanciare: quello che e' gia' a posto non viene rifatto.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia il motore}" "${TAKIT_SEGRETI:?}"
 QUI_SERVIZI=$(cd "$(dirname "$0")" && pwd)
 source "$QUI_SERVIZI/comune.sh"
 source "$QUI_SERVIZI/arruolamento.sh"
+source "$QUI_SERVIZI/per-i-servizi.sh"
 
 # la configurazione e' stata cambiata a server acceso (lo dice prepara.sh): va riletta
 if [ -e "$DA_RIAVVIARE" ]; then TAKIT_RIAVVIA=si; fi
@@ -48,12 +50,20 @@ fi
 
 echo "== Amministratore"
 sleep "${TAKIT_ATTESA_PARTI:-20}"     # le parti del server partono una dopo l'altra: quella degli utenti e' tra le ultime
+registrato=""
 for tentativo in 1 2 3 4 5 6; do
   if "$D" exec "$SERVER" bash -c 'cd /opt/tak && java -jar utils/UserManager.jar certmod -A certs/files/admin.pem' >/dev/null 2>&1; then
-    echo "  ✔ certificato dell'amministratore registrato"
-    exit 0
+    registrato=si
+    break
   fi
   sleep "${TAKIT_ATTESA_PARTI:-15}"
 done
-echo "ERRORE: non sono riuscito a registrare il certificato dell'amministratore. Riprova con \"Aggiorna l'installazione\"."
-exit 1
+if [ -z "$registrato" ]; then
+  echo "ERRORE: non sono riuscito a registrare il certificato dell'amministratore. Riprova con \"Aggiorna l'installazione\"."
+  exit 1
+fi
+echo "  ✔ certificato dell'amministratore registrato"
+
+echo "== Certificato per gli altri moduli"
+certificato_per_i_servizi || exit 1
+exit 0

@@ -25,13 +25,18 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 4             # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 5                # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5)  # i formati che si leggono: le schede dei formati vecchi restano valide
 TIPI = ("servizio", "strumento", "esterno")
 STATI_MODULO = ("previsto", "in-lavorazione", "pronto")
 STATI_PROFILO = ("bozza", "previsto", "in-lavorazione", "pronto")
 FORNITORI = ("infra-TAK", "takit", "esterno", "nessuno")
-USI = ("immagine-ufficiale", "pacchetto-ufficiale", "richiamato", "interno", "servizio-esterno", "da-scrivere")
+USI = ("immagine-ufficiale", "pacchetto-ufficiale", "sorgente-ufficiale", "richiamato", "interno", "servizio-esterno",
+       "da-scrivere")
+# dal formato 5 una pagina dietro al login puo' lasciare aperti alcuni percorsi a chi non e' entrato ("aperti"):
+# un percorso inizia con /, e puo' finire con * (tutto quello che inizia cosi')
+RE_PERCORSO_APERTO = re.compile(r"^/[A-Za-z0-9._~/-]{0,80}\*?$")
+MASSIMO_APERTI = 12
 ACCESSI = ("pubblico", "login", "login-amministratori", "certificato", "chiave-ssh")
 TIPI_INDIRIZZO = ("sottodominio", "porta")
 TIPI_CONTROLLO = ("tcp", "http", "stato", "nessuno")
@@ -475,6 +480,14 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
         if isinstance(x, dict) and "porta_locale" in x and (x.get("tipo") != "sottodominio"
                                                              or not porta_buona(x["porta_locale"])):
             errori.append(f"{dove}: indirizzo {i + 1}: 'porta_locale' vale solo per un sottodominio, ed e' un numero di porta")
+        if isinstance(x, dict) and "aperti" in x:
+            a = x["aperti"]
+            if (not almeno(m, 5) or x.get("tipo") != "sottodominio" or x.get("accesso") not in ("login", "login-amministratori")
+                    or not isinstance(a, list) or not 1 <= len(a) <= MASSIMO_APERTI or len(set(map(str, a))) != len(a)
+                    or not all(isinstance(p, str) and RE_PERCORSO_APERTO.match(p) and p not in ("/", "/*") for p in a)):
+                errori.append(f"{dove}: indirizzo {i + 1}: 'aperti' (dal formato 5) e' un elenco di percorsi, da 1 a "
+                              f"{MASSIMO_APERTI}, che un sottodominio dietro al login lascia aperti a chi non e' entrato: "
+                              "ognuno inizia con / e puo' finire con *; non l'intera pagina")
         if isinstance(x, dict) and "certificato_pubblico" in x and (
                 not almeno(m, 4) or x["certificato_pubblico"] is not True
                 or x.get("tipo") != "sottodominio" or x.get("accesso") != "certificato"):

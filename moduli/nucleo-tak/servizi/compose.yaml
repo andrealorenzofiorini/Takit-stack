@@ -30,6 +30,12 @@ services:
   nucleo-tak-server:
     image: takit/takserver:corrente
     restart: unless-stopped
+    networks:
+      default:
+        aliases:
+          # Il nome pubblico del server, anche dentro lo stack: un modulo che parla con il TAK Server (il
+          # portale) lo chiama con lo stesso nome che scrive nei QR dei telefoni, senza uscire dal server.
+          - takserver.${TAKIT_DOMINIO:?}
     depends_on:
       - nucleo-tak-db
     environment:

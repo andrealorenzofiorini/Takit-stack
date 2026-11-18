@@ -175,8 +175,9 @@ class Formato4(unittest.TestCase):
             with self.subTest(tipo=tipo, valore=valore):
                 self.assertNotEqual(c.difetto_del_campo(tipo, valore), "")
 
-    def test_le_schede_nuove_nascono_nel_formato_4(self):
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI), (4, (1, 2, 3, 4)))
+    def test_il_formato_4_resta_valido_anche_ora_che_le_schede_nuove_nascono_nel_5(self):
+        self.assertIn(4, controlla.FORMATI)
+        self.assertGreaterEqual(controlla.FORMATO, 4)
 
 
 class CampiEConsegna(unittest.TestCase):

@@ -1,0 +1,80 @@
+# Portale: TAK Portal (pagina web, lavoratore, database). E' il programma che gestisce utenti, gruppi,
+# agenzie e arruolamento dei telefoni; gli utenti e i gruppi li scrive dentro il login (Authentik).
+#
+# TAK Portal non pubblica un'immagine pronta: la costruisce sul server servizi/prepara.sh, dal codice
+# ufficiale a una versione precisa (PORTALE_VERSIONE), senza modificarlo. Per questo l'immagine ha il nome
+# dello stack e non si scarica mai da fuori (pull_policy: never).
+#
+# Segue il file dei servizi ufficiale di quella versione (docker-compose.yml del progetto), con queste
+# differenze volute: i nomi dei servizi iniziano con il nome del modulo; i dati stanno nella cartella dei dati
+# dello stack; la pagina e' aperta solo su questo server (ci arriva l'ingresso, che la mette dietro al login)
+# e il database non apre nessuna porta; la password del database e' un segreto dello stack e non quella di
+# fabbrica. Se una versione nuova cambia il file ufficiale, prepara.sh se ne accorge e non la installa.
+services:
+  portale-db:
+    image: docker.io/library/postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: takportal
+      POSTGRES_PASSWORD: ${PORTALE_DB_PASSWORD:?}
+      POSTGRES_DB: takportal
+    volumes:
+      - ${TAKIT_DATI:?}/portale/database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U takportal -d takportal"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    command:
+      - postgres
+      - -c
+      - log_checkpoints=off
+      - -c
+      - log_min_duration_statement=-1
+      - -c
+      - log_autovacuum_min_duration=-1
+      - -c
+      - log_error_verbosity=terse
+  portale-web:
+    image: takit/tak-portal:${PORTALE_VERSIONE:?}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      PROCESS_ROLE: web
+      WEB_UI_PORT: "3000"
+      POSTGRES_PASSWORD: ${PORTALE_DB_PASSWORD:?}
+      DATABASE_URL: postgres://takportal:${PORTALE_DB_PASSWORD:?}@portale-db:5432/takportal
+    ports:
+      - "127.0.0.1:19330:3000"
+    volumes:
+      - ${TAKIT_DATI:?}/portale/dati:/usr/src/app/data
+    depends_on:
+      portale-db:
+        condition: service_healthy
+    command: ["sh", "-c", "node scripts/ensure-map-built.mjs && exec node --use-system-ca server.js"]
+  portale-lavoratore:
+    image: takit/tak-portal:${PORTALE_VERSIONE:?}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      PROCESS_ROLE: worker
+      WEB_UI_PORT: "3000"
+      POSTGRES_PASSWORD: ${PORTALE_DB_PASSWORD:?}
+      DATABASE_URL: postgres://takportal:${PORTALE_DB_PASSWORD:?}@portale-db:5432/takportal
+    volumes:
+      - ${TAKIT_DATI:?}/portale/dati:/usr/src/app/data
+    depends_on:
+      portale-db:
+        condition: service_healthy
+    command: ["node", "--use-system-ca", "worker.js"]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"const {Pool}=require('pg');const p=new Pool({connectionString:process.env.DATABASE_URL,max:1});p.query('SELECT 1').then(()=>p.end()).then(()=>process.exit(0)).catch(async()=>{try{await p.end()}catch(e){}process.exit(1)})\"",
+        ]
+      interval: 15s
+      timeout: 8s
+      retries: 10
+      start_period: 30s

@@ -3,11 +3,12 @@
 Ogni modulo ha una cartella `moduli/<nome>/` con dentro una scheda, `modulo.json`. La scheda è il contratto tra
 il modulo e il resto dello stack: chi la legge sa cosa aspettarsi senza aprire il codice del modulo.
 
-I formati sono quattro e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
+I formati sono cinque e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
 obbligatorie; un elenco può essere vuoto. Il formato 2 aggiunge due voci facoltative, `azioni` e `pagina`,
 descritte più sotto. Il formato 3 aggiunge le voci che servono a una macchina: come si misura il modulo, dove
 stanno i suoi dati, quali servizi accende. Il formato 4 permette a un pulsante di chiedere qualcosa
-all'amministratore e di lasciargli un file da scaricare. Ogni formato tiene tutto quello dei precedenti. Una
+all'amministratore e di lasciargli un file da scaricare. Il formato 5 permette a una pagina dietro al login di
+lasciare aperti alcuni percorsi a chi non è entrato. Ogni formato tiene tutto quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
@@ -16,7 +17,7 @@ Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md)
 
 | Voce | Cosa contiene |
 |---|---|
-| `formato` | `1`, `2` oppure `3` |
+| `formato` | Un numero da `1` a `5` |
 | `id` | Il nome del modulo: lettere minuscole, cifre, trattini. Uguale al nome della cartella |
 | `nome` | Il nome che si legge nella console |
 | `descrizione` | Una o due frasi, in parole semplici |
@@ -39,6 +40,7 @@ Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md)
 |---|---|
 | `immagine-ufficiale` | Si usa l'immagine pubblicata dal progetto, a una versione precisa |
 | `pacchetto-ufficiale` | Si usa un pacchetto che l'amministratore scarica dal sito ufficiale (TAK Server) |
+| `sorgente-ufficiale` | Il progetto non pubblica un'immagine: la si costruisce sul server dal suo codice, a una versione precisa e senza modificarlo (TAK Portal) |
 | `richiamato` | Codice nostro che vive in un altro repository (`Takit-admin`, `mesh2tak`) |
 | `servizio-esterno` | Non si installa: ci si collega |
 | `da-scrivere` | Non esiste ancora |
@@ -144,11 +146,12 @@ Senza questa voce il modulo ha il disegno generico (`cubo`).
 | ogni voce di `dati` | `esporta` | In alternativa: un file `.sh` del modulo che scrive il dato in `$TAKIT_COPIA_CARTELLA` (per i database) |
 | ogni sottodominio di `indirizzi` | `porta_locale` | La porta, su questo server, a cui l'ingresso manda chi arriva a quell'indirizzo |
 | un sottodominio di `indirizzi` con accesso `certificato` | `certificato_pubblico` (formato 4) | Si scrive `true`. Il modulo risponde da solo sulle sue porte, ma gli serve un certificato pubblico (Let's Encrypt) per quel nome: l'ingresso lo ottiene e lo rinnova, senza mandare niente a nessuna porta. I file del modulo lo trovano in `$TAKIT_CERTIFICATI_PUBBLICI/<chi lo ha rilasciato>/<nome>/<nome>.crt` e `.key`. Che cosa farne lo decide il modulo |
+| un sottodominio di `indirizzi` con accesso `login` o `login-amministratori` | `aperti` (formato 5) | Un elenco, da 1 a 12, di percorsi che restano aperti a chi non è entrato (una richiesta di accesso, un'immagine). Un percorso inizia con `/` e può finire con `*` ("tutto quello che inizia così"); non può essere l'intera pagina. L'ingresso li manda al modulo senza chiedere al login, e senza nessuna delle intestazioni che dicono chi è entrato |
 | scheda | `servizi.file` | Il file Docker Compose del modulo, dentro la sua cartella |
 | scheda | `servizi.prepara`, `servizi.dopo` | File `.sh` del modulo che il motore lancia prima e dopo l'accensione, come amministratore: per quello che Docker Compose da solo non sa fare (aprire un pacchetto, creare certificati, registrare un amministratore). Devono potersi rilanciare senza danni |
 | scheda | `servizi.accesso_protetto` | Solo per il modulo che fa il login: la porta a cui l'ingresso chiede se uno è entrato |
 | scheda | `servizi.chiede` (formato 4) | Le domande che la console fa all'amministratore **quando preme "Installa"**, prima di installare. Stessa forma dei campi di un pulsante, ma solo dei tipi `testo`, `nome` e `paese`: le risposte restano scritte. Senza tutte le risposte il modulo non si installa. I file del modulo le ricevono nelle variabili `TAKIT_RISPOSTA_<ID>` (maiuscolo, i trattini diventano `_`). Si possono cambiare dalla console: che cosa fare dopo lo decide il modulo, con i suoi pulsanti |
-| scheda | `versione` | `variabile` (il nome usato nel file dei servizi per la versione), `provata` (la versione provata con questo stack) e `novita` (dove guardare se ne esce una nuova: per ora `github`, un progetto, e `togli`, un prefisso da togliere al nome del rilascio) |
+| scheda | `versione` | `variabile` (il nome usato nel file dei servizi per la versione), `provata` (la versione provata con questo stack) e `novita` (dove guardare se ne esce una nuova: per ora `github`, un progetto, e `togli`, un prefisso da togliere al nome del rilascio). I file `prepara` e `dopo` del modulo ricevono la versione da installare in una variabile con quel nome. Passare a una versione nuova è una scelta dell'amministratore (un pulsante), e passa dagli stessi due file di un'installazione: è lì che un modulo costruito sul server scarica e costruisce la versione nuova. Se il file `prepara` non riesce non viene acceso nulla e resta la versione di prima |
 | scheda | `pacchetto` | Un file che l'amministratore carica dalla console: `nome`, `descrizione`, `prefisso` ed `estensione` del nome del file, `massimo_mb`, e `dentro` (le cartelle che deve contenere) |
 | scheda | `segreti_forniti` | Tra i `segreti`, quelli che deve dare l'amministratore. Gli altri li crea il motore |
 

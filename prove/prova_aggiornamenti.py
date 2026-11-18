@@ -155,6 +155,56 @@ class Aggiornamenti(unittest.TestCase):
         self.assertIn("LOGIN_VERSIONE=1.2.0", self.ambiente())
         self.assertEqual(aggiornamenti.installata(self.imp, "login", lib.carica_stack(self.imp).moduli["login"]), "1.2.0")
 
+    def con_i_passi(self):
+        """Il modulo ha i suoi due file, da eseguire prima e dopo l'accensione: segnano la versione che vedono."""
+        cartella = os.path.join(self.dati["radice"], "moduli", "login")
+        with open(os.path.join(cartella, "modulo.json")) as f:
+            scheda = json.load(f)
+        scheda["servizi"].update(prepara="servizi/prepara.sh", dopo="servizi/dopo.sh")
+        with open(os.path.join(cartella, "modulo.json"), "w") as f:
+            json.dump(scheda, f)
+        for nome in ("prepara", "dopo"):
+            with open(os.path.join(cartella, "servizi", nome + ".sh"), "w") as f:
+                f.write(f'echo "passo {nome} $LOGIN_VERSIONE" >> {self.chiamate}\n[ -f {self.guasto}-{nome} ] && exit 1\nexit 0\n')
+
+    def passi(self):
+        with open(self.chiamate) as f:
+            return [r if r.startswith("passo ") else "docker " + " ".join(r.split()[-2:]) for r in f.read().strip().split("\n")]
+
+    def test_un_aggiornamento_passa_dai_file_del_modulo_come_una_installazione(self):
+        self.con_i_passi()
+        self.assertEqual(self.motore("installa")[0], 0)
+        self.assertEqual(self.passi()[:1] + self.passi()[-1:], ["passo prepara 1.2.0", "passo dopo 1.2.0"])
+        self.zitto(aggiornamenti.controlla, self.imp)
+        os.unlink(self.chiamate)
+        codice, testo = self.motore("aggiorna")
+        self.assertEqual(codice, 0, testo)
+        # il file che prepara vede gia' la versione nuova (e' li' che un modulo costruito sul server la scarica), poi si accende
+        self.assertEqual(self.passi(), ["passo prepara 1.3.0", "docker up -d", "passo dopo 1.3.0"])
+
+    def test_se_la_preparazione_della_versione_nuova_non_riesce_non_si_accende_nulla(self):
+        self.con_i_passi()
+        self.motore("installa")
+        self.zitto(aggiornamenti.controlla, self.imp)
+        os.unlink(self.chiamate)
+        open(self.guasto + "-prepara", "w").close()
+        codice, testo = self.motore("aggiorna")
+        self.assertEqual(codice, 1)
+        self.assertIn("rimessa la versione 1.2.0", testo)
+        self.assertEqual(self.passi(), ["passo prepara 1.3.0"])               # Docker non e' stato chiamato
+        self.assertIn("LOGIN_VERSIONE=1.2.0", self.ambiente())
+        self.assertEqual(aggiornamenti.installata(self.imp, "login", lib.carica_stack(self.imp).moduli["login"]), "1.2.0")
+
+    def test_se_l_ultima_parte_non_riesce_la_versione_nuova_resta_e_lo_si_dice(self):
+        self.con_i_passi()
+        self.motore("installa")
+        self.zitto(aggiornamenti.controlla, self.imp)
+        open(self.guasto + "-dopo", "w").close()
+        codice, testo = self.motore("aggiorna")
+        self.assertEqual(codice, 1)
+        self.assertIn("è passato alla versione 1.3.0 ed è acceso, ma l'ultima parte dell'aggiornamento non è riuscita", testo)
+        self.assertIn("LOGIN_VERSIONE=1.3.0", self.ambiente())
+
     def test_la_voce_versione_scritta_male_non_passa(self):
         cattive = ({"variabile": "minuscola", "provata": "1.0"}, {"variabile": "UNA_VAR"}, {"variabile": "UNA_VAR", "provata": "1 0"},
                    {"variabile": "UNA_VAR", "provata": "1.0", "novita": {"github": "senza-barra"}},

@@ -1,0 +1,5 @@
+# Le impronte (sha256) del file dei servizi ufficiale di TAK Portal (docker-compose.yml) a cui corrisponde
+# il file dei servizi di questo modulo (servizi/compose.yaml). Se una versione nuova porta un file diverso,
+# vuol dire che TAK Portal si accende in un altro modo (un servizio in piu', un comando cambiato): prepara.sh
+# non la installa finche' lo stack non e' stato aggiornato a quel modo. Una riga per impronta.
+8b2018767cd188874033ec35f30968dbac4ca27609dfca3d922ce43e641b5e9b

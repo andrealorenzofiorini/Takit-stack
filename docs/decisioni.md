@@ -234,10 +234,49 @@ Con `default="ldap"` nome e password si controllano sull'elenco: un utente scrit
 entrerebbe. Il pulsante resta per i server senza login, e dove il login c'è dice che utenti e gruppi li
 gestisce il portale.
 
+## 18/11/2026
+
+**TAK Portal si installa fermo su una versione; le versioni nuove si controllano da sole e si installano solo quando lo autorizza l'amministratore.** (Andrea)
+TAK Portal pubblica versioni nuove più volte a settimana. Lo stack guarda ogni giorno se ne è uscita una e lo
+mostra nella console; non installa nulla. Si passa alla versione nuova solo con il pulsante "Aggiorna alla
+versione nuova". È la regola che vale già per tutti i moduli, applicata a un modulo che non si scarica pronto
+ma si costruisce sul server.
+
+**Una versione nuova che si accende in un altro modo non si installa, nemmeno se autorizzata.** (Claude)
+Il file dei servizi del modulo ricalca quello ufficiale di TAK Portal. Se una versione nuova porta un file
+ufficiale diverso (un servizio in più, un comando cambiato), accenderla alla vecchia maniera può lasciare il
+portale a metà. Lo stack se ne accorge confrontando un'impronta, si ferma prima di toccare qualunque cosa e
+dice di aggiornare prima lo stack. Chi autorizza non deve sapere leggere un file dei servizi.
+
+**Prima di cambiare versione si mettono da parte database e impostazioni del portale.** (Claude)
+Una versione nuova può cambiare la forma del database: senza la copia non si torna a quella di prima. Se la
+copia non riesce, la versione non cambia. Tornare indietro, oggi, si fa a mano.
+
+**Sotto il numero di una versione deve esserci sempre lo stesso codice.** (Claude)
+Su GitHub il nome di una versione si può spostare su un altro codice. Per la versione provata con lo stack il
+codice atteso è scritto nel modulo; per una versione autorizzata dopo, viene annotato la prima volta. Se
+cambia, non si installa.
+
+**Il portale parla con il TAK Server con un certificato suo, non con quello dell'amministratore.** (Claude)
+`takit-servizi`: stesso script ufficiale, stessa registrazione come amministratore, ma un nome suo (nel
+registro del TAK Server si distingue chi ha fatto che cosa, e se ne può revocare uno senza toccare l'altro) e
+una password sua (il portale non riceve quella dei certificati del TAK Server).
+
+**La chiave del portale verso il login è una chiave di amministratore.** (Claude, detto ad Andrea)
+TAK Portal crea utenti, gruppi, password e chiavi personali di altri utenti: la sua documentazione chiede una
+chiave di amministratore di Authentik, e restringerla a mano vorrebbe dire rincorrere ogni sua versione.
+Conseguenza da sapere: chi compromette il portale ha in mano gli utenti di tutto. La chiave appartiene a un
+utente di servizio che non può entrare da nessuna pagina.
+
+**Chi amministra il portale: il gruppo `authentik Admins`. Niente accesso SSH del portale al server.** (Claude, proposte dette ad Andrea il 17/11 e non contestate)
+Il gruppo è una voce delle impostazioni di TAK Portal: lo stack la scrive solo se è vuota, poi resta di chi
+amministra il portale. Vuota non la lascia mai, perché per TAK Portal un gruppo vuoto vuol dire "tutti quelli
+che sono entrati".
+
 ## Ancora da decidere
 
-- Quale gruppo di Authentik amministra il portale (su takit oggi infra-TAK usa `authentik Admins`).
-- Se il portale deve avere anche l'accesso SSH al server del TAK Server (TAK Portal lo usa per i certificati
-  degli utenti "integrazione" e per alcune manutenzioni): proposta di Claude, no, finché non serve.
+- Se aprire a tutti la richiesta di accesso al portale (oggi è come la lascia TAK Portal: aperta), e se
+  metterci davanti un controllo contro i programmi automatici (hCaptcha).
+- Le email del portale: da collegare alla posta dello stack quando quella sarà provata.
 - Le domande aperte dei profili (vedi [quadro.md](quadro.md)).
 - Se CloudTAK resta, ora che ICARO ha la versione Web.

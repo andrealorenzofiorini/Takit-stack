@@ -11,6 +11,9 @@
 # ("Manual outpost deployment in Docker Compose"), e ad Authentik si da' soltanto la chiave con cui
 # riconoscerlo. Non apre nessuna porta sul server: gli altri contenitori dello stack lo raggiungono con il
 # nome "takit-elenco", porta 3389.
+#
+# Authentik applica anche un secondo file dello stack: l'utente di servizio e la chiave con cui il portale
+# (TAK Portal) gestisce utenti e gruppi. Il valore della chiave e' il segreto IDENTITA_TOKEN_GESTIONE.
 services:
   identita-db:
     image: docker.io/library/postgres:16-alpine
@@ -41,6 +44,8 @@ services:
       # per il file dell'elenco (LDAP): la password dell'utente di servizio e la chiave dell'avamposto
       TAKIT_ELENCO_PASSWORD: ${LDAP_SERVIZIO_PASSWORD:?}
       TAKIT_ELENCO_CHIAVE: ${IDENTITA_TOKEN_LDAP:?}
+      # per il file della gestione: la chiave con cui il portale crea e cambia utenti e gruppi
+      TAKIT_GESTIONE_CHIAVE: ${IDENTITA_TOKEN_GESTIONE:?}
     ports:
       - "127.0.0.1:9000:9000"
     volumes:
@@ -64,6 +69,8 @@ services:
       # per il file dell'elenco (LDAP): la password dell'utente di servizio e la chiave dell'avamposto
       TAKIT_ELENCO_PASSWORD: ${LDAP_SERVIZIO_PASSWORD:?}
       TAKIT_ELENCO_CHIAVE: ${IDENTITA_TOKEN_LDAP:?}
+      # per il file della gestione: la chiave con cui il portale crea e cambia utenti e gruppi
+      TAKIT_GESTIONE_CHIAVE: ${IDENTITA_TOKEN_GESTIONE:?}
     volumes:
       - ${TAKIT_DATI:?}/identita/media:/media
       - ${TAKIT_DATI:?}/identita/templates:/templates

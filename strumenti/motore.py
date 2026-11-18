@@ -33,8 +33,14 @@ from impianto import (Impianto, almeno, ambiente_delle_risposte, carica_stack, c
                       moduli_in_uso, risposte_del_modulo, scrivi, scrivi_json)
 
 PROGETTO = "takit"
+# Quello che il login dice di chi e' entrato, e che l'ingresso passa alla pagina. L'ultima (un gettone firmato
+# che identifica l'accesso) serve a TAK Portal per riconoscere una stessa sessione.
 INTESTAZIONI_LOGIN = ("X-Authentik-Username", "X-Authentik-Groups", "X-Authentik-Email", "X-Authentik-Name",
-                      "X-Authentik-Uid")
+                      "X-Authentik-Uid", "X-Authentik-Jwt")
+# Quello che l'ingresso toglie sempre a chi arriva, prima di tutto: le stesse, piu' i nomi di riserva con cui
+# alcune pagine (TAK Portal) cercano l'identita' quando le prime mancano. Nessuno deve poterle scrivere da se'.
+INTESTAZIONI_DA_TOGLIERE = INTESTAZIONI_LOGIN + ("X-Authentik-User-Id", "X-Authentik-Userid", "X-Authentik-User-Pk",
+                                                 "X-Authentik-Display-Name")
 
 
 def ordine_di_accensione(s, imp: Impianto) -> List[str]:
@@ -116,9 +122,15 @@ def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
                     note.append(f"{nome} ({m['nome']}): chiede il login ma nessun modulo acceso lo offre, non lo pubblico")
                     r = r[:-2]
                     continue
+                # I percorsi che la scheda lascia aperti a chi non e' entrato (formato 5): arrivano al modulo senza
+                # passare dal login, e senza nessuna delle intestazioni che dicono chi e' entrato.
+                aperti = [p for p in i.get("aperti", []) if isinstance(p, str)] if almeno(m, 5) else []
+                if aperti:
+                    r.append("\t@aperti path " + " ".join(aperti))
+                passano = ["\t\thandle @aperti {", f"\t\t\treverse_proxy 127.0.0.1:{porta}", "\t\t}"] if aperti else []
                 # "route" tiene l'ordine scritto: prima si toglie quello che manda il browser, poi si chiede al login
-                r += ["\troute {"] + [f"\t\trequest_header -{h}" for h in INTESTAZIONI_LOGIN] + [
-                    f"\t\treverse_proxy /outpost.goauthentik.io/* http://127.0.0.1:{porta_login}",
+                r += ["\troute {"] + [f"\t\trequest_header -{h}" for h in INTESTAZIONI_DA_TOGLIERE] + [
+                    f"\t\treverse_proxy /outpost.goauthentik.io/* http://127.0.0.1:{porta_login}"] + passano + [
                     f"\t\tforward_auth http://127.0.0.1:{porta_login} {{",
                     "\t\t\turi /outpost.goauthentik.io/auth/caddy",
                     "\t\t\tcopy_headers " + " ".join(INTESTAZIONI_LOGIN),
@@ -520,6 +532,9 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
                     "TAKIT_CERTIFICATI_PUBBLICI": cartella_dei_certificati_pubblici(imp),
                     "TAKIT_INTERFACCE_PRONTE": " ".join(interfacce_pronte(s, imp))}
         ambiente.update(ambiente_delle_risposte(risposte_del_modulo(imp, mid)))
+        if aggiornamenti.con_versione(m):
+            # la versione da installare: quella scelta con un aggiornamento, altrimenti quella provata con lo stack
+            ambiente[m["versione"]["variabile"]] = aggiornamenti.installata(imp, mid, m)
         caricato = (leggi_json(imp.p("pacchetti.json")) or {}).get(mid)
         if isinstance(caricato, dict) and isinstance(caricato.get("nome"), str):
             ambiente["TAKIT_PACCHETTO"] = os.path.join(imp.dati, mid, "pacchetto", caricato["nome"])
@@ -556,11 +571,18 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         scrivi_json(imp.p(*aggiornamenti.VERSIONI), dict(scelte, **{mid: nuova}), 0o644)
         codice, _ = prepara(imp, esce, zitto=True, solo=set(installati) | {x for x in moduli_in_uso(s, imp)
                                                                             if s.moduli[x]["origine"]["uso"] == "interno"})
-        codice = codice or docker("up", "-d")
+        # Come in una installazione: prima il file del modulo che prepara (per un modulo costruito sul server e'
+        # li' che si scarica e si costruisce la versione nuova), poi l'accensione.
+        non_preparato = codice or gancio("prepara")
+        codice = non_preparato or docker("up", "-d")
         if codice:
             scrivi_json(imp.p(*aggiornamenti.VERSIONI), dict(scelte, **{mid: vecchia}), 0o644)
             prepara(imp, esce, zitto=True, solo=set(installati))
-            print(f"ERRORE: l'aggiornamento non è riuscito. È stata rimessa la versione {vecchia}: premi \"Aggiorna l'installazione\" per riaccenderla.")
+            if non_preparato:
+                print(f"ERRORE: la preparazione della versione {nuova} non è riuscita. Non è stato cambiato nulla: "
+                      f"è stata rimessa la versione {vecchia}, che resta in funzione.")
+            else:
+                print(f"ERRORE: l'aggiornamento non è riuscito. È stata rimessa la versione {vecchia}: premi \"Aggiorna l'installazione\" per riaccenderla.")
             return 1
         trovata.update(installata=nuova, nuova=False)
         tutto = leggi_json(imp.p(*aggiornamenti.FILE))
@@ -568,6 +590,9 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         scrivi_json(imp.p(*aggiornamenti.FILE), tutto, 0o644)
         installati[mid] = dict(installati[mid], acceso=True)
         scrivi_json(imp.p("installati.json"), installati, 0o644)
+        if gancio("dopo"):
+            print(f"ERRORE: {m['nome']} è passato alla versione {nuova} ed è acceso, ma l'ultima parte dell'aggiornamento non è riuscita.")
+            return 1
         print("\n== In breve")
         print(f"✔ {m['nome']} è aggiornato alla versione {nuova}.")
         return 0

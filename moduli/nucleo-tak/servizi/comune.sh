@@ -135,7 +135,7 @@ dati_dell_autorita() {
   fi
   # con il nome dell'intermedia gli script del pacchetto chiamano dei file: questi nomi ne coprirebbero altri
   case "${AUT_INTERMEDIA,,}" in
-    takserver|admin|root-ca|ca-trusted|fed-truststore)
+    takserver|admin|root-ca|ca-trusted|fed-truststore|takit-servizi)
       AUT_DIFETTO="l'autorita' intermedia non puo' chiamarsi \"$AUT_INTERMEDIA\": e' un nome che il TAK Server usa gia'."; return 1 ;;
   esac
   return 0

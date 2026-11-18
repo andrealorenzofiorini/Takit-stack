@@ -122,7 +122,41 @@ class Motore(Banco):
         self.assertLess(togli, chiedi, "prima va tolto quello che manda il browser")
         self.assertLess(chiedi, manda, "prima si chiede al login, poi si passa")
         self.assertIn("\troute {", blocco)
+        # si tolgono anche i nomi di riserva con cui una pagina puo' cercare chi e' entrato, e il gettone dell'accesso
+        for nome in ("X-Authentik-Groups", "X-Authentik-Uid", "X-Authentik-Jwt", "X-Authentik-User-Pk", "X-Authentik-User-Id",
+                     "X-Authentik-Userid", "X-Authentik-Display-Name"):
+            self.assertIn(f"\t\trequest_header -{nome}\n", blocco)
+        self.assertIn("copy_headers X-Authentik-Username X-Authentik-Groups X-Authentik-Email X-Authentik-Name X-Authentik-Uid "
+                      "X-Authentik-Jwt\n", blocco)
         self.assertNotIn("dopo.esempio.org", testo)       # non dice a quale porta mandare: non si pubblica
+
+    def test_una_pagina_dietro_al_login_puo_lasciare_aperti_alcuni_percorsi(self):
+        self.prepara()
+        cartella = os.path.join(self.radice, "moduli", "dopo")
+        with open(os.path.join(cartella, "modulo.json")) as f:
+            scheda = json.load(f)
+        scheda.update(formato=5, indirizzi=[{"tipo": "sottodominio", "valore": "portale", "accesso": "login", "porta_locale": 3000,
+                                             "aperti": ["/richiesta*", "/pubblico/*", "/stile.css"]}])
+        with open(os.path.join(cartella, "modulo.json"), "w") as f:
+            json.dump(scheda, f)
+        codice, uscita = self.lancia("prepara")
+        self.assertEqual(codice, 0, uscita)
+        with open(os.path.join(self.esce, "Caddyfile")) as f:
+            testo = f.read()
+        blocco = testo.split("portale.esempio.org {")[1].split("\n}\n")[0]
+        self.assertIn("\t@aperti path /richiesta* /pubblico/* /stile.css\n\troute {", blocco)
+        togli, aperti, chiedi, manda = (blocco.index(x) for x in (
+            "request_header -X-Authentik-Username", "\t\thandle @aperti {\n\t\t\treverse_proxy 127.0.0.1:3000\n\t\t}",
+            "forward_auth http://127.0.0.1:9000", "\t\treverse_proxy 127.0.0.1:3000\n\t}"))
+        # anche a chi passa senza login si toglie quello che dice chi e' entrato: non puo' fingersi qualcuno
+        self.assertLess(togli, aperti)
+        self.assertLess(aperti, chiedi, "i percorsi aperti passano prima che si chieda al login")
+        self.assertLess(chiedi, manda)
+        # le altre pagine dietro al login non cambiano
+        self.assertNotIn("@aperti", testo.split("admin.esempio.org {")[1].split("\n}\n")[0])
+        # per il login resta una pagina protetta come le altre, aperta a tutti quelli che sono entrati
+        with open(os.path.join(self.esce, "login", "takit-pagine-protette.yaml")) as f:
+            self.assertIn("https://portale.esempio.org", f.read())
 
     def con_il_certificato_pubblico(self):
         """Il modulo "dopo" risponde da solo sulle sue porte, ma chiede all'ingresso un certificato pubblico per il suo nome."""
@@ -284,7 +318,13 @@ class Motore(Banco):
         r = subprocess.run(comando + ["config", "--services"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(sorted(r.stdout.split()), ["identita-db", "identita-ldap", "identita-server", "identita-worker", "ingresso", "nucleo-tak-db",
-                                                   "nucleo-tak-server"])
+                                                   "nucleo-tak-server", "portale-db", "portale-lavoratore", "portale-web"])
+        # il TAK Server risponde anche dentro lo stack al suo nome pubblico: e' cosi' che lo chiama il portale
+        r = subprocess.run(comando + ["config"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("- takserver.esempio.org", r.stdout)
+        self.assertIn("image: takit/tak-portal:" + motore.aggiornamenti.installata(
+            self.imp, "portale", lib.carica_stack(lib.leggi_impianto(self.file)).moduli["portale"]), r.stdout)
 
 
 class UnModulo(Banco):
@@ -659,7 +699,8 @@ class PreparazioneDelTakServer(unittest.TestCase):
                                 ("tak/CoreConfig.example.xml", ESEMPIO)):
                 z.writestr(cima + nome, testo)
         with open(self.segreti, "w") as f:
-            f.write("TAK_DB_PASSWORD=segreto-del-database\nTAK_CERT_PASSWORD=segreto-dei-certificati\n")
+            f.write("TAK_DB_PASSWORD=segreto-del-database\nTAK_CERT_PASSWORD=segreto-dei-certificati\n"
+                    "TAK_SERVIZI_PASSWORD=segreto-dei-servizi\n")
         self.docker = os.path.join(base, "docker")
         self.scrivi_docker()
         self.aperto = os.path.join(self.dati, "nucleo-tak", "pacchetto-aperto")
@@ -679,10 +720,19 @@ case "$1" in
   run) case "$*" in
          *importkeystore*) echo "ambiente di keytool: P=${{P:+c-e}}" >> {self.registro}
            echo deposito > {self.dati}/nucleo-tak/pacchetto-aperto/tak/certs/files/letsencrypt-server-cert.jks.nuovo ;;
+         *'./makeCert.sh client "$NOME"'*)   # lo script del pacchetto lascerebbe certificato e chiave, protetta dalla password dei certificati
+           echo "ambiente del certificato: NOME=$NOME STATE=$STATE ORGANIZATION=$ORGANIZATION CAPASS=${{CAPASS:+c-e}}" >> {self.registro}
+           [ -f {self.dati}/makecert-rotto ] && exit 14
+           openssl req -x509 -newkey rsa:2048 -keyout {self.dati}/nucleo-tak/pacchetto-aperto/tak/certs/files/$NOME.key \
+             -passout env:CAPASS -out {self.dati}/nucleo-tak/pacchetto-aperto/tak/certs/files/$NOME.pem -days 3 \
+             -subj "/CN=$NOME" >/dev/null 2>&1 || exit 14 ;;
          *) echo "ambiente: CA_NAME=$CA_NAME INTERMEDIA=$INTERMEDIA STATE=$STATE CITY=$CITY ORGANIZATION=$ORGANIZATION UNIT=$ORGANIZATIONAL_UNIT CAPASS=${{CAPASS:+c-e}}" >> {self.registro} ;;
        esac ;;
   cp) mkdir -p "$3"; cp -r {self.fatti}/. "$3/" ;;
-  exec) case "$*" in *usermod*) echo "ambiente di usermod: U=$U P=${{P:+c-e}}" >> {self.registro} ;; esac ;;
+  exec) case "$*" in
+          *usermod*) echo "ambiente di usermod: U=$U P=${{P:+c-e}}" >> {self.registro} ;;
+          *takit-servizi.pem*) [ -f {self.dati}/certmod-rotto ] && exit 1 ;;
+        esac ;;
   inspect) [ -f {self.dati}/server-acceso ] && echo true || exit 1 ;;
   image) exit 1 ;;
 esac
@@ -887,10 +937,11 @@ exit 0
         r = subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", *file)],
                            env=ambiente, capture_output=True, text=True)
         ascolto.close()
-        # in ordine: il contenitore di keytool, il riavvio, la registrazione dell'amministratore
+        # in ordine: il contenitore di keytool, il riavvio, la registrazione dell'amministratore.
+        # (Il certificato per gli altri moduli, che viene dopo, ha le sue prove: qui non si conta.)
         return r, [nome for riga in self.docker_chiamato().splitlines()
                    for inizio, nome in (("run --rm ", "run keytool"), ("restart ", "restart"), ("exec takit-", "exec certmod"))
-                   if riga.startswith(inizio)]
+                   if riga.startswith(inizio) and "-e CAPASS" not in riga and "takit-servizi.pem" not in riga]
 
     def dopo(self, **in_piu):
         """Il passo dopo l'accensione."""
@@ -983,6 +1034,96 @@ exit 0
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(chiamate, ["restart", "exec certmod"])
         self.assertNotIn("segreto-dei-certificati", r.stdout + r.stderr)
+
+    # ---- il certificato di amministratore per gli altri moduli dello stack (interfaccia "tak-api")
+
+    def per_i_servizi(self, nome=""):
+        return os.path.join(self.dati, "nucleo-tak", "per-i-servizi", nome)
+
+    def apre(self, file, password):
+        return subprocess.run(["openssl", "pkcs12", "-in", file, "-passin", "env:P", "-noout"], capture_output=True,
+                              env={"PATH": os.environ["PATH"], "P": password}).returncode == 0
+
+    def test_dopo_l_accensione_gli_altri_moduli_trovano_un_certificato_tutto_loro(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        r, _ = self.dopo()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertLess(r.stdout.index("== Amministratore"), r.stdout.index("== Certificato per gli altri moduli"))
+        chiamate = self.docker_chiamato()
+        # creato dallo script ufficiale, nel contenitore dei certificati, sulla cartella dei certificati del server
+        self.assertIn(f"-v {self.files}:/tak/certs/files takit/tak-ca:corrente", chiamate)
+        self.assertIn('./makeCert.sh client "$NOME"', chiamate)
+        self.assertIn("ambiente del certificato: NOME=takit-servizi STATE=Lombardia ORGANIZATION=Ente di Prova CAPASS=c-e", chiamate)
+        # registrato come amministratore con il comando della guida
+        self.assertIn("java -jar utils/UserManager.jar certmod -A certs/files/takit-servizi.pem", chiamate)
+        # la copia per gli altri moduli si apre con la sua password, non con quella dei certificati del server
+        copia = self.per_i_servizi("takit-servizi.p12")
+        self.assertTrue(self.apre(copia, "segreto-dei-servizi"))
+        self.assertFalse(self.apre(copia, "segreto-dei-certificati"))
+        with open(os.path.join(self.files, "ca.pem"), "rb") as f, open(self.per_i_servizi("ca.pem"), "rb") as g:
+            self.assertEqual(f.read(), g.read())
+        for nome in ("takit-servizi.p12", "ca.pem"):
+            self.assertEqual(stat.S_IMODE(os.stat(self.per_i_servizi(nome)).st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(os.stat(self.per_i_servizi()).st_mode), 0o700)
+        for segreto in ("segreto-dei-servizi", "segreto-dei-certificati"):
+            self.assertNotIn(segreto, r.stdout + r.stderr + chiamate)
+        # una seconda volta: non si rifa' nulla, si registra soltanto di nuovo
+        prima = os.stat(copia).st_mtime_ns
+        r, _ = self.dopo()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("la copia e' gia' a posto", r.stdout)
+        self.assertNotIn("makeCert.sh", self.docker_chiamato())
+        self.assertEqual(os.stat(copia).st_mtime_ns, prima)
+
+    def test_se_cambia_la_password_o_il_certificato_la_copia_per_gli_altri_moduli_si_rifa(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        self.assertEqual(self.dopo()[0].returncode, 0)
+        copia = self.per_i_servizi("takit-servizi.p12")
+        # la password dei moduli e' cambiata
+        with open(self.segreti) as f:
+            testo = f.read()
+        with open(self.segreti, "w") as f:
+            f.write(testo.replace("segreto-dei-servizi", "un-altro-segreto"))
+        r, _ = self.dopo()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(self.apre(copia, "un-altro-segreto"))
+        self.assertIn("premi \"Aggiorna l'installazione\" nella sua pagina", r.stdout)     # il portale deve prendere quello nuovo
+        # i certificati sono stati rifatti: quello di prima non c'e' piu', se ne fa un altro e la copia lo segue
+        with open(self.per_i_servizi("takit-servizi.sha256")) as f:
+            impronta = f.read()
+        for nome in ("takit-servizi.pem", "takit-servizi.key"):
+            os.unlink(os.path.join(self.files, nome))
+        r, _ = self.dopo()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with open(self.per_i_servizi("takit-servizi.sha256")) as f:
+            self.assertNotEqual(f.read(), impronta)
+        self.assertTrue(self.apre(copia, "un-altro-segreto"))
+
+    def test_i_guasti_del_certificato_per_gli_altri_moduli_si_dicono(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        for segno, atteso in (("makecert-rotto", "lo script del pacchetto non ha creato il certificato"),
+                              ("certmod-rotto", "non sono riuscito a registrare il certificato per gli altri moduli")):
+            with open(os.path.join(self.dati, segno), "w") as f:
+                f.write("")
+            r, _ = self.dopo()
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn(atteso, r.stdout)
+            self.assertFalse(os.path.exists(self.per_i_servizi("takit-servizi.p12")))
+            os.unlink(os.path.join(self.dati, segno))
+        # senza il segreto non si fa nulla, e si dice come rimediare
+        with open(self.segreti) as f:
+            testo = f.read()
+        with open(self.segreti, "w") as f:
+            f.write(testo.replace("TAK_SERVIZI_PASSWORD=segreto-dei-servizi\n", ""))
+        r, _ = self.dopo()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("manca TAK_SERVIZI_PASSWORD", r.stdout)
+
+    def test_l_intermedia_non_puo_chiamarsi_come_il_certificato_dei_moduli(self):
+        self.risposte["INTERMEDIA"] = "takit-servizi"
+        r = self.prepara(intermedia="takit-servizi")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("e' un nome che il TAK Server usa gia'", r.stdout)
 
     # ---- utenti e gruppi dall'elenco (LDAP) del login
 

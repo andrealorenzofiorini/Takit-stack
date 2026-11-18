@@ -1,0 +1,7 @@
+# Le versioni di TAK Portal provate con questo stack, con il codice a cui corrisponde ognuna: il nome di una
+# versione, su GitHub, si puo' spostare su un altro codice; questo numero no. Se il codice scaricato per una
+# di queste versioni non e' quello scritto qui, prepara.sh si ferma.
+# Una versione che non e' in questo elenco (un aggiornamento autorizzato dalla console) si installa lo
+# stesso: il suo codice viene annotato la prima volta e ricontrollato le volte dopo.
+# versione  codice (commit)
+2.0.36 393fc48e44bba2bca683e1b790c94d59254bb9f0

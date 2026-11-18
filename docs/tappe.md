@@ -52,7 +52,7 @@ La prova 5 chiude anche un debito del server di oggi: il ripristino non è mai s
 | Il motore (`strumenti/motore.py`) e `installa.sh` | Provati sul server vero: installazione con un comando, poi tutto dalla console |
 | Servizi di `ingresso` (Caddy) e `identita` (Authentik) | Accesi sul server vero. L'ingresso risponde con il certificato vero; l'amministratore del login è creato |
 | Servizi di `nucleo-tak` (TAK Server 5.8, pacchetto hardened) | Installato dalla console sul server vero: immagini costruite dal pacchetto caricato, acceso, amministratore registrato. Non ancora usato da un browser o da un telefono |
-| Servizi di `portale` | Da scrivere |
+| Servizi di `portale` (TAK Portal 2.0.36) | Scritti il 18/11/2026, da provare sul server |
 | I collegamenti tra i quattro (utenti LDAP, certificati, arruolamento) | Da fare |
 | La console dietro all'ingresso e al login | Da fare: oggi si entra dal secondo accesso |
 

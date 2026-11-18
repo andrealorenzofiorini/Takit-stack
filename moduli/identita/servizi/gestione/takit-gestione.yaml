@@ -1,0 +1,37 @@
+# La chiave con cui il portale (TAK Portal) gestisce utenti e gruppi dentro Authentik. Lo scrive lo stack
+# takit (moduli/identita): non modificarlo a mano, viene rimesso com'era a ogni "Aggiorna l'installazione"
+# del login. Authentik lo legge e lo applica da solo. Modelli e campi sono quelli di Authentik 2026.8,
+# controllati sul suo sorgente. La chiave non sta qui: Authentik la legge dal suo ambiente, dove la mette il
+# file dei servizi.
+version: 1
+metadata:
+  name: takit - gestione di utenti e gruppi
+  labels:
+    blueprints.goauthentik.io/description: "L'utente di servizio e la chiave con cui il portale gestisce utenti e gruppi. Lo scrive lo stack takit."
+entries:
+  # L'utente di servizio. Non e' una persona e non entra da nessuna pagina: non ha una password, solo la
+  # chiave qui sotto. TAK Portal crea e cambia utenti, gruppi, password e chiavi personali di altri utenti:
+  # la sua documentazione chiede per questo una chiave di amministratore, e in Authentik amministratore vuol
+  # dire stare nel gruppo "authentik Admins". Il segno tak_portal_hidden fa si' che TAK Portal non lo mostri
+  # tra le persone.
+  - model: authentik_core.user
+    id: gestione
+    identifiers:
+      username: adm_takit-gestione
+    attrs:
+      name: "takit: gestione di utenti e gruppi (portale)"
+      type: service_account
+      path: takit/servizi
+      attributes:
+        tak_portal_hidden: "true"
+      groups:
+        - !Find [authentik_core.group, [name, "authentik Admins"]]
+  - model: authentik_core.token
+    identifiers:
+      identifier: takit-gestione
+    attrs:
+      key: !Env TAKIT_GESTIONE_CHIAVE
+      user: !KeyOf gestione
+      intent: api
+      expiring: false
+      description: "takit: chiave del portale per gestire utenti e gruppi. La scrive lo stack."
