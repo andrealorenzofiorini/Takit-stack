@@ -228,6 +228,10 @@ Che una versione nuova è uscita lo dice il Riepilogo: lo guarda il controllo di
 
 Se la console non si apre, resta il comando nel terminale: `sudo bash /opt/takit-stack/aggiorna.sh`.
 
+"Crea la memoria di scambio", nella stessa pagina, dà al server 4 GB di riserva sul disco per i picchi di
+memoria (`moduli/console/azioni/memoria-di-scambio.sh`): file `/swapfile`, riga in `/etc/fstab` perché resti
+dopo un riavvio, `vm.swappiness=10`. Se c'è già non cambia nulla; su un server nuovo la crea `installa.sh`.
+
 "Riavvia il server", tra le azioni delicate della stessa pagina, chiede il riavvio tra un minuto: serve quando
 il Riepilogo dice che il server va riavviato dopo un aggiornamento di sicurezza del sistema.
 

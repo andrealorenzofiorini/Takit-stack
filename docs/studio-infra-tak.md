@@ -32,7 +32,8 @@ copiata; quello che è entrato nello stack è scritto da capo, a modo nostro.
 | Sorveglianza che ripara: controlli a intervalli, riavvio dopo più fallimenti di fila, protezioni contro i riavvii a catena (attesa dopo l'avvio, pausa dopo ogni riavvio, al massimo 3 al giorno), avvisi solo dopo più fallimenti, pausa degli avvisi durante i lavori, nome del server negli avvisi | Un giro ogni 5 minuti che misura e avvisa per email (da provare); non ripara | **Da fare, primo della lista**: il rimedio automatico per l'elenco del login (vedi sotto) |
 | Scadenza delle autorità di certificazione con avvisi a scalare (90, 75, 60, 45, 30 giorni, poi ogni giorno) | Manca (era già tra le cose da fare) | Da fare, nel giro di notte |
 | Controllo del disco con soglie, pulizia della cache di Docker quando il disco si riempie | Ora il disco si vede nel Riepilogo; nessuna pulizia | Da fare con la sorveglianza |
-| Avvio a scaglioni dopo un riavvio; memoria di scambio da 4 GB | Non c'è; il laboratorio è senza memoria di scambio | Da decidere (la memoria di scambio è consigliata) |
+| Memoria di scambio da 4 GB | Non c'era; il laboratorio ne era senza | **Presa (18/11, decisione di Andrea)**: la crea `installa.sh` sui server nuovi; sugli altri, il pulsante "Crea la memoria di scambio" |
+| Avvio a scaglioni dopo un riavvio (prima il TAK Server, poi gli altri uno alla volta) | Non c'è | Da valutare dopo aver visto un riavvio del laboratorio con tutti i moduli |
 | Copie complete dalla console, con ripristino e conferma scritta | Copie verso R2; ripristino da provare | Dopo |
 | TAK Server: memoria Java, manutenzione del database, certificati (nuova intermedia, revoca, certificato per un programma con il suo pacchetto), plugin, registro, aggiornamento caricando il pacchetto nuovo | Pacchetto, autorità, certificato dell'amministratore, certificato pubblico | Dopo, cominciando dai certificati (richiesta di Andrea del 16/11) e dall'aggiornamento del pacchetto |
 | Striscia con nome e logo dell'ente | Non c'è | Piccola, dopo |
@@ -74,6 +75,6 @@ Nei commenti del programma c'è l'esperienza di molti server. Riguarda da vicino
 1. Rimedio automatico per l'elenco del login, nel giro ogni 5 minuti: se l'utente di servizio è rifiutato e
    il login risponde, far ripartire l'elenco, con le protezioni contro i riavvii a catena.
 2. Avvisi di scadenza per autorità e certificati.
-3. Memoria di scambio (da decidere) e soglie del disco negli avvisi.
+3. Soglie del disco negli avvisi.
 4. Certificati del TAK Server dalla console; aggiornamento del pacchetto di TAK Server.
 5. "Solo errori" nei registri; "che cosa è cambiato" nel rapporto.

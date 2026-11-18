@@ -290,6 +290,13 @@ quelli da installare, la versione sulle tessere, il pulsante che aggiorna lo sta
 riavvio del server dalla console, la pagina di aiuto, il limite ai registri dei contenitori. Non preso lo
 spegnimento del server: da remoto non lo si riaccende. Il resto, in ordine, è in `studio-infra-tak.md`.
 
+**Il server ha una memoria di scambio da 4 GB.** (Andrea, 18/11, su consiglio di Claude)
+Su un server da 8 GB con TAK Server, login e portale è la rete di sicurezza contro i picchi: senza, quando
+la memoria finisce il sistema ferma di colpo un programma. La crea `installa.sh` su un server nuovo e, su uno
+già in uso, il pulsante "Crea la memoria di scambio" della pagina Console takit. Il sistema la usa solo
+quando serve davvero (`vm.swappiness=10`): con la regola di fabbrica sposterebbe sul disco anche pezzi del
+TAK Server che stanno solo aspettando.
+
 **I registri dei contenitori hanno un limite: tre parti da 20 MB ciascuno.** (Claude)
 Senza limite Docker li tiene per sempre, e l'elenco del login scrive una riga per ogni domanda del TAK
 Server. Costa che i contenitori vengono ricreati al primo "Aggiorna l'installazione" di ogni modulo.
@@ -303,8 +310,6 @@ agli avamposti di Authentik, e quello che si aggiungerà al flusso delle pagine 
 
 ## Ancora da decidere
 
-- Se dare al server una memoria di scambio (4 GB): su un server da 8 GB con TAK Server, login e portale è
-  una rete di sicurezza contro i picchi. infra-TAK la crea sempre. Consigliata.
 - Se far ripartire l'elenco ogni notte, per dare un limite (un giorno) a password cambiate e chiavi di
   arruolamento scadute che l'elenco ricorda. Contro: per qualche secondo, di notte, il TAK Server non
   legge utenti e gruppi, e non è ancora provato che cosa vede un telefono che si collega proprio allora.

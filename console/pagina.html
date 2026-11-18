@@ -447,7 +447,7 @@ function disegnaSchede(){
 /* ---- il server: quanto lavora, quanta memoria e disco restano, chi lo sta usando ---- */
 let chiAperto=false;
 const GB=n=>{const g=n/1073741824;return (g>=10?Math.round(g):Math.round(g*10)/10).toString().replace(".",",")+" GB";};
-const MB=n=>n<1073741824?Math.max(1,Math.round(n/1048576))+" MB":GB(n);
+const MB=n=>n<1073741824?Math.round(n/1048576)+" MB":GB(n);
 function daQuanto(sec){const g=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60);
   return g>1?g+" giorni":g===1?"1 giorno e "+h+" ore":h>=1?h+" ore e "+m+" minuti":m+" minuti";}
 function disegnaServer(){
@@ -462,7 +462,7 @@ function disegnaServer(){
       manca(s.uso)?s.carico[0]/n:s.uso/100,tipo);
     if(pieno>=1)note.push("Il server è sotto sforzo da qualche minuto: i moduli rispondono piano o non rispondono. Qui sotto si vede chi lo sta usando.");}
   if(s.memoria){const m=s.memoria, usata=m.totale-m.libera, resta=m.libera/m.totale, tipo=resta<.08?"errore":resta<.18?"avviso":"";
-    misura("Memoria",GB(usata)+" di "+GB(m.totale),m.scambio?"scambio: "+GB(m.scambio-m.scambio_libero)+" di "+GB(m.scambio):"senza memoria di scambio",usata/m.totale,tipo);
+    misura("Memoria",GB(usata)+" di "+GB(m.totale),m.scambio?"scambio: "+MB(m.scambio-m.scambio_libero)+" di "+GB(m.scambio):"senza memoria di scambio",usata/m.totale,tipo);
     if(tipo==="errore")note.push("Resta pochissima memoria: un modulo può essere fermato dal sistema da un momento all'altro.");}
   if(s.disco&&s.disco.totale){const d=s.disco, usato=d.totale-d.libero, parte=usato/d.totale, tipo=parte>=.9?"errore":parte>=.8?"avviso":"";
     misura("Disco",GB(usato)+" di "+GB(d.totale),"liberi "+GB(d.libero),parte,tipo);

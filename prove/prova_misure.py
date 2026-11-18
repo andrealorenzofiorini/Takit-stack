@@ -329,5 +329,98 @@ class RiavviaIlServer(Deposito):
         self.assertNotIn("conferma", azioni["aggiorna-stack"])
 
 
+class MemoriaDiScambio(unittest.TestCase):
+    """Il pulsante che da' al server la memoria di scambio. I comandi del sistema qui sono finti; il file e' vero, piccolo."""
+
+    def setUp(self):
+        self.t = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.t, True)
+        self.bin = os.path.join(self.t, "bin")
+        self.registro = os.path.join(self.t, "chiamate")
+        for nome in ("mkswap", "swapon", "sysctl"):
+            scrivi(os.path.join(self.bin, nome), f"#!/bin/sh\necho \"{nome} $*\" >> '{self.registro}'\nexit 0\n", 0o755)
+        self.file, self.fstab = os.path.join(self.t, "scambio"), os.path.join(self.t, "fstab")
+        self.meminfo, self.regola = os.path.join(self.t, "meminfo"), os.path.join(self.t, "regola.conf")
+        scrivi(self.fstab, "UUID=abc / ext4 defaults 0 1\n")
+        scrivi(self.meminfo, "MemTotal: 8000000 kB\nSwapTotal:       0 kB\n")
+
+    def premi(self, **in_piu):
+        ambiente = {"PATH": self.bin + ":" + os.environ["PATH"], "TAKIT_SCAMBIO_FILE": self.file, "TAKIT_SCAMBIO_MB": "1",
+                    "TAKIT_SCAMBIO_MARGINE_MB": "1", "TAKIT_FSTAB": self.fstab, "TAKIT_MEMINFO": self.meminfo, "TAKIT_SCAMBIO_REGOLA": self.regola}
+        ambiente.update(in_piu)
+        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "console", "azioni", "memoria-di-scambio.sh")],
+                              capture_output=True, text=True, env=ambiente)
+
+    def chiamate(self):
+        try:
+            with open(self.registro) as f:
+                return f.read().strip().split("\n")
+        except OSError:
+            return []
+
+    def test_la_crea_la_accende_e_la_fa_restare_dopo_un_riavvio(self):
+        r = self.premi()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(os.path.getsize(self.file), 1024 * 1024)
+        self.assertEqual(stat.S_IMODE(os.stat(self.file).st_mode), 0o600)             # dentro finiscono pezzi di memoria
+        self.assertEqual(self.chiamate(), [f"mkswap {self.file}", f"swapon {self.file}", f"sysctl -q -p {self.regola}"])
+        with open(self.fstab) as f:
+            self.assertEqual(f.read(), f"UUID=abc / ext4 defaults 0 1\n{self.file} none swap sw 0 0\n")
+        with open(self.regola) as f:
+            self.assertIn("vm.swappiness=10\n", f.read())                            # si usa solo quando serve davvero
+        self.assertIn("✔ Il server ha una memoria di scambio di 1 MB.", r.stdout)
+        # premuto di nuovo quando il file c'e' ma non e' in uso (dopo un riavvio andato storto): lo riaccende, non lo rifa'
+        r = self.premi()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(self.chiamate().count(f"mkswap {self.file}"), 1)
+        self.assertEqual(self.chiamate().count(f"swapon {self.file}"), 2)
+        with open(self.fstab) as f:
+            self.assertEqual(f.read().count(self.file), 1)                              # nel file del sistema una riga sola
+
+    def test_se_c_e_gia_non_tocca_nulla(self):
+        scrivi(self.meminfo, "MemTotal: 8000000 kB\nSwapTotal:  2097148 kB\n")
+        r = self.premi()
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("✔ La memoria di scambio c'e' gia' (2047 MB). Non ho cambiato nulla.", r.stdout)
+        self.assertEqual(self.chiamate(), [])
+        self.assertFalse(os.path.exists(self.file))
+
+    def test_con_poco_disco_non_comincia(self):
+        r = self.premi(TAKIT_SCAMBIO_MB="900000000")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERRORE: sul disco restano", r.stdout)
+        self.assertIn("Non ho cambiato nulla.", r.stdout)
+        self.assertEqual(self.chiamate(), [])
+        self.assertFalse(os.path.exists(self.file))
+
+    def test_se_il_sistema_non_la_prepara_o_non_la_accende_lo_dice_e_non_scrive_nulla_per_il_riavvio(self):
+        scrivi(os.path.join(self.bin, "mkswap"), "#!/bin/sh\nexit 1\n", 0o755)
+        r = self.premi()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERRORE: non sono riuscito a preparare il file", r.stdout)
+        self.assertFalse(os.path.exists(self.file))                                     # tolto: non resta mezzo fatto
+        scrivi(os.path.join(self.bin, "mkswap"), "#!/bin/sh\nexit 0\n", 0o755)
+        scrivi(os.path.join(self.bin, "swapon"), "#!/bin/sh\nexit 1\n", 0o755)
+        r = self.premi()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERRORE: il sistema non accetta", r.stdout)
+        with open(self.fstab) as f:
+            self.assertNotIn(self.file, f.read())
+
+    def test_la_regola_che_non_si_riesce_a_scrivere_non_e_un_errore(self):
+        r = self.premi(TAKIT_SCAMBIO_REGOLA=os.path.join(self.t, "manca", "regola.conf"))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("! non sono riuscito a dire al sistema di usarla solo quando serve", r.stdout)
+        self.assertIn("✔ Il server ha una memoria di scambio", r.stdout)
+
+    def test_un_server_nuovo_la_riceve_all_installazione_e_c_e_il_pulsante(self):
+        with open(os.path.join(RADICE, "installa.sh"), encoding="utf-8") as f:
+            self.assertIn('bash "$QUI/moduli/console/azioni/memoria-di-scambio.sh"', f.read())
+        with open(os.path.join(RADICE, "moduli", "console", "modulo.json"), encoding="utf-8") as f:
+            azioni = {a["id"]: a for a in json.load(f)["azioni"]}
+        self.assertEqual(azioni["memoria-di-scambio"]["file"], "azioni/memoria-di-scambio.sh")
+        self.assertNotIn("conferma", azioni["memoria-di-scambio"])                      # non toglie nulla a nessuno
+
+
 if __name__ == "__main__":
     unittest.main()
