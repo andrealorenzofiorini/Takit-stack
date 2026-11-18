@@ -93,7 +93,7 @@ PY
 # Scrive sullo schermo com'e' andata; restituisce 0 solo se tutte e due le cose funzionano.
 QUI_COMUNE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 prova_i_collegamenti() {
-  local righe riga parola resto bene=0
+  local righe riga parola resto quanti dove bene=0
   if ! acceso "$WEB"; then
     echo "ERRORE: il portale non e' acceso: non posso provare i suoi collegamenti."
     return 1
@@ -118,11 +118,18 @@ prova_i_collegamenti() {
         bene=1; echo "ERRORE: dal portale il login non risponde (${resto#NON-RISPONDE })." ;;
       "TAK PRONTO"*)
         echo "  ✔ TAK Server: il portale ci entra con il suo certificato (versione ${resto#PRONTO })" ;;
+      "TAK MUTO"*)
+        bene=1; read -r _ quanti dove <<< "$resto"
+        echo "ERRORE: il TAK Server riconosce il portale, ma la risposta non e' arrivata in ${quanti:-?} secondi (il portale lo ha chiamato all'indirizzo ${dove:-?})."
+        echo "    Subito dopo un riavvio del TAK Server puo' succedere: riprova tra due minuti con \"Controlla i collegamenti del portale\"."
+        echo "    Se resta cosi', nella pagina del TAK Server premi \"Aggiorna l'installazione\" e mandami i due testi." ;;
+      "TEMPO "*)
+        echo "    (la prima risposta e' arrivata dopo $resto secondi: dopo un riavvio del TAK Server e' normale)" ;;
       "TAK RIFIUTATO"*)
         bene=1; echo "ERRORE: il TAK Server non accetta il certificato del portale (risposta ${resto#RIFIUTATO })."
         echo "    Nella pagina del TAK Server premi \"Aggiorna l'installazione\", poi qui \"Aggiorna l'installazione\"." ;;
       "TAK "*)
-        bene=1; echo "ERRORE: dal portale il TAK Server non risponde (${resto#NON-RISPONDE })."
+        bene=1; echo "ERRORE: dal portale il TAK Server non si raggiunge (${resto#NON-RISPONDE })."
         echo "    Se il TAK Server e' acceso, nella sua pagina premi \"Aggiorna l'installazione\": deve prendere il nome con cui il portale lo chiama." ;;
       "AMMINISTRATORE SI"*)
         echo "  ✔ TAK Server: il certificato del portale e' di un amministratore (certificati e revoche)" ;;

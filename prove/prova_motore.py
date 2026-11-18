@@ -916,16 +916,16 @@ exit 0
         self.assertIn("cambiati: [] []", r.stdout)
         self.assertEqual(self.configurazione(), prima)
 
-    def con_il_server(self, file, acceso=True, **in_piu):
-        """Lancia un file del modulo con una porta aperta al posto di quella del TAK Server.
-        Restituisce il risultato e, in ordine, le chiamate a Docker che contano."""
+    def con_il_server(self, file, acceso=True, porta=None, **in_piu):
+        """Lancia un file del modulo con una porta aperta al posto di quella del TAK Server (o, se e' data,
+        con la porta di un server finto). Restituisce il risultato e, in ordine, le chiamate a Docker che contano."""
         import socket
         ascolto = socket.socket()
         self.addCleanup(ascolto.close)
         ascolto.bind(("127.0.0.1", 0))
         ascolto.listen(8)
-        ambiente = dict(self.ambiente(), TAKIT_PORTA_DEL_SERVER=str(ascolto.getsockname()[1]), TAKIT_ATTESA_RIAVVIO="0",
-                        TAKIT_ATTESA_PARTI="0", **in_piu)
+        ambiente = dict(dict(self.ambiente(), TAKIT_PORTA_DEL_SERVER=str(porta or ascolto.getsockname()[1]), TAKIT_ATTESA_RIAVVIO="0",
+                             TAKIT_ATTESA_PARTI="0", TAKIT_ATTESA_SERVIZI="0.3"), **in_piu)
         segno = os.path.join(self.dati, "server-acceso")
         if acceso:
             with open(segno, "w") as f:
@@ -1074,6 +1074,56 @@ exit 0
         self.assertIn("la copia e' gia' a posto", r.stdout)
         self.assertNotIn("makeCert.sh", self.docker_chiamato())
         self.assertEqual(os.stat(copia).st_mtime_ns, prima)
+
+    def test_con_il_certificato_dei_moduli_si_fa_al_tak_server_la_prima_domanda(self):
+        import http.server
+        import ssl
+        import threading
+        self.assertEqual(self.prepara().returncode, 0)
+        # un TAK Server finto, con un certificato firmato dall'intermedia: risponde la sua versione, con calma
+        def openssl(*argomenti):
+            r = subprocess.run(["openssl", *argomenti], cwd=self.files, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+        openssl("req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-keyout", "finto.key",
+                "-out", "finto.csr", "-subj", "/CN=un-altro-nome")
+        openssl("x509", "-req", "-in", "finto.csr", "-CA", "prova-intermedia.pem", "-CAkey", "prova-intermedia.key", "-out", "finto.pem",
+                "-days", "2", "-set_serial", "9")
+        with open(os.path.join(self.files, "root-ca.pem")) as f, open(os.path.join(self.files, "ca.pem"), "a") as g:
+            g.write(f.read())                                     # come quello vero: intermedia e radice
+        prova = self
+        self.codice = 200
+
+        class Tak(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802
+                prova.chiesto = self.path
+                self.send_response(prova.codice)
+                self.end_headers()
+                self.wfile.write(b"5.8-RELEASE-103")
+
+            def log_message(self, *a):
+                pass
+
+        contesto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        contesto.load_cert_chain(os.path.join(self.files, "finto.pem"), os.path.join(self.files, "finto.key"))
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tak)
+        server.socket = contesto.wrap_socket(server.socket, server_side=True)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        r, _ = self.con_il_server(("servizi", "dopo.sh"), porta=server.server_address[1], TAKIT_ATTESA_SERVIZI="20")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertRegex(r.stdout, r"✔ il TAK Server risponde a quel certificato \(versione 5\.8-RELEASE-103, risposta in \d+ secondi\)")
+        self.assertEqual(self.chiesto, "/Marti/api/version")
+        # un rifiuto si dice, ma non ferma l'installazione del TAK Server
+        self.codice = 403
+        r, _ = self.con_il_server(("servizi", "dopo.sh"), porta=server.server_address[1], TAKIT_ATTESA_SERVIZI="20")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("! Il TAK Server non accetta il certificato per gli altri moduli (risposta 403)", r.stdout)
+        # una porta dove nessuno parla cifrato, o chiusa: lo dice e va avanti (e' il caso di tutte le altre prove)
+        r, _ = self.dopo()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("! Non riesco a entrare nel TAK Server con il certificato per gli altri moduli: il collegamento cifrato non riesce", r.stdout)
+        self.assertNotIn("segreto-dei-certificati", r.stdout + r.stderr)
 
     def test_se_cambia_la_password_o_il_certificato_la_copia_per_gli_altri_moduli_si_rifa(self):
         self.assertEqual(self.prepara().returncode, 0)

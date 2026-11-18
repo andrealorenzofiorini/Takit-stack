@@ -9,6 +9,7 @@ import stat
 import subprocess
 import sys
 import threading
+import time
 import unittest
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -563,7 +564,10 @@ exit 0
         casi = ((("LOGIN RIFIUTATO 403", "TAK PRONTO 5.8"), "il login non accetta la chiave del portale (risposta 403)", "pagina del login"),
                 (("LOGIN NON-AMMINISTRATORE mario", "TAK PRONTO 5.8"), "non e' una chiave di amministratore", "pagina del login"),
                 (("LOGIN NON-RISPONDE ECONNREFUSED", "TAK PRONTO 5.8"), "dal portale il login non risponde (ECONNREFUSED)", ""),
-                (("LOGIN PRONTO", "TAK NON-RISPONDE ENOTFOUND"), "dal portale il TAK Server non risponde (ENOTFOUND)", "pagina premi"),
+                (("LOGIN PRONTO", "TAK NON-RISPONDE la porta 8443 non si apre, indirizzo 172.18.0.9"),
+                 "dal portale il TAK Server non si raggiunge (la porta 8443 non si apre, indirizzo 172.18.0.9)", "pagina premi"),
+                (("LOGIN PRONTO", "TAK MUTO 90 172.18.0.9"),
+                 "la risposta non e' arrivata in 90 secondi (il portale lo ha chiamato all'indirizzo 172.18.0.9)", "riprova tra due minuti"),
                 (("LOGIN PRONTO", "TAK RIFIUTATO 401"), "non accetta il certificato del portale (risposta 401)", "pagina del TAK Server"),
                 (("LOGIN PRONTO", "TAK PRONTO 5.8", "AMMINISTRATORE NO 403"), "ma non come amministratore (risposta 403)", "pagina del TAK Server"))
         for righe, atteso, dove in casi:
@@ -574,11 +578,13 @@ exit 0
                 self.assertIn(atteso, r.stdout)
                 self.assertIn(dove, r.stdout)
                 self.assertIn("almeno un collegamento non funziona", r.stdout)
-        # la memoria dei canali spenta e' un avviso, non un guasto; una riga sconosciuta non fa danni
-        self.risponde("LOGIN PRONTO", "TAK PRONTO 5.8", "AMMINISTRATORE SI", "CANALI NO", "ALTRO che non conosco")
+        # la memoria dei canali spenta e' un avviso, non un guasto; una riga sconosciuta non fa danni;
+        # una prima risposta lenta si dice, ma va bene
+        self.risponde("LOGIN PRONTO", "TAK PRONTO 5.8", "TEMPO 37", "AMMINISTRATORE SI", "CANALI NO", "ALTRO che non conosco")
         r = self.lancia("azioni", "controlla.sh")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("! Il TAK Server non tiene in memoria i canali", r.stdout)
+        self.assertIn("(la prima risposta e' arrivata dopo 37 secondi: dopo un riavvio del TAK Server e' normale)", r.stdout)
         self.assertIn("parla sia con il login sia con il TAK Server", r.stdout)
 
     def test_il_pulsante_dice_la_versione_e_si_ferma_se_il_portale_non_c_e(self):
@@ -631,17 +637,22 @@ class ProvaDeiCollegamenti(unittest.TestCase):
 
     def setUp(self):
         prova = self
-        self.amministratore, self.memoria = 200, True
+        self.amministratore, self.memoria, self.calma = 200, True, 0
 
         class Tak(http.server.BaseHTTPRequestHandler):
             def do_GET(self):  # noqa: N802
+                if self.path == "/Marti/api/version":
+                    time.sleep(prova.calma)                      # un TAK Server appena ripartito ci mette del suo
                 risposte = {"/Marti/api/version": (200, b"5.8-RELEASE-103"),
                             "/Marti/api/certadmin/cert": (prova.amministratore, b"[]"),
                             "/Marti/api/groups/groupCacheEnabled": (200, json.dumps({"data": prova.memoria}).encode())}
                 codice, corpo = risposte.get(self.path, (404, b""))
-                self.send_response(codice)
-                self.end_headers()
-                self.wfile.write(corpo)
+                try:
+                    self.send_response(codice)
+                    self.end_headers()
+                    self.wfile.write(corpo)
+                except OSError:
+                    pass                                         # chi chiedeva ha smesso di aspettare
 
             def log_message(self, *a):
                 pass
@@ -667,10 +678,10 @@ class ProvaDeiCollegamenti(unittest.TestCase):
         with open(os.path.join(self.portale, "data", "settings.json"), "w") as f:
             json.dump(d, f)
 
-    def prova(self):
+    def prova(self, **in_piu):
         with open(os.path.join(PORTALE, "servizi", "prova-collegamenti.js")) as f:
             r = subprocess.run(["node", "-"], stdin=f, capture_output=True, text=True, cwd=self.portale, timeout=60,
-                               env={"PATH": os.environ["PATH"]})
+                               env=dict({"PATH": os.environ["PATH"]}, **in_piu))
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.strip().split("\n")
 
@@ -700,6 +711,29 @@ class ProvaDeiCollegamenti(unittest.TestCase):
         self.assertEqual(self.prova()[1], "TAK NON-RISPONDE il certificato del portale non si apre con la sua password")
         self.impostazioni(TAK_API_P12_PATH="./data/certs/non-c-e.p12")
         self.assertRegex(self.prova()[1], r"^TAK NON-RISPONDE non leggo il certificato del portale")
+
+    def test_un_tak_server_lento_viene_aspettato_e_uno_muto_si_dice_dove_si_e_fermato(self):
+        # lento ma risponde: va bene, e si dice quanto ci ha messo
+        self.calma = 1.3
+        self.assertEqual(self.prova(TAKIT_RISPOSTA_LENTA="1")[1:3], ["TAK PRONTO 5.8-RELEASE-103", "TEMPO 1"])
+        # il collegamento cifrato riesce (il certificato e' riconosciuto) ma la risposta non arriva in tempo
+        self.calma = 3
+        riga = self.prova(TAKIT_ATTESA_TAK="1000")[1]
+        self.assertRegex(riga, r"^TAK MUTO 1 (127\.0\.0\.1|::1)$")
+        # una porta chiusa, e una dove nessuno parla cifrato
+        self.calma = 0
+        self.impostazioni(TAK_URL="https://localhost:9/Marti")
+        self.assertRegex(self.prova()[1], r"^TAK NON-RISPONDE la porta 8443 e' chiusa: ECONNREFUSED, indirizzo \S+$")
+        import socket
+        ascolto = socket.socket()
+        self.addCleanup(ascolto.close)
+        ascolto.bind(("127.0.0.1", 0))
+        ascolto.listen(4)
+        self.impostazioni(TAK_URL=f"https://127.0.0.1:{ascolto.getsockname()[1]}/Marti")
+        self.assertEqual(self.prova(TAKIT_ATTESA_TAK="800")[1],
+                         "TAK NON-RISPONDE la porta si apre ma il collegamento cifrato non parte, indirizzo 127.0.0.1")
+        self.impostazioni(TAK_URL="https://un-nome-che-non-esiste.invalid:8443/Marti")
+        self.assertEqual(self.prova()[1], "TAK NON-RISPONDE il nome un-nome-che-non-esiste.invalid qui dentro non porta da nessuna parte")
 
     def test_senza_impostazioni_lo_dice(self):
         os.unlink(os.path.join(self.portale, "data", "settings.json"))

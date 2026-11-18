@@ -14,6 +14,7 @@
 
 NOME_SERVIZI=takit-servizi
 PER_I_SERVIZI="$TAKIT_DATI/nucleo-tak/per-i-servizi"
+QUI_PER_I_SERVIZI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Dentro il contenitore: la cartella dei certificati del server e' montata al posto di quella del contenitore.
 COMANDO_DEL_CERTIFICATO='
@@ -99,4 +100,31 @@ certificato_per_i_servizi() {
   else
     echo "  ✔ certificato per gli altri moduli dello stack: registrato, la copia e' gia' a posto"
   fi
+  prova_il_certificato_dei_servizi
+}
+
+# Fa al TAK Server la prima domanda con il certificato dei moduli (servizi/prova-servizi.py) e dice com'e'
+# andata. Non ferma l'installazione: il TAK Server e' acceso comunque; chi ne ha bisogno (il portale) ha la
+# sua prova. Dopo un riavvio la prima risposta puo' farsi aspettare: la si aspetta qui.
+prova_il_certificato_dei_servizi() {
+  local esito parola uno due
+  echo "  provo a entrare nel TAK Server con quel certificato (dopo un riavvio la prima risposta puo' farsi aspettare)..."
+  esito=$(P="$PASS_CERT" python3 -I "$QUI_PER_I_SERVIZI/prova-servizi.py" "$FILES/$NOME_SERVIZI.pem" "$FILES/$NOME_SERVIZI.key" \
+            "$FILES/ca.pem" "${TAKIT_PORTA_DEL_SERVER:-8443}" "${TAKIT_ATTESA_SERVIZI:-120}" 2>/dev/null | tail -n 1 | nascondi) || true
+  read -r parola uno due <<< "$esito"
+  case "${parola:-}" in
+    PRONTO)
+      echo "  ✔ il TAK Server risponde a quel certificato (versione ${due:-?}, risposta in ${uno:-?} secondi)" ;;
+    RIFIUTATO)
+      echo "! Il TAK Server non accetta il certificato per gli altri moduli (risposta $uno): il portale non potra' entrarci."
+      echo "    Premi di nuovo \"Aggiorna l'installazione\"; se resta cosi', mandami questo testo." ;;
+    MUTO)
+      echo "! Il TAK Server riconosce il certificato per gli altri moduli, ma non ha risposto in $uno secondi."
+      echo "    Se e' appena ripartito puo' bastare aspettare: premi di nuovo \"Aggiorna l'installazione\" tra qualche minuto."
+      echo "    Se resta cosi', mandami questo testo." ;;
+    *)
+      echo "! Non riesco a entrare nel TAK Server con il certificato per gli altri moduli: ${esito#CHIUSO }."
+      echo "    Se resta cosi' dopo un altro \"Aggiorna l'installazione\", mandami questo testo." ;;
+  esac
+  return 0
 }

@@ -508,9 +508,13 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             "--env-file", imp.segreti, "--env-file", os.path.join(esce, "ambiente.env"),
             "-f", os.path.join(s.cartella_di[mid], m["servizi"]["file"])]
 
+    # Ogni modulo ha il suo file dei servizi dentro lo stesso progetto: per Docker Compose i contenitori degli
+    # altri moduli sarebbero "orfani", e lo scriverebbe a ogni comando consigliando di toglierli. Non lo sono.
+    ambiente_di_docker = dict(os.environ, COMPOSE_IGNORE_ORPHANS="true")
+
     def docker(*coda: str) -> int:
         try:
-            return subprocess.run(base + list(coda)).returncode
+            return subprocess.run(base + list(coda), env=ambiente_di_docker).returncode
         except OSError as e:
             print(f"ERRORE: non riesco a lanciare Docker: {e.strerror}")
             return 127
@@ -550,7 +554,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         ingresso = next((x for x in installati if x != mid and "https" in s.moduli.get(x, {}).get("offre", [])), None)
         if ingresso and ha_servizi(s.moduli[ingresso]):
             file = os.path.join(s.cartella_di[ingresso], s.moduli[ingresso]["servizi"]["file"])
-            subprocess.run(base[:-1] + [file, "restart"], capture_output=True)
+            subprocess.run(base[:-1] + [file, "restart"], capture_output=True, env=ambiente_di_docker)
 
     if fai == "registro":
         print(f"== Registro di {m['nome']}", flush=True)

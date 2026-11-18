@@ -75,6 +75,8 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 17/11/2026 | Prova dei telefoni | Rimandata da Andrea a quando tutta la parte della console è finita |
 | 17/11/2026 | Utenti e gruppi dal login (commit da `6f804e3`) | **Non applicato al server**: Andrea ha chiesto di studiare prima TAK Portal. Corretto di conseguenza, vedi sotto |
 | 18/11/2026 | Modulo del portale (TAK Portal 2.0.36), certificato dei moduli, chiave del login, percorsi aperti | Scritti e pubblicati, **da provare sul server**. Vedi sotto, "Il portale" |
+| 18/11/2026 | `aggiorna.sh`, poi "Aggiorna l'installazione" su Login e TAK Server | Fatti da Andrea. Si deduce dal passo dopo: Authentik ha applicato il file della chiave del portale (la chiave è accettata ed è di amministratore) e il TAK Server ha creato, registrato e lasciato il certificato dei moduli, con gli script veri del pacchetto 5.8 |
+| 18/11/2026 | "Installa" sul Portale | **Quasi tutto al primo colpo**: codice 2.0.36 scaricato (è quello provato), immagine costruita sul server, certificato e chiave al loro posto, impostazioni scritte, database e portale accesi e in salute, dal portale il login risponde. **Non riuscito**: dal portale il TAK Server "non risponde in tempo" (la prova aspettava 10 secondi). Causa non ancora accertata, vedi sotto |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -419,6 +421,21 @@ percorsi aperti, che il TAK Server 5.8 risponda al certificato dei moduli quando
 dal login, e che GitHub dica allo stack qual è l'ultimo rilascio di TAK Portal (si vede con "Controlla gli
 aggiornamenti" nella pagina della console). Se qualcosa non va, i registri sono in
 `/var/lib/takit-stack/dati/portale/costruzione/` (scarico e costruzione) e in "Mostra il registro".
+
+**Il primo avvio (18/11/2026).** Sul server tutto è andato fino all'ultima prova: dal contenitore del
+portale, la domanda al TAK Server non ha avuto risposta in 10 secondi. Che cosa si sa: il nome del TAK
+Server dentro lo stack porta al suo contenitore (Docker lo risolve anche con i punti nel nome); un
+certificato rifiutato o una porta chiusa darebbero un errore subito, non un'attesa. Che cosa non si sa: se
+il TAK Server, alla prima domanda con un certificato dopo un riavvio, ci mette semplicemente più di 10
+secondi (è un programma che a freddo è lento, e quella era la prima), o se resta fermo su qualcosa (per
+esempio sull'elenco del login, che interroga a ogni ingresso con certificato e senza un tempo massimo).
+Per distinguerlo, senza terminale:
+
+- la prova del portale ora dice dove si ferma (il nome, la porta, il collegamento cifrato, la risposta), a
+  quale indirizzo ha chiamato e quanto ha aspettato; aspetta la prima risposta fino a 90 secondi;
+- il TAK Server, in "Aggiorna l'installazione", fa lui stesso la prima domanda con il certificato dei
+  moduli (`servizi/prova-servizi.py`, da questo server, fino a 120 secondi) e dice in quanti secondi ha
+  avuto risposta. Così la prima risposta lenta la aspetta lui, e non il primo modulo che si collega.
 
 Cose da sapere:
 

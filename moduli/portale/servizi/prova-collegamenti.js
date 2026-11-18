@@ -7,11 +7,14 @@
 // Risponde con una riga per cosa, che comune.sh traduce in parole:
 //   LOGIN PRONTO | LOGIN NON-AMMINISTRATORE <utente> | LOGIN RIFIUTATO <codice> | LOGIN NON-RISPONDE <motivo>
 //   TAK PRONTO <versione> | TAK RIFIUTATO <codice> | TAK NON-RISPONDE <motivo>
+//   TAK MUTO <secondi> <indirizzo>   il TAK Server ha riconosciuto il portale ma la risposta non e' arrivata in tempo
+//   TEMPO <secondi>                  la prima risposta e' arrivata, ma dopo parecchio
 //   AMMINISTRATORE SI | AMMINISTRATORE NO <codice>
 //   CANALI SI | CANALI NO          (la memoria dei canali di chi e' collegato; se non si sa, nessuna riga)
 // Solo libreria standard di Node.
 "use strict";
 const fs = require("fs");
+const dns = require("dns");
 const https = require("https");
 const path = require("path");
 const tls = require("tls");
@@ -44,27 +47,42 @@ async function login() {
   }
 }
 
-function chiedi(opzioni, indirizzo, intero) {
+// Una domanda al TAK Server. Tiene il conto di dove si e' arrivati (porta, cifratura, risposta) e di quanto
+// tempo e' passato: se la risposta non arriva, cosi' si sa che cosa non ha funzionato.
+function chiedi(opzioni, indirizzo, intero, attesa) {
   return new Promise((fatto) => {
     const u = new URL(indirizzo);
+    const inizio = Date.now();
+    const secondi = () => Math.round((Date.now() - inizio) / 1000);
+    let fase = "porta";
+    let scaduto = false;
     const r = https.request(
       { ...opzioni, host: u.hostname, port: u.port || 443, path: u.pathname + u.search, method: "GET", headers: { Accept: "application/json" } },
       (risposta) => {
         if (!intero) {
           risposta.destroy(); // basta sapere se la porta si apre: l'elenco non serve
-          return fatto({ codice: risposta.statusCode, testo: "" });
+          return fatto({ codice: risposta.statusCode, testo: "", secondi: secondi() });
         }
         let testo = "";
         risposta.setEncoding("utf8");
         risposta.on("data", (pezzo) => { if (testo.length < 20000) testo += pezzo; });
-        risposta.on("end", () => fatto({ codice: risposta.statusCode, testo }));
+        risposta.on("end", () => fatto({ codice: risposta.statusCode, testo, secondi: secondi() }));
       }
     );
-    r.setTimeout(10000, () => r.destroy(new Error("non risponde in tempo")));
-    r.on("error", (e) => fatto({ errore: pulito(e.code || e.message) }));
+    r.on("socket", (presa) => {
+      presa.once("connect", () => { fase = "cifratura"; });
+      presa.once("secureConnect", () => { fase = "risposta"; });
+    });
+    r.setTimeout(attesa, () => { scaduto = true; r.destroy(new Error("tempo scaduto")); });
+    r.on("error", (e) => fatto({ errore: pulito(e.code || e.message), fase, scaduto, secondi: secondi() }));
     r.end();
   });
 }
+
+// Quanto si aspetta il TAK Server. La prima risposta dopo un riavvio puo' farsi aspettare parecchio.
+const ATTESA_PRIMA = Number(process.env.TAKIT_ATTESA_TAK) || 90000;
+const ATTESA_DOPO = Number(process.env.TAKIT_ATTESA_TAK) || 30000;
+const LENTA = Number(process.env.TAKIT_RISPOSTA_LENTA) || 10;      // secondi oltre i quali lo si dice
 
 async function tak() {
   const base = String(S.TAK_URL || "").replace(/\/+$/, "");
@@ -85,13 +103,29 @@ async function tak() {
   } catch (e) {
     return console.log("TAK NON-RISPONDE il certificato del portale non si apre con la sua password");
   }
-  const versione = await chiedi(opzioni, base + "/api/version", true);
-  if (versione.errore) return console.log("TAK NON-RISPONDE " + versione.errore);
+  // a quale indirizzo porta il nome del TAK Server, visto da qui: dentro lo stack deve essere il suo contenitore
+  let dove = "";
+  try {
+    dove = (await dns.promises.lookup(new URL(base).hostname)).address;
+  } catch (e) {
+    return console.log("TAK NON-RISPONDE il nome " + pulito(new URL(base).hostname) + " qui dentro non porta da nessuna parte");
+  }
+  const versione = await chiedi(opzioni, base + "/api/version", true, ATTESA_PRIMA);
+  if (versione.errore) {
+    if (versione.fase === "risposta" && versione.scaduto) return console.log("TAK MUTO " + versione.secondi + " " + pulito(dove));
+    const motivo = versione.fase === "porta"
+      ? (versione.scaduto ? "la porta 8443 non si apre" : "la porta 8443 e' chiusa: " + versione.errore)
+      : versione.fase === "cifratura"
+        ? (versione.scaduto ? "la porta si apre ma il collegamento cifrato non parte" : "il collegamento cifrato non riesce: " + versione.errore)
+        : "il collegamento e' caduto: " + versione.errore;
+    return console.log("TAK NON-RISPONDE " + motivo + ", indirizzo " + pulito(dove));
+  }
   if (versione.codice === 401 || versione.codice === 403) return console.log("TAK RIFIUTATO " + versione.codice);
   console.log("TAK PRONTO " + (versione.codice === 200 ? pulito(versione.testo.replace(/["{}]/g, " ")).slice(0, 40) || "?" : "?"));
-  const certificati = await chiedi(opzioni, base + "/api/certadmin/cert", false);
+  if (versione.secondi >= LENTA) console.log("TEMPO " + versione.secondi);
+  const certificati = await chiedi(opzioni, base + "/api/certadmin/cert", false, ATTESA_DOPO);
   if (!certificati.errore) console.log(certificati.codice === 200 ? "AMMINISTRATORE SI" : "AMMINISTRATORE NO " + certificati.codice);
-  const memoria = await chiedi(opzioni, base + "/api/groups/groupCacheEnabled", true);
+  const memoria = await chiedi(opzioni, base + "/api/groups/groupCacheEnabled", true, ATTESA_DOPO);
   if (!memoria.errore && memoria.codice === 200) {
     try {
       const d = JSON.parse(memoria.testo).data;
