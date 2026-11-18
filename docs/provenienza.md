@@ -9,9 +9,22 @@ e che cosa non si può copiare.
    (immagine o pacchetto ufficiale) a una versione precisa, scritta nella scheda del modulo.
 2. **Da un progetto senza licenza chiara si prendono le idee, non il codice.** Vale per FastTAK e PVARKI finché
    la loro licenza non è verificata.
-3. **Da infra-TAK si prendono i fatti, non il codice.** È AGPL-3.0, questo repository è GPL-3.0: copiarne il
-   codice obbligherebbe a cambiare licenza. I fatti (quali porte, quali impostazioni, quali trappole) si possono usare
-   liberamente, e sono raccolti nel suo `PLATFORM_REFERENCE.md`.
+3. **Da infra-TAK si possono prendere anche pezzi di codice, alle condizioni della sua licenza** (decisione di
+   Andrea del 18/11/2026: il progetto sarà pubblicato). Fino a quel giorno la regola era "solo i fatti", e
+   **a oggi non è stato copiato nulla**. infra-TAK è AGPL-3.0-or-later (Copyright (C) 2026 Andreas Johansson,
+   TAKWERX); le versioni prima della 10.1.47 sono MIT. Citare la provenienza non basta. Le condizioni, lette
+   nei due file LICENSE (articoli 4, 5 e 13 dell'AGPL-3.0; articolo 13 della GPL-3.0):
+   - il pezzo preso, e il file in cui finisce, **restano AGPL-3.0**: non diventano GPL-3.0. Le due licenze
+     possono stare nello stesso progetto (lo dicono tutte e due all'articolo 13), ognuna sui suoi file;
+   - in testa al file: da dove viene (progetto, versione, file di origine), di chi è, la licenza, e che è stato
+     modificato, con la data;
+   - il pezzo va segnato nella tabella qui sotto;
+   - chi usa la console attraverso la rete deve poter avere il sorgente della nostra versione: nella pagina va
+     messo un collegamento al repository, che per questo deve essere pubblico (o il sorgente va dato in altro
+     modo) **prima** che lo stack con dentro quel pezzo venga usato da altri.
+   Resta da decidere se passare tutto il repository ad AGPL-3.0, che toglie la contabilità file per file
+   (`decisioni.md`). Finché non è deciso, non si copia. I fatti (quali porte, quali impostazioni, quali
+   trappole) si possono usare liberamente, come prima.
 4. **TAK Server non si ridistribuisce.** Lo scarica l'amministratore da tak.gov con il proprio account.
 5. **Il codice di ICARO è di un altro gestore.** Qui c'è solo il suo collegamento.
 6. **Nessun segreto**, mai.

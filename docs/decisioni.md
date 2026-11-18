@@ -290,6 +290,16 @@ quelli da installare, la versione sulle tessere, il pulsante che aggiorna lo sta
 riavvio del server dalla console, la pagina di aiuto, il limite ai registri dei contenitori. Non preso lo
 spegnimento del server: da remoto non lo si riaccende. Il resto, in ordine, è in `studio-infra-tak.md`.
 
+**Da infra-TAK si può prendere anche del codice, dichiarando da dove viene.** (Andrea, 18/11)
+Il progetto sarà pubblicato, quindi la licenza AGPL-3.0 di infra-TAK non è un ostacolo. Vero, con una
+precisazione di Claude: dichiarare la provenienza non basta, valgono le condizioni della licenza (il pezzo
+resta AGPL-3.0, va segnato nel file e in `provenienza.md`, e la console deve offrire il sorgente a chi la
+usa). La regola scritta prima, "copiare obbligherebbe a cambiare licenza", era più severa del necessario: le
+due licenze possono convivere. Si copia dove un pezzo è delicato e già provato sul campo (per esempio la
+rotazione delle autorità di certificazione); dove è piccolo si continua a scrivere da capo, perché il
+programma di infra-TAK è costruito attorno a un impianto diverso dal nostro e quasi nulla si incolla così
+com'è.
+
 **Il server ha una memoria di scambio da 4 GB.** (Andrea, 18/11, su consiglio di Claude)
 Su un server da 8 GB con TAK Server, login e portale è la rete di sicurezza contro i picchi: senza, quando
 la memoria finisce il sistema ferma di colpo un programma. La crea `installa.sh` su un server nuovo e, su uno
@@ -310,6 +320,10 @@ agli avamposti di Authentik, e quello che si aggiungerà al flusso delle pagine 
 
 ## Ancora da decidere
 
+- Con che licenza pubblicare lo stack, ora che può contenere codice di infra-TAK: tutto AGPL-3.0 (una licenza
+  sola, nessuna contabilità file per file; chi modifica lo stack e lo fa usare ad altri deve pubblicare le
+  sue modifiche), oppure GPL-3.0 per i nostri file e AGPL-3.0 solo per quelli che vengono da infra-TAK (due
+  licenze da tenere separate). Consigliata la prima. Finché non è deciso non si copia nulla.
 - Se far ripartire l'elenco ogni notte, per dare un limite (un giorno) a password cambiate e chiavi di
   arruolamento scadute che l'elenco ricorda. Contro: per qualche secondo, di notte, il TAK Server non
   legge utenti e gruppi, e non è ancora provato che cosa vede un telefono che si collega proprio allora.
