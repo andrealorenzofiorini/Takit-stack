@@ -256,7 +256,10 @@ class Posta(Banco):
         codice, testo = self.zitto(posta.main, ["prova", "--impianto", self.file_impianto])
         self.assertEqual(codice, 0, testo)
         self.assertEqual(len(self.posta.arrivate), 1)
-        self.assertIn("Subject: takit: email di prova", self.posta.arrivate[0])
+        self.assertIn("Subject: takit esempio.org: email di prova", self.posta.arrivate[0])
+        # dice anche con quali impostazioni l'ha mandata (senza segreti)
+        self.assertIn("Parte da: takit@esempio.org", testo)
+        self.assertIn("Arriva a: anna@esempio.org", testo)
         self.assertEqual(self.zitto(posta.main, ["stato", "--impianto", self.file_impianto])[0], 0)
 
     def test_se_il_fornitore_non_risponde_si_dice(self):
@@ -270,7 +273,10 @@ class Posta(Banco):
     def test_verso_fuori_servono_cifratura_e_password(self):
         imp = self.prepara({"uno": modulo3("uno")})
         imp.posta.update(server="posta.esempio.org", sicurezza="starttls")
-        self.assertEqual(posta.manda(imp, "prova", "testo"), (False, "tra i segreti mancano POSTA_UTENTE e POSTA_PASSWORD"))
+        riuscito, esito = posta.manda(imp, "prova", "testo")
+        self.assertFalse(riuscito)
+        self.assertIn("mancano nome utente e password del fornitore", esito)
+        self.assertIn("Imposta la posta", esito)                  # dice dove si mettono
         with open(self.file_impianto) as f:
             d = json.load(f)
         d["posta"]["server"] = "posta.esempio.org"

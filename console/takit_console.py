@@ -51,8 +51,9 @@ sys.path.insert(0, os.path.join(RADICE_STACK, "strumenti"))
 import aggiornamenti  # noqa: E402
 import controlla  # noqa: E402
 import misure as macchina  # noqa: E402  (qui dentro "misure" sono gia' quelle della salute dei moduli)
+import posta  # noqa: E402
 import salute  # noqa: E402
-from impianto import (ATTESA_SCRIPT, RISPOSTE, Impianto, ambiente_azione, carica_stack, domande_di,  # noqa: E402,F401
+from impianto import (ATTESA_SCRIPT, RE_EMAIL, RISPOSTE, Impianto, ambiente_azione, carica_stack, domande_di,  # noqa: E402,F401
                       domande_senza_risposta, e_installato, interfacce_pronte, risposte_del_modulo,
                       file_sicuro, ha_servizi, lancia_e_segui, leggi, leggi_impianto, leggi_installati, leggi_json,
                       leggi_segreti, moduli_in_uso, nascondi_segreti, pulisci_uscita, scrivi, scrivi_json, togli)
@@ -64,7 +65,7 @@ AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni",
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.7"
+VERSIONE = "2.0.0-alfa.8"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -82,6 +83,7 @@ UTENTE_DIRETTO = "accesso-diretto"
 UTENTE_DI_NOTTE = "takit-di-notte"
 UTENTE_DI_GUARDIA = "takit-di-guardia"     # chi ha premuto un rimedio: lo stack, da solo, dopo un giro di sorveglianza
 RIMEDI = ("rimedi.json",)                  # quando sono stati premuti i rimedi, modulo per modulo
+GIA_DETTO = "_detto"                       # in quel file: quando si e' detto per posta che un rimedio non basta
 # Le protezioni contro i rimedi a catena (l'impostazione e' quella del "Guard Dog" di infra-TAK, riscritta):
 PAUSA_DOPO_L_AVVIO = 15 * 60               # a server appena acceso i moduli stanno ancora partendo: non si tocca nulla
 PAUSA_TRA_RIMEDI = 15 * 60                 # dopo un rimedio si aspetta che faccia effetto
@@ -116,6 +118,7 @@ RE_CAMPO = re.compile(r"^[\x20-\x7e]{1,%d}$" % CAMPO_MAX)      # una riga, carat
 RE_TESTO = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9 .-]{0,62}[A-Za-z0-9.])?$")
 RE_NOME_SENZA_SPAZI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{4,39}$")
 RE_CAMPO_UTENTE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{3,63}$")   # il campo "utente" (formato 7): un nome come li fa il portale
+RE_CAMPO_RIGA = re.compile(r"^[\x21-\x7e]{1,%d}$" % CAMPO_MAX)       # il campo "riga" (formato 7): senza spazi e senza accenti
 RE_PAESE = re.compile(r"^[A-Z]{2}$")
 
 RE_LAVORO = re.compile(r"^[0-9a-f]{16}$")
@@ -206,6 +209,14 @@ def difetto_del_campo(tipo: str, valore) -> str:
     if tipo == "utente":
         return "" if RE_CAMPO_UTENTE.match(valore) else \
             "deve essere un nome utente: da 4 a 64 caratteri tra lettere senza accento, cifre, punto, trattino e trattino basso"
+    if tipo == "email":
+        return "" if RE_EMAIL.match(valore) else "deve essere un indirizzo email"
+    if tipo == "indirizzi":
+        pezzi = [x for x in re.split(r"[,;\s]+", valore) if x]
+        return "" if len(valore) <= CAMPO_MAX and 1 <= len(pezzi) <= 10 and all(RE_EMAIL.match(x) for x in pezzi) else \
+            "devono essere da uno a dieci indirizzi email, separati da una virgola"
+    if tipo == "riga":
+        return "" if RE_CAMPO_RIGA.match(valore) else "deve essere scritto di seguito, senza spazi e senza lettere accentate"
     if tipo == "testo":
         return "" if RE_TESTO.match(valore) and "  " not in valore else \
             "può contenere solo lettere senza accento, cifre, spazi, punto e trattino (al massimo 64 caratteri)"
@@ -384,7 +395,8 @@ def genera_stato(imp: Impianto) -> dict:
             "dati": [d["nome"] for d in m["dati"]], "segreti": len(m["segreti"]),
             "azioni": [{"id": a["id"], "nome": a["nome"], "descrizione": a["descrizione"],
                         "evidenza": bool(a.get("evidenza")), "conferma": a.get("conferma") or "",
-                        "chiede": [{k: c[k] for k in ("id", "nome", "descrizione", "tipo")} for c in chiede_di(m, a)],
+                        "chiede": [{k: c[k] for k in ("id", "nome", "descrizione", "tipo", "esempio") if k in c}
+                                   for c in chiede_di(m, a)],
                         "consegna": consegna_di(m, a), "ogni_notte": ogni_notte(m, a)}
                        for a in controlla.azioni_di(m)],
             "apri": _apri(imp, m),
@@ -703,6 +715,65 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     return chiudi(codice, uscita)
 
 
+def in_breve(uscita: str, righe: int = 25) -> List[str]:
+    """Le righe della sezione "In breve" di un risultato; se non c'e', le ultime righe scritte."""
+    tutte = [r.rstrip() for r in uscita.split("\n")]
+    if "== In breve" in tutte:
+        dopo = tutte[tutte.index("== In breve") + 1:]
+        fine = next((i for i, r in enumerate(dopo) if r.startswith("== ")), len(dopo))
+        scelte = [r for r in dopo[:fine] if r.strip()]
+    else:
+        scelte = [r for r in tutte if r.strip() and not r.startswith("== ")][-12:]
+    return [r[:300] for r in scelte[:righe]]
+
+
+def lettera_per_esito(imp: Impianto, esito: dict) -> Tuple[str, str]:
+    """L'email che racconta una cosa fatta dallo stack da solo: oggetto e testo. Il risultato arriva gia' senza segreti."""
+    di_guardia = esito.get("utente") == UTENTE_DI_GUARDIA
+    modulo, _, azione = str(esito.get("nome") or "").partition(": ")
+    azione, uscita, codice = azione or modulo, str(esito.get("uscita") or ""), esito.get("codice")
+    righe = in_breve(uscita)
+    if codice != 0:
+        come = "NON RIUSCITO"
+    elif any(r.lstrip().startswith(("!", "ERRORE")) for r in righe):
+        come = "da guardare"
+    else:
+        come = "riuscito" if di_guardia else "fatto"
+    dove = imp.dominio or "questo server"
+    oggetto = f"takit {dove}: " + ("rimedio premuto dallo stack" if di_guardia else "giro di notte") + f", {modulo}: {come}"
+    quando = time.strftime("%H:%M del %d/%m/%Y", time.localtime(int(esito.get("inizio") or time.time())))
+    secondi = max(0, int(esito.get("fine") or 0) - int(esito.get("inizio") or 0))
+    testo = [f"Lo stack ha premuto da solo \"{azione}\" ({modulo}), alle {quando}."]
+    if di_guardia:
+        testo.append(f"Perché: il controllo di {modulo} non andava da almeno {salute.GIRI_PER_CADERE} giri di sorveglianza, "
+                     "e questo è il rimedio che la sua scheda prevede.")
+    else:
+        testo.append("Perché: è uno dei pulsanti che lo stack preme ogni notte. Scrive solo quando ha qualcosa da dire.")
+    testo.append("Com'è andata: " + (f"non è riuscito (codice {codice})" if codice != 0 else "è riuscito")
+                 + f", in {secondi} " + ("secondo" if secondi == 1 else "secondi") + ".")
+    testo += ["", "Che cosa ha detto:"] + ([f"  {r.strip()}" for r in righe] or ["  (niente)"]) + [""]
+    if di_guardia:
+        testo.append(f"Lo stack preme un rimedio al massimo {RIMEDI_AL_GIORNO} volte in un giorno per modulo. "
+                     "Se non basta lo dice, con un'altra email, e si ferma.")
+    if imp.dominio:
+        testo.append(f"Il risultato intero è nella console: https://admin.{imp.dominio}/")
+    return oggetto, "\n".join(testo) + "\n"
+
+
+def avvisa_per_posta(imp: Impianto, esito: Optional[dict]) -> None:
+    """Quando lo stack fa una cosa da solo (un rimedio della guardia, un pulsante del giro di notte) e ne resta
+    un risultato, lo manda anche per posta: altrimenti lo vede solo chi apre la console. Una posta che non
+    parte non ferma chi lavora: come e' andato l'invio resta scritto, e lo dice il controllo della posta."""
+    if (not esito or esito.get("utente") not in (UTENTE_DI_GUARDIA, UTENTE_DI_NOTTE) or not imp.posta
+            or not str(esito.get("uscita") or "").strip()):
+        return
+    try:
+        oggetto, testo = lettera_per_esito(imp, esito)
+        posta.manda(imp, oggetto, testo)
+    except Exception:                          # noqa: BLE001
+        pass
+
+
 def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
     for d in (LAVORI, TMP, ESITI):
         os.makedirs(imp.p(*d), exist_ok=True)
@@ -727,7 +798,7 @@ def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
                                                    "utente": lavoro["utente"], "inizio": int(time.time())})
                 togli(percorso)
                 if lavoro:
-                    esegui_lavoro(imp, lavoro)
+                    avvisa_per_posta(imp, esegui_lavoro(imp, lavoro))
                 pulisci_consegne(imp)
                 scrivi_stato(imp)
                 togli(imp.p(*IN_CORSO))
@@ -796,6 +867,8 @@ def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Option
     misurati = (leggi_json(imp.p(*salute.FILE)) or {}).get("moduli") or {}
     premuti = leggi_json(imp.p(*RIMEDI))
     premuti = premuti if isinstance(premuti, dict) else {}
+    # quando si e' detto per posta che un rimedio non basta: sta nello stesso file, sotto una voce che non e' un modulo
+    detto = premuti.get(GIA_DETTO) if isinstance(premuti.get(GIA_DETTO), dict) else {}
     installati, servizio, cambiato = leggi_installati(imp), Servizio(imp), False
     for mid in moduli_in_uso(s, imp):
         m, v = s.moduli[mid], misurati.get(mid)
@@ -813,6 +886,18 @@ def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Option
         elif len(quando) >= RIMEDI_AL_GIORNO:
             print(f"ERRORE: {m['nome']}: il rimedio \"{nome_pulsante}\" è già stato premuto {len(quando)} volte in un giorno "
                   "e non è bastato. Non lo premo più: serve una persona.")
+            # lo si dice anche per posta, una volta al giorno: e' il momento in cui lo stack smette di provarci
+            if imp.posta and adesso - float(detto.get(mid) or 0) >= 86400:
+                dove = imp.dominio or "questo server"
+                testo = (f"Il controllo di {m['nome']} non va: {v.get('testo') or 'senza altro motivo'}.\n"
+                         f"Lo stack ha premuto da solo \"{nome_pulsante}\" {len(quando)} volte in un giorno e non è bastato.\n"
+                         "Non lo preme più finché non passa un giorno dalla prima volta: serve una persona.\n"
+                         + (f"\nConsole: https://admin.{imp.dominio}/\n" if imp.dominio else ""))
+                try:
+                    posta.manda(imp, f"takit {dove}: {m['nome']} non si ripara da solo, serve una persona", testo)
+                except Exception:              # noqa: BLE001
+                    pass
+                detto[mid], cambiato = int(adesso), True
         elif servizio.in_corso() or any(e_lavoro_vero(n) for n in servizio.coda()):
             print(f"  {m['nome']}: da guardare, ma la console sta già facendo un lavoro. Aspetto il prossimo giro.")
         else:
@@ -825,6 +910,8 @@ def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Option
         if quando != premuti.get(mid):
             premuti[mid], cambiato = quando, True
     if cambiato:
+        if detto:
+            premuti[GIA_DETTO] = detto
         scrivi_json(imp.p(*RIMEDI), premuti, 0o644)
     return 0
 

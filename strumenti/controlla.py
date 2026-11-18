@@ -87,8 +87,10 @@ CHIAVI_AZIONE_FORMATO_4 = ("chiede", "consegna", "ogni_notte")
 TIPI_CAMPO = ("password-nuova", "testo", "nome", "paese")
 # Dal formato 7 un pulsante puo' chiedere anche cose che esistono gia'. "password": la password di qualcuno,
 # com'e' (scritta una volta sola, senza regole, mai conservata e mai mostrata). "utente": un nome utente come li
-# fa il login (da 4 a 64 caratteri: lettere senza accento, cifre, punto, trattino, trattino basso).
-TIPI_CAMPO_FORMATO_7 = ("password", "utente")
+# fa il login (da 4 a 64 caratteri: lettere senza accento, cifre, punto, trattino, trattino basso). "email": un
+# indirizzo email. "indirizzi": da uno a dieci indirizzi email, separati da una virgola. "riga": una riga senza
+# spazi di caratteri della tastiera (un nome utente dato da un altro servizio, un codice).
+TIPI_CAMPO_FORMATO_7 = ("password", "utente", "email", "indirizzi", "riga")
 TIPI_CAMPO_DA_CONSERVARE = ("testo", "nome", "paese")     # quelli che si possono chiedere all'installazione
 CAMPI_MASSIMI = 8
 CHIAVI_CAMPO = ("id", "nome", "descrizione", "tipo", "esempio")
@@ -200,7 +202,7 @@ def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO) -> L
         if not isinstance(c.get("descrizione"), str) or len(c["descrizione"]) > 300:
             errori.append(f"{campo}: serve una 'descrizione' (anche vuota, al massimo 300 caratteri)")
         if c.get("tipo") not in tipi:
-            dal_7 = " ('password' e 'utente' ci sono dal formato 7, e solo nei pulsanti)" if c.get("tipo") in TIPI_CAMPO_FORMATO_7 else ""
+            dal_7 = f" ('{c.get('tipo')}' c'e' dal formato 7, e solo nei pulsanti)" if c.get("tipo") in TIPI_CAMPO_FORMATO_7 else ""
             errori.append(f"{campo}: 'tipo' deve essere uno tra {', '.join(tipi)}{dal_7}")
         if "esempio" in c and (not isinstance(c["esempio"], str) or not c["esempio"].strip() or len(c["esempio"]) > 64):
             errori.append(f"{campo}: 'esempio' deve essere un breve testo di esempio (al massimo 64 caratteri)")

@@ -351,6 +351,24 @@ Revocare un certificato fa girare uno script del TAK Server che cambia i file de
 si toccano: la chiave del certificato di prova viene cancellata appena finito, e un certificato senza chiave
 non può essere usato da nessuno.
 
+## 19/11/2026
+
+**La posta si imposta dalla console, e prima di salvare si prova.** (Claude)
+Fin qui server, mittente e destinatari stavano nel file dell'impianto e nome utente e chiave nel file dei
+segreti: due file da scrivere a mano sul server. Ora c'è un pulsante. Manda un'email di prova con i dati nuovi
+e salva solo se parte: un errore di battitura non deve togliere una posta che funzionava, perché da quel
+momento gli avvisi non arriverebbero più e nessuno lo saprebbe.
+
+**Lo stack scrive per posta quando fa una cosa da solo.** (Claude; "procedi" di Andrea il 18/11 notte)
+Un rimedio premuto dalla guardia, un pulsante del giro di notte che ha qualcosa da dire, la guardia che si
+ferma perché il rimedio non basta. Prima si vedevano solo aprendo la console. Un'email per fatto, con le
+righe "In breve" del risultato: niente riassunti di giornata, che arrivano quando il fatto è vecchio.
+
+**Un segreto scritto da una persona può contenere solo caratteri innocui.** (Claude)
+Il file dei segreti è lo stesso che Docker legge per tutti i moduli. Una chiave con una virgoletta o un
+dollaro, scritta lì dentro, fermerebbe l'accensione di tutto. Le chiavi dei fornitori di posta sono fatte di
+lettere, cifre e trattini; a chi ne ha una diversa la console dice di farsene dare una fatta apposta.
+
 ## Ancora da decidere
 
 - Se far ripartire l'elenco ogni notte, per dare un limite (un giorno) a password cambiate e chiavi di

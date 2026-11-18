@@ -181,6 +181,38 @@ dati dell'autorità di certificazione radice e dell'intermedia.
   il modulo ha già creato non cambia da solo. Per il TAK Server c'è il pulsante "Rifai autorità e certificati".
 - Un modulo installato prima che le domande esistessero mostra un avviso e chiede di scriverle.
 
+### La posta: impostarla e che cosa manda
+
+Pagina "Posta di servizio" (dal 19/11, console `2.0.0-alfa.8`).
+
+**"Imposta la posta"** chiede sei cose: il server del fornitore e la porta, il nome utente e la chiave che il
+fornitore dà per mandare la posta, l'indirizzo che manda, chi riceve gli avvisi. Con la porta 465 la cifratura
+parte subito, con le altre dopo il saluto (STARTTLS): senza cifratura verso fuori non si manda.
+Prima di salvare manda un'email di prova con i dati nuovi: **se non parte non cambia niente**, e una posta che
+funzionava resta com'era. Se parte, scrive la voce `posta` nel file dell'impianto (lasciandogli proprietario e
+permessi: lo legge anche il servizio web) e nome utente e chiave tra i segreti (`POSTA_UTENTE`,
+`POSTA_PASSWORD`). La chiave non compare nel risultato.
+
+"Accettata dal fornitore" non vuol dire "arrivata": un fornitore può accettare un'email e poi non consegnarla
+se l'indirizzo che manda non è tra quelli che ha verificato. Il risultato lo ricorda.
+
+**"Manda un'email di prova"** la manda con le impostazioni di adesso e le mostra (senza i segreti).
+
+**Che cosa arriva per posta**, una volta impostata:
+
+| Quando | Chi la manda |
+|---|---|
+| Un modulo smette di rispondere (dopo due giri di sorveglianza andati male) o torna a posto | la sorveglianza |
+| Lo stack ha premuto da solo un rimedio: quale, perché, com'è andata, con le righe "In breve" | chi lavora per la console, appena il rimedio finisce |
+| Un rimedio premuto tre volte in un giorno non è bastato: lo stack si ferma e serve una persona | la guardia, una volta al giorno per modulo |
+| Un pulsante del giro di notte ha qualcosa da dire: un certificato che sta per scadere (a 90, 75, 60, 45 giorni, poi ogni giorno sotto i 30), il certificato pubblico rinnovato con il TAK Server riavviato, un errore | chi lavora per la console |
+| Una copia di sicurezza è da guardare | le copie |
+| Sono usciti aggiornamenti | il controllo di ogni mattina |
+
+Una notte in cui i pulsanti non hanno niente da dire non manda niente. Quello che preme una persona non manda
+niente: il risultato ce l'ha davanti. Se la posta non parte, chi lavora va avanti lo stesso; com'è andato
+l'ultimo invio lo dice il controllo del modulo ("ultima email non consegnata: ...").
+
 ### Provare l'arruolamento di un utente senza un telefono
 
 Pagina del TAK Server, "Prova l'arruolamento di un utente" (dal 18/11, console `2.0.0-alfa.7`). Si scrivono

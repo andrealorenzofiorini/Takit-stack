@@ -262,6 +262,56 @@ def scrivi_json(percorso: str, dati, modo: int = 0o644) -> None:
     scrivi(percorso, json.dumps(dati, ensure_ascii=False), modo)
 
 
+def riscrivi(percorso: str, testo: str) -> None:
+    """Riscrive un file che c'e' gia' lasciandogli il proprietario e i permessi che ha. Il file dell'impianto lo
+    deve poter leggere il servizio web (che non e' amministratore), quello dei segreti solo l'amministratore:
+    un file riscritto con i permessi sbagliati ferma la console, o mostra i segreti a chi non deve."""
+    com_era = os.stat(percorso)
+    tmp = f"{percorso}.{secrets.token_hex(4)}.tmp"
+    try:
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+            try:
+                os.fchown(f.fileno(), com_era.st_uid, com_era.st_gid)
+            except OSError:
+                pass                     # chi non e' amministratore non puo' dare un file a un altro: resta suo
+            os.fchmod(f.fileno(), stat.S_IMODE(com_era.st_mode))
+            f.write(testo)
+        os.replace(tmp, percorso)
+    except BaseException:
+        togli(tmp)
+        raise
+
+
+# Il file dei segreti viene dato cosi' com'e' anche a Docker (--env-file), per tutti i moduli: una riga scritta
+# male li fermerebbe tutti. Un segreto scritto da una persona puo' quindi contenere solo caratteri che in quel
+# file non vogliono dire niente: niente spazi, virgolette, dollaro, cancelletto, barra rovesciata.
+RE_SEGRETO_SICURO = re.compile(r"^[A-Za-z0-9._~+=@:/-]{1,200}$")
+
+
+def cambia_segreti(imp: "Impianto", nuovi: Dict[str, str]) -> None:
+    """Scrive (o cambia) dei segreti dati dall'amministratore, lasciando gli altri come sono."""
+    for nome, valore in nuovi.items():
+        if not RE_SEGRETO_RIGA.match(f"{nome}=") or not RE_SEGRETO_SICURO.match(valore):
+            raise ValueError(f"il segreto {nome} contiene un carattere che il file dei segreti non puo' tenere")
+    try:
+        with open(imp.segreti, encoding="utf-8") as f:
+            righe = f.read().split("\n")
+    except OSError:
+        righe = None
+    if righe is None:
+        scrivi(imp.segreti, "".join(f"{n}={v}\n" for n, v in nuovi.items()), 0o600)
+        return
+    while righe and righe[-1] == "":
+        righe.pop()
+    mancano = dict(nuovi)
+    for i, riga in enumerate(righe):
+        m = RE_SEGRETO_RIGA.match(riga)
+        if m and m.group(1) in mancano:
+            righe[i] = f"{m.group(1)}={mancano.pop(m.group(1))}"
+    righe += [f"{n}={v}" for n, v in mancano.items()]
+    riscrivi(imp.segreti, "\n".join(righe) + "\n")
+
+
 def togli(percorso: str) -> None:
     try:
         os.unlink(percorso)

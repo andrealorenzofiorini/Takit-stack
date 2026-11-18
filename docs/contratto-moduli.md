@@ -94,6 +94,18 @@ I tipi di campo:
 | `paese` | La sigla di due lettere maiuscole di un paese (`IT`) |
 | `password` (formato 7, solo nei pulsanti) | Una password che esiste già, per esempio quella di un utente da provare. Si scrive una volta sola e si prende com'è, anche con lettere accentate: non è una password da scegliere, quindi non ha regole. Non viene conservata e non compare in nessun risultato |
 | `utente` (formato 7, solo nei pulsanti) | Un nome utente come li fanno il login e il portale: da 4 a 64 caratteri tra lettere senza accento, cifre, punto, trattino e trattino basso |
+| `email` (formato 7, solo nei pulsanti) | Un indirizzo email |
+| `indirizzi` (formato 7, solo nei pulsanti) | Da uno a dieci indirizzi email, separati da una virgola |
+| `riga` (formato 7, solo nei pulsanti) | Una riga scritta di seguito, senza spazi e senza lettere accentate: un nome utente dato da un altro servizio, un codice |
+
+Un campo può avere un `esempio`: la pagina lo mostra in grigio dentro il campo vuoto. Quello che si scrive
+nei campi che non sono segreti resta nella pagina finché è aperta: se il pulsante non riesce per un errore di
+battitura, riaprendolo si corregge quello e non si riscrive tutto. Le password non restano mai.
+
+**Un segreto scritto da una persona e conservato dal modulo** (per esempio la chiave di un fornitore) può
+contenere solo lettere senza accento, cifre e i segni `. _ ~ + = @ : / -`. Il file dei segreti viene dato
+così com'è anche a Docker, per tutti i moduli: una virgoletta, un dollaro o uno spazio in una riga li
+fermerebbe tutti. Lo controlla `cambia_segreti` in `strumenti/impianto.py`, che è il solo modo di scriverli.
 
 Niente lettere accentate, da nessuna parte: quello che si scrive finisce dentro file e certificati che vengono
 letti da programmi diversi, e le lettere accentate non le leggono tutti allo stesso modo. Un campo può avere anche

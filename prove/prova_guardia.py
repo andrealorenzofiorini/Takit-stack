@@ -14,6 +14,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE = os.path.dirname(QUI)
 sys.path.insert(0, os.path.join(RADICE, "strumenti"))
 sys.path.insert(0, os.path.join(RADICE, "console"))
+sys.path.insert(0, QUI)
 
 import controlla  # noqa: E402
 import misure  # noqa: E402
@@ -183,6 +184,43 @@ class Guardia(Banco):
         self.assertEqual(self.coda(), [])
         # il giorno dopo si ricomincia
         self.assertIn("in coda", self.guardia(100000 + 90000))
+
+    def test_quando_smette_di_provarci_lo_dice_per_posta_una_volta_al_giorno(self):
+        import email
+        import email.policy
+        import prova_salute_copie as banco
+        fornitore = banco.PostaFinta()
+        self.addCleanup(fornitore.server_close)
+        self.addCleanup(fornitore.shutdown)
+        self.imp.posta = {"server": "127.0.0.1", "porta": fornitore.server_address[1], "sicurezza": "nessuna",
+                          "mittente": "takit@esempio.it", "destinatari": ["anna@esempio.it"]}
+        # tre rimedi gia' premuti oggi, l'ultimo da piu' di un quarto d'ora
+        scrivi(self.imp.p(*c.RIMEDI), json.dumps({"identita": [100000, 101000, 102000]}))
+        self.assertIn("serve una persona", self.guardia(104000))
+        self.assertEqual(self.coda(), [])
+        (una,) = fornitore.arrivate
+        m = email.message_from_string(una, policy=email.policy.default)
+        self.assertEqual(str(m["Subject"]), "takit esempio.it: Login unico (Authentik) non si ripara da solo, serve una persona")
+        testo = m.get_content()
+        self.assertIn("l'elenco non accetta l'utente di servizio", testo)
+        self.assertIn("ha premuto da solo \"Fai ripartire l'elenco di utenti e gruppi\" 3 volte in un giorno e non è bastato", testo)
+        self.assertIn("https://admin.esempio.it/", testo)
+        # ai giri dopo lo ripete nel registro, ma non manda un'altra email
+        for dopo in (104300, 110000, 150000):
+            self.assertIn("serve una persona", self.guardia(dopo))
+        self.assertEqual(len(fornitore.arrivate), 1)
+        # quello che si ricorda sta nello stesso file dei rimedi, sotto una voce che non e' un modulo, e non disturba
+        scritto = leggi_json(self.imp.p(*c.RIMEDI))
+        self.assertEqual(scritto[c.GIA_DETTO], {"identita": 104000})
+        self.assertEqual(scritto["identita"], [100000, 101000, 102000])
+        # passato un giorno dai primi rimedi lo stack ci riprova
+        self.assertIn("in coda", self.guardia(100000 + 90000))
+
+    def test_senza_posta_la_guardia_si_ferma_lo_stesso_e_non_si_rompe(self):
+        scrivi(self.imp.p(*c.RIMEDI), json.dumps({"identita": [100000, 101000, 102000]}))
+        self.assertIsNone(self.imp.posta)
+        self.assertIn("serve una persona", self.guardia(104000))
+        self.assertEqual(leggi_json(self.imp.p(*c.RIMEDI)), {"identita": [100000, 101000, 102000]})
 
     def test_la_guardia_gira_dopo_ogni_giro_di_sorveglianza(self):
         unita = motore.unita_di_sistema(self.imp)["takit-salute.service"]

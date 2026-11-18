@@ -621,7 +621,11 @@ function pannelloRiepilogo(p){
 /* ---- pagina di un modulo: tutto quello che mostra viene dalla sua scheda ---- */
 const REGOLA_PASSWORD="Almeno 12 caratteri, senza lettere accentate. Mescola maiuscole, minuscole, cifre o segni; oppure una frase di almeno 20 caratteri.";
 const REGOLE_CAMPO={testo:"",nome:"Senza spazi, da 5 a 40 caratteri: lettere, cifre e trattini.",paese:"Due lettere: per l'Italia IT.",
-  utente:"Lettere senza accento, cifre, punto, trattino e trattino basso."};
+  utente:"Lettere senza accento, cifre, punto, trattino e trattino basso.",
+  email:"",indirizzi:"Se sono più di uno, separali con una virgola.",riga:"Scritto di seguito, senza spazi."};
+/* quello che e' stato scritto nei campi che non sono segreti resta finche' la pagina e' aperta: se un pulsante non
+   riesce per un errore di battitura, riaprendolo si corregge quello e non si riscrive tutto */
+const scritti=new Map();
 const REGOLA_TESTI="Si scrive tutto senza lettere accentate: solo lettere, cifre, spazi, punto e trattino.";
 /* i campi che un pulsante chiede: si aprono sotto di lui. Le password si scrivono due volte, partono una volta e non
    restano nella pagina; gli altri campi sono dati che restano, e si ritrovano gia' scritti la volta dopo */
@@ -630,7 +634,10 @@ function apriCampi(zona,m,a,ritorno){
   const f=el("form");f.noValidate=true;f.autocomplete="off";const coppie=[],semplici=[],segrete=[];
   if(a.titolo)f.append(el("p","sopra",a.titolo));
   if(a.conferma)f.append(el("p","sbaglio sopra",a.conferma));
-  if(a.chiede.some(c=>c.tipo==="testo"||c.tipo==="nome"||c.tipo==="paese"))f.append(el("p","tenue sopra",REGOLA_TESTI));
+  /* la regola dei testi semplici si dice solo se i campi da scrivere sono tutti di quel genere: in un modulo che
+     chiede anche un indirizzo email direbbe una cosa non vera */
+  const daScrivere=a.chiede.filter(c=>c.tipo!=="password-nuova"&&c.tipo!=="password");
+  if(daScrivere.length&&daScrivere.every(c=>c.tipo==="testo"||c.tipo==="nome"||c.tipo==="paese"))f.append(el("p","tenue sopra",REGOLA_TESTI));
   for(const c of a.chiede){
     const base="campo-"+m.id+"-"+a.id+"-"+c.id;
     const nuovo=(id,nome,tipo)=>{const l=el("label",null,nome);l.htmlFor=id;const i=el("input");i.id=id;i.type=tipo;
@@ -643,7 +650,9 @@ function apriCampi(zona,m,a,ritorno){
       const i=nuovo(base,c.nome,"password");i.maxLength=128;segrete.push({c,i});
       if(c.descrizione)f.append(el("p","tenue",c.descrizione));
     }else{
-      const i=nuovo(base,c.nome,"text");i.maxLength=c.tipo==="paese"?2:c.tipo==="nome"?40:64;i.value=c.risposta||"";
+      const lunghi=c.tipo==="email"||c.tipo==="indirizzi"||c.tipo==="riga";
+      const i=nuovo(base,c.nome,"text");i.maxLength=c.tipo==="paese"?2:c.tipo==="nome"?40:lunghi?128:64;i.value=c.risposta||scritti.get(base)||"";
+      if(lunghi||c.tipo==="utente"){i.autocapitalize="none";i.setAttribute("autocorrect","off");}
       if(c.esempio)i.placeholder=c.tipo==="paese"?c.esempio:"Per esempio: "+c.esempio;if(c.tipo==="paese")i.className="corto";
       const aiuto=((c.descrizione?c.descrizione+" ":"")+(REGOLE_CAMPO[c.tipo]||"")).trim();
       semplici.push({c,i});if(aiuto)f.append(el("p","tenue",aiuto));
@@ -663,7 +672,7 @@ function apriCampi(zona,m,a,ritorno){
     for(const x of semplici){
       let v=x.i.value.trim().replace(/\s+/g," ");if(x.c.tipo==="paese")v=v.toUpperCase();
       if(!v)return sbaglia(x.c.nome+": va scritto.",x.i);
-      x.i.value=v;campi[x.c.id]=v;
+      x.i.value=v;campi[x.c.id]=v;scritti.set(x.i.id,v);
     }
     for(const x of segrete){
       if(!x.i.value)return sbaglia(x.c.nome+": va scritta.",x.i);

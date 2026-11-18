@@ -1,9 +1,9 @@
 {
-  "formato": 3,
+  "formato": 7,
   "id": "posta",
   "nome": "Posta di servizio",
   "icona": "busta",
-  "descrizione": "Gli avvisi dello stack (sorveglianza, copie) mandati direttamente al fornitore di posta, senza passare da altri programmi del server. Gli stessi dati servono ai moduli che mandano email per conto loro.",
+  "descrizione": "Gli avvisi dello stack mandati direttamente al fornitore di posta, senza passare da altri programmi del server: un modulo che non risponde o torna a posto, un rimedio che lo stack ha premuto da solo, il giro di notte quando ha qualcosa da dire, una copia da guardare, gli aggiornamenti usciti. Gli stessi dati servono ai moduli che mandano email per conto loro.",
   "tipo": "strumento",
   "stato": "in-lavorazione",
   "oggi": {"fornitore": "infra-TAK", "nota": "Email Relay di infra-TAK verso Brevo. I nostri programmi oggi passano da un indirizzo interno di Guard Dog: è il primo filo da tagliare."},
@@ -18,6 +18,21 @@
   "controllo": {"tipo": "stato", "bersaglio": "ultima email consegnata al fornitore", "file": "controllo/stato.sh"},
   "segreti_forniti": ["POSTA_UTENTE", "POSTA_PASSWORD"],
   "azioni": [
-    {"id": "prova", "nome": "Manda un'email di prova", "descrizione": "Arriva agli indirizzi scritti nel file dell'impianto.", "file": "azioni/prova.sh", "argomenti": [], "evidenza": true}
+    {"id": "imposta", "nome": "Imposta la posta",
+     "descrizione": "Dice allo stack da dove e a chi mandare gli avvisi. Prima di salvare manda un'email di prova: se non parte non cambia niente.",
+     "file": "azioni/imposta.sh", "argomenti": [],
+     "chiede": [{"id": "server", "nome": "Server del fornitore", "tipo": "testo", "esempio": "smtp-relay.brevo.com",
+                 "descrizione": "L'indirizzo a cui si consegna la posta, come lo dà il fornitore."},
+                {"id": "porta", "nome": "Porta", "tipo": "testo", "esempio": "587",
+                 "descrizione": "Di solito 587."},
+                {"id": "utente", "nome": "Nome utente del fornitore", "tipo": "riga",
+                 "descrizione": "Quello che il fornitore dà per mandare la posta (in Brevo: il \"Login\" della pagina SMTP). Non è quello con cui entri nel suo sito."},
+                {"id": "chiave", "nome": "Password o chiave del fornitore", "tipo": "password",
+                 "descrizione": "Quella che il fornitore dà per mandare la posta (in Brevo: una chiave SMTP). Resta tra i segreti del server e non compare nel risultato."},
+                {"id": "mittente", "nome": "Indirizzo che manda", "tipo": "email", "esempio": "avvisi@esempio.org",
+                 "descrizione": "L'indirizzo da cui risultano partiti gli avvisi. Deve essere uno di quelli che il fornitore ti lascia usare."},
+                {"id": "destinatari", "nome": "Chi riceve gli avvisi", "tipo": "indirizzi", "esempio": "tu@esempio.org",
+                 "descrizione": "Chi deve sapere se qualcosa non va."}]},
+    {"id": "prova", "nome": "Manda un'email di prova", "descrizione": "La manda a chi riceve gli avvisi, con le impostazioni di adesso, e le mostra.", "file": "azioni/prova.sh", "argomenti": [], "evidenza": true}
   ]
 }
