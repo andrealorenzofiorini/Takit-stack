@@ -175,15 +175,21 @@ class Impostazioni(unittest.TestCase):
 
 
 class LoginFinto(http.server.BaseHTTPRequestHandler):
-    """Il login: accetta una sola chiave e dice di chi e'."""
+    """Il login: accetta una sola chiave, dice di chi e' e in che modo lavora il suo elenco di utenti e gruppi."""
     amministratore = True
+    elenco = None            # (bind_mode, search_mode) dell'elenco, o None se su questo server non c'e'
 
     def do_GET(self):  # noqa: N802
-        if self.path != "/api/v3/core/users/me/" or self.headers.get("Authorization") != "Bearer chiave-del-login":
+        if self.headers.get("Authorization") != "Bearer chiave-del-login" or (
+                self.path != "/api/v3/core/users/me/" and not (self.path.startswith("/api/v3/providers/ldap/") and type(self).elenco)):
             self.send_response(403)
             self.end_headers()
             return
-        corpo = json.dumps({"user": {"username": "adm_takit-gestione", "is_superuser": type(self).amministratore}}).encode()
+        if self.path.startswith("/api/v3/providers/ldap/"):
+            corpo = json.dumps({"results": [{"name": "takit-elenco", "bind_mode": type(self).elenco[0],
+                                             "search_mode": type(self).elenco[1]}]}).encode()
+        else:
+            corpo = json.dumps({"user": {"username": "adm_takit-gestione", "is_superuser": type(self).amministratore}}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -416,6 +422,21 @@ exit 0
         r = self.prepara()
         self.assertEqual(r.returncode, 1)
         self.assertIn("non e' una chiave di amministratore", r.stdout)
+
+    def test_con_l_elenco_nel_modo_lento_il_portale_non_si_accende(self):
+        # il 18/11/2026, cosi', il portale ha mandato in sovraccarico il login e fermato le risposte del TAK Server
+        self.login = accendi(self, type("Login", (LoginFinto,), {"elenco": ("direct", "direct")}))
+        r = self.prepara()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("lavora ancora nel modo lento", r.stdout)
+        self.assertIn("non lo accendo", r.stdout)
+        self.assertIn("Nella pagina del login premi \"Aggiorna l'installazione\"", r.stdout)
+        self.assertFalse(os.path.exists(self.portale("dati", "settings.json")))
+        # dalla memoria: si va avanti, e lo si dice
+        self.login = accendi(self, type("Login", (LoginFinto,), {"elenco": ("cached", "cached")}))
+        r = self.prepara()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ l'elenco di utenti e gruppi risponde dalla sua memoria", r.stdout)
 
     def test_se_il_login_e_spento_lo_dice_subito(self):
         r = self.prepara(TAKIT_LOGIN_QUI="http://127.0.0.1:9", TAKIT_ATTESA_CHIAVE="50", TAKIT_PAUSA_CHIAVE="5")

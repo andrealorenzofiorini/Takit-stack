@@ -273,7 +273,29 @@ Il gruppo è una voce delle impostazioni di TAK Portal: lo stack la scrive solo 
 amministra il portale. Vuota non la lascia mai, perché per TAK Portal un gruppo vuoto vuol dire "tutti quelli
 che sono entrati".
 
+**L'elenco di utenti e gruppi risponde dalla memoria; i controlli di nome e password restano buoni finché l'elenco non riparte.** (Claude, dopo il sovraccarico del 18/11)
+Il TAK Server interroga l'elenco a ogni domanda che riceve con un certificato. Se l'elenco chiede ad
+Authentik ogni volta, con il portale acceso Authentik non regge: è successo in laboratorio. Dalla memoria
+regge, e il TAK Server non dipende più da Authentik a ogni domanda. Il prezzo: utenti e gruppi
+cambiati arrivano al TAK Server entro un minuto (non subito); una password cambiata, o una chiave di
+arruolamento scaduta ma già usata una volta, per l'elenco restano buone finché l'elenco non riparte. Una
+scadenza breve sarebbe più stretta, ma nell'avamposto di Authentik di oggi rischia di lasciare rifiutato
+l'utente di servizio, cioè tutto il TAK Server, a ogni guasto momentaneo di Authentik: tra le due, questa.
+L'elenco riparte a ogni "Aggiorna l'installazione" del login, a ogni riavvio del login e del server.
+
+**L'elenco controlla nome e password con un flusso suo, che un browser non può usare.** (Claude)
+Non ha il secondo fattore e non deve averlo (il TAK Server non saprebbe rispondere): per questo è riservato
+agli avamposti di Authentik, e quello che si aggiungerà al flusso delle pagine non lo tocca.
+
+**Il portale non si accende se l'elenco lavora nel modo lento.** (Claude)
+È la condizione che ha fermato il laboratorio. Meglio un portale che dice perché non parte.
+
 ## Ancora da decidere
+
+- Se far ripartire l'elenco ogni notte, per dare un limite (un giorno) a password cambiate e chiavi di
+  arruolamento scadute che l'elenco ricorda. Contro: per qualche secondo, di notte, il TAK Server non
+  legge utenti e gruppi, e non è ancora provato che cosa vede un telefono che si collega proprio allora.
+  Da decidere dopo averlo provato in laboratorio.
 
 - Se aprire a tutti la richiesta di accesso al portale (oggi è come la lascia TAK Portal: aperta), e se
   metterci davanti un controllo contro i programmi automatici (hCaptcha).

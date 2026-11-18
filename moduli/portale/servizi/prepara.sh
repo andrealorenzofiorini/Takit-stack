@@ -167,6 +167,13 @@ if [ -z "$pronto" ]; then
   exit 1
 fi
 echo "  ✔ il login accetta la chiave con cui il portale gestisce utenti e gruppi"
+if ! modo_dell_elenco; then
+  echo "ERRORE: l'elenco di utenti e gruppi del login lavora ancora nel modo lento (chiede al login a ogni domanda)."
+  echo "  Con il portale acceso il login andrebbe in sovraccarico e il TAK Server smetterebbe di rispondere: non lo accendo."
+  echo "  Nella pagina del login premi \"Aggiorna l'installazione\", poi \"Controlla l'elenco di utenti e gruppi\", poi torna qui."
+  exit 1
+fi
+[ "$MODO_ELENCO" != "MEMORIA" ] || echo "  ✔ l'elenco di utenti e gruppi risponde dalla sua memoria"
 
 # ---------------------------------------------------------------------------------------------------
 echo "== Impostazioni"

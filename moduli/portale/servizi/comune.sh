@@ -88,6 +88,25 @@ PY
   [ "$ESITO_LOGIN" = "PRONTO" ]
 }
 
+# Chiede al login in che modo lavora l'elenco di utenti e gruppi (interfaccia "ldap"). Il portale fa domande
+# al TAK Server in continuazione, e il TAK Server per ognuna interroga l'elenco: se l'elenco chiede al login
+# ogni volta ("direct") invece di rispondere dalla sua memoria ("cached"), il login va in sovraccarico e il
+# TAK Server smette di rispondere (visto il 18/11/2026). Lascia in MODO_ELENCO: MEMORIA | LENTO | NON-SO.
+modo_dell_elenco() {
+  MODO_ELENCO=$(CHIAVE="$CHIAVE_LOGIN" LOGIN="$LOGIN_QUI" python3 -I -c '
+import json, os, urllib.request
+domanda = urllib.request.Request(os.environ["LOGIN"] + "/api/v3/providers/ldap/?page_size=50",
+                                 headers={"Authorization": "Bearer " + os.environ["CHIAVE"], "Accept": "application/json"})
+with urllib.request.urlopen(domanda, timeout=20) as risposta:
+    trovati = [p for p in json.loads(risposta.read(2000000).decode()).get("results", []) if p.get("name") == "takit-elenco"]
+if not trovati:
+    print("NON-SO")
+else:
+    print("MEMORIA" if (trovati[0].get("bind_mode"), trovati[0].get("search_mode")) == ("cached", "cached") else "LENTO")
+' 2>/dev/null) || MODO_ELENCO=NON-SO
+  [ "$MODO_ELENCO" != "LENTO" ]
+}
+
 # Fa fare al portale, da dentro il suo contenitore, le due cose da cui dipende tutto il resto: parlare con il
 # login con la sua chiave e con il TAK Server con il suo certificato (servizi/prova-collegamenti.js).
 # Scrive sullo schermo com'e' andata; restituisce 0 solo se tutte e due le cose funzionano.

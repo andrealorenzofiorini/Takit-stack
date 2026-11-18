@@ -47,14 +47,46 @@ class FileDiAuthentik(unittest.TestCase):
         self.modelli = [v.split("\n")[0].strip() for v in self.voci]
 
     def voce(self, modello):
-        trovate = [v for v in self.voci if v.startswith(modello)]
+        trovate = [v for v in self.voci if v.split("\n")[0].strip() == modello]
         self.assertEqual(len(trovate), 1, modello)
         return trovate[0]
 
     def test_le_voci_sono_nell_ordine_in_cui_una_serve_all_altra(self):
-        self.assertEqual(self.modelli, ["authentik_blueprints.metaapplyblueprint", "authentik_blueprints.metaapplyblueprint",
-                                        "authentik_core.user", "authentik_providers_ldap.ldapprovider",
+        self.assertEqual(self.modelli, ["authentik_blueprints.metaapplyblueprint", "authentik_core.user",
+                                        "authentik_stages_identification.identificationstage", "authentik_stages_password.passwordstage",
+                                        "authentik_stages_user_login.userloginstage", "authentik_flows.flow",
+                                        "authentik_flows.flowstagebinding", "authentik_flows.flowstagebinding", "authentik_flows.flowstagebinding",
+                                        "authentik_providers_ldap.ldapprovider",
                                         "authentik_core.application", "authentik_outposts.outpost", "authentik_core.token"])
+
+    def test_l_elenco_risponde_dalla_memoria_e_ha_un_flusso_suo(self):
+        fornitore = self.voce("authentik_providers_ldap.ldapprovider")
+        # dalla memoria: il TAK Server lo interroga a ogni domanda, e nel modo "direct" il login non regge (18/11/2026)
+        self.assertIn("bind_mode: cached", fornitore)
+        self.assertIn("search_mode: cached", fornitore)
+        self.assertNotIn("_mode: direct", fornitore)
+        self.assertIn("authorization_flow: !KeyOf flusso", fornitore)
+        # il flusso e' solo per gli avamposti. Il suo ingresso e' senza durata: l'esito di un controllo resta in memoria finche'
+        # l'elenco non riparte. Con una durata, nell'avamposto di Authentik 2026.8.3 un controllo rifatto alla scadenza e fallito
+        # per un guasto momentaneo resta in memoria come rifiuto senza scadenza (bind/memory/memory.go: la durata si calcola
+        # dall'ingresso di prima, gia' scaduto, e una durata negativa per quella memoria vuol dire "mai")
+        flusso = self.voce("authentik_flows.flow")
+        self.assertIn("slug: takit-elenco-accesso", flusso)
+        self.assertIn("designation: authentication", flusso)
+        self.assertIn("authentication: require_outpost", flusso)
+        self.assertIn("session_duration: seconds=0", self.voce("authentik_stages_user_login.userloginstage"))
+        # la password vale anche se e' una chiave personale: sono quelle dei QR di arruolamento del portale
+        password = self.voce("authentik_stages_password.passwordstage")
+        self.assertIn("- authentik.core.auth.InbuiltBackend", password)
+        self.assertIn("- authentik.core.auth.TokenBackend", password)
+        self.assertIn("- username", self.voce("authentik_stages_identification.identificationstage"))
+        # i tre passi, nell'ordine: nome, password, ingresso
+        passi = [v for v in self.voci if v.split("\n")[0].strip() == "authentik_flows.flowstagebinding"]
+        self.assertEqual([(re.search(r"stage: !KeyOf (\w+)", v).group(1), re.search(r"order: (\d+)", v).group(1)) for v in passi],
+                         [("identificazione", "10"), ("password", "20"), ("ingresso", "100")])
+        self.assertTrue(all("target: !KeyOf flusso" in v for v in passi))
+        # utenti e gruppi cambiati dal portale arrivano al TAK Server entro un minuto
+        self.assertIn("refresh_interval: minutes=1", self.voce("authentik_outposts.outpost"))
 
     def test_nel_file_non_c_e_nessun_segreto(self):
         # password e chiave Authentik le legge dal suo ambiente
@@ -71,7 +103,6 @@ class FileDiAuthentik(unittest.TestCase):
         elenco = carica(os.path.join(TAK, "servizi", "elenco.py"), "elenco_tak").voluti("x")
         fornitore = self.voce("authentik_providers_ldap.ldapprovider")
         self.assertIn("base_dn: dc=takldap", fornitore)
-        self.assertIn("[slug, default-authentication-flow]", fornitore)
         self.assertIn("[slug, default-invalidation-flow]", fornitore)
         # l'utente di servizio: stesso nome dai due lati, e il permesso di leggere tutto l'elenco
         # (il nome e' quello della configurazione che documenta TAK Portal; il segno lo nasconde tra le persone)
@@ -213,7 +244,8 @@ esac
 
     def lancia(self, *file, **in_piu):
         ambiente = {"PATH": os.environ["PATH"], "TAKIT_SEGRETI": self.segreti, "TAKIT_DOCKER": self.docker,
-                    "TAKIT_ATTESA_ELENCO": "2", "TAKIT_PAUSA_ELENCO": "0"}
+                    "TAKIT_ATTESA_ELENCO": "2", "TAKIT_PAUSA_ELENCO": "0", "TAKIT_PAUSA_RIAVVIO": "0", "TAKIT_ATTESA_RIAVVIO": "4",
+                    "TAKIT_LOGIN_QUI": "http://127.0.0.1:9"}               # senza un login finto, il login non risponde
         ambiente.update(in_piu)
         return subprocess.run(["bash", os.path.join(LOGIN, *file)], capture_output=True, text=True, env=ambiente)
 
@@ -223,6 +255,121 @@ esac
     def chiamate(self):
         with open(self.registro) as f:
             return f.read()
+
+    def login_finto(self, modi):
+        """Un login che dice in che modo lavora l'elenco. "modi" e' (bind, search), oppure None se non lo conosce."""
+        import http.server
+        import json
+        import threading
+
+        class Login(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802
+                if self.headers.get("Authorization") != "Bearer chiave-della-gestione" or not self.path.startswith(
+                        ("/api/v3/providers/ldap/", "/api/v3/managed/blueprints/")):
+                    self.send_response(403)
+                    self.end_headers()
+                    return
+                if self.path.startswith("/api/v3/managed/"):
+                    elenco = [{"path": "default/flow-default-authentication-flow.yaml", "status": "successful", "last_applied": "x"},
+                              {"path": "takit/takit-elenco.yaml", "status": "error", "last_applied": "2026-11-18T09:00:01.123Z"}]
+                elif modi:
+                    elenco = [{"name": "un-altro", "bind_mode": "cached", "search_mode": "cached"},
+                              {"name": "takit-elenco", "bind_mode": modi[0], "search_mode": modi[1]}]
+                else:
+                    elenco = [{"name": "un-altro", "bind_mode": "cached", "search_mode": "cached"}]
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps({"results": elenco}).encode())
+
+            def log_message(self, *a):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Login)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with open(self.segreti, "a") as f:
+            f.write("IDENTITA_TOKEN_GESTIONE=chiave-della-gestione\n")
+        return {"TAKIT_LOGIN_QUI": f"http://127.0.0.1:{server.server_address[1]}"}
+
+    def test_dice_se_l_elenco_risponde_dalla_memoria_o_nel_modo_lento(self):
+        self.risponde("PRONTO 12 tak_Varese")
+        r = self.lancia("azioni", "controlla-elenco.sh", **self.login_finto(("cached", "cached")))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ L'elenco risponde dalla sua memoria", r.stdout)
+        self.assertNotIn("per Authentik il file", r.stdout)
+        self.assertNotIn("restart", self.chiamate())                       # il pulsante non cambia nulla
+        # nel modo lento (anche solo per meta') il pulsante lo dice come errore, e dice dove premere: e' quello che il 18/11/2026
+        # ha mandato in sovraccarico il login
+        for modi in (("direct", "direct"), ("cached", "direct"), ("direct", "cached")):
+            r = self.lancia("azioni", "controlla-elenco.sh", **self.login_finto(modi))
+            self.assertEqual(r.returncode, 1, modi)
+            self.assertIn("ERRORE: l'elenco chiede al login a ogni domanda", r.stdout)
+            self.assertIn("Nella pagina del login premi \"Aggiorna l'installazione\"", r.stdout)
+            # e fa vedere che cosa dice Authentik dei file dello stack (solo di quelli): serve a capire perche' non e' applicato
+            self.assertIn("per Authentik il file takit/takit-elenco.yaml e' nello stato: error (applicato l'ultima volta: 2026-11-18T09:00:01)", r.stdout)
+            self.assertNotIn("flow-default", r.stdout)
+        # anche quando l'elenco rifiuta (e' proprio il modo lento a farlo rifiutare, quando il login e' in affanno)
+        self.risponde("RIFIUTATO invalidCredentials")
+        r = self.lancia("azioni", "controlla-elenco.sh", **self.login_finto(("direct", "direct")))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERRORE: l'elenco chiede al login a ogni domanda", r.stdout)
+        # se il login non lo sa dire, o non risponde, e' un avviso
+        self.risponde("PRONTO 12 tak_Varese")
+        for ambiente in (self.login_finto(None), {"TAKIT_LOGIN_QUI": "http://127.0.0.1:9"}):
+            r = self.lancia("azioni", "controlla-elenco.sh", **ambiente)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn("! Non sono riuscito a sapere dal login in che modo lavora l'elenco", r.stdout)
+        self.assertNotIn("chiave-della-gestione", r.stdout + r.stderr)
+
+    def test_un_elenco_che_risponde_piano_si_dice(self):
+        self.risponde("PRONTO 12 tak_Varese")
+        with open(self.docker) as f:
+            testo = f.read()
+        with open(self.docker, "w") as f:
+            f.write(testo.replace("  exec) ", "  exec) sleep 1.1; "))
+        r = self.lancia("azioni", "controlla-elenco.sh", TAKIT_ELENCO_LENTO="1", TAKIT_LOGIN_QUI="http://127.0.0.1:9")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertRegex(r.stdout, r"! Ha risposto in [12] secondi: e' lento")
+        r = self.lancia("azioni", "controlla-elenco.sh", TAKIT_LOGIN_QUI="http://127.0.0.1:9")
+        self.assertNotIn("e' lento", r.stdout)
+
+    def test_dopo_l_installazione_l_elenco_riparte_e_viene_ricontrollato(self):
+        self.risponde("PRONTO 3 tak_Varese")
+        r = self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached")))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ L'elenco risponde dalla sua memoria", r.stdout)
+        self.assertIn("faccio ripartire l'elenco", r.stdout)
+        self.assertIn("L'elenco di utenti e gruppi risponde: 3 utenti", r.stdout)
+        # prima riparte (solo lui, non Authentik), poi gli si fa la prima domanda con l'utente di servizio
+        righe = [x.strip() for x in self.chiamate().split("\n") if x.startswith(("restart", "exec"))]
+        self.assertEqual(righe, ["restart takit-identita-ldap-1", "exec -i -e P takit-identita-server-1 sh -c"])
+
+    def test_dopo_la_ripartenza_un_rifiuto_non_si_aspetta_si_fa_ripartire_di_nuovo(self):
+        # l'elenco tiene in memoria anche i rifiuti: aspettare non cambia nulla. Due ripartenze in piu', poi lo dice come errore
+        self.risponde("RIFIUTATO invalidCredentials")
+        r = self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached")))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(self.chiamate().count("restart takit-identita-ldap-1"), 3)
+        self.assertEqual(self.chiamate().count("exec -i"), 4)              # TAKIT_ATTESA_RIAVVIO nelle prove
+        self.assertIn("non accetta l'utente di servizio", r.stdout)
+        self.assertIn("Dopo la ripartenza l'elenco non e' pronto", r.stdout)
+        self.assertIn("Prepara un rapporto per l'assistenza", r.stdout)
+        # se non risponde affatto (sta ancora partendo) aspetta, senza altre ripartenze
+        os.unlink(self.registro)
+        self.risponde("NON-RISPONDE LDAPSocketOpenError")
+        r = self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached")))
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.chiamate().count("restart takit-identita-ldap-1"), 1)
+
+    def test_dopo_l_installazione_se_authentik_non_applica_il_file_nuovo_e_un_errore_e_non_tocca_nulla(self):
+        self.risponde("PRONTO 3 tak_Varese")
+        r = self.lancia("servizi", "dopo.sh", **self.login_finto(("direct", "direct")))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("ERRORE: Authentik non ha ancora applicato il file nuovo dell'elenco", r.stdout)
+        self.assertIn("non accendere il portale", r.stdout)
+        self.assertIn("per Authentik il file takit/takit-elenco.yaml e' nello stato: error", r.stdout)
+        self.assertFalse(os.path.exists(self.registro))                    # ne' ripartenze ne' domande
 
     def test_quando_l_elenco_risponde_dice_quanti_utenti_e_quali_canali(self):
         self.risponde("PRONTO 12 tak_Soccorso, tak_Varese")
@@ -246,6 +393,7 @@ esac
 
     def test_ogni_guasto_ha_la_sua_spiegazione(self):
         casi = (("RIFIUTATO invalidCredentials", "non accetta l'utente di servizio (invalidCredentials)"),
+                ("RIFIUTATO invalidCredentials", "premi\n  \"Aggiorna l'installazione\", che lo fa ripartire e lo ricontrolla"),
                 ("SOLO-SE-STESSO", "non puo' leggerlo tutto"),
                 ("NON-RISPONDE LDAPSocketOpenError", "non risponde (LDAPSocketOpenError)"),
                 ("", "il contenitore di Authentik non e' acceso"))
@@ -272,12 +420,14 @@ esac
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("L'elenco di utenti e gruppi risponde: 3 utenti", r.stdout)
         # al primo avvio Authentik non ha ancora applicato il file: e' un avviso, con che cosa fare
+        self.assertIn("! Non sono riuscito a sapere dal login in che modo lavora l'elenco", r.stdout)
         self.risponde("RIFIUTATO invalidCredentials")
         r = self.lancia("servizi", "dopo.sh")
         self.assertEqual(r.returncode, 0)
         self.assertIn("! L'elenco non risponde ancora", r.stdout)
         self.assertIn("Controlla l'elenco di utenti e gruppi", r.stdout)
-        self.assertEqual(self.chiamate().count("exec -i"), 3)      # una volta la prima, due tentativi la seconda
+        self.assertEqual(self.chiamate().count("exec -i"), 2)      # una domanda per volta
+        self.assertNotIn("restart", self.chiamate())               # senza sapere come lavora, non lo fa ripartire
 
 
 class ConfigurazioneDelTakServer(unittest.TestCase):

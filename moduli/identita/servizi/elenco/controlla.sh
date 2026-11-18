@@ -11,8 +11,15 @@ password_dell_elenco() {
   sed -n 's/^LDAP_SERVIZIO_PASSWORD=//p' "$TAKIT_SEGRETI" 2>/dev/null | head -n 1
 }
 
-# Fa la prova e lascia in ELENCO_ESITO la riga di risposta (vedi prova.py). Restituisce 0 solo se l'elenco e' pronto.
+# Fa la prova e lascia in ELENCO_ESITO la riga di risposta (vedi prova.py) e in ELENCO_SECONDI quanto ci ha
+# messo. Restituisce 0 solo se l'elenco e' pronto.
 prova_l_elenco() {
+  local inizio=$SECONDS codice=0
+  _prova_l_elenco || codice=$?
+  ELENCO_SECONDI=$((SECONDS - inizio))
+  return "$codice"
+}
+_prova_l_elenco() {
   local p; p=$(password_dell_elenco)
   if [ -z "$p" ]; then ELENCO_ESITO="RIFIUTATO sul server manca il segreto LDAP_SERVIZIO_PASSWORD"; return 1; fi
   # il programma passa dall'ingresso, la password dall'ambiente; python e' quello di Authentik
@@ -28,6 +35,82 @@ prova_l_elenco() {
   esac
 }
 
+# Fa ripartire il contenitore dell'elenco e controlla che accetti l'utente di servizio. Serve per due motivi:
+# l'elenco legge fino in fondo le sue impostazioni solo alla partenza, e tiene in memoria l'esito dei
+# controlli di nome e password finche' non riparte, anche un rifiuto dovuto a un guasto momentaneo del login.
+# Ripartendo dimentica tutto; la prima domanda dopo la partenza la fa lo stack, da qui. Un rifiuto resta in
+# memoria: aspettare non serve, lo si fa ripartire di nuovo (altre due volte al massimo).
+# Restituisce 0 se alla fine l'elenco e' pronto; l'esito e' in ELENCO_ESITO come per prova_l_elenco.
+riavvia_l_elenco() {
+  local riavvii=0
+  if ! "$D" restart "$ELENCO" >/dev/null 2>&1; then
+    ELENCO_ESITO="NON-RISPONDE non sono riuscito a far ripartire il contenitore dell'elenco"
+    return 1
+  fi
+  sleep "${TAKIT_PAUSA_RIAVVIO:-5}"
+  for _ in $(seq 1 "${TAKIT_ATTESA_RIAVVIO:-18}"); do
+    if prova_l_elenco; then return 0; fi
+    if [ "${ELENCO_ESITO%% *}" = "RIFIUTATO" ] && [ "$riavvii" -lt 2 ]; then
+      riavvii=$((riavvii + 1))
+      "$D" restart "$ELENCO" >/dev/null 2>&1 || true
+      sleep "${TAKIT_PAUSA_RIAVVIO:-5}"
+    else
+      sleep "${TAKIT_PAUSA_ELENCO:-10}"
+    fi
+  done
+  return 1
+}
+
+# Che cosa dice Authentik dei file che lo stack gli fa applicare (successful, error, ...). Serve quando un
+# file nuovo non risulta applicato: una riga per file, niente se il login non risponde.
+stato_dei_file_di_authentik() {
+  CHIAVE=$(sed -n 's/^IDENTITA_TOKEN_GESTIONE=//p' "$TAKIT_SEGRETI" 2>/dev/null | head -n 1) \
+  LOGIN_QUI="${TAKIT_LOGIN_QUI:-http://127.0.0.1:9000}" python3 -I -c '
+import json, os, urllib.request
+domanda = urllib.request.Request(os.environ["LOGIN_QUI"] + "/api/v3/managed/blueprints/?page_size=200",
+                                 headers={"Authorization": "Bearer " + os.environ["CHIAVE"], "Accept": "application/json"})
+with urllib.request.urlopen(domanda, timeout=20) as risposta:
+    for f in json.loads(risposta.read(4000000).decode()).get("results", []):
+        if str(f.get("path", "")).startswith("takit/"):
+            print("  per Authentik il file %s e\x27 nello stato: %s (applicato l\x27ultima volta: %s)"
+                  % (str(f["path"])[:60], str(f.get("status"))[:20], str(f.get("last_applied"))[:19]))
+' 2>/dev/null || true
+}
+
+# In che modo lavora l'elenco: lo dice il login a chi glielo chiede con la chiave della gestione. Lascia in
+# MODO_ELENCO una parola e restituisce 0 solo per la prima:
+#   MEMORIA   risponde dalla sua memoria ("cached"), per i controlli di nome e password e per le ricerche
+#   LENTO     chiede al login a ogni domanda ("direct"): con il TAK Server e il portale accesi il login non regge
+#   NON-SO    non si riesce a saperlo (il login non risponde, o il file dell'elenco non e' ancora applicato)
+modo_dell_elenco() {
+  MODO_ELENCO=$(CHIAVE=$(sed -n 's/^IDENTITA_TOKEN_GESTIONE=//p' "$TAKIT_SEGRETI" 2>/dev/null | head -n 1) \
+                LOGIN_QUI="${TAKIT_LOGIN_QUI:-http://127.0.0.1:9000}" python3 -I -c '
+import json, os, urllib.request
+domanda = urllib.request.Request(os.environ["LOGIN_QUI"] + "/api/v3/providers/ldap/?page_size=50",
+                                 headers={"Authorization": "Bearer " + os.environ["CHIAVE"], "Accept": "application/json"})
+with urllib.request.urlopen(domanda, timeout=20) as risposta:
+    trovati = [p for p in json.loads(risposta.read(2000000).decode()).get("results", []) if p.get("name") == "takit-elenco"]
+if not trovati:
+    print("NON-SO")
+else:
+    print("MEMORIA" if (trovati[0].get("bind_mode"), trovati[0].get("search_mode")) == ("cached", "cached") else "LENTO")
+' 2>/dev/null) || MODO_ELENCO=NON-SO
+  [ "$MODO_ELENCO" = "MEMORIA" ]
+}
+
+# Dice in parole in che modo lavora l'elenco. Restituisce 1 solo se lavora nel modo lento.
+racconta_il_modo() {
+  case "${MODO_ELENCO:-NON-SO}" in
+    MEMORIA) echo "✔ L'elenco risponde dalla sua memoria: e' il modo che regge le domande continue del TAK Server." ;;
+    LENTO)
+      echo "ERRORE: l'elenco chiede al login a ogni domanda. Con il TAK Server e il portale accesi il login va in sovraccarico."
+      echo "  Nella pagina del login premi \"Aggiorna l'installazione\": Authentik deve applicare il file nuovo dell'elenco."
+      return 1 ;;
+    *) echo "! Non sono riuscito a sapere dal login in che modo lavora l'elenco. Se il login e' appena ripartito, riprova tra due minuti." ;;
+  esac
+  return 0
+}
+
 # Dice com'e' andata, in parole.
 racconta_l_elenco() {
   local parola quanti canali
@@ -35,6 +118,9 @@ racconta_l_elenco() {
   case "${parola:-}" in
     PRONTO)
       echo "✔ L'elenco di utenti e gruppi risponde: ${quanti:-0} utenti."
+      if [ "${ELENCO_SECONDI:-0}" -ge "${TAKIT_ELENCO_LENTO:-5}" ]; then
+        echo "! Ha risposto in $ELENCO_SECONDI secondi: e' lento. Il TAK Server lo interroga a ogni domanda che riceve."
+      fi
       if [ -n "$canali" ]; then
         echo "  Gruppi che il TAK Server usera' come canali: $canali"
       else
@@ -45,7 +131,9 @@ racconta_l_elenco() {
       echo "  Nella pagina del login premi \"Aggiorna l'installazione\"; se resta cosi', mandami questa riga." ;;
     RIFIUTATO)
       echo "ERRORE: l'elenco risponde, ma non accetta l'utente di servizio (${ELENCO_ESITO#RIFIUTATO })."
-      echo "  Di solito vuol dire che Authentik non ha ancora applicato il file dell'elenco: riprova tra due minuti." ;;
+      echo "  Finche' e' cosi' il TAK Server non puo' leggere utenti e gruppi. L'elenco tiene in memoria anche un rifiuto"
+      echo "  dato mentre il login era in difficolta', e lo dimentica solo ripartendo: nella pagina del login premi"
+      echo "  \"Aggiorna l'installazione\", che lo fa ripartire e lo ricontrolla." ;;
     *)
       echo "ERRORE: l'elenco di utenti e gruppi non risponde (${ELENCO_ESITO#NON-RISPONDE })."
       if [ "$("$D" inspect -f '{{.State.Running}}' "$ELENCO" 2>/dev/null)" != "true" ]; then

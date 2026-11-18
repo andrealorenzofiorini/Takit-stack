@@ -78,6 +78,8 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 18/11/2026 | `aggiorna.sh`, poi "Aggiorna l'installazione" su Login e TAK Server | Fatti da Andrea. Si deduce dal passo dopo: Authentik ha applicato il file della chiave del portale (la chiave è accettata ed è di amministratore) e il TAK Server ha creato, registrato e lasciato il certificato dei moduli, con gli script veri del pacchetto 5.8 |
 | 18/11/2026 | "Installa" sul Portale | **Quasi tutto al primo colpo**: codice 2.0.36 scaricato (è quello provato), immagine costruita sul server, certificato e chiave al loro posto, impostazioni scritte, database e portale accesi e in salute, dal portale il login risponde. **Non riuscito**: dal portale il TAK Server "non risponde in tempo" (la prova aspettava 10 secondi). Causa non ancora accertata, vedi sotto |
 | 18/11/2026 | Le due prove nuove, dopo `aggiorna.sh` | **Dal server**, con il certificato dei moduli, il TAK Server risponde subito (versione `5.8-RELEASE-103-HEAD`, 0 secondi): certificato, registrazione come amministratore ed elenco del login funzionano. **Dal contenitore del portale**, stesso certificato: il nome porta a `172.18.0.4`, la porta si apre, il collegamento cifrato riesce, ma la risposta non arriva in 90 secondi. Nello stesso momento la console segnava il Login "non risponde" (errore 503 sulla pagina di salute) |
+| 18/11/2026 | "Prepara un rapporto per l'assistenza" | Il pulsante funziona (anche la fotografia dei fili del TAK Server). **Dal rapporto si vede la causa**: il TAK Server interroga l'elenco del login a ogni domanda con un certificato, l'elenco era nel modo che chiede ad Authentik ogni volta, e con il portale acceso Authentik è andato in sovraccarico. Errore di configurazione dello stack, non del server. Vedi sotto, "Il sovraccarico del login" |
+| 18/11/2026 | Correzione: elenco che risponde dalla memoria, flusso suo, ripartenza e verifica dell'elenco, portale che non si accende con l'elenco nel modo lento | Scritta e pubblicata, **da provare sul server** |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -447,6 +449,66 @@ dentro: la console ha un pulsante nuovo, **"Prepara un rapporto per l'assistenza
 che raccoglie in un file memoria, stato e riavvii dei contenitori, la salute del login, la stessa domanda al
 TAK Server fatta in più modi dal server e dal portale, i fili del TAK Server presi mentre il portale
 aspetta, e le ultime righe dei registri. Password e chiavi vengono tolte.
+
+### Il sovraccarico del login (18/11/2026): la causa e la correzione
+
+**Che cosa diceva il rapporto.** Carico del server tra 11 e 14 (quattro processori); il database del login al
+240% di processore e il login al 114%; nessun contenitore riavviato o fermato per memoria. Nel registro di
+Authentik, a ripetizione: `FATAL: sorry, too many clients already` sul flusso di accesso. Nel registro
+dell'elenco, senza pause: "Bind request" dell'utente di servizio dal TAK Server (`172.18.0.4`), ognuna da 15
+a 17 secondi o fallita con errore 500. Nella fotografia del TAK Server: 15 fili fermi nello stesso punto,
+`LdapClient.ldapBind`, chiamato da `X509Authenticator.auth`. Nel registro del portale: l'elenco dei
+certificati chiesto al TAK Server e mai arrivato entro 60 secondi, a ripetizione. Le sette varianti della
+stessa domanda al TAK Server davano tempi a caso, da un decimo di secondo a più di 25: non dipendeva da come
+la domanda era fatta.
+
+**La causa.** Il TAK Server, a ogni domanda che riceve con un certificato, apre un collegamento nuovo con
+l'elenco e si presenta con l'utente di servizio: non tiene nulla in memoria e non ha un tempo massimo (lo si
+legge nel suo sorgente, 5.7). Lo stack aveva configurato l'elenco nel modo "direct" di Authentik, in cui ogni
+presentazione è un accesso completo dentro Authentik (più chiamate, più scritture nel database). Il portale
+fa domande al TAK Server in continuazione: appena acceso, Authentik ha esaurito i collegamenti al suo
+database, le presentazioni sono passate da millesimi a 15 secondi, i fili del TAK Server si sono fermati ad
+aspettarle, il portale ha riprovato. Per questo dal server, a portale spento, il TAK Server rispondeva in 0
+secondi, e a portale acceso no. **Errore dello stack** (di chi lo scrive): il modo "direct" era stato scelto
+il 17/11 senza sapere quanto spesso il TAK Server interroga l'elenco.
+
+**La correzione**, nel file che Authentik applica (`moduli/identita/servizi/elenco/takit-elenco.yaml`):
+
+- l'elenco risponde **dalla memoria** ("cached"), sia per i controlli di nome e password sia per le
+  ricerche. Le ricerche le rifà da zero ogni minuto: è il tempo massimo dopo cui un utente o un gruppo
+  cambiati dal portale arrivano al TAK Server;
+- l'elenco ha un **flusso suo** (`takit-elenco-accesso`: nome, password, ingresso), che possono usare solo
+  gli avamposti di Authentik e non un browser. Così quello che un giorno si aggiunge al flusso delle pagine
+  (un secondo fattore) non rompe l'elenco, e l'elenco non diventa un modo di entrare nelle pagine senza;
+- l'esito di un controllo di nome e password resta in memoria **finché l'elenco non riparte**. Una scadenza
+  breve era la prima idea ed è stata scartata leggendo il programma dell'avamposto (Authentik 2026.8.3,
+  `internal/outpost/ldap/bind/memory/memory.go` e `bind/direct/bind.go`): quando l'esito scade e il controllo
+  rifatto fallisce per un guasto momentaneo di Authentik, il rifiuto viene messo in memoria con la durata
+  calcolata dall'ingresso di prima, già scaduto; una durata negativa, per quella memoria (ttlcache 3.4.1),
+  vuol dire "senza scadenza". Con una scadenza di 5 minuti, ogni riavvio di Authentik avrebbe avuto buone
+  probabilità di lasciare l'utente di servizio rifiutato fino a una ripartenza dell'elenco.
+
+E attorno:
+
+- "Aggiorna l'installazione" del login, dopo aver aspettato che Authentik applichi il file, **fa ripartire
+  l'elenco** e gli fa la prima domanda con l'utente di servizio. Se la rifiuta lo fa ripartire ancora (un
+  rifiuto resta in memoria: aspettare non serve); se resta rifiutato, è un errore e lo dice;
+- "Controlla l'elenco di utenti e gruppi" dice in che modo lavora l'elenco e quanto ci mette a rispondere.
+  Nel modo lento è un errore, e mostra in che stato Authentik tiene i file dello stack;
+- il portale **non si accende** se l'elenco è nel modo lento.
+
+**Da ricordare.** Se "Controlla l'elenco" dice che l'elenco non accetta l'utente di servizio, il rimedio è
+"Aggiorna l'installazione" nella pagina del login. Una password cambiata o una chiave di arruolamento
+scaduta, per l'elenco, restano buone finché l'elenco non riparte (vedi `decisioni.md`).
+
+**Non provato**, si vede solo sul server: che Authentik applichi il file nuovo (flusso, passi, fornitore
+cambiato) e che l'avamposto venga riconosciuto dal flusso riservato agli avamposti. Se uno dei due non va,
+"Aggiorna l'installazione" del login finisce con un errore che lo dice.
+
+**Visto nel rapporto, da guardare dopo.** All'avvio il TAK Server scrive un avviso: non trova
+`/opt/tak/certs/files/takserver.jks` per "il contesto SSL predefinito". Qualche impostazione punta ancora al
+nome di fabbrica del certificato. Non c'entra con questo guasto. Sul server ci sono anche due contenitori
+vecchi e spenti, senza nome dello stack (`kind_mirzakhani`, `objective_beaver`): innocui.
 
 Cose da sapere:
 

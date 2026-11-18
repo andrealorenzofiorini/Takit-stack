@@ -9,12 +9,7 @@ metadata:
   labels:
     blueprints.goauthentik.io/description: "L'elenco di utenti e gruppi che il TAK Server legge. Lo scrive lo stack takit."
 entries:
-  # prima servono i due flussi che Authentik crea da solo: quello con cui si entra e quello con cui si esce
-  - model: authentik_blueprints.metaapplyblueprint
-    attrs:
-      identifiers:
-        path: default/flow-default-authentication-flow.yaml
-      required: false
+  # prima serve il flusso con cui si esce, che Authentik crea da solo
   - model: authentik_blueprints.metaapplyblueprint
     attrs:
       identifiers:
@@ -34,18 +29,85 @@ entries:
       attributes:
         tak_portal_hidden: "true"
       password: !Env TAKIT_ELENCO_PASSWORD
-  # L'elenco. Chi si presenta con nome e password passa dal flusso di accesso normale; l'utente di servizio
-  # puo' leggere tutto l'elenco, gli altri vedono solo se' stessi.
+  # Il flusso con cui l'elenco controlla un nome e una password: nome, password, ingresso. E' un flusso suo, e
+  # non quello delle pagine, per tre motivi.
+  #   1. Lo possono usare solo gli avamposti di Authentik (require_outpost), non un browser: non ha il secondo
+  #      fattore, e non deve diventare una porta sul retro per le pagine.
+  #   2. Quello che un giorno si aggiungesse al flusso delle pagine (un secondo fattore, un controllo contro i
+  #      programmi automatici) non deve rompere l'elenco, che non saprebbe rispondere.
+  #   3. La durata del suo ingresso decide per quanto l'elenco tiene in memoria l'esito di un controllo (vedi
+  #      sotto, "cached"), e qui si decide in un posto solo. E' "senza durata" (seconds=0), come nel flusso che
+  #      Authentik mette di suo: l'esito resta finche' il contenitore dell'elenco non riparte. Una durata breve
+  #      sembra piu' prudente e non lo e': nell'avamposto di Authentik 2026.8.3, quando l'esito scade e il
+  #      controllo rifatto fallisce per un guasto momentaneo di Authentik (un riavvio, un sovraccarico), il
+  #      rifiuto resta in memoria senza scadenza. Capiterebbe all'utente di servizio, cioe' a tutto il TAK
+  #      Server. Senza durata l'utente di servizio viene controllato una volta sola, alla partenza
+  #      dell'elenco, ed e' lo stack a farlo e a verificarlo (servizi/dopo.sh).
+  #      Il prezzo: una password cambiata, o una chiave di arruolamento scaduta, per l'elenco restano buone
+  #      finche' l'elenco non riparte (vedi docs/decisioni.md, 18/11/2026).
+  # La password si controlla contro quelle di Authentik e contro le chiavi personali (TokenBackend): sono le
+  # chiavi che il portale mette nei QR di arruolamento.
+  - model: authentik_stages_identification.identificationstage
+    id: identificazione
+    identifiers:
+      name: takit-elenco-identificazione
+    attrs:
+      user_fields:
+        - username
+  - model: authentik_stages_password.passwordstage
+    id: password
+    identifiers:
+      name: takit-elenco-password
+    attrs:
+      backends:
+        - authentik.core.auth.InbuiltBackend
+        - authentik.core.auth.TokenBackend
+  - model: authentik_stages_user_login.userloginstage
+    id: ingresso
+    identifiers:
+      name: takit-elenco-ingresso
+    attrs:
+      session_duration: seconds=0
+  - model: authentik_flows.flow
+    id: flusso
+    identifiers:
+      slug: takit-elenco-accesso
+    attrs:
+      name: "takit: accesso dell'elenco di utenti e gruppi"
+      title: "Accesso dell'elenco di utenti e gruppi"
+      designation: authentication
+      authentication: require_outpost
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flusso
+      stage: !KeyOf identificazione
+      order: 10
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flusso
+      stage: !KeyOf password
+      order: 20
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flusso
+      stage: !KeyOf ingresso
+      order: 100
+  # L'elenco. L'utente di servizio puo' leggerlo tutto, gli altri vedono solo se' stessi.
+  # "cached" (dalla memoria), per i controlli di nome e password e per le ricerche: il TAK Server interroga
+  # l'elenco a OGNI domanda che riceve con un certificato, presentandosi ogni volta con l'utente di servizio.
+  # Nel modo "direct" ogni presentazione e' un accesso completo dentro Authentik: con il portale acceso, che al
+  # TAK Server fa domande in continuazione, il 18/11/2026 questo ha mandato in sovraccarico il login (database
+  # senza piu' collegamenti liberi) e fermato le risposte del TAK Server. Dalla memoria, la risposta e' immediata.
   - model: authentik_providers_ldap.ldapprovider
     id: fornitore
     identifiers:
       name: takit-elenco
     attrs:
-      authorization_flow: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+      authorization_flow: !KeyOf flusso
       invalidation_flow: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
       base_dn: dc=takldap
-      bind_mode: direct
-      search_mode: direct
+      bind_mode: cached
+      search_mode: cached
     permissions:
       - permission: authentik_providers_ldap.search_full_directory
         user: !KeyOf servizio
@@ -70,6 +132,9 @@ entries:
       config:
         authentik_host: http://identita-server:9000/
         authentik_host_insecure: true
+        # ogni quanto l'avamposto rilegge utenti e gruppi da Authentik (di suo: 5 minuti). E' il tempo massimo
+        # dopo cui un utente o un gruppo cambiati dal portale arrivano al TAK Server.
+        refresh_interval: minutes=1
   # La chiave con cui quel contenitore si presenta ad Authentik. Authentik, creando l'avamposto, gli crea
   # anche un utente tutto suo: la chiave e' di quell'utente, e vale quanto quella che Authentik farebbe da solo.
   - model: authentik_core.token
