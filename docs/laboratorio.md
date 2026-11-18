@@ -77,6 +77,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 18/11/2026 | Modulo del portale (TAK Portal 2.0.36), certificato dei moduli, chiave del login, percorsi aperti | Scritti e pubblicati, **da provare sul server**. Vedi sotto, "Il portale" |
 | 18/11/2026 | `aggiorna.sh`, poi "Aggiorna l'installazione" su Login e TAK Server | Fatti da Andrea. Si deduce dal passo dopo: Authentik ha applicato il file della chiave del portale (la chiave è accettata ed è di amministratore) e il TAK Server ha creato, registrato e lasciato il certificato dei moduli, con gli script veri del pacchetto 5.8 |
 | 18/11/2026 | "Installa" sul Portale | **Quasi tutto al primo colpo**: codice 2.0.36 scaricato (è quello provato), immagine costruita sul server, certificato e chiave al loro posto, impostazioni scritte, database e portale accesi e in salute, dal portale il login risponde. **Non riuscito**: dal portale il TAK Server "non risponde in tempo" (la prova aspettava 10 secondi). Causa non ancora accertata, vedi sotto |
+| 18/11/2026 | Le due prove nuove, dopo `aggiorna.sh` | **Dal server**, con il certificato dei moduli, il TAK Server risponde subito (versione `5.8-RELEASE-103-HEAD`, 0 secondi): certificato, registrazione come amministratore ed elenco del login funzionano. **Dal contenitore del portale**, stesso certificato: il nome porta a `172.18.0.4`, la porta si apre, il collegamento cifrato riesce, ma la risposta non arriva in 90 secondi. Nello stesso momento la console segnava il Login "non risponde" (errore 503 sulla pagina di salute) |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -436,6 +437,16 @@ Per distinguerlo, senza terminale:
 - il TAK Server, in "Aggiorna l'installazione", fa lui stesso la prima domanda con il certificato dei
   moduli (`servizi/prova-servizi.py`, da questo server, fino a 120 secondi) e dice in quanti secondi ha
   avuto risposta. Così la prima risposta lenta la aspetta lui, e non il primo modulo che si collega.
+
+**Dopo le due prove (18/11/2026, ore 9:20).** Il guasto non è nel certificato né nel TAK Server in sé: la
+stessa domanda, con lo stesso certificato, ha risposta immediata se parte dal server e nessuna se parte dal
+contenitore del portale. Restano da distinguere: qualcosa nel modo in cui il portale fa la domanda (il nome
+presentato, il collegamento tenuto aperto), qualcosa che dipende da dove arriva la domanda, o il login in
+difficoltà (era a 503) che tiene ferme le domande del TAK Server al suo elenco. Per vederlo serve guardare
+dentro: la console ha un pulsante nuovo, **"Prepara un rapporto per l'assistenza"** (pagina della Console),
+che raccoglie in un file memoria, stato e riavvii dei contenitori, la salute del login, la stessa domanda al
+TAK Server fatta in più modi dal server e dal portale, i fili del TAK Server presi mentre il portale
+aspetta, e le ultime righe dei registri. Password e chiavi vengono tolte.
 
 Cose da sapere:
 

@@ -1,0 +1,102 @@
+"""Prove del rapporto per l'assistenza (pulsante della console): con un Docker finto che lascia scappare dei
+segreti nei registri, e su un server dove non risponde niente."""
+import os
+import stat
+import subprocess
+import sys
+import unittest
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+RADICE = os.path.dirname(QUI)
+sys.path.insert(0, QUI)
+
+import finto  # noqa: E402
+
+RAPPORTO = os.path.join(RADICE, "moduli", "console", "azioni", "rapporto.sh")
+FILI = ('@@@ PROCESSO 42 spring.profiles.active=api\\nFull thread dump OpenJDK\\n\\n"http-nio-8443-exec-7" #91 daemon\\n'
+        '   java.lang.Thread.State: RUNNABLE\\n\\tat java.naming/com.sun.jndi.ldap.Connection.readReply(Connection.java:444)\\n\\n'
+        '"http-nio-8443-exec-1" #80 daemon\\n   java.lang.Thread.State: WAITING (parking)\\n'
+        '\\tat org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:117)\\n\\n"main" #1\\n   java.lang.Thread.State: WAITING\\n\\tat x.y(Z.java)\\n')
+
+
+class Rapporto(unittest.TestCase):
+    def setUp(self):
+        base = finto.cartella_temporanea(self)
+        self.base = base
+        self.segreti, self.consegna = os.path.join(base, "segreti.env"), os.path.join(base, "consegna", "rapporto.txt")
+        os.makedirs(os.path.dirname(self.consegna))
+        with open(self.segreti, "w") as f:
+            f.write("TAK_CERT_PASSWORD=segreto-dei-certificati\nIDENTITA_TOKEN_GESTIONE=chiave-del-login\nCORTO=abc\n")
+        self.docker = os.path.join(base, "docker")
+        tak = os.path.join(base, "dati", "nucleo-tak", "pacchetto-aperto", "tak")
+        os.makedirs(os.path.join(tak, "logs"))
+        with open(os.path.join(tak, "CoreConfig.xml"), "w") as f:
+            f.write('<Configuration>\n<auth default="ldap">\n<ldap url="ldap://takit-elenco:3389" serviceAccountCredential="un-segreto-non-in-elenco"/>\n'
+                    '</auth>\n</Configuration>\n')
+        with open(os.path.join(tak, "logs", "takserver-api.log"), "w") as f:
+            f.write("riga normale\nERROR exception connecting to LDAP con segreto-dei-certificati\n")
+
+    def scrivi_docker(self, rotto=False):
+        with open(self.docker, "w") as f:
+            f.write("#!/bin/bash\nexit 1\n" if rotto else f"""#!/bin/bash
+case "$1" in
+  ps) if [ "$2" = "-aq" ]; then echo abc123; else echo "takit-nucleo-tak-server-1 Up 2 hours"; fi ;;
+  inspect) echo "/takit-nucleo-tak-server-1 riavvii=3 fermato-per-memoria=true indirizzo=172.18.0.4" ;;
+  stats) echo "takit-nucleo-tak-server-1 3% 3.1GiB / 7.6GiB" ;;
+  logs) echo "registro: chiave-del-login"; echo 'password="pippo-123456" Authorization: Bearer abcdefghij0123456789' ;;
+  exec) case "$*" in
+          *Thread.print*) printf '{FILI}' ;;
+          *node*) cat > /dev/null; echo "1. come la prova dei collegamenti: 0.0s porta aperta; 25.0s nessuna risposta, mi fermo" ;;
+          *) echo "processo 42: spring.profiles.active=api" ;;
+        esac ;;
+esac
+exit 0
+""")
+        os.chmod(self.docker, 0o755)
+
+    def lancia(self):
+        ambiente = {"PATH": os.environ["PATH"], "TAKIT_RADICE": RADICE, "TAKIT_DATI": os.path.join(self.base, "dati"),
+                    "TAKIT_SEGRETI": self.segreti, "TAKIT_DOCKER": self.docker, "TAKIT_DOMINIO": "prova.esempio.org",
+                    "TAKIT_CONSEGNA": self.consegna, "TAKIT_RAPPORTO_ATTESA": "0"}
+        return subprocess.run(["bash", RAPPORTO], capture_output=True, text=True, env=ambiente)
+
+    def rapporto(self):
+        with open(self.consegna, encoding="utf-8") as f:
+            return f.read()
+
+    def test_raccoglie_tutto_in_un_file_senza_segreti(self):
+        self.scrivi_docker()
+        r = self.lancia()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ Rapporto pronto", r.stdout)
+        self.assertEqual(stat.S_IMODE(os.stat(self.consegna).st_mode), 0o600)
+        testo = self.rapporto()
+        for titolo in ("Memoria e disco", "Contenitori", "Login (Authentik)", "TAK Server, chiamato da dentro il contenitore del portale",
+                       "TAK Server: che cosa sta facendo", "Portale e ingresso"):
+            self.assertIn("======== " + titolo, testo)
+        self.assertIn("riavvii=3 fermato-per-memoria=true", testo)
+        self.assertIn("1. come la prova dei collegamenti: 0.0s porta aperta; 25.0s nessuna risposta, mi fermo", testo)
+        # dei fili del TAK Server restano quelli che dicono qualcosa: prima chi e' fermo sull'elenco del login
+        self.assertIn("processo 42 spring.profiles.active=api: 3 fili", testo)
+        self.assertLess(testo.index("com.sun.jndi.ldap.Connection.readReply"), testo.index("TaskQueue.take"))
+        self.assertNotIn('"main"', testo)
+        # nessun segreto: ne' quelli del file dei segreti, ne' cio' che somiglia a una password o a una chiave
+        for segreto in ("segreto-dei-certificati", "chiave-del-login", "pippo-123456", "abcdefghij0123456789", "un-segreto-non-in-elenco"):
+            self.assertNotIn(segreto, testo + r.stdout + r.stderr)
+        self.assertIn("exception connecting to LDAP con •••", testo)
+        self.assertIn('serviceAccountCredential=•••', testo)
+        # non resta niente in giro accanto al file consegnato
+        self.assertEqual(os.listdir(os.path.dirname(self.consegna)), ["rapporto.txt"])
+
+    def test_su_un_server_dove_non_risponde_niente_il_rapporto_esce_lo_stesso(self):
+        self.scrivi_docker(rotto=True)
+        r = self.lancia()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        testo = self.rapporto()
+        self.assertIn("(finito con codice 1", testo)
+        self.assertIn("nessun elenco dei fili trovato", testo)
+        self.assertIn("======== Portale e ingresso", testo)
+
+
+if __name__ == "__main__":
+    unittest.main()

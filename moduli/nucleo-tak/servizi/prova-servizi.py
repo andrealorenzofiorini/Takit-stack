@@ -13,6 +13,10 @@ Risponde con una riga:
   MUTO <secondi>                  il collegamento cifrato c'e', ma la risposta non e' arrivata in tempo
   CHIUSO <motivo>                 il collegamento non si apre o la cifratura non riesce
 Come fa TAK Portal, si controlla che il certificato del server sia firmato dalle autorita' date, non il nome.
+
+Per chi cerca un guasto (il rapporto per l'assistenza), due cose in piu', dall'ambiente:
+  TAKIT_PROVA_NOME=<nome>    presenta al server quel nome, come fa un programma che lo chiama per nome
+  TAKIT_PROVA_COME_NODE=1    fa la domanda con le intestazioni che usa il portale (collegamento tenuto aperto)
 Solo libreria standard di Python.
 """
 import os
@@ -55,19 +59,30 @@ def main() -> int:
     try:
         grezzo.settimeout(min(attesa, 20))
         try:
-            cifrato = contesto.wrap_socket(grezzo)
+            cifrato = contesto.wrap_socket(grezzo, server_hostname=os.environ.get("TAKIT_PROVA_NOME") or None)
         except (OSError, ssl.SSLError) as e:
             print("CHIUSO il collegamento cifrato non riesce (" + pulito(getattr(e, "reason", None) or e) + ")")
             return 1
         cifrato.settimeout(max(1.0, attesa - (time.monotonic() - inizio)))
         try:
-            cifrato.sendall(b"GET /Marti/api/version HTTP/1.1\r\nHost: takserver\r\nAccept: */*\r\nConnection: close\r\n\r\n")
+            if os.environ.get("TAKIT_PROVA_COME_NODE"):
+                nome = os.environ.get("TAKIT_PROVA_NOME") or "takserver"
+                domanda = f"GET /Marti/api/version HTTP/1.1\r\nAccept: application/json\r\nHost: {nome}:{porta}\r\nConnection: keep-alive\r\n\r\n"
+            else:
+                domanda = "GET /Marti/api/version HTTP/1.1\r\nHost: takserver\r\nAccept: */*\r\nConnection: close\r\n\r\n"
+            cifrato.sendall(domanda.encode("ascii", "replace"))
             risposta = b""
             while len(risposta) < 20000:
                 pezzo = cifrato.recv(4096)
                 if not pezzo:
                     break
                 risposta += pezzo
+                # con il collegamento tenuto aperto il server non chiude: ci si ferma quando la risposta e' intera
+                testa, fine, corpo = risposta.partition(b"\r\n\r\n")
+                if fine:
+                    lunga = [r.split(b":", 1)[1].strip() for r in testa.split(b"\r\n") if r.lower().startswith(b"content-length:")]
+                    if (lunga and lunga[0].isdigit() and len(corpo) >= int(lunga[0])) or corpo.endswith(b"0\r\n\r\n"):
+                        break
         except socket.timeout:
             print(f"MUTO {passati()}")
             return 1

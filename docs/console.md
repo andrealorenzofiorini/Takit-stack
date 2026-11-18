@@ -235,3 +235,14 @@ Come si scrive il testo che un pulsante stampa perché la pagina lo mostri bene:
 - **Pulsanti che chiedono di scegliere da un elenco** e **pulsanti che mostrano codici una volta sola**. La
   console di `Takit-admin` li ha; qui arrivano con i moduli che ne hanno bisogno (certificati, ICARO). Ci sono
   già i pulsanti che chiedono una password e consegnano un file.
+
+## Il rapporto per l'assistenza
+
+Nella pagina della Console, "Prepara un rapporto per l'assistenza" raccoglie in un file di testo quello che
+serve a capire un guasto senza aprire il terminale: memoria e disco, stato, riavvii e consumo dei contenitori,
+la salute del login e del suo elenco, il TAK Server chiamato in più modi (dal server e da dentro il portale),
+che cosa sta facendo il TAK Server in quel momento, le ultime righe dei registri. Non cambia nulla; ogni
+pezzo ha un tempo massimo, quindi il rapporto esce anche se qualcosa non risponde (può volerci qualche
+minuto). Dal file vengono tolti tutti i valori del file dei segreti e tutto quello che somiglia a una
+password o a una chiave; restano nomi di utenti, indirizzi e righe dei registri: va mandato solo a chi cura
+lo stack. Il file si scarica una volta sola, entro mezz'ora.

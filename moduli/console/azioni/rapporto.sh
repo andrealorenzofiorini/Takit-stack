@@ -1,0 +1,228 @@
+#!/usr/bin/env bash
+# Rapporto per l'assistenza: raccoglie in un file di testo lo stato del server e dei moduli (memoria,
+# contenitori, prove dei collegamenti, ultime righe dei registri), da scaricare e mandare a chi cura lo stack.
+# Non cambia nulla. Ogni comando ha un tempo massimo: un pezzo che non risponde non ferma il resto.
+# Dal file vengono tolti tutti i valori del file dei segreti e quello che somiglia a una password.
+# Lo lancia la console: il file va scritto in TAKIT_CONSEGNA.
+set -uo pipefail
+: "${TAKIT_RADICE:?questo file va lanciato dalla console}" "${TAKIT_DATI:?}" "${TAKIT_SEGRETI:?}" "${TAKIT_CONSEGNA:?}"
+D=${TAKIT_DOCKER:-docker}
+MODULI="$TAKIT_RADICE/moduli"
+TAK="$TAKIT_DATI/nucleo-tak/pacchetto-aperto/tak"
+SERVER_TAK=takit-nucleo-tak-server-1
+PORTALE=takit-portale-web-1
+umask 077
+R="$TAKIT_CONSEGNA.parziale"
+: > "$R"
+trap 'rm -f "$R" "$R.fili" "$R.portale"' EXIT
+
+sezione() { printf '\n\n======== %s\n' "$1" >> "$R"; echo "  raccolgo: $1"; }
+# titolo, secondi, comando...
+prova() {
+  local titolo=$1 secondi=$2 inizio=$SECONDS codice
+  shift 2
+  printf -- '\n--- %s\n' "$titolo" >> "$R"
+  timeout "$secondi" "$@" < /dev/null 2>&1 | cut -c1-400 | tail -n 400 >> "$R"
+  codice=${PIPESTATUS[0]}
+  [ "$codice" -eq 0 ] || printf '(finito con codice %s dopo %s secondi%s)\n' "$codice" "$((SECONDS - inizio))" \
+    "$([ "$codice" -eq 124 ] && echo ": tempo scaduto")" >> "$R"
+}
+contenitori() { "$D" ps -aq 2>/dev/null; }
+segreto() { sed -n "s/^$1=//p" "$TAKIT_SEGRETI" 2>/dev/null | head -n 1; }
+
+sezione "Quando e che cosa"
+prova "ora" 5 date -Is
+prova "versione dello stack" 10 git -C "$TAKIT_RADICE" log -1 --format='%h %cI %s'
+prova "da quanto e' acceso il server, e quanto lavora" 5 uptime
+prova "processori" 5 nproc
+
+sezione "Memoria e disco"
+prova "memoria (MB)" 5 free -m
+prova "i processi che ne usano di piu' (KB)" 10 bash -c 'ps -eo rss,pid,etime,comm --sort=-rss | head -n 16'
+prova "processi fermati dal sistema per mancanza di memoria (ultimi due giorni)" 30 bash -c \
+  '(journalctl -k --since "-48 hours" --no-pager 2>/dev/null || dmesg -T 2>/dev/null) | grep -i -E "out of memory|oom-kill|killed process" | tail -n 30; echo "(fine elenco)"'
+prova "disco" 10 df -h / "$TAKIT_DATI"
+
+sezione "Contenitori"
+prova "stato" 20 "$D" ps -a --format 'table {{.Names}}\t{{.Status}}'
+prova "riavvii, memoria, indirizzi" 30 bash -c '
+  for c in $("$0" ps -aq); do
+    "$0" inspect -f "{{.Name}} riavvii={{.RestartCount}} fermato-per-memoria={{.State.OOMKilled}} partito={{.State.StartedAt}} indirizzo={{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}" "$c"
+  done' "$D"
+prova "consumo" 40 "$D" stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}'
+
+sezione "Login (Authentik)"
+prova "la sua pagina di salute, da questo server" 40 python3 -I -c '
+import time, urllib.error, urllib.request
+for percorso in ("/-/health/live/", "/-/health/ready/"):
+    inizio = time.monotonic()
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:9000" + percorso, timeout=15) as r:
+            esito = str(r.status)
+    except urllib.error.HTTPError as e:
+        esito = str(e.code)
+    except Exception as e:
+        esito = "non risponde (" + type(e).__name__ + ")"
+    print(f"{percorso}: {esito} in {time.monotonic() - inizio:.1f} secondi")
+'
+if [ -f "$MODULI/identita/azioni/controlla-elenco.sh" ]; then
+  prova "l'elenco di utenti e gruppi, con le domande del TAK Server" 90 bash -c \
+    'inizio=$SECONDS; bash "$0"; echo "(in $((SECONDS - inizio)) secondi)"' "$MODULI/identita/azioni/controlla-elenco.sh"
+fi
+prova "registro dell'elenco (ultime righe)" 20 "$D" logs --tail 40 takit-identita-ldap-1
+prova "registro del login: errori e avvisi recenti" 30 bash -c \
+  '"$0" logs --tail 600 takit-identita-server-1 2>&1 | grep -i -E "error|exception|critical|timeout|killed|\"status\": ?5" | tail -n 40; echo "(fine elenco)"' "$D"
+prova "registro del login: ultime righe" 20 "$D" logs --tail 15 takit-identita-server-1
+prova "registro del lavoratore del login: errori e avvisi recenti" 30 bash -c \
+  '"$0" logs --tail 600 takit-identita-worker-1 2>&1 | grep -i -E "error|exception|critical|timeout|killed" | tail -n 30; echo "(fine elenco)"' "$D"
+
+sezione "TAK Server, chiamato da questo server con il certificato dei moduli"
+if [ -f "$MODULI/nucleo-tak/servizi/prova-servizi.py" ] && [ -s "$TAK/certs/files/takit-servizi.pem" ]; then
+  nome="takserver.${TAKIT_DOMINIO:-}"
+  for variante in "come sempre|" "presentando il nome|TAKIT_PROVA_NOME=$nome" "con le intestazioni del portale|TAKIT_PROVA_COME_NODE=1" \
+                  "nome e intestazioni del portale|TAKIT_PROVA_NOME=$nome TAKIT_PROVA_COME_NODE=1"; do
+    # shellcheck disable=SC2086
+    P=$(segreto TAK_CERT_PASSWORD) prova "${variante%%|*}" 45 env ${variante#*|} python3 -I "$MODULI/nucleo-tak/servizi/prova-servizi.py" \
+      "$TAK/certs/files/takit-servizi.pem" "$TAK/certs/files/takit-servizi.key" "$TAK/certs/files/ca.pem" 8443 30
+  done
+else
+  printf 'il certificato dei moduli non c e ancora\n' >> "$R"
+fi
+
+fili_del_tak_server() {
+  # I fili del TAK Server: se una domanda resta senza risposta, qui si vede su che cosa e' ferma.
+  # Con gli attrezzi di Java (jcmd, jstack) se nel contenitore ci sono; altrimenti chiedendo a ogni programma
+  # Java di scrivere da solo l'elenco dei suoi fili (il segnale QUIT: per Java vuol dire solo questo, non lo
+  # ferma), e andando poi a prenderlo dove l'ha scritto. Si tocca solo cio' che e' davvero un programma Java.
+  : > "$R.fili"
+  timeout 150 "$D" exec "$SERVER_TAK" bash -c '
+    J=""
+    for c in jcmd jstack; do if command -v "$c" >/dev/null 2>&1; then J=$c; break; fi; done
+    [ -n "$J" ] || J=$(find / -maxdepth 7 \( -name jcmd -o -name jstack \) -type f 2>/dev/null | head -n 1)
+    for p in /proc/[0-9]*; do
+      n=${p#/proc/}
+      case "$(readlink "$p/exe" 2>/dev/null)" in */java) ;; *) continue ;; esac
+      quale=$(tr "\0" " " < "$p/cmdline" 2>/dev/null | grep -o -E "spring\.profiles\.active=[A-Za-z,_-]+" | head -n 1)
+      if [ -n "$J" ]; then
+        echo "@@@ PROCESSO $n $quale"
+        case "$J" in *jcmd) "$J" "$n" Thread.print 2>&1 ;; *) "$J" "$n" 2>&1 ;; esac
+      else
+        kill -3 "$n" 2>/dev/null && echo "@@@ SEGNALE $n $quale"
+      fi
+    done' > "$R.fili" 2>&1 < /dev/null || echo "(l'elenco dei fili non e' riuscito o non ha finito in tempo)" >> "$R.fili"
+  if grep -q "^@@@ SEGNALE" "$R.fili" 2>/dev/null; then
+    sleep 4      # il tempo di scriverlo
+    {
+      echo "@@@ PROCESSO (dal registro del contenitore)"
+      timeout 30 "$D" logs --since 40s "$SERVER_TAK" 2>&1
+      for f in "$TAK"/logs/*; do
+        [ -f "$f" ] && [ -n "$(find "$f" -mmin -2 2>/dev/null)" ] || continue
+        if tail -c 3000000 "$f" | grep -q "Full thread dump"; then
+          echo "@@@ PROCESSO (dal file $(basename "$f"))"
+          tail -c 3000000 "$f" | python3 -I -c 'import sys; t = sys.stdin.read(); print(t[t.rfind("Full thread dump"):])' 2>/dev/null
+        fi
+      done
+    } >> "$R.fili" 2>&1
+  fi
+}
+
+sezione "TAK Server, chiamato da dentro il contenitore del portale"
+# Le domande partono, e mentre il portale aspetta la risposta alla prima si guarda che cosa sta facendo il
+# TAK Server: se e' fermo su qualcosa, e' in quel momento che si vede.
+if [ -f "$MODULI/portale/servizi/diagnosi-tak.js" ]; then
+  ( timeout 280 "$D" exec -i "$PORTALE" node - < "$MODULI/portale/servizi/diagnosi-tak.js" > "$R.portale" 2>&1
+    codice=$?; [ "$codice" -eq 0 ] || echo "(finito con codice $codice)" >> "$R.portale" ) < /dev/null &
+  sleep "${TAKIT_RAPPORTO_ATTESA:-12}"
+  fili_del_tak_server
+  wait
+  printf -- '\n--- la stessa domanda in piu modi\n' >> "$R"
+  cut -c1-400 "$R.portale" | tail -n 60 >> "$R"
+else
+  fili_del_tak_server
+fi
+
+sezione "TAK Server: che cosa sta facendo"
+prova "configurazione: da dove legge utenti e gruppi" 10 bash -c 'grep -n -E "<auth|<ldap|<connector " "$0" | cut -c1-900' "$TAK/CoreConfig.xml"
+prova "i suoi programmi" 30 "$D" exec "$SERVER_TAK" bash -c '
+  for p in /proc/[0-9]*; do
+    riga=$(tr "\0" " " < "$p/cmdline" 2>/dev/null | cut -c1-900)
+    case "$riga" in *java*) ;; *) continue ;; esac
+    echo "processo ${p#/proc/}: $(printf "%s" "$riga" | grep -o -E "spring\.profiles\.active=[A-Za-z,_-]+|-Xmx[0-9a-zA-Z]+|[A-Za-z-]+\.(war|jar)" | tr "\n" " ")"
+  done'
+printf -- '\n--- i fili fermi sull elenco del login, sui certificati o sulla porta 8443 (presi mentre il portale aspettava)\n' >> "$R"
+python3 -I - "$R.fili" >> "$R" 2>&1 <<'PY'
+import re, sys
+testo = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+if "@@@ SEGNALE" in testo:
+    print("nel contenitore non ci sono jcmd ne' jstack: l'elenco e' stato chiesto ai programmi stessi ("
+          + ", ".join(r.split(" ", 2)[2].strip() or "?" for r in testo.split("\n") if r.startswith("@@@ SEGNALE")) + ")")
+if "Full thread dump" not in testo:
+    print("nessun elenco dei fili trovato: " + testo.strip()[:600])
+    sys.exit(0)
+INTERESSANTI = re.compile(r"jndi|Ldap|X509Authenticator|RevokedException|takCertRepository|http-nio-8443", re.I)
+for pezzo in testo.split("@@@ PROCESSO ")[1:]:
+    testa, _, corpo = pezzo.partition("\n")
+    if "Full thread dump" not in corpo:
+        continue
+    corpo = corpo[corpo.rfind("Full thread dump"):]
+    fili = [f for f in re.split(r"\n\s*\n", corpo) if f.strip().startswith('"')]
+    stati = {}
+    for f in fili:
+        m = re.search(r"java\.lang\.Thread\.State: (\w+)", f)
+        stati[m.group(1) if m else "?"] = stati.get(m.group(1) if m else "?", 0) + 1
+    print(f"processo {testa.strip()}: {len(fili)} fili, per stato {stati}")
+    if not fili:
+        print("   " + corpo.strip()[:500].replace("\n", "\n   "))
+    scelti = [f for f in fili if INTERESSANTI.search(f)]
+    # prima quelli che non stanno semplicemente aspettando lavoro
+    scelti.sort(key=lambda f: ("jndi" not in f and "Ldap" not in f, "ThreadPoolExecutor.getTask" in f or "TaskQueue.poll" in f or "TaskQueue.take" in f))
+    for f in scelti[:14]:
+        righe = f.strip().split("\n")
+        print("\n" + "\n".join(r[:230] for r in righe[:38]) + ("\n   ..." if len(righe) > 38 else ""))
+    if len(scelti) > 14:
+        print(f"\n(e altri {len(scelti) - 14} fili simili)")
+PY
+for registro in takserver-api.log takserver-messaging.log takserver-config.log; do
+  if [ -s "$TAK/logs/$registro" ]; then
+    prova "$registro: errori e avvisi recenti" 30 bash -c 'tail -n 4000 "$0" | grep -i -E "error|exception|warn|ldap|refused|timed out" | tail -n 45; echo "(fine elenco)"' "$TAK/logs/$registro"
+    prova "$registro: ultime righe" 20 tail -n 25 "$TAK/logs/$registro"
+  fi
+done
+prova "i suoi registri" 10 bash -c 'ls -la --time-style=long-iso "$0" | cut -c1-160' "$TAK/logs"
+prova "registro del contenitore (ultime righe)" 20 "$D" logs --tail 25 "$SERVER_TAK"
+
+sezione "Portale e ingresso"
+prova "registro del portale (ultime righe)" 20 "$D" logs --tail 60 "$PORTALE"
+prova "registro del lavoratore del portale (ultime righe)" 20 "$D" logs --tail 40 takit-portale-lavoratore-1
+prova "registro dell'ingresso (ultime righe)" 20 "$D" logs --tail 15 takit-ingresso-1
+
+# Via tutto quello che e' segreto: i valori del file dei segreti e cio' che somiglia a una password o a una chiave.
+if ! python3 -I - "$R" "$TAKIT_SEGRETI" "$TAKIT_CONSEGNA" <<'PY'
+import re, sys
+testo = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+segreti = []
+try:
+    for riga in open(sys.argv[2], encoding="utf-8", errors="replace"):
+        nome, uguale, valore = riga.rstrip("\n").partition("=")
+        if uguale and len(valore) >= 6:
+            segreti.append(valore)
+except OSError:
+    pass
+for valore in sorted(segreti, key=len, reverse=True):
+    testo = testo.replace(valore, "•••")
+testo = re.sub(r'(?i)((?:pass(?:word|phrase)?|credential|secret|token|keystorePass|truststorePass)\w*\s*[=:]\s*)("[^"\n]*"|\'[^\'\n]*\'|[^\s,;&]+)', r"\1•••", testo)
+testo = re.sub(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]{8,}", r"\1•••", testo)
+testo = re.sub(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", "••• chiave tolta •••", testo, flags=re.S)
+with open(sys.argv[3], "w", encoding="utf-8") as f:
+    f.write("Rapporto per l'assistenza di takit-stack. Password, chiavi e segreti sono stati tolti (•••).\n"
+            "Dentro ci sono nomi di utenti, indirizzi e righe dei registri di questo server.\n" + testo)
+PY
+then
+  echo "ERRORE: non sono riuscito a preparare il rapporto."
+  rm -f "$TAKIT_CONSEGNA"
+  exit 1
+fi
+chmod 600 "$TAKIT_CONSEGNA"
+echo "== In breve"
+echo "✔ Rapporto pronto ($(wc -l < "$TAKIT_CONSEGNA") righe): scaricalo e allegalo alla conversazione."
+echo "  Password, chiavi e segreti sono stati tolti. Restano nomi di utenti, indirizzi e righe dei registri."
