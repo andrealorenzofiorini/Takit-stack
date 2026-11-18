@@ -65,7 +65,7 @@ AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni",
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.8"
+VERSIONE = "2.0.0-alfa.9"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -774,9 +774,16 @@ def avvisa_per_posta(imp: Impianto, esito: Optional[dict]) -> None:
         pass
 
 
+def riparti() -> None:
+    """Rilancia questo stesso programma al posto di se' stesso: stesso comando, codice riletto dal disco."""
+    os.execv(sys.executable, [sys.executable] + sys.argv)
+
+
 def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
     for d in (LAVORI, TMP, ESITI):
         os.makedirs(imp.p(*d), exist_ok=True)
+    # la versione dello stack con cui questo programma e' partito: il codice che ha in memoria e' quello
+    partito_con = macchina.versione_dello_stack(imp.radice)
     with open(imp.p(*BLOCCO), "w") as blocco:
         try:
             fcntl.flock(blocco, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -799,6 +806,21 @@ def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
                 togli(percorso)
                 if lavoro:
                     avvisa_per_posta(imp, esegui_lavoro(imp, lavoro))
+                if macchina.versione_dello_stack(imp.radice) != partito_con:
+                    # Il lavoro appena finito ha aggiornato lo stack ("Aggiorna lo stack all'ultima versione"): sul
+                    # disco ci sono schede e codice nuovi, in memoria c'e' ancora il codice di prima. Se questo
+                    # programma rifacesse lo stato adesso leggerebbe le schede nuove con le regole vecchie, e
+                    # potrebbe non capirle (visto sul server di prova il 19/11: "le schede hanno errori", pulsanti
+                    # fermi per due minuti, dopo un aggiornamento che portava un formato nuovo). Quindi non lo
+                    # rifa': lascia una richiesta di stato e cede il posto a se' stesso, riletto dal disco. Il
+                    # lavoro resta segnato "in corso" finche' lo stato nuovo non c'e': la pagina non vede un vuoto.
+                    try:
+                        metti_in_coda(imp, {"tipo": "stato"})
+                        blocco.close()
+                        riparti()
+                    except OSError:
+                        pass                   # non e' riuscito a ripartire: va avanti come ha sempre fatto
+                    return cmd_lavora(imp, sempre)
                 pulisci_consegne(imp)
                 scrivi_stato(imp)
                 togli(imp.p(*IN_CORSO))

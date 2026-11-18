@@ -27,7 +27,7 @@ import finto  # noqa: E402
 import takit_console as c  # noqa: E402
 
 TAK = os.path.join(RADICE, "moduli", "nucleo-tak")
-PROGRAMMA = os.path.join(TAK, "servizi", "prova-arruolamento.py")
+PROGRAMMA = os.path.join(TAK, "azioni", "prova-arruolamento.py")
 NOME = "takserver.prova.example"
 GIUSTA = "Giusta-è-questa-2026!"            # con una lettera accentata: una password che esiste si prende com'e'
 DEI_CERTIFICATI = "segreto-dei-certificati"

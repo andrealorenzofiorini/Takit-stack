@@ -474,5 +474,91 @@ class LettereDelloStack(banco.Banco):
         self.assertIn("! Un certificato scade tra 45 giorni.", testo)
 
 
+class DopoUnAggiornamentoDelloStack(banco.Banco):
+    """Trovato sul server di prova il 19/11: "Aggiorna lo stack" aveva portato schede in un formato nuovo, e chi
+    lavorava, ancora con il codice di prima in memoria, ha rifatto lo stato della console leggendole con le
+    regole vecchie: "le schede hanno errori", pulsanti fermi per due minuti."""
+
+    def prepara_l_aggiornamento(self):
+        azione = {"id": "aggiorna", "nome": "Aggiorna lo stack", "descrizione": "", "file": "azioni/aggiorna.sh", "argomenti": []}
+        # il pulsante finto fa quello che fa git: sposta lo stack su un'altra versione
+        self.imp = self.prepara({"uno": finto.modulo("uno", formato=2, stato="pronto", azioni=[azione])},
+                                {"moduli/uno/azioni/aggiorna.sh": 'echo ' + "b" * 40 + ' > "$TAKIT_RADICE/.git/HEAD"\n'
+                                                                  'echo "== In breve"\necho "✔ Stack aggiornato"\n'})
+        os.makedirs(os.path.join(self.radice, ".git"))
+        with open(os.path.join(self.radice, ".git", "HEAD"), "w") as f:
+            f.write("a" * 40 + "\n")
+        for d in (c.LAVORI, c.TMP):
+            os.makedirs(self.imp.p(*d), exist_ok=True)
+        c.metti_in_coda(self.imp, {"tipo": "azione", "id": "0123456789abcdef", "utente": "anna", "modulo": "uno", "azione": "aggiorna"})
+
+    def test_chi_lavora_cede_il_posto_prima_di_rileggere_le_schede(self):
+        self.prepara_l_aggiornamento()
+        fatti, vero = [], c.scrivi_stato
+
+        def stato(imp):
+            fatti.append(("stato", c.macchina.versione_dello_stack(imp.radice)))
+            return vero(imp)
+
+        def riparti():
+            # il momento in cui il programma vecchio lascia: che cosa trova quello nuovo
+            fatti.append(("riparte", os.path.exists(self.imp.p(*c.IN_CORSO)),
+                          [n.rsplit("-", 1)[1] for n in os.listdir(self.imp.p(*c.LAVORI))],
+                          sorted(os.listdir(self.imp.p(*c.ESITI)))))
+
+        with mock.patch.object(c, "scrivi_stato", stato), mock.patch.object(c, "riparti", riparti):
+            self.assertEqual(self.zitto(c.cmd_lavora, self.imp)[0], 0)
+        self.assertEqual(fatti[0][0], "riparte", "lo stato non si rifa' con il codice di prima")
+        _, in_corso, coda, esiti = fatti[0]
+        self.assertTrue(in_corso, "il lavoro resta segnato in corso: la pagina non vede un vuoto")
+        self.assertEqual(coda, ["stato.json"], "chi riparte trova una richiesta di stato")
+        self.assertEqual(len(esiti), 1, "il risultato del lavoro e' gia' salvato")
+        # chi riparte rifa' lo stato (qui e' lo stesso programma, sul server e' quello riletto dal disco) e chiude
+        self.assertEqual([x[0] for x in fatti[1:]].count("stato") >= 1, True)
+        self.assertTrue(all(x[1] == "b" * 7 for x in fatti[1:] if x[0] == "stato"))
+        self.assertFalse(os.path.exists(self.imp.p(*c.IN_CORSO)))
+        self.assertEqual(os.listdir(self.imp.p(*c.LAVORI)), [])
+        self.assertEqual([x[0] for x in fatti].count("riparte"), 1, "riparte una volta sola")
+
+    def test_il_programma_vero_riparte_davvero_e_finisce_bene(self):
+        """Senza niente di finto: il comando che lancia il servizio di sistema, che si rilancia da solo."""
+        self.prepara_l_aggiornamento()
+        r = subprocess.run([sys.executable, os.path.join(RADICE, "console", "takit_console.py"), "lavora", "--impianto", self.file_impianto],
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
+        stato = lib.leggi_json(self.imp.p(*c.STATO))
+        self.assertEqual(stato["stack"]["versione"], "b" * 7)
+        self.assertFalse(stato["fermo"])
+        self.assertEqual((stato["esiti"][0]["nome"], stato["esiti"][0]["codice"]), ("Uno: Aggiorna lo stack", 0))
+        self.assertFalse(os.path.exists(self.imp.p(*c.IN_CORSO)))
+        self.assertEqual(os.listdir(self.imp.p(*c.LAVORI)), [])
+
+    def test_se_non_riesce_a_ripartire_finisce_il_lavoro_lo_stesso(self):
+        self.prepara_l_aggiornamento()
+
+        def non_riesce():
+            raise OSError("exec format error")
+
+        with mock.patch.object(c, "riparti", non_riesce):
+            self.assertEqual(self.zitto(c.cmd_lavora, self.imp)[0], 0)
+        self.assertFalse(os.path.exists(self.imp.p(*c.IN_CORSO)))
+        self.assertEqual(os.listdir(self.imp.p(*c.LAVORI)), [])
+        self.assertEqual(lib.leggi_json(self.imp.p(*c.STATO))["esiti"][0]["codice"], 0)
+
+    def test_un_lavoro_qualsiasi_non_fa_ripartire_nessuno(self):
+        azione = {"id": "fai", "nome": "Fai", "descrizione": "", "file": "azioni/fai.sh", "argomenti": []}
+        self.imp = self.prepara({"uno": finto.modulo("uno", formato=2, stato="pronto", azioni=[azione])},
+                                {"moduli/uno/azioni/fai.sh": 'echo fatto\n'})
+        os.makedirs(os.path.join(self.radice, ".git"))
+        with open(os.path.join(self.radice, ".git", "HEAD"), "w") as f:
+            f.write("a" * 40 + "\n")
+        for d in (c.LAVORI, c.TMP):
+            os.makedirs(self.imp.p(*d), exist_ok=True)
+        c.metti_in_coda(self.imp, {"tipo": "azione", "id": "0123456789abcdef", "utente": "anna", "modulo": "uno", "azione": "fai"})
+        with mock.patch.object(c, "riparti", side_effect=AssertionError("non doveva ripartire")):
+            self.assertEqual(self.zitto(c.cmd_lavora, self.imp)[0], 0)
+        self.assertEqual(lib.leggi_json(self.imp.p(*c.STATO))["esiti"][0]["codice"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -49,8 +49,10 @@ fi
 echo "✔ Stack aggiornato dalla versione ${prima:0:7} alla ${dopo:0:7}."
 echo "Che cosa e' cambiato:"
 "$GIT" -C "$TAKIT_RADICE" log --format='  - %s' "$prima..$dopo" 2>/dev/null | head -n 12
-# i moduli installati che questa versione cambia: per loro serve "Aggiorna l'installazione"
-cambiati=$("$GIT" -C "$TAKIT_RADICE" diff --name-only "$prima" "$dopo" -- moduli 2>/dev/null | awk -F/ 'NF>2 {print $2}' | sort -u)
+# I moduli installati di cui questa versione cambia l'installazione: i file della cartella "servizi" (che cosa si
+# accende e come si prepara). Per loro serve "Aggiorna l'installazione". La scheda e i pulsanti di un modulo
+# (modulo.json, azioni/) vengono letti dal disco ogni volta: se cambiano solo quelli non c'e' niente da premere.
+cambiati=$("$GIT" -C "$TAKIT_RADICE" diff --name-only "$prima" "$dopo" -- moduli 2>/dev/null | awk -F/ 'NF>3 && $3=="servizi" {print $2}' | sort -u)
 da_premere=$(CAMBIATI="$cambiati" python3 -I - "$TAKIT_IMPIANTO" "$TAKIT_RADICE" <<'FINE_PYTHON' 2>/dev/null
 import json, os, sys
 impianto, radice = sys.argv[1], sys.argv[2]
@@ -70,9 +72,9 @@ print(", ".join(nomi))
 FINE_PYTHON
 )
 if [ -n "$da_premere" ]; then
-  echo "! Questa versione cambia dei moduli installati: $da_premere."
-  echo "  Nella pagina di ognuno premi \"Aggiorna l'installazione\"."
+  echo "! Questa versione cambia il modo in cui sono installati: $da_premere."
+  echo "  Nella pagina di ognuno premi \"Aggiorna l'installazione\": finche' non lo fai restano installati come prima."
 else
-  echo "Nessun modulo installato e' cambiato: non serve altro."
+  echo "L'installazione dei moduli non cambia: non serve altro."
 fi
 exit 0

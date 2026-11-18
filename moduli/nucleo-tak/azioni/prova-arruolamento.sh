@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prova l'arruolamento di un utente senza un telefono: fa al TAK Server, da questo server, le stesse domande
-# di un dispositivo che si arruola con nome e password (servizi/prova-arruolamento.py dice quali e da dove
+# di un dispositivo che si arruola con nome e password (prova-arruolamento.py, qui accanto, dice quali e da dove
 # vengono). Dice se il TAK Server accetta nome e password, se firma il certificato e quali canali da'
 # all'utente. Non lascia nulla: il certificato di prova viene tolto e la sua chiave cancellata.
 # Lo lancia la console: nome e password arrivano sulle prime due righe dell'ingresso, e non vengono scritti
@@ -29,7 +29,7 @@ done
 
 codice=0
 # nome e password passano dall'ambiente del programma, non dalla riga di comando
-U="$NOME" P="$PAROLA" PS="$PASS_CERT" python3 -I "$QUI/../servizi/prova-arruolamento.py" \
+U="$NOME" P="$PAROLA" PS="$PASS_CERT" python3 -I "$QUI/prova-arruolamento.py" \
   "$NOME_SERVER" "$FILES/ca.pem" "$FILES/takit-servizi.pem" "$FILES/takit-servizi.key" | nascondi || codice=$?
 
 if [ "$codice" -eq 0 ]; then

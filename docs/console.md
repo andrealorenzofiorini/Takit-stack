@@ -237,7 +237,7 @@ risultato lo dice e dà il nome del dispositivo di prova (`takit-prova-...`) con
 A che cosa serve: a sapere se il lato server è a posto senza un telefono in mano, e, quando un dispositivo non
 riesce ad arruolarsi, a capire da che parte sta il guasto. La password dell'utente non viene conservata, non
 compare nel risultato e non finisce nei registri. Le domande sono quelle del sorgente pubblico del TAK Server;
-il programma è `moduli/nucleo-tak/servizi/prova-arruolamento.py`.
+il programma è `moduli/nucleo-tak/azioni/prova-arruolamento.py`.
 
 ### Pulsanti che chiedono una password e lasciano un file
 
@@ -283,8 +283,12 @@ comando di prima, `aggiorna.sh`, lanciato da chi lavora: scarica la versione nuo
 di sistema dello stack e riavvia la console (la pagina si ferma qualche secondo e riprende da sola; chi è
 entrato dal secondo accesso deve riscrivere la password). Non
 tocca i moduli installati, i dati, i segreti né la password del secondo accesso. Prima controlla che sul
-disco ci sia spazio. Alla fine dice che cosa è cambiato e **quali moduli installati sono cambiati**: nella
-pagina di quelli si preme "Aggiorna l'installazione". Sul server di prova dura quattro secondi. Mentre lavora
+disco ci sia spazio. Alla fine dice che cosa è cambiato e, **se è cambiato il modo in cui un modulo installato
+è installato** (un file della sua cartella `servizi`), che nella pagina di quel modulo va premuto "Aggiorna
+l'installazione". Se sono cambiati solo i suoi pulsanti o la sua scheda non c'è niente da premere: quelli
+vengono letti dal disco ogni volta. Chi esegue i pulsanti, finito questo, si rilancia da solo: così le schede
+nuove le legge il codice nuovo (dal `2.0.0-alfa.9`; prima, dopo un aggiornamento che portava un formato nuovo
+delle schede, la console mostrava per due minuti "le schede hanno errori"). Sul server di prova dura quattro secondi. Mentre lavora
 la pagina mostra le righe di `aggiorna.sh` (dal `2.0.0-alfa.6`).
 
 **Quando la console non risponde alla pagina** (dal `2.0.0-alfa.6`): dopo otto secondi al posto del cerchio

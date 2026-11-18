@@ -223,14 +223,23 @@ class AggiornaLoStack(Deposito):
         self.assertNotEqual(prima, dopo)
         self.assertIn(f"✔ Stack aggiornato dalla versione {prima} alla {dopo}.", r.stdout)
         self.assertIn("  - Console: pagina di aiuto\n  - Login: l'elenco risponde dalla memoria", r.stdout)
-        self.assertIn("! Questa versione cambia dei moduli installati: Login unico (Authentik).", r.stdout)
+        self.assertIn("! Questa versione cambia il modo in cui sono installati: Login unico (Authentik).", r.stdout)
         self.assertIn("premi \"Aggiorna l'installazione\"", r.stdout)
         self.assertNotIn("Flussi", r.stdout)
+        # se di un modulo installato cambiano solo la scheda e i pulsanti non c'e' niente da premere: quelli si
+        # leggono dal disco ogni volta (il 18/11 l'avviso e' comparso tre volte su tre senza che servisse)
+        scrivi(os.path.join(self.origine, "moduli", "identita", "modulo.json"), "{}\n")
+        scrivi(os.path.join(self.origine, "moduli", "identita", "azioni", "nuovo.sh"), "echo ciao\n")
+        self.pubblica("Login: un pulsante nuovo")
+        r = self.premi("aggiorna-stack.sh")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("L'installazione dei moduli non cambia: non serve altro.", r.stdout)
+        self.assertNotIn("Aggiorna l'installazione", r.stdout)
         # una versione che non tocca moduli installati: non c'e' altro da premere
         scrivi(os.path.join(self.origine, "docs", "nota.md"), "x")
         self.pubblica("Documenti")
         r = self.premi("aggiorna-stack.sh")
-        self.assertIn("Nessun modulo installato e' cambiato: non serve altro.", r.stdout)
+        self.assertIn("L'installazione dei moduli non cambia: non serve altro.", r.stdout)
 
     def test_se_aggiorna_sh_non_riesce_lo_dice_come_errore(self):
         scrivi(os.path.join(self.copia, "aggiorna.sh"), "#!/bin/sh\necho 'ERRORE: non riesco a scaricare la versione nuova.' >&2\nexit 1\n")

@@ -88,6 +88,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 18/11/2026, 23:10 | Stack aggiornato alla `56a4308` dal pulsante; "Controlla l'elenco" con la prova corretta; ingresso nella console con l'utente di prova | **Tutta la catena portale → login → elenco è confermata.** "L'elenco di utenti e gruppi risponde: 7 utenti. Gruppi che il TAK Server userà come canali: PROVA Main (0 utenti), PROVA Squadra (1 utente)". `PROVA Main` lo crea TAK Portal da solo insieme all'agenzia (`services/autoCreateGroups.service.js`). **La console respinge chi non è amministratore**: `prova1lab`, entrato dal login, riceve "Permesso negato" |
 | 18/11/2026, 23:20 | Andrea decide: la prova con un telefono aspetta l'app di ICARO | Scritto il pulsante "Prova l'arruolamento di un utente" (console `2.0.0-alfa.7`, formato 7 delle schede): fa dal server le domande di un dispositivo che si arruola. Provato nella sessione contro un TAK Server finto su due porte e nella pagina con un browser vero. **Da provare sul server** con `prova1lab` |
 | 19/11/2026, notte | "Procedi" di Andrea: avvisi per email | Console `2.0.0-alfa.8`: "Imposta la posta" nella pagina Posta di servizio (prova prima di salvare) ed email quando lo stack fa una cosa da solo. Provato nella sessione con un fornitore finto che vuole cifratura e chiave, e nella pagina con un browser vero. **Da provare sul server** con i dati di Brevo: è la prima email vera dello stack |
+| 19/11/2026, 00:20 | "Aggiorna lo stack" dalla `56a4308` alla `dab79c5` | Andrea: "appena dopo l'aggiornamento sembra che tutto il sistema si disattivi e ci metta un paio di minuti prima di tornare raggiungibile". **Non si era spento niente: era lo stato della console a essere sbagliato.** Chi esegue i pulsanti resta in memoria con il codice di prima fino a fine lavoro; l'aggiornamento portava schede in formato 7; finito il lavoro ha rifatto lo stato leggendo le schede nuove con le regole vecchie (formati fino al 6): "le schede hanno errori", pulsanti fermi. Dopo 120 secondi la console ha chiesto uno stato nuovo, fatto da un programma appena partito, ed è tornato tutto. Riprodotto nella sessione: il codice della `56a4308` sulle schede della `dab79c5` trova 32 errori. Corretto nella console `2.0.0-alfa.9` |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -571,6 +572,22 @@ dell'utente (`LdapAuthenticator.applyGroupPrefixFilter` sul `memberOf`, senza ba
 l'indirizzo, dice il nome del canale come lo vedrà il TAK Server e quanti utenti ha il gruppo: "Gruppi che il
 TAK Server userà come canali: PROVA Squadra (1 utente)". **Confermato sul server alle 23:10**: la prova
 corretta trova i due gruppi dell'agenzia di prova, e l'utente dentro quello giusto.
+
+**Lo stato sbagliato dopo un aggiornamento (19/11, 00:20).** Le correzioni della `2.0.0-alfa.9`:
+
+- chi esegue i pulsanti, finito un lavoro, guarda se la versione dello stack sul disco è cambiata rispetto a
+  quando è partito. Se sì non rifà lo stato: lascia una richiesta di stato in coda e si rilancia al posto di sé
+  stesso (`os.execv`), così le schede nuove le legge il codice nuovo. Il lavoro resta segnato "in corso" finché
+  lo stato nuovo non c'è. Se rilanciarsi non riesce, va avanti come prima;
+- "Aggiorna lo stack" dice di premere "Aggiorna l'installazione" solo per i moduli installati di cui è
+  cambiata la cartella `servizi`. Prima lo diceva per qualunque file cambiato in un modulo: tre volte su tre,
+  il 18/11, non serviva. Il programma della prova dell'arruolamento, che usa solo il suo pulsante, è passato da
+  `servizi/` ad `azioni/`.
+
+Vale dall'aggiornamento successivo a quello che porta la `alfa.9`: durante quello, chi lavora è ancora il
+programma di prima. Le schede non cambiano formato tra la `dab79c5` e la `alfa.9`, quindi non si ripete.
+**Non ancora chiarito con Andrea** se in quei due minuti ha visto "Le schede hanno errori: i pulsanti sono
+fermi" (questo guasto) o una pagina di errore del browser (sarebbe un altro).
 
 **Ancora da vedere sul server**: i nomi dei moduli in "Chi sta usando il server"; la guardia che gira dopo il
 giro di sorveglianza; come si è comportata la pagina durante il secondo "Aggiorna lo stack" (Andrea ha scritto
