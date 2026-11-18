@@ -7,7 +7,7 @@
   "tipo": "servizio",
   "stato": "in-lavorazione",
   "oggi": {"fornitore": "takit", "nota": "Sul server in funzione c'è la console 1.4 di Takit-admin (admin.takit.org), che lancia gli script elencati in catalogo.json. Questa, che legge le schede dei moduli, è in costruzione e gira solo in prova."},
-  "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "GPL-3.0", "uso": "interno"},
+  "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno"},
   "richiede": ["ingresso", "identita"],
   "offre": [],
   "usa": ["https", "accesso-protetto", "identita-gestione"],

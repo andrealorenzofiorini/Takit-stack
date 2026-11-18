@@ -133,7 +133,7 @@ racconta_l_elenco() {
       echo "ERRORE: l'elenco risponde, ma non accetta l'utente di servizio (${ELENCO_ESITO#RIFIUTATO })."
       echo "  Finche' e' cosi' il TAK Server non puo' leggere utenti e gruppi. L'elenco tiene in memoria anche un rifiuto"
       echo "  dato mentre il login era in difficolta', e lo dimentica solo ripartendo: nella pagina del login premi"
-      echo "  \"Aggiorna l'installazione\", che lo fa ripartire e lo ricontrolla." ;;
+      echo "  \"Fai ripartire l'elenco di utenti e gruppi\". Se resta cosi' da dieci minuti lo stack lo preme da solo." ;;
     *)
       echo "ERRORE: l'elenco di utenti e gruppi non risponde (${ELENCO_ESITO#NON-RISPONDE })."
       if [ "$("$D" inspect -f '{{.State.Running}}' "$ELENCO" 2>/dev/null)" != "true" ]; then

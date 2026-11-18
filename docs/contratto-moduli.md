@@ -8,7 +8,8 @@ obbligatorie; un elenco può essere vuoto. Il formato 2 aggiunge due voci facolt
 descritte più sotto. Il formato 3 aggiunge le voci che servono a una macchina: come si misura il modulo, dove
 stanno i suoi dati, quali servizi accende. Il formato 4 permette a un pulsante di chiedere qualcosa
 all'amministratore e di lasciargli un file da scaricare. Il formato 5 permette a una pagina dietro al login di
-lasciare aperti alcuni percorsi a chi non è entrato. Ogni formato tiene tutto quello dei precedenti. Una
+lasciare aperti alcuni percorsi a chi non è entrato. Il formato 6 permette a un modulo di avere un controllo in
+più e un rimedio che lo stack preme da solo. Ogni formato tiene tutto quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
@@ -147,6 +148,8 @@ Senza questa voce il modulo ha il disegno generico (`cubo`).
 | ogni sottodominio di `indirizzi` | `porta_locale` | La porta, su questo server, a cui l'ingresso manda chi arriva a quell'indirizzo |
 | un sottodominio di `indirizzi` con accesso `certificato` | `certificato_pubblico` (formato 4) | Si scrive `true`. Il modulo risponde da solo sulle sue porte, ma gli serve un certificato pubblico (Let's Encrypt) per quel nome: l'ingresso lo ottiene e lo rinnova, senza mandare niente a nessuna porta. I file del modulo lo trovano in `$TAKIT_CERTIFICATI_PUBBLICI/<chi lo ha rilasciato>/<nome>/<nome>.crt` e `.key`. Che cosa farne lo decide il modulo |
 | un sottodominio di `indirizzi` con accesso `login` o `login-amministratori` | `aperti` (formato 5) | Un elenco, da 1 a 12, di percorsi che restano aperti a chi non è entrato (una richiesta di accesso, un'immagine). Un percorso inizia con `/` e può finire con `*` ("tutto quello che inizia così"); non può essere l'intera pagina. L'ingresso li manda al modulo senza chiedere al login, e senza nessuna delle intestazioni che dicono chi è entrato |
+| `controllo` di tipo `tcp` o `http` | `in_piu` (formato 6) | Un file `.sh` del modulo, lanciato solo se la porta o la pagina rispondono: esce con 0 se va tutto bene e dice perché nell'ultima riga. Serve per un pezzo del modulo che può guastarsi mentre il resto risponde (l'elenco di utenti e gruppi del login). Se non va, il modulo risulta "da guardare" |
+| `controllo` con `in_piu` | `rimedio` (formato 6) | L'`id` di un pulsante dello stesso modulo, senza `chiede`, `consegna` e `conferma`. Quando il controllo in più non va da due giri di sorveglianza, lo stack lo preme da solo (`takit_console.py guardia`, dopo ogni giro). Non lo preme a server acceso da meno di 15 minuti, a meno di 15 minuti dal rimedio precedente, più di 3 volte in 24 ore, o mentre la console sta già lavorando |
 | scheda | `servizi.file` | Il file Docker Compose del modulo, dentro la sua cartella |
 | scheda | `servizi.prepara`, `servizi.dopo` | File `.sh` del modulo che il motore lancia prima e dopo l'accensione, come amministratore: per quello che Docker Compose da solo non sa fare (aprire un pacchetto, creare certificati, registrare un amministratore). Devono potersi rilanciare senza danni |
 | scheda | `servizi.accesso_protetto` | Solo per il modulo che fa il login: la porta a cui l'ingresso chiede se uno è entrato |

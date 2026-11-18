@@ -80,4 +80,13 @@ Le stesse verifiche girano da sole su GitHub a ogni modifica.
 
 ## Licenza
 
-GPL-3.0, come `Takit-admin` e `mesh2tak`. Vedi [LICENSE](LICENSE).
+**AGPL-3.0-or-later** (GNU Affero General Public License, versione 3 o successive). Vedi [LICENSE](LICENSE).
+
+In parole semplici: lo stack si può usare, studiare, modificare e passare ad altri, senza pagare nulla. Chi
+lo modifica e lo fa usare ad altri, anche solo attraverso la rete come fa la console, deve offrire a quelle
+persone il sorgente della sua versione, con la stessa licenza. Per questo la console porta in ogni pagina il
+collegamento al sorgente.
+
+Fino al 18/11/2026 la licenza era GPL-3.0. È cambiata, per decisione di chi ha scritto lo stack, per poter
+riusare pezzi di infra-TAK, che è AGPL-3.0: quali pezzi, e da dove vengono, è scritto in
+`docs/provenienza.md`. `Takit-admin` e `mesh2tak` restano nei loro repository, con la loro licenza (GPL-3.0).

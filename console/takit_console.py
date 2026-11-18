@@ -64,7 +64,7 @@ AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni",
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.4"
+VERSIONE = "2.0.0-alfa.5"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -80,6 +80,12 @@ ACCESSO = ("pubblico", "accesso-diretto.json")
 UTENTE_DIRETTO = "accesso-diretto"
 # Chi risulta aver premuto i pulsanti che lo stack preme da solo, ogni notte (voce "ogni_notte" di un'azione).
 UTENTE_DI_NOTTE = "takit-di-notte"
+UTENTE_DI_GUARDIA = "takit-di-guardia"     # chi ha premuto un rimedio: lo stack, da solo, dopo un giro di sorveglianza
+RIMEDI = ("rimedi.json",)                  # quando sono stati premuti i rimedi, modulo per modulo
+# Le protezioni contro i rimedi a catena (l'impostazione e' quella del "Guard Dog" di infra-TAK, riscritta):
+PAUSA_DOPO_L_AVVIO = 15 * 60               # a server appena acceso i moduli stanno ancora partendo: non si tocca nulla
+PAUSA_TRA_RIMEDI = 15 * 60                 # dopo un rimedio si aspetta che faccia effetto
+RIMEDI_AL_GIORNO = 3                       # oltre, serve una persona: un rimedio che non rimedia non va ripetuto all'infinito
 BISCOTTO = "takit_sessione"
 SESSIONE_ORE = 12
 TENTATIVI = 5               # password sbagliate prima della pausa
@@ -381,7 +387,7 @@ def genera_stato(imp: Impianto) -> dict:
                     "stato": profilo["stato"] if profilo else ""},
         "dominio": imp.dominio, "estensioni": len(imp.estensioni),
         "accesso_diretto": {"aperto": accesso_aperto(imp) is not None, "porta": imp.porta_diretta},
-        "stack": {"versione": macchina.versione_dello_stack(imp.radice),
+        "stack": {"versione": macchina.versione_dello_stack(imp.radice), "sorgente": macchina.sorgente_dello_stack(imp.radice),
                   # quante modifiche sono uscite dopo questa versione; 0 anche quando non si e' riusciti a saperlo
                   "nuove": max(0, int(trovati["stack"].get("nuove") or 0)) if isinstance(trovati.get("stack"), dict) else 0},
         "radice": imp.radice, "impianto": imp.file or "",
@@ -756,6 +762,53 @@ def cmd_notte(imp: Impianto) -> int:
     return 0
 
 
+def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Optional[int] = None) -> int:
+    """Dopo ogni giro di sorveglianza: se il controllo in piu' di un modulo non va da due giri e la sua scheda
+    nomina un rimedio, mette in coda quel pulsante. Lo esegue chi lavora, e nella console resta il risultato,
+    premuto da "lo stack, da solo". Non preme nulla a server appena acceso, subito dopo un altro rimedio, oltre
+    tre volte in un giorno, o mentre la console sta gia' facendo un lavoro."""
+    s = carica_stack(imp)
+    if s.errori:
+        print("ERRORE: le schede hanno errori: la guardia non preme nulla.")
+        return 2
+    adesso = time.time() if adesso is None else adesso
+    acceso_da = macchina.acceso_da() if acceso_da is None else acceso_da
+    misurati = (leggi_json(imp.p(*salute.FILE)) or {}).get("moduli") or {}
+    premuti = leggi_json(imp.p(*RIMEDI))
+    premuti = premuti if isinstance(premuti, dict) else {}
+    installati, servizio, cambiato = leggi_installati(imp), Servizio(imp), False
+    for mid in moduli_in_uso(s, imp):
+        m, v = s.moduli[mid], misurati.get(mid)
+        rimedio = m["controllo"].get("rimedio") if controlla.almeno(m, 6) else None
+        if not rimedio or not isinstance(v, dict) or not (v.get("in_piu") and v.get("tipo") == "errore"):
+            continue
+        if int(v.get("falliti") or 0) < salute.GIRI_PER_CADERE or not (installati.get(mid) or {}).get("acceso"):
+            continue
+        nome_pulsante = next((a["nome"] for a in controlla.azioni_di(m) if a["id"] == rimedio), rimedio)
+        quando = [t for t in premuti.get(mid, []) if isinstance(t, (int, float)) and adesso - t < 86400]
+        if acceso_da is not None and acceso_da < PAUSA_DOPO_L_AVVIO:
+            print(f"  {m['nome']}: da guardare, ma il server è acceso da poco. Aspetto il prossimo giro.")
+        elif quando and adesso - max(quando) < PAUSA_TRA_RIMEDI:
+            print(f"  {m['nome']}: da guardare, ma il rimedio è stato premuto da poco. Aspetto che faccia effetto.")
+        elif len(quando) >= RIMEDI_AL_GIORNO:
+            print(f"ERRORE: {m['nome']}: il rimedio \"{nome_pulsante}\" è già stato premuto {len(quando)} volte in un giorno "
+                  "e non è bastato. Non lo premo più: serve una persona.")
+        elif servizio.in_corso() or any(e_lavoro_vero(n) for n in servizio.coda()):
+            print(f"  {m['nome']}: da guardare, ma la console sta già facendo un lavoro. Aspetto il prossimo giro.")
+        else:
+            for d in (LAVORI, TMP):
+                os.makedirs(imp.p(*d), exist_ok=True)
+            metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DI_GUARDIA,
+                                "modulo": mid, "azione": rimedio})
+            quando.append(int(adesso))
+            print(f"  in coda: {m['nome']}, {nome_pulsante} ({v.get('testo') or 'il controllo non va'})")
+        if quando != premuti.get(mid):
+            premuti[mid], cambiato = quando, True
+    if cambiato:
+        scrivi_json(imp.p(*RIMEDI), premuti, 0o644)
+    return 0
+
+
 def e_lavoro_vero(nome: str) -> bool:
     return not any(nome.endswith(f"-{t}.json") for t in SENZA_ATTESA)
 
@@ -1085,7 +1138,8 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
                 return ""
             # dal login: l'amministratore lo scrive l'ingresso, dopo aver tolto quello che manda il browser
             u = (self.headers.get("X-Authentik-Username") or "").strip()
-            return u if RE_UTENTE.match(u) and u != UTENTE_DIRETTO else ""
+            # i nomi con cui lavora lo stack da solo non li puo' portare una persona
+            return u if RE_UTENTE.match(u) and u not in (UTENTE_DIRETTO, UTENTE_DI_NOTTE, UTENTE_DI_GUARDIA) else ""
 
         def _pagina_accesso(self, nota: str = "") -> None:
             if accesso_aperto(servizio.imp) is None:
@@ -1351,6 +1405,7 @@ def main(argomenti: Optional[List[str]] = None) -> int:
                         ("stato", "stampa lo stato che la pagina mostrerebbe"),
                         ("anteprima", "scrive la pagina in un file solo"),
                         ("notte", "il giro di ogni notte: mette in coda i pulsanti che lo stack preme da solo"),
+                        ("guardia", "dopo un giro di sorveglianza: mette in coda i rimedi dei moduli che non vanno"),
                         ("apri-accesso", "apre il secondo accesso: chiede di scegliere la password"),
                         ("chiudi-accesso", "chiude il secondo accesso")):
         c = sotto.add_parser(nome, help=aiuto)
@@ -1375,6 +1430,8 @@ def main(argomenti: Optional[List[str]] = None) -> int:
         return cmd_lavora(imp, a.sempre)
     if a.comando == "notte":
         return cmd_notte(imp)
+    if a.comando == "guardia":
+        return cmd_guardia(imp)
     if a.comando == "stato":
         print(json.dumps(genera_stato(imp), ensure_ascii=False, indent=1))
         return 0

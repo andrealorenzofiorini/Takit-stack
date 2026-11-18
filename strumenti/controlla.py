@@ -25,8 +25,11 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 5                # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 6                # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6)  # i formati che si leggono: le schede dei formati vecchi restano valide
+# dal formato 6 il controllo di un modulo (tcp o http) puo' avere un controllo in piu' ("in_piu": un file .sh del
+# modulo, che esce con 0 se va tutto bene e dice perche' nell'ultima riga) e un rimedio ("rimedio": il pulsante del
+# modulo che lo stack preme da solo quando quel controllo in piu' non va)
 TIPI = ("servizio", "strumento", "esterno")
 STATI_MODULO = ("previsto", "in-lavorazione", "pronto")
 STATI_PROFILO = ("bozza", "previsto", "in-lavorazione", "pronto")
@@ -465,6 +468,24 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
             errori.append(f"{dove}: 'controllo.file' vale solo per i controlli di tipo stato")
         else:
             errori += _file_del_modulo(dove, "'controllo.file'", c["file"], RE_FILE_AZIONE, cartella_sul_disco)
+    for chiave in ("in_piu", "rimedio"):
+        if chiave in c and not almeno(m, 6):
+            errori.append(f"{dove}: 'controllo.{chiave}' c'e' dal formato 6")
+    if almeno(m, 6) and "in_piu" in c:
+        if c.get("tipo") not in ("tcp", "http"):
+            errori.append(f"{dove}: 'controllo.in_piu' si aggiunge a un controllo tcp o http")
+        else:
+            errori += _file_del_modulo(dove, "'controllo.in_piu'", c["in_piu"], RE_FILE_AZIONE, cartella_sul_disco)
+    if almeno(m, 6) and "rimedio" in c:
+        pulsanti = {a.get("id"): a for a in m.get("azioni", []) if isinstance(a, dict)}
+        pulsante = pulsanti.get(c["rimedio"]) if isinstance(c["rimedio"], str) else None
+        if "in_piu" not in c:
+            errori.append(f"{dove}: 'controllo.rimedio' vale solo insieme a 'controllo.in_piu'")
+        elif pulsante is None:
+            errori.append(f"{dove}: 'controllo.rimedio' deve essere l'id di un pulsante di questo modulo")
+        elif any(k in pulsante for k in ("chiede", "consegna", "conferma")):
+            errori.append(f"{dove}: il pulsante del rimedio non puo' chiedere nulla, consegnare un file o volere una conferma: "
+                          "lo preme lo stack, da solo")
     for i, d in enumerate(m["dati"]):
         if not isinstance(d, dict):
             continue

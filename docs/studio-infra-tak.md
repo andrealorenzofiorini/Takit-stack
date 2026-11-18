@@ -1,8 +1,9 @@
 # La console di infra-TAK: che cosa prendere
 
 Studio del 18/11/2026, sull'archivio `infra-TAK-main.zip` caricato da Andrea (versione `10.4.1-alpha`).
-infra-TAK è **AGPL-3.0**: da lì si prendono fatti e idee. Nessuna riga di codice, di stile o di testo è stata
-copiata; quello che è entrato nello stack è scritto da capo, a modo nostro.
+infra-TAK è **AGPL-3.0**. Lo studio e le prime cose prese sono stati fatti senza copiare nulla. Lo stesso
+giorno Andrea ha deciso che se ne può prendere anche codice e che tutto lo stack passa ad AGPL-3.0: i pezzi
+presi sono elencati in `provenienza.md` ("Codice preso da altri").
 
 ## Com'è fatta
 
@@ -29,8 +30,8 @@ copiata; quello che è entrato nello stack è scritto da capo, a modo nostro.
 | Diagnostica da mandare all'assistenza, con password tolte | C'è dal 18/11 (rapporto) | Idee per dopo: "che cosa è cambiato su questo server", prova dei nomi e delle porte visti da fuori, invio per email |
 | Registro dell'operazione in corso che si riaggancia se si ricarica; "solo errori"; "copia" | C'è il testo dell'operazione in corso e la copia | Dopo: "solo errori" |
 | L'ultima operazione fallita resta sulla pagina del modulo finché una riesce | C'è | Niente da fare |
-| Sorveglianza che ripara: controlli a intervalli, riavvio dopo più fallimenti di fila, protezioni contro i riavvii a catena (attesa dopo l'avvio, pausa dopo ogni riavvio, al massimo 3 al giorno), avvisi solo dopo più fallimenti, pausa degli avvisi durante i lavori, nome del server negli avvisi | Un giro ogni 5 minuti che misura e avvisa per email (da provare); non ripara | **Da fare, primo della lista**: il rimedio automatico per l'elenco del login (vedi sotto) |
-| Scadenza delle autorità di certificazione con avvisi a scalare (90, 75, 60, 45, 30 giorni, poi ogni giorno) | Manca (era già tra le cose da fare) | Da fare, nel giro di notte |
+| Sorveglianza che ripara: controlli a intervalli, riavvio dopo più fallimenti di fila, protezioni contro i riavvii a catena (attesa dopo l'avvio, pausa dopo ogni riavvio, al massimo 3 al giorno), avvisi solo dopo più fallimenti, pausa degli avvisi durante i lavori, nome del server negli avvisi | Un giro ogni 5 minuti che misura e avvisa per email (da provare); non ripara | **Presa (18/11)**: una scheda può nominare un controllo in più e il suo rimedio; la guardia lo preme da sola, con le stesse protezioni. Il primo è l'elenco del login. Restano: pausa degli avvisi, nome del server negli avvisi |
+| Scadenza delle autorità di certificazione con avvisi a scalare (90, 75, 60, 45, 30 giorni, poi ogni giorno) | Mancava | **Presa (18/11), con il suo codice adattato**: pulsante "Controlla le scadenze dei certificati" del TAK Server, premuto anche ogni notte |
 | Controllo del disco con soglie, pulizia della cache di Docker quando il disco si riempie | Ora il disco si vede nel Riepilogo; nessuna pulizia | Da fare con la sorveglianza |
 | Memoria di scambio da 4 GB | Non c'era; il laboratorio ne era senza | **Presa (18/11, decisione di Andrea)**: la crea `installa.sh` sui server nuovi; sugli altri, il pulsante "Crea la memoria di scambio" |
 | Avvio a scaglioni dopo un riavvio (prima il TAK Server, poi gli altri uno alla volta) | Non c'è | Da valutare dopo aver visto un riavvio del laboratorio con tutti i moduli |
@@ -50,8 +51,8 @@ Nei commenti del programma c'è l'esperienza di molti server. Riguarda da vicino
   rifare i controlli caricava Authentik. In più tiene un controllo ogni 5 minuti che prova l'utente di
   servizio e, se non entra, rifà l'avamposto. È la conferma dal campo di quello che si legge nel programma
   dell'avamposto: con una durata, ogni tanto l'utente di servizio resta rifiutato finché l'avamposto non
-  riparte. Noi: senza durata, e ripartenza verificata a ogni "Aggiorna l'installazione" del login. **Ci manca
-  il controllo periodico che lo ripara da solo.**
+  riparte. Noi: senza durata, ripartenza verificata a ogni "Aggiorna l'installazione" del login e, dal 18/11,
+  il controllo ogni 5 minuti che lo fa ripartire da solo.
 - **Passi del flusso**: con `evaluate_on_plan` e `re_evaluate_policies` tutti e due veri, il database di
   Authentik va al massimo anche a riposo. Da noi valgono già i valori giusti; dal 18/11 sono scritti nel file.
 - **Un utente nuovo non arriva subito all'elenco**: Authentik non avvisa l'avamposto quando cambia un utente
@@ -72,9 +73,10 @@ Nei commenti del programma c'è l'esperienza di molti server. Riguarda da vicino
 
 ## In che ordine il resto
 
-1. Rimedio automatico per l'elenco del login, nel giro ogni 5 minuti: se l'utente di servizio è rifiutato e
-   il login risponde, far ripartire l'elenco, con le protezioni contro i riavvii a catena.
-2. Avvisi di scadenza per autorità e certificati.
-3. Soglie del disco negli avvisi.
-4. Certificati del TAK Server dalla console; aggiornamento del pacchetto di TAK Server.
-5. "Solo errori" nei registri; "che cosa è cambiato" nel rapporto.
+Fatti il 18/11: il rimedio automatico per l'elenco del login e gli avvisi di scadenza dei certificati.
+
+1. Soglie del disco negli avvisi; un'email quando la guardia preme un rimedio o una notte dà un avviso.
+2. Certificati del TAK Server dalla console (nuova intermedia, revoca, certificato per un programma): è il
+   pezzo dove conviene di più partire dal codice di infra-TAK, perché la procedura è delicata.
+3. Aggiornamento del pacchetto di TAK Server.
+4. "Solo errori" nei registri; "che cosa è cambiato" nel rapporto.

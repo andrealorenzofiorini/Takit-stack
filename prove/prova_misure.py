@@ -147,7 +147,8 @@ class NellaConsole(unittest.TestCase):
         self.assertEqual(leggi_json(self.imp.p(*misure.CONTENITORI)), {ID1: "takit-identita-db-1", ID2: "takit-nucleo-tak-server-1"})
         self.assertEqual(stat.S_IMODE(os.stat(self.imp.p(*misure.CONTENITORI)).st_mode), 0o644)       # lo legge chi serve la pagina
         stato = c.Servizio(self.imp).stato("andrea")
-        self.assertEqual(stato["stack"], {"versione": misure.versione_dello_stack(RADICE), "nuove": 0})
+        self.assertEqual(stato["stack"], {"versione": misure.versione_dello_stack(RADICE), "nuove": 0,
+                                          "sorgente": misure.sorgente_dello_stack(RADICE)})
         self.assertEqual((stato["radice"], stato["impianto"]), (RADICE, self.imp.file))
         self.assertIn("carico", stato["server"])
         self.assertIn("processori", stato["server"])

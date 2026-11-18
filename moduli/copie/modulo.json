@@ -7,7 +7,7 @@
   "tipo": "strumento",
   "stato": "in-lavorazione",
   "oggi": {"fornitore": "takit", "nota": "Sul server in funzione c'è la copia di Takit-admin verso Cloudflare R2, con un elenco fisso di cose da copiare. Questa legge le schede."},
-  "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "GPL-3.0", "uso": "interno"},
+  "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno"},
   "richiede": [],
   "offre": [],
   "usa": ["archivio-s3"],

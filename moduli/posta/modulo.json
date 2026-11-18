@@ -7,7 +7,7 @@
   "tipo": "strumento",
   "stato": "in-lavorazione",
   "oggi": {"fornitore": "infra-TAK", "nota": "Email Relay di infra-TAK verso Brevo. I nostri programmi oggi passano da un indirizzo interno di Guard Dog: è il primo filo da tagliare."},
-  "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "GPL-3.0", "uso": "interno"},
+  "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno"},
   "richiede": [],
   "offre": ["posta"],
   "usa": ["smtp-esterno"],

@@ -226,6 +226,11 @@ pagina di quelli si preme "Aggiorna l'installazione".
 Che una versione nuova è uscita lo dice il Riepilogo: lo guarda il controllo di ogni mattina (e il pulsante
 "Controlla gli aggiornamenti"), con `git fetch`, senza cambiare i file.
 
+**La guardia** (dal 18/11): dopo ogni giro di sorveglianza `takit_console.py guardia` guarda se un modulo ha
+un controllo in più che non va da due giri e un rimedio nella scheda, e in quel caso mette in coda quel
+pulsante, con le protezioni contro i rimedi a catena. Nelle "Ultime operazioni" compare premuto da "lo stack,
+da solo". Quando sono stati premuti i rimedi è scritto in `<lavoro>/rimedi.json`.
+
 Se la console non si apre, resta il comando nel terminale: `sudo bash /opt/takit-stack/aggiorna.sh`.
 
 "Crea la memoria di scambio", nella stessa pagina, dà al server 4 GB di riserva sul disco per i picchi di

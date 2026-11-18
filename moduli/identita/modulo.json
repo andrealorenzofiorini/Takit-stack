@@ -1,5 +1,5 @@
 {
-  "formato": 3,
+  "formato": 6,
   "id": "identita",
   "nome": "Login unico (Authentik)",
   "icona": "chiave",
@@ -19,12 +19,16 @@
   "dati": [
     {"nome": "database", "tipo": "database", "nota": "Utenti, gruppi, applicazioni, regole. Senza, cambiano anche i codici consegnati a ICARO.", "esporta": "copie/esporta-db.sh"}
   ],
-  "controllo": {"tipo": "http", "bersaglio": "pagina di login", "porta": 9000, "percorso": "/-/health/live/"},
+  "controllo": {"tipo": "http", "bersaglio": "pagina di login", "porta": 9000, "percorso": "/-/health/live/",
+                "in_piu": "servizi/elenco/guardia.sh", "rimedio": "riavvia-elenco"},
   "servizi": {"file": "servizi/compose.yaml", "accesso_protetto": 9000, "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh"},
   "azioni": [
     {"id": "controlla-elenco", "nome": "Controlla l'elenco di utenti e gruppi",
      "descrizione": "Fa all'elenco (LDAP) le stesse domande che gli fa il TAK Server e dice quanti utenti e quali canali trova. Non cambia nulla.",
-     "file": "azioni/controlla-elenco.sh", "argomenti": []}
+     "file": "azioni/controlla-elenco.sh", "argomenti": []},
+    {"id": "riavvia-elenco", "nome": "Fai ripartire l'elenco di utenti e gruppi",
+     "descrizione": "È il rimedio quando l'elenco non accetta più il TAK Server: lo fa ripartire e lo ricontrolla. Per qualche secondo il TAK Server non legge utenti e gruppi. Lo stack lo preme anche da solo, se l'elenco non va da dieci minuti.",
+     "file": "azioni/riavvia-elenco.sh", "argomenti": []}
   ],
   "versione": {"variabile": "IDENTITA_VERSIONE", "provata": "2026.8.3", "novita": {"github": "goauthentik/authentik", "togli": "version/"}}
 }

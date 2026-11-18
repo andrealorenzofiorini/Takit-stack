@@ -201,7 +201,7 @@ function tra(ms){clearTimeout(orologio);if(!FINTO)orologio=setTimeout(aggiorna,m
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
 const segno=t=>{const s=el("span","segno "+t,SEGNI[t]);s.setAttribute("aria-hidden","true");return s;};
 // chi ha lanciato un'operazione: i pulsanti che lo stack preme da solo, ogni notte, non hanno una persona dietro
-function daChi(u){return u==="takit-di-notte"?"lo stack, da solo":u;}
+function daChi(u){return u==="takit-di-notte"||u==="takit-di-guardia"?"lo stack, da solo":u;}
 function quando(s){
   if(!s)return "";
   const d=new Date(s*1000), ora=new Date(), min=Math.round((ora-d)/60000);
@@ -844,6 +844,12 @@ function disegna(forza){
   const chi=FINTO?"Anteprima: i pulsanti non fanno nulla":"Collegato come "+stato.utente;
   document.getElementById("sotto").textContent=chi;
   const c=document.getElementById("chi");c.replaceChildren(el("b",null,stato.profilo.nome),el("div",null,chi),el("div",null,"Versione "+stato.console+(stato.stack&&stato.stack.versione?" · "+stato.stack.versione:"")));
+  /* la licenza (AGPL-3.0) chiede che chi usa la pagina possa avere il sorgente di questa versione */
+  const lic=el("div");
+  if(stato.stack&&stato.stack.sorgente){const a=el("a",null,"Sorgente");a.href=stato.stack.sorgente+(stato.stack.versione?"/tree/"+stato.stack.versione:"");a.target="_blank";a.rel="noopener";
+    lic.append(a);lic.append(" · licenza AGPL-3.0");}
+  else lic.append("Licenza AGPL-3.0");
+  c.append(lic);
   document.getElementById("sotto-marca").textContent=stato.dominio||"console";
   disegnaSchede();
   const p=document.getElementById("pannello");p.replaceChildren();

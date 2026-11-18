@@ -337,6 +337,8 @@ Description=takit: giro di sorveglianza dei moduli
 Type=oneshot
 ExecStart={py} {imp.radice}/strumenti/salute.py giro --impianto {file}
 SuccessExitStatus=1
+# dopo ogni giro, la guardia: se un modulo ha un rimedio per quello che non va, lo mette in coda
+ExecStartPost=-{console} guardia --impianto {file}
 """,
         "takit-salute.timer": testa + """[Unit]
 Description=takit: sorveglianza ogni cinque minuti

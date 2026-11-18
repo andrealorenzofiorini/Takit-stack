@@ -11,7 +11,7 @@ da questo repository; un'estensione aggiunge e non ridefinisce; un profilo può 
 il modulo di esempio deve entrare senza modificare lo stack. Vedi
 [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
 
-**La licenza è GPL-3.0.** (Andrea, creando il repository)
+**La licenza è GPL-3.0.** (Andrea, creando il repository) **Superata il 18/11/2026: tutto lo stack è AGPL-3.0, vedi più sotto.**
 Come `Takit-admin` e `mesh2tak`.
 
 **Si parte con lo sviluppo di uno stack modulare, in un repository nuovo.** (Andrea)
@@ -300,6 +300,23 @@ rotazione delle autorità di certificazione); dove è piccolo si continua a scri
 programma di infra-TAK è costruito attorno a un impianto diverso dal nostro e quasi nulla si incolla così
 com'è.
 
+**Tutto lo stack passa ad AGPL-3.0.** (Andrea, 18/11)
+Una licenza sola, la stessa di infra-TAK e di TAK Portal: si può riusarne il codice senza tenere il conto
+file per file. Chi modifica lo stack e lo fa usare ad altri deve offrire loro il sorgente della sua versione;
+per questo la console porta in ogni pagina il collegamento "Sorgente". Fino al 18/11 la licenza era GPL-3.0
+(prima decisione di questo file). `Takit-admin` e `mesh2tak` restano GPL-3.0 nei loro repository.
+
+**La sorveglianza può anche riparare, con un freno.** (Claude, sull'esempio del "Guard Dog" di infra-TAK)
+Una scheda può dire quale pulsante è il rimedio a un suo controllo (formato 6). Lo stack lo preme da solo
+dopo due giri andati male, e mai: a server appena acceso, a meno di un quarto d'ora dal rimedio precedente,
+più di tre volte in un giorno, o mentre la console sta lavorando. Oltre, serve una persona: un rimedio che
+non rimedia non va ripetuto all'infinito. Il primo è l'elenco di utenti e gruppi del login.
+
+**Le scadenze dei certificati del TAK Server si guardano ogni notte.** (Claude; la regola degli avvisi è
+presa da infra-TAK)
+Avviso a 90, 75, 60 e 45 giorni, poi ogni giorno sotto i 30, quando diventa un errore e resta in rosso nella
+console. Vale per le due autorità, il certificato del server, quello dell'amministratore e quello dei moduli.
+
 **Il server ha una memoria di scambio da 4 GB.** (Andrea, 18/11, su consiglio di Claude)
 Su un server da 8 GB con TAK Server, login e portale è la rete di sicurezza contro i picchi: senza, quando
 la memoria finisce il sistema ferma di colpo un programma. La crea `installa.sh` su un server nuovo e, su uno
@@ -320,10 +337,6 @@ agli avamposti di Authentik, e quello che si aggiungerà al flusso delle pagine 
 
 ## Ancora da decidere
 
-- Con che licenza pubblicare lo stack, ora che può contenere codice di infra-TAK: tutto AGPL-3.0 (una licenza
-  sola, nessuna contabilità file per file; chi modifica lo stack e lo fa usare ad altri deve pubblicare le
-  sue modifiche), oppure GPL-3.0 per i nostri file e AGPL-3.0 solo per quelli che vengono da infra-TAK (due
-  licenze da tenere separate). Consigliata la prima. Finché non è deciso non si copia nulla.
 - Se far ripartire l'elenco ogni notte, per dare un limite (un giorno) a password cambiate e chiavi di
   arruolamento scadute che l'elenco ricorda. Contro: per qualche secondo, di notte, il TAK Server non
   legge utenti e gruppi, e non è ancora provato che cosa vede un telefono che si collega proprio allora.

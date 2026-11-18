@@ -374,6 +374,32 @@ esac
         self.assertIn("per Authentik il file takit/takit-elenco.yaml e' nello stato: error", r.stdout)
         self.assertFalse(os.path.exists(self.registro))                    # ne' ripartenze ne' domande
 
+    def test_il_controllo_in_piu_del_login_dice_in_una_riga_se_l_elenco_va(self):
+        self.risponde("PRONTO 12 tak_Varese")
+        r = self.lancia("servizi", os.path.join("elenco", "guardia.sh"))
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "elenco di utenti e gruppi pronto (12 utenti)"))
+        for risposta, atteso in (("RIFIUTATO invalidCredentials", "l'elenco di utenti e gruppi non accetta l'utente di servizio: il TAK Server non legge utenti e gruppi"),
+                                 ("NON-RISPONDE LDAPSocketOpenError", "l'elenco di utenti e gruppi non risponde: il TAK Server non legge utenti e gruppi")):
+            self.risponde(risposta)
+            r = self.lancia("servizi", os.path.join("elenco", "guardia.sh"))
+            self.assertEqual((r.returncode, r.stdout.strip().split("\n")[-1]), (1, atteso))
+        self.assertNotIn("restart", self.chiamate())                                # il controllo non cambia nulla
+
+    def test_il_rimedio_fa_ripartire_l_elenco_e_lo_ricontrolla(self):
+        self.risponde("PRONTO 12 tak_Varese")
+        r = self.lancia("azioni", "riavvia-elenco.sh")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.chiamate().count("restart takit-identita-ldap-1"), 1)
+        self.assertIn("== In breve\n✔ L'elenco di utenti e gruppi risponde: 12 utenti.", r.stdout)
+        # se dopo la ripartenza resta rifiutato lo dice come errore, e dice che cosa fare
+        os.unlink(self.registro)
+        self.risponde("RIFIUTATO invalidCredentials")
+        r = self.lancia("azioni", "riavvia-elenco.sh")
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.chiamate().count("restart takit-identita-ldap-1"), 3)
+        self.assertIn("Dopo la ripartenza l'elenco non e' pronto", r.stdout)
+        self.assertIn("Prepara un rapporto per l'assistenza", r.stdout)
+
     def test_quando_l_elenco_risponde_dice_quanti_utenti_e_quali_canali(self):
         self.risponde("PRONTO 12 tak_Soccorso, tak_Varese")
         r = self.pulsante()
@@ -396,7 +422,7 @@ esac
 
     def test_ogni_guasto_ha_la_sua_spiegazione(self):
         casi = (("RIFIUTATO invalidCredentials", "non accetta l'utente di servizio (invalidCredentials)"),
-                ("RIFIUTATO invalidCredentials", "premi\n  \"Aggiorna l'installazione\", che lo fa ripartire e lo ricontrolla"),
+                ("RIFIUTATO invalidCredentials", "premi\n  \"Fai ripartire l'elenco di utenti e gruppi\". Se resta cosi' da dieci minuti lo stack lo preme da solo."),
                 ("SOLO-SE-STESSO", "non puo' leggerlo tutto"),
                 ("NON-RISPONDE LDAPSocketOpenError", "non risponde (LDAPSocketOpenError)"),
                 ("", "il contenitore di Authentik non e' acceso"))

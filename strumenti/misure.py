@@ -192,6 +192,25 @@ def versione_dello_stack(radice: str) -> str:
     return ""
 
 
+def sorgente_dello_stack(radice: str) -> str:
+    """L'indirizzo web del repository da cui e' stato scaricato lo stack, per il collegamento "Sorgente" della
+    console (la licenza AGPL-3.0 chiede di offrirlo a chi la usa). Letto dal file di git; restano solo
+    proprietario e nome del repository: un nome utente o una chiave scritti nell'indirizzo non escono da qui."""
+    dentro = False
+    for riga in _leggi(os.path.join(radice, ".git", "config")).splitlines():
+        riga = riga.strip()
+        if riga.startswith("["):
+            dentro = riga == '[remote "origin"]'
+            continue
+        m = re.match(r"^url\s*=\s*(\S+)$", riga) if dentro else None
+        if not m:
+            continue
+        dove = re.match(r"^(?:https://(?:[^/@\s]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)"
+                        r"([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9._-]{1,100}?)(?:\.git)?/?$", m.group(1))
+        return f"https://github.com/{dove.group(1)}/{dove.group(2)}" if dove else ""
+    return ""
+
+
 def main(argomenti=None) -> int:
     ap = argparse.ArgumentParser(description="Misure del server.")
     ap.add_argument("comando", choices=("stato",))

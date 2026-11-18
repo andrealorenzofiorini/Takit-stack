@@ -5,6 +5,9 @@ Come si misura un modulo lo dice la voce "controllo" della sua scheda (formato 3
   tcp    con "porta": la porta locale deve accettare un collegamento
   http   con "porta" (e "percorso"): la pagina locale deve rispondere senza errori del server
   stato  con "file": un file .sh del modulo, che esce con 0 se va tutto bene e dice perche' nell'ultima riga
+Dal formato 6 un controllo tcp o http puo' avere un controllo in piu' ("in_piu"): un file come quello di "stato",
+lanciato solo se la porta o la pagina rispondono. Serve per un pezzo del modulo che puo' guastarsi anche quando
+il resto risponde. Se la scheda nomina anche un "rimedio", a premerlo ci pensa la console (takit_console.py guardia).
 Una scheda che non dice come misurare il modulo non e' un errore: il modulo resta "non misurato".
 
 Uso
@@ -34,8 +37,32 @@ ATTESA_FILE = 30
 GIRI_PER_CADERE = 2
 
 
+def _lancia_il_file(s, imp: Impianto, mid: str, file: str):
+    """Lancia un file .sh del modulo. Restituisce (codice, ultima riga scritta), oppure (None, perche' non si puo')."""
+    cartella = s.cartella_di[mid]
+    percorso, perche = file_sicuro(cartella, file)
+    if perche:
+        return None, perche
+    codice, uscita = lancia_e_segui(["/bin/bash", percorso], cartella, ambiente_azione(imp, mid, cartella, "salute"),
+                                    None, ATTESA_FILE)
+    righe = [r.strip() for r in nascondi_segreti(uscita, leggi_segreti(imp)).split("\n") if r.strip()]
+    return codice, (righe[-1] if righe else "")[:200]
+
+
 def misura(s, imp: Impianto, mid: str) -> dict:
     """Misura un modulo. Restituisce {"tipo": "ok" | "errore" | "ignoto", "testo": perche'}."""
+    esito = _misura(s, imp, mid)
+    m = s.moduli[mid]
+    in_piu = m["controllo"].get("in_piu") if almeno(m, 6) else None
+    if in_piu and esito["tipo"] == "ok":
+        # la porta o la pagina rispondono: adesso il pezzo che puo' guastarsi per conto suo
+        codice, testo = _lancia_il_file(s, imp, mid, in_piu)
+        if codice != 0:
+            return {"tipo": "errore", "testo": testo, "modo": "stato", "in_piu": True}
+    return esito
+
+
+def _misura(s, imp: Impianto, mid: str) -> dict:
     m = s.moduli[mid]
     c = m["controllo"]
     if not almeno(m, 3):
@@ -60,14 +87,10 @@ def misura(s, imp: Impianto, mid: str) -> dict:
             return {"tipo": "errore", "testo": f"la pagina sulla porta {porta} risponde con un errore ({codice})"}
         return {"tipo": "ok", "testo": f"pagina sulla porta {porta}"}
     if tipo == "stato" and c.get("file"):
-        cartella = s.cartella_di[mid]
-        percorso, perche = file_sicuro(cartella, c["file"])
-        if perche:
-            return {"tipo": "errore", "testo": perche}
-        codice, uscita = lancia_e_segui(["/bin/bash", percorso], cartella, ambiente_azione(imp, mid, cartella, "salute"),
-                                        None, ATTESA_FILE)
-        righe = [r.strip() for r in nascondi_segreti(uscita, leggi_segreti(imp)).split("\n") if r.strip()]
-        return {"tipo": "ok" if codice == 0 else "errore", "testo": (righe[-1] if righe else "")[:200], "modo": "stato"}
+        codice, testo = _lancia_il_file(s, imp, mid, c["file"])
+        if codice is None:
+            return {"tipo": "errore", "testo": testo}
+        return {"tipo": "ok" if codice == 0 else "errore", "testo": testo, "modo": "stato"}
     return {"tipo": "ignoto", "testo": ""}
 
 
@@ -117,6 +140,7 @@ def giro(imp: Impianto) -> int:
         if not giu and v.get("giu") and x["tipo"] != "errore":
             tornati.append(mid)
         dopo[mid] = {"tipo": x["tipo"], "testo": x["testo"], "falliti": falliti, "nome": nomi[mid], "modo": x.get("modo", ""),
+                     "in_piu": bool(x.get("in_piu")),
                      "giu": giu or (bool(v.get("giu")) and x["tipo"] == "errore"),
                      "da": v.get("da", adesso) if v.get("tipo") == x["tipo"] else adesso}
     ancora_giu = [mid for mid, x in dopo.items() if x["giu"]]
