@@ -86,6 +86,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 18/11/2026, 19:50 | Prima prova del pulsante "Aggiorna lo stack all'ultima versione", dal secondo accesso | **Il pulsante funziona, la pagina no.** Sul server: versione nuova (`0b4a512`), servizi riscritti, console riavviata, lavoro finito senza errori in 4 secondi (dal registro di sistema). Nella pagina: cerchio che gira per un quarto d'ora, fino a un F5. Causa: il login del secondo accesso sta nella memoria della console e si perde quando la console riparte; la pagina riceveva "serve il login" a ogni domanda, lo scriveva solo in piccolo in cima e teneva il cerchio. Corretto nella console `2.0.0-alfa.6` (vedi sotto) |
 | 18/11/2026, 20:25 | Dal portale: agenzia, gruppo e utente di prova (`prova1lab`); poi "Controlla l'elenco" e il rapporto | **L'utente creato dal portale arriva al login e all'elenco** (da 6 a 7 utenti, entro un minuto). "Controlla l'elenco" diceva però "nessun gruppo che inizi con tak_": **era sbagliata la prova, non il portale** (vedi sotto). Corretta. Dal rapporto, in più: "Controlla le scadenze dei certificati" dice "la più vicina è tra 728 giorni"; la sezione nuova con le ultime operazioni della console funziona; carico 0,10 |
 | 18/11/2026, 23:10 | Stack aggiornato alla `56a4308` dal pulsante; "Controlla l'elenco" con la prova corretta; ingresso nella console con l'utente di prova | **Tutta la catena portale → login → elenco è confermata.** "L'elenco di utenti e gruppi risponde: 7 utenti. Gruppi che il TAK Server userà come canali: PROVA Main (0 utenti), PROVA Squadra (1 utente)". `PROVA Main` lo crea TAK Portal da solo insieme all'agenzia (`services/autoCreateGroups.service.js`). **La console respinge chi non è amministratore**: `prova1lab`, entrato dal login, riceve "Permesso negato" |
+| 18/11/2026, 23:20 | Andrea decide: la prova con un telefono aspetta l'app di ICARO | Scritto il pulsante "Prova l'arruolamento di un utente" (console `2.0.0-alfa.7`, formato 7 delle schede): fa dal server le domande di un dispositivo che si arruola. Provato nella sessione contro un TAK Server finto su due porte e nella pagina con un browser vero. **Da provare sul server** con `prova1lab` |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -573,7 +574,22 @@ corretta trova i due gruppi dell'agenzia di prova, e l'utente dentro quello gius
 **Ancora da vedere sul server**: i nomi dei moduli in "Chi sta usando il server"; la guardia che gira dopo il
 giro di sorveglianza; come si è comportata la pagina durante il secondo "Aggiorna lo stack" (Andrea ha scritto
 solo che l'aggiornamento è fatto). **L'anello che manca alla catena** è l'ultimo: il TAK Server che accetta
-nome e password di `prova1lab` e gli dà il canale `PROVA Squadra`. Si vede solo con un telefono. Dal prossimo rapporto i risultati dei pulsanti si leggono nella
+nome e password di `prova1lab` e gli dà il canale `PROVA Squadra`. Dal `2.0.0-alfa.7` si vede con il
+pulsante "Prova l'arruolamento di un utente", senza telefono.
+
+**Che cosa ci si aspetta dal pulsante sul server di prova**, con `prova1lab` e la sua password: "accetta nome
+e password", "gli firma il certificato: lo firma takit-lab-intermedia", "Canali che gli dà: PROVA Squadra",
+"non resta nulla". **Che cosa non è provato e può andare diversamente sul TAK Server 5.8 vero** (le domande
+sono lette sul sorgente pubblico del 5.7):
+
+- che la domanda sui canali (`/Marti/api/groups/all?useCache=true`) risponda a un utente normale appena
+  arruolato come risponde nel 5.7;
+- che l'elenco dei certificati di un utente (`/Marti/api/certadmin/cert?username=`) e la cancellazione
+  (`/Marti/api/certadmin/cert/delete/<id>`) siano rimasti quelli: se no, il risultato dice che il certificato
+  di prova è rimasto e come riconoscerlo;
+- che il certificato dei moduli basti per toglierlo (serve il ruolo di amministratore: `certmod -A` lo dà).
+
+Se uno di questi passi risponde diverso, il risultato dice quale e con che numero: è già un'informazione. Dal prossimo rapporto i risultati dei pulsanti si leggono nella
 sezione "le ultime operazioni della console".
 
 **Visto nel rapporto, da guardare dopo.** All'avvio il TAK Server scrive un avviso: non trova

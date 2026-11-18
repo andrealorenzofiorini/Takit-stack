@@ -64,7 +64,7 @@ AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni",
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.6"
+VERSIONE = "2.0.0-alfa.7"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -115,6 +115,7 @@ RE_CAMPO = re.compile(r"^[\x20-\x7e]{1,%d}$" % CAMPO_MAX)      # una riga, carat
 # I campi che restano scritti (finiscono, per esempio, dentro un certificato): solo quello che ogni programma legge uguale
 RE_TESTO = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9 .-]{0,62}[A-Za-z0-9.])?$")
 RE_NOME_SENZA_SPAZI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{4,39}$")
+RE_CAMPO_UTENTE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{3,63}$")   # il campo "utente" (formato 7): un nome come li fa il portale
 RE_PAESE = re.compile(r"^[A-Z]{2}$")
 
 RE_LAVORO = re.compile(r"^[0-9a-f]{16}$")
@@ -181,6 +182,9 @@ def consegna_di(m: dict, a: dict) -> Optional[dict]:
     return {k: c[k] for k in ("nome", "descrizione", "minuti")} if isinstance(c, dict) else None
 
 
+TIPI_SEGRETI = ("password-nuova", "password")     # i campi che non compaiono mai in un risultato
+
+
 def difetto_del_campo(tipo: str, valore) -> str:
     """Perche' quello che l'amministratore ha scritto in un campo non va bene, oppure ""."""
     if not isinstance(valore, str) or not valore:
@@ -193,6 +197,15 @@ def difetto_del_campo(tipo: str, valore) -> str:
             # leggono tutti allo stesso modo, e una password "giusta" risulterebbe sbagliata
             return "può contenere solo lettere senza accento, cifre, spazi e segni della tastiera"
         return password_debole(valore)
+    if tipo == "password":
+        # una password che esiste gia': la si prende com'e', anche con lettere accentate. Sta su una riga sola
+        # (ai file dei moduli i campi arrivano uno per riga) e non e' piu' lunga degli altri campi.
+        if len(valore) > CAMPO_MAX:
+            return f"deve avere al massimo {CAMPO_MAX} caratteri"
+        return "" if all(c.isprintable() for c in valore) else "non può contenere caratteri che non si vedono"
+    if tipo == "utente":
+        return "" if RE_CAMPO_UTENTE.match(valore) else \
+            "deve essere un nome utente: da 4 a 64 caratteri tra lettere senza accento, cifre, punto, trattino e trattino basso"
     if tipo == "testo":
         return "" if RE_TESTO.match(valore) and "  " not in valore else \
             "può contenere solo lettere senza accento, cifre, spazi, punto e trattino (al massimo 64 caratteri)"
@@ -454,6 +467,13 @@ def salva_esito(imp: Impianto, esito: dict) -> None:
         pass
 
 
+def campo_scritto(valore: str) -> bool:
+    """Un campo, comunque sia fatto, e' una riga sola di caratteri che si vedono, non piu' lunga di tanto: ai
+    file dei moduli i campi arrivano uno per riga. Che cosa puo' contenere lo decide poi il suo tipo
+    (difetto_del_campo): una password che esiste gia' puo' avere anche lettere accentate."""
+    return 0 < len(valore) <= CAMPO_MAX and valore.isprintable()
+
+
 def lavoro_valido(lavoro: dict) -> bool:
     if lavoro.get("tipo") == "pacchetto":
         return (all(isinstance(lavoro.get(k), str) for k in ("id", "utente", "modulo", "file", "nome", "sha256"))
@@ -471,7 +491,7 @@ def lavoro_valido(lavoro: dict) -> bool:
             and bool(controlla.RE_ID.match(lavoro["modulo"])) and bool(controlla.RE_ID.match(lavoro["azione"]))
             and lavoro.get("di_notte", False) in (True, False)
             and isinstance(campi, dict) and len(campi) <= controlla.CAMPI_MASSIMI
-            and all(isinstance(k, str) and controlla.RE_ID.match(k) and isinstance(v, str) and RE_CAMPO.match(v)
+            and all(isinstance(k, str) and controlla.RE_ID.match(k) and isinstance(v, str) and campo_scritto(v)
                     for k, v in campi.items()))
 
 
@@ -651,7 +671,7 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         return chiudi(2, f"ERRORE: l'azione {aid} non è tra quelle che lo stack lancia da solo.")
     ingresso = ("".join(campi[c["id"]] + "\n" for c in chiede)).encode("utf-8") if chiede else None
     nascosti = dict(leggi_segreti(imp))
-    nascosti.update({f"campo {c['id']}": campi[c["id"]] for c in chiede if c["tipo"] == "password-nuova"})
+    nascosti.update({f"campo {c['id']}": campi[c["id"]] for c in chiede if c["tipo"] in TIPI_SEGRETI})
     in_piu, regole, preparato = ({"TAKIT_DI_NOTTE": "1"} if di_notte else {}), consegna_di(m, a), ""
     in_piu["TAKIT_INTERFACCE_PRONTE"] = " ".join(interfacce_pronte(s, imp))
     if regole:

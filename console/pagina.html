@@ -620,16 +620,17 @@ function pannelloRiepilogo(p){
 
 /* ---- pagina di un modulo: tutto quello che mostra viene dalla sua scheda ---- */
 const REGOLA_PASSWORD="Almeno 12 caratteri, senza lettere accentate. Mescola maiuscole, minuscole, cifre o segni; oppure una frase di almeno 20 caratteri.";
-const REGOLE_CAMPO={testo:"",nome:"Senza spazi, da 5 a 40 caratteri: lettere, cifre e trattini.",paese:"Due lettere: per l'Italia IT."};
+const REGOLE_CAMPO={testo:"",nome:"Senza spazi, da 5 a 40 caratteri: lettere, cifre e trattini.",paese:"Due lettere: per l'Italia IT.",
+  utente:"Lettere senza accento, cifre, punto, trattino e trattino basso."};
 const REGOLA_TESTI="Si scrive tutto senza lettere accentate: solo lettere, cifre, spazi, punto e trattino.";
 /* i campi che un pulsante chiede: si aprono sotto di lui. Le password si scrivono due volte, partono una volta e non
    restano nella pagina; gli altri campi sono dati che restano, e si ritrovano gia' scritti la volta dopo */
 function apriCampi(zona,m,a,ritorno){
   campiAperti=true;zona.className="campi";zona.hidden=false;
-  const f=el("form");f.noValidate=true;f.autocomplete="off";const coppie=[],semplici=[];
+  const f=el("form");f.noValidate=true;f.autocomplete="off";const coppie=[],semplici=[],segrete=[];
   if(a.titolo)f.append(el("p","sopra",a.titolo));
   if(a.conferma)f.append(el("p","sbaglio sopra",a.conferma));
-  if(a.chiede.some(c=>c.tipo!=="password-nuova"))f.append(el("p","tenue sopra",REGOLA_TESTI));
+  if(a.chiede.some(c=>c.tipo==="testo"||c.tipo==="nome"||c.tipo==="paese"))f.append(el("p","tenue sopra",REGOLA_TESTI));
   for(const c of a.chiede){
     const base="campo-"+m.id+"-"+a.id+"-"+c.id;
     const nuovo=(id,nome,tipo)=>{const l=el("label",null,nome);l.htmlFor=id;const i=el("input");i.id=id;i.type=tipo;
@@ -637,6 +638,10 @@ function apriCampi(zona,m,a,ritorno){
     if(c.tipo==="password-nuova"){
       const uno=nuovo(base,c.nome,"password"),due=nuovo(base+"-2","Scrivila di nuovo","password");uno.maxLength=due.maxLength=128;
       coppie.push({c,uno,due});f.append(el("p","tenue",(c.descrizione?c.descrizione+" ":"")+REGOLA_PASSWORD));
+    }else if(c.tipo==="password"){
+      /* una password che esiste gia' (formato 7): si scrive una volta, com'e', e non resta nella pagina */
+      const i=nuovo(base,c.nome,"password");i.maxLength=128;segrete.push({c,i});
+      if(c.descrizione)f.append(el("p","tenue",c.descrizione));
     }else{
       const i=nuovo(base,c.nome,"text");i.maxLength=c.tipo==="paese"?2:c.tipo==="nome"?40:64;i.value=c.risposta||"";
       if(c.esempio)i.placeholder=c.tipo==="paese"?c.esempio:"Per esempio: "+c.esempio;if(c.tipo==="paese")i.className="corto";
@@ -644,12 +649,13 @@ function apriCampi(zona,m,a,ritorno){
       semplici.push({c,i});if(aiuto)f.append(el("p","tenue",aiuto));
     }
   }
-  if(coppie.length){const m1=el("label","mostra"),v=el("input");v.type="checkbox";m1.append(v);m1.append("Mostra quello che scrivo");
-    v.addEventListener("change",()=>{for(const x of coppie)x.uno.type=x.due.type=v.checked?"text":"password";});f.append(m1);}
+  if(coppie.length||segrete.length){const m1=el("label","mostra"),v=el("input");v.type="checkbox";m1.append(v);m1.append("Mostra quello che scrivo");
+    v.addEventListener("change",()=>{for(const x of coppie)x.uno.type=x.due.type=v.checked?"text":"password";
+      for(const x of segrete)x.i.type=v.checked?"text":"password";});f.append(m1);}
   const sb=el("p","sbaglio");sb.hidden=true;sb.setAttribute("role","alert");f.append(sb);
   const g=el("div","riga"),vai2=el("button","deciso",a.vai||"Procedi");vai2.type="submit";
   const no=el("button",null,"Annulla");no.type="button";g.append(vai2);g.append(no);f.append(g);
-  const chiudi=()=>{for(const x of coppie)x.uno.value=x.due.value="";campiAperti=false;};
+  const chiudi=()=>{for(const x of coppie)x.uno.value=x.due.value="";for(const x of segrete)x.i.value="";campiAperti=false;};
   no.addEventListener("click",()=>{chiudi();zona.hidden=true;zona.replaceChildren();ritorno.focus();});
   f.addEventListener("submit",async ev=>{ev.preventDefault();
     const sbaglia=(testo,dove)=>{sb.textContent=testo;sb.hidden=false;if(dove)dove.focus();};
@@ -659,6 +665,10 @@ function apriCampi(zona,m,a,ritorno){
       if(!v)return sbaglia(x.c.nome+": va scritto.",x.i);
       x.i.value=v;campi[x.c.id]=v;
     }
+    for(const x of segrete){
+      if(!x.i.value)return sbaglia(x.c.nome+": va scritta.",x.i);
+      campi[x.c.id]=x.i.value;
+    }
     for(const x of coppie){
       if(x.uno.value.length<12)return sbaglia(x.c.nome+": deve avere almeno 12 caratteri.",x.uno);
       if(x.uno.value!==x.due.value)return sbaglia("Le due scritture non sono uguali: riscrivile.",x.due);
@@ -666,13 +676,13 @@ function apriCampi(zona,m,a,ritorno){
     }
     vai2.disabled=true;sb.hidden=true;
     try{const d=await chiedi("/api/azione",{modulo:m.id,azione:a.id,campi});
-      chiudi();ultimoErrore="";atteso=d.id||null;attesoDa=Date.now();stato.in_coda=true;
+      chiudi();ultimoErrore="";atteso=d.id||null;attesoDa=Date.now();ripreso=false;ricorda(atteso);stato.in_coda=true;
       disegna(true);window.scrollTo({top:0,behavior:"smooth"});await aggiorna();}
-    catch(e){vai2.disabled=false;const primo=(semplici[0]&&semplici[0].i)||(coppie[0]&&coppie[0].uno);
+    catch(e){vai2.disabled=false;const primo=(semplici[0]&&semplici[0].i)||(segrete[0]&&segrete[0].i)||(coppie[0]&&coppie[0].uno);
       const dove=semplici.find(x=>e.message.startsWith(x.c.nome+":"));
       sbaglia(e.message.charAt(0).toUpperCase()+e.message.slice(1)+(/[.!?]$/.test(e.message)?"":"."),dove?dove.i:primo);}
   });
-  zona.replaceChildren(f);const primo=(semplici[0]&&semplici[0].i)||(coppie[0]&&coppie[0].uno);if(primo)primo.focus();
+  zona.replaceChildren(f);const primo=(semplici[0]&&semplici[0].i)||(segrete[0]&&segrete[0].i)||(coppie[0]&&coppie[0].uno);if(primo)primo.focus();
 }
 function filaAzione(contenitore,m,a,classe){
   const zona=el("div","conferma");zona.hidden=true;

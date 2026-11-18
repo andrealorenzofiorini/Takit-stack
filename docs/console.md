@@ -181,6 +181,32 @@ dati dell'autorità di certificazione radice e dell'intermedia.
   il modulo ha già creato non cambia da solo. Per il TAK Server c'è il pulsante "Rifai autorità e certificati".
 - Un modulo installato prima che le domande esistessero mostra un avviso e chiede di scriverle.
 
+### Provare l'arruolamento di un utente senza un telefono
+
+Pagina del TAK Server, "Prova l'arruolamento di un utente" (dal 18/11, console `2.0.0-alfa.7`). Si scrivono
+il nome e la password di un utente; la console fa al TAK Server, dal server stesso, le domande che fa un
+dispositivo quando si arruola, nello stesso ordine:
+
+1. sulla porta dell'arruolamento (8446), con nome e password: "che cosa deve portare il mio certificato?".
+   Qui il TAK Server controlla nome e password dove gli utenti stanno davvero (il login, attraverso l'elenco);
+2. sulla stessa porta: "firmami questa richiesta di certificato". La richiesta e la sua chiave nascono in una
+   cartella provvisoria;
+3. sulla porta dei dispositivi (8443), con il certificato appena firmato: "quali canali ho?".
+
+Il risultato dice se il TAK Server accetta nome e password, chi firma il certificato e fino a quando vale, e
+quali canali dà all'utente. Dice anche se sulla porta dell'arruolamento manca il certificato pubblico (un
+telefono, con il collegamento rapido, non si fiderebbe).
+
+Non resta nulla: il certificato di prova viene tolto dall'elenco del TAK Server (lo fa il certificato dei
+moduli, che è di amministratore) e la sua chiave viene cancellata. Non viene revocato: revocare cambia i file
+dell'autorità, e un certificato di cui nessuno ha la chiave non serve a nessuno. Se toglierlo non riesce, il
+risultato lo dice e dà il nome del dispositivo di prova (`takit-prova-...`) con cui riconoscerlo.
+
+A che cosa serve: a sapere se il lato server è a posto senza un telefono in mano, e, quando un dispositivo non
+riesce ad arruolarsi, a capire da che parte sta il guasto. La password dell'utente non viene conservata, non
+compare nel risultato e non finisce nei registri. Le domande sono quelle del sorgente pubblico del TAK Server;
+il programma è `moduli/nucleo-tak/servizi/prova-arruolamento.py`.
+
 ### Pulsanti che chiedono una password e lasciano un file
 
 Dal formato 4 delle schede un pulsante può chiedere una password scelta sul momento e consegnare un file. Il

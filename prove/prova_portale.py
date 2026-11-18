@@ -107,7 +107,7 @@ class PercorsiAperti(unittest.TestCase):
                 self.assertTrue(self.errori(aperti=cattivi))
 
     def test_il_formato_5_resta_valido_anche_ora_che_le_schede_nuove_nascono_nel_6(self):
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI), (6, (1, 2, 3, 4, 5, 6)))
+        self.assertEqual((controlla.FORMATO, controlla.FORMATI), (7, (1, 2, 3, 4, 5, 6, 7)))
         self.assertIn("sorgente-ufficiale", controlla.USI)
 
 

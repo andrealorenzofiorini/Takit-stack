@@ -477,7 +477,7 @@ class CertificatoDellAmministratore(unittest.TestCase):
             m = json.load(f)
         a = next(x for x in m["azioni"] if x["id"] == "certificato-amministratore")
         self.assertEqual((m["formato"], a["chiede"][0]["tipo"], a["consegna"]["nome"]),
-                         (4, "password-nuova", "amministratore-takserver.p12"))
+                         (7, "password-nuova", "amministratore-takserver.p12"))
         self.assertTrue(attrezzi.ha_servizi(m))
 
 

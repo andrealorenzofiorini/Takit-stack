@@ -3,13 +3,14 @@
 Ogni modulo ha una cartella `moduli/<nome>/` con dentro una scheda, `modulo.json`. La scheda è il contratto tra
 il modulo e il resto dello stack: chi la legge sa cosa aspettarsi senza aprire il codice del modulo.
 
-I formati sono cinque e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
+I formati sono sette e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
 obbligatorie; un elenco può essere vuoto. Il formato 2 aggiunge due voci facoltative, `azioni` e `pagina`,
 descritte più sotto. Il formato 3 aggiunge le voci che servono a una macchina: come si misura il modulo, dove
 stanno i suoi dati, quali servizi accende. Il formato 4 permette a un pulsante di chiedere qualcosa
 all'amministratore e di lasciargli un file da scaricare. Il formato 5 permette a una pagina dietro al login di
 lasciare aperti alcuni percorsi a chi non è entrato. Il formato 6 permette a un modulo di avere un controllo in
-più e un rimedio che lo stack preme da solo. Ogni formato tiene tutto quello dei precedenti. Una
+più e un rimedio che lo stack preme da solo. Il formato 7 permette a un pulsante di chiedere una password che
+esiste già e un nome utente. Ogni formato tiene tutto quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
@@ -91,6 +92,8 @@ I tipi di campo:
 | `testo` | Una riga semplice: lettere senza accento, cifre, spazi, punto e trattino, al massimo 64 caratteri |
 | `nome` | Un nome senza spazi, da 5 a 40 caratteri: lettere senza accento, cifre e trattini. Due campi `nome` nella stessa domanda non possono avere lo stesso valore |
 | `paese` | La sigla di due lettere maiuscole di un paese (`IT`) |
+| `password` (formato 7, solo nei pulsanti) | Una password che esiste già, per esempio quella di un utente da provare. Si scrive una volta sola e si prende com'è, anche con lettere accentate: non è una password da scegliere, quindi non ha regole. Non viene conservata e non compare in nessun risultato |
+| `utente` (formato 7, solo nei pulsanti) | Un nome utente come li fanno il login e il portale: da 4 a 64 caratteri tra lettere senza accento, cifre, punto, trattino e trattino basso |
 
 Niente lettere accentate, da nessuna parte: quello che si scrive finisce dentro file e certificati che vengono
 letti da programmi diversi, e le lettere accentate non le leggono tutti allo stesso modo. Un campo può avere anche

@@ -25,8 +25,8 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 6                # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 7                # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7)  # i formati che si leggono: le schede dei formati vecchi restano valide
 # dal formato 6 il controllo di un modulo (tcp o http) puo' avere un controllo in piu' ("in_piu": un file .sh del
 # modulo, che esce con 0 se va tutto bene e dice perche' nell'ultima riga) e un rimedio ("rimedio": il pulsante del
 # modulo che lo stack preme da solo quando quel controllo in piu' non va)
@@ -85,6 +85,10 @@ CHIAVI_AZIONE_FORMATO_4 = ("chiede", "consegna", "ogni_notte")
 # "testo": una riga semplice (lettere senza accento, cifre, spazi, punto, trattino). "nome": un nome senza spazi.
 # "paese": la sigla di due lettere di un paese.
 TIPI_CAMPO = ("password-nuova", "testo", "nome", "paese")
+# Dal formato 7 un pulsante puo' chiedere anche cose che esistono gia'. "password": la password di qualcuno,
+# com'e' (scritta una volta sola, senza regole, mai conservata e mai mostrata). "utente": un nome utente come li
+# fa il login (da 4 a 64 caratteri: lettere senza accento, cifre, punto, trattino, trattino basso).
+TIPI_CAMPO_FORMATO_7 = ("password", "utente")
 TIPI_CAMPO_DA_CONSERVARE = ("testo", "nome", "paese")     # quelli che si possono chiedere all'installazione
 CAMPI_MASSIMI = 8
 CHIAVI_CAMPO = ("id", "nome", "descrizione", "tipo", "esempio")
@@ -196,7 +200,8 @@ def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO) -> L
         if not isinstance(c.get("descrizione"), str) or len(c["descrizione"]) > 300:
             errori.append(f"{campo}: serve una 'descrizione' (anche vuota, al massimo 300 caratteri)")
         if c.get("tipo") not in tipi:
-            errori.append(f"{campo}: 'tipo' deve essere uno tra {', '.join(tipi)}")
+            dal_7 = " ('password' e 'utente' ci sono dal formato 7, e solo nei pulsanti)" if c.get("tipo") in TIPI_CAMPO_FORMATO_7 else ""
+            errori.append(f"{campo}: 'tipo' deve essere uno tra {', '.join(tipi)}{dal_7}")
         if "esempio" in c and (not isinstance(c["esempio"], str) or not c["esempio"].strip() or len(c["esempio"]) > 64):
             errori.append(f"{campo}: 'esempio' deve essere un breve testo di esempio (al massimo 64 caratteri)")
     return errori
@@ -250,7 +255,7 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
                 dal_4 = " (c'e' dal formato 4)" if k in CHIAVI_AZIONE_FORMATO_4 else ""
                 errori.append(f"{qui}: voce '{k}' non prevista in un'azione{dal_4}")
         if "chiede" in a and "chiede" in permesse:
-            errori += _controlla_chiede(qui, a["chiede"])
+            errori += _controlla_chiede(qui, a["chiede"], TIPI_CAMPO + TIPI_CAMPO_FORMATO_7 if almeno(m, 7) else TIPI_CAMPO)
         if "consegna" in a and "consegna" in permesse:
             errori += _controlla_consegna(qui, a["consegna"])
         if "ogni_notte" in a and "ogni_notte" in permesse:

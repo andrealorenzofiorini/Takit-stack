@@ -335,6 +335,22 @@ agli avamposti di Authentik, e quello che si aggiungerà al flusso delle pagine 
 **Il portale non si accende se l'elenco lavora nel modo lento.** (Claude)
 È la condizione che ha fermato il laboratorio. Meglio un portale che dice perché non parte.
 
+**La prova con un telefono aspetta l'app di ICARO.** (Andrea, 18/11 sera)
+L'app scelta per i volontari è quella che sta sviluppando il gestore di ICARO: provare adesso con iTAK o ATAK
+vorrebbe dire provare un'app che non sarà quella usata. Intanto si va avanti con lo sviluppo.
+
+**L'arruolamento si prova dal server, senza telefono.** (Claude, 18/11 sera; detto ad Andrea)
+Aspettare l'app lasciava senza prova l'ultimo anello: il TAK Server che accetta nome e password di un utente
+del portale, gli firma il certificato e gli dà i suoi canali. Quelle sono tre domande precise, e le può fare
+la console al posto del telefono (pulsante "Prova l'arruolamento di un utente"). Quando l'app di ICARO
+arriverà, se qualcosa non va si saprà subito se è il server o l'app. Non sostituisce la prova con l'app: non
+dice niente della mappa, della posizione, di come l'app tiene il collegamento.
+
+**Il certificato di prova si toglie, non si revoca.** (Claude)
+Revocare un certificato fa girare uno script del TAK Server che cambia i file dell'autorità. Per una prova non
+si toccano: la chiave del certificato di prova viene cancellata appena finito, e un certificato senza chiave
+non può essere usato da nessuno.
+
 ## Ancora da decidere
 
 - Se far ripartire l'elenco ogni notte, per dare un limite (un giorno) a password cambiate e chiavi di
