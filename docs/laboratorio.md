@@ -84,6 +84,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 18/11/2026 | Memoria di scambio da 4 GB (decisione di Andrea): pulsante "Crea la memoria di scambio" | Scritto, **da premere sul server**. Dopo, nel Riepilogo, sotto "Memoria" deve comparire "scambio: 0 MB di 4 GB" |
 | 18/11/2026, sera | Tutti i passi sul server (versione `3433cab`), poi il rapporto delle 19:36 con il portale acceso | **La correzione del sovraccarico regge.** L'elenco risponde dalla memoria (6 utenti, in 1 secondo); nel suo registro le domande del TAK Server sono servite in 0 millisecondi; dal contenitore del portale il TAK Server risponde in 0,0 secondi in tutte e sette le varianti (la mattina: fino a 25 secondi o niente); carico del server 0,19 (la mattina 11-14), database del login al 6% (la mattina 240%). Il flusso riservato agli avamposti accetta l'avamposto dello stack. Memoria di scambio: 4 GB, usati 0. Contenitori ricreati con il limite ai registri, tutti in salute, nessun riavvio. `https://takportal.lab.takit.org` porta al login e, entrati come `akadmin`, al portale |
 | 18/11/2026, 19:50 | Prima prova del pulsante "Aggiorna lo stack all'ultima versione", dal secondo accesso | **Il pulsante funziona, la pagina no.** Sul server: versione nuova (`0b4a512`), servizi riscritti, console riavviata, lavoro finito senza errori in 4 secondi (dal registro di sistema). Nella pagina: cerchio che gira per un quarto d'ora, fino a un F5. Causa: il login del secondo accesso sta nella memoria della console e si perde quando la console riparte; la pagina riceveva "serve il login" a ogni domanda, lo scriveva solo in piccolo in cima e teneva il cerchio. Corretto nella console `2.0.0-alfa.6` (vedi sotto) |
+| 18/11/2026, 20:25 | Dal portale: agenzia, gruppo e utente di prova (`prova1lab`); poi "Controlla l'elenco" e il rapporto | **L'utente creato dal portale arriva al login e all'elenco** (da 6 a 7 utenti, entro un minuto). "Controlla l'elenco" diceva però "nessun gruppo che inizi con tak_": **era sbagliata la prova, non il portale** (vedi sotto). Corretta. Dal rapporto, in più: "Controlla le scadenze dei certificati" dice "la più vicina è tra 728 giorni"; la sezione nuova con le ultime operazioni della console funziona; carico 0,10 |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -554,9 +555,23 @@ Non scelto: far sopravvivere il login del secondo accesso a una ripartenza della
 firmato al posto dell'elenco in memoria). Tocca il codice che decide chi entra, per un accesso che è fatto
 per essere chiuso.
 
-**Ancora da vedere sul server**: il risultato di "Controlla le scadenze dei certificati"; i nomi dei moduli
-in "Chi sta usando il server"; la
-guardia che gira dopo il giro di sorveglianza. Dal prossimo rapporto i risultati dei pulsanti si leggono nella
+**I gruppi fatti da TAK Portal e la prova dell'elenco (18/11, 20:25).** TAK Portal scrive su ogni suo gruppo
+un'etichetta `CN` con il nome senza `tak_` (`routes/groups.routes.js`: `attributes.CN = nameWithoutTak`).
+L'avamposto LDAP di Authentik mostra le etichette di un gruppo come voci e, se una si chiama come una delle
+sue senza badare alle maiuscole, **non mette la sua** (`internal/outpost/ldap/utils/utils.go`,
+`MustHaveAttribute`, con `strings.EqualFold`). Quindi nell'elenco il gruppo `tak_PROVA Squadra` ha indirizzo
+`cn=tak_PROVA Squadra,ou=groups,dc=takldap` e voce `CN: PROVA Squadra`. La prova dello stack
+(`moduli/identita/servizi/elenco/prova.py`) leggeva la voce `cn` e cercava quelle che iniziano con `tak_`:
+non ne trovava. Il TAK Server non ha questo problema: riconosce i canali dagli indirizzi dei gruppi
+dell'utente (`LdapAuthenticator.applyGroupPrefixFilter` sul `memberOf`, senza badare alle maiuscole, poi
+`groupNameExtractorRegex`), ed è per questo che TAK Portal può scrivere quell'etichetta. Ora la prova legge
+l'indirizzo, dice il nome del canale come lo vedrà il TAK Server e quanti utenti ha il gruppo: "Gruppi che il
+TAK Server userà come canali: PROVA Squadra (1 utente)". **Da vedere sul server**: è una deduzione dai due
+sorgenti; che il gruppo ci sia davvero lo dirà la prova corretta.
+
+**Ancora da vedere sul server**: i nomi dei moduli in "Chi sta usando il server"; la guardia che gira dopo il
+giro di sorveglianza; che cosa vede chi entra nella console senza essere amministratore (Andrea scrive che il
+login con `prova1lab` "lo blocca": da chiarire se è la pagina di Authentik che nega l'accesso, come deve). Dal prossimo rapporto i risultati dei pulsanti si leggono nella
 sezione "le ultime operazioni della console".
 
 **Visto nel rapporto, da guardare dopo.** All'avvio il TAK Server scrive un avviso: non trova

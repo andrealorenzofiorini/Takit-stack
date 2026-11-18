@@ -3,7 +3,7 @@ utente di servizio. Gira dentro il contenitore di Authentik, che ha gia' la libr
 sul server non serve installare niente. La password arriva dall'ambiente (P), non dalla riga di comando.
 
 Stampa una riga sola, che legge servizi/elenco/controlla.sh:
-  PRONTO <utenti> <gruppi che iniziano con tak_, separati da una virgola>
+  PRONTO <utenti> <canali, separati da una virgola, ognuno con quanti utenti ha>
   NON-RISPONDE <motivo>      il contenitore dell'elenco non risponde
   RIFIUTATO <motivo>         risponde, ma non accetta l'utente di servizio
   SOLO-SE-STESSO             lo accetta, ma non gli lascia leggere l'elenco intero
@@ -13,6 +13,38 @@ import sys
 
 BASE = "dc=takldap"
 UTENTE = "cn=adm_ldapservice,ou=users," + BASE
+GRUPPI = ",ou=groups," + BASE
+PREFISSO = "tak_"       # CoreConfig.xml del TAK Server: groupprefix="cn=tak_"
+
+
+def nome_del_gruppo(voce) -> str:
+    """Il nome di un gruppo, letto dal suo indirizzo nell'elenco (cn=<nome>,ou=groups,<radice>), non dalla sua
+    voce "cn". Il TAK Server fa lo stesso: riconosce i canali dagli indirizzi dei gruppi di un utente
+    (groupprefix e groupNameExtractorRegex). La voce "cn" non basta: TAK Portal scrive su ogni suo gruppo
+    un'etichetta "CN" con il nome senza tak_, e l'elenco di Authentik la mostra al posto del nome (trovato
+    sul server di prova il 18/11: il gruppo c'era, e questa prova diceva che non ce n'erano)."""
+    indirizzo = str(getattr(voce, "entry_dn", "") or "")
+    if indirizzo.lower().endswith(GRUPPI):
+        indirizzo = indirizzo[:-len(GRUPPI)]
+    if indirizzo.lower().startswith("cn="):
+        return indirizzo[3:]
+    try:
+        return str(voce.cn)          # un elenco che non da' l'indirizzo: resta la voce
+    except Exception:
+        return ""
+
+
+def quanti_utenti(voce) -> int:
+    """Quanti utenti ha un gruppo (la sua voce "member"). Senza la voce, o se non si riesce a leggerla: -1."""
+    try:
+        voci = voce.entry_attributes_as_dict
+    except Exception:
+        return -1
+    for nome, valori in voci.items():
+        if str(nome).lower() == "member":
+            valori = valori if isinstance(valori, (list, tuple)) else [valori]
+            return sum(1 for v in valori if ",ou=users," in str(v).lower())
+    return 0
 
 
 def main() -> int:
@@ -33,9 +65,14 @@ def main() -> int:
         return 5
     try:
         collegamento.search("ou=users," + BASE, "(objectClass=user)", attributes=["cn"])
-        utenti = [str(v.cn) for v in collegamento.entries]
-        collegamento.search("ou=groups," + BASE, "(objectClass=group)", attributes=["cn"])
-        gruppi = sorted(str(v.cn) for v in collegamento.entries)
+        utenti = len(collegamento.entries)
+        try:
+            collegamento.search("ou=groups," + BASE, "(objectClass=group)", attributes=["cn", "member"])
+            gruppi = sorted((nome_del_gruppo(v), quanti_utenti(v)) for v in collegamento.entries)
+        except Exception:
+            # contare gli utenti e' un di piu': se l'elenco non da' la voce "member", i gruppi si leggono lo stesso
+            collegamento.search("ou=groups," + BASE, "(objectClass=group)", attributes=["cn"])
+            gruppi = sorted((nome_del_gruppo(v), -1) for v in collegamento.entries)
     except Exception as e:
         print(f"NON-RISPONDE {type(e).__name__} mentre leggevo l'elenco")
         return 4
@@ -44,11 +81,19 @@ def main() -> int:
             collegamento.unbind()
         except Exception:
             pass
-    if len(utenti) < 2:              # chi non puo' leggere tutto vede soltanto se' stesso
+    if utenti < 2:                   # chi non puo' leggere tutto vede soltanto se' stesso
         print("SOLO-SE-STESSO")
         return 6
-    canali = [g.replace("\n", " ") for g in gruppi if g.lower().startswith("tak_")]
-    print(f"PRONTO {len(utenti)} " + ", ".join(canali))
+    canali = []
+    for nome, quanti in gruppi:
+        if not nome.lower().startswith(PREFISSO):       # il TAK Server confronta senza badare alle maiuscole
+            continue
+        # il nome del canale e' quello che resta dopo tak_, fino alla prima virgola: cosi' lo estrae il TAK Server
+        canale = nome[len(PREFISSO):].split(",")[0].replace("\n", " ").strip() or nome
+        if quanti >= 0:
+            canale += f" ({quanti} utent{'e' if quanti == 1 else 'i'})"
+        canali.append(canale)
+    print(f"PRONTO {utenti} " + ", ".join(canali))
     return 0
 
 

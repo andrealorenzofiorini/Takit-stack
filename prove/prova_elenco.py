@@ -163,12 +163,19 @@ class LaProva(unittest.TestCase):
     """prova.py gira dentro il contenitore di Authentik: qui la libreria LDAP e' finta."""
 
     def lancia(self, accetta=True, utenti=("akadmin", "takit-elenco", "mario"), gruppi=("authentik Admins", "tak_Varese", "TAK_Soccorso"),
-               errore=None):
+               errore=None, senza_membri=False):
         chiamate = []
 
         class Voce:
-            def __init__(self, cn):
-                self.cn = cn
+            """Una voce come la da' la libreria vera. Un gruppo si puo' dare anche come (nome, voci): le voci
+            sono quelle che l'elenco di Authentik mostra davvero per quel gruppo."""
+
+            def __init__(self, x, dove):
+                nome, voci = x if isinstance(x, tuple) else (x, {"cn": [x]})
+                self.entry_dn = f"cn={nome},ou={dove},dc=takldap"
+                self.entry_attributes_as_dict = voci
+                etichetta = next((v for k, v in voci.items() if k.lower() == "cn"), [nome])
+                self.cn = etichetta[0]
 
         class Collegamento:
             def __init__(self, server, user=None, password=None, receive_timeout=None):
@@ -181,8 +188,11 @@ class LaProva(unittest.TestCase):
                 return accetta
 
             def search(self, base, filtro, attributes=None):
+                if senza_membri and "member" in (attributes or []):
+                    raise ValueError("invalid attribute type member")
                 chiamate.append(("cerca", base, filtro))
-                self.entries = [Voce(x) for x in (utenti if base.startswith("ou=users") else gruppi)]
+                dove = "users" if base.startswith("ou=users") else "groups"
+                self.entries = [Voce(x, dove) for x in (utenti if dove == "users" else gruppi)]
 
             def unbind(self):
                 chiamate.append(("chiude",))
@@ -206,11 +216,32 @@ class LaProva(unittest.TestCase):
 
     def test_fa_le_domande_del_tak_server_con_il_suo_utente(self):
         codice, detto, chiamate = self.lancia()
-        self.assertEqual((codice, detto), (0, "PRONTO 3 TAK_Soccorso, tak_Varese"))
+        self.assertEqual((codice, detto), (0, "PRONTO 3 Soccorso (0 utenti), Varese (0 utenti)"))
         self.assertEqual(chiamate[0], ("collegamento", "takit-elenco:3389", "cn=adm_ldapservice,ou=users,dc=takldap", "segreto-dell-elenco"))
         self.assertIn(("cerca", "ou=users,dc=takldap", "(objectClass=user)"), chiamate)
         self.assertIn(("cerca", "ou=groups,dc=takldap", "(objectClass=group)"), chiamate)
         self.assertEqual(chiamate[-1], ("chiude",))
+
+    def test_un_gruppo_fatto_da_tak_portal_si_riconosce_dal_suo_indirizzo(self):
+        """Trovato sul server di prova il 18/11. TAK Portal scrive su ogni gruppo l'etichetta "CN" con il nome
+        senza tak_; l'elenco di Authentik, se un gruppo ha una voce che si chiama come una delle sue (senza
+        badare alle maiuscole), mostra quella e non mette la sua. La prova leggeva "cn", trovava
+        "PROVA Squadra" e diceva che non c'era nessun gruppo tak_. Il TAK Server guarda l'indirizzo."""
+        del_portale = ("tak_PROVA Squadra", {"CN": ["PROVA Squadra"], "created_type": ["Agency"],
+                                             "member": ["cn=prova1lab,ou=users,dc=takldap"]})
+        in_due = ("tak_Varese, Nord", {"cn": ["tak_Varese, Nord"],
+                                       "member": ["cn=mario,ou=users,dc=takldap", "cn=anna,ou=users,dc=takldap",
+                                                  "cn=figlio,ou=groups,dc=takldap"]})
+        codice, detto, _ = self.lancia(gruppi=("authentik Admins", del_portale, in_due, ("PROVA Squadra", {"cn": ["tak_finto"]})))
+        self.assertEqual(codice, 0)
+        # il canale e' il nome dopo tak_ fino alla prima virgola, come lo estrae il TAK Server; un gruppo che di
+        # tak_ ha solo l'etichetta non e' un canale; tra i membri si contano gli utenti e non i gruppi figli
+        self.assertEqual(detto, "PRONTO 3 PROVA Squadra (1 utente), Varese (2 utenti)")
+
+    def test_se_l_elenco_non_da_i_membri_i_canali_si_leggono_lo_stesso(self):
+        """Questa prova la usa anche la guardia: un di piu' che non riesce non deve farla sembrare un guasto."""
+        codice, detto, _ = self.lancia(senza_membri=True)
+        self.assertEqual((codice, detto), (0, "PRONTO 3 Soccorso, Varese"))
 
     def test_dice_che_cosa_non_va(self):
         self.assertEqual(self.lancia(accetta=False)[:2], (5, "RIFIUTATO invalidCredentials"))
