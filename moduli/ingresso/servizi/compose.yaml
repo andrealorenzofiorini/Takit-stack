@@ -1,8 +1,18 @@
 # Ingresso: Caddy. Usa la rete del server, così raggiunge gli altri moduli su 127.0.0.1
 # e le porte 80 e 443 sono le sue. Il Caddyfile lo scrive il motore, leggendo le schede.
 # NON ANCORA PROVATO SU UNA MACCHINA: va acceso la prima volta in laboratorio.
+
+# Un limite ai registri di ogni contenitore: senza, Docker li tiene per sempre e prima o poi riempiono il disco
+# (l'elenco del login scrive una riga per ogni domanda del TAK Server). Restano le ultime tre parti da 20 MB.
+x-registro: &registro
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+
 services:
   ingresso:
+    logging: *registro
     image: docker.io/library/caddy:2
     restart: unless-stopped
     network_mode: host

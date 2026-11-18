@@ -6,8 +6,18 @@
 #    utenti e registri restano sul server e finiscono nelle copie (le istruzioni la tengono dentro l'immagine);
 #  - i dati del database stanno in un volume con nome;
 #  - il controllo di salute del database e' ridotto alla sola risposta del database (vedi sotto perche').
+
+# Un limite ai registri di ogni contenitore: senza, Docker li tiene per sempre e prima o poi riempiono il disco
+# (l'elenco del login scrive una riga per ogni domanda del TAK Server). Restano le ultime tre parti da 20 MB.
+x-registro: &registro
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+
 services:
   nucleo-tak-db:
+    logging: *registro
     image: takit/tak-db:corrente
     restart: unless-stopped
     networks:
@@ -28,6 +38,7 @@ services:
       retries: 10
       start_period: 120s
   nucleo-tak-server:
+    logging: *registro
     image: takit/takserver:corrente
     restart: unless-stopped
     networks:

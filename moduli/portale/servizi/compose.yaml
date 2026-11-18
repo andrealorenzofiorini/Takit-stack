@@ -10,8 +10,18 @@
 # dello stack; la pagina e' aperta solo su questo server (ci arriva l'ingresso, che la mette dietro al login)
 # e il database non apre nessuna porta; la password del database e' un segreto dello stack e non quella di
 # fabbrica. Se una versione nuova cambia il file ufficiale, prepara.sh se ne accorge e non la installa.
+
+# Un limite ai registri di ogni contenitore: senza, Docker li tiene per sempre e prima o poi riempiono il disco
+# (l'elenco del login scrive una riga per ogni domanda del TAK Server). Restano le ultime tre parti da 20 MB.
+x-registro: &registro
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+
 services:
   portale-db:
+    logging: *registro
     image: docker.io/library/postgres:18-alpine
     restart: unless-stopped
     environment:
@@ -37,6 +47,7 @@ services:
       - -c
       - log_error_verbosity=terse
   portale-web:
+    logging: *registro
     image: takit/tak-portal:${PORTALE_VERSIONE:?}
     pull_policy: never
     restart: unless-stopped
@@ -54,6 +65,7 @@ services:
         condition: service_healthy
     command: ["sh", "-c", "node scripts/ensure-map-built.mjs && exec node --use-system-ca server.js"]
   portale-lavoratore:
+    logging: *registro
     image: takit/tak-portal:${PORTALE_VERSIONE:?}
     pull_policy: never
     restart: unless-stopped

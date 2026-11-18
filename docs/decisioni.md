@@ -283,6 +283,17 @@ scadenza breve sarebbe più stretta, ma nell'avamposto di Authentik di oggi risc
 l'utente di servizio, cioè tutto il TAK Server, a ogni guasto momentaneo di Authentik: tra le due, questa.
 L'elenco riparte a ogni "Aggiorna l'installazione" del login, a ogni riavvio del login e del server.
 
+**Dalla console di infra-TAK si prendono le idee che servono, scritte da capo.** (Andrea ha chiesto di
+studiarla, 18/11; le scelte sono di Claude)
+Prese subito: il server nel Riepilogo (processori, memoria, disco, chi lo usa), i moduli in uso separati da
+quelli da installare, la versione sulle tessere, il pulsante che aggiorna lo stack senza terminale, il
+riavvio del server dalla console, la pagina di aiuto, il limite ai registri dei contenitori. Non preso lo
+spegnimento del server: da remoto non lo si riaccende. Il resto, in ordine, è in `studio-infra-tak.md`.
+
+**I registri dei contenitori hanno un limite: tre parti da 20 MB ciascuno.** (Claude)
+Senza limite Docker li tiene per sempre, e l'elenco del login scrive una riga per ogni domanda del TAK
+Server. Costa che i contenitori vengono ricreati al primo "Aggiorna l'installazione" di ogni modulo.
+
 **L'elenco controlla nome e password con un flusso suo, che un browser non può usare.** (Claude)
 Non ha il secondo fattore e non deve averlo (il TAK Server non saprebbe rispondere): per questo è riservato
 agli avamposti di Authentik, e quello che si aggiungerà al flusso delle pagine non lo tocca.
@@ -292,6 +303,8 @@ agli avamposti di Authentik, e quello che si aggiungerà al flusso delle pagine 
 
 ## Ancora da decidere
 
+- Se dare al server una memoria di scambio (4 GB): su un server da 8 GB con TAK Server, login e portale è
+  una rete di sicurezza contro i picchi. infra-TAK la crea sempre. Consigliata.
 - Se far ripartire l'elenco ogni notte, per dare un limite (un giorno) a password cambiate e chiavi di
   arruolamento scadute che l'elenco ricorda. Contro: per qualche secondo, di notte, il TAK Server non
   legge utenti e gruppi, e non è ancora provato che cosa vede un telefono che si collega proprio allora.

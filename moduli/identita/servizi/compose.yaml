@@ -14,8 +14,18 @@
 #
 # Authentik applica anche un secondo file dello stack: l'utente di servizio e la chiave con cui il portale
 # (TAK Portal) gestisce utenti e gruppi. Il valore della chiave e' il segreto IDENTITA_TOKEN_GESTIONE.
+
+# Un limite ai registri di ogni contenitore: senza, Docker li tiene per sempre e prima o poi riempiono il disco
+# (l'elenco del login scrive una riga per ogni domanda del TAK Server). Restano le ultime tre parti da 20 MB.
+x-registro: &registro
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+
 services:
   identita-db:
+    logging: *registro
     image: docker.io/library/postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -31,6 +41,7 @@ services:
     volumes:
       - ${TAKIT_DATI:?}/identita/database:/var/lib/postgresql/data
   identita-server:
+    logging: *registro
     image: ghcr.io/goauthentik/server:${IDENTITA_VERSIONE:-2026.8.3}
     restart: unless-stopped
     command: server
@@ -56,6 +67,7 @@ services:
       identita-db:
         condition: service_healthy
   identita-worker:
+    logging: *registro
     image: ghcr.io/goauthentik/server:${IDENTITA_VERSIONE:-2026.8.3}
     restart: unless-stopped
     command: worker
@@ -80,6 +92,7 @@ services:
       identita-db:
         condition: service_healthy
   identita-ldap:
+    logging: *registro
     image: ghcr.io/goauthentik/ldap:${IDENTITA_VERSIONE:-2026.8.3}
     restart: unless-stopped
     environment:

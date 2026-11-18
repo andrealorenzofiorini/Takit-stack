@@ -11,15 +11,31 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
 
 - **A sinistra, l'elenco di tutti i moduli**, ognuno con la sua spia. Sul telefono l'elenco diventa una fila di
   linguette in alto, con i soli moduli che hanno pulsanti o qualcosa da guardare.
-- **Riepilogo**: una frase che dice come va ("Tutto a posto", "2 moduli da guardare"), il conto, poi una
-  tessera per modulo con il suo disegno e una parola sola di stato. Sotto, le ultime operazioni.
+- **Riepilogo**: una frase che dice come va ("Tutto a posto", "2 moduli da guardare") e il conto; **il
+  server** (quanto lavorano i processori, memoria, disco, da quanto è acceso, se va riavviato, e chi lo sta
+  usando); poi una tessera per modulo con il suo disegno, una parola sola di stato e la versione. Prima i
+  moduli in uso su quel server, poi quelli da installare; quelli che non esistono ancora stanno in fondo,
+  chiusi. Sotto, le ultime operazioni.
+- **Aiuto**: che cosa fare se qualcosa non funziona, come entrare se il login è fermo, come si aggiorna, che
+  cosa fa lo stack da solo, i comandi di emergenza da copiare.
 - **Pagina di un modulo**: nome, stato e descrizione in cima; a sinistra che cosa si può fare, a destra la
   scheda; sotto, il risultato dell'ultima operazione.
 - Il tema è scuro; il pulsante "Tema chiaro" lo cambia, e la scelta resta su quel dispositivo.
 
 L'impostazione (elenco a sinistra, tessere dei moduli, tema scuro) segue l'esempio delle console di gestione
 più curate, quella di infra-TAK compresa. Il codice e lo stile sono scritti da capo: da infra-TAK non è stato
-copiato nulla.
+copiato nulla. Che cosa si è preso come idea dalla sua console, e che cosa resta da prendere, è in
+`studio-infra-tak.md`.
+
+### Le misure del server
+
+Le legge `strumenti/misure.py` a ogni richiesta della pagina, da file che ogni utente può leggere (`/proc`,
+`/sys/fs/cgroup/system.slice/docker-<id>.scope`, `/run/reboot-required`): chi serve la pagina non è
+amministratore e non parla con Docker. Quanto lavorano processori e contenitori è la differenza tra due
+richieste (di solito 30 secondi). I nomi dei contenitori li scrive chi lavora, ogni volta che rifà lo stato,
+in `<lavoro>/pubblico/contenitori.json`. Le misure non fanno ridisegnare la pagina: un riquadro aperto resta aperto.
+Soglie: processori in rosso quando il carico degli ultimi 5 minuti supera il numero dei processori; memoria
+quando ne resta meno dell'8%; disco dal 90% (giallo dall'80%).
 
 Il pallino accanto a un modulo è verde se risponde, rosso se non risponde o se l'ultima operazione è fallita,
 grigio se la sua scheda non dice come misurarlo. La misura è la stessa della sorveglianza: la fa
@@ -200,10 +216,20 @@ Per vedere se e quando è partito: `systemctl list-timers takit-notte.timer`.
 
 ## Aggiornare lo stack su un server
 
-Un comando nel terminale: `sudo bash /opt/takit-stack/aggiorna.sh`. Scarica la versione nuova, rimette a
-posto i servizi di sistema dello stack e riavvia la console. Non tocca i moduli installati, i dati, i segreti
-né la password del secondo accesso. Se la versione nuova cambia un modulo installato, nella sua pagina si
-preme poi "Aggiorna l'installazione".
+Dalla console: pagina "Console takit", **"Aggiorna lo stack all'ultima versione"** (dal 18/11). È lo stesso
+comando di prima, `aggiorna.sh`, lanciato da chi lavora: scarica la versione nuova, rimette a posto i servizi
+di sistema dello stack e riavvia la console (la pagina si ferma qualche secondo e riprende da sola). Non
+tocca i moduli installati, i dati, i segreti né la password del secondo accesso. Prima controlla che sul
+disco ci sia spazio. Alla fine dice che cosa è cambiato e **quali moduli installati sono cambiati**: nella
+pagina di quelli si preme "Aggiorna l'installazione".
+
+Che una versione nuova è uscita lo dice il Riepilogo: lo guarda il controllo di ogni mattina (e il pulsante
+"Controlla gli aggiornamenti"), con `git fetch`, senza cambiare i file.
+
+Se la console non si apre, resta il comando nel terminale: `sudo bash /opt/takit-stack/aggiorna.sh`.
+
+"Riavvia il server", tra le azioni delicate della stessa pagina, chiede il riavvio tra un minuto: serve quando
+il Riepilogo dice che il server va riavviato dopo un aggiornamento di sicurezza del sistema.
 
 ## Provarla su un computer
 

@@ -50,6 +50,7 @@ RADICE_STACK = os.path.dirname(QUI)
 sys.path.insert(0, os.path.join(RADICE_STACK, "strumenti"))
 import aggiornamenti  # noqa: E402
 import controlla  # noqa: E402
+import misure as macchina  # noqa: E402  (qui dentro "misure" sono gia' quelle della salute dei moduli)
 import salute  # noqa: E402
 from impianto import (ATTESA_SCRIPT, RISPOSTE, Impianto, ambiente_azione, carica_stack, domande_di,  # noqa: E402,F401
                       domande_senza_risposta, e_installato, interfacce_pronte, risposte_del_modulo,
@@ -63,7 +64,7 @@ AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni",
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.3"
+VERSIONE = "2.0.0-alfa.4"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -380,14 +381,36 @@ def genera_stato(imp: Impianto) -> dict:
                     "stato": profilo["stato"] if profilo else ""},
         "dominio": imp.dominio, "estensioni": len(imp.estensioni),
         "accesso_diretto": {"aperto": accesso_aperto(imp) is not None, "porta": imp.porta_diretta},
+        "stack": {"versione": macchina.versione_dello_stack(imp.radice),
+                  # quante modifiche sono uscite dopo questa versione; 0 anche quando non si e' riusciti a saperlo
+                  "nuove": max(0, int(trovati["stack"].get("nuove") or 0)) if isinstance(trovati.get("stack"), dict) else 0},
+        "radice": imp.radice, "impianto": imp.file or "",
         "fermo": bool(errori), "errori": errori[:30], "avvisi": list(s.avvisi)[:30],
         "moduli": moduli, "esiti": esiti,
     }
 
 
+def scrivi_i_nomi_dei_contenitori(imp: Impianto) -> None:
+    """Chi serve la pagina legge da solo quanto lavora ogni contenitore, ma non come si chiama: glielo scrive
+    qui chi lavora, che puo' chiederlo a Docker. Se Docker non risponde resta l'elenco di prima."""
+    try:
+        r = subprocess.run([imp.docker, "ps", "--no-trunc", "--format", "{{.ID}} {{.Names}}"], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return
+    if r.returncode != 0:
+        return
+    nomi = {}
+    for riga in r.stdout.splitlines():
+        pezzi = riga.split()
+        if len(pezzi) == 2 and re.match(r"^[0-9a-f]{64}$", pezzi[0]) and re.match(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$", pezzi[1]):
+            nomi[pezzi[0]] = pezzi[1]
+    scrivi_json(imp.p(*macchina.CONTENITORI), nomi, 0o644)
+
+
 def scrivi_stato(imp: Impianto) -> dict:
     stato = genera_stato(imp)
     scrivi_json(imp.p(*STATO), stato)
+    scrivi_i_nomi_dei_contenitori(imp)
     return stato
 
 
@@ -742,6 +765,16 @@ class Servizio:
         self.imp = imp
         self.blocco = threading.Lock()
         self.blocco_carico = threading.Lock()      # un file alla volta
+        self.misuratore = macchina.Misuratore()
+
+    def misure_del_server(self, moduli: List[dict]) -> Optional[dict]:
+        """Quanto lavora il server adesso. Lo legge chi serve la pagina, a ogni richiesta: e' roba di un attimo."""
+        try:
+            nomi = leggi_json(self.imp.p(*macchina.CONTENITORI))
+            return self.misuratore.misura(self.imp.dati, nomi if isinstance(nomi, dict) else {},
+                                          {m["id"]: m["nome"] for m in moduli if isinstance(m, dict) and "id" in m})
+        except Exception:                      # noqa: BLE001 - una misura che non riesce non deve togliere la pagina
+            return None
 
     def coda(self) -> List[str]:
         try:
@@ -833,6 +866,7 @@ class Servizio:
                      "moduli": [], "esiti": [], "in_attesa": True}
         stato["utente"] = utente
         stato["diretto"] = diretto
+        stato["server"] = self.misure_del_server(stato.get("moduli") or [])
         if corso:
             corso["uscita"] = leggi(self.imp.p(*IN_CORSO_TESTO))[-3000:]
         stato["in_corso"] = corso

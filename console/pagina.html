@@ -79,6 +79,29 @@ a{color:var(--accento)}
 .tessera .stato{grid-column:1/-1;display:flex;align-items:center;gap:9px;margin-top:8px;padding-top:10px;border-top:1px solid var(--bordo);color:var(--testo2);font-size:.9rem}
 .tessera.errore .stato{color:var(--male);font-weight:600}
 .tessera.spenta .icona{color:var(--tenue)}
+.tessera .stato .versione{margin-left:auto;color:var(--tenue);font-weight:400;font-size:.84rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tessera .stato .versione.nuova{color:var(--accento)}
+.misure{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:12px}
+.misura{background:var(--carta);border:1px solid var(--bordo);border-radius:var(--raggio);padding:12px 14px;min-width:0}
+.misura .nome{color:var(--tenue);font-size:.84rem}
+.misura .valore{font-size:1.22rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.35;letter-spacing:-.01em}
+.misura .sotto{color:var(--testo2);font-size:.86rem}
+.misura .barra{height:5px;border-radius:3px;background:var(--carta2);margin-top:9px;overflow:hidden}
+.misura .barra i{display:block;height:100%;background:var(--bene);border-radius:3px}
+.misura.avviso{border-color:var(--avviso)}.misura.avviso .barra i{background:var(--avviso)}
+.misura.errore{border-color:var(--male)}.misura.errore .barra i{background:var(--male)}.misura.errore .valore{color:var(--male)}
+#server details{margin-top:10px}
+#server .nota{margin-top:10px}
+.chi-usa{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 18px;margin-top:8px;font-size:.92rem}
+.chi-usa .testa{color:var(--tenue);font-size:.82rem}
+.chi-usa .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chi-usa .tanto{color:var(--male);font-weight:600}
+.aiuto{display:grid;gap:14px;max-width:820px}
+.aiuto .carta p{margin:.5em 0 0;color:var(--testo2)}
+.aiuto .carta ol,.aiuto .carta ul{margin:.6em 0 0;padding-left:1.25em;color:var(--testo2)}
+.aiuto .carta li{margin:.3em 0}
+.aiuto .comando{display:flex;gap:10px;align-items:center;margin-top:8px;background:var(--codice);border:1px solid var(--bordo);border-radius:8px;padding:8px 10px}
+.aiuto .comando code{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-family:var(--mono);font-size:.86rem}
 .carta{background:var(--carta);border:1px solid var(--bordo);border-radius:var(--raggio);padding:18px 20px}
 .due{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;align-items:start}
 button,a.bottone{font:inherit;border:1px solid var(--bordo);background:var(--carta2);color:var(--testo);border-radius:10px;padding:9px 14px;min-height:42px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
@@ -148,7 +171,7 @@ pre{background:var(--codice);border:1px solid var(--bordo);border-radius:10px;pa
  body{font-size:16px}.app{display:block}#lato{display:none}.cima{display:flex}#barra{display:block}
  main{padding:8px 14px 64px;gap:16px}#pannello{gap:16px}.due{grid-template-columns:1fr;gap:16px}
  h1{font-size:1.3rem}.verdetto{padding:16px 18px}.verdetto strong{font-size:1.2rem}.conti{gap:14px;flex-wrap:wrap}
- .griglia{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tessera{padding:12px;grid-template-columns:1fr}.tessera .icona{display:none}
+ .griglia{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.misure{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.misura .valore{font-size:1.05rem}.tessera{padding:12px;grid-template-columns:1fr}.tessera .icona{display:none}
  details.riga-storia>summary{flex-wrap:wrap;gap:4px 12px}details.riga-storia>summary span.meta{flex-basis:100%;padding-left:34px}
 }
 </style></head><body>
@@ -389,7 +412,7 @@ function statoModulo(m){
 }
 const haScheda=m=>m.azioni.length>0||!!m.apri||!!m.sistema||!!m.pacchetto;
 function disegnaSchede(){
-  if(scheda!=="stato"&&!stato.moduli.some(m=>m.id===scheda))scheda="stato";
+  if(scheda!=="stato"&&scheda!=="aiuto"&&!stato.moduli.some(m=>m.id===scheda))scheda="stato";
   /* colonna di sinistra: tutti i moduli, sempre */
   const menu=document.getElementById("menu");menu.replaceChildren();
   const voce=(id,nome,spia)=>{const b=el("button");b.type="button";b.id="menu-"+id;if(spia)b.append(spia);b.append(el("span","nome",nome));
@@ -397,10 +420,13 @@ function disegnaSchede(){
   voce("stato","Riepilogo",null);
   menu.append(el("div","gruppo-menu","Moduli"));
   for(const m of stato.moduli)voce(m.id,m.nome,el("span","spia "+statoModulo(m).tipo));
+  menu.append(el("div","gruppo-menu","Quando serve"));
+  voce("aiuto","Aiuto",null);
   /* telefono: linguette solo per quello che serve adesso */
   const c=document.getElementById("schede");c.replaceChildren();
   const voci=[{id:"stato",nome:"Riepilogo",st:""}];
   for(const m of stato.moduli){const st=statoModulo(m).tipo;if(haScheda(m)||st==="errore"||m.id===scheda)voci.push({id:m.id,nome:m.nome,st:st});}
+  voci.push({id:"aiuto",nome:"Aiuto",st:""});
   voci.forEach((v,i)=>{
     const b=el("button",null,v.nome);b.type="button";b.id="scheda-"+v.id;b.setAttribute("role","tab");
     b.setAttribute("aria-selected",v.id===scheda?"true":"false");b.setAttribute("aria-controls","pannello");b.tabIndex=v.id===scheda?0:-1;
@@ -416,6 +442,78 @@ function disegnaSchede(){
   });
   const attiva=document.getElementById("scheda-"+scheda);
   if(attiva&&attiva.scrollIntoView)attiva.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+
+/* ---- il server: quanto lavora, quanta memoria e disco restano, chi lo sta usando ---- */
+let chiAperto=false;
+const GB=n=>{const g=n/1073741824;return (g>=10?Math.round(g):Math.round(g*10)/10).toString().replace(".",",")+" GB";};
+const MB=n=>n<1073741824?Math.max(1,Math.round(n/1048576))+" MB":GB(n);
+function daQuanto(sec){const g=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60);
+  return g>1?g+" giorni":g===1?"1 giorno e "+h+" ore":h>=1?h+" ore e "+m+" minuti":m+" minuti";}
+function disegnaServer(){
+  const z=document.getElementById("server");if(!z)return;
+  const s=stato.server;z.replaceChildren();if(!s)return;
+  const g=el("div","misure"), note=[], virgola=x=>x.toFixed(1).replace(".",","), manca=x=>x===null||x===undefined;
+  const misura=(nome,valore,sotto,parte,tipo)=>{const k=el("div","misura"+(tipo?" "+tipo:""));k.append(el("div","nome",nome));k.append(el("div","valore",valore));
+    k.append(el("div","sotto",sotto));if(parte!==null){const b=el("div","barra"), i=el("i");i.style.width=Math.max(2,Math.min(100,Math.round(parte*100)))+"%";b.append(i);k.append(b);}g.append(k);};
+  const n=s.processori||1;
+  if(s.carico){const pieno=s.carico[1]/n, tipo=pieno>=1?"errore":pieno>=.7?"avviso":"";
+    misura("Processori",manca(s.uso)?"carico "+virgola(s.carico[0]):s.uso+"%","carico "+virgola(s.carico[1])+" su "+n+(n===1?" processore":" processori"),
+      manca(s.uso)?s.carico[0]/n:s.uso/100,tipo);
+    if(pieno>=1)note.push("Il server è sotto sforzo da qualche minuto: i moduli rispondono piano o non rispondono. Qui sotto si vede chi lo sta usando.");}
+  if(s.memoria){const m=s.memoria, usata=m.totale-m.libera, resta=m.libera/m.totale, tipo=resta<.08?"errore":resta<.18?"avviso":"";
+    misura("Memoria",GB(usata)+" di "+GB(m.totale),m.scambio?"scambio: "+GB(m.scambio-m.scambio_libero)+" di "+GB(m.scambio):"senza memoria di scambio",usata/m.totale,tipo);
+    if(tipo==="errore")note.push("Resta pochissima memoria: un modulo può essere fermato dal sistema da un momento all'altro.");}
+  if(s.disco&&s.disco.totale){const d=s.disco, usato=d.totale-d.libero, parte=usato/d.totale, tipo=parte>=.9?"errore":parte>=.8?"avviso":"";
+    misura("Disco",GB(usato)+" di "+GB(d.totale),"liberi "+GB(d.libero),parte,tipo);
+    if(tipo==="errore")note.push("Il disco è quasi pieno: quando si riempie i moduli si fermano. Va liberato spazio.");}
+  if(!manca(s.acceso_da)){
+    misura("Acceso da",daQuanto(s.acceso_da),s.riavvio?"va riavviato":"nessun riavvio in sospeso",null,s.riavvio?"avviso":"");
+    if(s.riavvio)note.push("Un aggiornamento di sicurezza del sistema aspetta un riavvio del server. Si fa dalla pagina Console takit, tra le azioni delicate, quando nessuno sta usando il TAK Server.");}
+  z.append(g);
+  for(const x of note)z.append(el("div","nota",x));
+  if(s.chi&&s.chi.length){
+    const d=el("details");d.open=chiAperto;d.addEventListener("toggle",()=>{chiAperto=d.open;});
+    d.append(el("summary",null,"Chi sta usando il server"));
+    const t=el("div","chi-usa");t.append(el("span","testa","Contenitore"));t.append(el("span","testa n","Processore"));t.append(el("span","testa n","Memoria"));
+    for(const c of s.chi){t.append(el("span",null,c.modulo+(c.parte?" · "+c.parte:"")));
+      t.append(el("span","n"+(c.processore>=90?" tanto":""),c.processore+"%"));t.append(el("span","n",c.memoria?MB(c.memoria):"—"));}
+    d.append(t);d.append(el("p","tenue","100% vuol dire un processore intero occupato. È la media dall'ultimo aggiornamento della pagina."));
+    z.append(d);}
+}
+
+/* ---- Aiuto: poche cose, quelle che servono quando qualcosa non va ---- */
+function pannelloAiuto(p){
+  const a=el("div","aiuto");
+  const carta=(titolo)=>{const k=el("section","carta");k.append(el("h2",null,titolo));a.append(k);return k;};
+  const elenco=(k,voci,ordinato)=>{const l=el(ordinato?"ol":"ul");for(const v of voci)l.append(el("li",null,v));k.append(l);};
+  const comando=(k,testo)=>{const r=el("div","comando");r.append(el("code",null,testo));r.append(bottoneCopia("Copia",testo));k.append(r);};
+  const radice=stato.radice||"/opt/takit-stack", acc=stato.accesso_diretto||{}, porta=acc.porta||19392;
+  let k=carta("Se qualcosa non funziona");
+  elenco(k,["Guarda il Riepilogo: dice quali moduli sono da guardare e se il server è sotto sforzo.",
+    "Apri la pagina del modulo: sotto il nome c'è scritto che cosa non va, in fondo c'è l'ultima operazione.",
+    "Se non basta, nella pagina Console takit premi \"Prepara un rapporto per l'assistenza\", scarica il file e mandalo a chi cura lo stack. Non contiene password."],true);
+  const g=el("div","riga");g.append(pulsante("Vai alla Console takit","",()=>vai("console",true)));k.append(g);
+  k=carta("Se non riesci a entrare dal login");
+  k.append(el("p",null,"La console ha un secondo accesso, con la password scelta all'installazione. Si apre dall'indirizzo del server, sulla porta "+porta+
+    ": https://indirizzo-del-server:"+porta+"/. Il browser avvisa sul certificato: è previsto."));
+  if(acc.aperto)k.append(el("p",null,"Adesso è aperto."));
+  else{k.append(el("p",null,"Adesso è chiuso. Per riaprirlo serve questo comando nel terminale del server:"));
+    comando(k,"python3 "+radice+"/console/takit_console.py apri-accesso --impianto "+(stato.impianto||"/etc/takit-stack/impianto.json"));}
+  k=carta("Aggiornare");
+  elenco(k,["Lo stack: pagina Console takit, \"Aggiorna lo stack all'ultima versione\". Alla fine dice quali moduli sono cambiati.",
+    "Un modulo cambiato dallo stack: nella sua pagina, \"Aggiorna l'installazione\".",
+    "Una versione nuova di un programma (per esempio TAK Portal): compare nel Riepilogo e si installa solo quando premi tu."],false);
+  k=carta("Server nuovo: in che ordine installare");
+  k.append(el("p",null,"Ingresso, Login unico, TAK Server, Portale. La pagina di ogni modulo dice che cosa manca prima di poterlo installare."));
+  k=carta("Che cosa fa lo stack da solo");
+  elenco(k,["Ogni 5 minuti controlla che i moduli rispondano.","Alle 3:40 fa la copia di sicurezza.",
+    "Alle 4:30 preme i pulsanti di ogni notte (per esempio il certificato dell'arruolamento).",
+    "Alle 6:20 guarda se ci sono versioni nuove. Non installa mai nulla da solo."],false);
+  k=carta("Se la console non si apre affatto");
+  k.append(el("p",null,"Dal terminale del server, per portare lo stack all'ultima versione:"));comando(k,"bash "+radice+"/aggiorna.sh");
+  k.append(el("p",null,"Per far ripartire la sola console:"));comando(k,"systemctl restart takit-console");
+  p.append(a);
 }
 
 /* ---- Riepilogo: una frase che dice come va, poi il quadro dei moduli ---- */
@@ -435,6 +533,12 @@ function pannelloRiepilogo(p){
   const conto=(n,nome,tipo)=>{const c=el("span","conto");c.append(el("span","spia "+tipo));c.append(el("b",null,String(n)));c.append(nome);conti.append(c);};
   conto(bene.length,"a posto","ok");conto(giu.length,"da guardare",giu.length?"errore":"");conto(altri,"non misurati","");
   v.append(conti);p.append(v);
+  const srv=el("section");srv.id="server";p.append(srv);disegnaServer();
+  if(stato.stack&&stato.stack.nuove>0){const k=el("section","carta"), r=el("div","cartello");r.append(segno("avviso"));const x=el("div");
+    x.append(el("strong",null,"È uscita una versione nuova dello stack"));
+    x.append(el("span","tenue",(stato.stack.nuove===1?"Una modifica":stato.stack.nuove+" modifiche")+" dopo la versione di questo server. Non è stato installato nulla."));r.append(x);k.append(r);
+    const z=el("div","gruppo");inFila(z,fila("Console takit","Lì c'è il pulsante \"Aggiorna lo stack all'ultima versione\"",null,()=>vai("console",true)));
+    k.append(z);p.append(k);}
   const acc=stato.accesso_diretto;
   if(acc&&acc.aperto){
     /* resta aperto finche' non lo chiude l'amministratore: qui glielo si ricorda, e gli si da' il pulsante */
@@ -459,15 +563,28 @@ function pannelloRiepilogo(p){
     k.append(z);p.append(k);}
   if(stato.errori.length){const k=el("section","carta");k.append(el("h2",null,"Errori nelle schede"));const l=el("div","elenco");l.style.marginTop="0";
     for(const x of stato.errori){const r=el("div","el");r.append(segno("errore"));r.append(el("span","t",x));l.append(r);}k.append(l);p.append(k);}
-  const z=el("section");z.append(el("h2",null,"Moduli"));const g=el("div","griglia");
-  for(const x of stati){
+  /* prima quello che su questo server c'e', poi quello che si puo' installare; il resto, che ancora non esiste, in fondo e chiuso */
+  const inUso=x=>x.st.tipo==="ok"||x.st.tipo==="errore"||!!(x.m.sistema&&x.m.sistema.installato);
+  const usati=stati.filter(inUso), pronti=stati.filter(x=>!inUso(x)&&x.m.sistema), futuri=stati.filter(x=>!inUso(x)&&!x.m.sistema);
+  const tessera=x=>{
     const b=el("button","tessera"+(x.st.tipo==="errore"?" errore":x.st.tipo?"":" spenta"));b.type="button";
     b.append(icona(x.m.icona,"piccola"));b.append(el("b",null,x.m.nome));
-    const s=el("span","stato");s.append(el("span","spia "+x.st.tipo));s.append(x.st.testo);b.append(s);
-    b.addEventListener("click",()=>vai(x.m.id,true));g.append(b);
+    const s=el("span","stato");s.append(el("span","spia "+x.st.tipo));s.append(x.st.testo);
+    const ver=x.m.versione;
+    if(ver&&inUso(x)){const n=el("span","versione"+(ver.nuova?" nuova":""),ver.nuova?ver.installata+" → "+ver.ultima:ver.installata);
+      n.title=ver.nuova?"È uscita la versione "+ver.ultima+": si installa dalla pagina del modulo":"Versione installata";s.append(n);}
+    b.append(s);b.addEventListener("click",()=>vai(x.m.id,true));return b;
+  };
+  const gruppo=(titolo,lista)=>{const z=el("section");z.append(el("h2",null,titolo));const g=el("div","griglia");
+    for(const x of lista)g.append(tessera(x));z.append(g);p.append(z);};
+  if(usati.length)gruppo(pronti.length||futuri.length?"In uso su questo server":"Moduli",usati);
+  if(pronti.length)gruppo("Da installare",pronti);
+  if(futuri.length){
+    if(!usati.length&&!pronti.length)gruppo("Moduli",futuri);
+    else{const a=el("details");a.append(el("summary",null,"Non ancora disponibili ("+futuri.length+")"));
+      const g=el("div","griglia");g.style.marginTop="10px";for(const x of futuri)g.append(tessera(x));a.append(g);p.append(a);}
   }
-  if(!stati.length)g.append(el("p","tenue","Nessun modulo da mostrare."));
-  z.append(g);p.append(z);
+  if(!stati.length)p.append(el("p","tenue","Nessun modulo da mostrare."));
   const k=el("section","carta");k.append(el("h2",null,"Ultime operazioni"));
   const lista=stato.esiti.slice(0,6);
   if(!lista.length)k.append(el("p","tenue","Ancora nessuna. Le operazioni lanciate dai moduli compaiono qui."));
@@ -720,18 +837,19 @@ function disegna(forza){
   if(!stato)return;
   disegnaLavoro();
   // il resto si ridisegna solo se qualcosa e' cambiato: cosi' un riquadro aperto non si richiude da solo
-  const senza=Object.assign({},stato,{generato:0,aggiorno:false,in_corso:stato.in_corso?stato.in_corso.id:null});
+  const senza=Object.assign({},stato,{generato:0,aggiorno:false,server:null,in_corso:stato.in_corso?stato.in_corso.id:null});
   const nuova=JSON.stringify(senza)+"|"+scheda+"|"+(atteso||"");
-  if(!forza&&(nuova===firma||campiAperti))return;
+  if(!forza&&(nuova===firma||campiAperti)){disegnaServer();return;}
   firma=nuova;campiAperti=false;
   const chi=FINTO?"Anteprima: i pulsanti non fanno nulla":"Collegato come "+stato.utente;
   document.getElementById("sotto").textContent=chi;
-  const c=document.getElementById("chi");c.replaceChildren(el("b",null,stato.profilo.nome),el("div",null,chi),el("div",null,"Versione "+stato.console));
+  const c=document.getElementById("chi");c.replaceChildren(el("b",null,stato.profilo.nome),el("div",null,chi),el("div",null,"Versione "+stato.console+(stato.stack&&stato.stack.versione?" · "+stato.stack.versione:"")));
   document.getElementById("sotto-marca").textContent=stato.dominio||"console";
   disegnaSchede();
   const p=document.getElementById("pannello");p.replaceChildren();
   const m=stato.moduli.find(x=>x.id===scheda);
-  if(m)pannelloModulo(p,m);else{p.append(el("h1",null,"Riepilogo"));pannelloRiepilogo(p);}
+  if(m)pannelloModulo(p,m);else if(scheda==="aiuto"){p.append(el("h1",null,"Aiuto"));pannelloAiuto(p);}
+  else{p.append(el("h1",null,"Riepilogo"));pannelloRiepilogo(p);}
 }
 window.addEventListener("hashchange",()=>{scheda=decodeURIComponent(location.hash.slice(1))||"stato";disegna(true);});
 async function aggiorna(){

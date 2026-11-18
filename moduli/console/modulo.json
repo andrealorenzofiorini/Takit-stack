@@ -21,10 +21,17 @@
   "azioni": [
     {"id": "controlla", "nome": "Controlla le schede", "descrizione": "Verifica che i moduli stiano insieme, comprese le estensioni.", "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true},
     {"id": "piano", "nome": "Mostra il piano", "descrizione": "Ordine di partenza, indirizzi, porte, segreti e dati del profilo di questo server.", "file": "azioni/piano.sh", "argomenti": []},
-    {"id": "aggiornamenti", "nome": "Controlla gli aggiornamenti", "descrizione": "Guarda se è uscita una versione nuova di ogni modulo. Non installa nulla.", "file": "azioni/aggiornamenti.sh", "argomenti": []},
+    {"id": "aggiorna-stack", "nome": "Aggiorna lo stack all'ultima versione",
+     "descrizione": "Scarica l'ultima versione dello stack e riavvia la console: è il comando aggiorna.sh, senza terminale. Non tocca moduli, dati e password. Alla fine dice quali moduli sono cambiati.",
+     "file": "azioni/aggiorna-stack.sh", "argomenti": []},
+    {"id": "aggiornamenti", "nome": "Controlla gli aggiornamenti", "descrizione": "Guarda se è uscita una versione nuova dello stack e di ogni modulo. Non installa nulla.", "file": "azioni/aggiornamenti.sh", "argomenti": []},
     {"id": "rapporto", "nome": "Prepara un rapporto per l'assistenza",
      "descrizione": "Raccoglie in un file lo stato del server e dei moduli (memoria, contenitori, prove dei collegamenti, ultime righe dei registri), da mandare a chi cura lo stack. Non cambia nulla. Password e chiavi vengono tolte; restano nomi di utenti e indirizzi.",
      "file": "azioni/rapporto.sh", "argomenti": [],
-     "consegna": {"nome": "takit-rapporto.txt", "descrizione": "Il rapporto, da allegare alla richiesta di aiuto.", "minuti": 30}}
+     "consegna": {"nome": "takit-rapporto.txt", "descrizione": "Il rapporto, da allegare alla richiesta di aiuto.", "minuti": 30}},
+    {"id": "riavvia-server", "nome": "Riavvia il server",
+     "descrizione": "Spegne e riaccende tutto il server, tra un minuto. Serve quando il Riepilogo dice che va riavviato. I moduli tornano da soli in tre-cinque minuti.",
+     "file": "azioni/riavvia-server.sh", "argomenti": [],
+     "conferma": "Riavviare il server? Per tre-cinque minuti si fermano la console e tutti i moduli: i telefoni si scollegano dal TAK Server e poi rientrano da soli. Fallo quando non c'è un intervento in corso."}
   ]
 }

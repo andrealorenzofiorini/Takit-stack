@@ -85,6 +85,9 @@ class FileDiAuthentik(unittest.TestCase):
         self.assertEqual([(re.search(r"stage: !KeyOf (\w+)", v).group(1), re.search(r"order: (\d+)", v).group(1)) for v in passi],
                          [("identificazione", "10"), ("password", "20"), ("ingresso", "100")])
         self.assertTrue(all("target: !KeyOf flusso" in v for v in passi))
+        # su ogni passo le regole si calcolano come nel flusso delle pagine: con tutti e due i valori a "true" su un flusso
+        # LDAP il database di Authentik va al massimo anche a riposo (trovato da infra-TAK sui suoi server)
+        self.assertTrue(all("evaluate_on_plan: false" in v and "re_evaluate_policies: true" in v for v in passi))
         # utenti e gruppi cambiati dal portale arrivano al TAK Server entro un minuto
         self.assertIn("refresh_interval: minutes=1", self.voce("authentik_outposts.outpost"))
 

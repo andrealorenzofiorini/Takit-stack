@@ -77,21 +77,34 @@ entries:
       title: "Accesso dell'elenco di utenti e gruppi"
       designation: authentication
       authentication: require_outpost
+  # Sui tre passi: "evaluate_on_plan: false" e "re_evaluate_policies: true", come nel flusso delle pagine. Sono gia'
+  # i valori che Authentik 2026.8.3 mette da solo, ma qui si scrivono: con tutti e due a "true" su un flusso LDAP
+  # Authentik ricalcola le regole a ogni passo e il suo database va al massimo anche a riposo (lo documenta
+  # infra-TAK, che lo ha trovato sui suoi server nell'aprile 2026).
   - model: authentik_flows.flowstagebinding
     identifiers:
       target: !KeyOf flusso
       stage: !KeyOf identificazione
       order: 10
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
   - model: authentik_flows.flowstagebinding
     identifiers:
       target: !KeyOf flusso
       stage: !KeyOf password
       order: 20
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
   - model: authentik_flows.flowstagebinding
     identifiers:
       target: !KeyOf flusso
       stage: !KeyOf ingresso
       order: 100
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
   # L'elenco. L'utente di servizio puo' leggerlo tutto, gli altri vedono solo se' stessi.
   # "cached" (dalla memoria), per i controlli di nome e password e per le ricerche: il TAK Server interroga
   # l'elenco a OGNI domanda che riceve con un certificato, presentandosi ogni volta con l'utente di servizio.

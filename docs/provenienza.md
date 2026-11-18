@@ -40,7 +40,7 @@ takit-stack. Il programma di controllo ricorda quelle ancora aperte.
 
 | Progetto | Licenza | Cosa prendiamo |
 |---|---|---|
-| infra-TAK | AGPL-3.0 (verificata: file LICENSE, 16/11/2026) | I fatti su come si collegano TAK Server, Authentik, TAK Portal e Caddy. È anche ciò che oggi installa il nucleo |
+| infra-TAK | AGPL-3.0 (verificata: file LICENSE, 16/11/2026) | I fatti su come si collegano TAK Server, Authentik, TAK Portal e Caddy. È anche ciò che oggi installa il nucleo. Il 18/11/2026 ne è stata studiata la console (archivio della versione 10.4.1-alpha): prese idee di impostazione e fatti sul comportamento di Authentik e del TAK Server, niente codice, stile o testi (`studio-infra-tak.md`) |
 | FastTAK | non trovata | L'idea del motore a Docker Compose, le due modalità (con dominio e senza internet), la distinzione tra persone e account di servizio, il ripristino documentato |
 | PVARKI Deploy App | non trovata | L'idea del contratto tra portale e moduli, con un modulo finto da copiare come esempio |
 

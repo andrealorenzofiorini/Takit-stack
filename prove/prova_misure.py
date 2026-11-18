@@ -1,0 +1,333 @@
+"""Le misure del server (carico, memoria, disco, chi lo usa), la versione dello stack e i due pulsanti della
+console che non passano dal terminale: aggiornare lo stack e riavviare il server."""
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+RADICE = os.path.dirname(QUI)
+sys.path.insert(0, os.path.join(RADICE, "strumenti"))
+sys.path.insert(0, os.path.join(RADICE, "console"))
+
+import aggiornamenti  # noqa: E402
+import misure  # noqa: E402
+import takit_console as c  # noqa: E402
+from impianto import leggi_impianto, leggi_json  # noqa: E402
+
+ID1, ID2 = "a" * 64, "b" * 64
+
+
+def scrivi(percorso, testo, modo=None):
+    os.makedirs(os.path.dirname(percorso), exist_ok=True)
+    with open(percorso, "w", encoding="utf-8") as f:
+        f.write(testo)
+    if modo:
+        os.chmod(percorso, modo)
+
+
+class Misure(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.t, True)
+        self.proc, self.gruppi, self.segno = (os.path.join(self.t, x) for x in ("proc", "gruppi", "riavvio"))
+        scrivi(os.path.join(self.proc, "loadavg"), "11.66 12.59 13.92 9/812 4242\n")
+        scrivi(os.path.join(self.proc, "meminfo"), "MemTotal:        8000000 kB\nMemFree: 100 kB\nMemAvailable:    2000000 kB\n"
+                                                      "SwapTotal:             0 kB\nSwapFree:              0 kB\n")
+        scrivi(os.path.join(self.proc, "uptime"), "93784.12 100.00\n")
+        self.processori(1000, 9000)
+        self.contenitore(ID1, 5_000_000, 600_000_000)
+        self.contenitore(ID2, 1_000_000, 90_000_000)
+        os.makedirs(os.path.join(self.gruppi, "ssh.service"))                      # non e' un contenitore: non si conta
+        self.m = misure.Misuratore(self.proc, self.gruppi, self.segno)
+
+    def processori(self, lavoro, fermo):
+        scrivi(os.path.join(self.proc, "stat"), f"cpu  {lavoro} 0 0 {fermo} 0 0 0 0 0 0\ncpu0 1 1 1 1\n")
+
+    def contenitore(self, cid, usato, memoria):
+        base = os.path.join(self.gruppi, f"docker-{cid}.scope")
+        scrivi(os.path.join(base, "cpu.stat"), f"usage_usec {usato}\nuser_usec 1\n")
+        scrivi(os.path.join(base, "memory.current"), f"{memoria}\n")
+
+    def test_carico_memoria_disco_e_da_quando_e_acceso(self):
+        s = self.m.misura(self.t, adesso=100.0)
+        self.assertEqual(s["carico"], [11.66, 12.59, 13.92])
+        self.assertEqual(s["memoria"], {"totale": 8000000 * 1024, "libera": 2000000 * 1024, "scambio": 0, "scambio_libero": 0})
+        self.assertEqual(s["acceso_da"], 93784)
+        self.assertGreater(s["disco"]["totale"], s["disco"]["libero"])
+        self.assertGreaterEqual(s["processori"], 1)
+        # alla prima misura non si puo' dire quanto lavorano i processori ne' chi li usa: serve una differenza
+        self.assertIsNone(s["uso"])
+        self.assertEqual(s["chi"], [])
+        self.assertIsNone(s["riavvio"])
+
+    def test_quanto_lavorano_i_processori_e_i_contenitori_si_vede_dalla_differenza(self):
+        self.m.misura(self.t, adesso=100.0)
+        self.processori(1000 + 300, 9000 + 100)                                    # in 10 secondi: 300 tick di lavoro su 400
+        self.contenitore(ID1, 5_000_000 + 24_000_000, 700_000_000)                 # 24 secondi di processore in 10: 240%
+        self.contenitore(ID2, 1_000_000 + 500_000, 90_000_000)                     # mezzo secondo in 10: 5%
+        nomi = {ID1: "takit-identita-db-1", ID2: "takit-nucleo-tak-server-1"}
+        moduli = {"identita": "Login unico (Authentik)", "nucleo-tak": "TAK Server", "nucleo": "Un altro"}
+        s = self.m.misura(self.t, nomi, moduli, adesso=110.0)
+        self.assertEqual(s["uso"], 75)
+        self.assertEqual(s["chi"], [
+            {"modulo": "Login unico (Authentik)", "parte": "db", "memoria": 700_000_000, "processore": 240},
+            {"modulo": "TAK Server", "parte": "server", "memoria": 90_000_000, "processore": 5}])
+        # un contenitore senza nome (appena creato) si vede con l'inizio del suo identificativo
+        self.contenitore(ID1, 5_000_000 + 30_000_000, 700_000_000)
+        s = self.m.misura(self.t, {}, moduli, adesso=120.0)
+        self.assertEqual((s["chi"][0]["modulo"], s["chi"][0]["processore"]), ("a" * 12, 60))
+
+    def test_due_pagine_aperte_insieme_non_si_azzerano_la_misura_a_vicenda(self):
+        self.m.misura(self.t, adesso=100.0)
+        self.processori(1300, 9100)
+        self.assertEqual(self.m.misura(self.t, adesso=110.0)["uso"], 75)
+        self.processori(1310, 9190)
+        s = self.m.misura(self.t, adesso=110.3)                                    # un'altra pagina, tre decimi dopo
+        self.assertIsNone(s["uso"])                                                # troppo presto per una differenza
+        self.processori(1400, 9300)
+        self.assertEqual(self.m.misura(self.t, adesso=120.0)["uso"], 33)           # e la misura di prima e' rimasta quella di 110
+
+    def test_dice_se_il_server_va_riavviato_e_per_che_cosa(self):
+        scrivi(self.segno, "*** System restart required ***\n")
+        scrivi(self.segno + ".pkgs", "linux-image-6.8.0-52-generic\nlinux-base\nlinux-base\n")
+        self.assertEqual(self.m.misura(self.t, adesso=1.0)["riavvio"], {"pacchetti": ["linux-base", "linux-image-6.8.0-52-generic"], "quanti": 2})
+
+    def test_su_un_sistema_diverso_mostra_quello_che_riesce_a_leggere(self):
+        vuoto = misure.Misuratore(os.path.join(self.t, "manca"), os.path.join(self.t, "manca"), os.path.join(self.t, "manca"))
+        s = vuoto.misura(os.path.join(self.t, "manca", "dati"), adesso=5.0)
+        self.assertEqual((s["carico"], s["memoria"], s["disco"], s["acceso_da"], s["uso"], s["chi"]), (None, None, None, None, None, []))
+        # una cartella dei dati che non c'e' ancora: vale il disco di quella che la conterra'
+        self.assertIsNotNone(vuoto.misura(os.path.join(self.t, "dati-non-ancora"), adesso=9.0)["disco"])
+
+    def test_il_nome_di_un_contenitore_diventa_modulo_e_parte(self):
+        moduli = {"identita": "Login unico (Authentik)", "portale": "Portale"}
+        self.assertEqual(misure.nome_leggibile("takit-identita-ldap-1", moduli), {"modulo": "Login unico (Authentik)", "parte": "ldap"})
+        self.assertEqual(misure.nome_leggibile("takit-portale-1", moduli), {"modulo": "Portale", "parte": ""})
+        self.assertEqual(misure.nome_leggibile("kind_mirzakhani", moduli), {"modulo": "kind_mirzakhani", "parte": ""})
+
+    def test_la_versione_dello_stack_si_legge_dai_file_di_git(self):
+        self.assertRegex(misure.versione_dello_stack(RADICE), r"^[0-9a-f]{7}$")
+        r = os.path.join(self.t, "copia")
+        scrivi(os.path.join(r, ".git", "HEAD"), "ref: refs/heads/main\n")
+        self.assertEqual(misure.versione_dello_stack(r), "")                        # il ramo non si trova: non si inventa
+        scrivi(os.path.join(r, ".git", "packed-refs"), "# pack-refs\n" + "c" * 40 + " refs/heads/altro\n" + "d" * 40 + " refs/heads/main\n")
+        self.assertEqual(misure.versione_dello_stack(r), "d" * 7)
+        scrivi(os.path.join(r, ".git", "refs", "heads", "main"), "e" * 40 + "\n")
+        self.assertEqual(misure.versione_dello_stack(r), "e" * 7)
+        scrivi(os.path.join(r, ".git", "HEAD"), "f" * 40 + "\n")                    # fermo su un commit preciso
+        self.assertEqual(misure.versione_dello_stack(r), "f" * 7)
+        scrivi(os.path.join(r, ".git", "HEAD"), "ref: ../../etc/passwd\n")
+        self.assertEqual(misure.versione_dello_stack(r), "")
+
+
+class NellaConsole(unittest.TestCase):
+    """Le misure arrivano alla pagina a ogni richiesta; i nomi dei contenitori li scrive chi lavora."""
+
+    def setUp(self):
+        self.t = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.t, True)
+        self.docker = os.path.join(self.t, "docker")
+        scrivi(self.docker, "#!/bin/sh\n[ \"$1\" = ps ] || exit 0\n"
+                            f"echo '{ID1} takit-identita-db-1'\necho '{ID2} takit-nucleo-tak-server-1'\necho 'riga strana'\n"
+                            "echo 'zz non-un-identificativo'\n", 0o755)
+        impianto = os.path.join(self.t, "impianto.json")
+        with open(impianto, "w") as f:
+            json.dump({"formato": 1, "profilo": "centrale", "dominio": "esempio.it", "estensioni": [], "radice": RADICE,
+                       "lavoro": os.path.join(self.t, "lavoro"), "segreti": os.path.join(self.t, "segreti.env"),
+                       "dati": os.path.join(self.t, "dati"), "docker": self.docker}, f)
+        self.imp = leggi_impianto(impianto)
+
+    def test_lo_stato_porta_misure_versione_e_dove_sta_lo_stack(self):
+        c.scrivi_stato(self.imp)
+        self.assertEqual(leggi_json(self.imp.p(*misure.CONTENITORI)), {ID1: "takit-identita-db-1", ID2: "takit-nucleo-tak-server-1"})
+        self.assertEqual(stat.S_IMODE(os.stat(self.imp.p(*misure.CONTENITORI)).st_mode), 0o644)       # lo legge chi serve la pagina
+        stato = c.Servizio(self.imp).stato("andrea")
+        self.assertEqual(stato["stack"], {"versione": misure.versione_dello_stack(RADICE), "nuove": 0})
+        self.assertEqual((stato["radice"], stato["impianto"]), (RADICE, self.imp.file))
+        self.assertIn("carico", stato["server"])
+        self.assertIn("processori", stato["server"])
+
+    def test_se_docker_non_risponde_restano_i_nomi_di_prima(self):
+        c.scrivi_i_nomi_dei_contenitori(self.imp)
+        scrivi(self.docker, "#!/bin/sh\nexit 1\n", 0o755)
+        c.scrivi_i_nomi_dei_contenitori(self.imp)
+        self.assertEqual(len(leggi_json(self.imp.p(*misure.CONTENITORI))), 2)
+
+    def test_una_misura_che_non_riesce_non_toglie_la_pagina(self):
+        c.scrivi_stato(self.imp)
+        s = c.Servizio(self.imp)
+        s.misuratore = None                                                         # qualunque guasto
+        self.assertIsNone(s.stato("andrea")["server"])
+
+
+class Deposito(unittest.TestCase):
+    """Un repository vero, piccolo: l'origine, e la copia che sta "sul server"."""
+
+    def setUp(self):
+        self.t = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.t, True)
+        self.origine, self.copia = os.path.join(self.t, "origine"), os.path.join(self.t, "copia")
+        self.git(self.t, "init", "-q", "-b", "main", self.origine)
+        scrivi(os.path.join(self.origine, "aggiorna.sh"), "#!/bin/sh\ncd \"$(dirname \"$0\")\" && git pull -q --ff-only && echo '  ✔ servizi di sistema al loro posto'\n")
+        for mid, nome in (("identita", "Login unico (Authentik)"), ("portale", "Portale"), ("flussi", "Flussi di dati")):
+            scrivi(os.path.join(self.origine, "moduli", mid, "modulo.json"), json.dumps({"nome": nome}))
+        scrivi(os.path.join(self.origine, "moduli", "interfacce.json"), "{}")
+        self.pubblica("primo")
+        self.git(self.t, "clone", "-q", self.origine, self.copia)
+        lavoro = os.path.join(self.t, "lavoro")
+        scrivi(os.path.join(lavoro, "installati.json"), json.dumps({"identita": {"acceso": True}, "portale": {"acceso": True}}))
+        self.impianto = os.path.join(self.t, "impianto.json")
+        scrivi(self.impianto, json.dumps({"lavoro": lavoro}))
+
+    def git(self, dove, *argomenti):
+        ambiente = dict(os.environ, GIT_AUTHOR_NAME="prova", GIT_AUTHOR_EMAIL="prova@esempio.it", GIT_COMMITTER_NAME="prova",
+                        GIT_COMMITTER_EMAIL="prova@esempio.it", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+        r = subprocess.run(["git", "-C", dove] + list(argomenti), capture_output=True, text=True, env=ambiente)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def pubblica(self, titolo):
+        self.git(self.origine, "add", "-A")
+        self.git(self.origine, "commit", "-q", "-m", titolo)
+
+    def premi(self, file, **in_piu):
+        ambiente = {"PATH": os.environ["PATH"], "TAKIT_RADICE": self.copia, "TAKIT_IMPIANTO": self.impianto, "HOME": self.t,
+                    "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+        ambiente.update(in_piu)
+        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "console", "azioni", file)], capture_output=True, text=True, env=ambiente)
+
+
+class AggiornaLoStack(Deposito):
+    def test_se_e_gia_l_ultima_lo_dice_e_basta(self):
+        r = self.premi("aggiorna-stack.sh")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ Lo stack era gia' all'ultima versione (" + self.git(self.copia, "rev-parse", "--short=7", "HEAD") + ")", r.stdout)
+
+    def test_scarica_la_versione_nuova_e_dice_che_cosa_cambia_e_che_cosa_premere(self):
+        prima = self.git(self.copia, "rev-parse", "--short=7", "HEAD")
+        scrivi(os.path.join(self.origine, "moduli", "identita", "servizi", "compose.yaml"), "services: {}\n")
+        self.pubblica("Login: l'elenco risponde dalla memoria")
+        scrivi(os.path.join(self.origine, "moduli", "flussi", "servizi", "compose.yaml"), "services: {}\n")      # non installato
+        scrivi(os.path.join(self.origine, "moduli", "interfacce.json"), '{"x": 1}')                               # non e' un modulo
+        scrivi(os.path.join(self.origine, "console", "pagina.html"), "<html>")
+        self.pubblica("Console: pagina di aiuto")
+        r = self.premi("aggiorna-stack.sh")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        dopo = self.git(self.copia, "rev-parse", "--short=7", "HEAD")
+        self.assertNotEqual(prima, dopo)
+        self.assertIn(f"✔ Stack aggiornato dalla versione {prima} alla {dopo}.", r.stdout)
+        self.assertIn("  - Console: pagina di aiuto\n  - Login: l'elenco risponde dalla memoria", r.stdout)
+        self.assertIn("! Questa versione cambia dei moduli installati: Login unico (Authentik).", r.stdout)
+        self.assertIn("premi \"Aggiorna l'installazione\"", r.stdout)
+        self.assertNotIn("Flussi", r.stdout)
+        # una versione che non tocca moduli installati: non c'e' altro da premere
+        scrivi(os.path.join(self.origine, "docs", "nota.md"), "x")
+        self.pubblica("Documenti")
+        r = self.premi("aggiorna-stack.sh")
+        self.assertIn("Nessun modulo installato e' cambiato: non serve altro.", r.stdout)
+
+    def test_se_aggiorna_sh_non_riesce_lo_dice_come_errore(self):
+        scrivi(os.path.join(self.copia, "aggiorna.sh"), "#!/bin/sh\necho 'ERRORE: non riesco a scaricare la versione nuova.' >&2\nexit 1\n")
+        r = self.premi("aggiorna-stack.sh")
+        self.assertEqual(r.returncode, 1)
+        # il motivo detto da aggiorna.sh si ritrova nella riga che la pagina mostra per prima
+        self.assertIn("== In breve\nERRORE: l'aggiornamento non e' riuscito: non riesco a scaricare la versione nuova.\n", r.stdout)
+
+    def test_con_il_disco_pieno_non_comincia_nemmeno(self):
+        scrivi(os.path.join(self.copia, "aggiorna.sh"), "#!/bin/sh\ntouch \"$(dirname \"$0\")/lanciato\"\n")
+        r = self.premi("aggiorna-stack.sh", TAKIT_SPAZIO_MINIMO_MB="999999999")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("per scaricare la versione nuova ne servono almeno", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.copia, "lanciato")))
+
+    def test_dove_lo_stack_non_viene_da_git_lo_dice(self):
+        shutil.rmtree(os.path.join(self.copia, ".git"))
+        r = self.premi("aggiorna-stack.sh", GIT_CEILING_DIRECTORIES=self.t)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("non e' stato scaricato con git", r.stdout)
+
+
+class NovitaDelloStack(Deposito):
+    """Il controllo di ogni mattina guarda anche se e' uscita una versione nuova dello stack. Non scarica i file."""
+
+    def setUp(self):
+        super().setUp()
+        self.vecchio = (os.environ.get("GIT_CONFIG_GLOBAL"), os.environ.get("GIT_CONFIG_SYSTEM"))
+        os.environ.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+        self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+                                 for k, v in zip(("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"), self.vecchio)])
+
+    def test_conta_le_modifiche_uscite_senza_toccare_i_file(self):
+        self.assertEqual(aggiornamenti.novita_dello_stack(self.copia), (0, ""))
+        prima = self.git(self.copia, "rev-parse", "HEAD")
+        for n in ("una", "due"):
+            scrivi(os.path.join(self.origine, "docs", n), n)
+            self.pubblica(n)
+        self.assertEqual(aggiornamenti.novita_dello_stack(self.copia), (2, ""))
+        self.assertEqual(self.git(self.copia, "rev-parse", "HEAD"), prima)                           # i file sono quelli di prima
+        self.assertFalse(os.path.exists(os.path.join(self.copia, "docs", "una")))
+
+    def test_il_controllo_di_ogni_mattina_lo_scrive_e_la_console_lo_mostra(self):
+        import io
+        from contextlib import redirect_stdout
+        lavoro = os.path.join(self.t, "lavoro2")
+        impianto = os.path.join(self.t, "impianto2.json")
+        scrivi(impianto, json.dumps({"formato": 1, "profilo": "centrale", "dominio": "esempio.it", "estensioni": [], "radice": RADICE,
+                                     "lavoro": lavoro, "segreti": os.path.join(self.t, "segreti.env"), "dati": os.path.join(self.t, "dati"),
+                                     "docker": "/bin/true", "github": "http://127.0.0.1:19"}))
+        imp = leggi_impianto(impianto)
+        chiesto = []
+        vero = aggiornamenti.novita_dello_stack
+        self.addCleanup(setattr, aggiornamenti, "novita_dello_stack", vero)
+        aggiornamenti.novita_dello_stack = lambda radice: chiesto.append(radice) or (3, "")
+        with redirect_stdout(io.StringIO()) as testo:
+            aggiornamenti.controlla(imp)
+        self.assertEqual(chiesto, [])                                              # con un GitHub finto non si cerca il repository vero
+        self.assertEqual(c.genera_stato(imp)["stack"]["nuove"], 0)
+        imp.github = aggiornamenti.GITHUB_VERO
+        vero_github = aggiornamenti.ultima_su_github
+        self.addCleanup(setattr, aggiornamenti, "ultima_su_github", vero_github)
+        aggiornamenti.ultima_su_github = lambda *a, **k: ("", "GitHub non risponde")   # i moduli non c'entrano con questa prova
+        with redirect_stdout(io.StringIO()) as testo:
+            aggiornamenti.controlla(imp)
+        self.assertEqual(chiesto, [RADICE])
+        self.assertIn("! Stack: sono uscite 3 modifiche dopo la versione di questo server", testo.getvalue())
+        self.assertIn("premi \"Aggiorna lo stack all'ultima versione\"", testo.getvalue())
+        self.assertEqual(c.genera_stato(imp)["stack"]["nuove"], 3)
+
+    def test_se_non_si_riesce_a_sapere_lo_dice_e_non_e_una_versione_nuova(self):
+        self.assertEqual(aggiornamenti.novita_dello_stack(os.path.join(self.t, "lavoro"))[0], -1)    # non viene da git
+        shutil.rmtree(self.origine)                                                                   # il repository non si raggiunge
+        quante, perche = aggiornamenti.novita_dello_stack(self.copia)
+        self.assertEqual(quante, -1)
+        self.assertIn("non riesco a chiedere al repository", perche)
+
+
+class RiavviaIlServer(Deposito):
+    def test_chiede_il_riavvio_tra_un_minuto_e_lo_dice(self):
+        finto = os.path.join(self.t, "shutdown")
+        scrivi(finto, f"#!/bin/sh\necho \"$@\" > '{self.t}/chiesto'\n", 0o755)
+        r = self.premi("riavvia-server.sh", TAKIT_SPEGNI=finto)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with open(os.path.join(self.t, "chiesto")) as f:
+            self.assertEqual(f.read().strip(), "-r +1 takit: riavvio chiesto dalla console")
+        self.assertIn("✔ Il server si riavvia tra un minuto.", r.stdout)
+        scrivi(finto, "#!/bin/sh\nexit 1\n", 0o755)
+        r = self.premi("riavvia-server.sh", TAKIT_SPEGNI=finto)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERRORE: non sono riuscito a chiedere il riavvio", r.stdout)
+
+    def test_e_tra_le_azioni_delicate_con_una_conferma_che_dice_che_cosa_succede(self):
+        with open(os.path.join(RADICE, "moduli", "console", "modulo.json"), encoding="utf-8") as f:
+            azioni = {a["id"]: a for a in json.load(f)["azioni"]}
+        self.assertIn("i telefoni si scollegano", azioni["riavvia-server"]["conferma"])
+        self.assertNotIn("conferma", azioni["aggiorna-stack"])
+
+
+if __name__ == "__main__":
+    unittest.main()

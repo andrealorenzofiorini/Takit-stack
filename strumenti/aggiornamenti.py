@@ -13,7 +13,9 @@ Solo libreria standard di Python.
 """
 import argparse
 import json
+import os
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -26,6 +28,23 @@ from impianto import Impianto, almeno, carica_stack, leggi_impianto, leggi_json,
 FILE = ("aggiornamenti.json",)
 VERSIONI = ("versioni.json",)
 RE_VERSIONE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]{0,40}$")
+GIT = "git"
+GITHUB_VERO = "https://api.github.com"
+
+
+def novita_dello_stack(radice: str) -> Tuple[int, str]:
+    """Quante modifiche sono state pubblicate dopo la versione dello stack che c'e' su questo server.
+    Restituisce (quante, "") oppure (-1, perche' non si sa). Scarica solo l'elenco: non cambia i file."""
+    if not os.path.isdir(os.path.join(radice, ".git")):
+        return -1, "lo stack di questo server non è stato scaricato con git"
+    ambiente = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    try:
+        subprocess.run([GIT, "-C", radice, "fetch", "--quiet"], check=True, capture_output=True, timeout=90, env=ambiente)
+        r = subprocess.run([GIT, "-C", radice, "rev-list", "--count", "HEAD..@{upstream}"], check=True, capture_output=True,
+                           text=True, timeout=30, env=ambiente)
+        return int(r.stdout.strip()), ""
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return -1, "non riesco a chiedere al repository se c'è una versione nuova"
 
 
 def con_versione(m: dict) -> bool:
@@ -93,7 +112,15 @@ def controlla(imp: Impianto) -> int:
         else:
             print(f"  ✔ {m['nome']}: {attuale}, è l'ultima")
         dopo[mid] = voce
-    scrivi_json(imp.p(*FILE), {"quando": int(time.time()), "moduli": dopo}, 0o644)
+    # dove l'impianto guarda un GitHub finto (le prove) non si va a cercare nemmeno il repository vero dello stack
+    quante, perche = novita_dello_stack(imp.radice) if imp.github == GITHUB_VERO else (-1, "su questo impianto il controllo non si fa")
+    if quante > 0:
+        print(f"  ! Stack: {'è uscita una modifica' if quante == 1 else f'sono uscite {quante} modifiche'} dopo la versione di questo server")
+    elif quante == 0:
+        print("  ✔ Stack: è all'ultima versione")
+    else:
+        print(f"  Stack: non so, {perche}")
+    scrivi_json(imp.p(*FILE), {"quando": int(time.time()), "moduli": dopo, "stack": {"nuove": quante, "errore": perche}}, 0o644)
     if scoperte and imp.posta:
         righe = [f"{v['nome']}: installata {v['installata']}, è uscita la {v['ultima']}" for v in scoperte]
         testo = ("\n".join(righe) + "\n\nNon è stato installato nulla. Quando vuoi, aggiorna dalla pagina del modulo nella console"
@@ -107,6 +134,8 @@ def controlla(imp: Impianto) -> int:
         print("  Non è stato installato nulla: si aggiorna dalla pagina di ogni modulo.")
     else:
         print(f"✔ Nessuna versione nuova tra i {len(dopo)} moduli controllati.")
+    if quante > 0:
+        print("! C'è una versione nuova dello stack: nella pagina \"Console takit\" premi \"Aggiorna lo stack all'ultima versione\".")
     return 0
 
 

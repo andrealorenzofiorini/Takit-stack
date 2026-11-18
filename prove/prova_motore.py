@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -325,6 +326,27 @@ class Motore(Banco):
         self.assertIn("- takserver.esempio.org", r.stdout)
         self.assertIn("image: takit/tak-portal:" + motore.aggiornamenti.installata(
             self.imp, "portale", lib.carica_stack(lib.leggi_impianto(self.file)).moduli["portale"]), r.stdout)
+        # ogni contenitore ha un limite ai suoi registri, cosi' come lo capisce Docker Compose
+        r = subprocess.run(comando + ["config", "--format", "json"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for nome, servizio in json.loads(r.stdout)["services"].items():
+            self.assertEqual(servizio.get("logging"), {"driver": "json-file", "options": {"max-file": "3", "max-size": "20m"}}, nome)
+
+    def test_nessun_contenitore_puo_riempire_il_disco_con_i_suoi_registri(self):
+        """Senza un limite Docker tiene i registri per sempre. L'elenco del login scrive una riga per ogni domanda del TAK Server."""
+        import glob
+        file = sorted(glob.glob(os.path.join(RADICE, "moduli", "*", "servizi", "compose.yaml")))
+        self.assertGreaterEqual(len(file), 4)
+        for percorso in file:
+            with open(percorso, encoding="utf-8") as f:
+                righe = f.read().split("\n")
+            self.assertIn("x-registro: &registro", righe, percorso)
+            inizio = righe.index("services:")
+            fine = next((i for i in range(inizio + 1, len(righe)) if re.match(r"^[a-z]", righe[i])), len(righe))    # la voce dopo, se c'e'
+            servizi = [i for i in range(inizio + 1, fine) if re.match(r"^  [a-z][a-z0-9-]*:\s*$", righe[i])]
+            self.assertTrue(servizi, percorso)
+            for i in servizi:
+                self.assertEqual(righe[i + 1], "    logging: *registro", f"{percorso}: {righe[i].strip()}")
 
 
 class UnModulo(Banco):
@@ -344,9 +366,10 @@ class UnModulo(Banco):
         return self.lancia("modulo", "--modulo", mid, "--fai", che_cosa)
 
     def chiamate(self):
+        """Quello che e' stato chiesto a Docker, senza la domanda sui nomi dei contenitori che chi lavora fa a ogni stato."""
         try:
             with open(self.registro) as f:
-                return f.read().strip().split("\n")
+                return [r for r in f.read().strip().split("\n") if not r.startswith("ps --no-trunc")]
         except OSError:
             return []
 
