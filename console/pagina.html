@@ -148,6 +148,7 @@ details.riga-storia>summary span.meta{font-weight:400;color:var(--tenue);font-si
 .cartello{display:flex;gap:12px;align-items:flex-start}
 .cartello .segno{width:30px;height:30px;font-size:1rem}
 .cartello strong{display:block;font-size:1.02rem;line-height:1.35}
+.sotto-cartello{margin:12px 0 0 42px}
 .elenco{display:grid;gap:9px;margin-top:12px}
 .el{display:flex;gap:10px;align-items:flex-start}.el .t{overflow-wrap:anywhere;min-width:0}
 .el.voce2{display:grid;grid-template-columns:minmax(120px,34%) 1fr;gap:12px;font-size:.94rem;padding-bottom:9px;border-bottom:1px solid var(--bordo)}
@@ -190,6 +191,8 @@ pre{background:var(--codice);border:1px solid var(--bordo);border-radius:10px;pa
 <script>
 "use strict";
 let stato=null, atteso=null, attesoDa=0, ultimoErrore="", orologio=null, firma="", inEvidenza=null;
+let muto=0, percheMuto="";   /* da quando la console non risponde alla pagina (0: risponde), e perche' */
+let ripreso=false;           /* l'operazione attesa viene da prima di un ricaricamento della pagina */
 let scheda=decodeURIComponent(location.hash.slice(1))||"stato";
 let carico=null;   /* il file che si sta caricando: {modulo, nome, fatto (0-100), errore} */
 let campiAperti=false;   /* l'amministratore sta scrivendo in un campo: la pagina non si ridisegna sotto le sue mani */
@@ -222,12 +225,24 @@ async function chiedi(percorso,corpo){
     const e=FINTO.esiti[decodeURIComponent(percorso.split("id=")[1]||"")];
     if(!e)throw new Error("non trovato");return e;
   }
-  const r=await fetch(percorso,{method:corpo===undefined?"GET":"POST",cache:"no-store",
+  /* una domanda che non torna non deve fermare la pagina per sempre: dopo 20 secondi si lascia perdere e si riprova */
+  const ac=new AbortController(), tempo=setTimeout(()=>ac.abort(),20000);
+  let r;
+  try{r=await fetch(percorso,{method:corpo===undefined?"GET":"POST",cache:"no-store",signal:ac.signal,
     headers:corpo===undefined?{}:{"Content-Type":"application/json","X-Takit-Console":"1"},
-    body:corpo===undefined?undefined:JSON.stringify(corpo)});
+    body:corpo===undefined?undefined:JSON.stringify(corpo)});}
+  finally{clearTimeout(tempo);}
   let d={};try{d=await r.json();}catch(e){}
-  if(!r.ok)throw new Error(d.errore||("errore "+r.status));
+  if(!r.ok){const e=new Error(d.errore||("errore "+r.status));e.codice=r.status;throw e;}
   return d;
+}
+/* l'operazione che questa scheda del browser sta aspettando: si ritrova dopo un ricaricamento e dopo essere rientrati */
+function ricorda(id){try{if(id)sessionStorage.setItem("atteso",JSON.stringify({id:id,da:Date.now()}));else sessionStorage.removeItem("atteso");}catch(e){}}
+function percheNonRisponde(e){
+  if(e.codice===403)return "la console chiede di rientrare";
+  if(e.codice>=500)return "la console è spenta o sta ripartendo";
+  if(!e.codice)return "il collegamento con la console non riesce";
+  return "la console risponde «"+e.message+"»";
 }
 function occupato(){return !!(stato&&(stato.in_corso||stato.in_coda))||!!atteso;}
 /* i pulsanti sono fermi mentre si lavora e quando le schede hanno errori */
@@ -242,7 +257,7 @@ async function copia(testo,bottone){
 function bottoneCopia(nome,testo,classe){const b=el("button",classe||"piccolo",nome);b.type="button";b.dataset.nome=nome;
   b.addEventListener("click",()=>copia(typeof testo==="function"?testo():testo,b));return b;}
 async function lancia(corpo,percorso,nome){
-  try{ultimoErrore="";const d=await chiedi(percorso||"/api/azione",corpo);atteso=d.id||null;attesoDa=Date.now();
+  try{ultimoErrore="";const d=await chiedi(percorso||"/api/azione",corpo);atteso=d.id||null;attesoDa=Date.now();ripreso=false;ricorda(atteso);
     stato.in_coda=true;disegna(true);window.scrollTo({top:0,behavior:"smooth"});await aggiorna();}
   catch(e){ultimoErrore=(nome?nome+": ":"")+e.message;disegna(true);}
 }
@@ -811,6 +826,16 @@ function pannelloModulo(p,m){
 
 function disegnaLavoro(){
   const c=document.getElementById("lavoro");
+  /* se la console non risponde da un po' lo si dice: un cerchio che gira su notizie vecchie racconta una cosa non vera */
+  if(muto&&Date.now()-muto>8000){
+    const k=el("div","carta"),r=el("div","cartello");r.append(segno("avviso"));const t=el("div");
+    t.append(el("strong",null,"La pagina non riceve più risposta dalla console"));
+    t.append(el("span","tenue","Da "+durata((Date.now()-muto)/1000)+": "+percheMuto+". La pagina riprova da sola; intanto quello che mostra può non essere aggiornato."));
+    r.append(t);k.append(r);
+    const b=el("button","piccolo","Ricarica la pagina");b.type="button";b.addEventListener("click",()=>location.reload());
+    const riga=el("div","sotto-cartello");riga.append(b);k.append(riga);
+    c.replaceChildren(k);return;
+  }
   if(!(stato&&(stato.in_corso||stato.in_coda||atteso))&&!ultimoErrore){c.replaceChildren();return;}
   const k=el("div","carta");
   if(ultimoErrore){const r=el("div","cartello");r.append(segno("errore"));const t=el("div");t.append(el("strong",null,"Non avviato"));
@@ -861,13 +886,16 @@ window.addEventListener("hashchange",()=>{scheda=decodeURIComponent(location.has
 async function aggiorna(){
   try{
     stato=await chiedi("/api/stato");
+    if(muto){muto=0;percheMuto="";firma="";}
     if(atteso&&!(stato.in_corso||stato.in_coda)){
       const e=stato.esiti.find(x=>x.id===atteso);
-      if(e){const id=atteso;atteso=null;esiti.delete(id);
+      if(e){const id=atteso;atteso=null;ricorda(null);esiti.delete(id);
         annuncia((e.codice===0?"Fatto: ":"Non riuscito: ")+azioneDi(e));
         inEvidenza=id;const dove=schedaDi(e);if(dove&&dove!==scheda){scheda=dove;history.replaceState(null,"","#"+encodeURIComponent(scheda));}
         disegna(true);mostraInEvidenza();
-      }else if(Date.now()-attesoDa>20000){atteso=null;ultimoErrore="Il lavoro non ha lasciato un risultato: guarda le ultime cose fatte nel Riepilogo.";disegna(true);}
+      }else if(Date.now()-attesoDa>20000){atteso=null;ricorda(null);
+        if(!ripreso)ultimoErrore="Il lavoro non ha lasciato un risultato: guarda le ultime cose fatte nel Riepilogo.";
+        disegna(true);}
     }
     disegna(false);
     // dopo un aggiornamento della console la pagina aperta e' quella vecchia: si ricarica da sola, una volta
@@ -875,8 +903,25 @@ async function aggiorna(){
       let fatto=false;try{fatto=sessionStorage.getItem("ricaricata")===stato.console;sessionStorage.setItem("ricaricata",stato.console);}catch(e){fatto=true;}
       if(!fatto){location.reload();return;}
     }
-  }catch(e){document.getElementById("sotto").textContent="Non riesco a leggere lo stato: "+e.message;}
-  tra((occupato()||(stato&&stato.aggiorno))?1500:30000);
+  }catch(e){
+    /* Il login non vale piu': al secondo accesso succede quando la console riparte (il pulsante "Aggiorna lo
+       stack" la riavvia), dal login quando la sessione scade. Si torna alla porta, dove si rientra; l'operazione
+       attesa si ritrova dopo. Una volta sola ogni venti secondi: se non basta, lo dice il cartello qui sotto. */
+    if(e.codice===403&&!FINTO){
+      let ultima=Date.now();try{ultima=Number(sessionStorage.getItem("rientro"))||0;sessionStorage.setItem("rientro",String(Date.now()));}catch(x){}
+      if(Date.now()-ultima>20000){location.replace("/?errore=3");return;}
+    }
+    if(!muto)muto=Date.now();
+    percheMuto=percheNonRisponde(e);
+    document.getElementById("sotto").textContent="La console non risponde";
+    disegnaLavoro();
+  }
+  tra((occupato()||(stato&&stato.aggiorno))?1500:(muto?3000:30000));
 }
+/* dopo essere rientrati l'indirizzo porta ancora il segno del rientro: si toglie */
+if(location.search&&!FINTO){try{history.replaceState(null,"",location.pathname+location.hash);}catch(e){}}
+/* l'operazione che si stava aspettando prima di un ricaricamento */
+try{const r=JSON.parse(sessionStorage.getItem("atteso")||"null");
+  if(r&&typeof r.id==="string"&&Date.now()-r.da<7200000){atteso=r.id;attesoDa=Date.now();ripreso=true;}}catch(e){}
 aggiorna();
 </script></body></html>

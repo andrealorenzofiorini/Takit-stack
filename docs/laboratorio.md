@@ -83,6 +83,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 18/11/2026 | Console 2.0.0-alfa.4, dallo studio della console di infra-TAK: server nel Riepilogo, moduli a gruppi, "Aggiorna lo stack", "Riavvia il server", pagina di aiuto, limite ai registri | Scritta e provata con un browser vero sul computer di lavoro. **Da vedere sul server**: i numeri veri del server e i nomi dei contenitori, il pulsante che aggiorna lo stack (riavvia la console mentre lavora), i contenitori ricreati con il limite ai registri |
 | 18/11/2026 | Memoria di scambio da 4 GB (decisione di Andrea): pulsante "Crea la memoria di scambio" | Scritto, **da premere sul server**. Dopo, nel Riepilogo, sotto "Memoria" deve comparire "scambio: 0 MB di 4 GB" |
 | 18/11/2026, sera | Tutti i passi sul server (versione `3433cab`), poi il rapporto delle 19:36 con il portale acceso | **La correzione del sovraccarico regge.** L'elenco risponde dalla memoria (6 utenti, in 1 secondo); nel suo registro le domande del TAK Server sono servite in 0 millisecondi; dal contenitore del portale il TAK Server risponde in 0,0 secondi in tutte e sette le varianti (la mattina: fino a 25 secondi o niente); carico del server 0,19 (la mattina 11-14), database del login al 6% (la mattina 240%). Il flusso riservato agli avamposti accetta l'avamposto dello stack. Memoria di scambio: 4 GB, usati 0. Contenitori ricreati con il limite ai registri, tutti in salute, nessun riavvio. `https://takportal.lab.takit.org` porta al login e, entrati come `akadmin`, al portale |
+| 18/11/2026, 19:50 | Prima prova del pulsante "Aggiorna lo stack all'ultima versione", dal secondo accesso | **Il pulsante funziona, la pagina no.** Sul server: versione nuova (`0b4a512`), servizi riscritti, console riavviata, lavoro finito senza errori in 4 secondi (dal registro di sistema). Nella pagina: cerchio che gira per un quarto d'ora, fino a un F5. Causa: il login del secondo accesso sta nella memoria della console e si perde quando la console riparte; la pagina riceveva "serve il login" a ogni domanda, lo scriveva solo in piccolo in cima e teneva il cerchio. Corretto nella console `2.0.0-alfa.6` (vedi sotto) |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -522,8 +523,32 @@ riservato agli avamposti riconosce l'avamposto dello stack.
 - Nel registro del portale, righe `ECONNREFUSED` verso il TAK Server: sono del minuto in cui il TAK Server
   ripartiva per "Aggiorna l'installazione". Dopo non ce ne sono più.
 
+**Il pulsante "Aggiorna lo stack", provato il 18/11 alle 19:50.** Andrea ha visto il cerchio girare per
+sette minuti e ha scritto. Dal registro di sistema (un comando solo, incollato in chat): partenza alle
+19:49:57, due riletture dei servizi alle 19:49:59, console fermata e riaccesa alle 19:50:00, lavoro finito
+alle 19:50:01 con esito buono; poi più nessuna richiesta di stato fino alle 20:05:19, il momento dell'F5. Il
+server era a posto dal quarto secondo. Tre correzioni, tutte nella `2.0.0-alfa.6`:
+
+- la pagina che riceve "serve il login" torna alla porta (`/?errore=3`), e la porta del secondo accesso
+  spiega che la console è ripartita; dopo la password la pagina ritrova l'operazione che aspettava (la
+  ricorda la scheda del browser) e ne mostra il risultato;
+- se la console non risponde da più di otto secondi, al posto del cerchio c'è un cartello che lo dice, con il
+  motivo e "Ricarica la pagina"; una domanda senza risposta viene lasciata dopo 20 secondi;
+- il pulsante mostra le righe di `aggiorna.sh` mentre escono (prima uscivano tutte alla fine: dalla pagina
+  non si capiva a che punto fosse) e dice a git di non aspettare un nome e una password che da un pulsante
+  nessuno può scrivere.
+
+Provato con un browser vero contro la console vera, nei due modi: console spenta per dieci secondi entrando
+dal login, console riavviata entrando dal secondo accesso. **Non provato sul server**: lo si vede al prossimo
+"Aggiorna lo stack". La pagina aperta in quel momento è ancora quella vecchia: dal secondo accesso, per
+quella volta, serve ancora un F5.
+
+Non scelto: far sopravvivere il login del secondo accesso a una ripartenza della console (un biscotto
+firmato al posto dell'elenco in memoria). Tocca il codice che decide chi entra, per un accesso che è fatto
+per essere chiuso.
+
 **Ancora da vedere sul server**: il risultato di "Controlla le scadenze dei certificati"; i nomi dei moduli
-in "Chi sta usando il server"; il pulsante "Aggiorna lo stack" (questa volta è stato usato il terminale); la
+in "Chi sta usando il server"; la
 guardia che gira dopo il giro di sorveglianza. Dal prossimo rapporto i risultati dei pulsanti si leggono nella
 sezione "le ultime operazioni della console".
 

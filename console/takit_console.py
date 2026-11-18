@@ -64,7 +64,7 @@ AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni",
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.5"
+VERSIONE = "2.0.0-alfa.6"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -1093,14 +1093,19 @@ img{width:44px;height:44px;border-radius:11px}h1{font-size:1.3rem;margin:14px 0 
 p{margin:0 0 18px;color:#b3bfd2}label{display:block;font-weight:600;margin-bottom:6px}
 input{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid #283650;background:#0f1724;color:inherit}
 button{width:100%;margin-top:14px;font:inherit;font-weight:650;padding:12px;border:0;border-radius:10px;background:#5fb4ff;color:#06121f;cursor:pointer}
-.no{color:#ff6b5e;font-weight:600;margin:14px 0 0}input:focus-visible,button:focus-visible{outline:3px solid #5fb4ff;outline-offset:2px}</style></head>
+.no{color:#ff6b5e;font-weight:600;margin:14px 0 0}.nota{color:#e9eef6;margin:0 0 18px;padding:10px 12px;border-left:3px solid #5fb4ff;background:#0f1724;border-radius:6px}input:focus-visible,button:focus-visible{outline:3px solid #5fb4ff;outline-offset:2px}</style></head>
 <body><main><img src="/icona.svg" alt=""><h1>Console takit</h1>@@CORPO@@</main></body></html>
 """
-MODULO_ACCESSO = """<p>Secondo accesso, con la password scelta all'installazione.</p>
+MODULO_ACCESSO = """<p>Secondo accesso, con la password scelta all'installazione.</p>@@SOPRA@@
 <form method="post" action="/accedi"><label for="p">Password</label>
 <input id="p" name="password" type="password" autocomplete="current-password" autofocus required>
 <button type="submit">Entra</button></form>@@NOTA@@"""
-NOTE_ACCESSO = {"1": "Password non giusta.", "2": "Troppi tentativi: riprova tra cinque minuti."}
+NOTE_ACCESSO = {"1": "Password non giusta.", "2": "Troppi tentativi: riprova tra cinque minuti.",
+                # ci manda la pagina quando il suo login non vale piu': qui il login vive nella console, e si perde
+                # ogni volta che la console riparte (per esempio dopo "Aggiorna lo stack")
+                "3": "La console è ripartita, come succede dopo un aggiornamento dello stack: "
+                     "rientra con la password. Quello che stavi facendo lo ritrovi nella pagina."}
+NOTE_DI_ERRORE = ("1", "2")
 
 
 def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
@@ -1146,8 +1151,10 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
                 dove = f"https://admin.{servizio.imp.dominio}/" if servizio.imp.dominio else "l'indirizzo della console"
                 corpo, codice = f"<p>Il secondo accesso è chiuso. Si entra dal login: {dove}</p>", 403
             else:
-                riga = f'<p class="no">{NOTE_ACCESSO[nota]}</p>' if nota in NOTE_ACCESSO else ""
-                corpo, codice = MODULO_ACCESSO.replace("@@NOTA@@", riga), 200
+                # un errore sta sotto il pulsante, dove si e' appena premuto; una spiegazione sta sopra, prima di scrivere
+                errore = f'<p class="no">{NOTE_ACCESSO[nota]}</p>' if nota in NOTE_DI_ERRORE else ""
+                sopra = f'<p class="nota">{NOTE_ACCESSO[nota]}</p>' if nota in NOTE_ACCESSO and not errore else ""
+                corpo, codice = MODULO_ACCESSO.replace("@@NOTA@@", errore).replace("@@SOPRA@@", sopra), 200
             self._manda(codice, PAGINA_ACCESSO.replace("@@CORPO@@", corpo).encode("utf-8"), "text/html; charset=utf-8")
 
         def do_GET(self):  # noqa: N802

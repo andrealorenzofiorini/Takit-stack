@@ -97,6 +97,10 @@ la console ha un secondo accesso, con una password, su una porta sua (19392) e c
   appena dimostrato che il login funziona, e non resta fuori.
 - Chiuso l'accesso, la porta smette di ascoltare e chi era dentro con la password viene buttato fuori. Per
   riaprirlo serve di nuovo il comando sul server, che cambia la password.
+- **Chi è entrato con la password deve rientrare ogni volta che la console riparte** (dopo "Aggiorna lo
+  stack", dopo un riavvio del server): quel login sta nella memoria della console. La pagina se ne accorge,
+  torna da sola alla porta, che spiega perché, e dopo la password ritrova l'operazione che si stava
+  aspettando. Dal login questo non succede.
 - Dopo cinque password sbagliate ci si ferma per cinque minuti. Su quella porta conta solo la password: quello
   che il browser dice di essere non viene letto.
 
@@ -218,10 +222,19 @@ Per vedere se e quando è partito: `systemctl list-timers takit-notte.timer`.
 
 Dalla console: pagina "Console takit", **"Aggiorna lo stack all'ultima versione"** (dal 18/11). È lo stesso
 comando di prima, `aggiorna.sh`, lanciato da chi lavora: scarica la versione nuova, rimette a posto i servizi
-di sistema dello stack e riavvia la console (la pagina si ferma qualche secondo e riprende da sola). Non
+di sistema dello stack e riavvia la console (la pagina si ferma qualche secondo e riprende da sola; chi è
+entrato dal secondo accesso deve riscrivere la password). Non
 tocca i moduli installati, i dati, i segreti né la password del secondo accesso. Prima controlla che sul
 disco ci sia spazio. Alla fine dice che cosa è cambiato e **quali moduli installati sono cambiati**: nella
-pagina di quelli si preme "Aggiorna l'installazione".
+pagina di quelli si preme "Aggiorna l'installazione". Sul server di prova dura quattro secondi. Mentre lavora
+la pagina mostra le righe di `aggiorna.sh` (dal `2.0.0-alfa.6`).
+
+**Quando la console non risponde alla pagina** (dal `2.0.0-alfa.6`): dopo otto secondi al posto del cerchio
+compare il cartello "La pagina non riceve più risposta dalla console", con da quanto, il motivo (spenta o in
+ripartenza, collegamento che non riesce, login da rifare) e il pulsante "Ricarica la pagina". La pagina
+intanto riprova da sola; una domanda che non torna entro 20 secondi viene lasciata e rifatta. Se la risposta
+è "serve il login" la pagina torna alla porta. L'operazione che si stava aspettando viene ricordata dalla
+scheda del browser e si ritrova dopo un ricaricamento.
 
 Che una versione nuova è uscita lo dice il Riepilogo: lo guarda il controllo di ogni mattina (e il pulsante
 "Controlla gli aggiornamenti"), con `git fetch`, senza cambiare i file.

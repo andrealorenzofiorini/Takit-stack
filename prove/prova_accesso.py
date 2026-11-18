@@ -130,6 +130,29 @@ class SecondoAccesso(unittest.TestCase):
         self.assertNotIn("STATO", pagina)
         self.assertEqual(self.chiedi(self.diretto, "GET", "/api/stato")[0], 403)
 
+    def test_dopo_una_ripartenza_della_console_la_pagina_per_entrare_spiega_perche(self):
+        """Trovato sul server di prova il 18/11: qui il login vive nella console, e "Aggiorna lo stack" la
+        riavvia. La pagina aperta resta senza login: torna alla porta, e la porta dice che cosa e' successo."""
+        codice, pagina, _ = self.chiedi(self.diretto, "GET", "/?errore=3")
+        self.assertEqual(codice, 200)
+        self.assertIn('<p class="nota">La console è ripartita', pagina)
+        self.assertLess(pagina.index('class="nota"'), pagina.index("<form"), "la spiegazione sta prima del campo")
+        self.assertNotIn('class="no"', pagina, "non e' un errore di chi sta entrando")
+        self.assertIn('name="password"', pagina)
+        # gli errori veri restano sotto il pulsante, e un numero inventato non scrive nulla
+        self.assertIn('<p class="no">Password non giusta.</p>', self.chiedi(self.diretto, "GET", "/?errore=1")[1])
+        for inventato in ("4", "3%3Cscript%3E", ""):
+            altra = self.chiedi(self.diretto, "GET", "/?errore=" + inventato)[1]
+            self.assertNotIn("<p class=", altra)
+            self.assertNotIn("@@", altra)
+
+    def test_un_login_perso_non_si_ritrova_da_solo(self):
+        """Il login del secondo accesso sta nella memoria della console: una console nuova non lo conosce."""
+        biscotto = self.biscotto()
+        self.assertEqual(self.chiedi(self.diretto, "GET", "/api/stato", Cookie=biscotto)[0], 200)
+        nuova = c.AccessoDiretto(self.imp)                         # quello che resta dopo una ripartenza
+        self.assertFalse(nuova.vale(biscotto.split("=", 1)[1]))
+
     def test_sulla_porta_della_password_le_intestazioni_del_login_non_contano(self):
         finto_login = {"X-Authentik-Username": "anna", "X-Takit-Console": "1"}
         self.assertEqual(self.chiedi(self.diretto, "GET", "/api/stato", **finto_login)[0], 403)

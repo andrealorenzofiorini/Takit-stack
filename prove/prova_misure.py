@@ -239,6 +239,33 @@ class AggiornaLoStack(Deposito):
         # il motivo detto da aggiorna.sh si ritrova nella riga che la pagina mostra per prima
         self.assertIn("== In breve\nERRORE: l'aggiornamento non e' riuscito: non riesco a scaricare la versione nuova.\n", r.stdout)
 
+    def test_le_righe_escono_mentre_lavora_e_git_non_aspetta_nessuno(self):
+        """Il pulsante non ha un terminale: git non deve mettersi ad aspettare un nome e una password, e la
+        pagina deve poter mostrare a che punto e' il lavoro (prima le righe uscivano tutte alla fine)."""
+        segno = os.path.join(self.t, "prima-riga-vista")
+        scrivi(os.path.join(self.copia, "aggiorna.sh"),
+               "#!/bin/sh\necho \"== Versione nuova (git chiede: ${GIT_TERMINAL_PROMPT:-si})\"\n"
+               "i=0; while [ ! -e \"$SEGNO\" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done\n"
+               "[ -e \"$SEGNO\" ] && echo 'la prima riga era gia fuori'\nexit 0\n")
+        provvisori = os.path.join(self.t, "provvisori")
+        os.makedirs(provvisori)
+        ambiente = {"PATH": os.environ["PATH"], "TAKIT_RADICE": self.copia, "TAKIT_IMPIANTO": self.impianto, "HOME": self.t,
+                    "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "SEGNO": segno, "TMPDIR": provvisori}
+        p = subprocess.Popen(["/bin/bash", os.path.join(RADICE, "moduli", "console", "azioni", "aggiorna-stack.sh")],
+                             env=ambiente, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.kill)
+        viste = []
+        for riga in p.stdout:
+            viste.append(riga)
+            if "Versione nuova" in riga:
+                scrivi(segno, "")                      # la riga e' arrivata mentre aggiorna.sh lavora ancora
+        self.assertEqual(p.wait(timeout=30), 0, "".join(viste))
+        testo = "".join(viste)
+        self.assertIn("== Versione nuova (git chiede: 0)", testo)
+        self.assertIn("la prima riga era gia fuori", testo)
+        self.assertEqual(os.listdir(provvisori), [], "il file tenuto da parte non resta sul disco")
+
     def test_con_il_disco_pieno_non_comincia_nemmeno(self):
         scrivi(os.path.join(self.copia, "aggiorna.sh"), "#!/bin/sh\ntouch \"$(dirname \"$0\")/lanciato\"\n")
         r = self.premi("aggiorna-stack.sh", TAKIT_SPAZIO_MINIMO_MB="999999999")

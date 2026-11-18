@@ -20,9 +20,15 @@ if ! prima=$("$GIT" -C "$TAKIT_RADICE" rev-parse HEAD 2>/dev/null); then
   echo "ERRORE: lo stack di questo server non e' stato scaricato con git: da qui non si puo' aggiornare."
   exit 1
 fi
-codice=0
-uscita=$(bash "$TAKIT_RADICE/aggiorna.sh" 2>&1) || codice=$?
-printf '%s\n' "$uscita"
+# Le righe di aggiorna.sh escono mentre lavora, cosi' la pagina fa vedere a che punto e'; si tengono anche da
+# parte, per ripetere in fondo il motivo di un errore. Da un pulsante non c'e' nessuno a cui chiedere nome e
+# password: se il repository li vuole, git deve dire subito che non li ha, invece di aspettare.
+export GIT_TERMINAL_PROMPT=0
+registro=$(mktemp "${TMPDIR:-/tmp}/takit-aggiorna.XXXXXX")
+trap 'rm -f "$registro"' EXIT
+bash "$TAKIT_RADICE/aggiorna.sh" 2>&1 | tee "$registro"
+codice=${PIPESTATUS[0]}
+uscita=$(cat "$registro")
 if [ "$codice" -ne 0 ]; then
   # il motivo lo ha detto aggiorna.sh: lo si ripete qui, dove la pagina lo mostra per primo
   motivo=$(printf '%s\n' "$uscita" | sed -n 's/^ERRORE: *//p' | head -n 1)

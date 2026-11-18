@@ -297,6 +297,26 @@ class Licenza(Banco):
         self.assertIn('el("a",null,"Sorgente")', pagina)
         self.assertIn("licenza AGPL-3.0", pagina)
 
+    def test_la_pagina_non_fa_girare_il_cerchio_quando_la_console_non_risponde(self):
+        """Trovato sul server di prova il 18/11: "Aggiorna lo stack" era finito in quattro secondi, ma la pagina
+        del secondo accesso, rimasta senza login dopo la ripartenza della console, ha girato per un quarto d'ora."""
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        # un login che non vale piu' riporta alla porta, con il segno che fa comparire la spiegazione
+        self.assertIn('if(e.codice===403&&!FINTO)', pagina)
+        self.assertIn('location.replace("/?errore=3")', pagina)
+        self.assertIn("3", c.NOTE_ACCESSO)
+        self.assertNotIn("3", c.NOTE_DI_ERRORE)
+        # l'errore di una risposta porta con se' il suo numero, e una domanda che non torna viene lasciata
+        self.assertIn("e.codice=r.status", pagina)
+        self.assertIn("ac.abort()", pagina)
+        # se la console tace lo si dice, al posto del cerchio
+        self.assertIn("La pagina non riceve più risposta dalla console", pagina)
+        self.assertLess(pagina.index("if(muto&&Date.now()-muto>8000)"), pagina.index('r.append(el("span","giro"))'))
+        # l'operazione attesa si ritrova dopo un ricaricamento e dopo essere rientrati
+        self.assertIn('sessionStorage.setItem("atteso"', pagina)
+        self.assertIn('sessionStorage.getItem("atteso")', pagina)
+
     def test_dell_indirizzo_del_repository_restano_solo_proprietario_e_nome(self):
         r = os.path.join(self.t, "copia")
         for scritto, atteso in (("git@github.com:andrea/Takit-stack.git", "https://github.com/andrea/Takit-stack"),
