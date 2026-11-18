@@ -22,7 +22,10 @@ else
   command -v git >/dev/null 2>&1 || { echo "ERRORE: su questo server manca git."; exit 1; }
   echo "  scarico la versione $V dal progetto ufficiale..."
   rm -rf "$SORGENTE/$V.nuovo"
-  if ! git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$V" "$PROGETTO" "$SORGENTE/$V.nuovo" \
+  # Il codice si scarica con i permessi normali dei file: finiscono cosi' come sono dentro l'immagine, e
+  # stringerli qui li renderebbe illeggibili a un programma che un domani non girasse piu' da amministratore.
+  # La cartella sta comunque dentro quella dei dati del modulo, che legge solo l'amministratore del server.
+  if ! (umask 022; git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$V" "$PROGETTO" "$SORGENTE/$V.nuovo") \
        > "$REGISTRI/scarico-$V.log" 2>&1; then
     echo "ERRORE: non riesco a scaricare la versione $V di TAK Portal. Ultime righe:"
     tail -n 6 "$REGISTRI/scarico-$V.log" | cut -c1-220
@@ -99,6 +102,7 @@ if [ -n "$in_uso" ] && [ "$in_uso" != "$V" ]; then
   if acceso "$DB"; then
     PRIMA="$CARTELLA/prima-di-aggiornare"
     mkdir -p "$PRIMA"
+    chmod 700 "$PRIMA"
     copia="$PRIMA/takportal-$in_uso-$(date +%Y%m%d-%H%M%S)"
     if "$D" exec "$DB" pg_dump -U takportal takportal > "$copia.sql" 2>/dev/null && [ -s "$copia.sql" ]; then
       gzip -f "$copia.sql"

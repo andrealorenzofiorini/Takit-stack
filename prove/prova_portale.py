@@ -299,6 +299,8 @@ exit 0
         with open(self.portale("sorgente", "9.9.1.commit")) as f:
             self.assertEqual(f.read().strip(), self.codice)
         self.assertFalse(os.path.exists(self.portale("sorgente", "9.9.1", ".git")))
+        # il codice tiene i permessi normali dei file (finiscono cosi' dentro l'immagine); i dati no
+        self.assertEqual(stat.S_IMODE(os.stat(self.portale("sorgente", "9.9.1", "package.json")).st_mode) & 0o044, 0o044)
         # l'immagine porta il nome dello stack e la versione, ed e' costruita con BuildKit dal codice scaricato
         self.assertIn(f"build --progress=plain -t takit/tak-portal:9.9.1 --label org.takit.codice={self.codice} {self.portale('sorgente', '9.9.1')}",
                       self.chiamate())
