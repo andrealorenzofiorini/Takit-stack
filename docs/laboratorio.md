@@ -612,10 +612,19 @@ delle 10:57. Che cosa cambia sul server del laboratorio con questo aggiornamento
   "Disattiva i backup";
 - il servizio della copia di ogni notte viene riscritto da `aggiorna.sh` con `--da-solo`.
 
-Da sapere per l'aggiornamento: le regole della `55446b8` (alfa.10) rifiutano il profilo di oggi, perché
-contenevano la regola "un pezzo dello stack non può essere aggiuntivo", scritta un'ora prima e ora cambiata. Se
-sul server c'è la alfa.10, conta sul fatto che chi esegue i pulsanti si rilancia dopo l'aggiornamento (c'è
-dalla alfa.9). Le regole della `dab79c5` e della `760a001` leggono le schede di oggi senza errori.
+**L'aggiornamento intero provato prima di pubblicare, con il programma vero che esegue i pulsanti.** Le regole
+della `55446b8` (alfa.10) rifiutano il profilo di oggi: contenevano "un pezzo dello stack non può essere
+aggiuntivo", scritta un'ora prima e ora cambiata. È il caso per cui la alfa.9 ha il passaggio di consegne, e
+qui lo si è visto funzionare per la prima volta fuori dalle prove: repository vero, richiesta "Aggiorna lo
+stack" messa in coda, `takit_console.py lavora` della versione di partenza (con un `systemctl` finto).
+
+| Versione di partenza | Che cosa succede |
+|---|---|
+| `55446b8` (alfa.10) | Aggiornamento riuscito; chi lavora si rilancia; lo stato lo scrive la alfa.11, senza errori, con le famiglie giuste (backup in uso, posta no) |
+| `85c9951` (alfa.9) | Uguale |
+| `dab79c5` (alfa.8) | Aggiornamento riuscito; non c'è il passaggio di consegne, quindi il primo stato lo scrive ancora la alfa.8: senza errori, ma senza famiglie. Per due minuti al massimo la pagina mostra tutti i moduli in un gruppo solo e la posta "da guardare"; poi lo stato lo rifà la alfa.11 |
+
+In tutti e tre i casi il servizio della copia di ogni notte risulta riscritto con `--da-solo`.
 
 **L'aggiornamento che cambia nome al modulo da cui parte, provato prima di pubblicarlo.** La console lancia
 "Aggiorna lo stack" dalla cartella `moduli/console`, e questa versione la toglie mentre il pulsante lavora.
