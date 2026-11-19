@@ -14,11 +14,17 @@ Uso
   salute.py stato --impianto FILE    misura adesso e stampa
   salute.py giro  --impianto FILE    misura, confronta con il giro prima, avvisa per email se qualcosa cambia
 
+  salute.py pausa --durata MINUTI   sospende gli avvisi per posta (lavori in corso); "riprendi" li riaccende
+
 Un modulo e' dato per caduto dopo due giri falliti di fila: un singolo intoppo non manda email.
+Il giro fa anche i controlli del server (vigilanza.py): disco, memoria, rete, contenitori, riavvii, orologio.
+Durante una pausa degli avvisi la sorveglianza continua a misurare e a riparare; trattiene solo la posta, e
+alla fine della pausa dice in una sola email quello che non va ancora.
 Solo libreria standard di Python.
 """
 import argparse
 import http.client
+import os
 import socket
 import sys
 import threading
@@ -27,11 +33,23 @@ import urllib.request
 from typing import Dict, List
 
 import posta
+import vigilanza
 from impianto import (Impianto, almeno, ambiente_azione, carica_stack, file_sicuro, ha_servizi, in_uso, lancia_e_segui,
                       leggi_impianto, leggi_installati, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti,
                       scrivi_json)
 
 FILE = ("salute.json",)
+PAUSA = ("pausa-avvisi.json",)
+PAUSA_MASSIMA = 240          # minuti: una pausa dimenticata non deve zittire la sorveglianza per giorni
+
+
+def pausa_fino(imp: Impianto) -> int:
+    """Fino a quando gli avvisi per posta sono sospesi (0 se non lo sono)."""
+    v = leggi_json(imp.p(*PAUSA))
+    try:
+        return int(v.get("fino") or 0) if isinstance(v, dict) else 0
+    except (TypeError, ValueError):
+        return 0
 ATTESA_RETE = 4
 ATTESA_FILE = 30
 GIRI_PER_CADERE = 2
@@ -121,11 +139,13 @@ def misura_tutti(s, imp: Impianto) -> Dict[str, dict]:
     return misure
 
 
-def giro(imp: Impianto) -> int:
-    """Un giro di sorveglianza. Restituisce 0 se nessun modulo e' caduto."""
+def giro(imp: Impianto, sonde: "vigilanza.Sonde" = None) -> int:
+    """Un giro di sorveglianza. Restituisce 0 se nessun modulo e' caduto. Con le "sonde" guarda anche il server."""
     adesso = int(time.time())
     s = carica_stack(imp)
-    prima = (leggi_json(imp.p(*FILE)) or {}).get("moduli", {})
+    vecchio = leggi_json(imp.p(*FILE))
+    vecchio = vecchio if isinstance(vecchio, dict) else {}
+    prima = vecchio.get("moduli", {})
     if s.errori:
         misure = {"schede": {"tipo": "errore", "testo": "le schede hanno errori: " + s.errori[0][:160]}}
         nomi = {"schede": "Schede dei moduli"}
@@ -150,23 +170,52 @@ def giro(imp: Impianto) -> int:
     for mid, x in dopo.items():
         segno = {"ok": "✔", "errore": "!"}.get(x["tipo"], " ")
         print(f"  {segno} {x['nome']}: " + {"ok": "a posto", "errore": "non va, " + x["testo"]}.get(x["tipo"], "non misurato"))
-    avviso = ""
-    if caduti or tornati:
+    # ---- il server: quello che non riguarda un modulo solo
+    server, memoria = vecchio.get("server") or [], vecchio.get("vigilanza") or {}
+    peggio, rientrati = [], []
+    if sonde is not None:
+        accesi = {mid for mid, v in leggi_installati(imp).items() if isinstance(v, dict) and v.get("acceso")}
+        fatti, memoria = vigilanza.controlli(imp, memoria, adesso, accesi, sonde)
+        peggio, rientrati = vigilanza.che_cosa_e_cambiato(server, fatti)
+        server = fatti
+        print("\n== Il server")
+        for c in server:
+            segno = {"ok": "✔", "errore": "!", "avviso": "!"}.get(c["tipo"], " ")
+            print(f"  {segno} {c['nome']}: {c['testo']}")
+    da_guardare = [c for c in server if c.get("tipo") in ("avviso", "errore")]
+    in_pausa = pausa_fino(imp) > adesso
+    finita = bool(vecchio.get("sospesi")) and not in_pausa        # durante la pausa e' successo qualcosa
+    avviso, sospesi = "", bool(vecchio.get("sospesi")) and in_pausa
+    if (caduti or tornati or peggio or rientrati) and in_pausa:
+        sospesi = True
+        avviso = "trattenuto: gli avvisi sono in pausa"
+        print("  avviso trattenuto: gli avvisi per posta sono in pausa fino alle "
+              + time.strftime("%H:%M", time.localtime(pausa_fino(imp))) + ".")
+    elif caduti or tornati or peggio or rientrati or (finita and (ancora_giu or da_guardare)):
         dove = imp.dominio or "questo server"
-        righe = [("DA GUARDARE" if dopo[m]["modo"] == "stato" else "NON RISPONDE") + f": {dopo[m]['nome']} ({dopo[m]['testo']})"
-                 for m in caduti]
+        righe = ["Finita la pausa degli avvisi. Quello che non va adesso:"] if finita else []
+        righe += [("DA GUARDARE" if dopo[m]["modo"] == "stato" else "NON RISPONDE") + f": {dopo[m]['nome']} ({dopo[m]['testo']})"
+                  for m in caduti]
+        righe += [("ERRORE" if c["tipo"] == "errore" else "DA GUARDARE") + f": {c['nome']}. {c['testo']}" for c in peggio]
         righe += [f"Tornato a posto: {dopo[m]['nome']}" for m in tornati]
+        righe += [f"Tornato a posto: {c['nome']}. {c['testo']}" for c in rientrati]
         altri = [m for m in ancora_giu if m not in caduti]
         if altri:
             righe.append("Ancora fermi da prima: " + ", ".join(dopo[m]["nome"] for m in altri))
-        elif not caduti:
+        resto = [c for c in da_guardare if c not in peggio]
+        if resto:
+            righe.append("Ancora da guardare sul server: " + "; ".join(f"{c['nome']} ({c['testo']})" for c in resto))
+        if not ancora_giu and not da_guardare:
             righe.append("Adesso risponde tutto.")
-        oggetto = (f"takit {dove}: da guardare {', '.join(dopo[m]['nome'] for m in caduti)}" if caduti
-                   else f"takit {dove}: tornato a posto {', '.join(dopo[m]['nome'] for m in tornati)}")
+        guai = [dopo[m]["nome"] for m in caduti] + [c["nome"] for c in peggio]
+        if not guai and finita:
+            guai = [dopo[m]["nome"] for m in ancora_giu] + [c["nome"] for c in da_guardare]
+        bene = [dopo[m]["nome"] for m in tornati] + [c["nome"] for c in rientrati]
+        oggetto = (f"takit {dove}: da guardare {', '.join(guai)}" if guai else f"takit {dove}: tornato a posto {', '.join(bene)}")
         testo = "\n".join(righe) + f"\n\nControllato alle {time.strftime('%H:%M del %d/%m/%Y', time.localtime(adesso))}.\n"
         if imp.dominio:
             testo += f"Console: https://admin.{imp.dominio}/\n"
-        riuscito, esito = posta.manda(imp, oggetto, testo)
+        riuscito, esito = posta.manda(imp, oggetto[:200], testo)
         avviso = esito if riuscito else "NON MANDATO: " + esito
         if riuscito:
             print("✔ avviso mandato: " + esito)
@@ -183,19 +232,44 @@ def giro(imp: Impianto) -> int:
                 campanello = "suonato"
             except OSError:
                 campanello = "non raggiunto"
-    scrivi_json(imp.p(*FILE), {"quando": adesso, "moduli": dopo, "ultimo_avviso": avviso, "campanello": campanello}, 0o644)
+    scrivi_json(imp.p(*FILE), {"quando": adesso, "moduli": dopo, "ultimo_avviso": avviso, "campanello": campanello,
+                               "server": server, "vigilanza": memoria, "sospesi": sospesi}, 0o644)
     print("\n== In breve")
     if ancora_giu:
         print("ERRORE: da guardare: " + ", ".join(dopo[m]["nome"] for m in ancora_giu))
     else:
         misurati = len([x for x in dopo.values() if x["tipo"] != "ignoto"])
         print(f"✔ A posto tutti i {misurati} moduli misurati.")
+    for c in da_guardare:
+        print(("ERRORE: " if c["tipo"] == "errore" else "  Da guardare: ") + f"{c['nome']}: {c['testo']}")
+    if sonde is not None and not da_guardare:
+        print(f"✔ A posto i {len([c for c in server if c.get('tipo') == 'ok'])} controlli del server.")
     return 1 if ancora_giu else 0
+
+
+def pausa(imp: Impianto, minuti: int) -> int:
+    """Sospende gli avvisi per posta (minuti > 0) o li riaccende (0)."""
+    print("== Avvisi per posta")
+    if minuti <= 0:
+        try:
+            os.unlink(imp.p(*PAUSA))
+        except OSError:
+            pass
+        print("\n== In breve\n✔ Gli avvisi per posta sono accesi.")
+        return 0
+    minuti = max(5, min(PAUSA_MASSIMA, minuti))
+    fino = int(time.time()) + minuti * 60
+    scrivi_json(imp.p(*PAUSA), {"fino": fino, "da": int(time.time())}, 0o644)
+    print("\n== In breve")
+    print(f"✔ Avvisi per posta sospesi per {minuti} minuti, fino alle {time.strftime('%H:%M', time.localtime(fino))}.")
+    print("  La sorveglianza continua a misurare e a riparare. Alla fine, se qualcosa non va ancora, arriva una email sola.")
+    return 0
 
 
 def main(argomenti: List[str] = None) -> int:
     ap = argparse.ArgumentParser(description="Salute dei moduli dello stack.")
-    ap.add_argument("comando", choices=("stato", "giro", "fresco"))
+    ap.add_argument("comando", choices=("stato", "giro", "fresco", "pausa", "riprendi"))
+    ap.add_argument("--durata", type=int, default=120, help="per 'pausa': per quanti minuti (al massimo 240)")
     ap.add_argument("--impianto", required=True)
     ap.add_argument("--minuti", type=int, default=30, help="per 'fresco': quanto puo' essere vecchio l'ultimo giro")
     a = ap.parse_args(argomenti)
@@ -205,7 +279,9 @@ def main(argomenti: List[str] = None) -> int:
         print(f"ERRORE: {e}")
         return 2
     if a.comando == "giro":
-        return giro(imp)
+        return giro(imp, vigilanza.Sonde())
+    if a.comando in ("pausa", "riprendi"):
+        return pausa(imp, a.durata if a.comando == "pausa" else 0)
     if a.comando == "fresco":   # e' il controllo del modulo sorveglianza: l'ultimo giro e' recente?
         ultimo = int((leggi_json(imp.p(*FILE)) or {}).get("quando") or 0)
         if not ultimo:

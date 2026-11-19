@@ -93,6 +93,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 19/11/2026, 11:51 | Andrea aggiorna lo stack alla alfa.11 e, vista la notifica, TAK Portal alla versione nuova (la 2.0.37, uscita la sera del 18/11) | **Il controllo di ogni mattina ha trovato da solo la versione nuova di TAK Portal e il pulsante "Aggiorna alla ..." l'ha installata**: è la prima volta, sul server, di tutte e due le cose. La notifica del portale è sparita. Quella dello stack ("È uscita una versione nuova dello stack") **è rimasta anche dopo l'aggiornamento: difetto dello stack**. Il conto delle modifiche lo scrive il controllo, una volta al giorno, e dopo l'aggiornamento nessuno lo correggeva (per i moduli lo fa il motore). Corretto nella console `2.0.0-alfa.12`: il conto vale solo per la versione dello stack per cui è stato fatto. **Non ancora visto**: il risultato dell'aggiornamento del portale. La notifica sparisce appena il portale si accende con la versione nuova, anche se l'ultimo controllo (salute e collegamenti) non riesce: serve il risultato di "Controlla i collegamenti del portale" |
 | 19/11/2026, 13:37 | Andrea: "Prova arruolamento fatta" | **Il risultato non l'ha detto**: non si sa ancora se il TAK Server 5.8 ha accettato nome e password di `prova1lab`, se gli ha firmato il certificato e quale canale gli ha dato. Chiesto di nuovo. La posta la imposterà più avanti |
 | 19/11/2026, 15:00 | Andrea: è a casa, non al server; manderà le righe di "In breve" della prova di arruolamento. Chiede "una visualizzazione ottimizzata per lo smartphone" | Fatta nella sessione (console `2.0.0-alfa.14`), provata con un browser che fa il telefono. **Sul server e su un telefono vero non è ancora stata vista.** Il laboratorio, per quel che ha riferito Andrea, è alla alfa.11 con TAK Portal 2.0.37 |
+| 19/11/2026, 16:10 | Andrea chiede: il non necessario in elenchi chiusi; tutti i controlli del Guard Dog di infra-TAK nella sorveglianza; "procedi col prossimo punto" | Fatti i primi due nella sessione (console `2.0.0-alfa.15`). **Nessuno dei controlli nuovi è stato visto su un server.** Il "prossimo punto" è stato letto come il secondo dell'ordine in `studio-infra-tak.md`, i certificati del TAK Server dalla console: non cominciato, chiesto ad Andrea da quale dei tre pezzi partire |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -628,6 +629,32 @@ parte; il pulsante lo cambia; lo stato scritto subito dopo veniva ancora dal fil
 fino al giro successivo (due minuti al massimo). Sarebbe successo uguale con "Imposta la posta", che c'è dalla
 alfa.8 e sul server non è mai stata premuta. Corretto: dopo ogni pulsante il file dell'impianto viene riletto
 (`takit_console.riletto`).
+
+**I controlli del Guard Dog e gli elenchi chiusi (19/11, console `2.0.0-alfa.15`).** Che cosa cambia sul server
+del laboratorio con questo aggiornamento, senza premere altro:
+- dal giro di sorveglianza successivo la pagina Sorveglianza mostra "Controlli del server" (otto controlli);
+- il TAK Server ha il controllo in più: se un suo programma interno è fermo o ha finito la memoria, dopo due
+  giri lo stack lo fa ripartire da solo. **È la prima cosa che su questo server può riavviare il TAK Server
+  senza che nessuno prema un pulsante**;
+- un modulo che non risponde da tre giri viene riavviato; sopra l'80% di disco parte la pulizia;
+- ogni notte, in più, il controllo del database del TAK Server.
+
+Provato nella sessione: i controlli con un server finto (ogni soglia, da una parte e dall'altra); il giro vero
+con la posta finta (un guaio manda una email sola, la pausa trattiene e alla fine ne manda una); la guardia
+(riavvio al terzo giro, tre volte al giorno, mai sotto sforzo; pulizia una volta al giorno); i file del TAK
+Server contro un Docker finto; la pagina con un browser vero, telefono e computer. Le sonde vere leggono il
+computer della sessione senza rompersi.
+
+**Mai provato, e si vede solo sul server:**
+- che `docker top` sul contenitore del TAK Server 5.8 mostri i tre programmi con `spring.profiles.active=...`
+  (letto sul sorgente 5.7: `docker_entrypoint.sh`). Se non ne mostra nessuno il controllo non giudica e lo
+  dice ("i programmi interni qui non si riescono a leggere"): **va guardato che cosa dice la pagina del TAK
+  Server dopo il primo giro**. Farebbe ripartire un TAK Server sano solo se ne mostrasse alcuni e non altri in
+  quella forma (al massimo tre volte in un giorno);
+- che dentro il contenitore del database `psql -U postgres -d cot` risponda senza password (il controllo di
+  ogni notte, altrimenti, dice "non risponde alle domande" e non fa nulla);
+- che `journalctl -b -1` dica come si è spento il server (il riconoscimento è provato su righe scritte a mano);
+- che `docker builder prune` e `journalctl --vacuum-size` liberino davvero spazio su quel server.
 
 **La console sul telefono (19/11 pomeriggio, console `2.0.0-alfa.14`).** Richiesta di Andrea delle 15:00. Che
 cosa cambia sul server del laboratorio con questo aggiornamento: la pagina, e basta.

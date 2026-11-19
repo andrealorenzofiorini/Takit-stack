@@ -78,7 +78,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.14"
+VERSIONE = "2.0.0-alfa.15"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -100,6 +100,8 @@ GIA_DETTO = "_detto"                       # in quel file: quando si e' detto pe
 # Le protezioni contro i rimedi a catena (l'impostazione e' quella del "Guard Dog" di infra-TAK, riscritta):
 PAUSA_DOPO_L_AVVIO = 15 * 60               # a server appena acceso i moduli stanno ancora partendo: non si tocca nulla
 PAUSA_TRA_RIMEDI = 15 * 60                 # dopo un rimedio si aspetta che faccia effetto
+GIRI_PER_RIAVVIARE = 3                     # un modulo che non risponde proprio: dopo tre giri (15 minuti) lo si fa ripartire
+CARICO_CHE_FRENA = 2.0                     # carico per processore oltre il quale non si riavvia nulla: peggiorerebbe
 RIMEDI_AL_GIORNO = 3                       # oltre, serve una persona: un rimedio che non rimedia non va ripetuto all'infinito
 BISCOTTO = "takit_sessione"
 SESSIONE_ORE = 12
@@ -431,7 +433,10 @@ def genera_stato(imp: Impianto) -> dict:
                         "evidenza": bool(a.get("evidenza")), "conferma": a.get("conferma") or "",
                         "chiede": [{k: c[k] for k in ("id", "nome", "descrizione", "tipo", "esempio") if k in c}
                                    for c in chiede_di(m, a)],
-                        "consegna": consegna_di(m, a), "ogni_notte": ogni_notte(m, a)}
+                        "consegna": consegna_di(m, a), "ogni_notte": ogni_notte(m, a),
+                        # lo preme anche lo stack, da solo: il rimedio della guardia, la pulizia del disco
+                        "da_solo": a["id"] == (m["controllo"].get("rimedio") if controlla.almeno(m, 6) else None)
+                                   or (mid, a["id"]) == ("sistema", "libera-spazio")}
                        for a in controlla.azioni_di(m)],
             "apri": _apri(imp, m),
             "ultimo": ultimo,
@@ -440,6 +445,8 @@ def genera_stato(imp: Impianto) -> dict:
             "pacchetto": pacchetto(mid, m),
             "salute": misure.get(mid) or {"tipo": "ignoto", "testo": ""},
         })
+    sorvegliato = leggi_json(imp.p(*salute.FILE))
+    sorvegliato = sorvegliato if isinstance(sorvegliato, dict) else {}
     return {
         "console": VERSIONE, "generato": int(time.time()),
         "profilo": {"id": imp.profilo, "nome": profilo["nome"] if profilo else imp.profilo,
@@ -452,6 +459,10 @@ def genera_stato(imp: Impianto) -> dict:
         "radice": imp.radice, "impianto": imp.file or "",
         "fermo": bool(errori), "errori": errori[:30], "avvisi": list(s.avvisi)[:30],
         "moduli": moduli, "esiti": esiti,
+        # i controlli del server fatti dall'ultimo giro di sorveglianza (vigilanza.py), e la pausa degli avvisi
+        "controlli": [x for x in (sorvegliato.get("server") or []) if isinstance(x, dict) and x.get("id")][:20],
+        "controllati": int(sorvegliato.get("quando") or 0),
+        "pausa_avvisi": salute.pausa_fino(imp) if salute.pausa_fino(imp) > time.time() else 0,
     }
 
 
@@ -927,9 +938,12 @@ def cmd_notte(imp: Impianto) -> int:
     return 0
 
 
-def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Optional[int] = None) -> int:
+def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Optional[int] = None,
+                carico: Optional[List[float]] = None) -> int:
     """Dopo ogni giro di sorveglianza: se il controllo in piu' di un modulo non va da due giri e la sua scheda
-    nomina un rimedio, mette in coda quel pulsante. Lo esegue chi lavora, e nella console resta il risultato,
+    nomina un rimedio, mette in coda quel pulsante. Se un modulo con i suoi servizi non risponde proprio da tre
+    giri, mette in coda il suo "Riavvia" (non quando il server e' sotto sforzo). Se il disco passa l'80 per cento,
+    mette in coda "Libera spazio sul disco", una volta al giorno. Lo esegue chi lavora, e nella console resta il risultato,
     premuto da "lo stack, da solo". Non preme nulla a server appena acceso, subito dopo un altro rimedio, oltre
     tre volte in un giorno, o mentre la console sta gia' facendo un lavoro."""
     s = carica_stack(imp)
@@ -944,45 +958,71 @@ def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Option
     # quando si e' detto per posta che un rimedio non basta: sta nello stesso file, sotto una voce che non e' un modulo
     detto = premuti.get(GIA_DETTO) if isinstance(premuti.get(GIA_DETTO), dict) else {}
     installati, servizio, cambiato = leggi_installati(imp), Servizio(imp), False
-    for mid in moduli_in_uso(s, imp):
-        m, v = s.moduli[mid], misurati.get(mid)
-        rimedio = m["controllo"].get("rimedio") if controlla.almeno(m, 6) else None
-        if not rimedio or not isinstance(v, dict) or not (v.get("in_piu") and v.get("tipo") == "errore"):
-            continue
-        if int(v.get("falliti") or 0) < salute.GIRI_PER_CADERE or not (installati.get(mid) or {}).get("acceso"):
-            continue
-        nome_pulsante = next((a["nome"] for a in controlla.azioni_di(m) if a["id"] == rimedio), rimedio)
-        quando = [t for t in premuti.get(mid, []) if isinstance(t, (int, float)) and adesso - t < 86400]
+
+    def premi(chiave: str, nome: str, modulo: str, azione: str, pulsante: str, perche: str, al_giorno: int = RIMEDI_AL_GIORNO,
+              frena: str = "", zitto: bool = False) -> None:
+        """Mette in coda un pulsante, se e' il caso. "chiave" e' la voce sotto cui si ricorda quando e' stato premuto."""
+        nonlocal cambiato
+        quando = [x for x in premuti.get(chiave, []) if isinstance(x, (int, float)) and adesso - x < 86400]
         if acceso_da is not None and acceso_da < PAUSA_DOPO_L_AVVIO:
-            print(f"  {m['nome']}: da guardare, ma il server è acceso da poco. Aspetto il prossimo giro.")
+            print(f"  {nome}: da guardare, ma il server è acceso da poco. Aspetto il prossimo giro.")
         elif quando and adesso - max(quando) < PAUSA_TRA_RIMEDI:
-            print(f"  {m['nome']}: da guardare, ma il rimedio è stato premuto da poco. Aspetto che faccia effetto.")
-        elif len(quando) >= RIMEDI_AL_GIORNO:
-            print(f"ERRORE: {m['nome']}: il rimedio \"{nome_pulsante}\" è già stato premuto {len(quando)} volte in un giorno "
+            print(f"  {nome}: da guardare, ma il rimedio è stato premuto da poco. Aspetto che faccia effetto.")
+        elif len(quando) >= al_giorno and zitto:
+            print(f"  {nome}: \"{pulsante}\" è già stato premuto oggi. Quello che resta lo dice la sorveglianza.")
+        elif len(quando) >= al_giorno:
+            print(f"ERRORE: {nome}: il rimedio \"{pulsante}\" è già stato premuto {len(quando)} volte in un giorno "
                   "e non è bastato. Non lo premo più: serve una persona.")
             # lo si dice anche per posta, una volta al giorno: e' il momento in cui lo stack smette di provarci
-            if imp.posta and adesso - float(detto.get(mid) or 0) >= 86400:
+            if imp.posta and adesso - float(detto.get(chiave) or 0) >= 86400:
                 dove = imp.dominio or "questo server"
-                testo = (f"Il controllo di {m['nome']} non va: {v.get('testo') or 'senza altro motivo'}.\n"
-                         f"Lo stack ha premuto da solo \"{nome_pulsante}\" {len(quando)} volte in un giorno e non è bastato.\n"
+                testo = (f"Il controllo di {nome} non va: {perche or 'senza altro motivo'}.\n"
+                         f"Lo stack ha premuto da solo \"{pulsante}\" {len(quando)} volte in un giorno e non è bastato.\n"
                          "Non lo preme più finché non passa un giorno dalla prima volta: serve una persona.\n"
                          + (f"\nConsole: https://admin.{imp.dominio}/\n" if imp.dominio else ""))
                 try:
-                    posta.manda(imp, f"takit {dove}: {m['nome']} non si ripara da solo, serve una persona", testo)
+                    posta.manda(imp, f"takit {dove}: {nome} non si ripara da solo, serve una persona", testo)
                 except Exception:              # noqa: BLE001
                     pass
-                detto[mid], cambiato = int(adesso), True
+                detto[chiave], cambiato = int(adesso), True
+        elif frena:
+            print(f"  {nome}: da guardare, ma {frena}. Aspetto il prossimo giro.")
         elif servizio.in_corso() or any(e_lavoro_vero(n) for n in servizio.coda()):
-            print(f"  {m['nome']}: da guardare, ma la console sta già facendo un lavoro. Aspetto il prossimo giro.")
+            print(f"  {nome}: da guardare, ma la console sta già facendo un lavoro. Aspetto il prossimo giro.")
         else:
             for d in (LAVORI, TMP):
                 os.makedirs(imp.p(*d), exist_ok=True)
             metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DI_GUARDIA,
-                                "modulo": mid, "azione": rimedio})
+                                "modulo": modulo, "azione": azione})
             quando.append(int(adesso))
-            print(f"  in coda: {m['nome']}, {nome_pulsante} ({v.get('testo') or 'il controllo non va'})")
-        if quando != premuti.get(mid):
-            premuti[mid], cambiato = quando, True
+            print(f"  in coda: {nome}, {pulsante} ({perche or 'il controllo non va'})")
+        if quando != premuti.get(chiave):
+            premuti[chiave], cambiato = quando, True
+
+    # un riavvio non aiuta un server che non ce la fa: lo carica di piu' (e' quello che e' successo il 18/11/2026)
+    carico, processori = macchina.carico() if carico is None else carico, os.cpu_count() or 1
+    sforzo = (f"il server è sotto sforzo (carico {carico[1]:.1f} su {processori} processori) e un riavvio lo caricherebbe di più"
+              if carico and carico[1] / processori >= CARICO_CHE_FRENA else "")
+    for mid in moduli_in_uso(s, imp):
+        m, v = s.moduli[mid], misurati.get(mid)
+        if not isinstance(v, dict) or v.get("tipo") != "errore" or not (installati.get(mid) or {}).get("acceso"):
+            continue
+        rimedio = m["controllo"].get("rimedio") if controlla.almeno(m, 6) else None
+        if v.get("in_piu"):
+            # la porta risponde ma un pezzo del modulo no: il rimedio e' quello che dice la sua scheda
+            if rimedio and int(v.get("falliti") or 0) >= salute.GIRI_PER_CADERE:
+                nome_pulsante = next((a["nome"] for a in controlla.azioni_di(m) if a["id"] == rimedio), rimedio)
+                premi(mid, m["nome"], mid, rimedio, nome_pulsante, v.get("testo") or "")
+        elif ha_servizi(m) and int(v.get("falliti") or 0) >= GIRI_PER_RIAVVIARE:
+            # non risponde proprio, da un quarto d'ora: si fa quello che farebbe per prima cosa una persona
+            premi("riavvia:" + mid, m["nome"], mid, "sistema-riavvia", AZIONI_DI_SISTEMA["sistema-riavvia"], v.get("testo") or "", frena=sforzo)
+    # il disco: sopra l'80 per cento si toglie quello che si puo' rifare, una volta al giorno
+    disco = next((x for x in (leggi_json(imp.p(*salute.FILE)) or {}).get("server") or []
+                  if isinstance(x, dict) and x.get("id") == "disco"), None)
+    if disco and disco.get("rimedio") == "libera-spazio" and disco.get("tipo") in ("avviso", "errore") and "sistema" in s.moduli \
+            and any(a["id"] == "libera-spazio" for a in controlla.azioni_di(s.moduli["sistema"])):
+        premi("libera-spazio", "Spazio sul disco", "sistema", "libera-spazio", "Libera spazio sul disco", disco.get("testo") or "",
+              al_giorno=1, zitto=True)
     if cambiato:
         if detto:
             premuti[GIA_DETTO] = detto

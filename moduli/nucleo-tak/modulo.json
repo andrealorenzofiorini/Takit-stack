@@ -25,7 +25,7 @@
     {"nome": "UserAuthenticationFile.xml", "tipo": "file", "nota": "Permessi dei certificati di servizio.", "percorso": "pacchetto-aperto/tak/UserAuthenticationFile.xml"},
     {"nome": "cot", "tipo": "database", "nota": "Dati TAK: posizioni, chat, missioni, pacchetti.", "esporta": "copie/esporta-db.sh"}
   ],
-  "controllo": {"tipo": "tcp", "bersaglio": "8089", "porta": 8089},
+  "controllo": {"tipo": "tcp", "bersaglio": "8089", "porta": 8089, "in_piu": "servizi/guardia.sh", "rimedio": "riparti"},
   "pacchetto": {"nome": "Pacchetto di TAK Server", "descrizione": "Il file takserver-docker-hardened-…zip che si scarica da tak.gov con il proprio account (per la 5.8 è l'unico pacchetto Docker). Si carica qui e resta su questo server: non va in chat né nel repository.", "prefisso": "takserver-docker-hardened-", "estensione": ".zip", "massimo_mb": 3072, "dentro": ["docker/Dockerfile.ca", "docker/Dockerfile.hardened-takserver", "docker/Dockerfile.hardened-takserver-db", "tak/certs/", "tak/db-utils/"]},
   "servizi": {"file": "servizi/compose.yaml", "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh",
     "chiede": [
@@ -48,6 +48,12 @@
     {"id": "scadenze", "nome": "Controlla le scadenze dei certificati",
      "descrizione": "Dice quando scadono le autorità di certificazione e i certificati del TAK Server. Non cambia nulla. Lo stack lo fa anche da solo, ogni notte, e avvisa a 90, 75, 60 e 45 giorni dalla scadenza, poi ogni giorno sotto i 30.",
      "file": "azioni/scadenze.sh", "argomenti": [], "ogni_notte": true},
+    {"id": "database", "nome": "Controlla il database del TAK Server",
+     "descrizione": "Dice quanto è grande il database e, se ci sono più di un milione di righe cancellate da ripulire, fa la pulizia ordinaria: si può fare a TAK Server acceso. Non cancella dati. Lo stack lo fa anche da solo, ogni notte, e avvisa sopra i 25 GB.",
+     "file": "azioni/database.sh", "argomenti": [], "ogni_notte": true},
+    {"id": "riparti", "nome": "Fai ripartire il TAK Server",
+     "descrizione": "Ferma e riaccende il solo TAK Server (il database resta acceso) e aspetta che risponda: i telefoni si scollegano e rientrano da soli in due-cinque minuti. Lo stack lo fa anche da solo, al massimo tre volte in un giorno, se un programma interno è fermo o ha finito la memoria.",
+     "file": "azioni/riparti.sh", "argomenti": []},
     {"id": "prova-arruolamento", "nome": "Prova l'arruolamento di un utente",
      "descrizione": "Fa al TAK Server le stesse domande di un dispositivo che si arruola, con il nome e la password di un utente: dice se li accetta, se gli firma il certificato e quali canali gli dà. Non serve un telefono e non resta nulla: il certificato di prova viene tolto subito.",
      "file": "azioni/prova-arruolamento.sh", "argomenti": [],

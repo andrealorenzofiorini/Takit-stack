@@ -151,7 +151,7 @@ class RepositoryVero(unittest.TestCase):
         self.assertEqual((m["id"], m["nome"]), ("sistema", "Sistema"))
         self.assertFalse(os.path.exists(os.path.join(RADICE, "moduli", "console")), "il modulo si chiama sistema")
         # prima quello che serve a chi amministra, in fondo gli attrezzi di chi cura lo stack; nessuno in evidenza
-        self.assertEqual([a["id"] for a in m["azioni"]], ["aggiorna-stack", "aggiornamenti", "rapporto", "memoria-di-scambio",
+        self.assertEqual([a["id"] for a in m["azioni"]], ["aggiorna-stack", "aggiornamenti", "rapporto", "memoria-di-scambio", "libera-spazio",
                                                          "controlla", "piano", "riavvia-server"])
         self.assertFalse([a["id"] for a in m["azioni"] if a.get("evidenza")])
         for a in m["azioni"]:
@@ -388,7 +388,7 @@ class PostaEBackup(unittest.TestCase):
     def test_la_pagina_mostra_i_pulsanti_secondo_l_uso(self):
         t = pagina()
         self.assertIn('const delloStack=m=>classe(m)==="aggiuntivo"&&!m.sistema&&m.stato!=="previsto";', t)
-        self.assertIn('const azioni=delloStack(m)?m.azioni.filter(a=>a.id!==(fuori?"disattiva":"attiva")):m.azioni;', t)
+        self.assertIn('const azioni=(delloStack(m)?m.azioni.filter(a=>a.id!==(fuori?"disattiva":"attiva")):m.azioni)', t)
         self.assertIn('if(delloStack(m)&&!inUso(m))return {tipo:"",testo:"Non in uso",perche:""};', t)
         self.assertIn("const siPuoAggiungere=m=>!inUso(m)&&(!!m.sistema||delloStack(m));", t)
         # e il Riepilogo dice che cosa si perde, come avviso tra le cose da fare (prova_riepilogo.py)

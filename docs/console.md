@@ -82,6 +82,72 @@ più curate, quella di infra-TAK compresa. Il codice e lo stile sono scritti da 
 copiato nulla. Che cosa si è preso come idea dalla sua console, e che cosa resta da prendere, è in
 `studio-infra-tak.md`.
 
+### Quello che non serve a prima vista
+
+Dal `2.0.0-alfa.15` (richiesta di Andrea del 19/11: "mettiamo il non necessario a prima vista in un elenco come
+quello di Note sulle schede"). Un elenco chiuso è una riga con il nome e, tra parentesi, quante cose ci sono
+dentro; si apre toccandola e resta aperto finché si sta sulla pagina. Ci stanno:
+
+- nel Riepilogo, **"Ultime operazioni (N)"**;
+- nella pagina di un modulo, **"Lo stack lo fa anche da solo (N)"**: i pulsanti che lo stack preme già da solo,
+  ogni notte o quando la guardia lo decide (per il TAK Server: certificato pubblico, scadenze, database,
+  ripartenza). Si possono premere lo stesso. Un pulsante che chiede conferma non finisce mai lì: resta tra le
+  azioni delicate;
+- il riquadro del **pacchetto di TAK Server**, quando il file è già caricato;
+- nella pagina Sorveglianza, i controlli del server che vanno bene (**"Che cosa viene controllato (N)"**).
+
+C'erano già: "Chi sta usando il server", "Manutenzione", "Azioni delicate", "Dettagli tecnici", "Note sulle
+schede". Regola: resta in vista quello che chiede di fare qualcosa o che si usa spesso.
+
+### La sorveglianza: che cosa controlla e che cosa ripara
+
+Ogni cinque minuti (`strumenti/salute.py giro`) e, dal `2.0.0-alfa.15`, con tutti i controlli del "Guard Dog" di
+infra-TAK che hanno senso su questo impianto (l'elenco completo, con quelli non presi e perché, è in
+`studio-infra-tak.md`).
+
+**I moduli.** Ognuno come dice la sua scheda. Dopo due giri falliti: email. Il TAK Server ha un controllo in
+più (`moduli/nucleo-tak/servizi/guardia.sh`): database che accetta collegamenti, i tre programmi interni
+accesi (config, messaging, api), nessun "OutOfMemoryError" nei registri dall'ultimo controllo riuscito. Nei
+primi dieci minuti dopo un'accensione non giudica.
+
+**Il server** (`strumenti/vigilanza.py`; pagina Sorveglianza, "Controlli del server"):
+
+| Controllo | Quando avvisa |
+|---|---|
+| Spazio sul disco | 80% (avviso), 90% (errore); posti per i file al 90%; se al ritmo degli ultimi giorni si riempie entro 14 giorni |
+| Memoria | memoria di scambio piena al 90% con poca memoria libera, per due controlli di fila |
+| Processi fermati per mancanza di memoria | appena succede (contatore del sistema); resta scritto 24 ore |
+| Collegamento a internet | tre controlli falliti di fila (1.1.1.1, 8.8.8.8, 9.9.9.9; senza ping) |
+| Contenitori dei moduli accesi | uno fermo, uno che il suo controllo interno dà per guasto, uno che riparte di continuo |
+| Riavvii del server | un riavvio non chiesto: dice quando, per quanto, e se lo spegnimento è stato ordinato |
+| Orologio | ora non sincronizzata per tre controlli |
+| Velocità del disco | oltre 30 ms per scrittura per tre controlli, o oltre 10 ms per tre ore |
+
+Quello che chiede qualcosa compare anche nel Riepilogo, tra le cose da fare, con il suo pulsante.
+
+**Che cosa ripara da sola** (la guardia, `takit_console.py guardia`, dopo ogni giro):
+
+- un modulo con i suoi servizi che **non risponde da tre giri** (un quarto d'ora): preme il suo "Riavvia". Non
+  lo fa se il server è sotto sforzo (carico oltre 2 per processore): riavviare un server che non ce la fa lo
+  carica di più;
+- il **controllo in più** di un modulo che non va da due giri: preme il rimedio della scheda (login: "Fai
+  ripartire l'elenco"; TAK Server: "Fai ripartire il TAK Server");
+- il **disco sopra l'80%**: preme "Libera spazio sul disco" (pagina Sistema), una volta al giorno. Toglie solo
+  avanzi delle costruzioni, immagini senza nome, diario del sistema oltre 500 MB. Mai dati, database,
+  certificati, backup, immagini con un nome.
+
+Sempre con le stesse protezioni: mai nel primo quarto d'ora dopo l'accensione del server, mai a meno di un
+quarto d'ora dal rimedio precedente, mai più di tre volte in un giorno per lo stesso guasto (poi un'email:
+"serve una persona"), mai mentre la console sta facendo un altro lavoro.
+
+**Ogni notte**: scadenze dei certificati, certificato pubblico, e "Controlla il database del TAK Server"
+(grandezza: avviso a 25 GB, errore a 40; pulizia ordinaria sopra un milione di righe cancellate da ripulire).
+
+**La pausa degli avvisi.** Pagina Sorveglianza, "Sospendi gli avvisi per due ore": da premere prima di un
+lavoro che ferma dei moduli apposta. La sorveglianza continua a misurare e a riparare; trattiene solo la
+posta. Alla fine, se qualcosa non va ancora, arriva una email sola. Si chiude prima con "Riaccendi gli
+avvisi". Al massimo quattro ore.
+
 ### Le misure del server
 
 Le legge `strumenti/misure.py` a ogni richiesta della pagina, da file che ogni utente può leggere (`/proc`,

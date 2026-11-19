@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""Vigilanza sul server: i controlli che non riguardano un modulo solo.
+
+Un modulo che non risponde lo trova salute.py. Qui c'e' quello che puo' guastare tutti i moduli insieme, o
+che resta nascosto dietro una porta che risponde: disco pieno, memoria finita, rete caduta, un contenitore
+fermo dietro a un modulo che sembra a posto, un riavvio che nessuno ha chiesto, l'orologio sbagliato, un disco
+diventato lento.
+
+Da dove vengono le regole: dal "Guard Dog" di infra-TAK 10.4.1-alpha (scripts/guarddog/, Copyright (C) 2026
+Andreas Johansson, TAKWERX, AGPL-3.0-or-later), studiato il 19/11/2026. Da li' sono prese le soglie e i casi
+(disco a 80 e 90 per cento; memoria di scambio piena con poca memoria libera per due controlli di fila; rete
+provata anche senza ping e data per caduta dopo tre controlli; lentezza del disco solo se dura tre ore, o se
+e' un blocco; riavvio classificato dal diario del sistema). Il programma e' scritto da capo, in Python, per
+un impianto dove tutto gira in contenitori. In piu' rispetto a infra-TAK: i posti per i file (inode), la
+previsione di quando il disco si riempie, i processi fermati dal sistema per mancanza di memoria letti dal
+contatore del sistema e non da un registro, i contenitori che ripartono di continuo, l'orologio.
+
+Ogni controllo restituisce {"id", "nome", "tipo": "ok" | "avviso" | "errore" | "ignoto", "testo"} e, se e'
+un fatto successo in un momento preciso (un riavvio, un processo fermato), "evento": quando. Niente di quello
+che c'e' qui cambia qualcosa sul server: misura e basta. Solo libreria standard di Python.
+"""
+import json
+import os
+import re
+import socket
+import subprocess
+import time
+from typing import Dict, List, Optional, Set, Tuple
+
+DISCO_AVVISO, DISCO_ERRORE = 80, 90        # per cento usato
+POSTI_AVVISO = 90                          # per cento dei posti per i file (inode)
+GIORNI_AL_PIENO = 14                       # si avvisa se al ritmo di adesso il disco si riempie prima
+STORIA_DISCO = 7 * 24                      # un campione all'ora, sette giorni
+SCAMBIO_PIENO = 90                         # per cento della memoria di scambio
+MARGINE_MEMORIA = 1.3                      # memoria libera che servirebbe per svuotare lo scambio
+SENZA_SCAMBIO = 5                          # per cento di memoria disponibile, dove lo scambio non c'e'
+GIRI_MEMORIA = 2
+GIRI_RETE = 3
+GIRI_OROLOGIO = 3
+BERSAGLI = (("1.1.1.1", 443), ("8.8.8.8", 53), ("9.9.9.9", 443))
+LENTO_MS, BLOCCO_MS = 10.0, 30.0           # millisecondi per una scrittura confermata dal disco
+CAMPIONI_LENTO, CAMPIONI_BLOCCO = 36, 3    # 36 giri sono tre ore
+SCRITTURE = 48
+RIAVVII_DI_FILA = 3                        # ripartenze di un contenitore tra un giro e l'altro
+QUANTO_RESTA_UN_FATTO = 24 * 3600
+
+ORDINATO = re.compile(r"systemd-shutdown|Reached target.{0,40}(Reboot|Power-Off|System Shutdown|Shutdown)|"
+                      r"System is (rebooting|powering down|halting)|The system will (reboot|power off)", re.I)
+DA_FUORI = re.compile(r"Power key pressed|guest-shutdown|ACPI.{0,30}power button", re.I)
+
+
+class Sonde:
+    """Come si legge il server vero. Le prove ne usano una finta."""
+
+    def spazio(self, percorso: str) -> Optional[dict]:
+        try:
+            v, dove = os.statvfs(percorso), os.stat(percorso).st_dev
+        except OSError:
+            return None
+        usati, liberi = (v.f_blocks - v.f_bfree) * v.f_frsize, v.f_bavail * v.f_frsize
+        if usati + liberi <= 0:
+            return None
+        posti = 0 if not v.f_files else round((v.f_files - v.f_ffree) * 100 / v.f_files)
+        return {"dove": dove, "usati": usati, "liberi": liberi, "posti": posti,
+                "pieno": -(-usati * 100 // (usati + liberi))}          # arrotondato in su, come fa df
+
+    def memoria(self) -> Optional[Dict[str, int]]:
+        try:
+            with open("/proc/meminfo", encoding="ascii") as f:
+                righe = f.read().splitlines()
+        except OSError:
+            return None
+        m = {}
+        for r in righe:
+            nome, _, resto = r.partition(":")
+            pezzi = resto.split()
+            if pezzi and pezzi[0].isdigit():
+                m[nome] = int(pezzi[0])
+        return m if "MemTotal" in m else None
+
+    def uccisi(self) -> Optional[int]:
+        """Quanti processi il sistema ha fermato per mancanza di memoria da quando e' acceso."""
+        try:
+            with open("/proc/vmstat", encoding="ascii") as f:
+                for r in f:
+                    if r.startswith("oom_kill "):
+                        return int(r.split()[1])
+        except (OSError, ValueError):
+            pass
+        return None
+
+    def avvio(self) -> str:
+        try:
+            with open("/proc/sys/kernel/random/boot_id", encoding="ascii") as f:
+                return f.read().strip()
+        except OSError:
+            return ""
+
+    def acceso_da(self) -> Optional[int]:
+        try:
+            with open("/proc/uptime", encoding="ascii") as f:
+                return int(float(f.read().split()[0]))
+        except (OSError, ValueError, IndexError):
+            return None
+
+    def collega(self, indirizzo: str, porta: int) -> bool:
+        try:
+            socket.create_connection((indirizzo, porta), timeout=4).close()
+            return True
+        except OSError:
+            return False
+
+    def _chiedi(self, comando: List[str], attesa: int = 15) -> Optional[str]:
+        try:
+            r = subprocess.run(comando, capture_output=True, text=True, timeout=attesa, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return r.stdout if r.returncode == 0 else None
+
+    def orologio(self) -> Optional[bool]:
+        uscita = self._chiedi(["timedatectl", "show", "-p", "NTPSynchronized", "--value"], 8)
+        return None if uscita is None or uscita.strip() not in ("yes", "no") else uscita.strip() == "yes"
+
+    def lentezza(self, cartella: str) -> Optional[float]:
+        """Millisecondi che il disco impiega a confermare una scrittura piccola: e' quello che aspetta un
+        database a ogni operazione. 48 scritture da 4 KB, meno di un decimo di secondo su un disco sano."""
+        percorso = os.path.join(cartella, f".prova-disco-{os.getpid()}")
+        pezzo = b"\0" * 4096
+        try:
+            fd = os.open(percorso, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        except OSError:
+            return None
+        try:
+            inizio = time.monotonic()
+            for _ in range(SCRITTURE):
+                os.write(fd, pezzo)
+                os.fsync(fd)
+            return round((time.monotonic() - inizio) * 1000 / SCRITTURE, 2)
+        except OSError:
+            return None
+        finally:
+            os.close(fd)
+            try:
+                os.unlink(percorso)
+            except OSError:
+                pass
+
+    def contenitori(self, docker: str) -> Optional[List[dict]]:
+        """I contenitori dello stack (si chiamano tutti takit-...), accesi e fermi."""
+        nomi = self._chiedi([docker, "ps", "-aq", "--filter", "name=^takit-"])
+        if nomi is None:
+            return None
+        if not nomi.split():
+            return []
+        uscita = self._chiedi([docker, "inspect", "--format", "{{json .}}"] + nomi.split(), 30)
+        if uscita is None:
+            return None
+        trovati = []
+        for riga in uscita.splitlines():
+            try:
+                c = json.loads(riga)
+            except ValueError:
+                continue
+            st = c.get("State") or {}
+            trovati.append({"nome": str(c.get("Name", "")).lstrip("/"), "stato": st.get("Status", ""),
+                            "salute": (st.get("Health") or {}).get("Status", ""),
+                            "riavvii": int(c.get("RestartCount") or 0), "senza_memoria": bool(st.get("OOMKilled")),
+                            "riparte": ((c.get("HostConfig") or {}).get("RestartPolicy") or {}).get("Name", "")})
+        return trovati
+
+    def diario_di_prima(self) -> Optional[str]:
+        """Le ultime righe del diario del sistema prima dell'ultimo riavvio."""
+        return self._chiedi(["journalctl", "-b", "-1", "-n", "400", "--no-pager", "-o", "cat"], 20)
+
+
+def _gb(byte: float) -> str:
+    return f"{byte / 1e9:.1f}".replace(".", ",") + " GB"
+
+
+def _maiuscola(testo: str) -> str:
+    return testo[:1].upper() + testo[1:]
+
+
+def _uno(cid: str, nome: str, tipo: str, testo: str, **altro) -> dict:
+    d = {"id": cid, "nome": nome, "tipo": tipo, "testo": testo}
+    d.update({k: v for k, v in altro.items() if v})
+    return d
+
+
+def _di_fila(mem: dict, voce: str, successo: bool) -> int:
+    """Quante volte di fila e' successo, contando questa."""
+    mem[voce] = int(mem.get(voce) or 0) + 1 if successo else 0
+    return mem[voce]
+
+
+def _disco(sonde: Sonde, imp, mem: dict, adesso: int) -> dict:
+    visti, frasi, tipo = set(), [], "ok"
+    storia = mem.get("disco") if isinstance(mem.get("disco"), dict) else {}
+    for percorso, nome in (("/", "disco del server"), (getattr(imp, "dati", "") or "", "disco dei dati")):
+        s = sonde.spazio(percorso) if percorso else None
+        if not s or s["dove"] in visti:
+            continue
+        visti.add(s["dove"])
+        frase = f"{nome} pieno al {s['pieno']}%, liberi {_gb(s['liberi'])}"
+        qui = "errore" if s["pieno"] >= DISCO_ERRORE else "avviso" if s["pieno"] >= DISCO_AVVISO else "ok"
+        if s["posti"] >= POSTI_AVVISO:
+            frase += f"; usati il {s['posti']}% dei posti per i file"
+            qui = "avviso" if qui == "ok" else qui
+        # la previsione: un campione all'ora, e si guarda quanto e' cresciuto da quando c'e' storia
+        campioni = [c for c in storia.get(str(s["dove"]), []) if isinstance(c, list) and len(c) == 2 and adesso - c[0] <= STORIA_DISCO * 3600]
+        if not campioni or adesso - campioni[-1][0] >= 3600:
+            campioni.append([adesso, s["usati"]])
+        storia[str(s["dove"])] = campioni[-STORIA_DISCO:]
+        da, prima = campioni[0]
+        if adesso - da >= 24 * 3600 and s["usati"] > prima:
+            giorni = s["liberi"] / ((s["usati"] - prima) / ((adesso - da) / 86400))
+            if giorni <= GIORNI_AL_PIENO:
+                frase += f"; al ritmo degli ultimi {round((adesso - da) / 86400)} giorni si riempie tra {max(1, round(giorni))} giorni"
+                qui = "avviso" if qui == "ok" else qui
+        frasi.append(frase)
+        tipo = max(tipo, qui, key=("ok", "avviso", "errore").index)
+    tenuti = {str(d) for d in visti}
+    mem["disco"] = {k: c for k, c in storia.items() if k in tenuti}
+    if not frasi:
+        return _uno("disco", "Spazio sul disco", "ignoto", "non si riesce a leggere lo spazio sul disco")
+    return _uno("disco", "Spazio sul disco", tipo, _maiuscola("; ".join(frasi)) + ".", rimedio="libera-spazio" if tipo != "ok" else "")
+
+
+def _memoria(sonde: Sonde, mem: dict) -> dict:
+    m = sonde.memoria()
+    if not m or not m.get("MemTotal"):
+        return _uno("memoria", "Memoria", "ignoto", "non si riesce a leggere la memoria")
+    libera, tutta = m.get("MemAvailable", 0) * 1024, m["MemTotal"] * 1024
+    scambio, usato = m.get("SwapTotal", 0) * 1024, (m.get("SwapTotal", 0) - m.get("SwapFree", 0)) * 1024
+    if scambio:
+        stretta = usato * 100 >= scambio * SCAMBIO_PIENO and libera < usato * MARGINE_MEMORIA
+        testo = f"disponibili {_gb(libera)} di {_gb(tutta)}; memoria di scambio usata al {round(usato * 100 / scambio)}%"
+    else:
+        stretta = libera * 100 < tutta * SENZA_SCAMBIO
+        testo = f"disponibili {_gb(libera)} di {_gb(tutta)}; nessuna memoria di scambio"
+    if _di_fila(mem, "memoria_stretta", stretta) >= GIRI_MEMORIA:
+        return _uno("memoria", "Memoria", "avviso", "La memoria è quasi finita da due controlli di fila: " + testo +
+                    ". Se continua il sistema ferma un processo a caso: guarda nel Riepilogo chi sta usando il server.")
+    return _uno("memoria", "Memoria", "ok", _maiuscola(testo) + ".")
+
+
+def _uccisi(sonde: Sonde, mem: dict, adesso: int, contenitori: Optional[List[dict]]) -> dict:
+    nome = "Processi fermati per mancanza di memoria"
+    quanti, avvio = sonde.uccisi(), sonde.avvio()
+    if quanti is None:
+        return _uno("uccisi", nome, "ignoto", "questo sistema non tiene il conto")
+    v = mem.get("uccisi") if isinstance(mem.get("uccisi"), dict) else {}
+    if v.get("avvio") == avvio and quanti > int(v.get("conto") or 0):
+        ancora = v.get("fatto") and adesso - int(v.get("fatto") or 0) < QUANTO_RESTA_UN_FATTO
+        v["quanti"] = (int(v.get("quanti") or 0) if ancora else 0) + quanti - int(v.get("conto") or 0)
+        v["fatto"] = adesso
+        v["chi"] = sorted(c["nome"] for c in contenitori or [] if c.get("senza_memoria"))[:6]
+    v["avvio"], v["conto"] = avvio, quanti
+    mem["uccisi"] = v
+    if v.get("fatto") and adesso - int(v["fatto"]) < QUANTO_RESTA_UN_FATTO:
+        chi = " Contenitori colpiti: " + ", ".join(v["chi"]) + "." if v.get("chi") else ""
+        return _uno("uccisi", nome, "errore" if v["fatto"] == adesso else "avviso",
+                    f"Nelle ultime 24 ore il sistema ha fermato {v['quanti']} " + ("processo" if v["quanti"] == 1 else "processi") +
+                    " perché la memoria era finita." + chi + " Docker li riaccende da solo, ma chi era collegato è stato scollegato.",
+                    evento=int(v["fatto"]))
+    return _uno("uccisi", nome, "ok", "Nessuno nelle ultime 24 ore.")
+
+
+def _rete(sonde: Sonde, mem: dict) -> dict:
+    fuori = not any(sonde.collega(i, p) for i, p in BERSAGLI)
+    giri = _di_fila(mem, "rete_giu", fuori)
+    if giri >= GIRI_RETE:
+        return _uno("rete", "Collegamento a internet", "errore",
+                    f"Il server non raggiunge internet da {giri} controlli di fila (circa {giri * 5} minuti): né 1.1.1.1 né 8.8.8.8 "
+                    "né 9.9.9.9 rispondono. I telefoni in rete locale possono funzionare ancora; da fuori no. "
+                    "Di solito è il fornitore del server.")
+    return _uno("rete", "Collegamento a internet", "ok", "Un controllo non è riuscito: si aspetta il prossimo." if fuori else "Raggiunge internet.")
+
+
+def _contenitori(lista: Optional[List[dict]], mem: dict, accesi: Set[str]) -> dict:
+    nome = "Contenitori dei moduli accesi"
+    if lista is None:
+        return _uno("contenitori", nome, "ignoto", "Docker non risponde")
+    prima = mem.get("riavvii") if isinstance(mem.get("riavvii"), dict) else {}
+    guai, adesso_riavvii, guardati = [], {}, 0
+    for c in lista:
+        servizio = re.sub(r"-\d+$", "", c["nome"][len("takit-"):]) if c["nome"].startswith("takit-") else ""
+        if c.get("riparte") in ("", "no") or not any(servizio == m or servizio.startswith(m + "-") for m in accesi):
+            continue        # un contenitore che fa una cosa e finisce, o di un modulo spento apposta
+        guardati += 1
+        adesso_riavvii[c["nome"]] = c["riavvii"]
+        if c["stato"] != "running":
+            guai.append(f"{c['nome']} è fermo ({c['stato'] or 'stato ignoto'})" + (", fermato per mancanza di memoria" if c.get("senza_memoria") else ""))
+        elif c["salute"] == "unhealthy":
+            guai.append(f"{c['nome']} è acceso ma il suo controllo interno dice che non funziona")
+        elif c["nome"] in prima and c["riavvii"] - int(prima[c["nome"]]) >= RIAVVII_DI_FILA:
+            guai.append(f"{c['nome']} è ripartito {c['riavvii'] - int(prima[c['nome']])} volte dall'ultimo controllo")
+    mem["riavvii"] = adesso_riavvii
+    if guai:
+        return _uno("contenitori", nome, "errore", "; ".join(guai)[:400] + ". La pagina del modulo può dire \"risponde\" lo stesso: "
+                    "apri \"Manutenzione\", \"Mostra il registro\".")
+    return _uno("contenitori", nome, "ok", f"Accesi e in salute tutti e {guardati}." if guardati else "Nessun modulo acceso.")
+
+
+def come_si_e_spento(diario: Optional[str]) -> Tuple[str, str]:
+    """Dal diario del sistema prima del riavvio: ("chiesto" | "da-fuori" | "non-ordinato" | "ignoto", frase)."""
+    if diario is None or not diario.strip():
+        return "ignoto", "Non si sa come si è spento: il diario del sistema di prima non c'è."
+    if DA_FUORI.search(diario):
+        return "da-fuori", ("Lo ha spento il tasto di spegnimento: su un server in affitto vuol dire il pannello del "
+                            "fornitore, o il fornitore stesso.")
+    if ORDINATO.search(diario):
+        return "chiesto", "Spegnimento ordinato: riavvio chiesto dalla console, dal terminale o da un aggiornamento."
+    return "non-ordinato", ("Spegnimento NON ordinato: il diario si interrompe senza i passi dello spegnimento. Corrente tolta, "
+                            "macchina bloccata, o spenta di forza dal fornitore.")
+
+
+def _riavvio(sonde: Sonde, mem: dict, adesso: int) -> dict:
+    nome = "Riavvii del server"
+    avvio, acceso = sonde.avvio(), sonde.acceso_da()
+    v = mem.get("riavvio") if isinstance(mem.get("riavvio"), dict) else {}
+    if avvio and v.get("avvio") and v["avvio"] != avvio:
+        partito = adesso - (acceso or 0)
+        come, frase = come_si_e_spento(sonde.diario_di_prima())
+        fermo = max(0, partito - int(mem.get("giro") or partito))
+        v.update({"fatto": partito, "come": come, "frase": frase, "fermo": fermo})
+    if avvio:
+        v["avvio"] = avvio
+    mem["riavvio"] = v
+    if v.get("fatto") and adesso - int(v["fatto"]) < QUANTO_RESTA_UN_FATTO:
+        quando = time.strftime("%H:%M del %d/%m", time.localtime(int(v["fatto"])))
+        fermo = f" Tra l'ultimo controllo prima e la ripartenza sono passati circa {max(1, round(int(v.get('fermo') or 0) / 60))} minuti."
+        if v.get("come") == "chiesto":       # un riavvio chiesto non e' un guasto: resta scritto, non avvisa nessuno
+            return _uno("riavvio", nome, "ok", f"Il server è ripartito alle {quando}. {v.get('frase', '')}")
+        return _uno("riavvio", nome, "avviso", f"Il server è ripartito alle {quando} senza che lo stack lo sapesse. {v.get('frase', '')}{fermo}",
+                    evento=int(v["fatto"]))
+    return _uno("riavvio", nome, "ok", "Nessun riavvio nelle ultime 24 ore." if acceso is None or acceso >= QUANTO_RESTA_UN_FATTO
+                else "Acceso da meno di un giorno; nessun riavvio visto dalla sorveglianza.")
+
+
+def _orologio(sonde: Sonde, mem: dict) -> dict:
+    giusto = sonde.orologio()
+    if giusto is None:
+        mem["orologio_fermo"] = 0
+        return _uno("orologio", "Orologio", "ignoto", "questo sistema non dice se l'ora è sincronizzata")
+    if _di_fila(mem, "orologio_fermo", not giusto) >= GIRI_OROLOGIO:
+        return _uno("orologio", "Orologio", "avviso", "L'ora del server non è sincronizzata. Certificati, login e arruolamento dipendono "
+                    "dall'ora giusta: se l'orologio scappa, i telefoni vengono rifiutati senza un motivo apparente.")
+    return _uno("orologio", "Orologio", "ok", "Sincronizzato.")
+
+
+def _lentezza(sonde: Sonde, imp, mem: dict) -> dict:
+    nome = "Velocità del disco"
+    ms = sonde.lentezza(imp.lavoro)
+    campioni = [float(x) for x in mem.get("lentezza", []) if isinstance(x, (int, float))] if isinstance(mem.get("lentezza"), list) else []
+    if ms is None:
+        return _uno("lentezza", nome, "ignoto", "non si riesce a scrivere il file di prova")
+    campioni = (campioni + [ms])[-CAMPIONI_LENTO:]
+    mem["lentezza"] = campioni
+    dice = f"{ms:.1f}".replace(".", ",") + " millisecondi per scrittura"
+    if len(campioni) >= CAMPIONI_BLOCCO and all(x > BLOCCO_MS for x in campioni[-CAMPIONI_BLOCCO:]):
+        return _uno("lentezza", nome, "errore", f"Il disco è quasi bloccato: {dice} negli ultimi tre controlli (uno sano sta sotto i 5). "
+                    "I database rallentano tutto. Di solito è il fornitore del server: va chiesto a lui.")
+    if len(campioni) >= CAMPIONI_LENTO and all(x > LENTO_MS for x in campioni):
+        return _uno("lentezza", nome, "avviso", f"Il disco è lento da tre ore: {dice} (uno sano sta sotto i 5). Se dura, va chiesto al fornitore del server.")
+    return _uno("lentezza", nome, "ok", _maiuscola(dice) + ".")
+
+
+def controlli(imp, mem: Optional[dict], adesso: int, accesi: Set[str], sonde: Optional[Sonde] = None) -> Tuple[List[dict], dict]:
+    """Fa tutti i controlli. "mem" e' quello che questa funzione ha restituito al giro prima (contatori e storia)."""
+    sonde = sonde or Sonde()
+    mem = dict(mem) if isinstance(mem, dict) else {}
+    try:
+        contenitori = sonde.contenitori(getattr(imp, "docker", "") or "docker")
+    except Exception:      # noqa: BLE001
+        contenitori = None
+    passi = (lambda: _disco(sonde, imp, mem, adesso), lambda: _memoria(sonde, mem),
+             lambda: _uccisi(sonde, mem, adesso, contenitori), lambda: _rete(sonde, mem),
+             lambda: _contenitori(contenitori, mem, accesi), lambda: _riavvio(sonde, mem, adesso),
+             lambda: _orologio(sonde, mem), lambda: _lentezza(sonde, imp, mem))
+    nomi = ("disco", "memoria", "uccisi", "rete", "contenitori", "riavvio", "orologio", "lentezza")
+    fatti = []
+    for cid, passo in zip(nomi, passi):
+        try:
+            fatti.append(passo())
+        except Exception as e:      # noqa: BLE001  un controllo che si rompe non deve fermare gli altri
+            fatti.append(_uno(cid, cid.capitalize(), "ignoto", f"il controllo non è riuscito: {str(e)[:120]}"))
+    mem["giro"] = adesso
+    return fatti, mem
+
+
+GRADO = {"ok": 0, "ignoto": 0, "avviso": 1, "errore": 2}
+
+
+def che_cosa_e_cambiato(prima: List[dict], dopo: List[dict]) -> Tuple[List[dict], List[dict]]:
+    """Che cosa va detto a chi amministra: (peggiorati o fatti nuovi, tornati a posto)."""
+    vecchi = {c.get("id"): c for c in prima if isinstance(c, dict)}
+    peggio, tornati = [], []
+    for c in dopo:
+        v = vecchi.get(c["id"]) or {}
+        adesso, allora = GRADO.get(c["tipo"], 0), GRADO.get(v.get("tipo"), 0)
+        if adesso > allora or (adesso and c.get("evento") and c.get("evento") != v.get("evento")):
+            peggio.append(c)
+        elif not adesso and allora and not v.get("evento"):
+            tornati.append(c)
+    return peggio, tornati

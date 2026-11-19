@@ -51,6 +51,7 @@ takit-stack. Il programma di controllo ricorda quelle ancora aperte.
 | File nello stack | Da dove viene | Licenza | Che cosa è stato preso | Quando |
 |---|---|---|---|---|
 | `moduli/nucleo-tak/azioni/scadenze.sh` | infra-TAK 10.4.1-alpha, `scripts/guarddog/tak-intca-watch.sh` (Copyright (C) 2026 Andreas Johansson, TAKWERX) | AGPL-3.0-or-later | La regola degli avvisi di scadenza: a 90, 75, 60 e 45 giorni, poi ogni giorno sotto i 30, con il ricordo dell'ultimo avviso. Cambiati i certificati guardati, i testi e il modo di avvisare | 18/11/2026 |
+| `strumenti/vigilanza.py`, `moduli/nucleo-tak/servizi/guardia.sh`, `moduli/nucleo-tak/azioni/database.sh`, `moduli/sistema/azioni/libera-spazio.sh` | infra-TAK 10.4.1-alpha, `scripts/guarddog/` (`tak-disk-watch.sh`, `tak-swap-reclaim.sh`, `tak-network-watch.sh`, `tak-diskio-watch.sh`, `tak-restart-watch.sh`, `tak-process-watch.sh`, `tak-oom-watch.sh`, `tak-db-watch.sh`, `tak-cotdb-watch.sh`, `tak-auto-vacuum.sh`, `tak-buildcache-reclaim.sh`; Copyright (C) 2026 Andreas Johansson, TAKWERX) | AGPL-3.0-or-later | Le regole e le soglie dei controlli (che cosa guardare, a che valore avvisare, dopo quanti fallimenti). I programmi sono scritti da capo, per un impianto in contenitori; ogni file dice in testa da dove viene | 19/11/2026 |
 
 Presa come impostazione e riscritta, senza codice: le protezioni contro i rimedi a catena della guardia
 (`console/takit_console.py`, `cmd_guardia`), che seguono quelle del "Guard Dog" di infra-TAK.

@@ -430,6 +430,22 @@ pulsanti del modulo. Console `2.0.0-alfa.14`. Misura sul telefono (390 punti): l
 passata da 2946 a 1996 punti di altezza, il Riepilogo con cinque cose da fare da 2495 a 2393 (lì l'altezza la
 fanno i testi di "Da fare", che dicono i rischi e restano interi).
 
+**La sorveglianza fa tutti i controlli del Guard Dog di infra-TAK che qui hanno qualcosa da guardare, e ripara.** (Andrea, 19/11 alle 16:10: "implementa tutti i controlli di guard dog che ha infra-tak e migliorali se puoi"; che cosa prendere e come è di Claude)
+L'elenco, controllo per controllo, è in `studio-infra-tak.md`. Scelte di Claude da dire ad Andrea: **(1)** un
+modulo che non risponde da un quarto d'ora viene **riavviato da solo**, al massimo tre volte in un giorno: è
+quello che fa infra-TAK ed è la prima cosa che farebbe una persona; non lo fa se il server è sotto sforzo,
+perché il 18/11 un riavvio avrebbe peggiorato il sovraccarico del login. **(2)** Niente che cancelli dati: la
+pulizia del disco toglie solo quello che si può rifare, e i due pezzi di infra-TAK che cancellano righe dal
+database del TAK Server non sono stati presi. **(3)** Il controllo dei telefoni collegati senza canali resta
+da fare, con dei telefoni veri. **Niente di tutto questo è stato visto su un server**: è provato con un server
+finto e con un Docker finto.
+
+**Quello che non serve a prima vista sta in un elenco chiuso con il conto.** (Andrea, 19/11 alle 16:10)
+Come "Note sulle schede". Regola di Claude per decidere che cosa: resta in vista quello che chiede di fare
+qualcosa o che si usa spesso; va nell'elenco chiuso quello che lo stack fa già da solo, quello che è già
+stato fatto (il pacchetto caricato), la storia. Non sono state accorciate le descrizioni dei pulsanti: un
+pulsante senza conferma parte subito, e la descrizione è l'unico posto dove c'è scritto che cosa ferma.
+
 **La prima installazione resta un modulo alla volta, guidata.** (Claude; Andrea il 19/11: "aspetta")
 Andrea ha chiesto che dei moduli necessari sia "fatto il deploy durante la prima installazione". Non può
 farlo il comando del terminale da solo: servono tre cose che ha solo chi amministra (il file di tak.gov, i

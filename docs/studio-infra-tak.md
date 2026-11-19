@@ -71,11 +71,59 @@ Nei commenti del programma c'è l'esperienza di molti server. Riguarda da vicino
 - **Docker** non riaccende da solo un contenitore fermato apposta (`unless-stopped`): dopo un aggiornamento
   va controllato che tutto sia acceso.
 
+## Il "Guard Dog", controllo per controllo (19/11/2026)
+
+Richiesta di Andrea: "nella parte di sorveglianza implementa tutti i controlli di guard dog che ha infra-tak e
+migliorali se puoi". Letti tutti i file di `scripts/guarddog/` della 10.4.1-alpha. Da noi tutto gira in
+contenitori e su un server solo: alcuni controlli cambiano forma, altri non hanno niente da guardare.
+
+| Controllo di infra-TAK | Da noi |
+|---|---|
+| Porta 8089 (5 fallimenti, poi riavvio) | **C'era** (controllo del TAK Server). **Aggiunto**: riavvio dopo tre giri |
+| I programmi Java del TAK Server | **Preso**: controllo in più del TAK Server (config, messaging, api) |
+| OutOfMemoryError nei registri | **Preso e cambiato**: si guardano solo le righe nuove, così un errore vecchio non fa ripartire due volte (infra-TAK sposta il registro) |
+| PostgreSQL acceso | **Preso**: nel controllo in più del TAK Server, e nel controllo dei contenitori |
+| Grandezza del database (25 / 40 GB) | **Preso**: pulsante di ogni notte |
+| Pulizia automatica (VACUUM ANALYZE sopra un milione di righe morte) | **Preso**: stesso pulsante |
+| Rete (ping, poi TCP) | **Preso**, solo TCP: il ping su molti fornitori è chiuso |
+| Disco 80 / 90% | **Preso**. **In più**: posti per i file, previsione dei giorni al pieno |
+| Pulizia degli avanzi di Docker e del diario | **Preso e ristretto**: non toglie mai un'immagine con un nome |
+| Memoria di scambio piena | **Preso** l'avviso. **Non preso** lo svuotamento automatico (`swapoff`): con poca memoria può fermare il server |
+| Lentezza del disco | **Preso**, più leggero: 48 scritture da 4 KB a ogni giro invece di 10 MB ogni quarto d'ora |
+| Riavvio non chiesto, classificato dal diario | **Preso**, con tre esiti (chiesto, da fuori, non ordinato) |
+| Authentik: pagina e LDAP, riavvio, attesa se il server è sotto sforzo | **C'era** (pagina, LDAP con rimedio). **Aggiunto**: riavvio dopo tre giri, mai sotto sforzo |
+| TAK Portal: tutti i servizi del progetto | **Preso**: controllo dei contenitori (il lavoratore fermo dietro la pagina che risponde) |
+| Certificato pubblico, autorità di certificazione | **C'erano** (pulsanti di ogni notte) |
+| Aggiornamenti disponibili | **C'era** (controllo di ogni mattina) |
+| Pausa degli avvisi durante i lavori | **Presa**: due ore, al massimo quattro; alla fine una email sola |
+| Indirizzo `/health` per chi sorveglia da fuori | **C'è l'equivalente**: il campanello (lo stack chiama fuori quando va tutto bene), senza pagine pubbliche |
+| Memoria finita letta nei registri di Java | **In più da noi**: i processi fermati dal sistema, letti dal suo contatore; i contenitori che ripartono di continuo; l'orologio |
+
+Non presi, e perché:
+
+- **Cancellazione a pezzi dei dati scaduti** (`tak-retention-guard.sh`) e **compattazione con pg_repack**:
+  cancellano righe e installano un'estensione nel database ufficiale. Senza un database vero su cui provarli
+  non si scrivono. Il database del laboratorio è di pochi MB.
+- **Sessioni senza gruppi e tempeste di collegamenti** (`tak-session-watch.sh`): è il controllo più utile che
+  resta (telefoni collegati ma senza canali, che è proprio il guasto di un elenco LDAP fermo). Chiede al TAK
+  Server l'elenco di chi è collegato: va scritto e provato con dei telefoni collegati. **Da fare con l'app di
+  ICARO.**
+- **Porta 8089 chiusa durante l'avvio** (`tak-client-gate.sh`): mette mano al firewall e, se sbaglia, chiude
+  fuori tutti i telefoni. Serve a impianti con centinaia di radio.
+- **Avvio a scaglioni**: il riavvio del laboratorio è tornato su da solo in un minuto.
+- **Versione di Java**: il nostro TAK Server usa il Java della sua immagine ufficiale, che il server non può
+  cambiare.
+- **Pulizia del registro dei compiti di Authentik**: cancella righe dal database di Authentik. Da valutare
+  guardando quanto cresce.
+- Database su un secondo server, MediaMTX, CloudTAK, Node-RED, federazione, ripetitori, SMS, grafici: moduli e
+  impianti che qui non ci sono. Quando arriveranno i moduli (flussi, mappa nel browser), il riavvio dopo tre
+  giri e il controllo dei contenitori valgono per loro senza scrivere altro.
+
 ## In che ordine il resto
 
 Fatti il 18/11: il rimedio automatico per l'elenco del login e gli avvisi di scadenza dei certificati.
 
-1. Soglie del disco negli avvisi; un'email quando la guardia preme un rimedio o una notte dà un avviso.
+1. *(fatto il 19/11)* Soglie del disco negli avvisi; un'email quando la guardia preme un rimedio o una notte dà un avviso.
 2. Certificati del TAK Server dalla console (nuova intermedia, revoca, certificato per un programma): è il
    pezzo dove conviene di più partire dal codice di infra-TAK, perché la procedura è delicata.
 3. Aggiornamento del pacchetto di TAK Server.

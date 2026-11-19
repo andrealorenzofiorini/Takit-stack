@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Controlla il database del TAK Server: quanto e' grande e quante righe cancellate non sono ancora state
+# ripulite. Se le righe da ripulire sono piu' di un milione fa la pulizia ordinaria ("VACUUM ANALYZE"), che
+# si puo' fare a TAK Server acceso e non blocca nessuno. Non cancella nessun dato: quanto tenere lo decide la
+# conservazione dei dati impostata nella pagina di amministrazione del TAK Server.
+# Lo stack lo fa anche da solo, ogni notte (TAKIT_DI_NOTTE=1): allora parla solo se ha fatto la pulizia o se
+# c'e' qualcosa da guardare.
+#
+# Soglie dal "Guard Dog" di infra-TAK 10.4.1-alpha (scripts/guarddog/tak-cotdb-watch.sh e tak-auto-vacuum.sh;
+# Copyright (C) 2026 Andreas Johansson, TAKWERX; AGPL-3.0-or-later): avviso a 25 GB, errore a 40 GB, pulizia
+# sopra un milione di righe morte. Riscritto il 19/11/2026 per un database che gira in un contenitore.
+# NON presi da li', apposta: la cancellazione a pezzi dei dati scaduti e la compattazione con pg_repack.
+set -uo pipefail
+D=${TAKIT_DOCKER:-docker}
+DB=${TAKIT_GUARDIA_DB:-takit-nucleo-tak-db-1}
+NOTTE=${TAKIT_DI_NOTTE:-}
+AVVISO_GB=25; ERRORE_GB=40; MORTE=1000000
+
+chiedi() { timeout 60 "$D" exec "$DB" psql -U postgres -d cot -tAc "$1" 2>/dev/null | tr -d '[:space:]'; }
+numero() { case "$1" in ''|*[!0-9]*) echo "" ;; *) echo "$1" ;; esac; }
+
+if ! "$D" inspect "$DB" >/dev/null 2>&1; then
+  [ -n "$NOTTE" ] && exit 0          # TAK Server non installato o spento: di notte non e' una notizia
+  echo "== In breve"; echo "ERRORE: il database del TAK Server non e' acceso."; exit 1
+fi
+byte=$(numero "$(chiedi "SELECT COALESCE(pg_database_size('cot'),0)")")
+morte=$(numero "$(chiedi "SELECT COALESCE(SUM(n_dead_tup),0)::bigint FROM pg_stat_user_tables")")
+if [ -z "$byte" ] || [ -z "$morte" ]; then
+  echo "== In breve"
+  echo "ERRORE: il database del TAK Server non risponde alle domande fatte da dentro il suo contenitore."
+  echo "  Se il TAK Server funziona non e' urgente: va detto a chi cura lo stack, con un rapporto per l'assistenza."
+  exit 1
+fi
+gb=$(( byte / 1073741824 )); mb=$(( byte / 1048576 ))
+pulito=""; codice=0
+if [ "$morte" -ge "$MORTE" ]; then
+  [ -z "$NOTTE" ] && echo "  $morte righe cancellate da ripulire: faccio la pulizia ordinaria (puo' durare alcuni minuti)..."
+  if timeout 3000 "$D" exec "$DB" psql -U postgres -d cot -qc "VACUUM ANALYZE" >/dev/null 2>&1; then pulito=fatta; else pulito=fallita; fi
+fi
+if [ -n "$NOTTE" ] && [ -z "$pulito" ] && [ "$gb" -lt "$AVVISO_GB" ]; then exit 0; fi
+echo "== In breve"
+if [ "$gb" -ge "$ERRORE_GB" ]; then
+  echo "ERRORE: il database del TAK Server occupa $gb GB (oltre $ERRORE_GB). Va accorciata la conservazione dei dati nella"
+  echo "  pagina di amministrazione del TAK Server (Data Retention), poi serve una compattazione fatta da chi cura lo stack."
+  codice=1
+elif [ "$gb" -ge "$AVVISO_GB" ]; then
+  echo "  Da guardare: il database del TAK Server occupa $gb GB (oltre $AVVISO_GB). Controlla la conservazione dei dati"
+  echo "  nella pagina di amministrazione del TAK Server (Data Retention)."
+elif [ "$gb" -ge 1 ]; then echo "✔ Il database del TAK Server occupa $gb GB."
+else echo "✔ Il database del TAK Server occupa $mb MB."
+fi
+case "$pulito" in
+  fatta)   echo "✔ Pulizia ordinaria fatta: c'erano $morte righe cancellate da ripulire." ;;
+  fallita) echo "ERRORE: la pulizia ordinaria non e' riuscita ($morte righe cancellate da ripulire)."; codice=1 ;;
+  *)       echo "  Righe cancellate da ripulire: $morte (la pulizia parte sopra un milione)." ;;
+esac
+exit "$codice"

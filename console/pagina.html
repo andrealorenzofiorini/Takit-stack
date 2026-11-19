@@ -159,6 +159,9 @@ button.deciso:hover:not(:disabled){filter:brightness(1.08)}
 .consegna{margin-top:14px;padding:14px 16px;border:1px solid var(--accento);border-radius:10px}
 .consegna strong{display:block}.consegna.spenta{border-color:var(--bordo)}
 details>summary{cursor:pointer;padding:9px 0;font-weight:600;color:var(--testo2)}
+details.chiuso>summary{font-weight:600;color:var(--testo2)}section.carta>details.chiuso{margin-top:6px}
+#pannello>details.chiuso{background:var(--carta);border:1px solid var(--bordo);border-radius:var(--raggio);padding:4px 18px}
+#pannello>details.chiuso>section.carta{border:0;padding:0 0 12px;background:transparent}#pannello>details.chiuso>section.carta>h2{display:none}
 details.riga-storia{border-top:1px solid var(--bordo)}details.riga-storia.prima{border-top:none}
 details.riga-storia>summary{display:flex;align-items:center;gap:12px;list-style:none;color:var(--testo);padding:11px 0}
 details.riga-storia>summary::-webkit-details-marker{display:none}
@@ -712,6 +715,13 @@ function pannelloRiepilogo(p){
   const cose=[], sistema=stato.moduli.find(m=>m.id==="sistema"), delSistema=id=>sistema&&sistema.azioni.find(a=>a.id===id);
   for(const x of giu)cose.push({tipo:"errore",titolo:x.m.nome+": "+x.st.testo.charAt(0).toLowerCase()+x.st.testo.slice(1),dettaglio:x.st.perche?maiuscola(x.st.perche)+".":"",
     azione:{nome:"Apri",vai:x.m.id}});
+  /* i controlli del server fatti dalla sorveglianza: disco, memoria, rete, contenitori, riavvii, orologio */
+  for(const x of daGuardare()){const a=x.rimedio&&delSistema(x.rimedio);
+    cose.push({tipo:x.tipo,titolo:x.nome,dettaglio:x.testo,
+      azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sorveglianza"}});}
+  if(stato.pausa_avvisi)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",
+    dettaglio:"Riprendono da soli "+quando(stato.pausa_avvisi)+". La sorveglianza continua a misurare e a riparare.",
+    azione:{nome:"Riaccendi gli avvisi",fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")}});
   if(stato.stack&&stato.stack.nuove>0){const a=delSistema("aggiorna-stack"), n=stato.stack.nuove;
     cose.push({tipo:"avviso",titolo:"È uscita una versione nuova dello stack",
       dettaglio:(n===1?"Una modifica":n+" modifiche")+" dopo la versione di questo server. Aggiornare riavvia la console per qualche secondo; moduli e dati non vengono toccati.",
@@ -777,8 +787,8 @@ function pannelloRiepilogo(p){
     b.addEventListener("click",()=>vai("aggiuntivi",true));g.append(b);z.append(g);p.append(z);
   }
   if(!stati.length)p.append(el("p","tenue","Nessun modulo da mostrare."));
-  const k=el("section","carta");k.append(el("h2",null,"Ultime operazioni"));
   const lista=stato.esiti.slice(0,6);
+  const k=elencoChiuso("Ultime operazioni",lista.length,"storia");
   if(!lista.length)k.append(el("p","tenue","Ancora nessuna. Le operazioni lanciate dai moduli compaiono qui."));
   for(const e of lista){
     const r=el("details","riga-storia");if(!k.querySelector(".riga-storia"))r.classList.add("prima");
@@ -793,6 +803,31 @@ function pannelloRiepilogo(p){
   if(stato.avvisi.length){const a=el("details");a.append(el("summary",null,"Note sulle schede ("+stato.avvisi.length+")"));
     const l=el("div","elenco");l.style.marginTop="4px";for(const x of stato.avvisi){const r=el("div","el");r.append(segno("neutro"));r.append(el("span","t tenue",x));l.append(r);}
     a.append(l);p.append(a);}
+}
+
+/* ---- Quello che non serve a prima vista sta in un elenco chiuso, con il conto tra parentesi, come "Note sulle
+   schede" (richiesta di Andrea del 19/11/2026). Chi lo apre lo ritrova aperto finche' resta sulla pagina. ---- */
+const aperti={};
+function elencoChiuso(titolo,quanti,chiave){
+  const d=el("details","chiuso");d.open=!!aperti[chiave];d.addEventListener("toggle",()=>{aperti[chiave]=d.open;});
+  d.append(el("summary",null,titolo+(quanti?" ("+quanti+")":"")));return d;
+}
+const daGuardare=()=>(stato.controlli||[]).filter(x=>x.tipo==="errore"||x.tipo==="avviso");
+/* ---- i controlli del server (pagina Sorveglianza): in vista quelli che chiedono qualcosa, il resto in un elenco chiuso ---- */
+function cartaControlli(){
+  const k=el("section","carta"), tutti=stato.controlli||[], guai=daGuardare(), resto=tutti.filter(x=>!guai.includes(x));
+  k.append(el("h2",null,"Controlli del server"));
+  if(!tutti.length){k.append(el("p","tenue","Ancora nessun controllo: il primo arriva con il prossimo giro di sorveglianza, entro cinque minuti."));return k;}
+  const riga=(dove,x)=>{const r=el("div","el");r.append(segno(x.tipo==="ok"?"ok":x.tipo==="errore"?"errore":x.tipo==="avviso"?"avviso":"neutro"));
+    const t=el("span","t");t.append(el("b",null,x.nome+". "));t.append(el("span","tenue",x.testo));r.append(t);dove.append(r);};
+  const l=el("div","elenco");
+  if(guai.length)for(const x of guai)riga(l,x);
+  else{const r=el("div","el");r.append(segno("ok"));r.append(el("span","t","Niente da guardare sul server."+(stato.controllati?" Ultimo controllo "+quando(stato.controllati)+".":"")));l.append(r);}
+  k.append(l);
+  if(resto.length){const d=elencoChiuso(guai.length?"Gli altri controlli":"Che cosa viene controllato",resto.length,"controlli");
+    const e=el("div","elenco");for(const x of resto)riga(e,x);d.append(e);k.append(d);}
+  if(stato.pausa_avvisi)k.append(el("p","tenue","Gli avvisi per posta sono sospesi: riprendono da soli "+quando(stato.pausa_avvisi)+"."));
+  return k;
 }
 
 /* ---- pagina di un modulo: tutto quello che mostra viene dalla sua scheda ---- */
@@ -932,7 +967,10 @@ function pannelloModulo(p,m){
   if(st.perche)d.append(el("p","perche",st.perche+"."));
   t.append(d);p.append(t);
   cartelloFermo(p);
-  if(m.pacchetto)p.append(cartaPacchetto(m));
+  if(m.pacchetto){const c=cartaPacchetto(m);
+    if(m.pacchetto.caricato&&!(carico&&carico.modulo===m.id)){const d=elencoChiuso(m.pacchetto.nome+": caricato",0,"pacchetto");d.append(c);p.append(d);}
+    else p.append(c);}
+  if(m.id==="sorveglianza")p.append(cartaControlli());
   const due=el("div","due");
   const k=el("section","carta");k.append(el("h2",null,"Cosa puoi fare"));
   const sis=m.sistema, di=(a,nome)=>()=>lancia({modulo:m.id,azione:"sistema-"+a},null,nome);
@@ -967,10 +1005,14 @@ function pannelloModulo(p,m){
   /* un pezzo dello stack tra gli aggiuntivi: "attiva" c'e' solo quando non e' in uso, "disattiva" solo quando lo e';
      finche' non e' in uso il pulsante grande e' quello che lo mette in uso */
   const fuori=delloStack(m)&&!inUso(m);
-  const azioni=delloStack(m)?m.azioni.filter(a=>a.id!==(fuori?"disattiva":"attiva")):m.azioni;
+  /* della sorveglianza si vede "Sospendi gli avvisi" oppure "Riaccendi gli avvisi", secondo come stanno adesso */
+  const azioni=(delloStack(m)?m.azioni.filter(a=>a.id!==(fuori?"disattiva":"attiva")):m.azioni)
+    .filter(a=>m.id!=="sorveglianza"||a.id!==(stato.pausa_avvisi?"pausa":"riprendi"));
   const grande=a=>a.evidenza&&!a.conferma&&!chiede(a)&&(!fuori||a.id==="attiva");
   const principali=azioni.filter(grande), delicate=azioni.filter(a=>a.conferma);
-  const altre=azioni.filter(a=>!a.conferma&&!grande(a));
+  /* quello che lo stack fa gia' da solo (ogni notte, o quando la guardia lo ritiene) non serve a prima vista */
+  const daSolo=a=>!a.conferma&&!grande(a)&&(a.ogni_notte||a.da_solo);
+  const altre=azioni.filter(a=>!a.conferma&&!grande(a)&&!daSolo(a)), daSole=azioni.filter(daSolo);
   const ver=m.versione;
   if(fuori)cosaDaFare(k,{tipo:"avviso",titolo:"Non è in uso su questo server.",dettaglio:"È un modulo aggiuntivo: il sistema si usa anche senza. "+(m.senza?m.senza.testo:"")});
   if(ver&&ver.nuova&&sis&&sis.installato){
@@ -991,6 +1033,8 @@ function pannelloModulo(p,m){
       const f=el("span","freccia","↗");f.setAttribute("aria-hidden","true");a.append(f);inFila(z,a);}
     k.append(z);
   }
+  if(daSole.length){const x=elencoChiuso("Lo stack lo fa anche da solo",daSole.length,"dasole");
+    for(const a of daSole)filaAzione(x,m,a);k.append(x);}
   if(sis&&sis.installato){
     /* Quello che vale per ogni modulo (riavviare, leggere il registro, rifare l'installazione) sta sotto una voce
        sola, chiusa: in vista restano i pulsanti che sono di questo modulo. Si apre da sola quando il modulo non

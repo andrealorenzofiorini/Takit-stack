@@ -1,0 +1,558 @@
+"""I controlli del server (vigilanza.py), gli avvisi e la loro pausa, i rimedi nuovi della guardia, i controlli
+in piu' del TAK Server. Le regole vengono dal "Guard Dog" di infra-TAK: qui si prova quello che ne fa lo stack."""
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from unittest import mock
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+RADICE = os.path.dirname(QUI)
+sys.path.insert(0, os.path.join(RADICE, "strumenti"))
+sys.path.insert(0, os.path.join(RADICE, "console"))
+sys.path.insert(0, QUI)
+
+import controlla  # noqa: E402
+import salute  # noqa: E402
+import takit_console as c  # noqa: E402
+import vigilanza as v  # noqa: E402
+from impianto import leggi_impianto, leggi_json  # noqa: E402
+from prova_guardia import Banco, scrivi  # noqa: E402
+
+GB = 10 ** 9
+
+
+class Finte(v.Sonde):
+    """Un server finto: ogni prova cambia solo quello che le serve."""
+
+    def __init__(self):
+        self.pieno, self.posti, self.usati, self.liberi = 40, 10, 30 * GB, 45 * GB
+        self.mem = {"MemTotal": 8000000, "MemAvailable": 5000000, "SwapTotal": 4000000, "SwapFree": 4000000}
+        self.quanti_uccisi, self.id_avvio, self.acceso, self.in_rete = 0, "avvio-1", 500000, True
+        self.ora_giusta, self.ms, self.lista, self.diario = True, 1.2, [], ""
+
+    def spazio(self, percorso):
+        return {"dove": 1, "usati": self.usati, "liberi": self.liberi, "posti": self.posti, "pieno": self.pieno}
+
+    def memoria(self):
+        return dict(self.mem)
+
+    def uccisi(self):
+        return self.quanti_uccisi
+
+    def avvio(self):
+        return self.id_avvio
+
+    def acceso_da(self):
+        return self.acceso
+
+    def collega(self, indirizzo, porta):
+        return self.in_rete
+
+    def orologio(self):
+        return self.ora_giusta
+
+    def lentezza(self, cartella):
+        return self.ms
+
+    def contenitori(self, docker):
+        return self.lista
+
+    def diario_di_prima(self):
+        return self.diario
+
+
+class Imp:
+    dati, lavoro, docker = "/dati", "/lavoro", "docker"
+
+
+def contenitore(nome, stato="running", salute_="healthy", riavvii=0, riparte="unless-stopped", senza_memoria=False):
+    return {"nome": nome, "stato": stato, "salute": salute_, "riavvii": riavvii, "riparte": riparte, "senza_memoria": senza_memoria}
+
+
+class Controlli(unittest.TestCase):
+    def setUp(self):
+        self.s, self.mem, self.ora = Finte(), {}, 1_800_000_000
+
+    def giro(self, dopo=300, accesi=("nucleo-tak", "identita")):
+        self.ora += dopo
+        fatti, self.mem = v.controlli(Imp, self.mem, self.ora, set(accesi), self.s)
+        json.dumps(self.mem)                         # quello che si ricorda deve poter stare in un file
+        return {x["id"]: x for x in fatti}
+
+    def test_a_posto_dice_tutto_a_posto_e_fa_tutti_i_controlli(self):
+        fatti = self.giro()
+        self.assertEqual(list(fatti), ["disco", "memoria", "uccisi", "rete", "contenitori", "riavvio", "orologio", "lentezza"])
+        self.assertEqual({x["tipo"] for x in fatti.values()}, {"ok"})
+        self.assertIn("liberi 45,0 GB", fatti["disco"]["testo"])           # le sigle restano maiuscole
+
+    def test_il_disco_avvisa_a_80_e_a_90_e_dice_il_rimedio(self):
+        self.s.pieno = 79
+        self.assertEqual(self.giro()["disco"]["tipo"], "ok")
+        self.s.pieno = 80
+        d = self.giro()["disco"]
+        self.assertEqual((d["tipo"], d["rimedio"]), ("avviso", "libera-spazio"))
+        self.s.pieno = 90
+        self.assertEqual(self.giro()["disco"]["tipo"], "errore")
+        self.s.pieno, self.s.posti = 30, 95               # spazio libero ma posti per i file finiti: e' pieno lo stesso
+        d = self.giro()["disco"]
+        self.assertEqual(d["tipo"], "avviso")
+        self.assertIn("95% dei posti per i file", d["testo"])
+
+    def test_il_disco_dice_tra_quanto_si_riempie(self):
+        self.s.usati, self.s.liberi = 30 * GB, 20 * GB
+        self.giro()
+        for _ in range(48):                               # due giorni, cinque GB al giorno
+            self.s.usati += GB * 5 // 24
+            self.s.liberi -= GB * 5 // 24
+            d = self.giro(3600)["disco"]
+        self.assertEqual(d["tipo"], "avviso")
+        self.assertIn("al ritmo degli ultimi 2 giorni si riempie tra 2 giorni", d["testo"])
+        self.assertLessEqual(len(self.mem["disco"]["1"]), v.STORIA_DISCO)
+
+    def test_la_memoria_avvisa_solo_se_la_stretta_dura(self):
+        self.s.mem.update(SwapFree=200000, MemAvailable=300000)          # scambio al 95%, poca memoria libera
+        self.assertEqual(self.giro()["memoria"]["tipo"], "ok")           # una volta sola: puo' essere un attimo
+        m = self.giro()["memoria"]
+        self.assertEqual(m["tipo"], "avviso")
+        self.assertIn("memoria di scambio usata al 95%", m["testo"])
+        self.s.mem.update(MemAvailable=6000000)       # scambio ancora pieno ma memoria libera: non e' una stretta
+        self.assertEqual(self.giro()["memoria"]["tipo"], "ok")
+        self.s.mem.update(SwapTotal=0, SwapFree=0, MemAvailable=300000)  # senza scambio conta la memoria sola
+        self.giro()
+        self.assertEqual(self.giro()["memoria"]["tipo"], "avviso")
+
+    def test_un_processo_fermato_per_mancanza_di_memoria_e_un_fatto_che_resta_un_giorno(self):
+        self.giro()
+        self.s.quanti_uccisi = 2
+        self.s.lista = [contenitore("takit-nucleo-tak-server-1", senza_memoria=True)]
+        u = self.giro()["uccisi"]
+        self.assertEqual((u["tipo"], u["evento"]), ("errore", self.ora))
+        self.assertIn("ha fermato 2 processi", u["testo"])
+        self.assertIn("takit-nucleo-tak-server-1", u["testo"])
+        dopo = self.giro()["uccisi"]
+        self.assertEqual((dopo["tipo"], dopo["evento"]), ("avviso", u["evento"]))      # non e' un fatto nuovo
+        self.assertEqual(self.giro(25 * 3600)["uccisi"]["tipo"], "ok")
+        self.s.id_avvio, self.s.quanti_uccisi = "avvio-2", 0            # dopo un riavvio il conto riparte: niente fatti finti
+        self.assertEqual(self.giro()["uccisi"]["tipo"], "ok")
+
+    def test_la_rete_e_caduta_dopo_tre_controlli_di_fila(self):
+        self.s.in_rete = False
+        self.assertEqual([self.giro()["rete"]["tipo"] for _ in range(3)], ["ok", "ok", "errore"])
+        self.s.in_rete = True
+        self.assertEqual(self.giro()["rete"]["tipo"], "ok")
+
+    def test_i_contenitori_fermi_dietro_a_un_modulo_acceso_si_vedono(self):
+        self.s.lista = [contenitore("takit-nucleo-tak-server-1"), contenitore("takit-nucleo-tak-db-1"),
+                        contenitore("takit-portale-lavoratore-1", stato="exited"),            # modulo spento apposta
+                        contenitore("takit-identita-prepara-1", stato="exited", riparte="no")]  # fa una cosa e finisce
+        k = self.giro()["contenitori"]
+        self.assertEqual((k["tipo"], k["testo"]), ("ok", "Accesi e in salute tutti e 2."))
+        self.s.lista[1] = contenitore("takit-nucleo-tak-db-1", stato="exited", senza_memoria=True)
+        k = self.giro()["contenitori"]
+        self.assertEqual(k["tipo"], "errore")
+        self.assertIn("takit-nucleo-tak-db-1 è fermo (exited), fermato per mancanza di memoria", k["testo"])
+        self.s.lista[1] = contenitore("takit-nucleo-tak-db-1", salute_="unhealthy")
+        self.assertIn("il suo controllo interno dice che non funziona", self.giro()["contenitori"]["testo"])
+        self.s.lista[1] = contenitore("takit-nucleo-tak-db-1", riavvii=1)
+        self.assertEqual(self.giro()["contenitori"]["tipo"], "ok")
+        self.s.lista[1] = contenitore("takit-nucleo-tak-db-1", riavvii=5)
+        self.assertIn("è ripartito 4 volte dall'ultimo controllo", self.giro()["contenitori"]["testo"])
+        self.s.lista = None                                    # Docker non risponde: non si sa, non e' un guasto dei moduli
+        self.assertEqual(self.giro()["contenitori"]["tipo"], "ignoto")
+
+    def test_un_riavvio_non_chiesto_e_un_fatto_uno_chiesto_no(self):
+        self.giro()
+        casi = (("Power key pressed short.\nSystem is powering down.", "avviso", "tasto di spegnimento"),
+                ("riga qualunque\naltra riga", "avviso", "NON ordinato"), (None, "avviso", "Non si sa come"),
+                ("systemd-logind: The system will reboot now!\nReached target Reboot.", "ok", "Spegnimento ordinato"))
+        for n, (diario, tipo, frase) in enumerate(casi):
+            self.s.id_avvio, self.s.acceso, self.s.diario = f"dopo-{n}", 240, diario
+            r = self.giro(900)["riavvio"]
+            self.assertEqual(r["tipo"], tipo, frase)
+            self.assertIn(frase, r["testo"])
+            self.assertEqual(bool(r.get("evento")), tipo == "avviso")
+            self.s.acceso += 25 * 3600
+            self.assertEqual(self.giro(25 * 3600)["riavvio"]["tipo"], "ok")
+        self.assertEqual(v.come_si_e_spento("qemu-ga: info: guest-shutdown called")[0], "da-fuori")
+
+    def test_orologio_e_velocita_del_disco(self):
+        self.s.ora_giusta = False
+        self.assertEqual([self.giro()["orologio"]["tipo"] for _ in range(3)], ["ok", "ok", "avviso"])
+        self.s.ora_giusta = None
+        self.assertEqual(self.giro()["orologio"]["tipo"], "ignoto")
+        self.s.ms = 45.0
+        self.assertEqual([self.giro()["lentezza"]["tipo"] for _ in range(3)], ["ok", "ok", "errore"])       # un blocco
+        self.s.ms, self.mem["lentezza"] = 14.0, []
+        tipi = [self.giro()["lentezza"]["tipo"] for _ in range(36)]
+        self.assertEqual((tipi[34], tipi[35]), ("ok", "avviso"))                 # lento si', ma solo se dura tre ore
+        self.s.ms = 2.0
+        self.assertEqual(self.giro()["lentezza"]["tipo"], "ok")
+
+    def test_un_controllo_che_si_rompe_non_ferma_gli_altri(self):
+        self.s.memoria = lambda: 1 / 0
+        fatti = self.giro()
+        self.assertEqual(fatti["memoria"]["tipo"], "ignoto")
+        self.assertEqual(fatti["lentezza"]["tipo"], "ok")
+
+    def test_le_sonde_vere_leggono_questo_computer_senza_rompersi(self):
+        vere, t = v.Sonde(), tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, t, True)
+        self.assertGreater(vere.spazio("/")["liberi"], 0)
+        self.assertIn("MemTotal", vere.memoria())
+        self.assertIsInstance(vere.lentezza(t), float)
+        self.assertEqual(os.listdir(t), [])                       # il file di prova non resta
+        self.assertIsNone(vere.contenitori("/nessun/docker"))
+        self.assertIsNone(vere.lentezza("/cartella/che/non/esiste"))
+
+    def test_che_cosa_va_detto(self):
+        prima = [{"id": "disco", "tipo": "avviso"}, {"id": "rete", "tipo": "errore"}, {"id": "uccisi", "tipo": "avviso", "evento": 5}]
+        dopo = [{"id": "disco", "tipo": "errore"}, {"id": "rete", "tipo": "ok"}, {"id": "uccisi", "tipo": "ok"},
+                {"id": "memoria", "tipo": "ignoto"}]
+        peggio, tornati = v.che_cosa_e_cambiato(prima, dopo)
+        self.assertEqual(([x["id"] for x in peggio], [x["id"] for x in tornati]), (["disco"], ["rete"]))   # un fatto non "torna a posto"
+        nuovo = [{"id": "uccisi", "tipo": "avviso", "evento": 9}]
+        self.assertEqual(len(v.che_cosa_e_cambiato([{"id": "uccisi", "tipo": "avviso", "evento": 5}], nuovo)[0]), 1)
+        self.assertEqual(v.che_cosa_e_cambiato(nuovo, nuovo), ([], []))
+
+
+class GiroConIlServer(Banco):
+    """Il giro di sorveglianza con i controlli del server: che cosa scrive, quando manda posta, la pausa."""
+
+    def setUp(self):
+        super().setUp()
+        self.s, self.mandate = Finte(), []
+        fermo = mock.patch.object(salute.posta, "manda", lambda imp, oggetto, testo, segreti=None: (self.mandate.append((oggetto, testo)), (True, "mandata"))[1])
+        fermo.start()
+        self.addCleanup(fermo.stop)
+
+    def giro(self):
+        with redirect_stdout(io.StringIO()) as testo:
+            salute.giro(self.imp, self.s)
+        return testo.getvalue()
+
+    def test_il_giro_scrive_i_controlli_e_avvisa_quando_cambiano(self):
+        testo = self.giro()
+        self.assertIn("== Il server", testo)
+        self.assertIn("✔ A posto i 8 controlli del server.", testo)
+        self.assertEqual(self.mandate, [])
+        scritto = leggi_json(self.imp.p(*salute.FILE))
+        self.assertEqual(len(scritto["server"]), 8)
+        self.assertIn("giro", scritto["vigilanza"])
+        self.s.pieno = 92
+        self.assertIn("ERRORE: Spazio sul disco", self.giro())
+        # (nel banco di prova la console non e' accesa: nella stessa email puo' esserci anche il modulo Sistema)
+        self.assertEqual(len(self.mandate), 1)
+        self.assertRegex(self.mandate[0][0], r"^takit esempio\.it: da guardare (Sistema, )?Spazio sul disco$")
+        self.assertIn("ERRORE: Spazio sul disco. Disco del server pieno al 92%", self.mandate[0][1])
+        self.giro()
+        self.giro()
+        self.assertEqual(len([o for o, _ in self.mandate if "Spazio sul disco" in o]), 1)      # lo stesso guaio non si ripete a ogni giro
+        self.s.pieno = 50
+        self.giro()
+        self.assertEqual(self.mandate[-1][0], "takit esempio.it: tornato a posto Spazio sul disco")
+        self.assertIn("Tornato a posto: Spazio sul disco. Disco del server pieno al 50%", self.mandate[-1][1])
+
+    def test_senza_sonde_il_giro_resta_quello_di_prima(self):
+        with redirect_stdout(io.StringIO()) as testo:
+            salute.giro(self.imp)
+        self.assertNotIn("== Il server", testo.getvalue())
+        self.assertEqual(leggi_json(self.imp.p(*salute.FILE))["server"], [])
+
+    def test_durante_la_pausa_la_posta_aspetta_e_alla_fine_ne_arriva_una_sola(self):
+        self.giro()
+        with redirect_stdout(io.StringIO()) as testo:
+            self.assertEqual(salute.pausa(self.imp, 9999), 0)
+        self.assertIn("sospesi per 240 minuti", testo.getvalue())         # una pausa dimenticata non dura giorni
+        self.assertGreater(salute.pausa_fino(self.imp), 0)
+        self.s.pieno, self.s.in_rete = 92, False
+        self.assertIn("avviso trattenuto", self.giro())
+        self.giro()
+        self.giro()
+        self.assertEqual(self.mandate, [])
+        self.assertTrue(leggi_json(self.imp.p(*salute.FILE))["sospesi"])
+        self.s.in_rete = True                                             # la rete e' tornata durante la pausa
+        self.giro()
+        with redirect_stdout(io.StringIO()):
+            salute.pausa(self.imp, 0)
+        self.assertEqual(salute.pausa_fino(self.imp), 0)
+        self.giro()
+        self.assertEqual(len(self.mandate), 1)
+        self.assertIn("Finita la pausa degli avvisi", self.mandate[0][1])
+        self.assertIn("Spazio sul disco", self.mandate[0][0])
+        self.assertNotIn("internet", self.mandate[0][0])                  # quello che si e' sistemato da solo non fa rumore
+        self.giro()
+        self.assertEqual(len(self.mandate), 1)
+
+    def test_una_pausa_senza_guai_finisce_in_silenzio(self):
+        with redirect_stdout(io.StringIO()):
+            salute.pausa(self.imp, 30)
+            salute.pausa(self.imp, 0)
+        self.giro()
+        self.assertEqual(self.mandate, [])
+
+    def test_la_console_mostra_i_controlli_e_la_pausa(self):
+        self.s.pieno = 85
+        self.giro()
+        stato = c.genera_stato(self.imp)
+        self.assertEqual([x["id"] for x in stato["controlli"]][:2], ["disco", "memoria"])
+        self.assertEqual(stato["controlli"][0]["rimedio"], "libera-spazio")
+        self.assertEqual(stato["pausa_avvisi"], 0)
+        with redirect_stdout(io.StringIO()):
+            salute.pausa(self.imp, 60)
+        self.assertGreater(c.genera_stato(self.imp)["pausa_avvisi"], 0)
+
+
+class GuardiaCheRiavvia(Banco):
+    """Quello che la guardia fa in piu': riavvia un modulo che non risponde proprio, e libera il disco."""
+
+    def setUp(self):
+        super().setUp()
+        scrivi(os.path.join(self.lavoro, "installati.json"), json.dumps({"portale": {"acceso": True, "quando": 1}}))
+
+    def salute(self, falliti=3, server=(), **voce):
+        m = dict({"tipo": "errore", "testo": "la pagina sulla porta 19330 non risponde", "falliti": falliti, "in_piu": False}, **voce)
+        scrivi(self.imp.p(*salute.FILE), json.dumps({"quando": 1, "moduli": {"portale": m}, "server": list(server)}))
+
+    def guardia(self, adesso=100000, carico=(0.2, 0.2, 0.2)):
+        with redirect_stdout(io.StringIO()) as testo:
+            self.assertEqual(c.cmd_guardia(self.imp, adesso=adesso, acceso_da=5000, carico=list(carico)), 0)
+        try:
+            coda = [leggi_json(os.path.join(self.imp.p(*c.LAVORI), n)) for n in sorted(os.listdir(self.imp.p(*c.LAVORI)))]
+        except OSError:
+            coda = []
+        shutil.rmtree(self.imp.p(*c.LAVORI), True)
+        return testo.getvalue(), [(x["modulo"], x["azione"], x["utente"]) for x in coda]
+
+    def test_un_modulo_che_non_risponde_da_tre_giri_viene_riavviato(self):
+        self.salute(falliti=2)
+        self.assertEqual(self.guardia()[1], [])                              # due giri: avvisa, non tocca ancora
+        self.salute(falliti=3)
+        testo, coda = self.guardia()
+        self.assertEqual(coda, [("portale", "sistema-riavvia", "takit-di-guardia")])
+        self.assertIn("in coda: Portale di arruolamento (TAK Portal), Riavvia", testo)
+        self.assertEqual(leggi_json(self.imp.p(*c.RIMEDI)), {"riavvia:portale": [100000]})
+        self.assertIn("premuto da poco", self.guardia(100300)[0])           # poi aspetta che faccia effetto
+        self.assertEqual([self.guardia(100000 + n * 1000)[1] != [] for n in (1, 2, 3)], [True, True, False])   # tre in un giorno, poi basta
+
+    def test_non_riavvia_un_server_sotto_sforzo(self):
+        self.salute()
+        testo, coda = self.guardia(carico=(9.0, 8.0 * (os.cpu_count() or 1), 3.0))
+        self.assertEqual(coda, [])
+        self.assertIn("il server è sotto sforzo", testo)
+        self.assertEqual(len(self.guardia()[1]), 1)                          # passato lo sforzo, si'
+
+    def test_un_modulo_spento_apposta_o_che_non_ha_servizi_non_si_riavvia(self):
+        self.salute()
+        scrivi(os.path.join(self.lavoro, "installati.json"), json.dumps({"portale": {"acceso": False}}))
+        self.assertEqual(self.guardia()[1], [])
+
+    def test_sopra_l_80_per_cento_libera_il_disco_una_volta_al_giorno(self):
+        pieno = {"id": "disco", "nome": "Spazio sul disco", "tipo": "avviso", "testo": "Disco del server pieno all'84%.", "rimedio": "libera-spazio"}
+        self.salute(tipo="ok", falliti=0, server=[pieno])
+        testo, coda = self.guardia()
+        self.assertEqual(coda, [("sistema", "libera-spazio", "takit-di-guardia")])
+        testo, coda = self.guardia(100000 + 3600)
+        self.assertEqual(coda, [])
+        self.assertIn("è già stato premuto oggi", testo)
+        self.assertNotIn("ERRORE", testo)                                    # il disco pieno lo dice la sorveglianza, non la guardia
+        self.assertEqual(len(self.guardia(100000 + 90000)[1]), 1)
+        self.salute(tipo="ok", falliti=0, server=[dict(pieno, tipo="ok", rimedio="")])
+        self.assertEqual(self.guardia(100000 + 200000)[1], [])
+
+
+DOCKER_FINTO = """#!/bin/bash
+# un Docker finto per i controlli del TAK Server: risponde come dicono i file della sua cartella
+Q="$(dirname "$0")"
+case "$1" in
+  inspect) [ -f "$Q/manca" ] && exit 1; cat "$Q/partito" 2>/dev/null || date -u -d '2 hours ago' +%Y-%m-%dT%H:%M:%SZ ;;
+  exec) case "$*" in *pg_isready*) [ ! -f "$Q/db-giu" ] ;; *VACUUM*) echo vacuum >> "$Q/fatto"; [ ! -f "$Q/pulizia-rotta" ] ;;
+          *pg_database_size*) cat "$Q/byte" ;; *n_dead_tup*) cat "$Q/morte" ;; esac ;;
+  top) cat "$Q/processi" ;;
+  restart) echo restart >> "$Q/fatto" ;;
+  builder|image) echo "$1 $2 $3 $4 $5" >> "$Q/fatto" ;;
+esac
+"""
+TRE = "\n".join(f"java -jar -Xmx512m -Dspring.profiles.active={p} takserver.war" for p in ("config", "messaging", "api")) + "\n"
+
+
+class TakServer(unittest.TestCase):
+    """I file del TAK Server che la sorveglianza e la guardia lanciano, contro un Docker finto."""
+
+    def setUp(self):
+        self.t = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.t, True)
+        self.docker = os.path.join(self.t, "docker")
+        scrivi(self.docker, DOCKER_FINTO, 0o755)
+        scrivi(os.path.join(self.t, "processi"), TRE)
+        self.registri = os.path.join(self.t, "dati", "nucleo-tak", "pacchetto-aperto", "tak", "logs")
+        os.makedirs(self.registri)
+
+    def lancia(self, file, **ambiente):
+        r = subprocess.run(["/bin/bash", os.path.join(RADICE, "moduli", "nucleo-tak", file)], capture_output=True, text=True, timeout=60,
+                           env=dict(os.environ, TAKIT_DATI=os.path.join(self.t, "dati"), TAKIT_DOCKER=self.docker, **ambiente))
+        return r.returncode, r.stdout.strip()
+
+    def fatto(self):
+        try:
+            with open(os.path.join(self.t, "fatto"), encoding="utf-8") as f:
+                return f.read().split("\n")[:-1]
+        except OSError:
+            return []
+
+    def test_la_scheda_nomina_il_controllo_e_il_rimedio(self):
+        with open(os.path.join(RADICE, "moduli", "nucleo-tak", "modulo.json"), encoding="utf-8") as f:
+            m = json.load(f)
+        self.assertEqual((m["controllo"]["in_piu"], m["controllo"]["rimedio"]), ("servizi/guardia.sh", "riparti"))
+        azioni = {a["id"]: a for a in controlla.azioni_di(m)}
+        self.assertFalse(any(k in azioni["riparti"] for k in ("chiede", "consegna", "conferma")))
+        self.assertTrue(azioni["database"]["ogni_notte"])
+
+    def test_a_posto(self):
+        self.assertEqual(self.lancia("servizi/guardia.sh"), (0, "database pronto, programmi accesi (config, messaging, api), nessun errore di memoria"))
+
+    def test_mentre_si_avvia_non_giudica(self):
+        scrivi(os.path.join(self.t, "partito"), subprocess.run(["date", "-u", "-d", "3 minutes ago", "+%Y-%m-%dT%H:%M:%SZ"], capture_output=True, text=True).stdout)
+        scrivi(os.path.join(self.t, "processi"), "bash\n")
+        codice, testo = self.lancia("servizi/guardia.sh")
+        self.assertEqual(codice, 0)
+        self.assertIn("si sta ancora avviando", testo)
+
+    def test_un_programma_fermo_il_database_giu_il_contenitore_che_manca(self):
+        scrivi(os.path.join(self.t, "processi"), TRE.replace("=api", "=altro"))
+        codice, testo = self.lancia("servizi/guardia.sh")
+        self.assertEqual(codice, 1)
+        self.assertIn("non sono accesi i programmi: api.", testo)
+        scrivi(os.path.join(self.t, "db-giu"), "")
+        self.assertIn("il database del TAK Server non accetta collegamenti", self.lancia("servizi/guardia.sh")[1])
+        scrivi(os.path.join(self.t, "manca"), "")
+        self.assertEqual(self.lancia("servizi/guardia.sh"), (1, "il contenitore del TAK Server non c'e'"))
+
+    def test_non_riuscire_a_guardare_i_programmi_non_e_un_guasto(self):
+        """Se l'elenco dei programmi non mostra nessuno dei tre mentre la porta risponde, e' l'elenco a essere diverso
+        da come ce lo si aspetta: giudicare vorrebbe dire far ripartire un TAK Server che funziona."""
+        scrivi(os.path.join(self.t, "processi"), "PID COMMAND\n1 /bin/sh /opt/tak/avvia.sh\n")
+        codice, testo = self.lancia("servizi/guardia.sh")
+        self.assertEqual(codice, 0)
+        self.assertIn("non li giudico", testo)
+        os.unlink(os.path.join(self.t, "processi"))                  # Docker non da' l'elenco
+        self.assertEqual(self.lancia("servizi/guardia.sh")[0], 0)
+
+    def test_la_memoria_finita_si_vede_una_volta_e_dopo_la_ripartenza_non_piu(self):
+        registro = os.path.join(self.registri, "takserver-api.log")
+        scrivi(registro, "riga buona\n")
+        self.assertEqual(self.lancia("servizi/guardia.sh")[0], 0)
+        with open(registro, "a", encoding="utf-8") as f:
+            f.write("java.lang.OutOfMemoryError: Java heap space\n")
+        for _ in range(2):                                   # resta finche' qualcuno non fa ripartire: servono due giri
+            codice, testo = self.lancia("servizi/guardia.sh")
+            self.assertEqual(codice, 1)
+            self.assertIn('il programma "api" del TAK Server ha finito la sua memoria', testo)
+        codice, testo = self.lancia("azioni/riparti.sh", TAKIT_ATTESA_RIPARTENZA="0")
+        self.assertEqual(self.fatto(), ["restart"])
+        self.assertEqual(self.lancia("servizi/guardia.sh")[0], 0)     # l'errore di prima e' gia' stato visto
+        scrivi(registro, "registro nuovo\n")                           # il registro ricomincia: si rilegge dall'inizio
+        self.assertEqual(self.lancia("servizi/guardia.sh")[0], 0)
+
+    def test_il_rimedio_dice_se_la_porta_non_torna(self):
+        codice, testo = self.lancia("azioni/riparti.sh", TAKIT_ATTESA_RIPARTENZA="0")
+        self.assertEqual(codice, 1)
+        self.assertIn("la porta 8089 non risponde ancora", testo)
+        scrivi(os.path.join(self.t, "manca"), "")
+        self.assertIn("non e' installato", self.lancia("azioni/riparti.sh")[1])
+
+    def test_il_database_di_notte_tace_se_non_c_e_niente_da_dire(self):
+        scrivi(os.path.join(self.t, "byte"), str(3 * 2 ** 30))
+        scrivi(os.path.join(self.t, "morte"), "5000")
+        self.assertEqual(self.lancia("azioni/database.sh", TAKIT_DI_NOTTE="1"), (0, ""))
+        codice, testo = self.lancia("azioni/database.sh")
+        self.assertEqual(codice, 0)
+        self.assertIn("✔ Il database del TAK Server occupa 3 GB.", testo)
+        self.assertEqual(self.fatto(), [])
+
+    def test_il_database_fa_la_pulizia_sopra_un_milione_e_avvisa_quando_e_grande(self):
+        scrivi(os.path.join(self.t, "byte"), str(26 * 2 ** 30))
+        scrivi(os.path.join(self.t, "morte"), "2500000")
+        codice, testo = self.lancia("azioni/database.sh", TAKIT_DI_NOTTE="1")
+        self.assertEqual((codice, self.fatto()), (0, ["vacuum"]))
+        self.assertIn("Da guardare: il database del TAK Server occupa 26 GB", testo)
+        self.assertIn("✔ Pulizia ordinaria fatta", testo)
+        scrivi(os.path.join(self.t, "byte"), str(41 * 2 ** 30))
+        scrivi(os.path.join(self.t, "pulizia-rotta"), "")
+        codice, testo = self.lancia("azioni/database.sh")
+        self.assertEqual(codice, 1)
+        self.assertIn("ERRORE: il database del TAK Server occupa 41 GB", testo)
+        self.assertIn("ERRORE: la pulizia ordinaria non e' riuscita", testo)
+        scrivi(os.path.join(self.t, "byte"), "psql: errore")           # quello che torna dal database non e' un numero
+        self.assertIn("non risponde alle domande", self.lancia("azioni/database.sh")[1])
+
+    def test_libera_spazio_toglie_solo_quello_che_si_puo_rifare(self):
+        r = subprocess.run(["/bin/bash", os.path.join(RADICE, "moduli", "sistema", "azioni", "libera-spazio.sh")], capture_output=True, text=True,
+                           timeout=60, env=dict(os.environ, TAKIT_DOCKER=self.docker, TAKIT_DISCO=self.t, PATH=self.t + ":/usr/bin:/bin"))
+        self.assertIn("== In breve", r.stdout)
+        fatto = " | ".join(self.fatto())
+        self.assertIn("builder prune -af", fatto)
+        self.assertIn("image prune -f", fatto)
+        with open(os.path.join(RADICE, "moduli", "sistema", "azioni", "libera-spazio.sh"), encoding="utf-8") as f:
+            programma = "\n".join(x for x in f.read().split("\n") if not x.startswith("#"))
+        for vietato in ("volume", "system prune", "image prune -a", "rm -rf", "container prune"):
+            self.assertNotIn(vietato, programma)
+
+
+class Pagina(unittest.TestCase):
+    """La pagina: i controlli del server dove si guardano, e quello che non serve a prima vista in elenchi chiusi."""
+
+    def setUp(self):
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            self.t = f.read()
+
+    def test_un_elenco_chiuso_ha_il_conto_e_ricorda_se_e_stato_aperto(self):
+        self.assertIn('d.append(el("summary",null,titolo+(quanti?" ("+quanti+")":"")));return d;', self.t)
+        self.assertIn('d.open=!!aperti[chiave];d.addEventListener("toggle",()=>{aperti[chiave]=d.open;});', self.t)
+
+    def test_che_cosa_sta_in_un_elenco_chiuso(self):
+        self.assertIn('const k=elencoChiuso("Ultime operazioni",lista.length,"storia");', self.t)
+        self.assertNotIn('el("h2",null,"Ultime operazioni")', self.t)
+        # quello che lo stack fa gia' da solo: ogni notte, o quando lo decide la guardia
+        self.assertIn("const daSolo=a=>!a.conferma&&!grande(a)&&(a.ogni_notte||a.da_solo);", self.t)
+        self.assertIn('const x=elencoChiuso("Lo stack lo fa anche da solo",daSole.length,"dasole");', self.t)
+        # il pacchetto gia' caricato; resta aperto mentre se ne carica uno
+        self.assertIn('if(m.pacchetto.caricato&&!(carico&&carico.modulo===m.id)){const d=elencoChiuso(m.pacchetto.nome+": caricato",0,"pacchetto");', self.t)
+
+    def test_un_pulsante_che_chiede_conferma_non_finisce_mai_nell_elenco_chiuso(self):
+        """Un'azione delicata ha gia' il suo posto, con la sua conferma: non deve sparire tra le cose di ogni notte."""
+        self.assertIn("daSole=azioni.filter(daSolo)", self.t)
+        self.assertIn("const altre=azioni.filter(a=>!a.conferma&&!grande(a)&&!daSolo(a))", self.t)
+
+    def test_i_controlli_del_server_stanno_nel_riepilogo_con_il_loro_pulsante(self):
+        self.assertIn('for(const x of daGuardare()){const a=x.rimedio&&delSistema(x.rimedio);', self.t)
+        self.assertIn('azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sorveglianza"}});}', self.t)
+        self.assertIn('if(stato.pausa_avvisi)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",', self.t)
+        self.assertIn('fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")', self.t)
+
+    def test_nella_sorveglianza_si_vede_quello_che_chiede_qualcosa_e_il_resto_e_chiuso(self):
+        self.assertIn('if(m.id==="sorveglianza")p.append(cartaControlli());', self.t)
+        carta = self.t.split("function cartaControlli(){")[1].split("\n}\n")[0]
+        self.assertIn("guai=daGuardare(), resto=tutti.filter(x=>!guai.includes(x));", carta)
+        self.assertIn('elencoChiuso(guai.length?"Gli altri controlli":"Che cosa viene controllato",resto.length,"controlli");', carta)
+        # dei due pulsanti della pausa si vede quello che serve adesso
+        self.assertIn('.filter(a=>m.id!=="sorveglianza"||a.id!==(stato.pausa_avvisi?"pausa":"riprendi"));', self.t)
+
+    def test_lo_stato_dice_quali_pulsanti_preme_anche_lo_stack(self):
+        t = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, t, True)
+        scrivi(os.path.join(t, "impianto.json"), json.dumps({"formato": 1, "profilo": "centrale", "dominio": "esempio.it", "estensioni": [],
+               "radice": RADICE, "lavoro": os.path.join(t, "lavoro"), "segreti": os.path.join(t, "segreti.env"),
+               "dati": os.path.join(t, "dati"), "docker": "/bin/true", "github": "http://127.0.0.1:19"}))
+        moduli = {m["id"]: m for m in c.genera_stato(leggi_impianto(os.path.join(t, "impianto.json")))["moduli"]}
+        da_soli = {(mid, a["id"]) for mid, m in moduli.items() for a in m["azioni"] if a["da_solo"]}
+        self.assertEqual(da_soli, {("identita", "riavvia-elenco"), ("nucleo-tak", "riparti"), ("sistema", "libera-spazio")})
+
+
+if __name__ == "__main__":
+    unittest.main()

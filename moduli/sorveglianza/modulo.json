@@ -3,7 +3,7 @@
   "id": "sorveglianza",
   "nome": "Sorveglianza",
   "icona": "occhio",
-  "descrizione": "Ogni pochi minuti misura se i moduli rispondono, come dice la scheda di ciascuno, e, dove la posta è in uso, manda un'email quando uno cade e quando torna. Un modulo nuovo viene sorvegliato da solo.",
+  "descrizione": "Ogni cinque minuti misura se i moduli rispondono, come dice la scheda di ciascuno, e controlla il server: disco, memoria, rete, contenitori, riavvii, orologio. Dove la posta è in uso manda un'email quando qualcosa si guasta e quando torna. Quello che sa riparare da sola lo ripara, al massimo tre volte in un giorno. Un modulo nuovo viene sorvegliato da solo.",
   "tipo": "strumento",
   "stato": "in-lavorazione",
   "oggi": {"fornitore": "takit", "nota": "Sul server in funzione c'è la sorveglianza di Takit-admin, con un elenco fisso di cose da guardare. Questa legge le schede."},
@@ -18,6 +18,12 @@
   "controllo": {"tipo": "stato", "bersaglio": "ultimo giro di controlli da meno di 30 minuti", "file": "controllo/stato.sh"},
   "segreti_forniti": ["SORVEGLIANZA_CAMPANELLO"],
   "azioni": [
-    {"id": "giro", "nome": "Controlla adesso", "descrizione": "Misura tutti i moduli e, se qualcosa è cambiato, manda l'avviso.", "file": "azioni/giro.sh", "argomenti": [], "evidenza": true}
+    {"id": "giro", "nome": "Controlla adesso", "descrizione": "Misura tutti i moduli e, se qualcosa è cambiato, manda l'avviso.", "file": "azioni/giro.sh", "argomenti": [], "evidenza": true},
+    {"id": "pausa", "nome": "Sospendi gli avvisi per due ore",
+     "descrizione": "Da premere prima di un lavoro che ferma dei moduli apposta. La sorveglianza continua a misurare e a riparare; trattiene solo le email. Alla fine, se qualcosa non va ancora, ne arriva una sola.",
+     "file": "azioni/pausa.sh", "argomenti": []},
+    {"id": "riprendi", "nome": "Riaccendi gli avvisi",
+     "descrizione": "Chiude subito la pausa degli avvisi per posta.",
+     "file": "azioni/riprendi.sh", "argomenti": []}
   ]
 }
