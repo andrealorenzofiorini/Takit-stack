@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="it" data-tema="scuro"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121a28">
 <title>Console takit</title>
 <link rel="icon" href="/icona.svg">
 <style>
@@ -34,15 +35,15 @@ body{margin:0;background:var(--fondo);color:var(--testo);font:15px/1.5 system-ui
 .spia.ok{background:var(--bene);box-shadow:0 0 0 3px var(--bene-s)}
 .spia.errore{background:var(--male);box-shadow:0 0 0 3px var(--male-s)}
 .spia.avviso{background:var(--avviso);box-shadow:0 0 0 3px var(--avviso-s)}
-/* --- telefono: niente colonna, linguette in alto --- */
-.cima{display:none;align-items:center;gap:11px;padding:12px 14px;background:var(--piano);border-bottom:1px solid var(--bordo)}
+/* --- telefono: una barra in alto con il pulsante del menu; il menu e' la colonna di sinistra, in un cassetto --- */
+.cima{display:none;position:sticky;top:0;z-index:6;align-items:center;gap:11px;padding:8px 14px;padding-top:max(8px,env(safe-area-inset-top));background:var(--piano);border-bottom:1px solid var(--bordo)}
 .cima div{flex:1 1 auto;min-width:0}
+.cima .spia{width:11px;height:11px;margin-right:4px}
 #sotto{color:var(--tenue);font-size:.82rem;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#barra{display:none;position:sticky;top:0;z-index:5;background:var(--fondo);padding:10px 12px 0}
-#schede{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
-#schede::-webkit-scrollbar{display:none}
-#schede button{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:7px 13px;border:1px solid var(--bordo);border-radius:999px;background:var(--carta);color:var(--testo2);font:inherit;cursor:pointer}
-#schede button[aria-selected=true]{background:var(--accento);border-color:var(--accento);color:var(--accento-t);font-weight:600}
+#apri-menu{flex:none;width:44px;height:44px;min-height:44px;padding:0}
+#apri-menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#velo{position:fixed;inset:0;z-index:19;background:rgba(4,8,14,.62)}
+#pannello:focus{outline:none}
 /* --- parte centrale --- */
 main{padding:30px 34px 80px;max-width:1140px;width:100%;display:grid;gap:22px;align-content:start}
 #pannello{display:grid;gap:22px}
@@ -189,27 +190,52 @@ pre{background:var(--codice);border:1px solid var(--bordo);border-radius:10px;pa
 #vivo div{display:flex;gap:8px;align-items:flex-start}
 #avviso-basso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9;max-width:calc(100% - 32px);background:var(--testo);color:var(--fondo);padding:11px 16px;border-radius:12px;font-weight:600;display:none;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 #avviso-basso.su{display:block}
+/* ---- telefono (e tavoletta in piedi): una colonna, il menu in un cassetto, tutto a portata di pollice ---- */
 @media (max-width:899px){
- body{font-size:16px}.app{display:block}#lato{display:none}.cima{display:flex}#barra{display:block}
- main{padding:8px 14px 64px;gap:16px}#pannello{gap:16px}.due{grid-template-columns:1fr;gap:16px}
+ body{font-size:16px}.app{display:block}.cima{display:flex}
+ /* il menu: lo stesso della colonna di sinistra, fuori dallo schermo finche' non lo si apre */
+ #lato{position:fixed;top:0;bottom:0;left:0;z-index:20;width:min(86vw,330px);height:auto;padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom));
+  transform:translateX(-104%);visibility:hidden;transition:transform .2s ease,visibility 0s linear .2s}
+ body.menu-aperto #lato{transform:none;visibility:visible;transition:transform .2s ease;box-shadow:0 0 44px rgba(0,0,0,.55)}
+ body.menu-aperto{overflow:hidden}
+ #lato{overscroll-behavior:contain}
+ #menu button{min-height:44px;font-size:1rem}#menu button span.nome{white-space:normal;overflow:visible}
+ main{padding:14px 14px calc(64px + env(safe-area-inset-bottom));gap:16px}#pannello{gap:16px}.due{grid-template-columns:1fr;gap:16px}
  h1{font-size:1.3rem}.verdetto{padding:11px 14px}.conti{gap:14px;flex-wrap:wrap}
- .griglia{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.misure{grid-template-columns:repeat(2,minmax(0,1fr))}.misura:nth-child(odd){border-left:0}.misura:nth-child(n+3){border-top:1px solid var(--bordo)}
- .tessera{padding:12px;grid-template-columns:1fr}.tessera .icona{display:none}
+ .carta{padding:16px}.dafare{padding:2px 14px}
+ /* tutto quello che si tocca e' alto almeno 44 punti */
+ button.piccolo{min-height:44px;padding:8px 14px;font-size:.92rem}
+ details>summary{padding:12px 0}#server details>summary{padding:12px 0}
+ /* i moduli: una riga a testa, nome a sinistra e stato a destra */
+ .griglia{grid-template-columns:1fr;gap:8px}
+ .tessera{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 14px;min-height:52px}
+ .tessera .icona{display:none}
+ .tessera b{flex:1 1 auto;min-width:0}
+ .tessera .stato{flex:0 0 auto;margin:0 0 0 auto;padding:0;border-top:0}
+ .tessera .stato .versione{margin-left:4px}
+ .misure{grid-template-columns:repeat(2,minmax(0,1fr))}.misura:nth-child(odd){border-left:0}.misura:nth-child(n+3){border-top:1px solid var(--bordo)}
  .faccenda{flex-wrap:wrap;gap:8px 12px}.faccenda .testo{flex-basis:calc(100% - 34px)}.faccenda button{margin-left:34px}
- details.riga-storia>summary{flex-wrap:wrap;gap:4px 12px}details.riga-storia>summary span.meta{flex-basis:100%;padding-left:34px}
+ /* nella scheda il nome della voce sta sopra il suo valore: affiancati, sul telefono, vanno a capo tutti e due */
+ .el.voce2{grid-template-columns:1fr;gap:1px}.el.voce2 span:first-child{font-size:.84rem}
+ .fila .testo .tenue{font-size:.88rem;line-height:1.4;display:block}
+ .testata{gap:12px}.testata .icona{width:40px;height:40px;border-radius:10px}
+ /* il nome dell'operazione resta di fianco al suo segno, e va a capo li'; sotto, chi e quando */
+ details.riga-storia>summary{flex-wrap:wrap;gap:4px 12px}details.riga-storia>summary .cosa{flex:1 1 0}details.riga-storia>summary span.meta{flex-basis:100%;padding-left:34px}
 }
+@media (prefers-reduced-motion:reduce){#lato{transition:none!important}}
 </style></head><body>
 <div class="app">
 <aside id="lato"><div class="marca"><img src="/icona.svg" alt=""><div><b>takit</b><span id="sotto-marca">console</span></div></div>
 <nav id="menu" aria-label="Sezioni della console"></nav>
 <div class="piede"><div id="chi"></div><button type="button" class="piccolo" data-tema>Tema chiaro</button></div></aside>
 <div class="centro">
-<header class="cima"><img src="/icona.svg" alt=""><div><b>takit</b><span id="sotto">Carico…</span></div><button type="button" class="piccolo" data-tema>Tema chiaro</button></header>
-<div id="barra"><div id="schede" role="tablist" aria-label="Sezioni della console"></div></div>
+<header class="cima"><button type="button" id="apri-menu" aria-label="Apri il menu" aria-controls="lato" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<img src="/icona.svg" alt=""><div><b>takit</b><span id="sotto">Carico…</span></div><span class="spia" id="spia-cima"></span></header>
 <main>
 <div id="lavoro" role="status" aria-live="polite"></div>
 <div id="pannello" tabindex="-1"></div>
 </main></div></div>
+<div id="velo" hidden></div>
 <div id="avviso-basso" role="status" aria-live="polite"></div>
 <script>
 "use strict";
@@ -289,10 +315,12 @@ async function lancia(corpo,percorso,nome){
 }
 function pulsante(testo,classe,azione){const b=el("button",classe,testo);b.type="button";b.disabled=fermi();
   b.addEventListener("click",azione);return b;}
-function vai(id,fuoco){scheda=id;history.replaceState(null,"","#"+encodeURIComponent(id));disegna(true);
-  if(fuoco){const b=document.getElementById("scheda-"+id);if(b&&b.offsetParent)b.focus();}window.scrollTo({top:0});}
+function vai(id,fuoco){scheda=id;history.replaceState(null,"","#"+encodeURIComponent(id));const dalMenu=menuAperto();apriMenu(false,false);disegna(true);
+  /* chi arriva dal menu del telefono o da un pulsante riparte dall'inizio della pagina nuova, anche con la tastiera */
+  if(fuoco||dalMenu){const p=document.getElementById("pannello");if(p)p.focus({preventScroll:true});}window.scrollTo({top:0});}
 /* il tema: scuro di base, chiaro a richiesta; la scelta resta su questo dispositivo */
 function tema(nome){document.documentElement.dataset.tema=nome;
+  const colore=document.querySelector('meta[name="theme-color"]');if(colore)colore.content=nome==="chiaro"?"#ffffff":"#121a28";
   for(const b of document.querySelectorAll("[data-tema]"))if(b.tagName==="BUTTON")b.textContent=nome==="chiaro"?"Tema scuro":"Tema chiaro";}
 try{if(localStorage.getItem("takit-tema")==="chiaro")tema("chiaro");}catch(e){}
 for(const b of document.querySelectorAll("button[data-tema]"))b.addEventListener("click",()=>{
@@ -474,7 +502,8 @@ function disegnaSchede(){
   if(scheda==="aggiuntivi"&&!inPiu.length)scheda="stato";
   /* colonna di sinistra: quello che c'e' su questo server, per famiglia; gli aggiuntivi non installati stanno
      nella loro pagina, "Aggiungi o togli" */
-  const menu=document.getElementById("menu");menu.replaceChildren();
+  /* se la pagina si ridisegna mentre si sta girando nel menu con la tastiera, il posto non si perde */
+  const menu=document.getElementById("menu"), aFuoco=menu.contains(document.activeElement)?document.activeElement.id:"";menu.replaceChildren();
   const voce=(id,nome,spia,anche)=>{const b=el("button");b.type="button";b.id="menu-"+id;if(spia)b.append(spia);b.append(el("span","nome",nome));
     if(id===scheda||anche)b.setAttribute("aria-current","page");b.addEventListener("click",()=>vai(id,false));menu.append(b);};
   const famiglia=(titolo,lista)=>{if(!lista.length)return;menu.append(el("div","gruppo-menu",titolo));
@@ -487,30 +516,34 @@ function disegnaSchede(){
     voce("aggiuntivi","Aggiungi o togli",null,inPiu.some(m=>m.id===scheda&&!inUso(m)));}
   menu.append(el("div","gruppo-menu","Quando serve"));
   voce("aiuto","Aiuto",null);
-  /* telefono: linguette solo per quello che serve adesso */
-  const c=document.getElementById("schede");c.replaceChildren();
-  const voci=[{id:"stato",nome:"Riepilogo",st:""}];
-  /* nello stesso ordine del menu: prima quello che fa parte dello stack, poi i moduli necessari, poi gli aggiuntivi */
-  for(const f of ["sistema","necessario","aggiuntivo"])for(const m of stato.moduli.filter(x=>classe(x)===f)){
-    const st=statoModulo(m).tipo;if((conta(m)&&(haScheda(m)||st==="errore"))||m.id===scheda)voci.push({id:m.id,nome:m.nome,st:st});}
-  if(inPiu.length)voci.push({id:"aggiuntivi",nome:"Moduli aggiuntivi",st:""});
-  voci.push({id:"aiuto",nome:"Aiuto",st:""});
-  voci.forEach((v,i)=>{
-    const b=el("button",null,v.nome);b.type="button";b.id="scheda-"+v.id;b.setAttribute("role","tab");
-    b.setAttribute("aria-selected",v.id===scheda?"true":"false");b.setAttribute("aria-controls","pannello");b.tabIndex=v.id===scheda?0:-1;
-    if(v.st==="errore")b.prepend(el("span","spia errore"));
-    b.addEventListener("click",()=>vai(v.id,true));
-    b.addEventListener("keydown",e=>{
-      let j=-1;
-      if(e.key==="ArrowRight")j=(i+1)%voci.length;else if(e.key==="ArrowLeft")j=(i-1+voci.length)%voci.length;
-      else if(e.key==="Home")j=0;else if(e.key==="End")j=voci.length-1;
-      if(j>=0){e.preventDefault();vai(voci[j].id,true);}
-    });
-    c.append(b);
-  });
-  const attiva=document.getElementById("scheda-"+scheda);
-  if(attiva&&attiva.scrollIntoView)attiva.scrollIntoView({block:"nearest",inline:"nearest"});
+  if(aFuoco){const b=document.getElementById(aFuoco);if(b)b.focus({preventScroll:true});}
+  /* telefono: la spia in alto dice come va tutto, anche quando si sta guardando un'altra pagina */
+  const tipi=stato.moduli.filter(conta).map(m=>statoModulo(m).tipo), spia=document.getElementById("spia-cima");
+  const come=stato.fermo||tipi.includes("errore")?"errore":tipi.includes("ok")?"ok":"";
+  spia.className="spia "+come;spia.setAttribute("role","img");
+  spia.setAttribute("aria-label",come==="errore"?"C'è qualcosa da guardare":come==="ok"?"Tutto a posto":"Nessun modulo misurato");
 }
+
+/* ---- telefono: il menu sta in un cassetto che si apre dal pulsante in alto a sinistra. E' la stessa colonna
+   del computer, con le stesse voci nello stesso ordine: una cosa sola da imparare. Fino al 19/11/2026 c'era una
+   fila di linguette da far scorrere di lato, dove con otto sezioni non si capiva dove si era. ---- */
+const stretto=matchMedia("(max-width:899px)");
+function menuAperto(){return document.body.classList.contains("menu-aperto");}
+function apriMenu(aperto,fuoco){
+  const lato=document.getElementById("lato"), b=document.getElementById("apri-menu");
+  aperto=aperto&&stretto.matches;
+  document.body.classList.toggle("menu-aperto",aperto);document.getElementById("velo").hidden=!aperto;
+  b.setAttribute("aria-expanded",aperto?"true":"false");b.setAttribute("aria-label",aperto?"Chiudi il menu":"Apri il menu");
+  /* chiuso, sul telefono, il menu non si raggiunge nemmeno con la tastiera o con il lettore di schermo */
+  lato.inert=stretto.matches&&!aperto;
+  if(aperto){const qui=lato.querySelector('[aria-current="page"]')||lato.querySelector("button");if(qui)qui.focus();}
+  else if(fuoco)b.focus();
+}
+document.getElementById("apri-menu").addEventListener("click",()=>apriMenu(!menuAperto(),true));
+document.getElementById("velo").addEventListener("click",()=>apriMenu(false,true));
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&menuAperto())apriMenu(false,true);});
+stretto.addEventListener("change",()=>apriMenu(false,false));
+apriMenu(false,false);
 
 /* ---- il server: quanto lavora, quanta memoria e disco restano, chi lo sta usando ---- */
 let chiAperto=false;
@@ -771,7 +804,7 @@ const REGOLE_CAMPO={testo:"",nome:"Senza spazi, da 5 a 40 caratteri: lettere, ci
    riesce per un errore di battitura, riaprendolo si corregge quello e non si riscrive tutto */
 const scritti=new Map();
 /* "Dettagli tecnici" nella scheda di un modulo: chiusi finche' qualcuno non li apre, poi restano come li ha lasciati */
-let tecniciAperti=false;
+let tecniciAperti=false, manutenzioneAperta=false;
 const REGOLA_TESTI="Si scrive tutto senza lettere accentate: solo lettere, cifre, spazi, punto e trattino.";
 /* i campi che un pulsante chiede: si aprono sotto di lui. Le password si scrivono due volte, partono una volta e non
    restano nella pagina; gli altri campi sono dati che restano, e si ritrovano gia' scritti la volta dopo */
@@ -959,14 +992,19 @@ function pannelloModulo(p,m){
     k.append(z);
   }
   if(sis&&sis.installato){
-    const z=el("div","gruppo");
-    const riga=(nome,sotto,a)=>{const b=fila(nome,sotto,null,di(a,nome));b.disabled=fermi();inFila(z,b);};
-    if(!sis.acceso)riga("Riaccendi","Installato "+quando(sis.quando)+", ora spento.","installa");
-    else riga("Riavvia","Spegne e riaccende i suoi servizi. Dura qualche secondo.","riavvia");
-    riga("Mostra il registro","Le ultime righe scritte dai suoi servizi.","registro");
-    riga("Aggiorna l'installazione","Rilegge la scheda e riaccende quello che è cambiato.","installa");
-    if(sis.domande.length&&!sis.senza_risposta)rivedi(z,"Cambia i dati scritti all'installazione","Li salva e basta: quello che è già stato creato non cambia da solo.");
-    k.append(z);
+    /* Quello che vale per ogni modulo (riavviare, leggere il registro, rifare l'installazione) sta sotto una voce
+       sola, chiusa: in vista restano i pulsanti che sono di questo modulo. Si apre da sola quando il modulo non
+       risponde, perche' allora e' li' che si va a cercare. Un modulo spento ha "Riaccendi" in vista. */
+    const riga=(dove,nome,sotto,a)=>{const b=fila(nome,sotto,null,di(a,nome));b.disabled=fermi();inFila(dove,b);};
+    if(!sis.acceso){const z=el("div","gruppo");riga(z,"Riaccendi","Installato "+quando(sis.quando)+", ora spento.","installa");k.append(z);}
+    const x=el("details");x.id="manutenzione";x.style.marginTop="8px";x.open=manutenzioneAperta||st.tipo==="errore";
+    /* si ricorda la scelta di chi la apre; quando la apre la pagina, per un modulo che non risponde, no */
+    x.addEventListener("toggle",()=>{if(st.tipo!=="errore")manutenzioneAperta=x.open;});x.append(el("summary",null,"Manutenzione"));
+    if(sis.acceso)riga(x,"Riavvia","Spegne e riaccende i suoi servizi. Dura qualche secondo.","riavvia");
+    riga(x,"Mostra il registro","Le ultime righe scritte dai suoi servizi.","registro");
+    riga(x,"Aggiorna l'installazione","Rilegge la scheda e riaccende quello che è cambiato.","installa");
+    if(sis.domande.length&&!sis.senza_risposta)rivedi(x,"Cambia i dati scritti all'installazione","Li salva e basta: quello che è già stato creato non cambia da solo.");
+    k.append(x);
   }
   /* si toglie solo un modulo aggiuntivo: senza uno necessario il sistema non funziona, e quello si spegne e basta */
   const siToglie=!!(sis&&sis.installato&&classe(m)==="aggiuntivo");
@@ -988,8 +1026,9 @@ function pannelloModulo(p,m){
   const v=voce(l), vt=voce(tecnici);
   for(const i of m.indirizzi)v(ACCESSI[i.accesso]?"Indirizzo, "+ACCESSI[i.accesso]:"Indirizzo",i.mostra,true);
   if(ver)v("Versione",ver.installata+(ver.nuova?" (è uscita la "+ver.ultima+")":ver.ultima?", è l'ultima":""),true);
-  if(sis)for(const d of sis.domande)if(d.risposta)v(d.nome,d.risposta);
   if(m.classe&&FAMIGLIE[m.classe])v("Famiglia",FAMIGLIE[m.classe]);
+  /* i dati scritti all'installazione si danno una volta: stanno tra i dettagli, e si cambiano dalla Manutenzione */
+  if(sis)for(const d of sis.domande)if(d.risposta)vt(d.nome,d.risposta);
   vt("Che cos'è",TIPI[m.tipo]||m.tipo);
   vt("Oggi",(OGGI[m.oggi.fornitore]||"")+" "+m.oggi.nota);
   vt("Da dove viene",m.origine.progetto+", "+(USI[m.origine.uso]||m.origine.uso)+" (licenza "+m.origine.licenza+")");

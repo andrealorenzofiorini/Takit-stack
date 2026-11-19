@@ -92,6 +92,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 19/11/2026, 10:13 | Risposta di Andrea su che cosa ha visto in quei due minuti | "Nella pagina non c'erano messaggi di errore, semplicemente tutti i pallini non erano colorati e le scritte erano tutte attenuate." **È lo stesso guasto, e la riproduzione lo mostra uguale**: programma della `56a4308` in memoria, file della `dab79c5` sul disco, pagina aperta in un browser vero. Lo stato che ne esce ha tutte le misure "ignote" (spie grigie), i pulsanti fermi (scritte attenuate), TAK Server e Posta spariti dall'elenco. La frase "Le schede hanno errori" c'era solo nel Riepilogo: nella pagina di un modulo, dov'era Andrea, non c'era scritto niente. Corretto nella console `2.0.0-alfa.10`: ogni pagina con i pulsanti fermi lo dice in cima |
 | 19/11/2026, 11:51 | Andrea aggiorna lo stack alla alfa.11 e, vista la notifica, TAK Portal alla versione nuova (la 2.0.37, uscita la sera del 18/11) | **Il controllo di ogni mattina ha trovato da solo la versione nuova di TAK Portal e il pulsante "Aggiorna alla ..." l'ha installata**: è la prima volta, sul server, di tutte e due le cose. La notifica del portale è sparita. Quella dello stack ("È uscita una versione nuova dello stack") **è rimasta anche dopo l'aggiornamento: difetto dello stack**. Il conto delle modifiche lo scrive il controllo, una volta al giorno, e dopo l'aggiornamento nessuno lo correggeva (per i moduli lo fa il motore). Corretto nella console `2.0.0-alfa.12`: il conto vale solo per la versione dello stack per cui è stato fatto. **Non ancora visto**: il risultato dell'aggiornamento del portale. La notifica sparisce appena il portale si accende con la versione nuova, anche se l'ultimo controllo (salute e collegamenti) non riesce: serve il risultato di "Controlla i collegamenti del portale" |
 | 19/11/2026, 13:37 | Andrea: "Prova arruolamento fatta" | **Il risultato non l'ha detto**: non si sa ancora se il TAK Server 5.8 ha accettato nome e password di `prova1lab`, se gli ha firmato il certificato e quale canale gli ha dato. Chiesto di nuovo. La posta la imposterà più avanti |
+| 19/11/2026, 15:00 | Andrea: è a casa, non al server; manderà le righe di "In breve" della prova di arruolamento. Chiede "una visualizzazione ottimizzata per lo smartphone" | Fatta nella sessione (console `2.0.0-alfa.14`), provata con un browser che fa il telefono. **Sul server e su un telefono vero non è ancora stata vista.** Il laboratorio, per quel che ha riferito Andrea, è alla alfa.11 con TAK Portal 2.0.37 |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -627,6 +628,32 @@ parte; il pulsante lo cambia; lo stato scritto subito dopo veniva ancora dal fil
 fino al giro successivo (due minuti al massimo). Sarebbe successo uguale con "Imposta la posta", che c'è dalla
 alfa.8 e sul server non è mai stata premuta. Corretto: dopo ogni pulsante il file dell'impianto viene riletto
 (`takit_console.riletto`).
+
+**La console sul telefono (19/11 pomeriggio, console `2.0.0-alfa.14`).** Richiesta di Andrea delle 15:00. Che
+cosa cambia sul server del laboratorio con questo aggiornamento: la pagina, e basta.
+- sul telefono: barra in alto con il pulsante del menu e una spia generale; il menu in un cassetto al posto
+  delle linguette; moduli come righe; pulsanti alti almeno 44 punti;
+- su tutti gli schermi: nella pagina di un modulo "Riavvia", "Mostra il registro", "Aggiorna l'installazione"
+  e "Cambia i dati scritti all'installazione" sono sotto "Manutenzione" (chiusa; aperta da sola se il modulo
+  non risponde), e i dati scritti all'installazione sono sotto "Dettagli tecnici".
+
+Provato nella sessione con un browser vero che fa il telefono (390×844 e 320×568, tocco, tema scuro e
+chiaro), su uno stato come quello del laboratorio: il menu si apre, porta alla pagina scelta e si chiude; si
+chiude con Esc e toccando fuori; chiuso non si raggiunge con la tastiera; su uno schermo alto 568 punti il
+menu scorre; nessuna pagina esce di lato; nessun pulsante sotto i 40 punti (prima lo erano quelli di "Da fare", "Tema chiaro", "Copia" e la voce "Chi
+sta usando il server"); "Riavvia" da dentro
+"Manutenzione" manda `sistema-riavvia` sul modulo; con il TAK Server che non risponde "Manutenzione" è aperta
+e la spia in alto è rossa. Rifatti i giri della alfa.13 sul computer (ogni pulsante di "Da fare"): uguali.
+**Non provato**: un telefono vero. Il browser che fa il telefono non ha la tacca, la tastiera a schermo, né
+Safari: su iPhone vanno guardati la barra in alto sotto la tacca e i campi di "Imposta la posta" con la
+tastiera aperta. Non rifatto nemmeno il giro vero dell'aggiornamento (quello con chi esegue i pulsanti): dalla
+alfa.13 cambiano solo la pagina e il numero di versione, e il passaggio di consegne è quello provato dalla
+alfa.8 in poi.
+
+**Un difetto trovato provando il menu.** La pagina si ridisegna da sola quando lo stato cambia; con il menu
+aperto le voci venivano rifatte e chi lo stava girando con la tastiera si ritrovava fuori dal menu. Corretto:
+il posto viene ricordato e ridato. Per come era scritta, sul computer succedeva uguale nella colonna di
+sinistra (letto sul codice, non provato).
 
 **Authentik 2026.8.5, letta sul sorgente il 19/11 (codice `4ec0d19b98da`, uscita il 21/10/2026).** Dalla
 2026.8.3: correzioni (SAML, SCIM, il passo del consenso, un controllo in `flows/planner.py` per chi rientra da

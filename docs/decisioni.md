@@ -418,6 +418,18 @@ avvisi insieme i moduli cominciavano a 1253 punti dall'alto della pagina, ora a 
 Regola da tenere: **una cosa che chiede di agire porta con sé il pulsante per farlo**, e chiede conferma lì
 sotto quando serve. Come proseguire lo decide Andrea guardando la pagina.
 
+**Sul telefono la console è la stessa pagina, con il menu in un cassetto.** (Andrea ha chiesto il 19/11 alle 15:00 "una visualizzazione ottimizzata per lo smartphone"; il come è di Claude)
+Non un'app e non una seconda pagina: due pagine vorrebbero dire due cose da tenere uguali, e la seconda
+resterebbe indietro. Sotto i 900 punti di larghezza la stessa pagina cambia disposizione. Il menu è la colonna
+del computer, con le stesse voci nello stesso ordine, dentro un cassetto: una cosa sola da imparare. Scartate
+le linguette che c'erano (con otto sezioni si scorrono di lato senza sapere dove si è) e la barra di icone in
+basso delle app (ha posto per quattro o cinque voci, e i moduli sono fatti per crescere). Regola da tenere:
+**sul telefono tutto quello che si tocca è alto almeno 44 punti.** Insieme, per tutti gli schermi: nella
+pagina di un modulo quello che vale per ogni modulo va sotto "Manutenzione", chiusa, così in vista restano i
+pulsanti del modulo. Console `2.0.0-alfa.14`. Misura sul telefono (390 punti): la pagina del TAK Server è
+passata da 2946 a 1996 punti di altezza, il Riepilogo con cinque cose da fare da 2495 a 2393 (lì l'altezza la
+fanno i testi di "Da fare", che dicono i rischi e restano interi).
+
 **La prima installazione resta un modulo alla volta, guidata.** (Claude; Andrea il 19/11: "aspetta")
 Andrea ha chiesto che dei moduli necessari sia "fatto il deploy durante la prima installazione". Non può
 farlo il comando del terminale da solo: servono tre cose che ha solo chi amministra (il file di tak.gov, i

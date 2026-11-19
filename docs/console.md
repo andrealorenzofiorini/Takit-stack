@@ -22,7 +22,8 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
     in uso e la voce "Aggiungi o togli", che apre la pagina con tutti: in uso, da aggiungere, non ancora
     disponibili.
 
-  Sul telefono l'elenco diventa una fila di linguette in alto, nello stesso ordine.
+  Sul telefono (schermi sotto i 900 punti di larghezza) l'elenco è lo stesso, in un cassetto che si apre dal
+  pulsante con le tre righe in alto a sinistra: vedi "Sul telefono", più sotto.
 - **Riepilogo** (rifatto il 19/11, console `2.0.0-alfa.13`, perché gli avvisi erano riquadri alti e per agire
   bisognava cambiare pagina):
   - **una riga** che dice come va ("Tutto a posto", "2 moduli da guardare", "Mancano 2 moduli necessari") con
@@ -47,9 +48,34 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
   cosa fa lo stack da solo, i comandi di emergenza da copiare.
 - **Pagina di un modulo**: nome, stato e descrizione in cima; a sinistra che cosa si può fare (in cima, se c'è,
   la versione nuova con il suo pulsante), a destra la scheda con quello che serve a chi amministra (indirizzo,
-  versione, dati scritti all'installazione, famiglia) e il resto sotto "Dettagli tecnici", chiuso; sotto, il
-  risultato dell'ultima operazione.
+  versione, famiglia) e il resto sotto "Dettagli tecnici", chiuso (dal `2.0.0-alfa.14` anche i dati scritti
+  all'installazione: si danno una volta); sotto, il risultato dell'ultima operazione. In vista ci sono i
+  pulsanti che sono di quel modulo. Quello che vale per ogni modulo (riavviare, leggere il registro, rifare
+  l'installazione, cambiare i dati scritti all'installazione) sta sotto la voce **"Manutenzione"**, chiusa: si
+  apre da sola quando il modulo non risponde. Un modulo spento ha "Riaccendi" in vista.
 - Il tema è scuro; il pulsante "Tema chiaro" lo cambia, e la scelta resta su quel dispositivo.
+
+### Sul telefono
+
+Dal `2.0.0-alfa.14` (richiesta di Andrea del 19/11: "una visualizzazione ottimizzata per lo smartphone"). Una
+versione per il telefono c'era già, ma era la pagina del computer rimpicciolita: in alto una fila di linguette
+da far scorrere di lato, dove con otto sezioni non si capiva dove si era, e pulsanti alti 34 punti. Ora, sotto
+i 900 punti di larghezza:
+
+- **in alto resta ferma una barra** con il pulsante del menu, il nome e una spia che dice come va tutto
+  (verde, rossa se un modulo non risponde o la console è ferma), anche mentre si guarda un'altra pagina;
+- **il menu è un cassetto** che esce da sinistra: le stesse voci del computer, nello stesso ordine, con la
+  spia di ogni modulo. Si chiude scegliendo una voce, toccando fuori, con Esc. Chiuso, non si raggiunge
+  nemmeno con la tastiera o con un lettore di schermo;
+- **tutto quello che si tocca è alto almeno 44 punti**;
+- nel Riepilogo **i moduli sono righe**, nome a sinistra e stato a destra; i pulsanti di "Da fare" stanno sotto
+  il loro testo;
+- nella scheda di un modulo il nome di ogni voce sta sopra il suo valore;
+- la pagina tiene conto della tacca e dei bordi arrotondati dello schermo.
+
+Il confine a 900 punti vuol dire che anche una tavoletta tenuta in piedi ha il cassetto. Non c'è un'app da
+installare: è la stessa pagina, allo stesso indirizzo, e si può aggiungere alla schermata iniziale dal menu
+del browser del telefono.
 
 L'impostazione (elenco a sinistra, tessere dei moduli, tema scuro) segue l'esempio delle console di gestione
 più curate, quella di infra-TAK compresa. Il codice e lo stile sono scritti da capo: da infra-TAK non è stato
@@ -74,8 +100,9 @@ grigio se la sua scheda non dice come misurarlo. La misura è la stessa della so
 
 Ogni modulo che ha i suoi servizi si installa dalla sua pagina, con il pulsante "Installa". La console non
 lo lascia premere finché non sono installati i moduli da cui dipende, o finché mancano i segreti che deve
-dare l'amministratore, e dice che cosa manca. Dopo l'installazione compaiono "Riavvia", "Mostra il registro",
-"Aggiorna l'installazione" e, tra le azioni delicate, "Spegni". Ogni operazione tocca solo quel modulo.
+dare l'amministratore, e dice che cosa manca. Dopo l'installazione compaiono, sotto "Manutenzione",
+"Riavvia", "Mostra il registro" e "Aggiorna l'installazione" e, tra le azioni delicate, "Spegni". Ogni
+operazione tocca solo quel modulo.
 
 ### Moduli necessari e moduli aggiuntivi
 

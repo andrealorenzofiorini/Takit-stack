@@ -78,7 +78,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.13"
+VERSIONE = "2.0.0-alfa.14"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -1269,7 +1269,7 @@ class AccessoDiretto:
 PAGINA_ACCESSO = """<!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Console takit</title><link rel="icon" href="/icona.svg">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d131d;color:#e9eef6;
+<style>body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#0d131d;color:#e9eef6;
 font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{width:min(92vw,400px);background:#182233;border:1px solid #283650;border-radius:14px;padding:26px}
 img{width:44px;height:44px;border-radius:11px}h1{font-size:1.3rem;margin:14px 0 4px;letter-spacing:-.01em}
