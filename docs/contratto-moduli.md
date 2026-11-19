@@ -11,7 +11,8 @@ all'amministratore e di lasciargli un file da scaricare. Il formato 5 permette a
 lasciare aperti alcuni percorsi a chi non è entrato. Il formato 6 permette a un modulo di avere un controllo in
 più e un rimedio che lo stack preme da solo. Il formato 7 permette a un pulsante di chiedere una password che
 esiste già e un nome utente. Il formato 8 permette a un modulo di avere servizi del server (unità di systemd)
-invece che di Docker, installati e tolti da file suoi. Ogni formato tiene tutto quello dei precedenti. Una
+invece che di Docker, installati e tolti da file suoi, e un sottodominio per ogni voce di un elenco che il modulo
+tiene aggiornato. Ogni formato tiene tutto quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
@@ -52,6 +53,21 @@ Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md)
 
 Ogni voce ha `tipo` (`sottodominio` o `porta`), `valore` e `accesso`:
 `pubblico`, `login`, `login-amministratori`, `certificato`, `chiave-ssh`.
+
+Dal formato 8 c'è anche il tipo `sottodomini`: un indirizzo per ogni voce di un elenco che il modulo installato
+scrive e tiene aggiornato (la rete radio: una pagina per ogni gateway). Ha solo `valore` (il prefisso con un
+asterisco, per esempio `meshtastic-*`), `accesso` (`login` o `login-amministratori`) ed `elenco` (il nome del
+file `.json` nella cartella dei dati del modulo, `$TAKIT_DATI/<modulo>/`). Il file è
+`{"formato": 1, "pagine": [{"nome": "casa", "porta": 19443}]}`: per ogni voce l'ingresso pubblica
+`meshtastic-casa.<dominio>` dietro al login, verso `https://127.0.0.1:19443` del server (un servizio in https con
+un certificato suo, per esempio un tunnel). Il nome segue le regole di un nome di gateway (minuscole, cifre,
+trattini, al massimo 20); al massimo 50 voci; le voci sbagliate si saltano. Verso quella porta passa solo il nome
+di chi è entrato (`X-Authentik-Username`): niente cookie, niente credenziali, nessun'altra intestazione del login,
+perché dall'altra parte c'è un apparato fuori dal server. Nel login quelle pagine sono applicazioni nascoste
+(non compaiono nella pagina iniziale); quelle che escono dall'elenco escono anche dal login. Quando l'elenco
+cambia, il modulo chiede alla console di rileggerlo: `takit_console.py chiedi --impianto <file> --modulo sistema
+--azione rileggi-indirizzi --utente <chi>` (come amministratore del server). Il prefisso non può coincidere con
+un sottodominio fisso di un altro modulo.
 
 ### `controllo`
 

@@ -2,8 +2,10 @@
 
 Tutto gira in cartelle temporanee, con moduli finti e file .sh finti: non serve nessun servizio vero.
 """
+import contextlib
 import http.client
 import http.server
+import io
 import json
 import os
 import re
@@ -444,6 +446,98 @@ class Anteprima(unittest.TestCase):
             f.flush()
             r = subprocess.run(["node", "--check", f.name], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class ChiedonoIModuli(unittest.TestCase):
+    """Il comando "chiedi": un programma di un modulo, da amministratore del server, mette in coda un pulsante della
+    console. Oggi la rete radio (mesh2tak dalla 1.22.0): rileggere gli indirizzi quando cambiano i gateway, e
+    aggiornarsi quando dalla sua pagina si preme "Aggiorna il server". Solo quei pulsanti, e solo per chi c'e'."""
+
+    def setUp(self):
+        self.lavoro = finto.cartella_temporanea(self)
+        self.imp = c.Impianto("centrale", radice=RADICE, dominio="esempio.org", lavoro=self.lavoro)
+        vecchio = os.environ.get("TAKIT_PROVA_CHIEDI")
+        os.environ["TAKIT_PROVA_CHIEDI"] = "1"
+        self.addCleanup(lambda: os.environ.pop("TAKIT_PROVA_CHIEDI") if vecchio is None
+                        else os.environ.__setitem__("TAKIT_PROVA_CHIEDI", vecchio))
+
+    def chiedi(self, modulo, azione, utente="andrea"):
+        uscita, errori = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(uscita), contextlib.redirect_stderr(errori):
+            codice = c.cmd_chiedi(self.imp, modulo, azione, utente)
+        return codice, uscita.getvalue() + errori.getvalue()
+
+    def coda(self):
+        try:
+            nomi = sorted(os.listdir(self.imp.p(*c.LAVORI)))
+        except OSError:
+            return []
+        lavori = []
+        for nome in nomi:
+            with open(self.imp.p(*c.LAVORI, nome)) as f:
+                lavori.append(json.load(f))
+        return lavori
+
+    def test_rileggere_gli_indirizzi_e_cercare_gli_aggiornamenti(self):
+        detti = []
+        for azione in ("rileggi-indirizzi", "aggiornamenti"):
+            codice, testo = self.chiedi("sistema", azione, "rete-radio")
+            self.assertEqual(codice, 0, testo)
+            detti.append(testo.strip())
+        lavori = self.coda()
+        self.assertEqual(sorted((x["tipo"], x["modulo"], x["azione"], x["utente"]) for x in lavori),
+                         [("azione", "sistema", "aggiornamenti", "rete-radio"), ("azione", "sistema", "rileggi-indirizzi", "rete-radio")])
+        self.assertEqual(sorted(x["id"] for x in lavori), sorted(detti))      # scrive il numero del lavoro
+        for x in lavori:
+            self.assertRegex(x["id"], r"^[0-9a-f]{16}$")
+
+    def test_aggiornare_un_modulo_solo_se_e_installato(self):
+        codice, testo = self.chiedi("rete-radio", "sistema-aggiorna")
+        self.assertEqual(codice, 2)
+        self.assertIn("da qui non si puo' chiedere sistema-aggiorna a rete-radio", testo)
+        with open(self.imp.p("installati.json"), "w") as f:
+            json.dump({"rete-radio": {"quando": 1, "acceso": True}}, f)
+        codice, testo = self.chiedi("rete-radio", "sistema-aggiorna", "andrea")
+        self.assertEqual(codice, 0, testo)
+        self.assertEqual([(x["modulo"], x["azione"], x["utente"]) for x in self.coda()],
+                         [("rete-radio", "sistema-aggiorna", "andrea")])
+
+    def test_il_resto_non_si_puo_chiedere(self):
+        with open(self.imp.p("installati.json"), "w") as f:
+            json.dump({"rete-radio": {"quando": 1, "acceso": True}}, f)
+        for modulo, azione, pezzo in (("sistema", "libera-spazio", "non si puo' chiedere"),
+                                      ("sistema", "aggiorna-stack", "non si puo' chiedere"),
+                                      ("sistema", "sistema-disinstalla", "non si puo' chiedere"),
+                                      ("rete-radio", "sistema-disinstalla", "non si puo' chiedere"),
+                                      ("rete-radio", "esporta", "non si puo' chiedere"),
+                                      ("meteo", "prova", "non c'e' su questo server")):
+            with self.subTest(modulo=modulo, azione=azione):
+                codice, testo = self.chiedi(modulo, azione)
+                self.assertEqual(codice, 2)
+                self.assertIn(pezzo, testo)
+        for utente in ("", "a b", "../x", "-x", "x" * 65):
+            with self.subTest(utente=utente):
+                self.assertEqual(self.chiedi("sistema", "rileggi-indirizzi", utente)[0], 2)
+        self.assertEqual(self.coda(), [])
+
+    def test_solo_l_amministratore_del_server(self):
+        if os.geteuid() == 0:
+            self.skipTest("qui le prove girano da amministratore")
+        os.environ.pop("TAKIT_PROVA_CHIEDI")
+        codice, testo = self.chiedi("sistema", "rileggi-indirizzi")
+        self.assertEqual(codice, 1)
+        self.assertIn("solo l'amministratore del server", testo)
+        self.assertEqual(self.coda(), [])
+
+    def test_dal_programma_come_lo_chiama_la_rete_radio(self):
+        file = os.path.join(finto.cartella_temporanea(self), "impianto.json")
+        with open(file, "w") as f:
+            json.dump({"formato": 1, "profilo": "centrale", "dominio": "esempio.org", "lavoro": self.lavoro}, f)
+        r = subprocess.run([sys.executable, os.path.join(RADICE, "console", "takit_console.py"), "chiedi", "--impianto", file,
+                            "--modulo", "sistema", "--azione", "rileggi-indirizzi", "--utente", "rete-radio"],
+                           capture_output=True, text=True, timeout=60, env=dict(os.environ, TAKIT_PROVA_CHIEDI="1"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([x["id"] for x in self.coda()], [r.stdout.strip()])
 
 
 class RepositoryVero(unittest.TestCase):

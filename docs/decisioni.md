@@ -527,6 +527,26 @@ che legge solo l'amministratore; se la copia non riesce, non toglie niente.
 Prima un aggiuntivo non scelto (il portale non installato, la rete radio) faceva risultare il backup incompleto,
 perché i suoi dati "mancavano". Non c'è niente da salvare: ora non entra nel conto.
 
+**Nello stack la rete radio fa tutto quello che fa accanto a infra-TAK, e ogni release va bene su tutti e due.**
+(Andrea, 19/11, sera)
+Andrea: una release che peggiora l'uso su un altro sistema è sbagliata; deve poter aggiornare il server ufficiale
+dopo ogni release; e nello stack devono esserci tutte le funzioni del programma originale. La 1.21.0 lasciava fuori
+"Gestisci la radio" da internet, "Aggiorna il server" dalla pagina e le figure delle icone. Con mesh2tak 1.22.0 e
+lo stack alfa.21:
+- ogni gateway ha di nuovo il suo indirizzo `meshtastic-NOME`. Lo pubblica lo stack, non mesh2tak: nuova voce
+  `sottodomini` delle schede (formato 8), un elenco che il modulo scrive e che il motore legge con regole più
+  strette delle altre pagine (verso il gateway passa solo il nome di chi è entrato: niente cookie, niente altro del
+  login, perché dall'altra parte c'è un Raspberry che può essere rubato), come faceva Caddy accanto a infra-TAK;
+- quando l'elenco cambia, mesh2tak non tocca l'ingresso: chiede alla console di farlo (`takit_console.py chiedi`,
+  solo da amministratore e solo per tre pulsanti: rileggere gli indirizzi, cercare gli aggiornamenti, aggiornare un
+  modulo installato). Così il lavoro resta in fila con gli altri e tra le operazioni della console, con il nome di
+  chi l'ha chiesto;
+- "Aggiorna il server" dalla pagina della rete chiede alla console i due pulsanti che si premerebbero a mano;
+- le figure delle icone vengono dallo stesso catalogo di infra-TAK, scaricato da un commit fisso del suo
+  repository e usato solo con la sua impronta: nei nostri repository non entra (licenza delle figure da verificare).
+Ogni release di mesh2tak passa le prove di tutti e due i modi; quella con lo stack anche con la console e il motore
+veri dello stack (a mano, prima di pubblicarla).
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

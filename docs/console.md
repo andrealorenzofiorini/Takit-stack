@@ -499,27 +499,27 @@ quella versione. È il primo modulo con i servizi del server invece che di Docke
 |---|---|
 | L'indirizzo `https://meshtastic.<dominio>` e il suo certificato | l'ingresso dello stack, dalla scheda |
 | Il login davanti alla pagina: solo gli amministratori | il login dello stack, dalla scheda (aperti a tutti solo `/accesso/*`, le registrazioni dei Raspberry, e l'icona) |
+| Un indirizzo per gateway, `https://meshtastic-NOME.<dominio>` ("Gestisci la radio"), dal `2.0.0-alfa.21` con mesh2tak 1.22.0 | mesh2tak scrive l'elenco dei gateway in `<dati>/rete-radio/pagine.json` e chiede alla console "Rileggi gli indirizzi dei moduli" (pagina Sistema); l'ingresso pubblica ogni indirizzo dietro al login, solo amministratori, verso il tunnel del gateway: passa solo il nome di chi è entrato, niente cookie. Qualche secondo senza pagine, mentre l'ingresso riparte |
 | La pagina, le registrazioni dei Raspberry, le domande ai gateway attraverso i loro tunnel | il servizio della pagina di mesh2tak (solo su `127.0.0.1:19400`, senza privilegi) |
 | I tunnel dei gateway: porta 22, un utente `ponte-NOME` per gateway che può solo tenere aperta la sua porta | sshd del server, con le regole di mesh2tak |
 | Gli avvisi per email | la posta di servizio dello stack: li manda root con `posta.py manda`, e la pausa degli avvisi della Sorveglianza vale anche per loro |
-| L'aggiornamento del server | la console: pagina Rete radio, "Aggiorna alla X", come gli altri moduli |
+| L'aggiornamento del server | la console: pagina Rete radio, "Aggiorna alla X", come gli altri moduli. Dalla 1.22.0 anche dalla pagina della rete, "Aggiorna il server": mesh2tak chiede alla console di controllare gli aggiornamenti e poi di installare la versione nuova, con il nome di chi l'ha premuto |
+| Le figure delle icone sulla mappa | il catalogo delle icone di ATAK di infra-TAK (`nodered/icon-catalog.json`), che il modulo scarica da un commit fisso e usa solo con l'impronta scritta in `servizi/catalogo-icone.txt`. Se non arriva, la pagina mostra i nomi delle icone |
 | L'aggiornamento dei gateway | la pagina della rete, come prima |
 | I backup | i backup dello stack: `/etc/mesh2tak-rete` e i dati del servizio della pagina (rilievo e luoghi no: si riscaricano) |
 
-Rispetto alla rete accanto a infra-TAK:
-
-- niente indirizzo per gateway (`meshtastic-NOME`): "Gestisci la radio" si fa dalla rete di casa del gateway o con
-  l'app Meshtastic. Tutto il resto della pagina c'è: gateway, radio della squadra anche da lontano, Raspberry,
-  copertura, storico, gateway nuovi;
-- le icone sulla mappa si scelgono per nome: le figure venivano dal catalogo di infra-TAK;
-- per i gateway nuovi il certificato è il `.p12` di "Crea il certificato per un programma" (pagina TAK Server), con
-  la sua password; l'indirizzo del TAK Server la pagina lo propone già (`takserver.<dominio>`).
+Dal `2.0.0-alfa.21` con mesh2tak 1.22.0 la pagina fa tutto quello che fa accanto a infra-TAK, compresi "Gestisci
+la radio" da internet, "Aggiorna il server" e le figure delle icone. Con mesh2tak 1.21.0, o con uno stack più
+vecchio, "Gestisci la radio" si fa dalla rete di casa del gateway e le icone si scelgono per nome. Resta una
+differenza voluta: per i gateway nuovi il certificato è il `.p12` di "Crea il certificato per un programma" (pagina
+TAK Server), con la sua password; l'indirizzo del TAK Server la pagina lo propone già (`takserver.<dominio>`).
 
 **Disinstallare** toglie utenti, regole di sshd, servizi e file di mesh2tak, dopo averne messo da parte una copia in
 `<dati>/rete-radio/tolta/` (se la copia non riesce non toglie niente). I gateway restano accesi e portano le radio al
 TAK Server; per tornare sulla pagina, dopo una nuova installazione, vanno approvati di nuovo.
 
-**Il server takit in funzione** (accanto a infra-TAK) non cambia: lì la 1.21.0 è facoltativa.
+**Il server takit in funzione** (accanto a infra-TAK) si aggiorna dalla pagina della rete come sempre: ogni release
+di mesh2tak va provata sia accanto a infra-TAK sia nello stack prima di uscire.
 
 ### Il certificato per un programma
 

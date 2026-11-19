@@ -1556,6 +1556,9 @@ class ServiziDiSistema(Banco):
     stack li accende, li spegne, li riavvia e ne legge il registro con systemd; Docker non c'entra."""
 
     def setUp(self):
+        self.con_la_radio()
+
+    def con_la_radio(self, indirizzi_in_piu=()):
         self.docker_finto()
         finti = os.path.dirname(self.registro)
         self.sistema, self.spenta = os.path.join(finti, "systemctl.txt"), os.path.join(finti, "spenta")
@@ -1579,7 +1582,8 @@ class ServiziDiSistema(Banco):
                 "radio", formato=8, stato="pronto", richiede=["identita"], usa=["https"],
                 servizi={"sistema": ["radio.service", "radio.path"], "prepara": "servizi/installa.sh", "togli": "servizi/togli.sh"},
                 versione={"variabile": "RADIO_VERSIONE", "provata": "1.0.0", "novita": {"github": "prova/radio"}},
-                indirizzi=[{"tipo": "sottodominio", "valore": "radio", "accesso": "login-amministratori", "porta_locale": 19400}])},
+                indirizzi=[{"tipo": "sottodominio", "valore": "radio", "accesso": "login-amministratori", "porta_locale": 19400},
+                           *indirizzi_in_piu])},
             grezzi_in_piu={"moduli/radio/servizi/installa.sh": installa, "moduli/radio/servizi/togli.sh": togli},
             aggiuntivi=["radio"])
         os.makedirs(self.imp.lavoro)
@@ -1664,3 +1668,133 @@ class ServiziDiSistema(Banco):
         self.assertFalse(any("rm" in r.split() for r in self.chiamate()[docker_prima:]))
         self.assertNotIn("radio", lib.leggi_installati(self.imp))
         self.assertNotIn("radio.esempio.org {", self.leggi("Caddyfile"))
+
+
+class PagineDiUnElenco(Banco):
+    """Formato 8, voce "sottodomini": il modulo installato scrive un elenco (la rete radio: i suoi gateway) e lo stack
+    pubblica radio-NOME per ognuno, dietro al login, verso la porta del server scritta nell'elenco (il tunnel)."""
+
+    ELENCO = {"tipo": "sottodomini", "valore": "radio-*", "accesso": "login-amministratori", "elenco": "pagine.json"}
+    con_la_radio, righe, leggi = ServiziDiSistema.con_la_radio, ServiziDiSistema.righe, ServiziDiSistema.leggi
+
+    def setUp(self):
+        self.con_la_radio([self.ELENCO])
+        codice, testo = self.fai("radio", "installa")
+        self.assertEqual(codice, 0, testo)
+
+    def elenco(self, pagine, formato=1):
+        lib.scrivi_json(os.path.join(self.imp.dati, "radio", "pagine.json"), {"formato": formato, "pagine": pagine}, 0o600)
+
+    def blocco(self, ospite):
+        testo = self.leggi("Caddyfile")
+        self.assertIn(f"\n{ospite} {{\n", testo)
+        return testo.split(f"\n{ospite} {{\n")[1].split("\n}\n")[0]
+
+    def test_un_indirizzo_per_ogni_voce_dell_elenco(self):
+        self.assertNotIn("radio-", self.leggi("Caddyfile"))           # niente elenco: niente pagine
+        self.elenco([{"nome": "casa", "porta": 19443}, {"nome": "rifugio-2", "porta": 19444},
+                     # scartate: nome non valido, porta non valida, doppione, non un oggetto
+                     {"nome": "Casa", "porta": 19445}, {"nome": "x_y", "porta": 19446}, {"nome": "basso", "porta": 80},
+                     {"nome": "vero", "porta": True}, {"nome": "testo", "porta": "19447"}, {"nome": "casa", "porta": 19448},
+                     "radio-tre", {"nome": "-meno", "porta": 19449}])
+        prima = len(self.chiamate())
+        codice, testo = self.lancia("indirizzi")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("radio-casa.esempio.org", testo)
+        self.assertIn("2 dagli elenchi dei moduli", testo)
+        # l'ingresso riparte (solo lui) per leggere il file nuovo
+        nuove = self.chiamate()[prima:]
+        self.assertEqual(len(nuove), 1)
+        self.assertTrue(nuove[0].startswith("compose --project-name takit"), nuove)
+        self.assertTrue(nuove[0].endswith("moduli/ingresso/servizi/compose.yaml restart"), nuove)
+        caddy = self.leggi("Caddyfile")
+        self.assertEqual(re.findall(r"^(radio-[a-z0-9-]+)\.esempio\.org \{$", caddy, re.M), ["radio-casa", "radio-rifugio-2"])
+        b = self.blocco("radio-casa.esempio.org")
+        togli, chiedi, manda = (b.index(x) for x in ("request_header -X-Authentik-Username",
+                                                      "forward_auth http://127.0.0.1:9000",
+                                                      "reverse_proxy https://127.0.0.1:19443 {"))
+        self.assertLess(togli, chiedi)
+        self.assertLess(chiedi, manda)
+        # verso l'apparato fuori dal server: solo il nome di chi e' entrato, niente cookie ne' credenziali
+        self.assertIn("\t\t\tcopy_headers X-Authentik-Username\n", b)
+        self.assertNotIn("X-Authentik-Jwt\n", b.split("forward_auth")[1])
+        for riga in ("\t\t\theader_up -Cookie\n", "\t\t\theader_up -Authorization\n", "\t\t\t\ttls_insecure_skip_verify\n",
+                     "\t\t\t\tdial_timeout 5s\n", "\thandle_errors {\n"):
+            self.assertIn(riga, b)
+        self.assertIn('respond @giu "radio-casa.esempio.org non risponde adesso', b)
+        # il login le conosce, solo per gli amministratori, ma non le mette nella pagina iniziale
+        login = self.leggi("login/takit-pagine-protette.yaml")
+        for pezzo in ('name: "takit-radio-radio-casa"', 'external_host: "https://radio-casa.esempio.org"',
+                      'slug: "takit-radio-radio-casa"', 'name: "Radio: casa"', 'meta_launch_url: "blank://blank"',
+                      "target: !KeyOf applicazione-takit-radio-radio-casa", "        - !KeyOf fornitore-takit-radio-radio-casa\n",
+                      "        - !KeyOf fornitore-takit-radio-radio-rifugio-2\n"):
+            self.assertIn(pezzo, login)
+        self.assertIn('meta_launch_url: "https://radio.esempio.org/"', login)     # la pagina del modulo resta com'era
+        self.assertNotIn("state: absent", login.split("radio-casa")[1])
+
+    def test_un_gateway_tolto_esce_anche_dal_login_e_ci_resta_fuori(self):
+        self.elenco([{"nome": "casa", "porta": 19443}, {"nome": "rifugio", "porta": 19444}])
+        self.assertEqual(self.lancia("indirizzi")[0], 0)
+        self.elenco([{"nome": "casa", "porta": 19443}])
+        codice, testo = self.lancia("indirizzi")
+        self.assertEqual(codice, 0, testo)
+        self.assertNotIn("radio-rifugio", self.leggi("Caddyfile"))
+        login = self.leggi("login/takit-pagine-protette.yaml")
+        via = login.split("takit-radio-radio-rifugio non c'e' piu'")[1]
+        self.assertIn('  - model: authentik_core.application\n    state: absent\n    identifiers:\n      slug: "takit-radio-radio-rifugio"', via)
+        self.assertIn('  - model: authentik_providers_proxy.proxyprovider\n    state: absent\n    identifiers:\n'
+                      '      name: "takit-radio-radio-rifugio"', via)
+        self.assertNotIn("fornitore-takit-radio-radio-rifugio", login)
+        with open(os.path.join(self.esce, "login", motore.FILE_PAGINE_ELENCATE)) as f:
+            self.assertEqual(json.load(f), {"formato": 1, "pubblicate": ["takit-radio-radio-casa"],
+                                            "tolte": ["takit-radio-radio-rifugio"]})
+        # se Authentik era fermo, la toglie alla prossima lettura: la voce resta
+        self.assertEqual(self.lancia("indirizzi")[0], 0)
+        self.assertIn("takit-radio-radio-rifugio non c'e' piu'", self.leggi("login/takit-pagine-protette.yaml"))
+        # e se il gateway torna, torna anche la sua pagina
+        self.elenco([{"nome": "casa", "porta": 19443}, {"nome": "rifugio", "porta": 19445}])
+        self.assertEqual(self.lancia("indirizzi")[0], 0)
+        login = self.leggi("login/takit-pagine-protette.yaml")
+        self.assertIn("        - !KeyOf fornitore-takit-radio-radio-rifugio\n", login)
+        self.assertNotIn("state: absent\n    identifiers:\n      slug: \"takit-radio-radio-rifugio\"", login)
+        self.assertIn("reverse_proxy https://127.0.0.1:19445 {", self.blocco("radio-rifugio.esempio.org"))
+
+    def test_le_tolte_tenute_sono_al_massimo_50(self):
+        self.elenco([{"nome": f"g{i}", "porta": 20000 + i} for i in range(50)])
+        self.assertEqual(self.lancia("indirizzi")[0], 0)
+        self.elenco([{"nome": f"h{i}", "porta": 21000 + i} for i in range(50)])
+        self.assertEqual(self.lancia("indirizzi")[0], 0)
+        self.elenco([])
+        self.assertEqual(self.lancia("indirizzi")[0], 0)
+        with open(os.path.join(self.esce, "login", motore.FILE_PAGINE_ELENCATE)) as f:
+            tolte = json.load(f)["tolte"]
+        self.assertEqual(len(tolte), motore.TOLTE_TENUTE)
+        self.assertEqual(tolte[0], "takit-radio-radio-h0")         # restano le ultime
+
+    def test_elenchi_che_non_si_possono_leggere(self):
+        s = lib.carica_stack(self.imp)
+        solo = {"ingresso", "identita", "radio"}
+        self.assertEqual(motore.pagine_elencate(s, self.imp, solo), [])           # non c'e'
+        self.elenco([{"nome": "casa", "porta": 19443}], formato=2)
+        self.assertEqual(motore.pagine_elencate(s, self.imp, solo), [])           # formato sconosciuto
+        with open(os.path.join(self.imp.dati, "radio", "pagine.json"), "w") as f:
+            f.write("{non e' json")
+        self.assertEqual(motore.pagine_elencate(s, self.imp, solo), [])
+        self.elenco([{"nome": f"g{i}", "porta": 20000 + i} for i in range(80)])
+        self.assertEqual(len(motore.pagine_elencate(s, self.imp, solo)), motore.ELENCO_MAX)
+        self.assertEqual(motore.pagine_elencate(s, self.imp, {"ingresso", "identita"}), [])   # modulo non installato
+
+    def test_disinstallato_il_modulo_le_sue_pagine_escono(self):
+        self.elenco([{"nome": "casa", "porta": 19443}])
+        self.assertEqual(self.lancia("indirizzi")[0], 0)
+        codice, testo = self.fai("radio", "disinstalla")
+        self.assertEqual(codice, 0, testo)
+        self.assertNotIn("radio-casa", self.leggi("Caddyfile"))
+        self.assertIn("takit-radio-radio-casa non c'e' piu'", self.leggi("login/takit-pagine-protette.yaml"))
+
+    def test_se_l_ingresso_non_riparte_lo_dice(self):
+        self.elenco([{"nome": "casa", "porta": 19443}])
+        open(self.guasto, "w").close()
+        codice, testo = self.lancia("indirizzi")
+        self.assertEqual(codice, 1)
+        self.assertIn("l'ingresso non è ripartito", testo)

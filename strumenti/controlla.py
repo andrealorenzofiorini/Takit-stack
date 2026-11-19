@@ -52,6 +52,10 @@ LICENZE_APERTE = ("da verificare", "da decidere")
 RE_ID = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 RE_SEGRETO = re.compile(r"^[A-Z][A-Z0-9_]{2,40}$")
 RE_SOTTODOMINIO = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
+# dal formato 8: "sottodomini", un indirizzo per ogni voce di un elenco che il modulo installato tiene aggiornato (per
+# esempio la pagina di ogni gateway della rete radio). "valore" e' il prefisso con un asterisco: "meshtastic-*"
+RE_SOTTODOMINI = re.compile(r"^[a-z][a-z0-9-]{0,30}-\*$")
+RE_FILE_ELENCO = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,60}\.json$")
 # le azioni: un file .sh dentro la cartella del modulo, con argomenti fissi della forma --parola
 RE_FILE_AZIONE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}(/[a-z0-9][a-z0-9._-]{0,60}){0,3}\.sh$")
 RE_ARGOMENTO = re.compile(r"^--[a-z0-9][a-z0-9-]{0,40}(=[A-Za-z0-9:/._-]{0,200})?$")
@@ -181,6 +185,27 @@ def voci_note_del_modulo(m: dict) -> Tuple[str, ...]:
     formato = m.get("formato") if isinstance(m.get("formato"), int) else 1
     return (tuple(CHIAVI_MODULO) + (CHIAVI_MODULO_FORMATO_2 if formato >= 2 else ())
             + (CHIAVI_MODULO_FORMATO_3 if formato >= 3 else ()))
+
+
+def _controlla_sottodomini(qui: str, m: dict, ind: dict) -> List[str]:
+    """Formato 8: un sottodominio per ogni voce di un elenco scritto dal modulo installato, nella sua cartella dei dati
+    ({"formato": 1, "pagine": [{"nome": ..., "porta": ...}]}). Ognuno porta, dietro al login, alla pagina in https
+    che il modulo tiene su quella porta del server (per esempio il tunnel di un gateway). Niente pagine aperte a tutti."""
+    if not almeno(m, 8):
+        return [f"{qui}: 'sottodomini' c'e' dal formato 8"]
+    errori = []
+    note = {"tipo", "valore", "accesso", "elenco"}
+    if set(ind) - note:
+        errori.append(f"{qui}: 'sottodomini' ha solo 'valore', 'accesso' ed 'elenco' (trovato: {', '.join(sorted(set(ind) - note))})")
+    if not isinstance(ind.get("valore"), str) or not RE_SOTTODOMINI.match(ind["valore"]):
+        errori.append(f"{qui}: 'valore' e' il prefisso dei sottodomini con un asterisco, per esempio \"meshtastic-*\"")
+    if ind.get("accesso") not in ("login", "login-amministratori"):
+        errori.append(f"{qui}: i sottodomini di un elenco stanno dietro al login: 'accesso' e' login o login-amministratori")
+    if not isinstance(ind.get("elenco"), str) or not RE_FILE_ELENCO.match(ind["elenco"]):
+        errori.append(f"{qui}: 'elenco' e' il nome del file .json che il modulo scrive nella sua cartella dei dati")
+    if not isinstance(m.get("servizi"), dict):
+        errori.append(f"{qui}: un elenco di sottodomini lo scrive un modulo installato: servono i suoi 'servizi'")
+    return errori
 
 
 def _controlla_servizi_di_sistema(dove: str, m: dict, cartella_sul_disco) -> List[str]:
@@ -439,6 +464,9 @@ def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict], dove: Option
         qui = f"{dove}: indirizzo {i + 1}"
         if not isinstance(ind, dict):
             errori.append(f"{qui}: deve essere un oggetto")
+            continue
+        if ind.get("tipo") == "sottodomini":
+            errori += _controlla_sottodomini(qui, m, ind)
             continue
         if ind.get("tipo") not in TIPI_INDIRIZZO:
             errori.append(f"{qui}: 'tipo' deve essere uno tra {', '.join(TIPI_INDIRIZZO)}")
@@ -814,6 +842,19 @@ def controlla_chiusura(dove: str, nel_profilo: List[str], esterni: List[str],
                 errori.append(f"{dove}: {chiave[0]} '{chiave[1]}' e' usato sia da '{usati[chiave]}' sia da '{mid}'")
             else:
                 usati[chiave] = mid
+    # formato 8: i sottodomini di un elenco ("meshtastic-*") non devono poter coincidere con un sottodominio fisso di un
+    # altro modulo, ne' con quelli di un altro elenco
+    prefissi = {v[:-1]: chi for (t, v), chi in usati.items() if t == "sottodomini" and isinstance(v, str) and v.endswith("*")}
+    for (t, v), chi in usati.items():
+        if not isinstance(v, str):
+            continue
+        for prefisso, suo in prefissi.items():
+            if t == "sottodominio" and v.startswith(prefisso):
+                errori.append(f"{dove}: il sottodominio '{v}' di '{chi}' potrebbe coincidere con uno di quelli di "
+                              f"'{suo}' ('{prefisso}*')")
+            elif t == "sottodomini" and v[:-1] != prefisso and v[:-1].startswith(prefisso):
+                errori.append(f"{dove}: i sottodomini '{v}' di '{chi}' potrebbero coincidere con quelli di '{suo}' "
+                              f"('{prefisso}*')")
     return errori
 
 

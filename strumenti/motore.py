@@ -19,6 +19,7 @@ Solo libreria standard di Python, piu' Docker con Compose sul server.
 import argparse
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -83,6 +84,49 @@ def prepara_segreti(s, imp: Impianto) -> Tuple[List[str], List[str]]:
     return creati, sorted(set(da_dare))
 
 
+# Dal formato 8 un modulo installato puo' tenere un elenco di pagine sue, una per sottodominio (la rete radio: una per
+# gateway, verso il tunnel del gateway). Il motore le pubblica dietro al login come le altre, ma con regole piu'
+# strette: verso la pagina passa solo il nome di chi e' entrato, niente cookie e niente altro di Authentik, perche'
+# dall'altra parte c'e' un apparato fuori dal server (un Raspberry), non un modulo dello stack.
+RE_NOME_IN_ELENCO = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,18}[a-z0-9])?$")
+ELENCO_MAX, ELENCO_BYTE_MAX = 50, 256 << 10
+RE_SIGLA_ELENCATA = re.compile(r"^takit-[a-z][a-z0-9-]{1,30}-[a-z][a-z0-9-]{0,30}-[a-z0-9](?:[a-z0-9-]{0,18}[a-z0-9])?$")
+FILE_PAGINE_ELENCATE = "pagine-elencate.json"     # nella cartella del login: le sigle pubblicate e quelle tolte
+TOLTE_TENUTE = 50
+
+
+def pagine_elencate(s, imp: Impianto, solo=None) -> List[dict]:
+    """Le pagine scritte negli elenchi dei moduli (voce "sottodomini" dal formato 8), controllate una per una."""
+    pagine = []
+    for mid in ordine_di_accensione(s, imp):
+        m = s.moduli[mid]
+        if not almeno(m, 8) or (solo is not None and mid not in solo):
+            continue
+        for i in m["indirizzi"]:
+            if i.get("tipo") != "sottodomini":
+                continue
+            prefisso = i["valore"][:-1]
+            try:
+                with open(os.path.join(imp.dati, mid, i["elenco"]), encoding="utf-8") as f:
+                    d = json.loads(f.read(ELENCO_BYTE_MAX + 1)[:ELENCO_BYTE_MAX + 1])
+            except (OSError, ValueError):
+                continue
+            voci = d.get("pagine") if isinstance(d, dict) and d.get("formato") == 1 else None
+            visti = set()
+            for v in (voci if isinstance(voci, list) else [])[:ELENCO_MAX]:
+                if not (isinstance(v, dict) and isinstance(v.get("nome"), str) and RE_NOME_IN_ELENCO.match(v["nome"])
+                        and isinstance(v.get("porta"), int) and not isinstance(v.get("porta"), bool)
+                        and 1024 <= v["porta"] <= 65535) or v["nome"] in visti:
+                    continue
+                visti.add(v["nome"])
+                etichetta = prefisso + v["nome"]
+                pagine.append({"sigla": f"takit-{mid}-{etichetta}", "nome": f"{m['nome']}: {v['nome']}",
+                               "indirizzo": f"https://{etichetta}.{imp.dominio}", "ospite": f"{etichetta}.{imp.dominio}",
+                               "solo_amministratori": i["accesso"] == "login-amministratori", "porta": v["porta"],
+                               "elencata": True})
+    return pagine
+
+
 def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
     """Il file dell'ingresso: un blocco per ogni sottodominio che dice a quale porta locale mandare.
 
@@ -143,6 +187,35 @@ def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
             else:
                 r.append(f"\treverse_proxy 127.0.0.1:{porta}")
             r += ["}", ""]
+    for p in pagine_elencate(s, imp, solo):
+        if not porta_login:
+            note.append(f"{p['ospite']} ({p['nome']}): chiede il login ma nessun modulo acceso lo offre, non lo pubblico")
+            continue
+        r += [f"# {p['nome']} (dall'elenco del modulo)", f"{p['ospite']} {{", "\troute {"] + [
+            f"\t\trequest_header -{h}" for h in INTESTAZIONI_DA_TOGLIERE] + [
+            f"\t\treverse_proxy /outpost.goauthentik.io/* http://127.0.0.1:{porta_login}",
+            f"\t\tforward_auth http://127.0.0.1:{porta_login} {{",
+            "\t\t\turi /outpost.goauthentik.io/auth/caddy",
+            "\t\t\tcopy_headers X-Authentik-Username",
+            "\t\t\ttrusted_proxies private_ranges",
+            "\t\t}",
+            # verso l'apparato: niente cookie della sessione (valgono per tutto il dominio) e niente credenziali
+            f"\t\treverse_proxy https://127.0.0.1:{p['porta']} {{",
+            "\t\t\theader_up -Cookie",
+            "\t\t\theader_up -Authorization",
+            "\t\t\ttransport http {",
+            "\t\t\t\ttls_insecure_skip_verify",
+            "\t\t\t\tdial_timeout 5s",
+            "\t\t\t}",
+            "\t\t}",
+            "\t}",
+            "\thandle_errors {",
+            "\t\t@giu expression `{err.status_code} in [502, 503, 504]`",
+            '\t\theader @giu Content-Type "text/plain; charset=utf-8"',
+            f'\t\trespond @giu "{p["ospite"]} non risponde adesso: l\'apparato e\' spento, senza internet o il suo '
+            'collegamento si sta rifacendo. Riprova tra un minuto." 502',
+            "\t}",
+            "}", ""]
     return "\n".join(r), note
 
 
@@ -178,8 +251,8 @@ def _pagine_dei_moduli(s, imp: Impianto, quali) -> List[dict]:
 
 
 def pagine_protette(s, imp: Impianto, solo=None) -> List[dict]:
-    """Le pagine che l'ingresso pubblica dietro al login, una per sottodominio."""
-    return _pagine_dei_moduli(s, imp, lambda mid: solo is None or mid in solo)
+    """Le pagine che l'ingresso pubblica dietro al login, una per sottodominio, comprese quelle degli elenchi."""
+    return _pagine_dei_moduli(s, imp, lambda mid: solo is None or mid in solo) + pagine_elencate(s, imp, solo)
 
 
 def pagine_tolte(s, imp: Impianto, solo=None) -> List[dict]:
@@ -239,7 +312,8 @@ def blueprint_del_login(pagine: List[dict], login: str, tolte: List[dict] = ()) 
               "    attrs:",
               f"      name: {testo(p['nome'])}",
               f"      provider: !KeyOf fornitore-{p['sigla']}",
-              f"      meta_launch_url: {testo(p['indirizzo'] + '/')}",
+              # le pagine degli elenchi (un gateway) si aprono dalla pagina del loro modulo: nella pagina iniziale no
+              f"      meta_launch_url: {testo('blank://blank' if p.get('elencata') else p['indirizzo'] + '/')}",
               "      policy_engine_mode: any"]
         if p["solo_amministratori"]:
             r += ["  - model: authentik_policies.policybinding",
@@ -255,7 +329,7 @@ def blueprint_del_login(pagine: List[dict], login: str, tolte: List[dict] = ()) 
             continue
         # "state: absent": se l'oggetto c'e' Authentik lo toglie, se non c'e' passa oltre (letto sul suo sorgente,
         # authentik/blueprints/v1/importer.py). Prima l'applicazione, poi il fornitore a cui e' legata.
-        r += [f"  # {p['nome']} non e' installato: se nel login c'e' ancora la sua pagina, si toglie",
+        r += [f"  # {p['nome']} non c'e' piu' su questo server: se nel login c'e' ancora la sua pagina, si toglie",
               "  - model: authentik_core.application",
               "    state: absent",
               "    identifiers:",
@@ -285,7 +359,24 @@ def scrivi_il_login(s, imp: Impianto, esce: str, solo=None) -> int:
     if not login:
         return 0
     pagine, percorso = pagine_protette(s, imp, solo), os.path.join(cartella, FILE_LOGIN)
-    testo = blueprint_del_login(pagine, login, pagine_tolte(s, imp, solo))
+    # Le pagine di un elenco che non ci sono piu' (un gateway tolto, il modulo disinstallato) escono dal login. Restano
+    # tra le "tolte" anche dopo (le ultime 50): se Authentik era fermo quando sono uscite, le toglie alla prima lettura
+    # (una voce da togliere che non trova, Authentik la salta).
+    registro = os.path.join(cartella, FILE_PAGINE_ELENCATE)
+    prima = leggi_json(registro)
+    prima = prima if isinstance(prima, dict) and prima.get("formato") == 1 else {}
+
+    def sigle(voce: str) -> List[str]:
+        v = prima.get(voce)
+        return [x for x in (v if isinstance(v, list) else []) if isinstance(x, str) and RE_SIGLA_ELENCATA.match(x)]
+    adesso = [p["sigla"] for p in pagine if p.get("elencata")]
+    via = []
+    for x in sigle("tolte") + sigle("pubblicate"):
+        if x not in adesso and x not in via:
+            via.append(x)
+    via = via[-TOLTE_TENUTE:]
+    tolte = pagine_tolte(s, imp, solo) + [{"sigla": x, "nome": x} for x in via]
+    testo = blueprint_del_login(pagine, login, tolte)
     try:
         with open(percorso, encoding="utf-8") as f:
             uguale = f.read() == testo
@@ -297,6 +388,9 @@ def scrivi_il_login(s, imp: Impianto, esce: str, solo=None) -> int:
         with open(percorso, "w", encoding="utf-8") as f:
             f.write(testo)
         os.chmod(percorso, 0o644)
+    nuovo = {"formato": 1, "pubblicate": adesso, "tolte": via}
+    if nuovo != prima:
+        scrivi(registro, json.dumps(nuovo, indent=1) + "\n", 0o644)
     return len(pagine)
 
 
@@ -802,9 +896,50 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     return 0
 
 
+def rileggi_gli_indirizzi(imp: Impianto, esce: str) -> int:
+    """Riscrive i file dell'ingresso e del login per i moduli installati e fa ripartire l'ingresso: serve quando cambia
+    l'elenco delle pagine di un modulo (un gateway aggiunto o tolto). Pochi secondi senza pagine."""
+    print("== Indirizzi dei moduli", flush=True)
+    s = carica_stack(imp)
+    if s.errori:
+        print("ERRORE: le schede hanno errori, quindi non tocco nulla: " + s.errori[0])
+        return 2
+    installati = leggi_installati(imp)
+    solo = set(installati) | {x for x in moduli_in_uso(s, imp) if s.moduli[x]["origine"]["uso"] == "interno"}
+    codice, _ = prepara(imp, esce, zitto=True, solo=solo)
+    if codice:
+        print("ERRORE: non sono riuscito a riscrivere i file dell'ingresso e del login.")
+        return codice
+    elencate = pagine_elencate(s, imp, solo)
+    print(f"  ✔ ingresso e login riscritti: {len(pagine_protette(s, imp, solo))} pagine dietro al login, di cui "
+          f"{len(elencate)} dagli elenchi dei moduli")
+    for p in elencate:
+        print(f"    {p['ospite']}")
+    ingresso = next((x for x in installati if x in s.moduli and "https" in s.moduli[x].get("offre", [])
+                     and ha_servizi(s.moduli[x]) and not di_sistema(s.moduli[x])), None)
+    if not ingresso:
+        print("! L'ingresso non è installato: i file sono pronti, li legge quando si installa.")
+        return 0
+    comando = [imp.docker, "compose", "--project-name", PROGETTO, "--project-directory", esce, "--env-file", imp.segreti,
+               "--env-file", os.path.join(esce, "ambiente.env"), "-f",
+               os.path.join(s.cartella_di[ingresso], s.moduli[ingresso]["servizi"]["file"]), "restart"]
+    try:
+        r = subprocess.run(comando, capture_output=True, text=True, env=dict(os.environ, COMPOSE_IGNORE_ORPHANS="true"))
+    except OSError as e:
+        print(f"ERRORE: non riesco a lanciare Docker: {e.strerror}")
+        return 127
+    if r.returncode:
+        print(f"ERRORE: l'ingresso non è ripartito (codice {r.returncode}). " + (r.stderr or "").strip()[-300:])
+        return 1
+    print("  ✔ l'ingresso è ripartito e legge gli indirizzi nuovi")
+    print("\n== In breve")
+    print(f"✔ Indirizzi riletti: {len(elencate)} pagine dagli elenchi dei moduli.")
+    return 0
+
+
 def main(argomenti=None) -> int:
     ap = argparse.ArgumentParser(description="Il motore di takit-stack.")
-    ap.add_argument("comando", choices=("prepara", "accendi", "spegni", "stato", "modulo", "sistema"))
+    ap.add_argument("comando", choices=("prepara", "accendi", "spegni", "stato", "modulo", "sistema", "indirizzi"))
     ap.add_argument("--impianto", required=True)
     ap.add_argument("--modulo", help="per 'modulo': quale modulo")
     ap.add_argument("--fai", choices=COSE_SU_UN_MODULO, help="per 'modulo': che cosa fare")
@@ -819,6 +954,8 @@ def main(argomenti=None) -> int:
     esce = os.path.abspath(a.esce or imp.motore)
     if a.comando == "sistema":
         return solo_il_sistema(imp, esce)
+    if a.comando == "indirizzi":
+        return rileggi_gli_indirizzi(imp, esce)
     if a.comando == "modulo":
         if not a.modulo or not a.fai:
             print("ERRORE: servono --modulo e --fai.")

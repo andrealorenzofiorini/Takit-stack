@@ -12,6 +12,10 @@ I controlli, prima di lanciare qualcosa da amministratore:
   uguale le volte dopo;
 - dentro deve esserci scritta proprio quella versione.
 
+Dalla 1.22.0 passa a mesh2tak anche dove scrivere l'elenco dei gateway (lo stack pubblica meshtastic-NOME per ognuno)
+e il catalogo delle icone di ATAK, lo stesso di infra-TAK, scaricato dal commit scritto in catalogo-icone.txt e usato
+solo con quell'impronta: senza, la pagina mostra i nomi delle icone invece delle figure.
+
 Solo libreria standard di Python.
 """
 import hashlib
@@ -24,6 +28,8 @@ import urllib.request
 
 PROGETTO = "andrealorenzofiorini/mesh2tak"
 GITHUB = os.environ.get("TAKIT_PROVA_GITHUB", "https://github.com").rstrip("/")   # solo le prove lo cambiano
+GITHUB_FILE = os.environ.get("TAKIT_PROVA_GITHUB", "https://raw.githubusercontent.com").rstrip("/")
+CATALOGO_MAX = 16 << 20
 NOME = "rete-meshtastic.sh"
 RE_VERSIONE = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$")
 RE_DOMINIO = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
@@ -61,6 +67,45 @@ def impronta_da_elenco(percorso: str, versione: str) -> str:
     except OSError:
         pass
     return ""
+
+
+def prepara_le_icone(cartella: str) -> str:
+    """Il catalogo delle icone per la pagina: quello gia' scaricato se ha l'impronta giusta, altrimenti lo scarica.
+    Restituisce il percorso, oppure "" (la pagina mostrera' i nomi delle icone): non ferma mai l'installazione."""
+    righe = []
+    try:
+        with open(os.path.join(QUI, "catalogo-icone.txt"), encoding="utf-8") as f:
+            righe = [r.split() for r in f if r.strip() and not r.startswith("#")]
+    except OSError:
+        pass
+    if len(righe) != 1 or len(righe[0]) != 2 or not re.match(r"^[0-9a-f]{64}$", righe[0][1]):
+        return ""
+    indirizzo, attesa = righe[0]
+    if GITHUB_FILE != "https://raw.githubusercontent.com":
+        indirizzo = indirizzo.replace("https://raw.githubusercontent.com", GITHUB_FILE, 1)
+    file = os.path.join(cartella, "icon-catalog.json")
+    try:
+        with open(file, "rb") as f:
+            if hashlib.sha256(f.read(CATALOGO_MAX + 1)).hexdigest() == attesa:
+                return file
+    except OSError:
+        pass
+    try:
+        dati = scarica(indirizzo, CATALOGO_MAX)
+    except Errore as e:
+        print(f"! Figure delle icone: {e}. La pagina mostra i nomi delle icone; per riprovare, nella pagina Rete "
+              "radio \"Aggiorna l'installazione\".", flush=True)
+        return ""
+    if hashlib.sha256(dati).hexdigest() != attesa:
+        print("! Figure delle icone: il catalogo scaricato non e' quello atteso (impronta diversa). Non lo uso: la "
+              "pagina mostra i nomi delle icone.", flush=True)
+        return ""
+    nuovo = file + ".nuovo"
+    with open(os.open(nuovo, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+        f.write(dati)
+    os.replace(nuovo, file)
+    print("  ✔ catalogo delle icone di ATAK scaricato e controllato: la pagina mostra le figure", flush=True)
+    return file
 
 
 def controlla(script: bytes, versione: str, attesa_release: str, provata: str, vista: str) -> str:
@@ -142,6 +187,12 @@ def main() -> int:
                 ambiente[k] = os.environ[k]
     comando = ["bash", file_script, "installa", "--takit-stack", "--dominio", a["TAKIT_DOMINIO"],
                "--takit-radice", a["TAKIT_RADICE"], "--takit-impianto", a["TAKIT_IMPIANTO"]]
+    if tuple(int(x) for x in versione.split(".")) >= (1, 22, 0):
+        # dalla 1.22.0 mesh2tak scrive qui l'elenco dei gateway: lo stack pubblica meshtastic-NOME per ognuno
+        comando += ["--takit-pagine", os.path.join(cartella, "pagine.json")]
+        icone = prepara_le_icone(cartella)
+        if icone:
+            comando += ["--takit-icone", icone]
     try:
         return subprocess.run(comando, env=ambiente, stdin=subprocess.DEVNULL).returncode
     except OSError as e:

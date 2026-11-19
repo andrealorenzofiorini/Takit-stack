@@ -79,7 +79,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.20"
+VERSIONE = "2.0.0-alfa.21"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -169,7 +169,7 @@ def elenco_esiti(imp: Impianto) -> List[dict]:
 
 
 def _indirizzo(imp: Impianto, i: dict) -> dict:
-    if i["tipo"] == "sottodominio":
+    if i["tipo"] in ("sottodominio", "sottodomini"):       # "sottodomini": meshtastic-*.dominio, uno per voce
         mostra = f"{i['valore']}.{imp.dominio}" if imp.dominio else f"{i['valore']}.(dominio da scegliere)"
     else:
         mostra = f"porta {i['valore']}"
@@ -918,6 +918,38 @@ def metti_in_coda(imp: Impianto, lavoro: dict) -> None:
     with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
         json.dump(lavoro, f)
     os.replace(tmp, imp.p(*LAVORI, nome))
+
+
+# Che cosa un programma di un modulo, da amministratore del server, puo' chiedere alla console (comando "chiedi"): oggi la
+# rete radio, quando cambia l'elenco dei gateway e quando dalla sua pagina si preme "Aggiorna il server". Il lavoro lo
+# fa chi lavora per la console, in coda con gli altri, e resta tra le operazioni con il nome di chi l'ha chiesto.
+SI_PUO_CHIEDERE = {("sistema", "rileggi-indirizzi"), ("sistema", "aggiornamenti")}
+SI_PUO_CHIEDERE_PER_OGNI_MODULO = ("sistema-aggiorna",)
+
+
+def cmd_chiedi(imp: Impianto, modulo: str, azione: str, utente: str) -> int:
+    """Mette in coda un pulsante della console per conto di un modulo, come se l'avesse premuto chi e' indicato."""
+    if os.geteuid() != 0 and not os.environ.get("TAKIT_PROVA_CHIEDI"):
+        print("ERRORE: solo l'amministratore del server puo' chiedere qualcosa alla console da qui.", file=sys.stderr)
+        return 1
+    if not RE_UTENTE.match(utente or ""):
+        print("ERRORE: nome di chi chiede non valido.", file=sys.stderr)
+        return 2
+    s = carica_stack(imp)
+    if s.errori or modulo not in moduli_in_uso(s, imp):
+        print(f"ERRORE: il modulo {modulo} non c'e' su questo server.", file=sys.stderr)
+        return 2
+    permesso = (modulo, azione) in SI_PUO_CHIEDERE or (
+        azione in SI_PUO_CHIEDERE_PER_OGNI_MODULO and e_installato(s.moduli[modulo], modulo, leggi_installati(imp)))
+    if not permesso:
+        print(f"ERRORE: da qui non si puo' chiedere {azione} a {modulo}.", file=sys.stderr)
+        return 2
+    for d in (LAVORI, TMP):
+        os.makedirs(imp.p(*d), exist_ok=True)
+    lavoro = {"tipo": "azione", "id": secrets.token_hex(8), "utente": utente, "modulo": modulo, "azione": azione}
+    metti_in_coda(imp, lavoro)
+    print(lavoro["id"])
+    return 0
 
 
 def cmd_notte(imp: Impianto) -> int:
@@ -1672,9 +1704,14 @@ def main(argomenti: Optional[List[str]] = None) -> int:
                         ("notte", "il giro di ogni notte: mette in coda i pulsanti che lo stack preme da solo"),
                         ("guardia", "dopo un giro di sorveglianza: mette in coda i rimedi dei moduli che non vanno"),
                         ("apri-accesso", "apre il secondo accesso: chiede di scegliere la password"),
-                        ("chiudi-accesso", "chiude il secondo accesso")):
+                        ("chiudi-accesso", "chiude il secondo accesso"),
+                        ("chiedi", "per i programmi dei moduli: mette in coda un pulsante della console")):
         c = sotto.add_parser(nome, help=aiuto)
         c.add_argument("--impianto", required=True, help="il file che dice profilo ed estensioni di questo server")
+        if nome == "chiedi":
+            c.add_argument("--modulo", required=True)
+            c.add_argument("--azione", required=True)
+            c.add_argument("--utente", required=True, help="chi l'ha chiesto, come lo dice il login")
         if nome == "lavora":
             c.add_argument("--sempre", action="store_true", help="resta in attesa di nuove richieste")
         if nome == "anteprima":
@@ -1697,6 +1734,8 @@ def main(argomenti: Optional[List[str]] = None) -> int:
         return cmd_notte(imp)
     if a.comando == "guardia":
         return cmd_guardia(imp)
+    if a.comando == "chiedi":
+        return cmd_chiedi(imp, a.modulo, a.azione, a.utente)
     if a.comando == "stato":
         print(json.dumps(genera_stato(imp), ensure_ascii=False, indent=1))
         return 0

@@ -98,6 +98,45 @@ class ConRepositoryFinto(unittest.TestCase):
         st, grezzi = self.con_servizi_di_sistema(formato=7)
         self.assert_un_errore_con(self.errori(st, grezzi=grezzi), "copie", "dal formato 8")
 
+    def con_un_elenco(self, formato=8, **voce):
+        """Formato 8: un sottodominio per ogni voce di un elenco che il modulo installato tiene aggiornato."""
+        st, grezzi = self.con_servizi_di_sistema(formato=formato)
+        st["moduli"]["copie"]["indirizzi"] = [dict({"tipo": "sottodomini", "valore": "radio-*", "accesso": "login-amministratori",
+                                                    "elenco": "pagine.json"}, **voce)]
+        return st, grezzi
+
+    def test_formato_8_sottodomini_di_un_elenco(self):
+        st, grezzi = self.con_un_elenco()
+        self.assertEqual(self.errori(st, grezzi=grezzi), [])
+        st, grezzi = self.con_un_elenco(accesso="login")
+        self.assertEqual(self.errori(st, grezzi=grezzi), [])
+
+    def test_sottodomini_di_un_elenco_scritti_male(self):
+        for voce, pezzo in (({"valore": "radio"}, "con un asterisco"), ({"valore": "radio*"}, "con un asterisco"),
+                            ({"valore": "Radio-*"}, "con un asterisco"), ({"valore": "*"}, "con un asterisco"),
+                            ({"accesso": "pubblico"}, "dietro al login"), ({"accesso": "certificato"}, "dietro al login"),
+                            ({"elenco": "../pagine.json"}, "'elenco'"), ({"elenco": "pagine.txt"}, "'elenco'"),
+                            ({"elenco": None}, "'elenco'"), ({"porta_locale": 19400}, "porta_locale"),
+                            ({"aperti": ["/x"]}, "aperti")):
+            with self.subTest(voce=voce):
+                st, grezzi = self.con_un_elenco(**voce)
+                self.assert_un_errore_con(self.errori(st, grezzi=grezzi), "copie", pezzo)
+
+    def test_sottodomini_di_un_elenco_solo_dal_formato_8_e_con_i_servizi(self):
+        st, grezzi = self.con_un_elenco(formato=7)
+        self.assert_un_errore_con(self.errori(st, grezzi=grezzi), "copie", "'sottodomini' c'e' dal formato 8")
+        st, grezzi = self.con_un_elenco()
+        del st["moduli"]["copie"]["servizi"]
+        self.assert_un_errore_con(self.errori(st, grezzi=grezzi), "copie", "servono i suoi 'servizi'")
+
+    def test_sottodomini_di_un_elenco_che_potrebbero_coincidere_con_altri(self):
+        st, grezzi = self.con_un_elenco()
+        st["moduli"]["identita"]["indirizzi"] = [{"tipo": "sottodominio", "valore": "radio-casa", "accesso": "pubblico"}]
+        self.assert_un_errore_con(self.errori(st, grezzi=grezzi), "'radio-casa' di 'identita'", "'radio-*'")
+        # "radio" da solo non puo' coincidere con radio-NOME: va bene
+        st["moduli"]["identita"]["indirizzi"] = [{"tipo": "sottodominio", "valore": "radio", "accesso": "pubblico"}]
+        self.assertEqual(self.errori(st, grezzi=grezzi), [])
+
     def test_un_modulo_non_puo_offrire_un_servizio_esterno(self):
         st = stack_buono()
         st["moduli"]["copie"]["offre"] = ["archivio-s3"]

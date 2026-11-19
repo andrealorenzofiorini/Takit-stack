@@ -100,6 +100,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 19/11/2026, 18:02 | Andrea: "procedi con tutti i punti che puoi già portare avanti per arrivare a completare il sistema" | Fatti nella sessione (console `2.0.0-alfa.18`): archivio dei backup dalla console, verifica della copia fuori dal server, chiave dei backup da scaricare. **Trovato un difetto mai visto su un server**: l'invio all'archivio non avrebbe mai funzionato (vedi sotto) |
 | 19/11/2026, 18:07 | Andrea: "procedi" | Fatti nella sessione (console `2.0.0-alfa.19`): versione dell'ingresso scritta (Caddy 2.11.7 invece di "l'ultima"), regole di sicurezza della pagina mandate al browser, controllo delle porte aperte che conta anche quelle legate all'indirizzo pubblico del server. Guardato l'avviso del TAK Server su `takserver.jks` (vedi sotto): innocuo, non toccato |
 | 19/11/2026, 19:13 | Andrea: "non ho altri server di prova a disposizione ora, procedi con mesh2tak" | Fatti nella sessione: mesh2tak 1.21.0 (la rete dentro lo stack) e console `2.0.0-alfa.20` (modulo Rete radio, schede formato 8 con servizi del server). Provato con server finti, un gateway finto in HTTPS e le prove di mesh2tak su GitHub (sshd e Caddy veri, browser). **Mai provato su un server**: è la prossima prova in laboratorio (vedi sotto, "La rete radio in laboratorio") |
+| 19/11/2026, 20:49 | Andrea: una release non deve peggiorare l'uso su un altro sistema, il server ufficiale va aggiornato dopo ogni release, e nello stack servono tutte le funzioni del programma originale | Fatti nella sessione: mesh2tak 1.22.0 e console `2.0.0-alfa.21`. Nello stack tornano "Gestisci la radio" da internet (`meshtastic-NOME`, pubblicato dall'ingresso dello stack dietro al login), "Aggiorna il server" dalla pagina (lo esegue la console) e le figure delle icone. Accanto a infra-TAK la 1.22.0 si comporta come la 1.20.0: provata con tutte le prove di mesh2tak su GitHub (sshd, Caddy, browser veri). Con lo stack provata anche con la console e il motore veri dello stack, su un server finto. **Non provato con un gateway vero dentro lo stack**: in laboratorio non ce n'è uno |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -799,14 +800,21 @@ vecchi e spenti, senza nome dello stack (`kind_mirzakhani`, `objective_beaver`):
 **La rete radio in laboratorio (dal 19/11 sera, da fare).** Il gateway di casa resta collegato al server takit:
 la prova in laboratorio è della pagina e del server, non di un gateway vero. Passi:
 
-1. Aggiornare lo stack (Sistema, "Aggiorna lo stack all'ultima versione"): versione `2.0.0-alfa.20`.
-2. Aggiungi o togli, "Rete radio (mesh2tak)", "Installa". Atteso nelle righe: mesh2tak 1.21.0 scaricato ("è quello
-   provato con lo stack"), "Caddy: lo gestisce lo stack takit", "Authentik: lo gestisce lo stack takit", servizio
-   della pagina attivo, e l'email di prova degli avvisi (o, se la posta non è impostata, l'avviso che non partirà).
+1. Aggiornare lo stack (Sistema, "Aggiorna lo stack all'ultima versione"): versione `2.0.0-alfa.21` o successiva.
+2. Aggiungi o togli, "Rete radio (mesh2tak)", "Installa". Atteso nelle righe: mesh2tak 1.22.0 scaricato ("è quello
+   provato con lo stack"), "catalogo delle icone di ATAK scaricato e controllato", "un indirizzo anche per ogni
+   gateway", "Caddy: lo gestisce lo stack takit", "Authentik: lo gestisce lo stack takit", servizio della pagina
+   attivo, e l'email di prova degli avvisi (o, se la posta non è impostata, l'avviso che non partirà).
 3. Aprire `https://meshtastic.lab.takit.org`: deve chiedere il login dello stack e poi mostrare la pagina della rete,
    vuota (nessun gateway). Da una finestra anonima, `https://meshtastic.lab.takit.org/icona.svg` si apre senza login.
 4. Sulla pagina, Gestione, "Avvisi per email", "Manda un'email di prova": deve arrivare.
 5. Rete radio nella console: "Mostra i gateway e i loro tunnel" (nessuno), "Mostra il registro".
+6. Sulla pagina, le icone delle radio: devono avere le figure, come sul server takit.
+7. Sistema, "Rileggi gli indirizzi dei moduli": deve finire con "Indirizzi riletti: 0 pagine dagli elenchi dei
+   moduli" e, dopo qualche secondo, console e pagina della rete devono rispondere di nuovo.
+
+"Gestisci la radio" (`meshtastic-NOME`) si prova solo con un gateway collegato al laboratorio; "Aggiorna il server"
+dalla pagina solo quando uscirà una versione dopo la 1.22.0.
 
 Da guardare: che la pagina arrivi davvero dietro al login (l'ingresso la pubblica dalla scheda, porta 19400); che il
 certificato pubblico per `meshtastic.lab.takit.org` arrivi (DNS `*.lab` già presente). Un gateway vero sul laboratorio

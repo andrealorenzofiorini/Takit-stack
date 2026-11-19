@@ -51,7 +51,7 @@ def piano(s: controlla.Stack, pid: str) -> dict:
         m = s.moduli[mid]
         for ind in m["indirizzi"]:
             voce = {"valore": ind["valore"], "modulo": mid, "accesso": ind["accesso"]}
-            (sottodomini if ind["tipo"] == "sottodominio" else porte).append(voce)
+            (sottodomini if ind["tipo"] in ("sottodominio", "sottodomini") else porte).append(voce)
         segreti += [{"nome": nome, "modulo": mid} for nome in m["segreti"]]
         dati += [{"modulo": mid, "nome": d["nome"], "tipo": d["tipo"], "nota": d["nota"]} for d in m["dati"]]
         if m["controllo"]["tipo"] != "nessuno":

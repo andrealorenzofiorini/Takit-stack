@@ -1,8 +1,10 @@
 """Modulo Rete radio (mesh2tak dentro lo stack, dal 19/11/2026): l'installatore che scarica e controlla
 rete-meshtastic.sh dalla release di GitHub, e i backup che non contano i moduli non installati."""
+import contextlib
 import hashlib
 import http.server
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -53,6 +55,12 @@ class GitHubFinto:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
 
+    def catalogo(self, dati):
+        """Il catalogo delle icone al suo indirizzo (quello di catalogo-icone.txt, con l'indirizzo di prova)."""
+        with open(os.path.join(os.path.dirname(INSTALLA), "catalogo-icone.txt")) as f:
+            indirizzo = next(r.split()[0] for r in f if r.strip() and not r.startswith("#"))
+        self.file[indirizzo.replace("https://raw.githubusercontent.com", "", 1)] = dati
+
     def pubblica(self, versione, script, somma=None):
         base = f"/andrealorenzofiorini/mesh2tak/releases/download/v{versione}"
         self.file[f"{base}/rete-meshtastic.sh"] = script
@@ -87,19 +95,73 @@ class Installatore(unittest.TestCase):
         self.github.pubblica("9.9.0", script_finto("9.9.0"))
         codice, testo = self.lancia("9.9.0")
         self.assertEqual(codice, 0, testo)
+        # il catalogo delle icone qui non c'e' (GitHub finto risponde 404): lo dice e installa lo stesso, senza figure
+        self.assertIn("! Figure delle icone: GitHub risponde 404", testo)
+        # dalla 1.22.0 anche dove scrivere l'elenco dei gateway: lo stack pubblica meshtastic-NOME per ognuno
         self.assertEqual(self.argomenti(), ["installa", "--takit-stack", "--dominio", "lab.takit.org", "--takit-radice",
-                                            "/opt/takit-stack", "--takit-impianto", "/etc/takit/impianto.json"])
+                                            "/opt/takit-stack", "--takit-impianto", "/etc/takit/impianto.json",
+                                            "--takit-pagine", os.path.join(self.cartella, "pagine.json")])
         self.assertIn("controllato con la sua release", testo)
         self.assertEqual(oct(os.stat(self.cartella).st_mode & 0o777), "0o700")
         self.assertEqual(oct(os.stat(os.path.join(self.cartella, "rete-meshtastic-9.9.0.sh")).st_mode & 0o777), "0o600")
         with open(os.path.join(self.cartella, "versioni-viste.txt")) as f:
             self.assertEqual(f.read().split(), ["9.9.0", hashlib.sha256(script_finto("9.9.0")).hexdigest()])
-        # la seconda volta non riscarica, ma ricontrolla quello che ha
-        chiesti = len(self.github.chiesti)
+        # la seconda volta non riscarica, ma ricontrolla quello che ha (il catalogo che non c'era lo richiede)
+        def dalla_release():
+            return [x for x in self.github.chiesti if "/releases/" in x]
+        chiesti = len(dalla_release())
         codice, testo = self.lancia("9.9.0")
         self.assertEqual(codice, 0, testo)
         self.assertIn("gia' scaricato e controllato", testo)
-        self.assertEqual(len(self.github.chiesti), chiesti)
+        self.assertEqual(len(dalla_release()), chiesti)
+
+    def con_il_catalogo(self, dati, attesa=None):
+        """prepara_le_icone, qui dentro: con un catalogo di prova e la sua impronta al posto di quelli veri."""
+        qui = finto.cartella_temporanea(self)
+        with open(os.path.join(qui, "catalogo-icone.txt"), "w") as f:
+            f.write(f"# di prova\nhttps://raw.githubusercontent.com/prova/icone/abc/icon-catalog.json "
+                    f"{attesa or hashlib.sha256(dati).hexdigest()}\n")
+        self.github.file["/prova/icone/abc/icon-catalog.json"] = dati
+        for nome, valore in (("QUI", qui), ("GITHUB_FILE", self.github.url)):
+            vecchio = getattr(installa, nome)
+            setattr(installa, nome, valore)
+            self.addCleanup(setattr, installa, nome, vecchio)
+        os.makedirs(self.cartella, mode=0o700, exist_ok=True)
+
+    def test_il_catalogo_delle_icone_si_scarica_si_controlla_e_si_tiene(self):
+        dati = json.dumps({"OSM": {"uid": "x", "groups": {}}}).encode()
+        self.con_il_catalogo(dati)
+        with contextlib.redirect_stdout(io.StringIO()) as uscita:
+            file = installa.prepara_le_icone(self.cartella)
+        self.assertEqual(file, os.path.join(self.cartella, "icon-catalog.json"))
+        self.assertIn("catalogo delle icone di ATAK scaricato e controllato", uscita.getvalue())
+        with open(file, "rb") as f:
+            self.assertEqual(f.read(), dati)
+        self.assertEqual(oct(os.stat(file).st_mode & 0o777), "0o600")
+        chiesti = len(self.github.chiesti)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(installa.prepara_le_icone(self.cartella), file)
+        self.assertEqual(len(self.github.chiesti), chiesti, "gia' scaricato e giusto: non si riscarica")
+
+    def test_un_catalogo_diverso_non_si_usa(self):
+        self.con_il_catalogo(b'{"cambiato": true}', attesa="c" * 64)
+        with contextlib.redirect_stdout(io.StringIO()) as uscita:
+            self.assertEqual(installa.prepara_le_icone(self.cartella), "")
+        self.assertIn("impronta diversa", uscita.getvalue())
+        self.assertFalse(os.path.exists(os.path.join(self.cartella, "icon-catalog.json")))
+
+    def test_il_catalogo_vero_e_scritto_bene(self):
+        with open(os.path.join(os.path.dirname(INSTALLA), "catalogo-icone.txt")) as f:
+            righe = [r.split() for r in f if r.strip() and not r.startswith("#")]
+        self.assertEqual(len(righe), 1)
+        self.assertRegex(righe[0][0], r"^https://raw\.githubusercontent\.com/takwerx/infra-TAK/[0-9a-f]{40}/nodered/icon-catalog\.json$")
+        self.assertRegex(righe[0][1], r"^[0-9a-f]{64}$")
+
+    def test_prima_della_1_22_niente_elenco_dei_gateway(self):
+        self.github.pubblica("1.21.9", script_finto("1.21.9"))
+        codice, testo = self.lancia("1.21.9")
+        self.assertEqual(codice, 0, testo)
+        self.assertNotIn("--takit-pagine", self.argomenti())        # la 1.21 non lo conosce: si fermerebbe
 
     def test_impronta_diversa_dalla_release_non_si_lancia(self):
         self.github.pubblica("9.9.1", script_finto("9.9.1"), somma="a" * 64)

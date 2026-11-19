@@ -1,0 +1,5 @@
+# Il catalogo delle icone di ATAK che infra-TAK usa per i suoi flussi (nodered/icon-catalog.json): da qui la pagina
+# della rete prende le figure delle icone (mesh2tak dalla 1.22.0, --takit-icone). Non entra nel repository: il
+# server lo scarica all'installazione della rete radio, da questo commit, e lo usa solo se ha questa impronta.
+# Riga: indirizzo impronta-sha256
+https://raw.githubusercontent.com/takwerx/infra-TAK/65cafc3fdf93d32fcb57531be64f069060cd1e65/nodered/icon-catalog.json afe92169674c4ec60c093fb7f8e629916d6df15f529ef60b705eff61a95699a3
