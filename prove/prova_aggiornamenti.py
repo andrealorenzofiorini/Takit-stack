@@ -145,6 +145,105 @@ class Aggiornamenti(unittest.TestCase):
         self.assertEqual((versione["installata"], versione["nuova"]), ("1.3.0", False))
         self.assertEqual(self.motore("aggiorna")[0], 2)                  # adesso e' l'ultima
 
+    # ---- un server nuovo parte dalle versioni piu' recenti; uno gia' installato resta alla sua (19/11/2026)
+
+    def cambia_la_versione_provata(self, nuova):
+        """Lo stack viene aggiornato e la scheda del modulo passa a una versione provata piu' recente."""
+        percorso = os.path.join(self.imp.radice, "moduli", "login", "modulo.json")
+        with open(percorso, encoding="utf-8") as f:
+            scheda = json.load(f)
+        scheda["versione"]["provata"] = nuova
+        with open(percorso, "w", encoding="utf-8") as f:
+            json.dump(scheda, f)
+
+    def versioni(self):
+        return lib.leggi_json(self.imp.p(*aggiornamenti.VERSIONI))
+
+    def test_all_installazione_la_versione_viene_annotata(self):
+        self.assertIsNone(self.versioni())
+        codice, testo = self.motore("installa")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("  versione: 1.2.0", testo)
+        self.assertEqual(self.versioni(), {"login": "1.2.0"})
+
+    def test_un_modulo_gia_installato_non_cambia_versione_quando_cambia_la_scheda(self):
+        """Senza l'annotazione, portare la scheda all'ultima versione cambierebbe quella di tutti i server alla prima
+        "Aggiorna l'installazione", senza che nessuno l'abbia chiesto."""
+        self.assertEqual(self.motore("installa")[0], 0)
+        self.cambia_la_versione_provata("1.4.0")
+        codice, testo = self.motore("installa")                       # e' "Aggiorna l'installazione"
+        self.assertEqual(codice, 0, testo)
+        self.assertNotIn("versione: 1.4.0", testo)
+        self.assertIn("LOGIN_VERSIONE=1.2.0", self.ambiente())
+        self.assertEqual(self.versioni(), {"login": "1.2.0"})
+        versione = {m["id"]: m for m in c.genera_stato(self.imp)["moduli"]}["login"]["versione"]
+        self.assertEqual(versione["installata"], "1.2.0")
+        # e la versione nuova gli viene proposta come a tutti: la installa chi amministra, con il pulsante
+        self.rilascio = {"tag_name": "version/1.4.0"}
+        self.zitto(aggiornamenti.controlla, self.imp)
+        codice, testo = self.motore("aggiorna")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("dalla 1.2.0 alla 1.4.0", testo)
+        self.assertEqual(self.versioni(), {"login": "1.4.0"})
+
+    def test_un_server_nuovo_parte_dalla_versione_provata_di_adesso(self):
+        self.cambia_la_versione_provata("1.4.0")
+        codice, testo = self.motore("installa")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("  versione: 1.4.0", testo)
+        self.assertIn("LOGIN_VERSIONE=1.4.0", self.ambiente())
+        self.assertEqual(self.versioni(), {"login": "1.4.0"})
+
+    def test_un_server_di_prima_si_annota_la_versione_che_aveva_davvero(self):
+        """Fino al 19/11/2026 lo stack non annotava niente. Il primo aggiornamento dello stack lo fa per lui, con la
+        versione che lo stack installava allora, anche se nel frattempo la scheda e' andata avanti."""
+        self.assertEqual(self.motore("installa")[0], 0)
+        os.unlink(self.imp.p(*aggiornamenti.VERSIONI))                 # com'era un server installato prima
+        self.cambia_la_versione_provata("1.4.0")
+        vere = aggiornamenti.PROVATE_PRIMA
+        self.addCleanup(setattr, aggiornamenti, "PROVATE_PRIMA", vere)
+        aggiornamenti.PROVATE_PRIMA = {"login": "1.2.0"}
+        codice, testo = self.zitto(motore.main, ["sistema", "--impianto", self.file])       # lo lancia aggiorna.sh
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("  versione annotata: Login 1.2.0", testo)
+        self.assertEqual(self.versioni(), {"login": "1.2.0"})
+        codice, testo = self.zitto(motore.main, ["sistema", "--impianto", self.file])
+        self.assertNotIn("versione annotata", testo)                   # una volta sola
+        self.assertEqual(self.motore("installa")[0], 0)
+        self.assertIn("LOGIN_VERSIONE=1.2.0", self.ambiente())
+        # una versione gia' scritta non si tocca mai, nemmeno se e' diversa da quella di allora
+        lib.scrivi_json(self.imp.p(*aggiornamenti.VERSIONI), {"login": "1.3.0"})
+        self.zitto(motore.main, ["sistema", "--impianto", self.file])
+        self.assertEqual(self.versioni(), {"login": "1.3.0"})
+
+    def test_anche_senza_passare_da_aggiorna_sh_un_server_di_prima_non_cambia_versione(self):
+        self.assertEqual(self.motore("installa")[0], 0)
+        os.unlink(self.imp.p(*aggiornamenti.VERSIONI))
+        self.cambia_la_versione_provata("1.4.0")
+        vere = aggiornamenti.PROVATE_PRIMA
+        self.addCleanup(setattr, aggiornamenti, "PROVATE_PRIMA", vere)
+        aggiornamenti.PROVATE_PRIMA = {"login": "1.2.0"}
+        self.assertEqual(self.motore("riavvia")[0], 0)                  # qualunque pulsante del modulo annota prima di fare
+        self.assertEqual(self.versioni(), {"login": "1.2.0"})
+
+    def test_lo_stack_vero_parte_dalle_ultime_versioni_e_ricorda_quelle_di_prima(self):
+        def scheda(mid):
+            with open(os.path.join(RADICE, "moduli", mid, "modulo.json"), encoding="utf-8") as f:
+                return json.load(f)
+        self.assertEqual(scheda("identita")["versione"]["provata"], "2026.8.5")
+        self.assertEqual(scheda("portale")["versione"]["provata"], "2.0.37")
+        self.assertEqual(aggiornamenti.PROVATE_PRIMA, {"identita": "2026.8.3", "portale": "2.0.36"})
+        for mid, prima in aggiornamenti.PROVATE_PRIMA.items():
+            self.assertTrue(aggiornamenti.piu_nuova(scheda(mid)["versione"]["provata"], prima), mid)
+        with open(os.path.join(RADICE, "moduli", "portale", "servizi", "versioni-provate.txt"), encoding="utf-8") as f:
+            codici = dict(r.split() for r in f.read().split("\n") if r and not r.startswith("#"))
+        self.assertEqual(sorted(codici), ["2.0.36", "2.0.37"])
+        self.assertEqual(codici["2.0.37"], "0b9d5781d430c97e9718c8e03b89009c1f780fec")
+        with open(os.path.join(RADICE, "moduli", "identita", "servizi", "compose.yaml"), encoding="utf-8") as f:
+            testo = f.read()
+        self.assertEqual(testo.count("${IDENTITA_VERSIONE:-2026.8.5}"), 3)
+        self.assertNotIn("${IDENTITA_VERSIONE:-2026.8.3}", testo)
+
     def test_se_l_aggiornamento_non_riesce_si_torna_alla_versione_di_prima(self):
         self.motore("installa")
         self.zitto(aggiornamenti.controlla, self.imp)

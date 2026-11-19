@@ -23,16 +23,32 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
     disponibili.
 
   Sul telefono l'elenco diventa una fila di linguette in alto, nello stesso ordine.
-- **Riepilogo**: una frase che dice come va ("Tutto a posto", "2 moduli da guardare", "Mancano 2 moduli
-  necessari") e il conto; **il server** (quanto lavorano i processori, memoria, disco, da quanto è acceso, se
-  va riavviato, e chi lo sta usando); poi una tessera per modulo, divise nelle tre famiglie. Un modulo
-  aggiuntivo non installato non compare e non pesa sul verdetto. Sotto, le ultime operazioni.
+- **Riepilogo** (rifatto il 19/11, console `2.0.0-alfa.13`, perché gli avvisi erano riquadri alti e per agire
+  bisognava cambiare pagina):
+  - **una riga** che dice come va ("Tutto a posto", "2 moduli da guardare", "Mancano 2 moduli necessari") con
+    i soli conti che dicono qualcosa;
+  - **"Da fare"**: un elenco, una riga per ogni cosa che aspetta chi amministra, dalla più urgente, ognuna con
+    il pulsante che la risolve lì dove si legge. Un modulo che non risponde ("Apri"); una versione nuova dello
+    stack ("Aggiorna", parte subito); una versione nuova di un modulo ("Aggiorna", chiede conferma sotto la
+    riga); il server da riavviare ("Riavvia", con la conferma scritta nella scheda); backup spenti ("Attiva i
+    backup"); posta non in uso ("Apri Posta di servizio": chiede sei dati, quindi porta alla sua pagina); il
+    secondo accesso ancora aperto ("Chiudi"). Se non c'è niente da fare l'elenco non c'è;
+  - **il server** in una striscia: processori, memoria, disco, da quanto è acceso; sotto, chiuso, chi lo sta
+    usando;
+  - una tessera per modulo, nelle tre famiglie; tra gli aggiuntivi l'ultima tessera è "Aggiungi o togli". Un
+    modulo aggiuntivo non in uso non compare e non pesa sul verdetto;
+  - le ultime operazioni.
+
+  Dopo aver premuto un pulsante dell'elenco si vede l'avanzamento in cima; alla fine la pagina passa a quella
+  del modulo, dove c'è il risultato.
 - **Prima installazione**: finché manca un modulo necessario, il Riepilogo mostra l'elenco dei moduli
   necessari nell'ordine in cui vanno installati, con quello da fare adesso.
 - **Aiuto**: che cosa fare se qualcosa non funziona, come entrare se il login è fermo, come si aggiorna, che
   cosa fa lo stack da solo, i comandi di emergenza da copiare.
-- **Pagina di un modulo**: nome, stato e descrizione in cima; a sinistra che cosa si può fare, a destra la
-  scheda; sotto, il risultato dell'ultima operazione.
+- **Pagina di un modulo**: nome, stato e descrizione in cima; a sinistra che cosa si può fare (in cima, se c'è,
+  la versione nuova con il suo pulsante), a destra la scheda con quello che serve a chi amministra (indirizzo,
+  versione, dati scritti all'installazione, famiglia) e il resto sotto "Dettagli tecnici", chiuso; sotto, il
+  risultato dell'ultima operazione.
 - Il tema è scuro; il pulsante "Tema chiaro" lo cambia, e la scelta resta su quel dispositivo.
 
 L'impostazione (elenco a sinistra, tessere dei moduli, tema scuro) segue l'esempio delle console di gestione
@@ -116,11 +132,21 @@ uscita una versione nuova di ogni modulo che dice dove guardare (voce `versione`
 mai nulla da solo.** Se trova una versione nuova:
 
 - manda un'email, una volta sola per ogni versione;
-- la mostra nel Riepilogo e nella pagina del modulo, con il pulsante "Aggiorna alla ...", che chiede conferma;
+- la mostra nel Riepilogo, tra le cose da fare, e in cima alla pagina del modulo: in tutti e due i posti c'è il
+  pulsante che la installa, e chiede conferma;
 - se l'aggiornamento non riesce, rimette la versione di prima e lo dice.
 
 Il TAK Server non si può controllare da soli: tak.gov non dice in modo automatico quale sia l'ultima versione.
 Lì l'aggiornamento resta legato al file che l'amministratore carica.
+
+**Quale versione ha un server.** Ogni server annota la versione di ogni modulo che installa
+(`<lavoro>/versioni.json`): quella provata con lo stack al momento dell'installazione, poi quella scelta con
+"Aggiorna". La versione provata scritta nella scheda è **quella da cui parte un server nuovo**, e segue
+l'ultima uscita (decisione di Andrea del 19/11: "per una nuova installazione usa le versioni più recenti dei
+componenti"): cambiarla non cambia niente su un server già installato, che riceve la versione nuova come
+proposta, tra le cose da fare. Un server installato prima del 19/11 non aveva niente di annotato: lo fa il
+primo `aggiorna.sh` (`motore.py sistema`), con le versioni che lo stack installava allora
+(`aggiornamenti.PROVATE_PRIMA`).
 
 Lo stesso controllo conta anche le modifiche dello **stack** uscite dopo la versione del server, e il Riepilogo
 mostra "È uscita una versione nuova dello stack". Quel conto è scritto insieme alla versione per cui vale

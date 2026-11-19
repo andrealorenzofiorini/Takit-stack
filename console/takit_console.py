@@ -70,16 +70,15 @@ MODULI_DI_PRIMA = {"console": "sistema"}
 # Che cosa si perde quando un pezzo dello stack di cui si puo' fare a meno non e' in uso. Il Riepilogo lo dice,
 # come avviso e non come guasto: chi amministra puo' decidere di farne a meno, ma deve saperlo.
 SENZA = {
-    "posta": ("Gli avvisi non arrivano a nessuno",
-              "La posta non è in uso: se un modulo si ferma lo stack se ne accorge, ma tu lo scopri solo aprendo questa pagina."),
-    "copie": ("Nessun backup automatico",
-              "I backup sono spenti: se il disco di questo server si rompe si perdono utenti, certificati e dati dei "
-              "moduli, e tutti i telefoni vanno arruolati da capo."),
+    "posta": ("La posta non è in uso",
+              "Se un modulo si ferma, lo scopri solo aprendo questa pagina: nessuno riceve un'email."),
+    "copie": ("I backup automatici sono spenti",
+              "Se il disco di questo server si rompe si perdono utenti, certificati e dati dei moduli."),
 }
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.12"
+VERSIONE = "2.0.0-alfa.13"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -816,6 +815,18 @@ def riparti() -> None:
     os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
+def riletto(imp: Impianto) -> Impianto:
+    """Il file dell'impianto riletto dal disco. Un pulsante puo' averlo appena cambiato (la posta impostata o
+    tolta, i backup accesi o spenti): lo stato che si scrive subito dopo deve dire com'e' adesso, non com'era
+    quando questo programma e' partito. Se il file non si legge piu' resta quello di prima."""
+    if not imp.file:
+        return imp
+    try:
+        return leggi_impianto(imp.file)
+    except (OSError, ValueError):
+        return imp
+
+
 def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
     for d in (LAVORI, TMP, ESITI):
         os.makedirs(imp.p(*d), exist_ok=True)
@@ -842,7 +853,11 @@ def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
                                                    "utente": lavoro["utente"], "inizio": int(time.time())})
                 togli(percorso)
                 if lavoro:
-                    avvisa_per_posta(imp, esegui_lavoro(imp, lavoro))
+                    esito = esegui_lavoro(imp, lavoro)
+                    # Visto il 19/11/2026 provando la pagina: "Attiva i backup" riusciva, e il Riepilogo continuava
+                    # a dire "i backup sono spenti" finche' lo stato non veniva rifatto da un altro giro.
+                    imp = riletto(imp)
+                    avvisa_per_posta(imp, esito)
                 if macchina.versione_dello_stack(imp.radice) != partito_con:
                     # Il lavoro appena finito ha aggiornato lo stack ("Aggiorna lo stack all'ultima versione"): sul
                     # disco ci sono schede e codice nuovi, in memoria c'e' ancora il codice di prima. Se questo

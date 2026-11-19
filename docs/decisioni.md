@@ -396,7 +396,29 @@ Osservazioni di Claude, dette ad Andrea:
   **su un server nuovo i backup partono accesi** (non chiedono niente a nessuno) e, quando uno dei due non è in
   uso, il Riepilogo lo dice con un avviso. Spegnerli resta una scelta di chi amministra.
 
-**La prima installazione resta un modulo alla volta, guidata.** (Claude, in attesa della risposta di Andrea)
+**Risposte di Andrea del 19/11 alle 13:37.** "Backup" come nome va bene. Nella pagina Sistema "va bene quello
+che c'è dentro": non si sposta niente. Per la pagina unica della prima installazione: "aspetta".
+
+**Un server nuovo parte dalle versioni più recenti dei componenti.** (Andrea, 19/11 alle 13:37)
+Fatto così: la versione provata scritta nella scheda di un modulo è quella da cui parte un server nuovo, e la
+si tiene all'ultima uscita (Authentik 2026.8.5, TAK Portal 2.0.37). Perché questo non cambi di nascosto i
+server già installati, ogni server annota la versione che ha installato. Osservazione di Claude, detta ad
+Andrea: **non** "l'ultima che c'è su GitHub nel momento in cui si preme Installa". Una versione uscita ieri può
+rompere l'installazione proprio quando si mette in piedi un server; quella della scheda è stata almeno letta.
+Quello che esce dopo arriva come proposta nel Riepilogo e si installa con un pulsante. Authentik 2026.8.5 è
+stata letta sul sorgente (correzioni; niente che tocchi quello che lo stack scrive) ma **non è ancora stata
+accesa su un server**: la prima prova è l'aggiornamento del login sul laboratorio.
+
+**La console deve essere più facile da usare.** (Andrea, 19/11 alle 13:37)
+"Avvisi troppo grandi, aggiungere un installa direttamente sulla notifica che è presente un aggiornamento,
+eccetera. Tutta la console deve essere più user friendly." Primo passo, console `2.0.0-alfa.13`: il verdetto è
+una riga; gli avvisi sono diventati un elenco "Da fare" con un pulsante per riga; il server è una striscia;
+"Aggiungi o togli" è una tessera; nella pagina di un modulo i dettagli tecnici sono chiusi. Misura: con cinque
+avvisi insieme i moduli cominciavano a 1253 punti dall'alto della pagina, ora a 750; senza avvisi da 434 a 361.
+Regola da tenere: **una cosa che chiede di agire porta con sé il pulsante per farlo**, e chiede conferma lì
+sotto quando serve. Come proseguire lo decide Andrea guardando la pagina.
+
+**La prima installazione resta un modulo alla volta, guidata.** (Claude; Andrea il 19/11: "aspetta")
 Andrea ha chiesto che dei moduli necessari sia "fatto il deploy durante la prima installazione". Non può
 farlo il comando del terminale da solo: servono tre cose che ha solo chi amministra (il file di tak.gov, i
 dati delle autorità di certificazione, la password dell'amministratore del login), e per decisioni già prese
@@ -413,7 +435,8 @@ continuano a funzionare.
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede
-  tutto all'inizio e installa in fila, oppure lasciare la strada guidata di oggi.
+  tutto all'inizio e installa in fila, oppure lasciare la strada guidata di oggi. In sospeso per volontà di
+  Andrea (19/11). Insieme a quella: se "Installa" debba cercare da sé l'ultima versione uscita.
 - Se "Disinstalla" deve offrire anche di cancellare i dati del modulo, o se resta un'azione a parte.
 
 - Se far ripartire l'elenco ogni notte, per dare un limite (un giorno) a password cambiate e chiavi di

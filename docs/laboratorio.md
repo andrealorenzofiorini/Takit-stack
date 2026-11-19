@@ -91,6 +91,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 19/11/2026, 00:20 | "Aggiorna lo stack", per quel che si ricava dalla `56a4308` alla `dab79c5` (non c'è un'uscita del server che lo dica: è l'ultima versione vista sul server e l'ultima pubblicata a quell'ora) | Andrea: "appena dopo l'aggiornamento sembra che tutto il sistema si disattivi e ci metta un paio di minuti prima di tornare raggiungibile". **Non si era spento niente: era lo stato della console a essere sbagliato.** Chi esegue i pulsanti resta in memoria con il codice di prima fino a fine lavoro; l'aggiornamento portava schede in formato 7; finito il lavoro ha rifatto lo stato leggendo le schede nuove con le regole vecchie (formati fino al 6): "le schede hanno errori", pulsanti fermi. Dopo 120 secondi la console ha chiesto uno stato nuovo, fatto da un programma appena partito, ed è tornato tutto. Riprodotto nella sessione: il codice della `56a4308` sulle schede della `dab79c5` trova 32 errori. Corretto nella console `2.0.0-alfa.9` |
 | 19/11/2026, 10:13 | Risposta di Andrea su che cosa ha visto in quei due minuti | "Nella pagina non c'erano messaggi di errore, semplicemente tutti i pallini non erano colorati e le scritte erano tutte attenuate." **È lo stesso guasto, e la riproduzione lo mostra uguale**: programma della `56a4308` in memoria, file della `dab79c5` sul disco, pagina aperta in un browser vero. Lo stato che ne esce ha tutte le misure "ignote" (spie grigie), i pulsanti fermi (scritte attenuate), TAK Server e Posta spariti dall'elenco. La frase "Le schede hanno errori" c'era solo nel Riepilogo: nella pagina di un modulo, dov'era Andrea, non c'era scritto niente. Corretto nella console `2.0.0-alfa.10`: ogni pagina con i pulsanti fermi lo dice in cima |
 | 19/11/2026, 11:51 | Andrea aggiorna lo stack alla alfa.11 e, vista la notifica, TAK Portal alla versione nuova (la 2.0.37, uscita la sera del 18/11) | **Il controllo di ogni mattina ha trovato da solo la versione nuova di TAK Portal e il pulsante "Aggiorna alla ..." l'ha installata**: è la prima volta, sul server, di tutte e due le cose. La notifica del portale è sparita. Quella dello stack ("È uscita una versione nuova dello stack") **è rimasta anche dopo l'aggiornamento: difetto dello stack**. Il conto delle modifiche lo scrive il controllo, una volta al giorno, e dopo l'aggiornamento nessuno lo correggeva (per i moduli lo fa il motore). Corretto nella console `2.0.0-alfa.12`: il conto vale solo per la versione dello stack per cui è stato fatto. **Non ancora visto**: il risultato dell'aggiornamento del portale. La notifica sparisce appena il portale si accende con la versione nuova, anche se l'ultimo controllo (salute e collegamenti) non riesce: serve il risultato di "Controlla i collegamenti del portale" |
+| 19/11/2026, 13:37 | Andrea: "Prova arruolamento fatta" | **Il risultato non l'ha detto**: non si sa ancora se il TAK Server 5.8 ha accettato nome e password di `prova1lab`, se gli ha firmato il certificato e quale canale gli ha dato. Chiesto di nuovo. La posta la imposterà più avanti |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -603,6 +604,38 @@ della console tiene sigla e nome di prima). Controllato prima di pubblicare: le 
 `dab79c5` e `760a001`, che possono essere ancora in memoria sul server durante l'aggiornamento, leggono le
 schede e i profili di oggi senza errori (la voce nuova del profilo finisce tra le cose da guardare).
 
+**La console più facile, primo passo (19/11 pomeriggio, console `2.0.0-alfa.13`).** Richiesta di Andrea delle
+13:37. Che cosa cambia sul server del laboratorio con questo aggiornamento:
+- Riepilogo: una riga di verdetto, l'elenco "Da fare" con un pulsante per riga, il server in una striscia;
+- se compare una versione nuova (dello stack, del login, del portale) il pulsante "Aggiorna" è nella riga;
+- nella pagina di un modulo la scheda mostra indirizzo, versione, dati dell'installazione e famiglia; il resto
+  è sotto "Dettagli tecnici";
+- `aggiorna.sh` annota in `versioni.json` che il login di questo server è alla 2026.8.3 (il portale ha già
+  annotata la 2.0.37, scritta dal pulsante "Aggiorna" di stamattina).
+
+Provato nella sessione con un browser vero, su uno stato come quello del laboratorio con tutte le cose da fare
+insieme: ogni pulsante dell'elenco manda alla console la domanda giusta (`aggiorna-stack` su `sistema`;
+`sistema-aggiorna` sul modulo, dopo la conferma; `riavvia-server` dopo la conferma della scheda; `attiva` sui
+backup; `/api/accesso`), "Annulla" non manda niente, sul telefono le righe vanno a capo senza uscire dallo
+schermo. **Da vedere sul server**: tutto, e in particolare che dopo "Aggiorna" premuto dal Riepilogo si arrivi
+al risultato nella pagina del modulo.
+
+**Un difetto trovato provando la pagina nuova, mai visto sul server.** Con il giro vero (backup spenti, "Attiva i
+backup" premuto dalla riga del Riepilogo, chi lavora che esegue) il pulsante riusciva e il Riepilogo
+continuava a dire "I backup automatici sono spenti". Chi esegue i pulsanti legge il file dell'impianto quando
+parte; il pulsante lo cambia; lo stato scritto subito dopo veniva ancora dal file di prima, e restava così
+fino al giro successivo (due minuti al massimo). Sarebbe successo uguale con "Imposta la posta", che c'è dalla
+alfa.8 e sul server non è mai stata premuta. Corretto: dopo ogni pulsante il file dell'impianto viene riletto
+(`takit_console.riletto`).
+
+**Authentik 2026.8.5, letta sul sorgente il 19/11 (codice `4ec0d19b98da`, uscita il 21/10/2026).** Dalla
+2026.8.3: correzioni (SAML, SCIM, il passo del consenso, un controllo in `flows/planner.py` per chi rientra da
+una sorgente esterna, i valori dei fornitori "proxy" sistemati all'avvio dentro una sola operazione). Nei
+"blueprint" cambia solo il titolo dello schema; l'avamposto LDAP e i modelli che lo stack scrive non cambiano.
+Da oggi è la versione da cui parte un server nuovo. **Mai accesa su un server con questo stack.** Non è
+chiaro perché il controllo di stamattina sul laboratorio non l'abbia proposta insieme a TAK Portal (Andrea ha
+parlato solo della notifica del portale): da guardare al prossimo controllo.
+
 **TAK Portal 2.0.37, letta sul sorgente il 19/11 (codice `0b9d5781d430`).** Che cosa cambia dalla 2.0.36:
 gruppi e utenti creati mentre gira il riallineamento con Authentik non spariscono più dal portale per mezzo
 minuto (`services/directorySync.service.js`); un controllo in più su un caricamento di file; per un flusso di
@@ -610,8 +643,9 @@ dati nuovo la scelta già fatta diventa "X.509" al posto di "Anonymous"; due voc
 librerie aggiornate (tra cui `ejs` dalla 3 alla 7). **Il file dei servizi ufficiale è identico** (stessa
 impronta di `servizi-conosciuti.txt`): il modo in cui lo stack accende il portale resta valido. Non cambia
 niente di quello che lo stack scrive o legge (impostazioni, intestazioni del login, pagina della salute).
-Nello stack la versione di partenza resta la 2.0.36 finché Andrea non conferma che sul laboratorio la 2.0.37
-risponde; poi si porta `versione.provata` a 2.0.37 e si aggiunge il suo codice a `versioni-provate.txt`.
+Dal 19/11 pomeriggio è la versione da cui parte un server nuovo (`versione.provata` e `versioni-provate.txt`):
+Andrea ha chiesto le versioni più recenti, e sul laboratorio gira da stamattina senza segnalazioni. Il
+risultato di "Controlla i collegamenti del portale" con la 2.0.37 non è stato ancora visto.
 
 **Posta e backup tra i moduli aggiuntivi (19/11, 11:15 circa, console `2.0.0-alfa.11`).** Richiesta di Andrea
 delle 10:57. Che cosa cambia sul server del laboratorio con questo aggiornamento:

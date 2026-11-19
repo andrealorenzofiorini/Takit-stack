@@ -468,6 +468,9 @@ def solo_il_sistema(imp: Impianto, esce: str) -> int:
     for nome in scrivi_le_unita(imp, esce):
         print(f"  {nome}")
     print(f"  cartella: {os.path.join(esce, 'systemd')}")
+    # un server installato quando lo stack non annotava le versioni: lo si fa adesso, una volta
+    for mid, versione in aggiornamenti.annota_le_versioni(s, imp, leggi_installati(imp)).items():
+        print(f"  versione annotata: {s.moduli[mid]['nome']} {versione}")
     return 0
 
 
@@ -541,6 +544,8 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         print(f"ERRORE: {m['nome']} non ha ancora i suoi servizi: non c'è nulla da installare.")
         return 2
     installati = leggi_installati(imp)
+    # ogni modulo installato ha la sua versione annotata: quello che si fa qui sotto non la cambia per sbaglio
+    aggiornamenti.annota_le_versioni(s, imp, installati)
     base = [imp.docker, "compose", "--project-name", PROGETTO, "--project-directory", esce,
             "--env-file", imp.segreti, "--env-file", os.path.join(esce, "ambiente.env"),
             "-f", os.path.join(s.cartella_di[mid], m["servizi"]["file"])]
@@ -678,6 +683,10 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         if mancano:
             print("ERRORE: prima vanno installati: " + ", ".join(mancano) + ".")
             return 2
+        if mid not in installati and aggiornamenti.con_versione(m):
+            # una installazione nuova parte dalla versione provata con lo stack di adesso, cioe' l'ultima uscita
+            # che lo stack conosce; un modulo gia' installato resta alla sua
+            print(f"  versione: {aggiornamenti.annota_una_nuova_installazione(imp, mid, m)}", flush=True)
         solo = set(installati) | {mid} | {x for x in moduli_in_uso(s, imp) if s.moduli[x]["origine"]["uso"] == "interno"}
         codice, _ = prepara(imp, esce, zitto=True, solo=solo)
         if codice:

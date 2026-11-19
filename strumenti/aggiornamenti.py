@@ -52,8 +52,40 @@ def con_versione(m: dict) -> bool:
     return almeno(m, 3) and isinstance(m.get("versione"), dict)
 
 
+# Le versioni che lo stack installava fino al 19/11/2026, quando non annotava quale aveva installato: per un
+# server di allora "la versione installata" era quella provata con lo stack. Da quando la versione provata
+# segue l'ultima uscita (decisione di Andrea: un server nuovo parte dalle versioni piu' recenti), un server gia'
+# installato deve sapere da se' che cosa ha: altrimenti cambiare la scheda cambierebbe quello che crede di avere
+# e, alla prima "Aggiorna l'installazione", anche quello che ha davvero, senza che nessuno l'abbia chiesto.
+PROVATE_PRIMA = {"identita": "2026.8.3", "portale": "2.0.36"}
+
+
+def annota_le_versioni(s, imp: Impianto, installati: Dict[str, dict]) -> Dict[str, str]:
+    """Scrive in versioni.json la versione dei moduli installati che non ne hanno una annotata. Restituisce
+    quelle annotate adesso. Non cambia mai una versione gia' scritta."""
+    scelte = leggi_json(imp.p(*VERSIONI))
+    scelte = dict(scelte) if isinstance(scelte, dict) else {}
+    nuove = {}
+    for mid in installati:
+        m = s.moduli.get(mid)
+        if m and con_versione(m) and not (isinstance(scelte.get(mid), str) and RE_VERSIONE.match(scelte[mid])):
+            nuove[mid] = PROVATE_PRIMA.get(mid, m["versione"]["provata"])
+    if nuove:
+        scrivi_json(imp.p(*VERSIONI), dict(scelte, **nuove), 0o644)
+    return nuove
+
+
+def annota_una_nuova_installazione(imp: Impianto, mid: str, m: dict) -> str:
+    """Un modulo che si installa adesso prende la versione provata con lo stack di adesso, e la si annota: da
+    qui in poi cambia solo con "Aggiorna alla ..."."""
+    scelte = leggi_json(imp.p(*VERSIONI))
+    scrivi_json(imp.p(*VERSIONI), dict(scelte if isinstance(scelte, dict) else {}, **{mid: m["versione"]["provata"]}), 0o644)
+    return m["versione"]["provata"]
+
+
 def installata(imp: Impianto, mid: str, m: dict) -> str:
-    """La versione in uso: quella scelta con un aggiornamento, altrimenti quella provata con lo stack."""
+    """La versione in uso: quella annotata per questo server (all'installazione o con un aggiornamento). Per un
+    modulo non ancora installato, quella provata con lo stack: e' la versione che prenderebbe."""
     scelte = leggi_json(imp.p(*VERSIONI))
     scelta = scelte.get(mid) if isinstance(scelte, dict) else None
     return scelta if isinstance(scelta, str) and RE_VERSIONE.match(scelta) else m["versione"]["provata"]
