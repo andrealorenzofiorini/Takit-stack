@@ -246,8 +246,19 @@ class Salute(Banco):
         self.zitto(salute.giro, imp)
         codice, testo = self.zitto(salute.giro, imp)
         self.assertEqual(codice, 1)
-        self.assertIn("ERRORE: avviso non mandato", testo)
+        # fare a meno della posta e' una scelta, non un guasto: lo si dice senza gridare
+        self.assertIn("avviso non mandato per email: su questo server la posta non è in uso", testo)
+        self.assertNotIn("ERRORE: avviso non mandato", testo)
         self.assertEqual(self.zitto(salute.main, ["fresco", "--impianto", self.file_impianto])[0], 0)
+
+    def test_con_la_posta_impostata_un_avviso_che_non_parte_resta_un_errore(self):
+        imp = self.prepara({"rete": modulo3("rete", controllo={"tipo": "tcp", "bersaglio": "x", "porta": porta_chiusa()})})
+        self.posta.shutdown()
+        self.posta.server_close()                    # il fornitore non risponde piu'
+        self.zitto(salute.giro, imp)
+        codice, testo = self.zitto(salute.giro, imp)
+        self.assertEqual(codice, 1)
+        self.assertIn("ERRORE: avviso non mandato", testo)
 
 
 class Posta(Banco):

@@ -602,6 +602,21 @@ della console tiene sigla e nome di prima). Controllato prima di pubblicare: le 
 `dab79c5` e `760a001`, che possono essere ancora in memoria sul server durante l'aggiornamento, leggono le
 schede e i profili di oggi senza errori (la voce nuova del profilo finisce tra le cose da guardare).
 
+**Posta e backup tra i moduli aggiuntivi (19/11, 11:15 circa, console `2.0.0-alfa.11`).** Richiesta di Andrea
+delle 10:57. Che cosa cambia sul server del laboratorio con questo aggiornamento:
+- "Posta di servizio" esce dal gruppo Sistema e, non essendo mai stata impostata, sta in "Aggiungi o togli"
+  tra quelli che si possono aggiungere. Non è più segnata in rosso; nel Riepilogo compare l'avviso "Gli avvisi
+  non arrivano a nessuno". "Imposta la posta" è nella sua pagina, come prima;
+- "Copie di sicurezza" si chiama "Backup" e sta tra i moduli aggiuntivi, **in uso**: la copia di ogni notte
+  continua (il file dell'impianto ha la voce `copie`, scritta da `installa.sh`). Tra le azioni delicate c'è
+  "Disattiva i backup";
+- il servizio della copia di ogni notte viene riscritto da `aggiorna.sh` con `--da-solo`.
+
+Da sapere per l'aggiornamento: le regole della `55446b8` (alfa.10) rifiutano il profilo di oggi, perché
+contenevano la regola "un pezzo dello stack non può essere aggiuntivo", scritta un'ora prima e ora cambiata. Se
+sul server c'è la alfa.10, conta sul fatto che chi esegue i pulsanti si rilancia dopo l'aggiornamento (c'è
+dalla alfa.9). Le regole della `dab79c5` e della `760a001` leggono le schede di oggi senza errori.
+
 **L'aggiornamento che cambia nome al modulo da cui parte, provato prima di pubblicarlo.** La console lancia
 "Aggiorna lo stack" dalla cartella `moduli/console`, e questa versione la toglie mentre il pulsante lavora.
 Provato nella sessione con il repository vero, dalla `dab79c5` e dalla `760a001`, lanciando il file di allora

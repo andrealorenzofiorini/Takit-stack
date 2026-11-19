@@ -385,6 +385,17 @@ ICARO, flussi e mappa nel browser, necessari ingresso, login, TAK Server e porta
 sorveglianza fanno parte dello stack e non si installano né si tolgono; **disinstallare non cancella i
 dati**, che restano sul server (cancellarli sarà un'azione a parte, non ancora scritta).
 
+**Posta e backup sono moduli aggiuntivi; le "copie" si chiamano "Backup".** (Andrea, 19/11 alle 10:57)
+"Io considererei la posta come un modulo aggiuntivo che non inficia la possibilità di usare il sistema, come
+anche le copie, a cui darei un altro nome." Il nome nuovo l'ha proposto Claude ("Backup": è la parola che usa
+chiunque), in attesa che Andrea lo confermi o ne dia un altro; dentro al repository il modulo resta `copie`.
+Osservazioni di Claude, dette ad Andrea:
+- non si installano e non si disinstallano, perché sono programmi dello stack: si mettono in uso e si tolgono;
+- "il sistema si usa anche senza" è vero finché non si rompe qualcosa. Senza posta nessuno viene avvisato se il
+  TAK Server si ferma; senza backup un disco rotto vuol dire arruolare da capo tutti i telefoni. Per questo
+  **su un server nuovo i backup partono accesi** (non chiedono niente a nessuno) e, quando uno dei due non è in
+  uso, il Riepilogo lo dice con un avviso. Spegnerli resta una scelta di chi amministra.
+
 **La prima installazione resta un modulo alla volta, guidata.** (Claude, in attesa della risposta di Andrea)
 Andrea ha chiesto che dei moduli necessari sia "fatto il deploy durante la prima installazione". Non può
 farlo il comando del terminale da solo: servono tre cose che ha solo chi amministra (il file di tak.gov, i

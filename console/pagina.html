@@ -422,6 +422,7 @@ const maiuscola=x=>x?x.charAt(0).toUpperCase()+x.slice(1):x;
 function statoModulo(m){
   const s=m.salute||{tipo:"ignoto"};
   if(m.sistema&&!m.sistema.installato)return {tipo:"",testo:"Da installare",perche:""};
+  if(delloStack(m)&&!inUso(m))return {tipo:"",testo:"Non in uso",perche:""};
   if(m.sistema&&!m.sistema.acceso)return {tipo:"",testo:"Spento",perche:""};
   if(s.tipo==="errore")return s.modo==="stato"?{tipo:"errore",testo:"Da guardare",perche:maiuscola(s.testo)}:{tipo:"errore",testo:"Non risponde",perche:maiuscola(s.testo)};
   if(m.ultimo&&m.ultimo.codice!==0)return {tipo:"errore",testo:"Ultima operazione fallita",perche:""};
@@ -434,8 +435,14 @@ const haScheda=m=>m.azioni.length>0||!!m.apri||!!m.sistema||!!m.pacchetto;
    Uno stato scritto da una console piu' vecchia non lo dice: li' sono tutti moduli e basta. */
 const classe=m=>m.classe||"necessario";
 const eInstallato=m=>!!(m.sistema&&m.sistema.installato);
+/* C'e', su questo server? Per un modulo con i suoi servizi vuol dire installato. Per un pezzo dello stack di cui si
+   puo' fare a meno (posta, backup) lo dice la console: impostato e non spento. */
+const inUso=m=>typeof m.in_uso==="boolean"?m.in_uso:(m.sistema?eInstallato(m):classe(m)!=="aggiuntivo");
+/* un pezzo dello stack messo tra gli aggiuntivi: non si installa e non si disinstalla, si mette in uso e si toglie
+   con i suoi due pulsanti ("attiva" e "disattiva" sono i nomi riservati a questo) */
+const delloStack=m=>classe(m)==="aggiuntivo"&&!m.sistema&&m.stato!=="previsto";
 /* un modulo aggiuntivo entra nel menu e nel verdetto solo se su questo server c'e' */
-const conta=m=>classe(m)!=="aggiuntivo"||eInstallato(m);
+const conta=m=>classe(m)!=="aggiuntivo"||inUso(m);
 const PAGINE_FISSE=["stato","aiuto","aggiuntivi"];
 const FAMIGLIE={"sistema":"Fa parte dello stack: c'è sempre","necessario":"Modulo necessario","aggiuntivo":"Modulo aggiuntivo: si installa su richiesta e si può togliere"};
 function disegnaSchede(){
@@ -452,9 +459,9 @@ function disegnaSchede(){
   voce("stato","Riepilogo",null);
   famiglia("Sistema",stato.moduli.filter(m=>classe(m)==="sistema"));
   famiglia("Moduli",stato.moduli.filter(m=>classe(m)==="necessario"));
-  if(inPiu.length){famiglia("Moduli aggiuntivi",inPiu.filter(eInstallato));
-    if(!inPiu.some(eInstallato))menu.append(el("div","gruppo-menu","Moduli aggiuntivi"));
-    voce("aggiuntivi","Aggiungi o togli",null,inPiu.some(m=>m.id===scheda&&!eInstallato(m)));}
+  if(inPiu.length){famiglia("Moduli aggiuntivi",inPiu.filter(inUso));
+    if(!inPiu.some(inUso))menu.append(el("div","gruppo-menu","Moduli aggiuntivi"));
+    voce("aggiuntivi","Aggiungi o togli",null,inPiu.some(m=>m.id===scheda&&!inUso(m)));}
   menu.append(el("div","gruppo-menu","Quando serve"));
   voce("aiuto","Aiuto",null);
   /* telefono: linguette solo per quello che serve adesso */
@@ -543,14 +550,14 @@ function pannelloAiuto(p){
     "Se l'aggiornamento dice che è cambiata l'installazione di un modulo: nella pagina di quel modulo, \"Aggiorna l'installazione\".",
     "Una versione nuova di un programma (per esempio TAK Portal): compare nel Riepilogo e si installa solo quando premi tu."],false);
   k=carta("Come sono divise le sezioni");
-  elenco(k,["Sistema: quello che fa parte dello stack e c'è sempre. La pagina Sistema riguarda il server e lo stack interi; posta, copie e sorveglianza hanno la loro.",
+  elenco(k,["Sistema: quello che fa parte dello stack e c'è sempre. La pagina Sistema riguarda il server e lo stack interi; la sorveglianza ha la sua.",
     "Moduli: quelli necessari perché il sistema funzioni. Si installano con la prima installazione; si possono spegnere, non togliere.",
-    "Moduli aggiuntivi: funzioni in più. Si installano solo se servono, da \"Aggiungi o togli\", e si possono disinstallare: i dati restano sul server."],false);
+    "Moduli aggiuntivi: funzioni in più, posta e backup compresi. Si aggiungono solo se servono, da \"Aggiungi o togli\", e si possono togliere: i dati restano sul server."],false);
   k=carta("Server nuovo: in che ordine installare");
   const necessari=stato.moduli.filter(m=>classe(m)==="necessario"&&m.sistema).map(m=>m.nome);
   k.append(el("p",null,(necessari.length?necessari.join(", ")+". ":"")+"Finché ne manca uno, il Riepilogo mostra l'elenco con il prossimo da installare; la pagina di ogni modulo dice che cosa serve prima."));
   k=carta("Che cosa fa lo stack da solo");
-  elenco(k,["Ogni 5 minuti controlla che i moduli rispondano.","Alle 3:40 fa la copia di sicurezza.",
+  elenco(k,["Ogni 5 minuti controlla che i moduli rispondano.","Alle 3:40 fa il backup, se è attivo.",
     "Alle 4:30 preme i pulsanti di ogni notte (per esempio il certificato dell'arruolamento).",
     "Alle 6:20 guarda se ci sono versioni nuove. Non installa mai nulla da solo."],false);
   k=carta("Se la console non si apre affatto");
@@ -572,14 +579,16 @@ function cartelloFermo(p){
   p.append(k);
 }
 
-/* ---- Moduli aggiuntivi: quelli che ci sono, quelli che si possono installare, quelli che arriveranno ---- */
+/* ---- Moduli aggiuntivi: quelli che ci sono, quelli che si possono aggiungere, quelli che arriveranno ---- */
+/* si puo' aggiungere adesso: un modulo con i suoi servizi non ancora installato, o un pezzo dello stack non in uso */
+const siPuoAggiungere=m=>!inUso(m)&&(!!m.sistema||delloStack(m));
 function pannelloAggiuntivi(p){
   cartelloFermo(p);
   const inPiu=stato.moduli.filter(m=>classe(m)==="aggiuntivo").map(m=>({m:m,st:statoModulo(m)}));
-  const messi=inPiu.filter(x=>eInstallato(x.m)), pronti=inPiu.filter(x=>x.m.sistema&&!eInstallato(x.m)), futuri=inPiu.filter(x=>!x.m.sistema);
+  const messi=inPiu.filter(x=>inUso(x.m)), pronti=inPiu.filter(x=>siPuoAggiungere(x.m)), futuri=inPiu.filter(x=>!inUso(x.m)&&!siPuoAggiungere(x.m));
   const k=el("section","carta");
-  k.append(el("p",null,"Sono funzioni in più: il sistema funziona anche senza. Un modulo aggiuntivo si installa dalla sua pagina solo quando serve, "+
-    "e dalla stessa pagina si toglie (\"Disinstalla\", tra le azioni delicate). Quando lo togli i suoi dati restano sul server: se lo reinstalli li ritrova."));
+  k.append(el("p",null,"Sono funzioni in più: il sistema si usa anche senza. Un modulo aggiuntivo si aggiunge dalla sua pagina solo quando serve, "+
+    "e dalla stessa pagina si toglie, tra le azioni delicate. Quando lo togli i suoi dati restano sul server."));
   p.append(k);
   const tessera=x=>{const b=el("button","tessera"+(x.st.tipo==="errore"?" errore":x.st.tipo?"":" spenta"));b.type="button";
     b.append(icona(x.m.icona,"piccola"));b.append(el("b",null,x.m.nome));
@@ -588,8 +597,8 @@ function pannelloAggiuntivi(p){
   const gruppo=(titolo,lista,vuoto)=>{const z=el("section");z.append(el("h2",null,titolo));
     if(!lista.length){z.append(el("p","tenue",vuoto));p.append(z);return;}
     const g=el("div","griglia");for(const x of lista)g.append(tessera(x));z.append(g);p.append(z);};
-  gruppo("Installati su questo server",messi,"Nessuno.");
-  gruppo("Si possono installare",pronti,futuri.length?"Per ora nessuno: quelli qui sotto non sono ancora pronti.":"Nessuno.");
+  gruppo("In uso su questo server",messi,"Nessuno.");
+  gruppo("Si possono aggiungere",pronti,futuri.length?"Per ora nessun altro: quelli qui sotto non sono ancora pronti.":"Nessun altro.");
   if(futuri.length){
     const z=el("section");z.append(el("h2",null,"Non ancora disponibili"));
     z.append(el("p","tenue","Sono previsti ma non ancora scritti: qui si può solo leggere a che cosa serviranno."));
@@ -658,6 +667,12 @@ function pannelloRiepilogo(p){
       g.append(b);k.append(g);k.append(zona);}
     p.append(k);
   }
+  /* un pezzo di cui si puo' fare a meno e che non e' in uso: non e' un guasto, ma chi amministra deve sapere che cosa perde */
+  for(const m of stato.moduli.filter(x=>x.senza&&!stato.errori.length)){
+    const k=el("section","carta senza"), r=el("div","cartello");r.append(segno("avviso"));const x=el("div");
+    x.append(el("strong",null,m.senza.titolo));x.append(el("span","tenue",m.senza.testo));r.append(x);k.append(r);
+    const z=el("div","gruppo");inFila(z,fila(m.nome,"È un modulo aggiuntivo: si mette in uso dalla sua pagina",null,()=>vai(m.id,true)));
+    k.append(z);p.append(k);}
   const nuove=stato.moduli.filter(m=>m.versione&&m.versione.nuova&&eInstallato(m));
   if(nuove.length){const k=el("section","carta"), r=el("div","cartello");r.append(segno("avviso"));const x=el("div");
     x.append(el("strong",null,nuove.length===1?"C'è un aggiornamento":"Ci sono "+nuove.length+" aggiornamenti"));
@@ -685,11 +700,11 @@ function pannelloRiepilogo(p){
   const inPiu=stato.moduli.filter(m=>classe(m)==="aggiuntivo");
   if(inPiu.length){
     const z=el("section");z.append(el("h2",null,"Moduli aggiuntivi"));
-    const messi=della("aggiuntivo"), pronti=inPiu.filter(m=>m.sistema&&!eInstallato(m)).length;
+    const messi=della("aggiuntivo"), pronti=inPiu.filter(siPuoAggiungere).length;
     if(messi.length){const g=el("div","griglia");for(const x of messi)g.append(tessera(x));z.append(g);}
     const k=el("div","carta");k.style.marginTop=messi.length?"12px":"0";const g=el("div","gruppo");
-    inFila(g,fila("Aggiungi o togli",messi.length+" installati su "+inPiu.length+(pronti?", "+pronti+" da installare":"")+
-      ". Sono funzioni in più: si installano solo se servono e si possono togliere.",null,()=>vai("aggiuntivi",true)));
+    inFila(g,fila("Aggiungi o togli",messi.length+" in uso su "+inPiu.length+(pronti?", "+pronti+(pronti===1?" si può aggiungere":" si possono aggiungere"):"")+
+      ". Sono funzioni in più: si aggiungono solo se servono e si possono togliere.",null,()=>vai("aggiuntivi",true)));
     k.append(g);z.append(k);p.append(z);
   }
   if(!stati.length)p.append(el("p","tenue","Nessun modulo da mostrare."));
@@ -878,8 +893,15 @@ function pannelloModulo(p,m){
   }
   /* un'azione che chiede qualcosa sta sempre in una riga: i suoi campi si aprono li' sotto */
   const chiede=a=>!!(a.chiede&&a.chiede.length);
-  const principali=m.azioni.filter(a=>a.evidenza&&!a.conferma&&!chiede(a)), delicate=m.azioni.filter(a=>a.conferma);
-  const altre=m.azioni.filter(a=>!a.conferma&&(!a.evidenza||chiede(a)));
+  /* un pezzo dello stack tra gli aggiuntivi: "attiva" c'e' solo quando non e' in uso, "disattiva" solo quando lo e';
+     finche' non e' in uso il pulsante grande e' quello che lo mette in uso */
+  const fuori=delloStack(m)&&!inUso(m);
+  const azioni=delloStack(m)?m.azioni.filter(a=>a.id!==(fuori?"disattiva":"attiva")):m.azioni;
+  const grande=a=>a.evidenza&&!a.conferma&&!chiede(a)&&(!fuori||a.id==="attiva");
+  const principali=azioni.filter(grande), delicate=azioni.filter(a=>a.conferma);
+  const altre=azioni.filter(a=>!a.conferma&&!grande(a));
+  if(fuori){const z=el("div","nota");z.append(el("strong",null,"Non è in uso su questo server"));
+    z.append(el("div",null,"È un modulo aggiuntivo: il sistema si usa anche senza. "+(m.senza?m.senza.testo:"")));k.append(z);}
   for(const a of principali){
     const z=el("div","gruppo");z.append(pulsante(a.nome,"primo",()=>lancia({modulo:m.id,azione:a.id},null,a.nome)));
     if(a.descrizione)z.append(el("p","tenue",a.descrizione));k.append(z);

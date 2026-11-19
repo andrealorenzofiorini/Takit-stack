@@ -67,6 +67,10 @@ CHIAVI_PROFILO = {
 # "aggiuntivi": i moduli del profilo che non servono al funzionamento del sistema. Si installano solo su richiesta
 # e si possono togliere; tutti gli altri moduli del profilo sono necessari.
 CHIAVI_PROFILO_FACOLTATIVE = ("estende", "domande_aperte", "aggiuntivi")
+# I pezzi dello stack di cui si puo' fare a meno: un profilo li puo' mettere tra gli aggiuntivi. Non hanno
+# servizi da installare: "in uso" vuol dire che nel file dell'impianto c'e' la loro voce (impianto.in_uso).
+# Degli altri pezzi dello stack (la console, la sorveglianza) non si fa a meno.
+SI_PUO_FARE_SENZA = ("posta", "copie")
 CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina", "icona")   # facoltative, dal formato 2
 # i disegni che la console sa fare: la scheda ne sceglie uno per nome
 ICONE = ("porta", "chiave", "server", "persone", "busta", "schermo", "archivio", "occhio", "antenna", "telefono",
@@ -725,8 +729,9 @@ def controlla_aggiuntivi(dove: str, nel_profilo: List[str], aggiuntivi: List[str
     for mid in aggiuntivi:
         if mid not in nel_profilo:
             errori.append(f"{dove}: '{mid}' e' tra gli aggiuntivi ma non tra i moduli del profilo")
-        elif mid in moduli and moduli[mid]["origine"]["uso"] == "interno" and not isinstance(moduli[mid].get("servizi"), dict):
-            errori.append(f"{dove}: '{mid}' fa parte dello stack e c'e' sempre: non puo' essere aggiuntivo")
+        elif (mid in moduli and moduli[mid]["origine"]["uso"] == "interno" and not isinstance(moduli[mid].get("servizi"), dict)
+              and mid not in SI_PUO_FARE_SENZA):
+            errori.append(f"{dove}: '{mid}' fa parte dello stack e non se ne fa a meno: non puo' essere aggiuntivo")
     necessari = [mid for mid in nel_profilo if mid in moduli and mid not in aggiuntivi]
     offerte = {iid for mid in necessari for iid in moduli[mid]["offre"]}
     in_piu = {iid for mid in aggiuntivi if mid in moduli for iid in moduli[mid]["offre"]}

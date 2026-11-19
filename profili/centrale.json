@@ -10,15 +10,15 @@
     "nucleo-tak",
     "portale",
     "sistema",
-    "posta",
-    "copie",
     "sorveglianza",
+    "copie",
+    "posta",
     "rete-radio",
     "icaro",
     "flussi",
     "mappa-web"
   ],
-  "aggiuntivi": ["rete-radio", "icaro", "flussi", "mappa-web"],
+  "aggiuntivi": ["copie", "posta", "rete-radio", "icaro", "flussi", "mappa-web"],
   "esterni": ["smtp-esterno", "archivio-s3"],
   "domande_aperte": [
     "CloudTAK (mappa-web) resta, ora che ICARO ha la sua versione Web?",

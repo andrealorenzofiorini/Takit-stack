@@ -33,6 +33,10 @@
                  "descrizione": "L'indirizzo da cui risultano partiti gli avvisi. Deve essere uno di quelli che il fornitore ti lascia usare."},
                 {"id": "destinatari", "nome": "Chi riceve gli avvisi", "tipo": "indirizzi", "esempio": "tu@esempio.org",
                  "descrizione": "Chi deve sapere se qualcosa non va."}]},
-    {"id": "prova", "nome": "Manda un'email di prova", "descrizione": "La manda a chi riceve gli avvisi, con le impostazioni di adesso, e le mostra.", "file": "azioni/prova.sh", "argomenti": [], "evidenza": true}
+    {"id": "prova", "nome": "Manda un'email di prova", "descrizione": "La manda a chi riceve gli avvisi, con le impostazioni di adesso, e le mostra.", "file": "azioni/prova.sh", "argomenti": []},
+    {"id": "disattiva", "nome": "Togli la posta",
+     "descrizione": "Lo stack smette di mandare email; nome utente e chiave del fornitore vengono tolti dal server.",
+     "file": "azioni/togli.sh", "argomenti": [],
+     "conferma": "Togliere la posta? Da quel momento un modulo che si ferma, un backup non riuscito o un certificato che sta per scadere si vedono solo aprendo la console. Per rimetterla vanno riscritti i dati del fornitore."}
   ]
 }

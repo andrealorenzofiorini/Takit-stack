@@ -123,7 +123,8 @@ def leggi_impianto(percorso: str) -> Impianto:
     copie = d.get("copie")
     if copie is not None:
         archivio = copie.get("archivio") if isinstance(copie, dict) else None
-        buona = (isinstance(copie, dict) and set(copie) <= {"cartella", "tieni", "archivio"}
+        buona = (isinstance(copie, dict) and set(copie) <= {"cartella", "tieni", "archivio", "attive"}
+                 and isinstance(copie.get("attive", True), bool)
                  and isinstance(copie.get("cartella"), str) and RE_PERCORSO.match(copie["cartella"])
                  and ".." not in copie["cartella"]
                  and isinstance(copie.get("tieni", 7), int) and 1 <= copie.get("tieni", 7) <= 400
@@ -133,8 +134,8 @@ def leggi_impianto(percorso: str) -> Impianto:
                                            and isinstance(archivio["contenitore"], str)
                                            and RE_CONTENITORE.match(archivio["contenitore"]))))
         if not buona:
-            raise ValueError(f"{percorso}: 'copie' deve avere una cartella scritta per intero; 'tieni' e 'archivio' "
-                             "sono facoltativi")
+            raise ValueError(f"{percorso}: 'copie' deve avere una cartella scritta per intero; 'tieni', 'archivio' e "
+                             "'attive' sono facoltativi")
         copie = dict(copie, tieni=copie.get("tieni", 7))
     campanello = d.get("campanello", False)
     if not isinstance(campanello, bool):
@@ -312,6 +313,20 @@ def cambia_segreti(imp: "Impianto", nuovi: Dict[str, str]) -> None:
     riscrivi(imp.segreti, "\n".join(righe) + "\n")
 
 
+def togli_segreti(imp: "Impianto", nomi) -> None:
+    """Toglie dei segreti dati dall'amministratore (per esempio la chiave di una posta che non si usa piu')."""
+    try:
+        with open(imp.segreti, encoding="utf-8") as f:
+            righe = f.read().split("\n")
+    except OSError:
+        return
+    while righe and righe[-1] == "":
+        righe.pop()
+    restano = [r for r in righe if not (RE_SEGRETO_RIGA.match(r) and RE_SEGRETO_RIGA.match(r).group(1) in nomi)]
+    if len(restano) != len(righe):
+        riscrivi(imp.segreti, "\n".join(restano) + ("\n" if restano else ""))
+
+
 def togli(percorso: str) -> None:
     try:
         os.unlink(percorso)
@@ -334,12 +349,40 @@ def moduli_aggiuntivi(s, imp: Impianto) -> List[str]:
     return [mid for mid in getattr(s, "aggiuntivi", {}).get(imp.profilo, []) if mid in s.moduli]
 
 
+def copie_attive(imp: Impianto) -> bool:
+    """I backup automatici di ogni notte sono accesi? Lo sono se il file dell'impianto ha la voce "copie" e
+    nessuno li ha spenti ("attive": false, scritto dal pulsante "Disattiva")."""
+    return bool(imp.copie) and imp.copie.get("attive", True) is not False
+
+
+def in_uso(s, imp: Impianto, mid: str, installati: Optional[Dict[str, dict]] = None) -> bool:
+    """Il modulo c'e', su questo server?
+
+    Un modulo con i suoi servizi c'e' se e' stato installato. Quello che fa parte dello stack c'e' sempre, con
+    un'eccezione: i pezzi di cui si puo' fare a meno (controlla.SI_PUO_FARE_SENZA), quando il profilo li mette
+    tra gli aggiuntivi. Quelli sono in uso se nel file dell'impianto c'e' la loro voce: la posta quando e' stata
+    impostata, i backup finche' non vengono spenti. Un modulo senza servizi che non fa parte dello stack (non
+    ancora scritto, o gestito da altri) non c'e'."""
+    m = s.moduli[mid]
+    if ha_servizi(m):
+        return mid in (leggi_installati(imp) if installati is None else installati)
+    if m["origine"]["uso"] != "interno":
+        return False
+    if mid in moduli_aggiuntivi(s, imp):
+        if mid == "posta":
+            return bool(imp.posta)
+        if mid == "copie":
+            return copie_attive(imp)
+    return True
+
+
 def classe_del_modulo(s, imp: Impianto, mid: str) -> str:
     """A quale delle tre famiglie appartiene un modulo su questo server.
 
     "sistema": fa parte dello stack (e' scritto qui e non ha servizi da installare): c'e' sempre.
     "necessario": serve perche' il sistema funzioni: si installa con la prima installazione e non si toglie.
-    "aggiuntivo": una funzione in piu': si installa solo se chi amministra lo chiede, e si puo' togliere."""
+    "aggiuntivo": una funzione in piu': si aggiunge solo se chi amministra lo chiede, e si puo' togliere. Lo e'
+    chi il profilo mette tra gli aggiuntivi: anche un pezzo dello stack di cui si puo' fare a meno (posta, backup)."""
     if mid in moduli_aggiuntivi(s, imp):
         return "aggiuntivo"
     m = s.moduli[mid]

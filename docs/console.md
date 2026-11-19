@@ -13,12 +13,14 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
   `2.0.0-alfa.10`), ognuno con la sua spia:
   - **Sistema**: quello che fa parte dello stack e c'è sempre. La pagina "Sistema" (fino al 19/11 si chiamava
     "Console takit": tutto l'insieme è la console, una sua sezione non può chiamarsi così) riguarda il server
-    e lo stack interi: aggiornare lo stack, riavviare il server, il rapporto per l'assistenza. Posta di
-    servizio, copie e sorveglianza hanno la loro pagina.
+    e lo stack interi: aggiornare lo stack, riavviare il server, il rapporto per l'assistenza. La
+    sorveglianza ha la sua pagina.
   - **Moduli**: quelli necessari perché il sistema funzioni (ingresso, login, TAK Server, portale). Si
     installano con la prima installazione; si possono spegnere, non togliere.
-  - **Moduli aggiuntivi**: funzioni in più. Nell'elenco ci sono quelli installati e la voce "Aggiungi o
-    togli", che apre la pagina con tutti: installati, da installare, non ancora disponibili.
+  - **Moduli aggiuntivi**: funzioni in più, di cui il sistema può fare a meno. Dal `2.0.0-alfa.11` ci sono
+    anche **Backup** (fino al 19/11 "Copie di sicurezza") e **Posta di servizio**. Nell'elenco ci sono quelli
+    in uso e la voce "Aggiungi o togli", che apre la pagina con tutti: in uso, da aggiungere, non ancora
+    disponibili.
 
   Sul telefono l'elenco diventa una fila di linguette in alto, nello stesso ordine.
 - **Riepilogo**: una frase che dice come va ("Tutto a posto", "2 moduli da guardare", "Mancano 2 moduli
@@ -81,6 +83,27 @@ vero**, perché oggi nessun modulo aggiuntivo ha una pagina protetta e quelle ri
 
 Un modulo necessario dipende solo da moduli necessari: lo controlla `controlla.py`, perché un modulo
 aggiuntivo su un server può non esserci.
+
+### Posta e backup: aggiuntivi che non si installano
+
+Posta e backup fanno parte dello stack (sono programmi di `strumenti/`, senza contenitori), ma il sistema si
+usa anche senza: sul server centrale il profilo li mette tra gli aggiuntivi (richiesta di Andrea del 19/11).
+Non c'è niente da installare o disinstallare: sono **in uso** oppure no (`impianto.in_uso`).
+
+| | In uso quando | Come si mette in uso | Come si toglie |
+|---|---|---|---|
+| Posta di servizio | il file dell'impianto ha la voce `posta` | "Imposta la posta" (prova prima di salvare) | "Togli la posta": toglie la voce e i due segreti del fornitore |
+| Backup | il file dell'impianto ha la voce `copie`, senza `"attive": false` | "Attiva i backup" | "Disattiva i backup": scrive `"attive": false`; cartella, numero di copie e archivio restano, e restano le copie già fatte |
+
+Su un server nuovo `installa.sh` scrive la voce `copie`: **i backup partono accesi**, la posta no (servono i
+dati del fornitore). Un pezzo non in uso non viene misurato, non fa partire avvisi e non è segnato in rosso;
+al suo posto il Riepilogo mostra un avviso che dice che cosa si perde ("Gli avvisi non arrivano a nessuno",
+"Nessun backup automatico"). Il giro di ogni notte lancia `copie.py copia --da-solo`, che a backup spenti non
+fa nulla; il pulsante "Fai un backup adesso" funziona sempre. La sorveglianza lavora anche senza posta: misura
+e mostra, ma l'avviso resta nella console.
+
+Nella pagina di un pezzo così il pulsante con `id` `attiva` c'è solo quando non è in uso, quello con `id`
+`disattiva` solo quando lo è: sono i due nomi riservati a questo (vedi `contratto-moduli.md`).
 
 Questi pulsanti non stanno nelle schede: la console li mette da sola su ogni modulo che ha la voce `servizi`,
 quindi anche su un modulo aggiunto con un'estensione. Un modulo non installato, spento apposta o non ancora

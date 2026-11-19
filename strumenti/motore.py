@@ -407,7 +407,7 @@ Description=takit: copia di sicurezza
 
 [Service]
 Type=oneshot
-ExecStart={py} {imp.radice}/strumenti/copie.py copia --impianto {file}
+ExecStart={py} {imp.radice}/strumenti/copie.py copia --da-solo --impianto {file}
 SuccessExitStatus=1
 """,
         "takit-copie.timer": testa + """[Unit]

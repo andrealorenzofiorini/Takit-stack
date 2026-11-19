@@ -7,7 +7,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Modulo | Cosa fa | Oggi lo fornisce | Viene da | Stato nello stack |
 |---|---|---|---|---|
 | Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | nessuno | takit-stack | previsto |
-| Copie di sicurezza (`copie`) | Ogni notte raccoglie i dati che le schede dei moduli dichiarano, li cifra e li mette al sicuro, anche fuori dal server. Se manca anche un solo dato dichiarato lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit | takit-stack | in-lavorazione |
+| Backup (`copie`) | Ogni notte copia i dati di tutti i moduli (utenti, certificati, database), li cifra e li mette al sicuro, anche fuori dal server. Se a una copia manca qualcosa lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit | takit-stack | in-lavorazione |
 | Federazione (`federazione`) | Collega un nodo da campo al server centrale: quando c'è un'uscita su internet i due server si riallineano. | nessuno | TAK Server | previsto |
 | Flussi di dati (Node-RED) (`flussi`) | Porta sulla mappa i dati che arrivano da internet: oggi gli elicotteri (ADS-B) e CalTopo. | infra-TAK | Node-RED | previsto |
 | ICARO (`icaro`) | Carte, meteo e pianificazione per gli interventi, con l'app usata dai volontari. Gira su una macchina di un altro gestore: lo stack ne tiene solo il collegamento. | esterno | ICARO | previsto |
@@ -19,7 +19,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Posta di servizio (`posta`) | Gli avvisi dello stack mandati direttamente al fornitore di posta, senza passare da altri programmi del server: un modulo che non risponde o torna a posto, un rimedio che lo stack ha premuto da solo, il giro di notte quando ha qualcosa da dire, una copia da guardare, gli aggiornamenti usciti. Gli stessi dati servono ai moduli che mandano email per conto loro. | infra-TAK | takit-stack | in-lavorazione |
 | Rete radio (mesh2tak) (`rete-radio`) | Porta sulla mappa TAK le radio LoRa (Meshtastic) attraverso i gateway su Raspberry, e ne gestisce la rete da una pagina. | takit | mesh2tak | previsto |
 | Sistema (`sistema`) | Il server e lo stack nel loro insieme: aggiornare lo stack, riavviare il server, preparare un rapporto per l'assistenza. Quello che riguarda un solo modulo sta nella pagina di quel modulo. | takit | takit-stack | in-lavorazione |
-| Sorveglianza (`sorveglianza`) | Ogni pochi minuti misura se i moduli rispondono, come dice la scheda di ciascuno, e manda un'email quando uno cade e quando torna. Un modulo nuovo viene sorvegliato da solo. | takit | takit-stack | in-lavorazione |
+| Sorveglianza (`sorveglianza`) | Ogni pochi minuti misura se i moduli rispondono, come dice la scheda di ciascuno, e, dove la posta è in uso, manda un'email quando uno cade e quando torna. Un modulo nuovo viene sorvegliato da solo. | takit | takit-stack | in-lavorazione |
 | Video (MediaMTX) (`video`) | Riceve e distribuisce video in diretta, per esempio quello di un drone. | infra-TAK | MediaMTX | previsto |
 
 ## Chi offre e chi usa ogni interfaccia
@@ -34,7 +34,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Gestione di utenti e applicazioni (`identita-gestione`) | Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico. Chi la offre risponde, dentro lo stack, a http://identita-server:9000 (su questo server: 127.0.0.1:9000) e accetta come chiave di amministratore il segreto IDENTITA_TOKEN_GESTIONE, che appartiene all'utente di servizio adm_takit-gestione. | identita | portale, rete-radio, sistema |
 | Elenco di utenti e gruppi (LDAP) (`ldap`) | Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali. Chi lo offre risponde, dentro lo stack, al nome takit-elenco sulla porta 3389, con radice dc=takldap (utenti in ou=users, gruppi in ou=groups) e l'utente di servizio cn=adm_ldapservice, la cui password è il segreto LDAP_SERVIZIO_PASSWORD. | identita | nucleo-tak, video (se c'è) |
 | Login unico (OpenID Connect) (`oidc`) | Un programma chiede al login unico chi è l'utente e riceve nome, gruppi e attributi. | identita | icaro |
-| Invio di email (`posta`) | Un modulo consegna un'email (avvisi, inviti) senza sapere quale fornitore la spedisce. | posta | sorveglianza, copie (se c'è), identita (se c'è), portale (se c'è), rete-radio (se c'è) |
+| Invio di email (`posta`) | Un modulo consegna un'email (avvisi, inviti) senza sapere quale fornitore la spedisce. | posta | copie (se c'è), identita (se c'è), portale (se c'è), rete-radio (se c'è), sorveglianza (se c'è) |
 | Fornitore di posta (`smtp-esterno`) | Servizio esterno che spedisce davvero le email (oggi Brevo). | servizio esterno | posta |
 | API del TAK Server (`tak-api`) | API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni, certificati. Chi la offre risponde, dentro lo stack, al suo nome pubblico takserver.<dominio> sulla porta 8443, e lascia in <dati>/nucleo-tak/per-i-servizi/ un certificato di amministratore per gli altri moduli (takit-servizi.p12, la cui password è il segreto TAK_SERVIZI_PASSWORD) e le autorità con cui riconoscere il server (ca.pem). | nucleo-tak | icaro, mappa-web, portale |
 | Arruolamento dei dispositivi (`tak-arruolamento`) | Un dispositivo ottiene il proprio certificato con nome utente e password (porta 8446). | nucleo-tak | icaro |
@@ -62,9 +62,9 @@ Domande aperte:
 
 Lo stack completo su un server sempre collegato a internet. Corrisponde a quello che oggi fa il server takit con infra-TAK e i programmi di takit.
 
-Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, posta, copie, sorveglianza.
+Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, sorveglianza.
 
-Moduli aggiuntivi (si installano su richiesta e si possono togliere): rete-radio, icaro, flussi, mappa-web.
+Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, icaro, flussi, mappa-web.
 
 Servizi esterni: smtp-esterno, archivio-s3.
 

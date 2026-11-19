@@ -82,11 +82,15 @@ class Regole(unittest.TestCase):
             stack["profili"]["centrale"]["moduli"].append("radar")
         self.assertEqual(self.carica(due, aggiuntivi=["meteo", "radar"]).errori, [])
 
-    def test_quello_che_fa_parte_dello_stack_non_puo_essere_aggiuntivo(self):
-        def interno(stack):
-            stack["moduli"]["copie"]["origine"]["uso"] = "interno"
-        self.assert_un_errore_con(self.carica(interno, aggiuntivi=["copie"]).errori,
-                                  "'copie' fa parte dello stack e c'e' sempre: non puo' essere aggiuntivo")
+    def test_dei_pezzi_dello_stack_solo_posta_e_backup_possono_essere_aggiuntivi(self):
+        """Fanno parte dello stack e non si installano, ma se ne puo' fare a meno. Degli altri pezzi no."""
+        def interni(stack):
+            for mid in ("copie", "meteo"):
+                stack["moduli"][mid]["origine"]["uso"] = "interno"
+        self.assertEqual(self.carica(interni, aggiuntivi=["copie"]).errori, [])
+        self.assert_un_errore_con(self.carica(interni, aggiuntivi=["meteo"]).errori,
+                                  "'meteo' fa parte dello stack e non se ne fa a meno: non puo' essere aggiuntivo")
+        self.assertEqual(controlla.SI_PUO_FARE_SENZA, ("posta", "copie"))
 
     def test_un_profilo_che_ne_estende_un_altro_ne_prende_anche_gli_aggiuntivi(self):
         def figlio(stack):
@@ -121,8 +125,8 @@ class RepositoryVero(unittest.TestCase):
         for m in stato["moduli"]:
             famiglie.setdefault(m["classe"], []).append(m["id"])
         self.assertEqual(famiglie, {"necessario": ["ingresso", "identita", "nucleo-tak", "portale"],
-                                    "sistema": ["sistema", "posta", "copie", "sorveglianza"],
-                                    "aggiuntivo": ["rete-radio", "icaro", "flussi", "mappa-web"]})
+                                    "sistema": ["sistema", "sorveglianza"],
+                                    "aggiuntivo": ["copie", "posta", "rete-radio", "icaro", "flussi", "mappa-web"]})
 
     def test_i_moduli_necessari_sono_quelli_che_si_installano(self):
         """Necessario vuol dire "si installa con la prima installazione": ognuno deve avere i suoi servizi."""
@@ -190,6 +194,172 @@ class RepositoryVero(unittest.TestCase):
         self.assertIn("moduli/sistema/azioni/memoria-di-scambio.sh", testo)
 
 
+class PostaEBackup(unittest.TestCase):
+    """Posta e backup fanno parte dello stack, ma il sistema si usa anche senza: sul server centrale sono moduli
+    aggiuntivi. Non si installano: sono "in uso" quando nel file dell'impianto c'e' la loro voce."""
+
+    def impianto(self, **voci):
+        base = finto.cartella_temporanea(self)
+        self.file = os.path.join(base, "impianto.json")
+        d = {"formato": 1, "profilo": "centrale", "dominio": "lab.esempio.org", "radice": RADICE,
+             "lavoro": os.path.join(base, "lavoro"), "segreti": os.path.join(base, "segreti.env"),
+             "dati": os.path.join(base, "dati")}
+        d.update(voci)
+        with open(self.file, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        os.chmod(self.file, 0o640)
+        with open(d["segreti"], "w", encoding="utf-8") as f:
+            f.write("ALTRO_SEGRETO=resta-dov-e\nPOSTA_UTENTE=utente@fornitore\nPOSTA_PASSWORD=chiave-del-fornitore\n")
+        os.chmod(d["segreti"], 0o600)
+        imp = lib.leggi_impianto(self.file)
+        for x in (c.LAVORI, c.TMP, c.ESITI):
+            os.makedirs(imp.p(*x))
+        return imp
+
+    POSTA = {"server": "smtp.esempio.org", "porta": 587, "mittente": "takit@esempio.org", "destinatari": ["anna@esempio.org"]}
+
+    def lancia(self, programma, *argomenti):
+        import contextlib
+        import io
+        testo = io.StringIO()
+        with contextlib.redirect_stdout(testo):
+            codice = programma.main(list(argomenti) + ["--impianto", self.file])
+        return codice, testo.getvalue()
+
+    def per_id(self, imp):
+        return {m["id"]: m for m in c.genera_stato(imp)["moduli"]}
+
+    def test_la_posta_e_in_uso_quando_e_impostata(self):
+        senza = self.per_id(self.impianto())
+        self.assertEqual((senza["posta"]["classe"], senza["posta"]["in_uso"]), ("aggiuntivo", False))
+        self.assertEqual(senza["posta"]["senza"]["titolo"], "Gli avvisi non arrivano a nessuno")
+        self.assertEqual(senza["posta"]["salute"]["tipo"], "ignoto", "non in uso: non si misura e non si segna in rosso")
+        con = self.per_id(self.impianto(posta=self.POSTA))
+        self.assertTrue(con["posta"]["in_uso"])
+        self.assertIsNone(con["posta"]["senza"])
+        self.assertNotEqual(con["posta"]["salute"]["tipo"], "ignoto")
+
+    def test_i_backup_sono_in_uso_finche_non_vengono_spenti(self):
+        mai = self.per_id(self.impianto())
+        self.assertFalse(mai["copie"]["in_uso"])
+        self.assertEqual(mai["copie"]["senza"]["titolo"], "Nessun backup automatico")
+        accesi = self.per_id(self.impianto(copie={"cartella": "/var/lib/takit-stack/copie"}))
+        self.assertEqual((accesi["copie"]["nome"], accesi["copie"]["in_uso"], accesi["copie"]["senza"]), ("Backup", True, None))
+        spenti = self.per_id(self.impianto(copie={"cartella": "/var/lib/takit-stack/copie", "attive": False}))
+        self.assertFalse(spenti["copie"]["in_uso"])
+        self.assertEqual(spenti["copie"]["salute"]["tipo"], "ignoto")
+        with self.assertRaises(ValueError):
+            self.impianto(copie={"cartella": "/var/lib/takit-stack/copie", "attive": "no"})
+
+    def test_dove_non_sono_aggiuntivi_restano_sempre_in_uso(self):
+        """Lo decide il profilo: in uno che non li mette tra gli aggiuntivi fanno parte del sistema, come prima."""
+        stack = finto.stack_buono()
+        for mid in ("posta", "copie"):
+            stack["moduli"][mid] = finto.modulo(mid, tipo="strumento", origine={"progetto": "x", "indirizzo": "", "licenza": "GPL-3.0", "uso": "interno"})
+        stack["profili"]["centrale"] = finto.profilo("centrale", ["ingresso", "identita", "copie", "posta"])
+        radice = finto.scrivi_repository(self, stack)
+        imp = c.Impianto("centrale", radice=radice, dominio="esempio.org", lavoro=finto.cartella_temporanea(self))
+        s = controlla.carica(radice)
+        self.assertEqual(s.errori, [])
+        for mid in ("posta", "copie"):
+            self.assertEqual((lib.classe_del_modulo(s, imp, mid), lib.in_uso(s, imp, mid)), ("sistema", True))
+
+    def test_spegnere_e_riaccendere_i_backup_non_perde_le_impostazioni(self):
+        import copie
+        archivio = {"indirizzo": "https://esempio.r2.cloudflarestorage.com", "contenitore": "takit-copie"}
+        self.impianto(copie={"cartella": "/var/lib/takit-stack/copie", "tieni": 14, "archivio": archivio})
+        codice, testo = self.lancia(copie, "disattiva")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("✔ I backup automatici sono spenti", testo)
+        self.assertIn("! Senza backup, se il disco di questo server si rompe", testo)
+        self.assertIn("\"Fai un backup adesso\" funziona ancora, a mano.", testo)
+        with open(self.file, encoding="utf-8") as f:
+            voce = json.load(f)["copie"]
+        self.assertEqual(voce, {"cartella": "/var/lib/takit-stack/copie", "tieni": 14, "archivio": archivio, "attive": False})
+        self.assertEqual(os.stat(self.file).st_mode & 0o777, 0o640, "il file dell'impianto tiene i permessi che aveva")
+        self.assertFalse(lib.copie_attive(lib.leggi_impianto(self.file)))
+        self.assertIn("erano già spenti", self.lancia(copie, "disattiva")[1])
+        # il giro di ogni notte, a backup spenti, non fa nulla e non e' un errore
+        codice, testo = self.lancia(copie, "copia", "--da-solo")
+        self.assertEqual(codice, 0)
+        self.assertIn("I backup automatici sono spenti su questo server", testo)
+        codice, testo = self.lancia(copie, "attiva")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("✔ I backup automatici sono accesi.", testo)
+        self.assertNotIn("restano solo su questo server", testo)        # qui l'archivio fuori dal server c'e'
+        with open(self.file, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["copie"], {"cartella": "/var/lib/takit-stack/copie", "tieni": 14, "archivio": archivio})
+        self.assertTrue(lib.copie_attive(lib.leggi_impianto(self.file)))
+
+    def test_i_backup_si_attivano_anche_dove_non_sono_mai_stati_impostati(self):
+        import copie
+        imp = self.impianto()
+        codice, testo = self.lancia(copie, "copia", "--da-solo")
+        self.assertEqual(codice, 0, "mai impostati: per il giro di notte non e' un guasto")
+        self.assertIn("erano già spenti", self.lancia(copie, "disattiva")[1])
+        codice, testo = self.lancia(copie, "attiva")
+        self.assertEqual(codice, 0, testo)
+        attesa = os.path.join(os.path.dirname(imp.dati), "copie")          # accanto ai dati, come fa installa.sh
+        self.assertIn(f"cifrati, in {attesa}.", testo)
+        self.assertIn("! Le copie restano solo su questo server", testo)
+        self.assertEqual(lib.leggi_impianto(self.file).copie["cartella"], attesa)
+
+    def test_il_giro_di_ogni_notte_parte_dicendo_che_e_lui(self):
+        imp = self.impianto()
+        self.assertIn("strumenti/copie.py copia --da-solo --impianto", motore.unita_di_sistema(imp)["takit-copie.service"])
+        with open(os.path.join(RADICE, "moduli", "copie", "azioni", "copia.sh"), encoding="utf-8") as f:
+            self.assertNotIn("--da-solo", f.read(), "il pulsante fa la copia anche a backup automatici spenti")
+
+    def test_togliere_la_posta_toglie_anche_la_chiave_del_fornitore(self):
+        import posta
+        self.impianto(posta=self.POSTA, copie={"cartella": "/var/lib/takit-stack/copie"})
+        codice, testo = self.lancia(posta, "togli")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("✔ La posta è stata tolta", testo)
+        self.assertIn("✔ Nome utente e chiave del fornitore non sono più su questo server.", testo)
+        self.assertIn("si vedono solo aprendo la console", testo)
+        imp = lib.leggi_impianto(self.file)
+        self.assertIsNone(imp.posta)
+        self.assertEqual(imp.copie["cartella"], "/var/lib/takit-stack/copie", "il resto del file non si tocca")
+        with open(imp.segreti, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "ALTRO_SEGRETO=resta-dov-e\n")
+        self.assertEqual(os.stat(imp.segreti).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(self.file).st_mode & 0o777, 0o640)
+        self.assertNotIn("chiave-del-fornitore", testo)
+        codice, testo = self.lancia(posta, "togli")
+        self.assertEqual(codice, 0)
+        self.assertIn("non era impostata: non c'era niente da togliere", testo)
+
+    def test_le_schede_hanno_i_pulsanti_per_entrare_e_uscire_dall_uso(self):
+        def scheda(mid):
+            with open(os.path.join(RADICE, "moduli", mid, "modulo.json"), encoding="utf-8") as f:
+                return json.load(f)
+        backup, posta, sorveglianza = scheda("copie"), scheda("posta"), scheda("sorveglianza")
+        self.assertEqual(backup["nome"], "Backup")
+        self.assertEqual([(a["id"], a["nome"]) for a in backup["azioni"]],
+                         [("attiva", "Attiva i backup"), ("copia", "Fai un backup adesso"),
+                          ("verifica", "Verifica l'ultimo backup"), ("disattiva", "Disattiva i backup")])
+        self.assertEqual([a["id"] for a in posta["azioni"]], ["imposta", "prova", "disattiva"])
+        self.assertEqual(posta["azioni"][2]["nome"], "Togli la posta")
+        for m in (backup, posta):
+            togli = next(a for a in m["azioni"] if a["id"] == "disattiva")
+            self.assertTrue(togli.get("conferma"), "uscire dall'uso e' un'azione delicata")
+            for a in m["azioni"]:
+                self.assertTrue(os.path.isfile(os.path.join(RADICE, "moduli", m["id"], a["file"])), a["file"])
+        # la sorveglianza lavora anche senza posta: misura e mostra, solo non avvisa per email
+        self.assertEqual((sorveglianza["usa"], sorveglianza["usa_se_presente"]), ([], ["posta"]))
+
+    def test_la_pagina_mostra_i_pulsanti_secondo_l_uso(self):
+        t = pagina()
+        self.assertIn('const delloStack=m=>classe(m)==="aggiuntivo"&&!m.sistema&&m.stato!=="previsto";', t)
+        self.assertIn('const azioni=delloStack(m)?m.azioni.filter(a=>a.id!==(fuori?"disattiva":"attiva")):m.azioni;', t)
+        self.assertIn('if(delloStack(m)&&!inUso(m))return {tipo:"",testo:"Non in uso",perche:""};', t)
+        self.assertIn("const siPuoAggiungere=m=>!inUso(m)&&(!!m.sistema||delloStack(m));", t)
+        # e il Riepilogo dice che cosa si perde, come avviso
+        self.assertIn("for(const m of stato.moduli.filter(x=>x.senza&&!stato.errori.length)){", t)
+        self.assertIn('k=el("section","carta senza"), r=el("div","cartello");r.append(segno("avviso"))', t)
+
+
 class Pagina(unittest.TestCase):
     """La pagina: le sezioni per famiglia, la pagina degli aggiuntivi, il pulsante che toglie."""
 
@@ -198,14 +368,15 @@ class Pagina(unittest.TestCase):
         self.assertIn('famiglia("Sistema",stato.moduli.filter(m=>classe(m)==="sistema"));', t)
         self.assertIn('famiglia("Moduli",stato.moduli.filter(m=>classe(m)==="necessario"));', t)
         self.assertIn('voce("aggiuntivi","Aggiungi o togli"', t)
+        self.assertIn('famiglia("Moduli aggiuntivi",inPiu.filter(inUso));', t)
         self.assertIn('gruppo("Sistema",della("sistema"))', t)
         self.assertIn('gruppo("Moduli",della("necessario"))', t)
-        for vecchio in ("In uso su questo server", "Non ancora disponibili (", 'gruppo("Da installare"'):
+        for vecchio in ('"In uso su questo server":"Moduli"', "Non ancora disponibili (", 'gruppo("Da installare"'):
             self.assertNotIn(vecchio, t)
 
     def test_un_aggiuntivo_non_installato_non_pesa_sul_verdetto(self):
         t = pagina()
-        self.assertIn('const conta=m=>classe(m)!=="aggiuntivo"||eInstallato(m);', t)
+        self.assertIn('const conta=m=>classe(m)!=="aggiuntivo"||inUso(m);', t)
         self.assertIn("const stati=stato.moduli.filter(conta).map(", t)
 
     def test_la_prima_installazione_ha_la_sua_strada(self):
@@ -218,7 +389,7 @@ class Pagina(unittest.TestCase):
         t = pagina()
         self.assertIn("function pannelloAggiuntivi(p){", t)
         self.assertIn('else if(scheda==="aggiuntivi"){p.append(el("h1",null,"Moduli aggiuntivi"));pannelloAggiuntivi(p);}', t)
-        for titolo in ("Installati su questo server", "Si possono installare", "Non ancora disponibili"):
+        for titolo in ("In uso su questo server", "Si possono aggiungere", "Non ancora disponibili"):
             self.assertIn(titolo, t)
 
     def test_disinstalla_c_e_solo_per_un_aggiuntivo_installato(self):

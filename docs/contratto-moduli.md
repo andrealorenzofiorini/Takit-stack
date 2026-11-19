@@ -217,13 +217,17 @@ La console divide i moduli di un server in tre famiglie (`impianto.classe_del_mo
 
 | Famiglia | Chi ne fa parte | Che cosa vuol dire |
 |---|---|---|
-| `sistema` | I moduli scritti in questo repository (`origine.uso` = `interno`) che non hanno `servizi` | Fanno parte dello stack: ci sono sempre, non si installano e non si tolgono |
+| `sistema` | I moduli scritti in questo repository (`origine.uso` = `interno`) che non hanno `servizi`, se il profilo non li mette tra gli aggiuntivi | Fanno parte dello stack: ci sono sempre, non si installano e non si tolgono |
 | `necessario` | Gli altri moduli del profilo che non sono tra gli `aggiuntivi` | Servono perché il sistema funzioni: si installano con la prima installazione, si spengono ma non si tolgono |
-| `aggiuntivo` | Quelli elencati in `aggiuntivi` | Si installano su richiesta e si disinstallano; i loro dati restano sul server |
+| `aggiuntivo` | Quelli elencati in `aggiuntivi` | Si aggiungono su richiesta e si tolgono; i loro dati restano sul server |
 
 Regole controllate da `controlla.py`: un aggiuntivo deve essere tra i `moduli` del profilo; un modulo
-necessario non può richiedere un modulo aggiuntivo né usare un'interfaccia che offre solo un aggiuntivo; un
-modulo della famiglia `sistema` non può essere aggiuntivo. La voce non cambia il formato del profilo: una
+necessario non può richiedere un modulo aggiuntivo né usare un'interfaccia che offre solo un aggiuntivo (se
+gli basta quando c'è, la mette in `usa_se_presente`); dei pezzi dello stack possono essere aggiuntivi solo
+quelli di cui si può fare a meno, `posta` e `copie` (`controlla.SI_PUO_FARE_SENZA`). Questi non si installano:
+sono "in uso" quando il file dell'impianto ha la loro voce (`impianto.in_uso`), e nella loro scheda i pulsanti
+con `id` `attiva` e `disattiva` sono riservati: la console mostra il primo solo quando il pezzo non è in uso,
+il secondo solo quando lo è. La voce non cambia il formato del profilo: una
 versione più vecchia dello stack la segnala tra le cose da guardare e va avanti.
 
 Il modulo `sistema` (fino al 19/11/2026 si chiamava `console`) è la scheda della console stessa: porta i

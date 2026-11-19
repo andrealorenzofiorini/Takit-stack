@@ -27,7 +27,7 @@ import urllib.request
 from typing import Dict, List
 
 import posta
-from impianto import (Impianto, almeno, ambiente_azione, carica_stack, file_sicuro, ha_servizi, lancia_e_segui,
+from impianto import (Impianto, almeno, ambiente_azione, carica_stack, file_sicuro, ha_servizi, in_uso, lancia_e_segui,
                       leggi_impianto, leggi_installati, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti,
                       scrivi_json)
 
@@ -101,8 +101,10 @@ def misura_tutti(s, imp: Impianto) -> Dict[str, dict]:
 
     def una(mid: str) -> None:
         m = s.moduli[mid]
-        if m["stato"] == "previsto" or (ha_servizi(m) and not installati.get(mid, {}).get("acceso")):
-            # non ancora fornito da questo stack, non installato, o spento apposta:
+        if (m["stato"] == "previsto" or (ha_servizi(m) and not installati.get(mid, {}).get("acceso"))
+                or (m["origine"]["uso"] == "interno" and not ha_servizi(m) and not in_uso(s, imp, mid, installati))):
+            # non ancora fornito da questo stack, non installato, spento apposta, o un pezzo dello stack che su
+            # questo server non si usa (la posta mai impostata, i backup spenti):
             # non e' un guasto e non deve far partire avvisi
             misure[mid] = {"tipo": "ignoto", "testo": ""}
             return
@@ -166,7 +168,12 @@ def giro(imp: Impianto) -> int:
             testo += f"Console: https://admin.{imp.dominio}/\n"
         riuscito, esito = posta.manda(imp, oggetto, testo)
         avviso = esito if riuscito else "NON MANDATO: " + esito
-        print(("✔ avviso mandato: " if riuscito else "ERRORE: avviso non mandato: ") + esito)
+        if riuscito:
+            print("✔ avviso mandato: " + esito)
+        elif imp.posta:
+            print("ERRORE: avviso non mandato: " + esito)
+        else:       # dove la posta non si usa non e' un errore: quello che e' successo si vede nella console
+            print("  avviso non mandato per email: su questo server la posta non è in uso. Si vede nella console.")
     campanello = ""
     if imp.campanello and not ancora_giu:
         indirizzo = leggi_segreti(imp).get("SORVEGLIANZA_CAMPANELLO", "")

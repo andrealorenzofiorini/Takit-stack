@@ -28,7 +28,7 @@ from email.utils import formatdate, make_msgid
 from typing import Dict, List, Optional, Tuple
 
 from impianto import (RE_EMAIL, RE_OSPITE, RE_SEGRETO_SICURO, Impianto, cambia_segreti, leggi_impianto, leggi_json,
-                      leggi_segreti, riscrivi, scrivi, scrivi_json, togli)
+                      leggi_segreti, riscrivi, scrivi, scrivi_json, togli, togli_segreti)
 
 ULTIMO = ("posta.json",)
 
@@ -141,7 +141,7 @@ def imposta(percorso: str, imp: Impianto, righe: List[str]) -> int:
                                f"Da adesso gli avvisi di {dove} arrivano a: {', '.join(a_chi)}.\n"
                                "Arrivano quando un modulo smette di rispondere o torna a posto, quando lo stack preme da solo "
                                "un rimedio, quando il giro di notte ha qualcosa da dire (per esempio un certificato che sta per "
-                               "scadere), quando una copia di sicurezza è da guardare e quando escono aggiornamenti.\n")
+                               "scadere), quando un backup è da guardare e quando escono aggiornamenti.\n")
     if not riuscito:
         print(f"ERRORE: l'email di prova non è partita: {esito}.")
         if "non accetta nome utente e password" in esito:
@@ -177,9 +177,42 @@ def imposta(percorso: str, imp: Impianto, righe: List[str]) -> int:
     return 0
 
 
+def togli_la_posta(percorso: str, imp: Impianto) -> int:
+    """Toglie la posta da questo server: lo stack non manda piu' email, e nome utente e chiave del fornitore non
+    restano sul disco. E' il "togli" di un modulo aggiuntivo che non ha servizi da disinstallare."""
+    print("== In breve")
+    if not imp.posta:
+        print("✔ La posta non era impostata: non c'era niente da togliere.")
+        return 0
+    try:
+        with open(percorso, encoding="utf-8") as f:
+            dati = json.load(f)
+        dati.pop("posta", None)
+        prova = f"{percorso}.prova-{os.getpid()}.json"
+        scrivi(prova, json.dumps(dati, ensure_ascii=False, indent=2) + "\n", 0o600)
+        try:
+            leggi_impianto(prova)
+        finally:
+            togli(prova)
+        riscrivi(percorso, json.dumps(dati, ensure_ascii=False, indent=2) + "\n")
+    except (OSError, ValueError) as e:
+        print(f"ERRORE: non sono riuscito a cambiare il file dell'impianto: {str(e)[:200]}. La posta resta com'era.")
+        return 1
+    print("✔ La posta è stata tolta: da adesso lo stack non manda più email.")
+    try:
+        togli_segreti(imp, ("POSTA_UTENTE", "POSTA_PASSWORD"))
+        print("✔ Nome utente e chiave del fornitore non sono più su questo server.")
+    except OSError as e:
+        print(f"! Nome utente e chiave del fornitore sono rimasti nel file dei segreti ({str(e)[:120]}): non vengono più usati.")
+    print("! Da adesso un modulo che si ferma, un backup non riuscito o un certificato che sta per scadere si vedono "
+          "solo aprendo la console.")
+    print("  Per rimetterla: \"Imposta la posta\".")
+    return 0
+
+
 def main(argomenti=None) -> int:
     ap = argparse.ArgumentParser(description="Posta di servizio dello stack.")
-    ap.add_argument("comando", choices=("prova", "stato", "imposta"))
+    ap.add_argument("comando", choices=("prova", "stato", "imposta", "togli"))
     ap.add_argument("--impianto", required=True)
     a = ap.parse_args(argomenti)
     try:
@@ -187,6 +220,8 @@ def main(argomenti=None) -> int:
     except ValueError as e:
         print(f"ERRORE: {e}")
         return 2
+    if a.comando == "togli":
+        return togli_la_posta(a.impianto, imp)
     if a.comando == "imposta":
         return imposta(a.impianto, imp, sys.stdin.read().split("\n"))
     if a.comando == "prova":

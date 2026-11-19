@@ -54,6 +54,7 @@ import misure as macchina  # noqa: E402  (qui dentro "misure" sono gia' quelle d
 import posta  # noqa: E402
 import salute  # noqa: E402
 from impianto import (ATTESA_SCRIPT, RE_EMAIL, RISPOSTE, Impianto, ambiente_azione, carica_stack, classe_del_modulo, domande_di,  # noqa: E402,F401
+                      in_uso,
                       domande_senza_risposta, e_installato, interfacce_pronte, risposte_del_modulo,
                       file_sicuro, ha_servizi, lancia_e_segui, leggi, leggi_impianto, leggi_installati, leggi_json,
                       leggi_segreti, moduli_in_uso, nascondi_segreti, pulisci_uscita, scrivi, scrivi_json, togli)
@@ -66,10 +67,19 @@ AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni",
                      "sistema-disinstalla": "Disinstalla"}
 # Il modulo "sistema" fino al 19/11/2026 si chiamava "console": i risultati salvati con quel nome sono suoi
 MODULI_DI_PRIMA = {"console": "sistema"}
+# Che cosa si perde quando un pezzo dello stack di cui si puo' fare a meno non e' in uso. Il Riepilogo lo dice,
+# come avviso e non come guasto: chi amministra puo' decidere di farne a meno, ma deve saperlo.
+SENZA = {
+    "posta": ("Gli avvisi non arrivano a nessuno",
+              "La posta non è in uso: se un modulo si ferma lo stack se ne accorge, ma tu lo scopri solo aprendo questa pagina."),
+    "copie": ("Nessun backup automatico",
+              "I backup sono spenti: se il disco di questo server si rompe si perdono utenti, certificati e dati dei "
+              "moduli, e tutti i telefoni vanno arruolati da capo."),
+}
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.10"
+VERSIONE = "2.0.0-alfa.11"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -390,10 +400,16 @@ def genera_stato(imp: Impianto) -> dict:
     for mid in moduli_in_uso(s, imp):
         m = s.moduli[mid]
         ultimo = next((e for e in esiti if e.get("modulo") == mid), None)
+        famiglia, usato = classe_del_modulo(s, imp, mid), in_uso(s, imp, mid, installati)
+        senza = SENZA.get(mid) if famiglia == "aggiuntivo" and not usato else None
         moduli.append({
             "id": mid, "nome": m["nome"], "descrizione": m["descrizione"], "tipo": m["tipo"], "stato": m["stato"],
-            # "sistema" (fa parte dello stack), "necessario" o "aggiuntivo" (si installa su richiesta, si toglie)
-            "classe": classe_del_modulo(s, imp, mid),
+            # "sistema" (fa parte dello stack), "necessario" o "aggiuntivo" (si aggiunge su richiesta, si toglie)
+            "classe": famiglia,
+            # c'e', su questo server? Per un modulo con i suoi servizi vuol dire installato; per un pezzo dello stack
+            # di cui si puo' fare a meno (posta, backup) vuol dire impostato e non spento
+            "in_uso": usato,
+            "senza": {"titolo": senza[0], "testo": senza[1]} if senza else None,
             "estensione": s.estensione_di.get(mid) or "",
             "icona": m.get("icona", "") if controlla.almeno(m, 2) else "",
             "oggi": {"fornitore": m["oggi"]["fornitore"], "nota": m["oggi"]["nota"]},

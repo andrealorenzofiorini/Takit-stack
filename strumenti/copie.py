@@ -10,9 +10,15 @@ Una copia a cui manca anche un solo dato dichiarato e' "incompleta": viene tenut
 forte, con un'email. Un dato che la scheda dichiara senza dire dove sta conta come mancante.
 
 Uso
-  copie.py copia    --impianto FILE    fa una copia adesso
-  copie.py verifica --impianto FILE    riapre l'ultima copia e controlla che ci sia tutto quello che le schede dichiarano
-  copie.py stato    --impianto FILE    dice quando e' stata fatta l'ultima copia riuscita
+  copie.py copia     --impianto FILE    fa una copia adesso (con --da-solo, come la lancia il giro di ogni notte:
+                                        se i backup automatici sono spenti non fa nulla e non si lamenta)
+  copie.py verifica  --impianto FILE    riapre l'ultima copia e controlla che ci sia tutto quello che le schede dichiarano
+  copie.py stato     --impianto FILE    dice quando e' stata fatta l'ultima copia riuscita
+  copie.py attiva    --impianto FILE    accende i backup automatici di ogni notte
+  copie.py disattiva --impianto FILE    li spegne: le copie gia' fatte e le impostazioni restano
+
+Nella console il modulo si chiama "Backup" (dal 19/11/2026; prima "Copie di sicurezza"). Dove il profilo lo mette
+tra i moduli aggiuntivi si puo' spegnere: nel file dell'impianto la voce "copie" prende "attive": false.
 
 La chiave che cifra le copie e' il segreto COPIE_CHIAVE_CIFRATURA: senza, una copia non si riapre.
 Va conservata anche fuori dal server.
@@ -32,8 +38,9 @@ from typing import Dict, List, Optional, Tuple
 
 import archivio_s3
 import posta
-from impianto import (Impianto, almeno, ambiente_azione, carica_stack, file_sicuro, lancia_e_segui, leggi_impianto,
-                      leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti, scrivi_json)
+from impianto import (Impianto, almeno, ambiente_azione, carica_stack, copie_attive, file_sicuro, lancia_e_segui,
+                      leggi_impianto, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti, riscrivi, scrivi,
+                      scrivi_json, togli)
 
 FILE = ("copie.json",)
 RE_NOME_COPIA = re.compile(r"^takit-\d{8}-\d{6}\.tar\.gz\.gpg$")
@@ -150,8 +157,12 @@ def grandezza(n: int) -> str:
     return ""
 
 
-def fai_copia(imp: Impianto) -> int:
+def fai_copia(imp: Impianto, da_solo: bool = False) -> int:
     print("== Copia di sicurezza")
+    if da_solo and not copie_attive(imp):
+        # il giro di ogni notte: dove i backup automatici sono spenti (o mai impostati) non e' un guasto
+        print("I backup automatici sono spenti su questo server: questa notte non si fa la copia.")
+        return 0
     if not imp.copie:
         print("ERRORE: nel file dell'impianto manca la voce 'copie': non so dove mettere le copie.")
         return 2
@@ -304,17 +315,70 @@ def stato(imp: Impianto) -> int:
     return 0 if ore <= VECCHIA_ORE else 1
 
 
+def accendi_o_spegni(percorso: str, imp: Impianto, accese: bool) -> int:
+    """Accende o spegne i backup automatici di ogni notte. Spegnerli non cancella nulla: le copie gia' fatte
+    restano, e restano le impostazioni (dove metterle, quante tenerne, l'archivio fuori dal server)."""
+    print("== In breve")
+    try:
+        with open(percorso, encoding="utf-8") as f:
+            dati = json.load(f)
+        voce = dati.get("copie") if isinstance(dati.get("copie"), dict) else None
+        if voce is None and not accese:
+            print("✔ I backup automatici erano già spenti: non c'era niente da cambiare.")
+            return 0
+        if voce is None:
+            # un server su cui non sono mai stati impostati: la cartella accanto a quella dei dati, come fa installa.sh
+            voce = {"cartella": os.path.join(os.path.dirname(imp.dati.rstrip("/")), "copie")}
+        erano_accese = "copie" in dati and voce.get("attive", True) is not False
+        if accese:
+            voce.pop("attive", None)
+        else:
+            voce["attive"] = False
+        dati["copie"] = voce
+        prova = f"{percorso}.prova-{os.getpid()}.json"
+        scrivi(prova, json.dumps(dati, ensure_ascii=False, indent=2) + "\n", 0o600)
+        try:
+            leggi_impianto(prova)
+        finally:
+            togli(prova)
+        riscrivi(percorso, json.dumps(dati, ensure_ascii=False, indent=2) + "\n")
+    except (OSError, ValueError) as e:
+        print(f"ERRORE: non sono riuscito a cambiare il file dell'impianto: {str(e)[:200]}. Non ho cambiato niente.")
+        return 1
+    if accese:
+        print("✔ I backup automatici " + ("erano già accesi." if erano_accese else "sono accesi.")
+              + f" Ogni notte lo stack copia i dati dei moduli, cifrati, in {voce['cartella']}.")
+        if not voce.get("archivio"):
+            print("! Le copie restano solo su questo server: se si rompe il disco si perdono anche loro. "
+                  "L'archivio fuori dal server non è ancora impostato.")
+        if not erano_accese:
+            print("  Per avere subito il primo, premi \"Fai un backup adesso\".")
+    else:
+        print("✔ I backup automatici " + ("sono spenti: da questa notte lo stack non copia più i dati dei moduli."
+                                           if erano_accese else "erano già spenti."))
+        print(f"  Le copie già fatte restano in {voce['cartella']}. \"Fai un backup adesso\" funziona ancora, a mano.")
+        print("! Senza backup, se il disco di questo server si rompe si perdono utenti, certificati e dati dei moduli: "
+              "tutti i telefoni andrebbero arruolati da capo.")
+    return 0
+
+
 def main(argomenti=None) -> int:
     ap = argparse.ArgumentParser(description="Copie di sicurezza dello stack.")
-    ap.add_argument("comando", choices=("copia", "verifica", "stato"))
+    ap.add_argument("comando", choices=("copia", "verifica", "stato", "attiva", "disattiva"))
     ap.add_argument("--impianto", required=True)
+    ap.add_argument("--da-solo", action="store_true",
+                    help="e' il giro di ogni notte: se i backup automatici sono spenti non fa nulla")
     a = ap.parse_args(argomenti)
     try:
         imp = leggi_impianto(a.impianto)
     except ValueError as e:
         print(f"ERRORE: {e}")
         return 2
-    return {"copia": fai_copia, "verifica": verifica, "stato": stato}[a.comando](imp)
+    if a.comando in ("attiva", "disattiva"):
+        return accendi_o_spegni(a.impianto, imp, a.comando == "attiva")
+    if a.comando == "copia":
+        return fai_copia(imp, a.da_solo)
+    return {"verifica": verifica, "stato": stato}[a.comando](imp)
 
 
 if __name__ == "__main__":

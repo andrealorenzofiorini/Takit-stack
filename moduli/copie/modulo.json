@@ -1,9 +1,9 @@
 {
   "formato": 3,
   "id": "copie",
-  "nome": "Copie di sicurezza",
+  "nome": "Backup",
   "icona": "archivio",
-  "descrizione": "Ogni notte raccoglie i dati che le schede dei moduli dichiarano, li cifra e li mette al sicuro, anche fuori dal server. Se manca anche un solo dato dichiarato lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono.",
+  "descrizione": "Ogni notte copia i dati di tutti i moduli (utenti, certificati, database), li cifra e li mette al sicuro, anche fuori dal server. Se a una copia manca qualcosa lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono.",
   "tipo": "strumento",
   "stato": "in-lavorazione",
   "oggi": {"fornitore": "takit", "nota": "Sul server in funzione c'è la copia di Takit-admin verso Cloudflare R2, con un elenco fisso di cose da copiare. Questa legge le schede."},
@@ -18,7 +18,12 @@
   "controllo": {"tipo": "stato", "bersaglio": "ultima copia riuscita da meno di 36 ore", "file": "controllo/stato.sh"},
   "segreti_forniti": ["COPIE_ARCHIVIO_ID", "COPIE_ARCHIVIO_SEGRETO"],
   "azioni": [
-    {"id": "copia", "nome": "Fai una copia adesso", "descrizione": "Raccoglie i dati di tutti i moduli, li cifra e li mette al sicuro.", "file": "azioni/copia.sh", "argomenti": [], "evidenza": true},
-    {"id": "verifica", "nome": "Verifica l'ultima copia", "descrizione": "La riapre e controlla che ci sia tutto quello che le schede dichiarano.", "file": "azioni/verifica.sh", "argomenti": []}
+    {"id": "attiva", "nome": "Attiva i backup", "descrizione": "Da questa notte lo stack copia da solo i dati di tutti i moduli, cifrati. Non chiede nulla.", "file": "azioni/attiva.sh", "argomenti": [], "evidenza": true},
+    {"id": "copia", "nome": "Fai un backup adesso", "descrizione": "Raccoglie i dati di tutti i moduli, li cifra e li mette al sicuro.", "file": "azioni/copia.sh", "argomenti": [], "evidenza": true},
+    {"id": "verifica", "nome": "Verifica l'ultimo backup", "descrizione": "Lo riapre e controlla che ci sia tutto quello che le schede dichiarano.", "file": "azioni/verifica.sh", "argomenti": []},
+    {"id": "disattiva", "nome": "Disattiva i backup",
+     "descrizione": "Lo stack smette di fare la copia di ogni notte. Le copie già fatte e le impostazioni restano.",
+     "file": "azioni/disattiva.sh", "argomenti": [],
+     "conferma": "Disattivare i backup automatici? Se poi il disco di questo server si rompe si perdono utenti, certificati e dati dei moduli, e tutti i telefoni vanno arruolati da capo. Le copie già fatte restano."}
   ]
 }
