@@ -583,6 +583,29 @@ class CertificatoPerUnProgramma(CertificatoDellAmministratore):
         open(os.path.join(self.base, "spento"), "w").close()
         self.assertIn("il TAK Server non è acceso", self.crea(nome="altro-programma").stdout)
 
+    def togli(self, nome):
+        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", "azioni", "togli-programma.sh")],
+                              input=nome + "\n", env=self.ambiente, capture_output=True, text=True)
+
+    def test_togliere_l_accesso_a_un_programma_e_farlo_rientrare(self):
+        self.assertEqual(self.crea().returncode, 0)
+        r = self.togli("ponte-meshtastic")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('certmod -D "certs/files/$NOME.pem"', self.registrato())
+        self.assertIn("- ponte-meshtastic: accesso tolto", r.stdout)
+        self.assertIn("Non è una revoca", r.stdout)
+        self.assertTrue(os.path.exists(os.path.join(self.files, "ponte-meshtastic.pem")))       # il certificato resta
+        r = self.crea()                                                                         # rientra, con lo stesso certificato
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn('- ponte-meshtastic: canale "PROVA Squadra"', self.togli("un-nome-sbagliato").stdout)
+
+    def test_non_toglie_quello_che_non_ha_creato_e_dice_che_cosa_c_e(self):
+        for nome in ("admin", "takit-servizi", "non-esiste", "x; rm -rf /"):
+            r = self.togli(nome)
+            self.assertEqual(r.returncode, 1, nome)
+            self.assertIn("(nessun programma creato da questa console)", r.stdout)
+        self.assertNotIn("certmod -D", self.registrato())
+
     def test_la_scheda_chiede_nome_canale_e_password_e_consegna_il_file(self):
         with open(os.path.join(RADICE, "moduli", "nucleo-tak", "modulo.json"), encoding="utf-8") as f:
             a = next(x for x in json.load(f)["azioni"] if x["id"] == "certificato-programma")

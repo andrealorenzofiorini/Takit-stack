@@ -11,7 +11,7 @@
 #   3. prepara il file .p12 con dentro anche il certificato dell'autorita', e lo consegna una volta sola.
 # Non cambia di chi il server si fida e non tocca i certificati che ci sono gia'. Se il programma esiste gia'
 # (creato da questo pulsante) ne consegna una copia nuova e gli rimette il canale scritto adesso.
-# Togliere l'accesso a un programma e revocare un certificato sono un altro lavoro, non ancora scritto.
+# Togliere l'accesso a un programma: azioni/togli-programma.sh. Revocare un certificato non e' ancora scritto.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}" "${TAKIT_SEGRETI:?}" "${TAKIT_CONSEGNA:?}"
 QUI=$(cd "$(dirname "$0")" && pwd)
@@ -72,6 +72,7 @@ done
 [ -n "$registrato" ] || fine "il certificato è stato creato ma il TAK Server non l'ha registrato." \
   "Premi di nuovo il pulsante con lo stesso nome: il certificato c'è già, riprova solo la registrazione."
 printf '%s\n' "$CANALE" > "$PROGRAMMI/$NOME"
+rm -f "$PROGRAMMI/$NOME.tolto"          # se gli era stato tolto l'accesso, adesso e' rientrato
 
 rm -f "$TAKIT_CONSEGNA"
 if ! errore=$(VECCHIA="$PASS_CERT" NUOVA="$NUOVA" openssl pkcs12 -export \

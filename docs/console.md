@@ -447,7 +447,10 @@ leggere e scrivere, e una password per il file. Crea il certificato con lo scrip
 consegna un file `.p12` che contiene anche il certificato dell'autorità. Il programma **non è amministratore**
 ed entra in quel solo canale. Non cambia di chi il server si fida e rifiuta i nomi che il TAK Server o lo
 stack usano già. Premuto di nuovo con lo stesso nome consegna una copia nuova, senza rifare il certificato.
-**Non ancora scritti**: togliere l'accesso a un programma, la revoca, una nuova autorità intermedia.
+"**Togli l'accesso a un programma**" (stessa pagina) lo cancella dagli utenti del TAK Server
+(`certmod -D`): non ha più canali. Vale solo per i programmi creati da qui, non è una revoca e si torna indietro
+ricreandolo con lo stesso nome; se il nome scritto non esiste, il risultato elenca i programmi che ci sono.
+**Non ancora scritti**: la revoca, una nuova autorità intermedia.
 **Mai provato su un TAK Server vero**: che un certificato registrato così, con gli utenti letti dal login,
 entri davvero nel canale scritto.
 
