@@ -79,7 +79,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.11"
+VERSIONE = "2.0.0-alfa.12"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -396,6 +396,18 @@ def genera_stato(imp: Impianto) -> dict:
                             if x in s.moduli and not e_installato(s.moduli[x], x, installati)],
                 "segreti": [n for n in m.get("segreti_forniti", []) if not presenti.get(n)]}
 
+    # Quante modifiche dello stack sono uscite dopo la versione di questo server, secondo l'ultimo controllo. Il
+    # conto vale per la versione che c'era quando e' stato fatto: dopo "Aggiorna lo stack" non dice piu' niente, e
+    # fino al controllo successivo non si mostra nulla. (Il 19/11/2026 l'avviso "e' uscita una versione nuova dello
+    # stack" restava anche dopo aver aggiornato: un modulo aggiornato corregge la sua nota, lo stack non lo faceva.)
+    # Un conto senza versione, scritto da uno stack di prima, non si sa a che cosa si riferisce: non si mostra.
+    versione_adesso = macchina.versione_dello_stack(imp.radice)
+    conto = trovati.get("stack") if isinstance(trovati.get("stack"), dict) else {}
+    try:
+        stack_nuove = max(0, int(conto.get("nuove") or 0)) if versione_adesso and conto.get("versione") == versione_adesso else 0
+    except (TypeError, ValueError):
+        stack_nuove = 0
+
     moduli = []
     for mid in moduli_in_uso(s, imp):
         m = s.moduli[mid]
@@ -435,9 +447,9 @@ def genera_stato(imp: Impianto) -> dict:
                     "stato": profilo["stato"] if profilo else ""},
         "dominio": imp.dominio, "estensioni": len(imp.estensioni),
         "accesso_diretto": {"aperto": accesso_aperto(imp) is not None, "porta": imp.porta_diretta},
-        "stack": {"versione": macchina.versione_dello_stack(imp.radice), "sorgente": macchina.sorgente_dello_stack(imp.radice),
+        "stack": {"versione": versione_adesso, "sorgente": macchina.sorgente_dello_stack(imp.radice),
                   # quante modifiche sono uscite dopo questa versione; 0 anche quando non si e' riusciti a saperlo
-                  "nuove": max(0, int(trovati["stack"].get("nuove") or 0)) if isinstance(trovati.get("stack"), dict) else 0},
+                  "nuove": stack_nuove},
         "radice": imp.radice, "impianto": imp.file or "",
         "fermo": bool(errori), "errori": errori[:30], "avvisi": list(s.avvisi)[:30],
         "moduli": moduli, "esiti": esiti,

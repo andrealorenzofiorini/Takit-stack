@@ -111,7 +111,7 @@ fornito dallo stack non viene misurato e non fa partire avvisi.
 
 ## Gli aggiornamenti
 
-Ogni giorno, e quando si preme "Controlla gli aggiornamenti" nella pagina della console, lo stack guarda se è
+Ogni giorno, e quando si preme "Controlla gli aggiornamenti" nella pagina Sistema, lo stack guarda se è
 uscita una versione nuova di ogni modulo che dice dove guardare (voce `versione` della scheda). **Non installa
 mai nulla da solo.** Se trova una versione nuova:
 
@@ -121,6 +121,12 @@ mai nulla da solo.** Se trova una versione nuova:
 
 Il TAK Server non si può controllare da soli: tak.gov non dice in modo automatico quale sia l'ultima versione.
 Lì l'aggiornamento resta legato al file che l'amministratore carica.
+
+Lo stesso controllo conta anche le modifiche dello **stack** uscite dopo la versione del server, e il Riepilogo
+mostra "È uscita una versione nuova dello stack". Quel conto è scritto insieme alla versione per cui vale
+(`aggiornamenti.json`, voce `stack.versione`): appena lo stack viene aggiornato l'avviso sparisce, e non dice
+più niente fino al controllo successivo (dal `2.0.0-alfa.12`; prima restava fino al controllo del giorno dopo,
+anche a stack aggiornato).
 
 ## Caricare un file dalla console
 

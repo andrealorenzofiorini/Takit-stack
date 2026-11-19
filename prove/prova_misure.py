@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(RADICE, "console"))
 import aggiornamenti  # noqa: E402
 import misure  # noqa: E402
 import takit_console as c  # noqa: E402
-from impianto import leggi_impianto, leggi_json  # noqa: E402
+from impianto import leggi_impianto, leggi_json, scrivi_json  # noqa: E402
 
 ID1, ID2 = "a" * 64, "b" * 64
 
@@ -359,6 +359,26 @@ class NovitaDelloStack(Deposito):
         self.assertIn("! Stack: sono uscite 3 modifiche dopo la versione di questo server", testo.getvalue())
         self.assertIn("premi \"Aggiorna lo stack all'ultima versione\"", testo.getvalue())
         self.assertEqual(c.genera_stato(imp)["stack"]["nuove"], 3)
+        # il conto e' scritto insieme alla versione per cui vale
+        nota = leggi_json(imp.p(*aggiornamenti.FILE))
+        self.assertEqual(nota["stack"], {"nuove": 3, "errore": "", "versione": misure.versione_dello_stack(RADICE)})
+        self.assertTrue(nota["stack"]["versione"])
+
+    def test_dopo_aver_aggiornato_lo_stack_l_avviso_della_versione_nuova_sparisce(self):
+        """19/11/2026: Andrea aggiorna lo stack e il portale; la nota del portale sparisce, quella dello stack no.
+        Il controllo che l'aveva scritta gira una volta al giorno, e nessuno la correggeva dopo l'aggiornamento."""
+        imp = c.Impianto("centrale", radice=RADICE, dominio="esempio.it", lavoro=os.path.join(self.t, "lavoro3"))
+        os.makedirs(imp.lavoro)
+        adesso = misure.versione_dello_stack(RADICE)
+
+        def con_la_nota(**stack):
+            scrivi_json(imp.p(*aggiornamenti.FILE), {"quando": 1, "moduli": {}, "stack": stack})
+            return c.genera_stato(imp)["stack"]["nuove"]
+        self.assertEqual(con_la_nota(nuove=2, errore="", versione=adesso), 2)              # il controllo vale per questa versione
+        self.assertEqual(con_la_nota(nuove=2, errore="", versione="0000000"), 0)           # lo stack e' stato aggiornato dopo
+        self.assertEqual(con_la_nota(nuove=2, errore=""), 0)                               # una nota scritta da uno stack di prima
+        self.assertEqual(con_la_nota(nuove=-1, errore="non so", versione=adesso), 0)       # non si e' riusciti a saperlo
+        self.assertEqual(con_la_nota(nuove="tante", errore="", versione=adesso), 0)        # una nota rovinata non ferma la pagina
 
     def test_se_non_si_riesce_a_sapere_lo_dice_e_non_e_una_versione_nuova(self):
         self.assertEqual(aggiornamenti.novita_dello_stack(os.path.join(self.t, "lavoro"))[0], -1)    # non viene da git

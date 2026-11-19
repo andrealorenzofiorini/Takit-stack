@@ -22,6 +22,7 @@ import urllib.error
 import urllib.request
 from typing import Dict, Tuple
 
+import misure
 import posta
 from impianto import Impianto, almeno, carica_stack, leggi_impianto, leggi_json, moduli_in_uso, scrivi_json
 
@@ -120,7 +121,11 @@ def controlla(imp: Impianto) -> int:
         print("  ✔ Stack: è all'ultima versione")
     else:
         print(f"  Stack: non so, {perche}")
-    scrivi_json(imp.p(*FILE), {"quando": int(time.time()), "moduli": dopo, "stack": {"nuove": quante, "errore": perche}}, 0o644)
+    # Il conto delle modifiche vale per la versione dello stack che c'e' adesso: la si scrive accanto, cosi' dopo
+    # un aggiornamento dello stack la console sa che quel conto non dice piu' niente.
+    scrivi_json(imp.p(*FILE), {"quando": int(time.time()), "moduli": dopo,
+                               "stack": {"nuove": quante, "errore": perche,
+                                         "versione": misure.versione_dello_stack(imp.radice)}}, 0o644)
     if scoperte and imp.posta:
         righe = [f"{v['nome']}: installata {v['installata']}, è uscita la {v['ultima']}" for v in scoperte]
         testo = ("\n".join(righe) + "\n\nNon è stato installato nulla. Quando vuoi, aggiorna dalla pagina del modulo nella console"
