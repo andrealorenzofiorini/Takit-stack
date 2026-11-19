@@ -483,6 +483,24 @@ attenuate", senza messaggi: era nella pagina di un modulo, e il motivo ("le sche
 solo nel Riepilogo. Ora ogni pagina con i pulsanti fermi lo dice in cima, e dice che i moduli accesi
 continuano a funzionare.
 
+**La versione di Caddy è scritta, come quelle degli altri componenti.** (Claude, 19/11 alle 18:07)
+Prima l'ingresso usava `caddy:2`, cioè l'ultima uscita il giorno in cui l'immagine si scarica: due server
+installati in giorni diversi potevano avere versioni diverse, e un'immagine scaricata di nuovo poteva cambiare
+versione senza che nessuno l'avesse scelta. Ora segue la regola degli altri moduli: la versione provata nella
+scheda (2.11.7, l'ultima uscita, la stessa che il laboratorio ha già), il controllo di ogni mattina, e
+l'aggiornamento solo con il pulsante.
+
+**La pagina dice al browser che cosa può fare.** (Claude, 19/11 alle 18:07)
+Regole di sicurezza su ogni risposta (vedi `docs/console.md`, "Come si difende la pagina"). Restano permessi il
+programma e lo stile scritti dentro la pagina: toglierli vorrebbe dire dividere la pagina in più file per un
+guadagno piccolo, perché nessun testo che arriva dal server diventa HTML (una prova lo controlla).
+
+**Il controllo delle porte conta anche quelle legate all'indirizzo pubblico.** (Claude, 19/11 alle 18:07)
+Prima contava solo i programmi in ascolto "su tutti gli indirizzi": uno legato apposta all'indirizzo pubblico
+del server (per esempio un database con `2.29.153.231:5432`) si raggiunge da internet allo stesso modo, e non
+sarebbe stato visto. Non contano le porte sul server stesso e quelle sugli indirizzi privati (le reti dei
+contenitori, una rete privata tra server): da internet non si raggiungono.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

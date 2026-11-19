@@ -19,6 +19,7 @@ Ogni controllo restituisce {"id", "nome", "tipo": "ok" | "avviso" | "errore" | "
 un fatto successo in un momento preciso (un riavvio, un processo fermato), "evento": quando. Niente di quello
 che c'e' qui cambia qualcosa sul server: misura e basta. Solo libreria standard di Python.
 """
+import ipaddress
 import json
 import os
 import re
@@ -199,7 +200,9 @@ class Sonde:
             return None
 
     def porte_in_ascolto(self) -> Optional[Set[int]]:
-        """Le porte su cui il server ascolta da qualunque indirizzo, cioe' quelle che si raggiungono da fuori."""
+        """Le porte che si raggiungono da internet: quelle su cui il server ascolta da qualunque indirizzo
+        e quelle legate a un suo indirizzo pubblico. Non contano quelle sul server stesso (127.0.0.1, ::1)
+        e quelle su indirizzi privati (le reti dei contenitori, una rete privata tra server)."""
         uscita = self._chiedi(["ss", "-H", "-ltn"], 10)
         if uscita is None:
             return None
@@ -208,13 +211,27 @@ class Sonde:
             pezzi = riga.split()
             if len(pezzi) >= 4:
                 dove, _, porta = pezzi[3].rpartition(":")
-                if dove in ("0.0.0.0", "*", "[::]", "::") and porta.isdigit():
+                if porta.isdigit() and da_fuori(dove):
                     porte.add(int(porta))
         return porte
 
     def diario_di_prima(self) -> Optional[str]:
         """Le ultime righe del diario del sistema prima dell'ultimo riavvio."""
         return self._chiedi(["journalctl", "-b", "-1", "-n", "400", "--no-pager", "-o", "cat"], 20)
+
+
+def da_fuori(indirizzo: str) -> bool:
+    """Vero se un programma che ascolta su questo indirizzo (come lo scrive ss) si raggiunge da internet."""
+    indirizzo = indirizzo.strip("[]").split("%", 1)[0]
+    if indirizzo in ("*", "0.0.0.0", "::", ""):
+        return True
+    try:
+        ip = ipaddress.ip_address(indirizzo)
+    except ValueError:
+        return True   # un indirizzo che non si capisce si conta: meglio un avviso in piu' che una porta aperta non vista
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return ip.is_global
 
 
 def _gb(byte: float) -> str:

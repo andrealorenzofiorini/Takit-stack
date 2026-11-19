@@ -21,5 +21,6 @@
     {"nome": "certificati", "tipo": "cartella", "nota": "Certificati https. Si possono rigenerare, ma tenerli evita i limiti di Let's Encrypt.", "percorso": "caddy"}
   ],
   "controllo": {"tipo": "tcp", "bersaglio": "443", "porta": 443},
-  "servizi": {"file": "servizi/compose.yaml"}
+  "servizi": {"file": "servizi/compose.yaml"},
+  "versione": {"variabile": "INGRESSO_VERSIONE", "provata": "2.11.7", "novita": {"github": "caddyserver/caddy"}}
 }

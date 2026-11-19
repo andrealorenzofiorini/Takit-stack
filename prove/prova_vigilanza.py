@@ -685,5 +685,44 @@ class Pagina(unittest.TestCase):
         self.assertEqual(da_soli, {("identita", "riavvia-elenco"), ("nucleo-tak", "riparti"), ("sistema", "libera-spazio")})
 
 
+
+class PorteVere(unittest.TestCase):
+    """La lettura vera di ss: contano le porte raggiungibili da internet, non quelle interne."""
+
+    USCITA = "\n".join([
+        "LISTEN 0      4096   127.0.0.53%lo:53         0.0.0.0:*",
+        "LISTEN 0      128          0.0.0.0:22         0.0.0.0:*",
+        "LISTEN 0      4096         0.0.0.0:8089       0.0.0.0:*",
+        "LISTEN 0      4096       127.0.0.1:9000       0.0.0.0:*",
+        "LISTEN 0      4096       127.0.0.1:19330      0.0.0.0:*",
+        "LISTEN 0      128             [::]:22            [::]:*",
+        "LISTEN 0      511                *:443              *:*",
+        "LISTEN 0      4096    2.29.153.231:5432       0.0.0.0:*",
+        "LISTEN 0      4096      172.17.0.1:53         0.0.0.0:*",
+        "LISTEN 0      4096        10.0.0.2:7000       0.0.0.0:*",
+        "LISTEN 0      4096  [2a01:4f8:1c1c::1]:6379      [::]:*",
+        "LISTEN 0      4096           [::1]:631           [::]:*",
+        "LISTEN 0      4096  [fe80::1%eth0]:7001          [::]:*",
+        "LISTEN 0      4096  [::ffff:127.0.0.1]:7002      [::]:*",
+        "LISTEN 0      4096  [::ffff:2.29.153.231]:7003   [::]:*",
+        "riga strana",
+    ]) + "\n"
+
+    def test_conta_tutti_gli_indirizzi_e_quelli_pubblici_non_quelli_interni(self):
+        s = v.Sonde()
+        with mock.patch.object(s, "_chiedi", return_value=self.USCITA):
+            self.assertEqual(s.porte_in_ascolto(), {22, 443, 8089, 5432, 6379, 7003})
+
+    def test_se_ss_non_risponde_non_si_sa(self):
+        s = v.Sonde()
+        with mock.patch.object(s, "_chiedi", return_value=None):
+            self.assertIsNone(s.porte_in_ascolto())
+
+    def test_un_indirizzo_che_non_si_capisce_si_conta(self):
+        self.assertTrue(v.da_fuori("qualcosa"))
+        self.assertFalse(v.da_fuori("127.0.0.1"))
+        self.assertFalse(v.da_fuori("[::1]"))
+
+
 if __name__ == "__main__":
     unittest.main()

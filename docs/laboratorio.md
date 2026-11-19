@@ -98,6 +98,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 19/11/2026, 17:15 | Andrea: "procedi col prossimo punto del programma, ma l'impaginazione è da migliorare ancora, è troppo semplicistica e poco professionale" | Fatti nella sessione il certificato per un programma e una veste nuova della pagina (console `2.0.0-alfa.17`). **Nessuno dei due visto sul server.** Per il certificato la prova vera è collegare un programma e vedere se entra nel canale |
 | 19/11/2026, 17:49 | Andrea: "ok procedi, poi vedrò il risultato sul PC una volta a casa" | Aggiunto "Togli l'accesso a un programma" (stessa versione `2.0.0-alfa.17`, la pagina non cambia). Per la veste si aspetta il suo parere dal computer. Nuova autorità intermedia e revoca non cominciate: aspettano la prova del certificato per un programma sul laboratorio |
 | 19/11/2026, 18:02 | Andrea: "procedi con tutti i punti che puoi già portare avanti per arrivare a completare il sistema" | Fatti nella sessione (console `2.0.0-alfa.18`): archivio dei backup dalla console, verifica della copia fuori dal server, chiave dei backup da scaricare. **Trovato un difetto mai visto su un server**: l'invio all'archivio non avrebbe mai funzionato (vedi sotto) |
+| 19/11/2026, 18:07 | Andrea: "procedi" | Fatti nella sessione (console `2.0.0-alfa.19`): versione dell'ingresso scritta (Caddy 2.11.7 invece di "l'ultima"), regole di sicurezza della pagina mandate al browser, controllo delle porte aperte che conta anche quelle legate all'indirizzo pubblico del server. Guardato l'avviso del TAK Server su `takserver.jks` (vedi sotto): innocuo, non toccato |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -793,6 +794,17 @@ sezione "le ultime operazioni della console".
 `/opt/tak/certs/files/takserver.jks` per "il contesto SSL predefinito". Qualche impostazione punta ancora al
 nome di fabbrica del certificato. Non c'entra con questo guasto. Sul server ci sono anche due contenitori
 vecchi e spenti, senza nome dello stack (`kind_mirzakhani`, `objective_beaver`): innocui.
+
+**Guardato il 19/11 alle 18:07: viene quasi certamente da Ignite, ed è innocuo su un server solo.** Nello
+schema del TAK Server (`TAKIgniteConfig.xsd`) il collegamento cifrato tra i pezzi di Ignite ha come valori di
+fabbrica `keyStoreFilePath` = `/opt/tak/certs/files/takserver.jks` e la password `atakatak`, ma è **spento**
+di fabbrica (`igniteTlsEnabled` = falso): il TAK Server cerca il file, non lo trova, lo scrive, e va avanti.
+Il certificato che usa davvero per i telefoni è quello che lo stack scrive nella voce `<tls>` di
+`CoreConfig.xml` (`takserver.<dominio>.jks`); la federazione, che userebbe anche lei quel nome, negli esempi è
+commentata e lo stack non la accende. **Non toccato**: per farlo tacere bisognerebbe aggiungere a
+`TAKIgniteConfig.xml` voci che non ho potuto provare con lo schema del 5.8, e una voce sbagliata lì ferma
+l'avvio del TAK Server. Da confermare al prossimo rapporto: se l'avviso è accanto alle righe di Ignite, è
+questo; se compare dopo che un telefono si è collegato sulla 8089, è un'altra cosa e va guardato.
 
 Cose da sapere:
 

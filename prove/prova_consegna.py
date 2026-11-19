@@ -350,6 +350,33 @@ class ServizioWeb(unittest.TestCase):
             corpo["campi"] = campi
         return self.chiedi("POST", "/api/azione", corpo, **{"X-Authentik-Username": "anna", "X-Takit-Console": "1"})[:2]
 
+    def test_ogni_risposta_porta_le_regole_di_sicurezza_della_pagina(self):
+        for percorso in ("/", "/api/stato", "/non-esiste"):
+            _, _, r = self.chiedi("GET", percorso, **{"X-Authentik-Username": "anna"})
+            politica = r.getheader("Content-Security-Policy") or ""
+            for regola in ("default-src 'self'", "connect-src 'self'", "frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'"):
+                self.assertIn(regola, politica, percorso)
+            self.assertEqual((r.getheader("X-Frame-Options"), r.getheader("Referrer-Policy"), r.getheader("X-Content-Type-Options")),
+                             ("DENY", "no-referrer", "nosniff"), percorso)
+            self.assertTrue((r.getheader("Strict-Transport-Security") or "").startswith("max-age="), percorso)
+        # la pagina non chiede niente fuori dalla console: nessun indirizzo esterno da cui caricare qualcosa
+        pagina = self.chiedi("GET", "/", **{"X-Authentik-Username": "anna"})[1].decode("utf-8")
+        import re as _re
+        self.assertEqual(_re.findall(r'(?:src|href)="(https?://[^"]+)"', pagina), [])
+
+    def test_la_pagina_non_trasforma_mai_un_testo_in_html_o_in_programma(self):
+        """Quello che arriva dal server entra nella pagina solo come testo: l'unico HTML scritto a mano sono le
+        icone, che vengono da una tabella della pagina stessa e non dal server."""
+        import re as _re
+        pagina = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "console", "pagina.html"),
+                      encoding="utf-8").read()
+        for vietato in ("insertAdjacentHTML", "outerHTML", "document.write", "eval(", "new Function", "setTimeout(\"",
+                        "setInterval(\"", "javascript:"):
+            self.assertNotIn(vietato, pagina)
+        usi = [r.strip() for r in pagina.splitlines() if "innerHTML" in r]
+        self.assertEqual(len(usi), 1, usi)
+        self.assertTrue(_re.search(r"innerHTML=Object\.prototype\.hasOwnProperty\.call\(ICONE,nome\)\?ICONE\[nome\]:ICONE\.cubo", usi[0]), usi[0])
+
     def test_i_campi_sbagliati_si_dicono_subito_e_non_entrano_in_coda(self):
         for campi, perche in ((None, "mancano"), ({"password": "corta"}, "almeno 12"),
                               ({"password": "Perché-no-42-sì"}, "senza accento"),

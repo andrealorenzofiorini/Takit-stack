@@ -302,6 +302,11 @@ mai nulla da solo.** Se trova una versione nuova:
 Il TAK Server non si può controllare da soli: tak.gov non dice in modo automatico quale sia l'ultima versione.
 Lì l'aggiornamento resta legato al file che l'amministratore carica.
 
+Moduli con la versione controllata: Login (Authentik), TAK Portal e, dal `2.0.0-alfa.19`, l'Ingresso (Caddy,
+dalle uscite di `caddyserver/caddy` su GitHub). Prima l'ingresso usava l'immagine `caddy:2`, cioè "l'ultima
+uscita il giorno in cui si scarica": un server reinstallato o un'immagine scaricata di nuovo poteva passare a
+una versione nuova senza che nessuno l'avesse scelta. Ora la versione è scritta e cambia solo con "Aggiorna".
+
 **Quale versione ha un server.** Ogni server annota la versione di ogni modulo che installa
 (`<lavoro>/versioni.json`): quella provata con lo stack al momento dell'installazione, poi quella scelta con
 "Aggiorna". La versione provata scritta nella scheda è **quella da cui parte un server nuovo**, e segue
@@ -371,6 +376,21 @@ Due programmi, nello stesso file `console/takit_console.py`:
 
 La pagina non manda mai comandi: manda il nome di un modulo e il nome di un pulsante. Che cosa lanciare lo
 decide la scheda, riletta ogni volta da chi lavora.
+
+**Come si difende la pagina** (dal `2.0.0-alfa.19`). Ogni risposta del servizio web dice al browser:
+
+| Regola | Che cosa impedisce |
+|---|---|
+| `Content-Security-Policy`: la pagina parla solo con la console (`connect-src 'self'`), non carica niente da fuori, niente plugin (`object-src 'none'`) | che un testo finito nella pagina (il nome di un utente, una riga di un registro) diventi un programma che manda i dati altrove |
+| `frame-ancestors 'none'` e `X-Frame-Options: DENY` | che un altro sito metta la console dentro la sua pagina e faccia premere un pulsante all'amministratore senza che se ne accorga |
+| `Referrer-Policy: no-referrer` | che l'indirizzo della console arrivi ai siti che si aprono dai suoi collegamenti |
+| `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` | che un file scaricato venga aperto come pagina, che le pagine restino nella cache del browser |
+| `Strict-Transport-Security` (un anno, solo questo indirizzo) | che il browser, dopo la prima volta, entri senza il lucchetto |
+| `Permissions-Policy` | fotocamera, microfono, posizione, pagamenti: la console non li chiede e non può chiederli |
+
+Restano permessi il programma e lo stile scritti dentro la pagina (`'unsafe-inline'`): la pagina è un file
+solo, ed è quello che la tiene semplice da controllare. Per questo ogni testo che arriva dal server entra nella
+pagina come testo (`textContent`), mai come pezzo di HTML: le prove lo controllano.
 
 ## Il file dell'impianto
 

@@ -232,9 +232,16 @@ class Aggiornamenti(unittest.TestCase):
                 return json.load(f)
         self.assertEqual(scheda("identita")["versione"]["provata"], "2026.8.5")
         self.assertEqual(scheda("portale")["versione"]["provata"], "2.0.37")
-        self.assertEqual(aggiornamenti.PROVATE_PRIMA, {"identita": "2026.8.3", "portale": "2.0.36"})
-        for mid, prima in aggiornamenti.PROVATE_PRIMA.items():
-            self.assertTrue(aggiornamenti.piu_nuova(scheda(mid)["versione"]["provata"], prima), mid)
+        self.assertEqual(aggiornamenti.PROVATE_PRIMA, {"identita": "2026.8.3", "portale": "2.0.36", "ingresso": "2.11.7"})
+        for mid in ("identita", "portale"):
+            self.assertTrue(aggiornamenti.piu_nuova(scheda(mid)["versione"]["provata"], aggiornamenti.PROVATE_PRIMA[mid]), mid)
+        # l'ingresso: da "caddy:2" a una versione precisa, che sul laboratorio e' la stessa che c'era
+        self.assertEqual(scheda("ingresso")["versione"], {"variabile": "INGRESSO_VERSIONE", "provata": "2.11.7",
+                                                          "novita": {"github": "caddyserver/caddy"}})
+        with open(os.path.join(RADICE, "moduli", "ingresso", "servizi", "compose.yaml"), encoding="utf-8") as f:
+            testo = f.read()
+        self.assertIn("image: docker.io/library/caddy:${INGRESSO_VERSIONE:-2.11.7}", testo)
+        self.assertNotIn("caddy:2\n", testo)
         with open(os.path.join(RADICE, "moduli", "portale", "servizi", "versioni-provate.txt"), encoding="utf-8") as f:
             codici = dict(r.split() for r in f.read().split("\n") if r and not r.startswith("#"))
         self.assertEqual(sorted(codici), ["2.0.36", "2.0.37"])

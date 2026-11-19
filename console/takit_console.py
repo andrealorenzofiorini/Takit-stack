@@ -79,7 +79,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.18"
+VERSIONE = "2.0.0-alfa.19"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -1330,6 +1330,9 @@ class AccessoDiretto:
         return bool(voce and d and voce[0] > time.time() and hmac.compare_digest(voce[1], d["impronta"]))
 
 
+POLITICA_DELLA_PAGINA = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                         "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
+                         "frame-ancestors 'none'")
 PAGINA_ACCESSO = """<!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Console takit</title><link rel="icon" href="/icona.svg">
@@ -1375,6 +1378,14 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
+            # La pagina e' un file solo, con il suo programma e il suo stile dentro: puo' parlare solo con la console,
+            # non carica niente da fuori e non si lascia mettere dentro la pagina di un altro sito (che potrebbe far
+            # premere un pulsante all'amministratore senza che se ne accorga)
+            self.send_header("Content-Security-Policy", POLITICA_DELLA_PAGINA)
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+            self.send_header("Strict-Transport-Security", "max-age=31536000")
+            self.send_header("Cross-Origin-Opener-Policy", "same-origin")
             self.send_header("Content-Length", str(len(corpo)))
             for nome, valore in in_piu:
                 self.send_header(nome, valore)

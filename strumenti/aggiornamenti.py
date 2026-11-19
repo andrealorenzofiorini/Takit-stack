@@ -57,7 +57,9 @@ def con_versione(m: dict) -> bool:
 # segue l'ultima uscita (decisione di Andrea: un server nuovo parte dalle versioni piu' recenti), un server gia'
 # installato deve sapere da se' che cosa ha: altrimenti cambiare la scheda cambierebbe quello che crede di avere
 # e, alla prima "Aggiorna l'installazione", anche quello che ha davvero, senza che nessuno l'abbia chiesto.
-PROVATE_PRIMA = {"identita": "2026.8.3", "portale": "2.0.36"}
+# L'ingresso fino al 19/11/2026 usava l'immagine "caddy:2", cioe' l'ultima uscita il giorno dell'installazione: sul
+# laboratorio, installato il 16/11/2026, e' la 2.11.7 (uscita il 3/10/2026).
+PROVATE_PRIMA = {"identita": "2026.8.3", "portale": "2.0.36", "ingresso": "2.11.7"}
 
 
 def annota_le_versioni(s, imp: Impianto, installati: Dict[str, dict]) -> Dict[str, str]:
