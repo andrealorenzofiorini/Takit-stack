@@ -480,10 +480,46 @@ se l'indirizzo che manda non è tra quelli che ha verificato. Il risultato lo ri
 | Un pulsante del giro di notte ha qualcosa da dire: un certificato che sta per scadere (a 90, 75, 60, 45 giorni, poi ogni giorno sotto i 30), il certificato pubblico rinnovato con il TAK Server riavviato, un errore | chi lavora per la console |
 | Una copia di sicurezza è da guardare | le copie |
 | Sono usciti aggiornamenti | il controllo di ogni mattina |
+| Un gateway della rete radio non risponde, perde la radio o il TAK Server, il suo certificato scade, un ripetitore tace (dal `2.0.0-alfa.20`) | la rete radio (mesh2tak), con `posta.py manda`: rispetta la pausa degli avvisi |
 
 Una notte in cui i pulsanti non hanno niente da dire non manda niente. Quello che preme una persona non manda
 niente: il risultato ce l'ha davanti. Se la posta non parte, chi lavora va avanti lo stesso; com'è andato
 l'ultimo invio lo dice il controllo del modulo ("ultima email non consegnata: ...").
+
+### La rete radio (mesh2tak)
+
+Dal `2.0.0-alfa.20` (con mesh2tak 1.21.0) la pagina della rete Meshtastic si installa dentro lo stack, come modulo
+aggiuntivo **Rete radio (mesh2tak)**. mesh2tak resta nel suo repository pubblico: il modulo scarica dalla sua
+release su GitHub `rete-meshtastic.sh`, lo controlla e lo lancia con `installa --takit-stack`. Controlli prima di
+lanciarlo da amministratore: l'impronta deve essere quella del `SHA256SUMS` della release; per le versioni provate
+con lo stack, quella scritta in `moduli/rete-radio/servizi/versioni-provate.txt`; dentro deve esserci scritta proprio
+quella versione. È il primo modulo con i servizi del server invece che di Docker (formato 8 delle schede).
+
+| Che cosa | Chi lo fa |
+|---|---|
+| L'indirizzo `https://meshtastic.<dominio>` e il suo certificato | l'ingresso dello stack, dalla scheda |
+| Il login davanti alla pagina: solo gli amministratori | il login dello stack, dalla scheda (aperti a tutti solo `/accesso/*`, le registrazioni dei Raspberry, e l'icona) |
+| La pagina, le registrazioni dei Raspberry, le domande ai gateway attraverso i loro tunnel | il servizio della pagina di mesh2tak (solo su `127.0.0.1:19400`, senza privilegi) |
+| I tunnel dei gateway: porta 22, un utente `ponte-NOME` per gateway che può solo tenere aperta la sua porta | sshd del server, con le regole di mesh2tak |
+| Gli avvisi per email | la posta di servizio dello stack: li manda root con `posta.py manda`, e la pausa degli avvisi della Sorveglianza vale anche per loro |
+| L'aggiornamento del server | la console: pagina Rete radio, "Aggiorna alla X", come gli altri moduli |
+| L'aggiornamento dei gateway | la pagina della rete, come prima |
+| I backup | i backup dello stack: `/etc/mesh2tak-rete` e i dati del servizio della pagina (rilievo e luoghi no: si riscaricano) |
+
+Rispetto alla rete accanto a infra-TAK:
+
+- niente indirizzo per gateway (`meshtastic-NOME`): "Gestisci la radio" si fa dalla rete di casa del gateway o con
+  l'app Meshtastic. Tutto il resto della pagina c'è: gateway, radio della squadra anche da lontano, Raspberry,
+  copertura, storico, gateway nuovi;
+- le icone sulla mappa si scelgono per nome: le figure venivano dal catalogo di infra-TAK;
+- per i gateway nuovi il certificato è il `.p12` di "Crea il certificato per un programma" (pagina TAK Server), con
+  la sua password; l'indirizzo del TAK Server la pagina lo propone già (`takserver.<dominio>`).
+
+**Disinstallare** toglie utenti, regole di sshd, servizi e file di mesh2tak, dopo averne messo da parte una copia in
+`<dati>/rete-radio/tolta/` (se la copia non riesce non toglie niente). I gateway restano accesi e portano le radio al
+TAK Server; per tornare sulla pagina, dopo una nuova installazione, vanno approvati di nuovo.
+
+**Il server takit in funzione** (accanto a infra-TAK) non cambia: lì la 1.21.0 è facoltativa.
 
 ### Il certificato per un programma
 

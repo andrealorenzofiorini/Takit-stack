@@ -1549,3 +1549,118 @@ exit 0
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ServiziDiSistema(Banco):
+    """Formato 8: un modulo i cui servizi sono del server (unita' di systemd), installati e tolti dai suoi file. Lo
+    stack li accende, li spegne, li riavvia e ne legge il registro con systemd; Docker non c'entra."""
+
+    def setUp(self):
+        self.docker_finto()
+        finti = os.path.dirname(self.registro)
+        self.sistema, self.spenta = os.path.join(finti, "systemctl.txt"), os.path.join(finti, "spenta")
+        for nome, corpo in (("systemctl", f'echo "systemctl $@" >> {self.sistema}\n'
+                                          f'[ "$1" = "is-active" ] && [ -f {self.spenta} ] && exit 3\nexit 0'),
+                            ("journalctl", f'echo "journalctl $@" >> {self.sistema}\necho riga del diario\nexit 0')):
+            with open(os.path.join(finti, nome), "w") as f:
+                f.write("#!/bin/sh\n" + corpo + "\n")
+            os.chmod(os.path.join(finti, nome), 0o755)
+        for nome in ("SYSTEMCTL", "JOURNALCTL"):
+            vecchio = getattr(motore, nome)
+            setattr(motore, nome, os.path.join(finti, nome.lower()))
+            self.addCleanup(setattr, motore, nome, vecchio)
+        self.lavori = os.path.join(finti, "lavori.txt")
+        installa = (f'#!/bin/sh\necho "installa $RADIO_VERSIONE $TAKIT_IMPIANTO" >> {self.lavori}\n'
+                    f'[ -f {finti}/guasto-$RADIO_VERSIONE ] && {{ echo "ERRORE: versione rotta"; exit 1; }}\nexit 0\n')
+        togli = f'#!/bin/sh\necho "togli" >> {self.lavori}\necho "  copia messa da parte"\nexit 0\n'
+        self.finti = finti
+        self.prepara(
+            moduli_in_piu={"radio": finto.modulo(
+                "radio", formato=8, stato="pronto", richiede=["identita"], usa=["https"],
+                servizi={"sistema": ["radio.service", "radio.path"], "prepara": "servizi/installa.sh", "togli": "servizi/togli.sh"},
+                versione={"variabile": "RADIO_VERSIONE", "provata": "1.0.0", "novita": {"github": "prova/radio"}},
+                indirizzi=[{"tipo": "sottodominio", "valore": "radio", "accesso": "login-amministratori", "porta_locale": 19400}])},
+            grezzi_in_piu={"moduli/radio/servizi/installa.sh": installa, "moduli/radio/servizi/togli.sh": togli},
+            aggiuntivi=["radio"])
+        os.makedirs(self.imp.lavoro)
+        with open(self.imp.segreti, "a") as f:
+            f.write("IDENTITA_DATO=dato-dall-amministratore\n")
+        for mid in ("ingresso", "identita"):
+            codice, testo = self.fai(mid, "installa")
+            self.assertEqual(codice, 0, testo)
+
+    def righe(self, file):
+        try:
+            with open(file) as f:
+                return f.read().strip().split("\n")
+        except OSError:
+            return []
+
+    def leggi(self, nome):
+        with open(os.path.join(self.esce, nome), encoding="utf-8") as f:
+            return f.read()
+
+    def test_installa_con_il_suo_file_e_accende_con_systemd(self):
+        docker_prima = len(self.chiamate())
+        codice, testo = self.fai("radio", "installa")
+        self.assertEqual(codice, 0, testo)
+        self.assertEqual(self.righe(self.lavori), [f"installa 1.0.0 {self.file}"])
+        self.assertEqual(self.righe(self.sistema), ["systemctl enable --now radio.service radio.path",
+                                                    "systemctl is-active --quiet radio.service",
+                                                    "systemctl is-active --quiet radio.path"])
+        self.assertFalse(any("radio" in r for r in self.chiamate()[docker_prima:]))
+        self.assertTrue(lib.leggi_installati(self.imp)["radio"]["acceso"])
+        self.assertIn("radio.esempio.org {", self.leggi("Caddyfile"))
+        self.assertIn("https://radio.esempio.org", self.leggi("login/takit-pagine-protette.yaml"))
+        s = lib.carica_stack(self.imp)
+        _, dentro, _ = motore.comando_compose(s, self.imp, self.esce)
+        self.assertNotIn("radio", dentro)
+        self.assertIn("identita", dentro)
+
+    def test_se_non_si_accende_lo_dice(self):
+        open(self.spenta, "w").close()
+        codice, testo = self.fai("radio", "installa")
+        self.assertEqual(codice, 1)
+        self.assertIn("non si accendono: radio.service, radio.path", testo)
+        self.assertNotIn("radio", lib.leggi_installati(self.imp))
+
+    def test_registro_spegni_riavvia(self):
+        self.assertEqual(self.fai("radio", "installa")[0], 0)
+        codice, testo = self.fai("radio", "registro")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("journalctl --no-pager -n 80 -o short-iso -u radio.service -u radio.path", self.righe(self.sistema))
+        self.assertEqual(self.fai("radio", "spegni")[0], 0)
+        self.assertEqual(self.righe(self.sistema)[-1], "systemctl disable --now radio.service radio.path")
+        self.assertFalse(lib.leggi_installati(self.imp)["radio"]["acceso"])
+        self.assertEqual(self.fai("radio", "riavvia")[0], 0)
+        self.assertEqual(self.righe(self.sistema)[-1], "systemctl restart radio.service radio.path")
+        self.assertTrue(lib.leggi_installati(self.imp)["radio"]["acceso"])
+
+    def trovata(self, versione):
+        lib.scrivi_json(self.imp.p("aggiornamenti.json"), {"moduli": {"radio": {"ultima": versione, "nuova": True}}}, 0o644)
+
+    def test_aggiorna_e_se_non_riesce_rimette_quella_di_prima(self):
+        self.assertEqual(self.fai("radio", "installa")[0], 0)
+        self.trovata("1.1.0")
+        codice, testo = self.fai("radio", "aggiorna")
+        self.assertEqual(codice, 0, testo)
+        self.assertEqual(lib.leggi_json(self.imp.p("versioni.json"))["radio"], "1.1.0")
+        self.assertEqual(self.righe(self.lavori)[-1], f"installa 1.1.0 {self.file}")
+        open(os.path.join(self.finti, "guasto-1.2.0"), "w").close()
+        self.trovata("1.2.0")
+        codice, testo = self.fai("radio", "aggiorna")
+        self.assertEqual(codice, 1)
+        self.assertEqual(self.righe(self.lavori)[-2:], [f"installa 1.2.0 {self.file}", f"installa 1.1.0 {self.file}"])
+        self.assertEqual(lib.leggi_json(self.imp.p("versioni.json"))["radio"], "1.1.0")
+        self.assertIn("è stata rimessa la versione 1.1.0, che è accesa", testo)
+
+    def test_disinstalla_con_il_suo_file_e_non_con_docker(self):
+        self.assertEqual(self.fai("radio", "installa")[0], 0)
+        docker_prima = len(self.chiamate())
+        codice, testo = self.fai("radio", "disinstalla")
+        self.assertEqual(codice, 0, testo)
+        self.assertEqual(self.righe(self.lavori)[-1], "togli")
+        self.assertIn("Che cosa resta sul server lo dice", testo)
+        self.assertFalse(any("rm" in r.split() for r in self.chiamate()[docker_prima:]))
+        self.assertNotIn("radio", lib.leggi_installati(self.imp))
+        self.assertNotIn("radio.esempio.org {", self.leggi("Caddyfile"))

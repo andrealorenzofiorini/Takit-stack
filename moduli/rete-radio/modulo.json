@@ -1,25 +1,32 @@
 {
-  "formato": 2,
+  "formato": 8,
   "id": "rete-radio",
   "nome": "Rete radio (mesh2tak)",
   "icona": "antenna",
-  "descrizione": "Porta sulla mappa TAK le radio LoRa (Meshtastic) attraverso i gateway su Raspberry, e ne gestisce la rete da una pagina.",
+  "descrizione": "Porta sulla mappa TAK le radio LoRa (Meshtastic) attraverso i gateway su Raspberry, e ne gestisce la rete da una pagina: gateway, radio della squadra, copertura, avvisi.",
   "tipo": "servizio",
-  "stato": "previsto",
-  "oggi": {"fornitore": "takit", "nota": "mesh2tak: pagina della rete su meshtastic.takit.org e un gateway a casa. Resta nel suo repository pubblico, da cui server e gateway si aggiornano. Oggi manda gli avvisi con la posta interna di Guard Dog."},
+  "stato": "in-lavorazione",
+  "oggi": {"fornitore": "takit", "nota": "mesh2tak: pagina della rete su meshtastic.takit.org e un gateway a casa, accanto a infra-TAK. Dalla 1.21.0 mesh2tak si installa anche dentro lo stack, con questo modulo."},
   "origine": {"progetto": "mesh2tak", "indirizzo": "https://github.com/andrealorenzofiorini/mesh2tak", "licenza": "GPL-3.0", "uso": "richiamato"},
   "richiede": ["ingresso", "identita", "nucleo-tak"],
   "offre": [],
-  "usa": ["https", "accesso-protetto", "identita-gestione", "tak-dati"],
+  "usa": ["https", "accesso-protetto", "tak-dati"],
   "usa_se_presente": ["posta"],
   "indirizzi": [
-    {"tipo": "sottodominio", "valore": "meshtastic", "accesso": "login-amministratori"},
+    {"tipo": "sottodominio", "valore": "meshtastic", "accesso": "login-amministratori", "porta_locale": 19400,
+     "aperti": ["/accesso/*", "/icona.svg"]},
     {"tipo": "porta", "valore": 22, "accesso": "chiave-ssh"}
   ],
   "segreti": [],
   "dati": [
-    {"nome": "registro dei gateway", "tipo": "cartella", "nota": "Gateway approvati e loro chiavi: rimettendolo, i gateway non vanno approvati di nuovo."},
-    {"nome": "dati della pagina", "tipo": "cartella", "nota": "Icone scelte, impianti, storico. Rilievo e luoghi si riscaricano."}
+    {"nome": "rete dei gateway", "tipo": "cartella", "nota": "Gateway approvati e loro chiavi, certificato e canale per i gateway nuovi, icone e dati degli impianti: con questi i gateway non vanno approvati di nuovo. Rilievo e luoghi si riscaricano.", "esporta": "azioni/esporta.sh"}
   ],
-  "controllo": {"tipo": "http", "bersaglio": "pagina della rete"}
+  "controllo": {"tipo": "http", "bersaglio": "pagina della rete", "porta": 19400, "percorso": "/icona.svg"},
+  "servizi": {"sistema": ["mesh2tak-rete-web.service", "mesh2tak-rete-lavori.path"], "prepara": "servizi/installa.sh", "togli": "servizi/togli.sh"},
+  "versione": {"variabile": "RETE_RADIO_VERSIONE", "provata": "1.21.0", "novita": {"github": "andrealorenzofiorini/mesh2tak"}},
+  "azioni": [
+    {"id": "elenco", "nome": "Mostra i gateway e i loro tunnel",
+     "descrizione": "Quali gateway sono registrati, la porta del loro tunnel e se il tunnel è collegato adesso. Non cambia niente.",
+     "file": "azioni/elenco.sh", "argomenti": []}
+  ]
 }

@@ -1,0 +1,5 @@
+# Le versioni di mesh2tak provate con questo stack, con l'impronta (sha256) di rete-meshtastic.sh della loro release:
+# se il file scaricato per una di queste versioni non ha questa impronta, installa.py si ferma.
+# Una versione che non e' in questo elenco (un aggiornamento autorizzato dalla console) si installa lo stesso, se
+# l'impronta e' quella del SHA256SUMS della sua release: viene annotata la prima volta e pretesa uguale le volte dopo.
+1.21.0 edfef3d9ca3dd224e82eb20cd23c4ce897ee32ca85523b2ed58c76a5dda10287

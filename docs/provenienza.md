@@ -40,7 +40,7 @@ e che cosa non si può copiare.
 | CloudTAK | Stato del Colorado (DFPC) | da verificare | Immagine o codice ufficiale | no |
 | MediaMTX | bluenviron | da verificare | Immagine ufficiale | no |
 | Takit-admin | takit | GPL-3.0 | Codice nostro, richiamato | sì (file LICENSE, 16/11/2026) |
-| mesh2tak | takit | GPL-3.0 | Codice nostro, richiamato | sì (scelta del 12/11/2026) |
+| mesh2tak | takit | GPL-3.0 | Codice nostro, richiamato: dal 19/11/2026 il modulo `rete-radio` scarica `rete-meshtastic.sh` dalla release di mesh2tak e lo lancia, senza copiarlo qui | sì (scelta del 12/11/2026) |
 | ICARO | un altro gestore | non pubblica | Servizio esterno | — |
 
 "Verificata: no" vuol dire che la licenza va letta nel repository del progetto prima di rendere pubblico

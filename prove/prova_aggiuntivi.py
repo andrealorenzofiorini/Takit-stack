@@ -165,14 +165,22 @@ class RepositoryVero(unittest.TestCase):
         self.assertEqual((admin["sigla"], admin["nome"], admin["solo_amministratori"]), ("takit-console-admin", "Console takit", True))
         self.assertEqual(pagine["https://takportal.lab.esempio.org"]["sigla"], "takit-portale-takportal")
 
-    def test_sullo_stack_vero_nessuna_pagina_viene_tolta_dal_login(self):
-        """Oggi nessun modulo aggiuntivo ha una pagina protetta: il file per il login resta com'era."""
+    def test_sullo_stack_vero_la_pagina_della_rete_radio_esce_dal_login_se_non_e_installata(self):
+        """Dal 19/11 sera la rete radio e' il primo aggiuntivo con una pagina protetta: su un server dove non e'
+        installata, il file per il login dice di togliere la sua pagina se c'e'. Authentik 2026.8.3 salta le voci da
+        togliere che non trova (authentik/blueprints/v1/importer.py: "Entry to delete with no instance, skipping")."""
         s = controlla.carica(RADICE)
         imp = self.impianto()
-        self.assertEqual(motore.pagine_tolte(s, imp, {"ingresso", "identita", "sistema"}), [])
-        testo = motore.blueprint_del_login(motore.pagine_protette(s, imp), "https://authentik.lab.esempio.org",
-                                           motore.pagine_tolte(s, imp, {"ingresso", "identita", "sistema"}))
-        self.assertNotIn("state: absent", testo)
+        solo = {"ingresso", "identita", "sistema"}
+        tolte = motore.pagine_tolte(s, imp, solo)
+        self.assertEqual([p["sigla"] for p in tolte], ["takit-rete-radio-meshtastic"])
+        testo = motore.blueprint_del_login(motore.pagine_protette(s, imp, solo), "https://authentik.lab.esempio.org", tolte)
+        self.assertEqual(testo.count("state: absent"), 2)
+        self.assertIn('slug: "takit-rete-radio-meshtastic"', testo)
+        # installata, la sua pagina c'e' ed e' solo per gli amministratori
+        pagine = {p["indirizzo"]: p for p in motore.pagine_protette(s, imp)}
+        self.assertTrue(pagine["https://meshtastic.lab.esempio.org"]["solo_amministratori"])
+        self.assertEqual(motore.pagine_tolte(s, imp, {"ingresso", "identita", "sistema", "rete-radio"}), [])
 
     def test_i_risultati_salvati_quando_si_chiamava_console_restano_suoi(self):
         imp = self.impianto()

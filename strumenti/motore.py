@@ -28,11 +28,13 @@ from typing import Dict, List, Tuple
 import aggiornamenti
 import piano
 from impianto import (Impianto, almeno, ambiente_delle_risposte, carica_stack, cartella_dei_certificati_pubblici,
-                      domande_senza_risposta, e_installato, interfacce_pronte,
+                      di_sistema, domande_senza_risposta, e_installato, interfacce_pronte,
                       file_sicuro, ha_servizi, leggi_impianto, leggi_installati, leggi_json, leggi_segreti,
                       moduli_aggiuntivi, moduli_in_uso, risposte_del_modulo, scrivi, scrivi_json)
 
 PROGETTO = "takit"
+# I moduli con servizi di sistema (formato 8) si comandano con systemd. Le prove mettono qui due programmi finti.
+SYSTEMCTL, JOURNALCTL = "systemctl", "journalctl"
 # Quello che il login dice di chi e' entrato, e che l'ingresso passa alla pagina. L'ultima (un gettone firmato
 # che identifica l'accesso) serve a TAK Portal per riconoscere una stessa sessione.
 INTESTAZIONI_LOGIN = ("X-Authentik-Username", "X-Authentik-Groups", "X-Authentik-Email", "X-Authentik-Name",
@@ -300,7 +302,8 @@ def scrivi_il_login(s, imp: Impianto, esce: str, solo=None) -> int:
 
 def comando_compose(s, imp: Impianto, esce: str) -> Tuple[List[str], List[str], List[str]]:
     """Il comando Docker Compose di tutto il progetto. Restituisce (comando, moduli dentro, moduli senza servizi)."""
-    dentro = [m for m in ordine_di_accensione(s, imp) if con_servizi(s, m)]
+    # i moduli con servizi di sistema (formato 8) non stanno nel progetto di Docker: li accende systemd
+    dentro = [m for m in ordine_di_accensione(s, imp) if con_servizi(s, m) and not di_sistema(s.moduli[m])]
     # i moduli scritti qui dentro (console) girano come servizi di sistema, non in Docker
     fuori = [m for m in ordine_di_accensione(s, imp) if not con_servizi(s, m) and s.moduli[m]["tipo"] == "servizio"
              and s.moduli[m]["origine"]["uso"] != "interno"]
@@ -546,9 +549,13 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     installati = leggi_installati(imp)
     # ogni modulo installato ha la sua versione annotata: quello che si fa qui sotto non la cambia per sbaglio
     aggiornamenti.annota_le_versioni(s, imp, installati)
+    # dal formato 8 i servizi possono essere del server (unita' di systemd) invece che di Docker
+    sistema = di_sistema(m)
+    unita = list(m["servizi"]["sistema"]) if sistema else []
     base = [imp.docker, "compose", "--project-name", PROGETTO, "--project-directory", esce,
-            "--env-file", imp.segreti, "--env-file", os.path.join(esce, "ambiente.env"),
-            "-f", os.path.join(s.cartella_di[mid], m["servizi"]["file"])]
+            "--env-file", imp.segreti, "--env-file", os.path.join(esce, "ambiente.env")]
+    if not sistema:
+        base += ["-f", os.path.join(s.cartella_di[mid], m["servizi"]["file"])]
 
     # Ogni modulo ha il suo file dei servizi dentro lo stesso progetto: per Docker Compose i contenitori degli
     # altri moduli sarebbero "orfani", e lo scriverebbe a ogni comando consigliando di toglierli. Non lo sono.
@@ -560,6 +567,32 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         except OSError as e:
             print(f"ERRORE: non riesco a lanciare Docker: {e.strerror}")
             return 127
+
+    def systemctl(*coda: str) -> int:
+        try:
+            return subprocess.run([SYSTEMCTL, *coda]).returncode
+        except OSError as e:
+            print(f"ERRORE: non riesco a lanciare systemctl: {e.strerror}")
+            return 127
+
+    def accendi() -> int:
+        """Dopo la preparazione: i servizi del modulo accesi, e accesi anche dopo un riavvio del server."""
+        if not sistema:
+            return docker("up", "-d")
+        codice = systemctl("enable", "--now", *unita)
+        if codice:
+            return codice
+        spente = []
+        for u in unita:
+            try:
+                if subprocess.run([SYSTEMCTL, "is-active", "--quiet", u]).returncode != 0:
+                    spente.append(u)
+            except OSError:
+                spente.append(u)
+        if spente:
+            print("ERRORE: non si accendono: " + ", ".join(spente) + ". Il motivo e' nel registro del modulo.")
+            return 1
+        return 0
 
     def gancio(quale: str) -> int:
         """Lancia, se la scheda lo prevede, il file del modulo da eseguire prima ("prepara") o dopo ("dopo")
@@ -573,6 +606,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             return 2
         ambiente = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8",
                     "LC_ALL": "C.UTF-8", "HOME": os.environ.get("HOME") or "/root", "TAKIT_RADICE": imp.radice,
+                    "TAKIT_IMPIANTO": imp.file,
                     "TAKIT_DATI": imp.dati, "TAKIT_SEGRETI": imp.segreti, "TAKIT_DOMINIO": imp.dominio,
                     "TAKIT_MOTORE": esce, "TAKIT_MODULO": mid, "TAKIT_DOCKER": imp.docker,
                     "TAKIT_CERTIFICATI_PUBBLICI": cartella_dei_certificati_pubblici(imp),
@@ -600,6 +634,15 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
 
     if fai == "registro":
         print(f"== Registro di {m['nome']}", flush=True)
+        if sistema:
+            comando = [JOURNALCTL, "--no-pager", "-n", "80", "-o", "short-iso"]
+            for u in unita:
+                comando += ["-u", u]
+            try:
+                return subprocess.run(comando).returncode
+            except OSError as e:
+                print(f"ERRORE: non riesco a lanciare journalctl: {e.strerror}")
+                return 127
         return docker("logs", "--tail", "80", "--no-color")
     if fai != "installa" and mid not in installati:
         print(f"ERRORE: {m['nome']} non è installato.")
@@ -615,13 +658,21 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             print(f"ERRORE: {m['nome']} serve a: " + ", ".join(servono_a) + ". Prima vanno disinstallati quelli.")
             return 2
         print(f"== Disinstallazione di {m['nome']}", flush=True)
-        # "rm --stop --force" ferma e toglie i soli contenitori di questo modulo. Non "down": toglierebbe anche
-        # la rete del progetto, che e' di tutti i moduli. I dati stanno in cartelle del server e non vengono toccati.
-        codice = docker("rm", "--stop", "--force")
-        if codice:
-            print(f"ERRORE: Docker non è riuscito a togliere i servizi di {m['nome']} (codice {codice}). "
-                  "Il modulo risulta ancora installato: non è stato cambiato altro.")
-            return 1
+        if sistema:
+            # i servizi del server li toglie il file del modulo: sa lui che cosa ha messo (utenti, file, unita')
+            codice = gancio("togli")
+            if codice:
+                print(f"ERRORE: il file che toglie {m['nome']} non è riuscito (codice {codice}). Il modulo risulta "
+                      "ancora installato: si può riprovare.")
+                return 1
+        else:
+            # "rm --stop --force" ferma e toglie i soli contenitori di questo modulo. Non "down": toglierebbe anche
+            # la rete del progetto, che e' di tutti i moduli. I dati stanno in cartelle del server e non vengono toccati.
+            codice = docker("rm", "--stop", "--force")
+            if codice:
+                print(f"ERRORE: Docker non è riuscito a togliere i servizi di {m['nome']} (codice {codice}). "
+                      "Il modulo risulta ancora installato: non è stato cambiato altro.")
+                return 1
         del installati[mid]
         scrivi_json(imp.p("installati.json"), installati, 0o644)
         # ingresso e login rileggono i loro file: l'indirizzo del modulo smette di rispondere e la sua pagina
@@ -636,7 +687,10 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
                   "ancora con un errore. Premi \"Aggiorna l'installazione\" sull'ingresso.")
         elif any(i["tipo"] == "sottodominio" for i in m["indirizzi"]):
             print("  Il suo indirizzo non risponde più.")
-        print(f"  I suoi dati restano sul server, in {os.path.join(imp.dati, mid)}: se lo reinstalli li ritrova.")
+        if sistema:
+            print("  Che cosa resta sul server lo dice, qui sopra, il file del modulo che l'ha tolto.")
+        else:
+            print(f"  I suoi dati restano sul server, in {os.path.join(imp.dati, mid)}: se lo reinstalli li ritrova.")
         return 1 if codice else 0
     if fai == "aggiorna":
         # passa alla versione nuova trovata dall'ultimo controllo; se Docker non riesce, si torna a quella di prima
@@ -654,10 +708,20 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         # Come in una installazione: prima il file del modulo che prepara (per un modulo costruito sul server e'
         # li' che si scarica e si costruisce la versione nuova), poi l'accensione.
         non_preparato = codice or gancio("prepara")
-        codice = non_preparato or docker("up", "-d")
+        codice = non_preparato or accendi()
         if codice:
             scrivi_json(imp.p(*aggiornamenti.VERSIONI), dict(scelte, **{mid: vecchia}), 0o644)
             prepara(imp, esce, zitto=True, solo=set(installati))
+            if sistema:
+                # niente contenitori vecchi che restano accesi: si rimette la versione di prima con il suo installatore
+                print(f"== Rimetto la versione {vecchia}", flush=True)
+                if gancio("prepara") or accendi():
+                    print(f"ERRORE: l'aggiornamento non è riuscito, e nemmeno rimettere la versione {vecchia}: "
+                          "premi \"Aggiorna l'installazione\". Il motivo è qui sopra.")
+                    return 1
+                print(f"ERRORE: l'aggiornamento alla {nuova} non è riuscito: è stata rimessa la versione {vecchia}, che "
+                      "è accesa. Il motivo è qui sopra.")
+                return 1
             if non_preparato:
                 print(f"ERRORE: la preparazione della versione {nuova} non è riuscita. Non è stato cambiato nulla: "
                       f"è stata rimessa la versione {vecchia}, che resta in funzione.")
@@ -710,9 +774,9 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             print(f"ERRORE: la preparazione di {m['nome']} non è riuscita: non è stato acceso nulla.")
             return 1
         sys.stdout.flush()
-        codice = docker("up", "-d")
+        codice = accendi()
         if codice:
-            print(f"ERRORE: Docker non è riuscito ad accendere {m['nome']} (codice {codice}).")
+            print(f"ERRORE: {'systemd' if sistema else 'Docker'} non è riuscito ad accendere {m['nome']} (codice {codice}).")
             return 1
         installati[mid] = {"quando": int(time.time()), "acceso": True}
         scrivi_json(imp.p("installati.json"), installati, 0o644)
@@ -723,9 +787,13 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         print("\n== In breve")
         print(f"✔ {m['nome']} è installato e acceso.")
         return 0
-    codice = docker("stop" if fai == "spegni" else "restart")
+    if sistema:
+        # spento apposta resta spento anche dopo un riavvio del server, come i contenitori fermati
+        codice = systemctl("disable", "--now", *unita) if fai == "spegni" else systemctl("restart", *unita)
+    else:
+        codice = docker("stop" if fai == "spegni" else "restart")
     if codice:
-        print(f"ERRORE: Docker non è riuscito (codice {codice}).")
+        print(f"ERRORE: {'systemd' if sistema else 'Docker'} non è riuscito (codice {codice}).")
         return 1
     installati[mid] = dict(installati[mid], acceso=fai != "spegni")
     scrivi_json(imp.p("installati.json"), installati, 0o644)

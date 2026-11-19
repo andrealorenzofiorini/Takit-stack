@@ -46,7 +46,7 @@ from typing import Dict, List, Optional, Tuple
 import archivio_s3
 import posta
 from impianto import (RE_CONTENITORE, RE_SEGRETO_SICURO, Impianto, almeno, ambiente_azione, cambia_segreti, carica_stack,
-                      copie_attive, file_sicuro, lancia_e_segui,
+                      copie_attive, file_sicuro, ha_servizi, in_uso, lancia_e_segui,
                       leggi_impianto, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti, riscrivi, scrivi,
                       scrivi_json, togli)
 
@@ -61,10 +61,14 @@ def cartella_del_dato(nome: str) -> str:
 
 
 def dati_dichiarati(s, imp: Impianto) -> List[dict]:
-    """Tutti i dati che le schede dei moduli del profilo dichiarano, uno per riga."""
+    """Tutti i dati che le schede dei moduli del profilo dichiarano, uno per riga. Non quelli di un modulo che si
+    installa e su questo server non e' installato (un aggiuntivo non scelto): non ha dati da salvare, e il backup non
+    deve risultare incompleto per lui."""
     voci = []
     for mid in moduli_in_uso(s, imp):
         m = s.moduli[mid]
+        if ha_servizi(m) and not in_uso(s, imp, mid):
+            continue
         for d in m["dati"]:
             macchina = almeno(m, 3)
             voci.append({"modulo": mid, "nome": d["nome"], "tipo": d["tipo"], "posto": f"{mid}/{cartella_del_dato(d['nome'])}",

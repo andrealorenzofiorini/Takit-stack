@@ -501,6 +501,32 @@ del server (per esempio un database con `2.29.153.231:5432`) si raggiunge da int
 sarebbe stato visto. Non contano le porte sul server stesso e quelle sugli indirizzi privati (le reti dei
 contenitori, una rete privata tra server): da internet non si raggiungono.
 
+**La rete radio entra nello stack chiamando mesh2tak, che resta nel suo repository.** (Andrea, 19/11 alle 19:13:
+"procedi con mesh2tak"; il come è di Claude)
+mesh2tak 1.21.0 sa stare dentro lo stack (`installa --takit-stack`) oltre che accanto a infra-TAK, e il modulo
+`rete-radio` lo installa scaricandolo dalla sua release, con tre controlli (impronta della release, impronta provata
+con lo stack, versione scritta dentro). Quattro scelte di Claude:
+**(1)** indirizzo e login della pagina li fa lo stack dalla scheda, come per gli altri moduli, e il servizio di
+mesh2tak fa da pagina intera (file, registrazioni dei Raspberry, domande ai gateway attraverso i tunnel), con le
+regole che prima metteva il suo Caddy: così mesh2tak non scrive nella configurazione dell'ingresso né nel login;
+**(2)** niente indirizzo per gateway (`meshtastic-NOME`): avrebbe voluto pagine create e tolte da un modulo mentre lo
+stack gira, cioè un pezzo nuovo nell'ingresso e nel login. "Gestisci la radio" resta dalla rete di casa del gateway e
+dall'app Meshtastic; se servirà da fuori, si aggiunge dopo;
+**(3)** gli avvisi partono con la posta dello stack: li manda root (`posta.py manda`), perché il servizio della
+pagina, senza privilegi, non deve leggere i segreti della posta; vale anche la pausa degli avvisi;
+**(4)** il server si aggiorna dalla console, come gli altri moduli; i gateway dalla pagina della rete, come prima.
+Per farlo lo stack ha imparato i moduli con servizi del server invece che di Docker (formato 8 delle schede: unità di
+systemd, un file che installa e uno che toglie).
+
+**Disinstallare la rete radio non cancella senza copia.** (Claude, 19/11)
+mesh2tak, quando si toglie, toglie tutto (utenti dei gateway, regole di sshd, registro): lasciare utenti e regole
+di un modulo disinstallato vorrebbe dire lasciare una porta aperta. Prima il modulo ne mette da parte una copia,
+che legge solo l'amministratore; se la copia non riesce, non toglie niente.
+
+**Un backup non conta i moduli che si installano e qui non sono installati.** (Claude, 19/11)
+Prima un aggiuntivo non scelto (il portale non installato, la rete radio) faceva risultare il backup incompleto,
+perché i suoi dati "mancavano". Non c'è niente da salvare: ora non entra nel conto.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

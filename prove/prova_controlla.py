@@ -67,6 +67,37 @@ class ConRepositoryFinto(unittest.TestCase):
         st["moduli"]["copie"]["usa"] = ["telepatia"]
         self.assert_un_errore_con(self.errori(st), "copie", "'telepatia'", "non e' in moduli/interfacce.json")
 
+    def con_servizi_di_sistema(self, formato=8, **servizi):
+        st = stack_buono()
+        st["moduli"]["copie"].update(formato=formato, servizi=dict({"sistema": ["copie.service", "copie.path"],
+                                                                    "prepara": "servizi/installa.sh",
+                                                                    "togli": "servizi/togli.sh"}, **servizi))
+        grezzi = {"moduli/copie/servizi/installa.sh": "#!/bin/sh\n", "moduli/copie/servizi/togli.sh": "#!/bin/sh\n"}
+        return st, grezzi
+
+    def test_formato_8_servizi_di_sistema(self):
+        st, grezzi = self.con_servizi_di_sistema()
+        self.assertEqual(self.errori(st, grezzi=grezzi), [])
+
+    def test_servizi_di_sistema_vogliono_chi_installa_e_chi_toglie(self):
+        st, grezzi = self.con_servizi_di_sistema()
+        del st["moduli"]["copie"]["servizi"]["togli"]
+        self.assert_un_errore_con(self.errori(st, grezzi=grezzi), "copie", "'servizi.togli'")
+
+    def test_servizi_di_sistema_non_sono_di_docker(self):
+        st, grezzi = self.con_servizi_di_sistema(file="servizi/compose.yaml")
+        self.assert_un_errore_con(self.errori(st, grezzi=grezzi), "copie", "non ha ne' 'file'")
+
+    def test_servizi_di_sistema_nomi_delle_unita(self):
+        for unita in ([], ["Copie.service"], ["copie"], ["../x.service"], ["a.service", "a.service"],
+                      [f"u{i}.service" for i in range(7)], "copie.service"):
+            st, grezzi = self.con_servizi_di_sistema(sistema=unita)
+            self.assert_un_errore_con(self.errori(st, grezzi=grezzi), "copie", "'servizi.sistema'")
+
+    def test_servizi_di_sistema_solo_dal_formato_8(self):
+        st, grezzi = self.con_servizi_di_sistema(formato=7)
+        self.assert_un_errore_con(self.errori(st, grezzi=grezzi), "copie", "dal formato 8")
+
     def test_un_modulo_non_puo_offrire_un_servizio_esterno(self):
         st = stack_buono()
         st["moduli"]["copie"]["offre"] = ["archivio-s3"]

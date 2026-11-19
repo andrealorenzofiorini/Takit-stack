@@ -11,6 +11,11 @@ Uso
   posta.py imposta --impianto FILE    scrive le impostazioni della posta: le legge dall'ingresso, una per riga
                                       (server, porta, nome utente, password o chiave, mittente, destinatari);
                                       prima manda un'email di prova, e se non parte non cambia niente
+  posta.py manda --impianto FILE      manda un avviso di un modulo (oggi la rete radio, mesh2tak): legge dall'ingresso
+                                      {"oggetto": ..., "testo": ...} in JSON e scrive com'e' andata in una riga JSON
+                                      {"esito": "mandato" | "nessuno" | "pausa" | "errore", "dettaglio": ...}.
+                                      "nessuno": la posta non e' impostata; "pausa": gli avvisi sono in pausa
+                                      (pagina Sorveglianza). Esce con 0 anche quando non parte: com'e' andata lo dice la riga
 
 Solo libreria standard di Python.
 """
@@ -210,9 +215,33 @@ def togli_la_posta(percorso: str, imp: Impianto) -> int:
     return 0
 
 
+MANDA_MAX = 256 << 10
+
+
+def manda_per_un_modulo(imp: Impianto, ingresso: str, adesso: Optional[float] = None) -> dict:
+    """Un avviso che un modulo chiede di mandare agli amministratori, con la posta dello stack e rispettando la pausa
+    degli avvisi della sorveglianza. Restituisce {"esito", "dettaglio"}."""
+    try:
+        d = json.loads(ingresso)
+    except ValueError:
+        d = None
+    if (not isinstance(d, dict) or not isinstance(d.get("oggetto"), str) or not isinstance(d.get("testo"), str)
+            or not 0 < len(d["oggetto"].strip()) <= 200 or len(d["testo"]) > 50000 or not d["oggetto"].isprintable()):
+        return {"esito": "errore", "dettaglio": "richiesta non valida: servono oggetto (una riga) e testo"}
+    if not imp.posta:
+        return {"esito": "nessuno", "dettaglio": "la posta di servizio dello stack non e' impostata (console, Posta di servizio)"}
+    import salute       # qui e non in cima: la sorveglianza usa gia' questo file
+    fino = salute.pausa_fino(imp)
+    if fino > (time.time() if adesso is None else adesso):
+        return {"esito": "pausa", "dettaglio": "gli avvisi dello stack sono in pausa fino alle "
+                                               + time.strftime("%H:%M", time.localtime(fino))}
+    riuscito, esito = manda(imp, d["oggetto"].strip(), d["testo"])
+    return {"esito": "mandato" if riuscito else "errore", "dettaglio": esito[:300]}
+
+
 def main(argomenti=None) -> int:
     ap = argparse.ArgumentParser(description="Posta di servizio dello stack.")
-    ap.add_argument("comando", choices=("prova", "stato", "imposta", "togli"))
+    ap.add_argument("comando", choices=("prova", "stato", "imposta", "togli", "manda"))
     ap.add_argument("--impianto", required=True)
     a = ap.parse_args(argomenti)
     try:
@@ -220,6 +249,9 @@ def main(argomenti=None) -> int:
     except ValueError as e:
         print(f"ERRORE: {e}")
         return 2
+    if a.comando == "manda":
+        print(json.dumps(manda_per_un_modulo(imp, sys.stdin.read(MANDA_MAX)), ensure_ascii=False))
+        return 0
     if a.comando == "togli":
         return togli_la_posta(a.impianto, imp)
     if a.comando == "imposta":

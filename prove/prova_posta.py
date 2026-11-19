@@ -562,3 +562,45 @@ class DopoUnAggiornamentoDelloStack(banco.Banco):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MandaPerUnModulo(banco.Banco):
+    """posta.py manda: l'avviso di un modulo (la rete radio, mesh2tak) con la posta dello stack, e com'e' andata in una
+    riga JSON. Lo chiama root, per conto del modulo: i segreti della posta non escono dallo stack."""
+
+    def setUp(self):
+        self.imp = self.prepara({"uno": banco.modulo3("uno")})
+
+    def manda(self, ingresso):
+        with mock.patch("sys.stdin", io.StringIO(ingresso)):
+            codice, detto = self.zitto(posta.main, ["manda", "--impianto", self.file_impianto])
+        self.assertEqual(codice, 0, detto)
+        return json.loads(detto.strip().splitlines()[-1])
+
+    def test_manda_agli_amministratori(self):
+        r = self.manda(json.dumps({"oggetto": "[Rete Meshtastic] Gateway casa: non risponde", "testo": "Da 10 minuti.\nRiga 2"}))
+        self.assertEqual(r["esito"], "mandato", r)
+        (arrivata,) = self.posta.arrivate
+        oggetto, testo = letta(arrivata)
+        self.assertEqual(oggetto, "[Rete Meshtastic] Gateway casa: non risponde")
+        self.assertIn("Riga 2", testo)
+
+    def test_senza_posta_nessuno(self):
+        self.imp = self.prepara({"uno": banco.modulo3("uno")}, con_posta=False)
+        r = self.manda(json.dumps({"oggetto": "x", "testo": "y"}))
+        self.assertEqual(r["esito"], "nessuno")
+        self.assertEqual(self.posta.arrivate, [])
+
+    def test_in_pausa_non_parte(self):
+        lib.scrivi_json(self.imp.p("pausa-avvisi.json"), {"fino": 4102444800, "da": "anna"}, 0o644)
+        r = self.manda(json.dumps({"oggetto": "x", "testo": "y"}))
+        self.assertEqual(r["esito"], "pausa")
+        self.assertIn("in pausa fino alle", r["dettaglio"])
+        self.assertEqual(self.posta.arrivate, [])
+
+    def test_richieste_sbagliate(self):
+        for ingresso in ("", "non json", json.dumps([]), json.dumps({"oggetto": "", "testo": "y"}),
+                         json.dumps({"oggetto": "due\nrighe", "testo": "y"}), json.dumps({"oggetto": "x" * 201, "testo": "y"}),
+                         json.dumps({"oggetto": "x", "testo": "y" * 50001}), json.dumps({"oggetto": "x"})):
+            self.assertEqual(self.manda(ingresso)["esito"], "errore", ingresso[:40])
+        self.assertEqual(self.posta.arrivate, [])

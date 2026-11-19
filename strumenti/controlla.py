@@ -25,8 +25,11 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 7                # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 8                # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8)  # i formati che si leggono: le schede dei formati vecchi restano valide
+# dal formato 8 un modulo puo' avere servizi di sistema invece che Docker: "servizi": {"sistema": [unita' di systemd],
+# "prepara": file che li installa e li accende, "togli": file che li toglie}. Per i programmi che vivono sul server
+# stesso, con un installatore loro (per esempio la parte server di mesh2tak)
 # dal formato 6 il controllo di un modulo (tcp o http) puo' avere un controllo in piu' ("in_piu": un file .sh del
 # modulo, che esce con 0 se va tutto bene e dice perche' nell'ultima riga) e un rimedio ("rimedio": il pulsante del
 # modulo che lo stack preme da solo quando quel controllo in piu' non va)
@@ -82,6 +85,8 @@ RE_VERSIONE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]{0,40}$")
 RE_PROGETTO_GITHUB = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}/[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 RE_RELATIVO = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}){0,5}$")
 RE_FILE_SERVIZI = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}(/[a-z0-9][a-z0-9._-]{0,60}){0,3}\.ya?ml$")
+RE_UNITA_DI_SISTEMA = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,60}\.(service|path|timer|socket)$")
+MASSIMO_UNITA = 6
 RE_PERCORSO_WEB = re.compile(r"^/[A-Za-z0-9._~/?&=%-]{0,200}$")
 CHIAVI_AZIONE = ("id", "nome", "descrizione", "file", "argomenti", "evidenza", "conferma")
 # dal formato 4 un'azione puo' chiedere qualcosa all'amministratore prima di partire ("chiede")
@@ -176,6 +181,33 @@ def voci_note_del_modulo(m: dict) -> Tuple[str, ...]:
     formato = m.get("formato") if isinstance(m.get("formato"), int) else 1
     return (tuple(CHIAVI_MODULO) + (CHIAVI_MODULO_FORMATO_2 if formato >= 2 else ())
             + (CHIAVI_MODULO_FORMATO_3 if formato >= 3 else ()))
+
+
+def _controlla_servizi_di_sistema(dove: str, m: dict, cartella_sul_disco) -> List[str]:
+    """Formato 8: i servizi del modulo sono unita' di systemd, che il suo file "prepara" installa e accende e il suo
+    file "togli" toglie. Niente Docker: lo stack le accende, le spegne, le riavvia e ne legge il registro con systemd."""
+    servizi, errori = m["servizi"], []
+    note = {"sistema", "prepara", "togli", "dopo"} | ({"chiede"} if almeno(m, 4) else set())
+    if set(servizi) - note:
+        altre = ", ".join(sorted(set(servizi) - note))
+        errori.append(f"{dove}: 'servizi' con 'sistema' non ha ne' 'file' ne' 'accesso_protetto' ({altre}): i servizi "
+                      "sono quelli del server, non di Docker")
+    unita = servizi.get("sistema")
+    if (not isinstance(unita, list) or not 1 <= len(unita) <= MASSIMO_UNITA or len(set(map(str, unita))) != len(unita)
+            or not all(isinstance(u, str) and RE_UNITA_DI_SISTEMA.match(u) for u in unita)):
+        errori.append(f"{dove}: 'servizi.sistema' e' l'elenco delle unita' di systemd del modulo (da 1 a {MASSIMO_UNITA}, "
+                      "per esempio \"programma.service\"), senza doppioni")
+    for gancio in ("prepara", "togli"):
+        if gancio not in servizi:
+            errori.append(f"{dove}: con 'servizi.sistema' servono 'servizi.prepara' (installa e accende) e "
+                          "'servizi.togli' (toglie tutto quando il modulo si disinstalla)")
+            break
+    for gancio in ("prepara", "togli", "dopo"):
+        if gancio in servizi:
+            errori += _file_del_modulo(dove, f"'servizi.{gancio}'", servizi[gancio], RE_FILE_AZIONE, cartella_sul_disco)
+    if "chiede" in servizi and almeno(m, 4):
+        errori += _controlla_chiede(f"{dove}: 'servizi'", servizi["chiede"], TIPI_CAMPO_DA_CONSERVARE)
+    return errori
 
 
 def almeno(m: dict, formato: int) -> bool:
@@ -529,12 +561,16 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
                 or x.get("tipo") != "sottodominio" or x.get("accesso") != "certificato"):
             errori.append(f"{dove}: indirizzo {i + 1}: 'certificato_pubblico' (dal formato 4) si scrive true, e solo su un "
                           "sottodominio a cui si entra con il certificato: chiede all'ingresso un certificato pubblico per quel nome")
-    if "servizi" in m:
+    if "servizi" in m and isinstance(m["servizi"], dict) and "sistema" in m["servizi"] and almeno(m, 8):
+        errori += _controlla_servizi_di_sistema(dove, m, cartella_sul_disco)
+    elif "servizi" in m:
         servizi = m["servizi"]
         note = {"file", "accesso_protetto", "prepara", "dopo"} | ({"chiede"} if almeno(m, 4) else set())
         if not isinstance(servizi, dict) or set(servizi) - note:
+            dal_8 = isinstance(servizi, dict) and bool({"sistema", "togli"} & set(servizi))
             errori.append(f"{dove}: 'servizi' deve avere la voce 'file' e niente altro di sconosciuto"
-                          + (" ('chiede' c'e' dal formato 4)" if isinstance(servizi, dict) and "chiede" in servizi else ""))
+                          + (" ('chiede' c'e' dal formato 4)" if isinstance(servizi, dict) and "chiede" in servizi else "")
+                          + (" ('sistema' e 'togli' ci sono dal formato 8, e vanno insieme)" if dal_8 else ""))
         else:
             if "chiede" in servizi:     # le domande fatte all'installazione: le risposte restano, quindi niente password
                 errori += _controlla_chiede(f"{dove}: 'servizi'", servizi["chiede"], TIPI_CAMPO_DA_CONSERVARE)

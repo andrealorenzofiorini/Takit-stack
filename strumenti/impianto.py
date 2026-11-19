@@ -210,8 +210,13 @@ def ambiente_delle_risposte(risposte: Dict[str, str]) -> Dict[str, str]:
 
 
 def ha_servizi(m: dict) -> bool:
-    """Il modulo si installa con il motore (ha i suoi servizi Docker)?"""
+    """Il modulo si installa con il motore (ha i suoi servizi, Docker o di sistema)?"""
     return almeno(m, 3) and isinstance(m.get("servizi"), dict)
+
+
+def di_sistema(m: dict) -> bool:
+    """I servizi del modulo sono del server (unita' di systemd, dal formato 8) e non di Docker?"""
+    return ha_servizi(m) and almeno(m, 8) and "sistema" in m["servizi"]
 
 
 def leggi_installati(imp: Impianto) -> Dict[str, dict]:
