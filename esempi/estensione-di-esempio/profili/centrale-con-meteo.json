@@ -6,5 +6,6 @@
   "stato": "bozza",
   "estende": "centrale",
   "moduli": ["meteo-esempio"],
+  "aggiuntivi": ["meteo-esempio"],
   "esterni": []
 }

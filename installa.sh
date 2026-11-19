@@ -94,7 +94,7 @@ fatto "console, sorveglianza, copie e giro di ogni notte installati"
 
 # Un server nuovo ha subito la sua memoria di scambio (decisione del 18/11/2026). Se non riesce non e' un motivo
 # per fermare l'installazione: resta il pulsante "Crea la memoria di scambio" nella pagina della console.
-if bash "$QUI/moduli/console/azioni/memoria-di-scambio.sh" >/dev/null 2>&1; then
+if bash "$QUI/moduli/sistema/azioni/memoria-di-scambio.sh" >/dev/null 2>&1; then
   fatto "memoria di scambio a posto"
 else
   dici "  ! memoria di scambio non creata: si fa dopo, dalla console (pagina \"Console takit\")"

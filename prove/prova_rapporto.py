@@ -13,7 +13,7 @@ sys.path.insert(0, QUI)
 
 import finto  # noqa: E402
 
-RAPPORTO = os.path.join(RADICE, "moduli", "console", "azioni", "rapporto.sh")
+RAPPORTO = os.path.join(RADICE, "moduli", "sistema", "azioni", "rapporto.sh")
 FILI = ('@@@ PROCESSO 42 spring.profiles.active=api\\nFull thread dump OpenJDK\\n\\n"http-nio-8443-exec-7" #91 daemon\\n'
         '   java.lang.Thread.State: RUNNABLE\\n\\tat java.naming/com.sun.jndi.ldap.Connection.readReply(Connection.java:444)\\n\\n'
         '"http-nio-8443-exec-1" #80 daemon\\n   java.lang.Thread.State: WAITING (parking)\\n'

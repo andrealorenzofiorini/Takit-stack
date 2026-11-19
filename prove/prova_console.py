@@ -475,14 +475,15 @@ class RepositoryVero(unittest.TestCase):
         stato = c.genera_stato(self.impianto("centrale"))
         self.assertEqual(stato["errori"], [])
         self.assertNotIn("meteo-esempio", [m["id"] for m in stato["moduli"]])
-        self.assertIn("console", [m["id"] for m in stato["moduli"]])
+        self.assertIn("sistema", [m["id"] for m in stato["moduli"]])
+        self.assertNotIn("console", [m["id"] for m in stato["moduli"]])      # si chiamava cosi' fino al 19/11/2026
 
     def test_i_pulsanti_della_console_funzionano(self):
         imp = self.impianto("centrale-con-meteo", [ESEMPIO])
-        controllo = c.esegui_lavoro(imp, lavoro("console", "controlla"))
+        controllo = c.esegui_lavoro(imp, lavoro("sistema", "controlla"))
         self.assertEqual(controllo["codice"], 0, controllo["uscita"])
         self.assertIn("Le schede stanno insieme", controllo["uscita"])
-        piano = c.esegui_lavoro(imp, lavoro("console", "piano", lid="fedcba9876543210"))
+        piano = c.esegui_lavoro(imp, lavoro("sistema", "piano", lid="fedcba9876543210"))
         self.assertEqual(piano["codice"], 0, piano["uscita"])
         self.assertIn("meteo-esempio", piano["uscita"])       # il piano vede anche l'estensione
 

@@ -86,9 +86,14 @@ Senza toccare i profili di takit-stack, crea un profilo che ne estende uno. File
   "stato": "bozza",
   "estende": "centrale",
   "moduli": ["droni"],
+  "aggiuntivi": ["droni"],
   "esterni": []
 }
 ```
+
+Con `aggiuntivi` il modulo nuovo è una funzione in più: nella console sta in "Moduli aggiuntivi", si installa
+solo quando chi amministra lo chiede e si può disinstallare (i suoi dati restano sul server). Senza quella
+voce sarebbe un modulo necessario: da installare con la prima installazione, e non si potrebbe togliere.
 
 ### 5. Controlla
 

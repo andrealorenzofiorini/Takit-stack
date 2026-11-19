@@ -53,7 +53,7 @@ import controlla  # noqa: E402
 import misure as macchina  # noqa: E402  (qui dentro "misure" sono gia' quelle della salute dei moduli)
 import posta  # noqa: E402
 import salute  # noqa: E402
-from impianto import (ATTESA_SCRIPT, RE_EMAIL, RISPOSTE, Impianto, ambiente_azione, carica_stack, domande_di,  # noqa: E402,F401
+from impianto import (ATTESA_SCRIPT, RE_EMAIL, RISPOSTE, Impianto, ambiente_azione, carica_stack, classe_del_modulo, domande_di,  # noqa: E402,F401
                       domande_senza_risposta, e_installato, interfacce_pronte, risposte_del_modulo,
                       file_sicuro, ha_servizi, lancia_e_segui, leggi, leggi_impianto, leggi_installati, leggi_json,
                       leggi_segreti, moduli_in_uso, nascondi_segreti, pulisci_uscita, scrivi, scrivi_json, togli)
@@ -61,11 +61,15 @@ from impianto import (ATTESA_SCRIPT, RE_EMAIL, RISPOSTE, Impianto, ambiente_azio
 # quello che la console sa fare da sola su ogni modulo che ha i suoi servizi: non sta nelle schede
 AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni", "sistema-riavvia": "Riavvia",
                      "sistema-registro": "Mostra il registro", "sistema-aggiorna": "Aggiorna alla versione nuova",
-                     "sistema-risposte": "Scrivi i dati chiesti all'installazione"}
+                     "sistema-risposte": "Scrivi i dati chiesti all'installazione",
+                     # solo per i moduli aggiuntivi: quelli necessari si spengono, non si tolgono
+                     "sistema-disinstalla": "Disinstalla"}
+# Il modulo "sistema" fino al 19/11/2026 si chiamava "console": i risultati salvati con quel nome sono suoi
+MODULI_DI_PRIMA = {"console": "sistema"}
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.9"
+VERSIONE = "2.0.0-alfa.10"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -146,6 +150,7 @@ def elenco_esiti(imp: Impianto) -> List[dict]:
         e = leggi_json(imp.p(*ESITI, n))
         if isinstance(e, dict):
             e.pop("uscita", None)
+            e["modulo"] = MODULI_DI_PRIMA.get(e.get("modulo"), e.get("modulo"))
             esiti.append(e)
     return esiti
 
@@ -387,6 +392,8 @@ def genera_stato(imp: Impianto) -> dict:
         ultimo = next((e for e in esiti if e.get("modulo") == mid), None)
         moduli.append({
             "id": mid, "nome": m["nome"], "descrizione": m["descrizione"], "tipo": m["tipo"], "stato": m["stato"],
+            # "sistema" (fa parte dello stack), "necessario" o "aggiuntivo" (si installa su richiesta, si toglie)
+            "classe": classe_del_modulo(s, imp, mid),
             "estensione": s.estensione_di.get(mid) or "",
             "icona": m.get("icona", "") if controlla.almeno(m, 2) else "",
             "oggi": {"fornitore": m["oggi"]["fornitore"], "nota": m["oggi"]["nota"]},
@@ -639,6 +646,8 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         if not ha_servizi(m):
             return chiudi(2, f"ERRORE: {m['nome']} non ha i suoi servizi: non si installa da qui.")
         esito["nome"] = f"{m['nome']}: {AZIONI_DI_SISTEMA[aid]}"
+        if aid == "sistema-disinstalla" and classe_del_modulo(s, imp, mid) != "aggiuntivo":
+            return chiudi(2, f"ERRORE: {m['nome']} è un modulo necessario: si può spegnere, non disinstallare.")
         # le risposte alle domande dell'installazione: si ricontrollano qui e si mettono da parte, per il motore
         domande, campi = (domande_di(m) if aid in CON_RISPOSTE else []), lavoro.get("campi") or {}
         if campi or aid == "sistema-risposte":
@@ -1071,6 +1080,8 @@ class Servizio:
         a = next((x for x in (m or {}).get("azioni", []) if x.get("id") == aid), None)
         if not m or not (di_sistema or a):
             return 404, {"errore": "questo pulsante non c'e' piu': ricarica la pagina"}
+        if aid == "sistema-disinstalla" and not (m.get("classe") == "aggiuntivo" and m["sistema"].get("installato")):
+            return 409, {"errore": "si disinstallano solo i moduli aggiuntivi installati: gli altri si possono spegnere"}
         # i campi scritti dall'amministratore: qui un primo controllo, per dirgli subito che cosa non va
         campi = dati.get("campi")
         if di_sistema:

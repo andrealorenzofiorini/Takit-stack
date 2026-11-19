@@ -11,7 +11,7 @@ Non installa niente e non va usata su un server: serve da modello e viene contro
 |---|---|
 | `moduli/meteo-esempio/modulo.json` | La scheda di un modulo nuovo, che usa interfacce dello stack (`https`, `tak-dati`) |
 | `moduli/interfacce.json` | Un'interfaccia nuova (`meteo-dati`) che il modulo offre |
-| `profili/centrale-con-meteo.json` | Un profilo che estende `centrale` e aggiunge il modulo |
+| `profili/centrale-con-meteo.json` | Un profilo che estende `centrale` e aggiunge il modulo, tra gli `aggiuntivi`: nella console sta in "Moduli aggiuntivi", si installa su richiesta e si può togliere |
 
 ## Provarla
 

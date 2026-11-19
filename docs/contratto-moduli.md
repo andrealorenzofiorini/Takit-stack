@@ -203,11 +203,32 @@ Un profilo (`profili/<nome>.json`) è l'elenco dei moduli accesi su una macchina
 | `nome`, `descrizione` | Per chi legge |
 | `stato` | `bozza`, `previsto`, `in-lavorazione`, `pronto` |
 | `moduli` | I moduli del profilo |
+| `aggiuntivi` | Facoltativa (dal 19/11/2026). Quali dei moduli del profilo sono **aggiuntivi**: funzioni in più, che si installano solo su richiesta e si possono disinstallare. Tutti gli altri sono **necessari** |
 | `esterni` | I servizi esterni su cui il profilo può contare |
 | `estende` | Facoltativa. Il nome di un altro profilo: questo ne prende tutti i moduli e i servizi esterni e aggiunge i propri |
 | `domande_aperte` | Facoltativa. Quello che non è ancora deciso |
 
-Con `estende` si aggiunge un modulo a un profilo esistente senza modificarlo.
+Con `estende` si aggiunge un modulo a un profilo esistente senza modificarlo. Il profilo che estende prende
+anche gli aggiuntivi dell'altro; un modulo portato da un'estensione di norma va tra gli `aggiuntivi`.
+
+### Le tre famiglie di moduli
+
+La console divide i moduli di un server in tre famiglie (`impianto.classe_del_modulo`):
+
+| Famiglia | Chi ne fa parte | Che cosa vuol dire |
+|---|---|---|
+| `sistema` | I moduli scritti in questo repository (`origine.uso` = `interno`) che non hanno `servizi` | Fanno parte dello stack: ci sono sempre, non si installano e non si tolgono |
+| `necessario` | Gli altri moduli del profilo che non sono tra gli `aggiuntivi` | Servono perché il sistema funzioni: si installano con la prima installazione, si spengono ma non si tolgono |
+| `aggiuntivo` | Quelli elencati in `aggiuntivi` | Si installano su richiesta e si disinstallano; i loro dati restano sul server |
+
+Regole controllate da `controlla.py`: un aggiuntivo deve essere tra i `moduli` del profilo; un modulo
+necessario non può richiedere un modulo aggiuntivo né usare un'interfaccia che offre solo un aggiuntivo; un
+modulo della famiglia `sistema` non può essere aggiuntivo. La voce non cambia il formato del profilo: una
+versione più vecchia dello stack la segnala tra le cose da guardare e va avanti.
+
+Il modulo `sistema` (fino al 19/11/2026 si chiamava `console`) è la scheda della console stessa: porta i
+pulsanti che riguardano il server e lo stack interi e dichiara l'indirizzo `admin`. Quello che riguarda un
+solo modulo sta nella scheda di quel modulo.
 
 ## Le estensioni
 

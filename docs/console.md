@@ -9,13 +9,24 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
 
 ## Che cosa si vede
 
-- **A sinistra, l'elenco di tutti i moduli**, ognuno con la sua spia. Sul telefono l'elenco diventa una fila di
-  linguette in alto, con i soli moduli che hanno pulsanti o qualcosa da guardare.
-- **Riepilogo**: una frase che dice come va ("Tutto a posto", "2 moduli da guardare") e il conto; **il
-  server** (quanto lavorano i processori, memoria, disco, da quanto è acceso, se va riavviato, e chi lo sta
-  usando); poi una tessera per modulo con il suo disegno, una parola sola di stato e la versione. Prima i
-  moduli in uso su quel server, poi quelli da installare; quelli che non esistono ancora stanno in fondo,
-  chiusi. Sotto, le ultime operazioni.
+- **A sinistra, l'elenco di quello che c'è su quel server, per famiglia** (dal 19/11, console
+  `2.0.0-alfa.10`), ognuno con la sua spia:
+  - **Sistema**: quello che fa parte dello stack e c'è sempre. La pagina "Sistema" (fino al 19/11 si chiamava
+    "Console takit": tutto l'insieme è la console, una sua sezione non può chiamarsi così) riguarda il server
+    e lo stack interi: aggiornare lo stack, riavviare il server, il rapporto per l'assistenza. Posta di
+    servizio, copie e sorveglianza hanno la loro pagina.
+  - **Moduli**: quelli necessari perché il sistema funzioni (ingresso, login, TAK Server, portale). Si
+    installano con la prima installazione; si possono spegnere, non togliere.
+  - **Moduli aggiuntivi**: funzioni in più. Nell'elenco ci sono quelli installati e la voce "Aggiungi o
+    togli", che apre la pagina con tutti: installati, da installare, non ancora disponibili.
+
+  Sul telefono l'elenco diventa una fila di linguette in alto, nello stesso ordine.
+- **Riepilogo**: una frase che dice come va ("Tutto a posto", "2 moduli da guardare", "Mancano 2 moduli
+  necessari") e il conto; **il server** (quanto lavorano i processori, memoria, disco, da quanto è acceso, se
+  va riavviato, e chi lo sta usando); poi una tessera per modulo, divise nelle tre famiglie. Un modulo
+  aggiuntivo non installato non compare e non pesa sul verdetto. Sotto, le ultime operazioni.
+- **Prima installazione**: finché manca un modulo necessario, il Riepilogo mostra l'elenco dei moduli
+  necessari nell'ordine in cui vanno installati, con quello da fare adesso.
 - **Aiuto**: che cosa fare se qualcosa non funziona, come entrare se il login è fermo, come si aggiorna, che
   cosa fa lo stack da solo, i comandi di emergenza da copiare.
 - **Pagina di un modulo**: nome, stato e descrizione in cima; a sinistra che cosa si può fare, a destra la
@@ -47,6 +58,29 @@ Ogni modulo che ha i suoi servizi si installa dalla sua pagina, con il pulsante 
 lo lascia premere finché non sono installati i moduli da cui dipende, o finché mancano i segreti che deve
 dare l'amministratore, e dice che cosa manca. Dopo l'installazione compaiono "Riavvia", "Mostra il registro",
 "Aggiorna l'installazione" e, tra le azioni delicate, "Spegni". Ogni operazione tocca solo quel modulo.
+
+### Moduli necessari e moduli aggiuntivi
+
+Chi è aggiuntivo lo dice il profilo del server (voce `aggiuntivi`, vedi `contratto-moduli.md`); tutti gli
+altri moduli del profilo sono necessari. La differenza, per chi amministra:
+
+| | Necessario | Aggiuntivo |
+|---|---|---|
+| Quando si installa | Con la prima installazione | Solo se serve, da "Aggiungi o togli" |
+| Si può spegnere | Sì | Sì |
+| Si può disinstallare | No | Sì: "Disinstalla", tra le azioni delicate della sua pagina |
+
+**"Disinstalla"** (`motore.py modulo --fai disinstalla`) ferma e toglie i soli contenitori di quel modulo
+(`docker compose rm --stop --force`: mai `down`, che toglierebbe la rete di tutti), lo cancella dall'elenco
+degli installati, riscrive il file dell'ingresso e quello del login senza di lui e fa rileggere l'ingresso.
+**I dati restano** in `<dati>/<modulo>`, con le risposte date all'installazione: reinstallandolo li ritrova.
+Si rifiuta se il modulo è necessario, o se serve a un altro modulo installato (dice quale). Nel file per il
+login la pagina di un modulo aggiuntivo non installato è scritta con `state: absent`: Authentik la toglie se
+c'è, altrimenti non fa nulla (letto sul sorgente di Authentik 2026.8.3; **non ancora provato con un Authentik
+vero**, perché oggi nessun modulo aggiuntivo ha una pagina protetta e quelle righe non vengono scritte).
+
+Un modulo necessario dipende solo da moduli necessari: lo controlla `controlla.py`, perché un modulo
+aggiuntivo su un server può non esserci.
 
 Questi pulsanti non stanno nelle schede: la console li mette da sola su ogni modulo che ha la voce `servizi`,
 quindi anche su un modulo aggiunto con un'estensione. Un modulo non installato, spento apposta o non ancora
@@ -278,7 +312,7 @@ Per vedere se e quando è partito: `systemctl list-timers takit-notte.timer`.
 
 ## Aggiornare lo stack su un server
 
-Dalla console: pagina "Console takit", **"Aggiorna lo stack all'ultima versione"** (dal 18/11). È lo stesso
+Dalla console: pagina "Sistema", **"Aggiorna lo stack all'ultima versione"** (dal 18/11). È lo stesso
 comando di prima, `aggiorna.sh`, lanciato da chi lavora: scarica la versione nuova, rimette a posto i servizi
 di sistema dello stack e riavvia la console (la pagina si ferma qualche secondo e riprende da sola; chi è
 entrato dal secondo accesso deve riscrivere la password). Non
@@ -313,7 +347,7 @@ da solo". Quando sono stati premuti i rimedi è scritto in `<lavoro>/rimedi.json
 Se la console non si apre, resta il comando nel terminale: `sudo bash /opt/takit-stack/aggiorna.sh`.
 
 "Crea la memoria di scambio", nella stessa pagina, dà al server 4 GB di riserva sul disco per i picchi di
-memoria (`moduli/console/azioni/memoria-di-scambio.sh`): file `/swapfile`, riga in `/etc/fstab` perché resti
+memoria (`moduli/sistema/azioni/memoria-di-scambio.sh`): file `/swapfile`, riga in `/etc/fstab` perché resti
 dopo un riavvio, `vm.swappiness=10`. Se c'è già non cambia nulla; su un server nuovo la crea `installa.sh`.
 
 "Riavvia il server", tra le azioni delicate della stessa pagina, chiede il riavvio tra un minuto: serve quando
@@ -352,7 +386,7 @@ Come si scrive il testo che un pulsante stampa perché la pagina lo mostri bene:
 
 ## Il rapporto per l'assistenza
 
-Nella pagina della Console, "Prepara un rapporto per l'assistenza" raccoglie in un file di testo quello che
+Nella pagina Sistema, "Prepara un rapporto per l'assistenza" raccoglie in un file di testo quello che
 serve a capire un guasto senza aprire il terminale: memoria e disco, stato, riavvii e consumo dei contenitori,
 la salute del login e del suo elenco, il TAK Server chiamato in più modi (dal server e da dentro il portale),
 che cosa sta facendo il TAK Server in quel momento, le ultime righe dei registri. Non cambia nulla; ogni

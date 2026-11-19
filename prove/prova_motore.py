@@ -30,7 +30,7 @@ def compose_vero():
 
 
 class Banco(unittest.TestCase):
-    def prepara(self, dominio="esempio.org", grezzi_in_piu=None):
+    def prepara(self, dominio="esempio.org", grezzi_in_piu=None, moduli_in_piu=None, aggiuntivi=None):
         def m(mid, **cambi):
             return finto.modulo(mid, formato=3, stato="pronto", **cambi)
         moduli = {
@@ -48,8 +48,11 @@ class Banco(unittest.TestCase):
         grezzi = {"moduli/ingresso/servizi/compose.yaml": COMPOSE.format(nome="ingresso", segreto="INGRESSO_UNO"),
                   "moduli/identita/servizi/compose.yaml": COMPOSE.format(nome="identita", segreto="IDENTITA_UNO")}
         grezzi.update(grezzi_in_piu or {})
+        moduli.update(moduli_in_piu or {})
         # il profilo li elenca alla rovescia: l'ordine giusto deve trovarlo il motore
-        stack = {"moduli": moduli, "profili": {"centrale": finto.profilo("centrale", ["dopo", "pannello", "identita", "ingresso"])}}
+        in_piu = {"aggiuntivi": aggiuntivi} if aggiuntivi is not None else {}
+        stack = {"moduli": moduli, "profili": {"centrale": finto.profilo(
+            "centrale", list(moduli_in_piu or {}) + ["dopo", "pannello", "identita", "ingresso"], **in_piu)}}
         self.radice = finto.scrivi_repository(self, stack, grezzi=grezzi)
         base = finto.cartella_temporanea(self)
         self.esce = os.path.join(base, "motore")
@@ -68,6 +71,26 @@ class Banco(unittest.TestCase):
         with contextlib.redirect_stdout(testo):
             codice = motore.main(list(argomenti) + ["--impianto", self.file, "--esce", self.esce])
         return codice, testo.getvalue()
+
+    def docker_finto(self):
+        """Un Docker che scrive in un file che cosa gli viene chiesto; con il file "guasto" risponde con un errore."""
+        finti = finto.cartella_temporanea(self)
+        self.registro, self.guasto = os.path.join(finti, "chiamate.txt"), os.path.join(finti, "guasto")
+        with open(os.path.join(finti, "docker"), "w") as f:
+            f.write(f'#!/bin/sh\necho "$@" >> {self.registro}\n[ -f {self.guasto} ] && exit 1\necho riga del registro\nexit 0\n')
+        os.chmod(os.path.join(finti, "docker"), 0o755)
+        self.in_piu = {"docker": os.path.join(finti, "docker")}
+
+    def fai(self, mid, che_cosa):
+        return self.lancia("modulo", "--modulo", mid, "--fai", che_cosa)
+
+    def chiamate(self):
+        """Quello che e' stato chiesto a Docker, senza la domanda sui nomi dei contenitori che chi lavora fa a ogni stato."""
+        try:
+            with open(self.registro) as f:
+                return [r for r in f.read().strip().split("\n") if not r.startswith("ps --no-trunc")]
+        except OSError:
+            return []
 
 
 class Motore(Banco):
@@ -353,25 +376,9 @@ class UnModulo(Banco):
     """Installare, spegnere, riavviare un modulo alla volta, dalla console, con un Docker finto."""
 
     def setUp(self):
-        finti = finto.cartella_temporanea(self)
-        self.registro, self.guasto = os.path.join(finti, "chiamate.txt"), os.path.join(finti, "guasto")
-        with open(os.path.join(finti, "docker"), "w") as f:
-            f.write(f'#!/bin/sh\necho "$@" >> {self.registro}\n[ -f {self.guasto} ] && exit 1\necho riga del registro\nexit 0\n')
-        os.chmod(os.path.join(finti, "docker"), 0o755)
-        self.in_piu = {"docker": os.path.join(finti, "docker")}
+        self.docker_finto()
         self.prepara()
         os.makedirs(self.imp.lavoro)
-
-    def fai(self, mid, che_cosa):
-        return self.lancia("modulo", "--modulo", mid, "--fai", che_cosa)
-
-    def chiamate(self):
-        """Quello che e' stato chiesto a Docker, senza la domanda sui nomi dei contenitori che chi lavora fa a ogni stato."""
-        try:
-            with open(self.registro) as f:
-                return [r for r in f.read().strip().split("\n") if not r.startswith("ps --no-trunc")]
-        except OSError:
-            return []
 
     def dai_il_segreto(self):
         with open(self.imp.segreti, "a") as f:
@@ -666,6 +673,159 @@ ESEMPIO = """<Configuration>
     -->
 </Configuration>
 """
+
+
+class ModuliAggiuntivi(Banco):
+    """I moduli aggiuntivi si installano su richiesta e si possono togliere; quelli necessari no."""
+
+    def setUp(self):
+        self.docker_finto()
+
+        def m(mid, **cambi):
+            return finto.modulo(mid, formato=3, stato="pronto", **cambi)
+        self.prepara(
+            moduli_in_piu={
+                "meteo": m("meteo", richiede=["identita"], usa=["https"], offre=["ldap"], segreti=["METEO_UNO"],
+                           servizi={"file": "servizi/compose.yaml"},
+                           indirizzi=[{"tipo": "sottodominio", "valore": "meteo", "accesso": "login", "porta_locale": 19400}]),
+                "sopra": m("sopra", richiede=["meteo"], usa=["ldap"], segreti=["SOPRA_UNO"], servizi={"file": "servizi/compose.yaml"}),
+            },
+            grezzi_in_piu={"moduli/meteo/servizi/compose.yaml": COMPOSE.format(nome="meteo", segreto="METEO_UNO"),
+                           "moduli/sopra/servizi/compose.yaml": COMPOSE.format(nome="sopra", segreto="SOPRA_UNO")},
+            aggiuntivi=["meteo", "sopra"])
+        os.makedirs(self.imp.lavoro)
+        with open(self.imp.segreti, "a") as f:
+            f.write("IDENTITA_DATO=dato-dall-amministratore\n")
+        for mid in ("ingresso", "identita"):
+            codice, testo = self.fai(mid, "installa")
+            self.assertEqual(codice, 0, testo)
+
+    def leggi(self, nome):
+        with open(os.path.join(self.esce, nome), encoding="utf-8") as f:
+            return f.read()
+
+    def test_le_tre_famiglie(self):
+        s = lib.carica_stack(self.imp)
+        self.assertEqual(s.errori, [])
+        self.assertEqual(lib.moduli_aggiuntivi(s, self.imp), ["meteo", "sopra"])
+        self.assertEqual({mid: lib.classe_del_modulo(s, self.imp, mid) for mid in lib.moduli_in_uso(s, self.imp)},
+                         {"meteo": "aggiuntivo", "sopra": "aggiuntivo", "ingresso": "necessario", "identita": "necessario",
+                          "dopo": "necessario", "pannello": "sistema"})
+
+    def test_un_modulo_necessario_non_si_disinstalla(self):
+        prima = len(self.chiamate())
+        codice, testo = self.fai("identita", "disinstalla")
+        self.assertEqual(codice, 2)
+        self.assertIn("è un modulo necessario: si può spegnere, non disinstallare", testo)
+        self.assertEqual(len(self.chiamate()), prima)
+        self.assertIn("identita", lib.leggi_installati(self.imp))
+
+    def test_un_aggiuntivo_non_installato_non_si_disinstalla(self):
+        codice, testo = self.fai("meteo", "disinstalla")
+        self.assertEqual(codice, 2)
+        self.assertIn("non è installato", testo)
+
+    def test_installato_e_poi_tolto(self):
+        codice, testo = self.fai("meteo", "installa")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("meteo.esempio.org", self.leggi("Caddyfile"))
+        login = self.leggi("login/takit-pagine-protette.yaml")
+        self.assertIn('name: "takit-meteo-meteo"', login)
+        self.assertNotIn("state: absent", login.split("takit-sopra")[0])
+        dati = os.path.join(self.imp.dati, "meteo")
+        with open(os.path.join(dati, "quaderno.txt"), "w") as f:
+            f.write("dati del modulo")
+        prima = len(self.chiamate())
+        codice, testo = self.fai("meteo", "disinstalla")
+        self.assertEqual(codice, 0, testo)
+        fatte = self.chiamate()[prima:]
+        self.assertTrue(fatte[0].endswith("moduli/meteo/servizi/compose.yaml rm --stop --force"), fatte)
+        self.assertNotIn(" down", " ".join(fatte))                      # mai: toglierebbe la rete di tutti
+        self.assertTrue(fatte[-1].endswith("moduli/ingresso/servizi/compose.yaml restart"), "l'ingresso deve rileggere gli indirizzi")
+        self.assertEqual(sorted(lib.leggi_installati(self.imp)), ["identita", "ingresso"])
+        self.assertNotIn("meteo.esempio.org", self.leggi("Caddyfile"))
+        # nel login la pagina si toglie (se c'e'), e l'avamposto non la elenca piu'
+        login = self.leggi("login/takit-pagine-protette.yaml")
+        self.assertIn('  - model: authentik_core.application\n    state: absent\n    identifiers:\n      slug: "takit-meteo-meteo"', login)
+        self.assertIn('  - model: authentik_providers_proxy.proxyprovider\n    state: absent\n    identifiers:\n      name: "takit-meteo-meteo"', login)
+        self.assertLess(login.index('slug: "takit-meteo-meteo"'), login.index('name: "takit-meteo-meteo"'), "prima l'applicazione, poi il fornitore")
+        self.assertNotIn("fornitore-takit-meteo-meteo", login)
+        self.assertIn("- !KeyOf fornitore-takit-pannello-admin", login.split("authentik_outposts.outpost")[1])
+        # i dati restano, e il risultato lo dice
+        self.assertTrue(os.path.isfile(os.path.join(dati, "quaderno.txt")))
+        self.assertIn("✔ Meteo è disinstallato", testo)
+        self.assertIn(f"I suoi dati restano sul server, in {dati}", testo)
+        # e si puo' rimettere: la pagina torna nel login, senza la riga che la toglie
+        codice, testo = self.fai("meteo", "installa")
+        self.assertEqual(codice, 0, testo)
+        login = self.leggi("login/takit-pagine-protette.yaml")
+        self.assertIn("- !KeyOf fornitore-takit-meteo-meteo", login)
+        self.assertNotIn('state: absent\n    identifiers:\n      slug: "takit-meteo-meteo"', login)
+        self.assertTrue(os.path.isfile(os.path.join(dati, "quaderno.txt")))
+
+    def test_non_si_toglie_un_modulo_che_serve_a_un_altro_installato(self):
+        for mid in ("meteo", "sopra"):
+            codice, testo = self.fai(mid, "installa")
+            self.assertEqual(codice, 0, testo)
+        prima = len(self.chiamate())
+        codice, testo = self.fai("meteo", "disinstalla")
+        self.assertEqual(codice, 2)
+        self.assertIn("Meteo serve a: Sopra. Prima vanno disinstallati quelli.", testo)
+        self.assertEqual(len(self.chiamate()), prima)
+        self.assertEqual(self.fai("sopra", "disinstalla")[0], 0)
+        self.assertEqual(self.fai("meteo", "disinstalla")[0], 0)
+        self.assertEqual(sorted(lib.leggi_installati(self.imp)), ["identita", "ingresso"])
+
+    def test_se_docker_non_riesce_il_modulo_resta_installato(self):
+        self.assertEqual(self.fai("meteo", "installa")[0], 0)
+        open(self.guasto, "w").close()
+        codice, testo = self.fai("meteo", "disinstalla")
+        self.assertEqual(codice, 1)
+        self.assertIn("Il modulo risulta ancora installato", testo)
+        self.assertIn("meteo", lib.leggi_installati(self.imp))
+        self.assertIn("meteo.esempio.org", self.leggi("Caddyfile"))
+
+    def test_le_righe_che_tolgono_una_pagina_ci_sono_solo_per_gli_aggiuntivi(self):
+        """Un modulo necessario non ancora installato non e' un modulo tolto: nel file del login non compare."""
+        login = self.leggi("login/takit-pagine-protette.yaml")
+        self.assertEqual(login.count("state: absent"), 2, login)         # applicazione e fornitore del solo "meteo"
+        self.assertIn('slug: "takit-meteo-meteo"', login)
+        # senza sapere che cosa e' installato (la preparazione "di tutto") non si toglie niente
+        s = lib.carica_stack(self.imp)
+        self.assertEqual(motore.pagine_tolte(s, self.imp, None), [])
+        self.assertEqual([p["sigla"] for p in motore.pagine_tolte(s, self.imp, {"ingresso", "identita", "pannello"})], ["takit-meteo-meteo"])
+
+    def test_dalla_console_il_pulsante_c_e_solo_per_gli_aggiuntivi_installati(self):
+        sys.path.insert(0, os.path.join(RADICE, "console"))
+        import takit_console as c
+        for d in (c.LAVORI, c.TMP, c.ESITI):
+            os.makedirs(self.imp.p(*d))
+        c.cmd_lavora(self.imp)
+        per_id = {m["id"]: m for m in c.leggi_json(self.imp.p(*c.STATO))["moduli"]}
+        self.assertEqual({k: v["classe"] for k, v in per_id.items()},
+                         {"meteo": "aggiuntivo", "sopra": "aggiuntivo", "ingresso": "necessario", "identita": "necessario",
+                          "dopo": "necessario", "pannello": "sistema"})
+        servizio = c.Servizio(self.imp)
+        for mid in ("identita", "meteo"):            # uno necessario, e uno aggiuntivo che non e' installato
+            codice, risposta = servizio.azione({"modulo": mid, "azione": "sistema-disinstalla"}, "anna")
+            self.assertEqual(codice, 409, risposta)
+            self.assertIn("solo i moduli aggiuntivi installati", risposta["errore"])
+        codice, risposta = servizio.azione({"modulo": "meteo", "azione": "sistema-installa"}, "anna")
+        self.assertEqual(codice, 200, risposta)
+        c.cmd_lavora(self.imp)
+        codice, risposta = servizio.azione({"modulo": "meteo", "azione": "sistema-disinstalla"}, "anna")
+        self.assertEqual(codice, 200, risposta)
+        c.cmd_lavora(self.imp)
+        esito = servizio.esito(risposta["id"])[1]
+        self.assertEqual((esito["codice"], esito["nome"]), (0, "Meteo: Disinstalla"), "USCITA: " + esito["uscita"])
+        per_id = {m["id"]: m for m in c.leggi_json(self.imp.p(*c.STATO))["moduli"]}
+        self.assertFalse(per_id["meteo"]["sistema"]["installato"])
+        # chi lavora non si fida della pagina: una richiesta scritta a mano per un modulo necessario viene rifiutata
+        rifiuto = c.esegui_lavoro(self.imp, {"tipo": "azione", "id": "0123456789abcdef", "utente": "anna", "modulo": "identita",
+                                             "azione": "sistema-disinstalla", "ora": 1})
+        self.assertEqual(rifiuto["codice"], 2)
+        self.assertIn("è un modulo necessario", rifiuto["uscita"])
+        self.assertIn("identita", lib.leggi_installati(self.imp))
 
 
 NOME_SERVER = "takserver.prova.esempio.org"

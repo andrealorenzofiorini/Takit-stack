@@ -328,6 +328,24 @@ def moduli_in_uso(s, imp: Impianto) -> List[str]:
         return []
     return [mid for mid in s.effettivi[imp.profilo][0] if mid in s.moduli]
 
+def moduli_aggiuntivi(s, imp: Impianto) -> List[str]:
+    """I moduli del profilo che non servono al funzionamento del sistema: si installano solo su richiesta e si
+    possono togliere. Lo dice il profilo, con la voce "aggiuntivi"."""
+    return [mid for mid in getattr(s, "aggiuntivi", {}).get(imp.profilo, []) if mid in s.moduli]
+
+
+def classe_del_modulo(s, imp: Impianto, mid: str) -> str:
+    """A quale delle tre famiglie appartiene un modulo su questo server.
+
+    "sistema": fa parte dello stack (e' scritto qui e non ha servizi da installare): c'e' sempre.
+    "necessario": serve perche' il sistema funzioni: si installa con la prima installazione e non si toglie.
+    "aggiuntivo": una funzione in piu': si installa solo se chi amministra lo chiede, e si puo' togliere."""
+    if mid in moduli_aggiuntivi(s, imp):
+        return "aggiuntivo"
+    m = s.moduli[mid]
+    return "sistema" if m["origine"]["uso"] == "interno" and not ha_servizi(m) else "necessario"
+
+
 def interfacce_pronte(s, imp: Impianto) -> List[str]:
     """Le interfacce offerte dai moduli installati su questo server: quelle su cui un modulo puo' contare
     davvero, adesso. I file dei moduli le ricevono in TAKIT_INTERFACCE_PRONTE, separate da uno spazio."""

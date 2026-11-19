@@ -200,7 +200,7 @@ class Deposito(unittest.TestCase):
         ambiente = {"PATH": os.environ["PATH"], "TAKIT_RADICE": self.copia, "TAKIT_IMPIANTO": self.impianto, "HOME": self.t,
                     "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
         ambiente.update(in_piu)
-        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "console", "azioni", file)], capture_output=True, text=True, env=ambiente)
+        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "sistema", "azioni", file)], capture_output=True, text=True, env=ambiente)
 
 
 class AggiornaLoStack(Deposito):
@@ -260,7 +260,7 @@ class AggiornaLoStack(Deposito):
         os.makedirs(provvisori)
         ambiente = {"PATH": os.environ["PATH"], "TAKIT_RADICE": self.copia, "TAKIT_IMPIANTO": self.impianto, "HOME": self.t,
                     "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "SEGNO": segno, "TMPDIR": provvisori}
-        p = subprocess.Popen(["/bin/bash", os.path.join(RADICE, "moduli", "console", "azioni", "aggiorna-stack.sh")],
+        p = subprocess.Popen(["/bin/bash", os.path.join(RADICE, "moduli", "sistema", "azioni", "aggiorna-stack.sh")],
                              env=ambiente, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.addCleanup(p.stdout.close)
         self.addCleanup(p.kill)
@@ -360,7 +360,7 @@ class RiavviaIlServer(Deposito):
         self.assertIn("ERRORE: non sono riuscito a chiedere il riavvio", r.stdout)
 
     def test_e_tra_le_azioni_delicate_con_una_conferma_che_dice_che_cosa_succede(self):
-        with open(os.path.join(RADICE, "moduli", "console", "modulo.json"), encoding="utf-8") as f:
+        with open(os.path.join(RADICE, "moduli", "sistema", "modulo.json"), encoding="utf-8") as f:
             azioni = {a["id"]: a for a in json.load(f)["azioni"]}
         self.assertIn("i telefoni si scollegano", azioni["riavvia-server"]["conferma"])
         self.assertNotIn("conferma", azioni["aggiorna-stack"])
@@ -385,7 +385,7 @@ class MemoriaDiScambio(unittest.TestCase):
         ambiente = {"PATH": self.bin + ":" + os.environ["PATH"], "TAKIT_SCAMBIO_FILE": self.file, "TAKIT_SCAMBIO_MB": "1",
                     "TAKIT_SCAMBIO_MARGINE_MB": "1", "TAKIT_FSTAB": self.fstab, "TAKIT_MEMINFO": self.meminfo, "TAKIT_SCAMBIO_REGOLA": self.regola}
         ambiente.update(in_piu)
-        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "console", "azioni", "memoria-di-scambio.sh")],
+        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "sistema", "azioni", "memoria-di-scambio.sh")],
                               capture_output=True, text=True, env=ambiente)
 
     def chiamate(self):
@@ -452,8 +452,8 @@ class MemoriaDiScambio(unittest.TestCase):
 
     def test_un_server_nuovo_la_riceve_all_installazione_e_c_e_il_pulsante(self):
         with open(os.path.join(RADICE, "installa.sh"), encoding="utf-8") as f:
-            self.assertIn('bash "$QUI/moduli/console/azioni/memoria-di-scambio.sh"', f.read())
-        with open(os.path.join(RADICE, "moduli", "console", "modulo.json"), encoding="utf-8") as f:
+            self.assertIn('bash "$QUI/moduli/sistema/azioni/memoria-di-scambio.sh"', f.read())
+        with open(os.path.join(RADICE, "moduli", "sistema", "modulo.json"), encoding="utf-8") as f:
             azioni = {a["id"]: a for a in json.load(f)["azioni"]}
         self.assertEqual(azioni["memoria-di-scambio"]["file"], "azioni/memoria-di-scambio.sh")
         self.assertNotIn("conferma", azioni["memoria-di-scambio"])                      # non toglie nulla a nessuno

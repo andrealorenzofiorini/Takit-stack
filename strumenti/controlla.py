@@ -64,7 +64,9 @@ CHIAVI_PROFILO = {
     "formato": int, "id": str, "nome": str, "descrizione": str, "stato": str,
     "moduli": list, "esterni": list,
 }
-CHIAVI_PROFILO_FACOLTATIVE = ("estende", "domande_aperte")
+# "aggiuntivi": i moduli del profilo che non servono al funzionamento del sistema. Si installano solo su richiesta
+# e si possono togliere; tutti gli altri moduli del profilo sono necessari.
+CHIAVI_PROFILO_FACOLTATIVE = ("estende", "domande_aperte", "aggiuntivi")
 CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina", "icona")   # facoltative, dal formato 2
 # i disegni che la console sa fare: la scheda ne sceglie uno per nome
 ICONE = ("porta", "chiave", "server", "persone", "busta", "schermo", "archivio", "occhio", "antenna", "telefono",
@@ -117,6 +119,8 @@ class Stack:
         self.cartella_di: Dict[str, str] = {}  # la cartella sul disco di ogni modulo
         # per ogni profilo, i moduli e i servizi esterni contando anche quelli del profilo che estende
         self.effettivi: Dict[str, Tuple[List[str], List[str]]] = {}
+        # per ogni profilo, quali dei suoi moduli sono aggiuntivi (contando il profilo che estende)
+        self.aggiuntivi: Dict[str, List[str]] = {}
 
 
 def leggi_json(percorso: str) -> Tuple[Optional[object], Optional[str]]:
@@ -638,6 +642,10 @@ def controlla_forma_profilo(nome_file: str, p, interfacce: Dict[str, dict], dove
         errori.append(f"{dove}: 'stato' deve essere uno tra {', '.join(STATI_PROFILO)}")
     errori += _elenco_di_id(dove, "moduli", p["moduli"])
     errori += _elenco_di_id(dove, "esterni", p["esterni"])
+    if "aggiuntivi" in p:
+        if not isinstance(p["aggiuntivi"], list):
+            errori.append(f"{dove}: 'aggiuntivi' deve essere un elenco di moduli")
+        errori += _elenco_di_id(dove, "aggiuntivi", p["aggiuntivi"])
     aperte = p.get("domande_aperte", [])
     if not isinstance(aperte, list) or not all(isinstance(x, str) and x.strip() for x in aperte):
         errori.append(f"{dove}: 'domande_aperte' deve essere un elenco di frasi")
@@ -697,6 +705,39 @@ def risolvi_profili(profili: Dict[str, dict], dove_profilo: Dict[str, str]
     for pid in sorted(profili):
         risolvi(pid)
     return effettivi, errori
+
+
+def aggiuntivi_dei_profili(profili: Dict[str, dict], effettivi: Dict[str, Tuple[List[str], List[str]]]
+                           ) -> Dict[str, List[str]]:
+    """Per ogni profilo, i moduli aggiuntivi: i suoi e quelli del profilo che estende."""
+    def di(pid: str, visti: Tuple[str, ...] = ()) -> List[str]:
+        p = profili[pid]
+        padre = p.get("estende")
+        base = di(padre, visti + (pid,)) if padre in effettivi and padre not in visti else []
+        return _senza_doppioni(base + [x for x in p.get("aggiuntivi", []) if isinstance(x, str)])
+    return {pid: di(pid) for pid in effettivi}
+
+
+def controlla_aggiuntivi(dove: str, nel_profilo: List[str], aggiuntivi: List[str],
+                         moduli: Dict[str, dict], interfacce: Dict[str, dict]) -> List[str]:
+    """I moduli necessari devono bastare a se stessi: un modulo aggiuntivo su un server puo' non esserci."""
+    errori: List[str] = []
+    for mid in aggiuntivi:
+        if mid not in nel_profilo:
+            errori.append(f"{dove}: '{mid}' e' tra gli aggiuntivi ma non tra i moduli del profilo")
+        elif mid in moduli and moduli[mid]["origine"]["uso"] == "interno" and not isinstance(moduli[mid].get("servizi"), dict):
+            errori.append(f"{dove}: '{mid}' fa parte dello stack e c'e' sempre: non puo' essere aggiuntivo")
+    necessari = [mid for mid in nel_profilo if mid in moduli and mid not in aggiuntivi]
+    offerte = {iid for mid in necessari for iid in moduli[mid]["offre"]}
+    in_piu = {iid for mid in aggiuntivi if mid in moduli for iid in moduli[mid]["offre"]}
+    for mid in necessari:
+        for dip in moduli[mid]["richiede"]:
+            if dip in aggiuntivi:
+                errori.append(f"{dove}: '{mid}' e' necessario ma richiede '{dip}', che e' aggiuntivo")
+        for iid in moduli[mid]["usa"]:
+            if iid in interfacce and not interfacce[iid].get("esterna") and iid not in offerte and iid in in_piu:
+                errori.append(f"{dove}: '{mid}' e' necessario ma usa '{iid}', che offre solo un modulo aggiuntivo")
+    return errori
 
 
 def controlla_chiusura(dove: str, nel_profilo: List[str], esterni: List[str],
@@ -822,6 +863,9 @@ def carica(radice: str, estensioni: Optional[List[str]] = None) -> Stack:
     for pid in sorted(s.effettivi):
         nel_profilo, esterni = s.effettivi[pid]
         s.errori += controlla_chiusura(s.dove_profilo[pid], nel_profilo, esterni, s.moduli, s.interfacce)
+    s.aggiuntivi = aggiuntivi_dei_profili(s.profili, s.effettivi)
+    for pid in sorted(s.effettivi):
+        s.errori += controlla_aggiuntivi(s.dove_profilo[pid], s.effettivi[pid][0], s.aggiuntivi[pid], s.moduli, s.interfacce)
 
     in_profilo = {mid for nel_profilo, _ in s.effettivi.values() for mid in nel_profilo}
     for mid in sorted(s.moduli):
@@ -877,7 +921,12 @@ def quadro(s: Stack) -> str:
         righe += [f"### {p['nome']} (`{pid}`, {p['stato']})", "", p["descrizione"], ""]
         if p.get("estende"):
             righe += [f"Estende `{p['estende']}` e aggiunge: " + (", ".join(p["moduli"]) or "niente") + ".", ""]
-        righe += ["Moduli: " + ", ".join(nel_profilo) + ".", ""]
+        in_piu = [mid for mid in s.aggiuntivi.get(pid, []) if mid in nel_profilo]
+        if in_piu:
+            righe += ["Moduli necessari: " + ", ".join(mid for mid in nel_profilo if mid not in in_piu) + ".", "",
+                      "Moduli aggiuntivi (si installano su richiesta e si possono togliere): " + ", ".join(in_piu) + ".", ""]
+        else:
+            righe += ["Moduli: " + ", ".join(nel_profilo) + ".", ""]
         if esterni:
             righe += ["Servizi esterni: " + ", ".join(esterni) + ".", ""]
         aperte = p.get("domande_aperte", [])

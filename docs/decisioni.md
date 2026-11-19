@@ -320,7 +320,7 @@ console. Vale per le due autorità, il certificato del server, quello dell'ammin
 **Il server ha una memoria di scambio da 4 GB.** (Andrea, 18/11, su consiglio di Claude)
 Su un server da 8 GB con TAK Server, login e portale è la rete di sicurezza contro i picchi: senza, quando
 la memoria finisce il sistema ferma di colpo un programma. La crea `installa.sh` su un server nuovo e, su uno
-già in uso, il pulsante "Crea la memoria di scambio" della pagina Console takit. Il sistema la usa solo
+già in uso, il pulsante "Crea la memoria di scambio" della pagina Sistema (allora "Console takit"). Il sistema la usa solo
 quando serve davvero (`vm.swappiness=10`): con la regola di fabbrica sposterebbe sul disco anche pezzi del
 TAK Server che stanno solo aspettando.
 
@@ -369,7 +369,41 @@ Il file dei segreti è lo stesso che Docker legge per tutti i moduli. Una chiave
 dollaro, scritta lì dentro, fermerebbe l'accensione di tutto. Le chiavi dei fornitori di posta sono fatte di
 lettere, cifre e trattini; a chi ne ha una diversa la console dice di farsene dare una fatta apposta.
 
+**La sezione "Console takit" si chiama "Sistema".** (Andrea, 19/11 mattina)
+"Non ha senso il modulo chiamato console perché già tutto l'insieme di quello che stiamo creando è una
+console di gestione." La sezione resta per quello che non riguarda i singoli moduli: il server e lo stack
+interi. Nel repository il modulo passa da `console` a `sistema`. Nel login la sua pagina conserva sigla e
+nome di prima (`takit-console-admin`, "Console takit"): con una sigla nuova Authentik creerebbe una seconda
+applicazione per lo stesso indirizzo, e per chi guarda l'elenco delle applicazioni quella pagina è la console.
+
+**Moduli necessari e moduli aggiuntivi.** (Andrea, 19/11 mattina)
+I moduli necessari al funzionamento si installano con la prima installazione; gli altri sono "moduli
+aggiuntivi", installati solo su richiesta di chi amministra e disinstallabili. Scelte di Claude, dette ad
+Andrea: chi è aggiuntivo lo dice il profilo e non la scheda del modulo (lo stesso modulo può essere necessario
+su un nodo da campo e aggiuntivo sul server centrale); oggi sul server centrale sono aggiuntivi rete radio,
+ICARO, flussi e mappa nel browser, necessari ingresso, login, TAK Server e portale; posta, copie e
+sorveglianza fanno parte dello stack e non si installano né si tolgono; **disinstallare non cancella i
+dati**, che restano sul server (cancellarli sarà un'azione a parte, non ancora scritta).
+
+**La prima installazione resta un modulo alla volta, guidata.** (Claude, in attesa della risposta di Andrea)
+Andrea ha chiesto che dei moduli necessari sia "fatto il deploy durante la prima installazione". Non può
+farlo il comando del terminale da solo: servono tre cose che ha solo chi amministra (il file di tak.gov, i
+dati delle autorità di certificazione, la password dell'amministratore del login), e per decisioni già prese
+si danno dalla console. Per ora il Riepilogo mostra i moduli necessari nell'ordine giusto e dice qual è il
+prossimo. Proposta fatta ad Andrea: una sola pagina che chiede tutto all'inizio e poi installa i quattro
+moduli in fila.
+
+**Una pagina spenta deve dire perché.** (Claude, dopo la segnalazione di Andrea)
+Il 19/11, per due minuti dopo un aggiornamento, Andrea ha visto "tutti i pallini non colorati e le scritte
+attenuate", senza messaggi: era nella pagina di un modulo, e il motivo ("le schede hanno errori") era scritto
+solo nel Riepilogo. Ora ogni pagina con i pulsanti fermi lo dice in cima, e dice che i moduli accesi
+continuano a funzionare.
+
 ## Ancora da decidere
+
+- Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede
+  tutto all'inizio e installa in fila, oppure lasciare la strada guidata di oggi.
+- Se "Disinstalla" deve offrire anche di cancellare i dati del modulo, o se resta un'azione a parte.
 
 - Se far ripartire l'elenco ogni notte, per dare un limite (un giorno) a password cambiate e chiavi di
   arruolamento scadute che l'elenco ricorda. Contro: per qualche secondo, di notte, il TAK Server non

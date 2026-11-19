@@ -7,7 +7,6 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Modulo | Cosa fa | Oggi lo fornisce | Viene da | Stato nello stack |
 |---|---|---|---|---|
 | Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | nessuno | takit-stack | previsto |
-| Console takit (`console`) | La pagina unica da cui si gestisce tutto lo stack: stato dei moduli, azioni, aggiornamenti. Ogni modulo vi compare con la propria scheda. | takit | takit-stack | in-lavorazione |
 | Copie di sicurezza (`copie`) | Ogni notte raccoglie i dati che le schede dei moduli dichiarano, li cifra e li mette al sicuro, anche fuori dal server. Se manca anche un solo dato dichiarato lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit | takit-stack | in-lavorazione |
 | Federazione (`federazione`) | Collega un nodo da campo al server centrale: quando c'è un'uscita su internet i due server si riallineano. | nessuno | TAK Server | previsto |
 | Flussi di dati (Node-RED) (`flussi`) | Porta sulla mappa i dati che arrivano da internet: oggi gli elicotteri (ADS-B) e CalTopo. | infra-TAK | Node-RED | previsto |
@@ -19,6 +18,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Portale di arruolamento (TAK Portal) (`portale`) | Dove un volontario chiede l'accesso, un responsabile lo approva e arriva il QR. Gestisce utenti, gruppi, agenzie e nominativi: è l'unico posto da cui si creano. | infra-TAK | TAK Portal | in-lavorazione |
 | Posta di servizio (`posta`) | Gli avvisi dello stack mandati direttamente al fornitore di posta, senza passare da altri programmi del server: un modulo che non risponde o torna a posto, un rimedio che lo stack ha premuto da solo, il giro di notte quando ha qualcosa da dire, una copia da guardare, gli aggiornamenti usciti. Gli stessi dati servono ai moduli che mandano email per conto loro. | infra-TAK | takit-stack | in-lavorazione |
 | Rete radio (mesh2tak) (`rete-radio`) | Porta sulla mappa TAK le radio LoRa (Meshtastic) attraverso i gateway su Raspberry, e ne gestisce la rete da una pagina. | takit | mesh2tak | previsto |
+| Sistema (`sistema`) | Il server e lo stack nel loro insieme: aggiornare lo stack, riavviare il server, preparare un rapporto per l'assistenza. Quello che riguarda un solo modulo sta nella pagina di quel modulo. | takit | takit-stack | in-lavorazione |
 | Sorveglianza (`sorveglianza`) | Ogni pochi minuti misura se i moduli rispondono, come dice la scheda di ciascuno, e manda un'email quando uno cade e quando torna. Un modulo nuovo viene sorvegliato da solo. | takit | takit-stack | in-lavorazione |
 | Video (MediaMTX) (`video`) | Riceve e distribuisce video in diretta, per esempio quello di un drone. | infra-TAK | MediaMTX | previsto |
 
@@ -26,12 +26,12 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 
 | Interfaccia | A cosa serve | La offre | La usa |
 |---|---|---|---|
-| Pagina dietro il login (`accesso-protetto`) | Mette una pagina dietro il login unico: chi non è entrato viene mandato al login, e alla pagina arrivano il nome e i gruppi di chi è entrato. Una pagina può lasciare aperti alcuni percorsi a chi non è entrato. | identita | console, flussi, portale, rete-radio, carte-offline (se c'è) |
+| Pagina dietro il login (`accesso-protetto`) | Mette una pagina dietro il login unico: chi non è entrato viene mandato al login, e alla pagina arrivano il nome e i gruppi di chi è entrato. Una pagina può lasciare aperti alcuni percorsi a chi non è entrato. | identita | flussi, portale, rete-radio, sistema, carte-offline (se c'è) |
 | Archivio esterno (`archivio-s3`) | Archivio fuori dal server per le copie di sicurezza (oggi Cloudflare R2). | servizio esterno | copie |
 | Portale di arruolamento (`arruolamento-utenti`) | Richiesta di accesso, approvazione, agenzie, QR di arruolamento e delle preferenze, nominativo calcolato. | portale | icaro |
 | Pacchetti di carte offline (`carte-pacchetti`) | Pacchetti di carte per zona, da scaricare e usare senza rete. | carte-offline | nessuno |
-| Pubblicazione HTTPS (`https`) | Pubblica una pagina o un servizio su un indirizzo https con un certificato valido. | ingresso | carte-offline, console, flussi, identita, mappa-web, portale, rete-radio, video |
-| Gestione di utenti e applicazioni (`identita-gestione`) | Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico. Chi la offre risponde, dentro lo stack, a http://identita-server:9000 (su questo server: 127.0.0.1:9000) e accetta come chiave di amministratore il segreto IDENTITA_TOKEN_GESTIONE, che appartiene all'utente di servizio adm_takit-gestione. | identita | console, portale, rete-radio |
+| Pubblicazione HTTPS (`https`) | Pubblica una pagina o un servizio su un indirizzo https con un certificato valido. | ingresso | carte-offline, flussi, identita, mappa-web, portale, rete-radio, sistema, video |
+| Gestione di utenti e applicazioni (`identita-gestione`) | Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico. Chi la offre risponde, dentro lo stack, a http://identita-server:9000 (su questo server: 127.0.0.1:9000) e accetta come chiave di amministratore il segreto IDENTITA_TOKEN_GESTIONE, che appartiene all'utente di servizio adm_takit-gestione. | identita | portale, rete-radio, sistema |
 | Elenco di utenti e gruppi (LDAP) (`ldap`) | Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali. Chi lo offre risponde, dentro lo stack, al nome takit-elenco sulla porta 3389, con radice dc=takldap (utenti in ou=users, gruppi in ou=groups) e l'utente di servizio cn=adm_ldapservice, la cui password è il segreto LDAP_SERVIZIO_PASSWORD. | identita | nucleo-tak, video (se c'è) |
 | Login unico (OpenID Connect) (`oidc`) | Un programma chiede al login unico chi è l'utente e riceve nome, gruppi e attributi. | identita | icaro |
 | Invio di email (`posta`) | Un modulo consegna un'email (avvisi, inviti) senza sapere quale fornitore la spedisce. | posta | sorveglianza, copie (se c'è), identita (se c'è), portale (se c'è), rete-radio (se c'è) |
@@ -48,7 +48,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 
 Una valigetta con un piccolo computer: TAK completo attorno al posto di comando anche senza internet, radio LoRa per chi è lontano, carte offline. Quando c'è un'uscita su internet si riallinea con il server centrale.
 
-Moduli: ingresso, identita, nucleo-tak, console, rete-radio, carte-offline, federazione.
+Moduli: ingresso, identita, nucleo-tak, sistema, rete-radio, carte-offline, federazione.
 
 Domande aperte:
 
@@ -62,7 +62,9 @@ Domande aperte:
 
 Lo stack completo su un server sempre collegato a internet. Corrisponde a quello che oggi fa il server takit con infra-TAK e i programmi di takit.
 
-Moduli: ingresso, identita, nucleo-tak, portale, posta, console, copie, sorveglianza, rete-radio, icaro, flussi, mappa-web.
+Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, posta, copie, sorveglianza.
+
+Moduli aggiuntivi (si installano su richiesta e si possono togliere): rete-radio, icaro, flussi, mappa-web.
 
 Servizi esterni: smtp-esterno, archivio-s3.
 

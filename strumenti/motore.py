@@ -30,7 +30,7 @@ import piano
 from impianto import (Impianto, almeno, ambiente_delle_risposte, carica_stack, cartella_dei_certificati_pubblici,
                       domande_senza_risposta, e_installato, interfacce_pronte,
                       file_sicuro, ha_servizi, leggi_impianto, leggi_installati, leggi_json, leggi_segreti,
-                      moduli_in_uso, risposte_del_modulo, scrivi, scrivi_json)
+                      moduli_aggiuntivi, moduli_in_uso, risposte_del_modulo, scrivi, scrivi_json)
 
 PROGETTO = "takit"
 # Quello che il login dice di chi e' entrato, e che l'ingresso passa alla pagina. L'ultima (un gettone firmato
@@ -152,22 +152,41 @@ def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
 # schede da cui nasce il file dell'ingresso: cosi' i due non possono dire cose diverse.
 CARTELLA_LOGIN, FILE_LOGIN = "login", "takit-pagine-protette.yaml"
 GRUPPO_AMMINISTRATORI = "authentik Admins"
+# La pagina della console: nel login conserva la sigla e il nome di quando il suo modulo si chiamava "console"
+# (fino al 19/11/2026). Su un server gia' installato resta cosi' la stessa applicazione: con una sigla nuova
+# Authentik ne creerebbe una seconda per lo stesso indirizzo. E per chi guarda l'elenco delle applicazioni nel
+# login, quella pagina e' la console, non una sua sezione.
+PAGINE_DI_PRIMA = {("sistema", "admin"): ("takit-console-admin", "Console takit")}
 
 
-def pagine_protette(s, imp: Impianto, solo=None) -> List[dict]:
-    """Le pagine che l'ingresso pubblica dietro al login, una per sottodominio."""
+def _pagine_dei_moduli(s, imp: Impianto, quali) -> List[dict]:
     pagine = []
     for mid in ordine_di_accensione(s, imp):
         m = s.moduli[mid]
-        if solo is not None and mid not in solo:
+        if not quali(mid):
             continue
         for i in m["indirizzi"]:
             if (i["tipo"] == "sottodominio" and almeno(m, 3) and i.get("porta_locale")
                     and i["accesso"] in ("login", "login-amministratori")):
-                pagine.append({"sigla": f"takit-{mid}-{i['valore']}", "nome": m["nome"],
+                sigla, nome = PAGINE_DI_PRIMA.get((mid, i["valore"]), (f"takit-{mid}-{i['valore']}", m["nome"]))
+                pagine.append({"sigla": sigla, "nome": nome,
                                "indirizzo": f"https://{i['valore']}.{imp.dominio}",
                                "solo_amministratori": i["accesso"] == "login-amministratori"})
     return pagine
+
+
+def pagine_protette(s, imp: Impianto, solo=None) -> List[dict]:
+    """Le pagine che l'ingresso pubblica dietro al login, una per sottodominio."""
+    return _pagine_dei_moduli(s, imp, lambda mid: solo is None or mid in solo)
+
+
+def pagine_tolte(s, imp: Impianto, solo=None) -> List[dict]:
+    """Le pagine dei moduli aggiuntivi che su questo server non sono installati: se nel login ci sono ancora
+    (il modulo e' stato disinstallato) vanno tolte, altrimenti l'applicazione resterebbe li' a puntare al vuoto."""
+    if solo is None:
+        return []
+    in_piu = set(moduli_aggiuntivi(s, imp))
+    return _pagine_dei_moduli(s, imp, lambda mid: mid in in_piu and mid not in solo)
 
 
 def indirizzo_del_login(s, imp: Impianto, solo=None) -> str:
@@ -181,7 +200,7 @@ def indirizzo_del_login(s, imp: Impianto, solo=None) -> str:
     return ""
 
 
-def blueprint_del_login(pagine: List[dict], login: str) -> str:
+def blueprint_del_login(pagine: List[dict], login: str, tolte: List[dict] = ()) -> str:
     """Il file che Authentik legge: per ogni pagina protetta un fornitore, un'applicazione e, se la pagina e'
     solo per gli amministratori, il legame con il loro gruppo; in fondo l'elenco per l'avamposto incorporato.
 
@@ -228,6 +247,21 @@ def blueprint_del_login(pagine: List[dict], login: str) -> str:
                   f"      group: !Find [authentik_core.group, [name, {testo(GRUPPO_AMMINISTRATORI)}]]",
                   "    attrs:",
                   "      enabled: true"]
+    presenti = {p["sigla"] for p in pagine}
+    for p in tolte:
+        if p["sigla"] in presenti:
+            continue
+        # "state: absent": se l'oggetto c'e' Authentik lo toglie, se non c'e' passa oltre (letto sul suo sorgente,
+        # authentik/blueprints/v1/importer.py). Prima l'applicazione, poi il fornitore a cui e' legata.
+        r += [f"  # {p['nome']} non e' installato: se nel login c'e' ancora la sua pagina, si toglie",
+              "  - model: authentik_core.application",
+              "    state: absent",
+              "    identifiers:",
+              f"      slug: {testo(p['sigla'])}",
+              "  - model: authentik_providers_proxy.proxyprovider",
+              "    state: absent",
+              "    identifiers:",
+              f"      name: {testo(p['sigla'])}"]
     r += ["  # l'avamposto dentro Authentik, quello a cui l'ingresso fa la domanda: queste sono le sue pagine",
           "  - model: authentik_outposts.outpost",
           "    identifiers:",
@@ -249,7 +283,7 @@ def scrivi_il_login(s, imp: Impianto, esce: str, solo=None) -> int:
     if not login:
         return 0
     pagine, percorso = pagine_protette(s, imp, solo), os.path.join(cartella, FILE_LOGIN)
-    testo = blueprint_del_login(pagine, login)
+    testo = blueprint_del_login(pagine, login, pagine_tolte(s, imp, solo))
     try:
         with open(percorso, encoding="utf-8") as f:
             uguale = f.read() == testo
@@ -489,11 +523,12 @@ def lancia(comando: List[str], a_secco: bool) -> int:
         return 127
 
 
-COSE_SU_UN_MODULO = ("installa", "spegni", "riavvia", "registro", "aggiorna")
+COSE_SU_UN_MODULO = ("installa", "spegni", "riavvia", "registro", "aggiorna", "disinstalla")
 
 
 def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
-    """Installa, spegne, riavvia un solo modulo, o ne mostra il registro. Gli altri moduli non vengono toccati."""
+    """Installa, spegne, riavvia, disinstalla un solo modulo, o ne mostra il registro. Gli altri moduli non
+    vengono toccati."""
     s = carica_stack(imp)
     if s.errori:
         print("ERRORE: le schede hanno errori, quindi non tocco nulla: " + s.errori[0])
@@ -564,6 +599,40 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     if fai != "installa" and mid not in installati:
         print(f"ERRORE: {m['nome']} non è installato.")
         return 2
+    if fai == "disinstalla":
+        # Solo i moduli aggiuntivi: senza uno necessario il sistema non funziona, quindi quelli si spengono e basta.
+        if mid not in moduli_aggiuntivi(s, imp):
+            print(f"ERRORE: {m['nome']} è un modulo necessario: si può spegnere, non disinstallare.")
+            return 2
+        servono_a = [s.moduli[x]["nome"] for x in installati
+                     if x != mid and x in s.moduli and mid in s.moduli[x]["richiede"]]
+        if servono_a:
+            print(f"ERRORE: {m['nome']} serve a: " + ", ".join(servono_a) + ". Prima vanno disinstallati quelli.")
+            return 2
+        print(f"== Disinstallazione di {m['nome']}", flush=True)
+        # "rm --stop --force" ferma e toglie i soli contenitori di questo modulo. Non "down": toglierebbe anche
+        # la rete del progetto, che e' di tutti i moduli. I dati stanno in cartelle del server e non vengono toccati.
+        codice = docker("rm", "--stop", "--force")
+        if codice:
+            print(f"ERRORE: Docker non è riuscito a togliere i servizi di {m['nome']} (codice {codice}). "
+                  "Il modulo risulta ancora installato: non è stato cambiato altro.")
+            return 1
+        del installati[mid]
+        scrivi_json(imp.p("installati.json"), installati, 0o644)
+        # ingresso e login rileggono i loro file: l'indirizzo del modulo smette di rispondere e la sua pagina
+        # esce dal login
+        codice, _ = prepara(imp, esce, zitto=True, solo=set(installati) | {x for x in moduli_in_uso(s, imp)
+                                                                            if s.moduli[x]["origine"]["uso"] == "interno"})
+        ricarica_ingresso()
+        print("\n== In breve")
+        print(f"✔ {m['nome']} è disinstallato: i suoi servizi sono stati tolti.")
+        if codice:
+            print("! Non sono riuscito a riscrivere i file dell'ingresso e del login: il suo indirizzo può rispondere "
+                  "ancora con un errore. Premi \"Aggiorna l'installazione\" sull'ingresso.")
+        elif any(i["tipo"] == "sottodominio" for i in m["indirizzi"]):
+            print("  Il suo indirizzo non risponde più.")
+        print(f"  I suoi dati restano sul server, in {os.path.join(imp.dati, mid)}: se lo reinstalli li ritrova.")
+        return 1 if codice else 0
     if fai == "aggiorna":
         # passa alla versione nuova trovata dall'ultimo controllo; se Docker non riesce, si torna a quella di prima
         trovata = ((leggi_json(imp.p(*aggiornamenti.FILE)) or {}).get("moduli", {}).get(mid) or {})

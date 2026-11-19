@@ -89,6 +89,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 18/11/2026, 23:20 | Andrea decide: la prova con un telefono aspetta l'app di ICARO | Scritto il pulsante "Prova l'arruolamento di un utente" (console `2.0.0-alfa.7`, formato 7 delle schede): fa dal server le domande di un dispositivo che si arruola. Provato nella sessione contro un TAK Server finto su due porte e nella pagina con un browser vero. **Da provare sul server** con `prova1lab` |
 | 19/11/2026, notte | "Procedi" di Andrea: avvisi per email | Console `2.0.0-alfa.8`: "Imposta la posta" nella pagina Posta di servizio (prova prima di salvare) ed email quando lo stack fa una cosa da solo. Provato nella sessione con un fornitore finto che vuole cifratura e chiave, e nella pagina con un browser vero. **Da provare sul server** con i dati di Brevo: è la prima email vera dello stack |
 | 19/11/2026, 00:20 | "Aggiorna lo stack", per quel che si ricava dalla `56a4308` alla `dab79c5` (non c'è un'uscita del server che lo dica: è l'ultima versione vista sul server e l'ultima pubblicata a quell'ora) | Andrea: "appena dopo l'aggiornamento sembra che tutto il sistema si disattivi e ci metta un paio di minuti prima di tornare raggiungibile". **Non si era spento niente: era lo stato della console a essere sbagliato.** Chi esegue i pulsanti resta in memoria con il codice di prima fino a fine lavoro; l'aggiornamento portava schede in formato 7; finito il lavoro ha rifatto lo stato leggendo le schede nuove con le regole vecchie (formati fino al 6): "le schede hanno errori", pulsanti fermi. Dopo 120 secondi la console ha chiesto uno stato nuovo, fatto da un programma appena partito, ed è tornato tutto. Riprodotto nella sessione: il codice della `56a4308` sulle schede della `dab79c5` trova 32 errori. Corretto nella console `2.0.0-alfa.9` |
+| 19/11/2026, 10:13 | Risposta di Andrea su che cosa ha visto in quei due minuti | "Nella pagina non c'erano messaggi di errore, semplicemente tutti i pallini non erano colorati e le scritte erano tutte attenuate." **È lo stesso guasto, e la riproduzione lo mostra uguale**: programma della `56a4308` in memoria, file della `dab79c5` sul disco, pagina aperta in un browser vero. Lo stato che ne esce ha tutte le misure "ignote" (spie grigie), i pulsanti fermi (scritte attenuate), TAK Server e Posta spariti dall'elenco. La frase "Le schede hanno errori" c'era solo nel Riepilogo: nella pagina di un modulo, dov'era Andrea, non c'era scritto niente. Corretto nella console `2.0.0-alfa.10`: ogni pagina con i pulsanti fermi lo dice in cima |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -586,8 +587,20 @@ corretta trova i due gruppi dell'agenzia di prova, e l'utente dentro quello gius
 
 Vale dall'aggiornamento successivo a quello che porta la `alfa.9`: durante quello, chi lavora è ancora il
 programma di prima. Le schede non cambiano formato tra la `dab79c5` e la `alfa.9`, quindi non si ripete.
-**Non ancora chiarito con Andrea** se in quei due minuti ha visto "Le schede hanno errori: i pulsanti sono
-fermi" (questo guasto) o una pagina di errore del browser (sarebbe un altro).
+**Chiarito con Andrea il 19/11 alle 10:13**: ha visto spie grigie e scritte attenuate, senza messaggi. È questo
+guasto, visto dalla pagina di un modulo (riga del diario qui sopra).
+
+**La console divisa in famiglie (19/11 mattina, console `2.0.0-alfa.10`).** Richiesta di Andrea: la sezione
+"Console takit" diventa "Sistema"; i moduli si dividono in necessari e aggiuntivi, questi ultimi installati su
+richiesta e disinstallabili. Fatto: il modulo `console` è diventato `sistema`; il profilo `centrale` dice quali
+moduli sono aggiuntivi (rete radio, ICARO, flussi, mappa nel browser); menu e Riepilogo sono divisi in
+Sistema, Moduli, Moduli aggiuntivi; c'è la pagina "Aggiungi o togli"; c'è "Disinstalla" per gli aggiuntivi.
+Che cosa cambia sul server del laboratorio con questo aggiornamento: la pagina, e basta. I quattro moduli
+aggiuntivi non sono ancora scritti, quindi "Disinstalla" oggi non compare da nessuna parte e non si può
+provare sul server; è provato nella sessione con un Docker finto. Il file per il login resta uguale (la pagina
+della console tiene sigla e nome di prima). Controllato prima di pubblicare: le regole delle versioni
+`dab79c5` e `760a001`, che possono essere ancora in memoria sul server durante l'aggiornamento, leggono le
+schede e i profili di oggi senza errori (la voce nuova del profilo finisce tra le cose da guardare).
 
 **Ancora da vedere sul server**: i nomi dei moduli in "Chi sta usando il server"; la guardia che gira dopo il
 giro di sorveglianza; come si è comportata la pagina durante il secondo "Aggiorna lo stack" (Andrea ha scritto

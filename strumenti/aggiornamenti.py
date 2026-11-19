@@ -135,7 +135,7 @@ def controlla(imp: Impianto) -> int:
     else:
         print(f"✔ Nessuna versione nuova tra i {len(dopo)} moduli controllati.")
     if quante > 0:
-        print("! C'è una versione nuova dello stack: nella pagina \"Console takit\" premi \"Aggiorna lo stack all'ultima versione\".")
+        print("! C'è una versione nuova dello stack: nella pagina \"Sistema\" premi \"Aggiorna lo stack all'ultima versione\".")
     return 0
 
 
