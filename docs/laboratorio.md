@@ -605,11 +605,11 @@ schede e i profili di oggi senza errori (la voce nuova del profilo finisce tra l
 **L'aggiornamento che cambia nome al modulo da cui parte, provato prima di pubblicarlo.** La console lancia
 "Aggiorna lo stack" dalla cartella `moduli/console`, e questa versione la toglie mentre il pulsante lavora.
 Provato nella sessione con il repository vero, dalla `dab79c5` e dalla `760a001`, lanciando il file di allora
-da quella cartella (con un `systemctl` finto): l'aggiornamento riesce in tutti e due i casi. Nei "Dettagli" del
-risultato restano tre-cinque righe del tipo `getcwd: cannot access parent directories` e
-`sh: 0: getcwd() failed`: sono i comandi che si accorgono che la cartella di partenza non c'è più, e non
-cambiano niente. Dalla versione di oggi `aggiorna.sh` e `aggiorna-stack.sh` si mettono da soli in una cartella
-che resta, quindi a un prossimo cambio di nome quelle righe non ci saranno.
+da quella cartella (con un `systemctl` finto): l'aggiornamento riesce in tutti e due i casi, e lo stato rifatto
+subito dopo ha le tre famiglie e nessun errore. Nei "Dettagli" del risultato restano tre righe del tipo
+`getcwd: cannot access parent directories`: sono i comandi che si accorgono che la cartella di partenza non
+c'è più, e non cambiano niente. Dalla versione di oggi `aggiorna.sh` e `aggiorna-stack.sh` si mettono da soli
+in una cartella che resta, quindi a un prossimo cambio di nome quelle righe non ci saranno.
 
 **Ancora da vedere sul server**: i nomi dei moduli in "Chi sta usando il server"; la guardia che gira dopo il
 giro di sorveglianza; come si è comportata la pagina durante il secondo "Aggiorna lo stack" (Andrea ha scritto
