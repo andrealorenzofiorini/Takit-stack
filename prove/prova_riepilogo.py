@@ -238,7 +238,7 @@ class Telefono(unittest.TestCase):
     def test_la_spia_in_alto_dice_come_va_tutto(self):
         self.assertIn('<span class="spia" id="spia-cima"></span>', self.t)
         s = funzione(self.t, "disegnaSchede")
-        self.assertIn('const come=stato.fermo||tipi.includes("errore")?"errore":tipi.includes("ok")?"ok":"";', s)
+        self.assertIn('const come=stato.fermo||tipi.includes("errore")||daGuardare().some(x=>x.tipo==="errore")?"errore":tipi.includes("ok")?"ok":"";', s)
         # il colore non basta: lo dice anche a parole, a chi non vede
         self.assertIn('spia.setAttribute("aria-label",come==="errore"?"C\'è qualcosa da guardare":come==="ok"?"Tutto a posto":"Nessun modulo misurato");', s)
 

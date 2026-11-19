@@ -535,6 +535,13 @@ class Pagina(unittest.TestCase):
         self.assertIn('if(stato.pausa_avvisi)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",', self.t)
         self.assertIn('fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")', self.t)
 
+    def test_con_un_guaio_grave_del_server_il_verdetto_non_dice_tutto_a_posto(self):
+        self.assertIn('const gravi=daGuardare().filter(x=>x.tipo==="errore");', self.t)
+        self.assertIn('else if(gravi.length){d.append(el("strong",null,"I moduli rispondono, ma il server va guardato"));', self.t)
+        self.assertLess(self.t.index("else if(gravi.length){"), self.t.index('d.append(el("strong",null,"Tutto a posto"))'))
+        # l'ora in cui la pausa finisce e' nel futuro: non si scrive con la funzione fatta per il passato
+        self.assertIn('"Riprendono da soli "+alle(stato.pausa_avvisi)+"', self.t)
+
     def test_nella_sorveglianza_si_vede_quello_che_chiede_qualcosa_e_il_resto_e_chiuso(self):
         self.assertIn('if(m.id==="sorveglianza")p.append(cartaControlli());', self.t)
         carta = self.t.split("function cartaControlli(){")[1].split("\n}\n")[0]

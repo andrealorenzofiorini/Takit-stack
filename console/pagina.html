@@ -522,7 +522,7 @@ function disegnaSchede(){
   if(aFuoco){const b=document.getElementById(aFuoco);if(b)b.focus({preventScroll:true});}
   /* telefono: la spia in alto dice come va tutto, anche quando si sta guardando un'altra pagina */
   const tipi=stato.moduli.filter(conta).map(m=>statoModulo(m).tipo), spia=document.getElementById("spia-cima");
-  const come=stato.fermo||tipi.includes("errore")?"errore":tipi.includes("ok")?"ok":"";
+  const come=stato.fermo||tipi.includes("errore")||daGuardare().some(x=>x.tipo==="errore")?"errore":tipi.includes("ok")?"ok":"";
   spia.className="spia "+come;spia.setAttribute("role","img");
   spia.setAttribute("aria-label",come==="errore"?"C'è qualcosa da guardare":come==="ok"?"Tutto a posto":"Nessun modulo misurato");
 }
@@ -694,13 +694,16 @@ function pannelloRiepilogo(p){
   /* i moduli necessari che si installano da qui, nell'ordine in cui vanno installati, e quelli che mancano */
   const daAvere=stato.moduli.filter(m=>classe(m)==="necessario"&&m.sistema), mancano=daAvere.filter(m=>!eInstallato(m));
   const altri=stati.length-giu.length-bene.length-mancano.length;
-  const v=el("section","verdetto "+(stato.errori.length||giu.length?"errore":bene.length&&!mancano.length?"ok":""));const d=el("div","dentro");
+  const gravi=daGuardare().filter(x=>x.tipo==="errore");
+  const v=el("section","verdetto "+(stato.errori.length||giu.length||gravi.length?"errore":bene.length&&!mancano.length?"ok":""));const d=el("div","dentro");
   if(stato.errori.length){d.append(el("strong",null,"Le schede hanno errori: i pulsanti sono fermi"));
     d.append(el("span","tenue","Vanno sistemate nel repository. Finché ci sono errori la console non lancia nulla."));}
   else if(giu.length){d.append(el("strong",null,giu.length===1?"Un modulo da guardare":giu.length+" moduli da guardare"));
     d.append(el("span","tenue",giu.map(x=>x.m.nome).join(", ")));}
   else if(mancano.length){d.append(el("strong",null,mancano.length===1?"Manca un modulo necessario":"Mancano "+mancano.length+" moduli necessari"));
     d.append(el("span","tenue",mancano.map(m=>m.nome).join(", ")+". Qui sotto c'è l'ordine in cui installarli."));}
+  else if(gravi.length){d.append(el("strong",null,"I moduli rispondono, ma il server va guardato"));
+    d.append(el("span","tenue",gravi.map(x=>x.nome).join(", ")));}
   else if(bene.length){d.append(el("strong",null,"Tutto a posto"));d.append(el("span","tenue","Controllato "+quando(stato.generato)));}
   else{d.append(el("strong",null,"Nessun modulo acceso"));d.append(el("span","tenue","Lo stack non ha ancora acceso nulla su questo server."));}
   v.append(d);
@@ -720,7 +723,7 @@ function pannelloRiepilogo(p){
     cose.push({tipo:x.tipo,titolo:x.nome,dettaglio:x.testo,
       azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sorveglianza"}});}
   if(stato.pausa_avvisi)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",
-    dettaglio:"Riprendono da soli "+quando(stato.pausa_avvisi)+". La sorveglianza continua a misurare e a riparare.",
+    dettaglio:"Riprendono da soli "+alle(stato.pausa_avvisi)+". La sorveglianza continua a misurare e a riparare.",
     azione:{nome:"Riaccendi gli avvisi",fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")}});
   if(stato.stack&&stato.stack.nuove>0){const a=delSistema("aggiorna-stack"), n=stato.stack.nuove;
     cose.push({tipo:"avviso",titolo:"È uscita una versione nuova dello stack",
@@ -812,6 +815,7 @@ function elencoChiuso(titolo,quanti,chiave){
   const d=el("details","chiuso");d.open=!!aperti[chiave];d.addEventListener("toggle",()=>{aperti[chiave]=d.open;});
   d.append(el("summary",null,titolo+(quanti?" ("+quanti+")":"")));return d;
 }
+const alle=s=>"alle "+new Date(s*1000).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
 const daGuardare=()=>(stato.controlli||[]).filter(x=>x.tipo==="errore"||x.tipo==="avviso");
 /* ---- i controlli del server (pagina Sorveglianza): in vista quelli che chiedono qualcosa, il resto in un elenco chiuso ---- */
 function cartaControlli(){
@@ -826,7 +830,7 @@ function cartaControlli(){
   k.append(l);
   if(resto.length){const d=elencoChiuso(guai.length?"Gli altri controlli":"Che cosa viene controllato",resto.length,"controlli");
     const e=el("div","elenco");for(const x of resto)riga(e,x);d.append(e);k.append(d);}
-  if(stato.pausa_avvisi)k.append(el("p","tenue","Gli avvisi per posta sono sospesi: riprendono da soli "+quando(stato.pausa_avvisi)+"."));
+  if(stato.pausa_avvisi)k.append(el("p","tenue","Gli avvisi per posta sono sospesi: riprendono da soli "+alle(stato.pausa_avvisi)+"."));
   return k;
 }
 
