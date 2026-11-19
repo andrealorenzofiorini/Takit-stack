@@ -168,6 +168,50 @@ class Sonde:
                             "riparte": ((c.get("HostConfig") or {}).get("RestartPolicy") or {}).get("Name", "")})
         return trovati
 
+    def accesso_ssh(self) -> Optional[Dict[str, str]]:
+        """Come e' impostato davvero l'ingresso nel server dal terminale (quello che dice il programma, non il file)."""
+        uscita = self._chiedi(["sshd", "-T"], 10)
+        if uscita is None:
+            return None
+        return {r.split(" ", 1)[0].lower(): r.split(" ", 1)[1].strip().lower() for r in uscita.splitlines() if " " in r}
+
+    def aggiornamenti_di_sicurezza(self) -> Tuple[Optional[bool], Optional[int]]:
+        """(se il sistema li installa da solo, quanti ne aspettano). None dove non si riesce a sapere."""
+        accesi, aspettano = None, None
+        try:
+            with open("/etc/apt/apt.conf.d/20auto-upgrades", encoding="utf-8") as f:
+                accesi = bool(re.search(r'Unattended-Upgrade\s+"1"', f.read()))
+        except OSError:
+            accesi = False if os.path.exists("/usr/bin/apt-get") else None
+        try:
+            with open("/var/lib/update-notifier/updates-available", encoding="utf-8") as f:
+                testo = f.read()
+            trovato = re.search(r"(\d+) of these updates? (?:is a|are) (?:standard )?security updates?", testo)
+            aspettano = int(trovato.group(1)) if trovato else (0 if re.search(r"\d+ updates? can be applied", testo) else None)
+        except (OSError, ValueError):
+            pass
+        return accesi, aspettano
+
+    def permessi(self, percorso: str) -> Optional[int]:
+        try:
+            return os.stat(percorso).st_mode & 0o777
+        except OSError:
+            return None
+
+    def porte_in_ascolto(self) -> Optional[Set[int]]:
+        """Le porte su cui il server ascolta da qualunque indirizzo, cioe' quelle che si raggiungono da fuori."""
+        uscita = self._chiedi(["ss", "-H", "-ltn"], 10)
+        if uscita is None:
+            return None
+        porte = set()
+        for riga in uscita.splitlines():
+            pezzi = riga.split()
+            if len(pezzi) >= 4:
+                dove, _, porta = pezzi[3].rpartition(":")
+                if dove in ("0.0.0.0", "*", "[::]", "::") and porta.isdigit():
+                    porte.add(int(porta))
+        return porte
+
     def diario_di_prima(self) -> Optional[str]:
         """Le ultime righe del diario del sistema prima dell'ultimo riavvio."""
         return self._chiedi(["journalctl", "-b", "-1", "-n", "400", "--no-pager", "-o", "cat"], 20)
@@ -366,7 +410,82 @@ def _lentezza(sonde: Sonde, imp, mem: dict) -> dict:
     return _uno("lentezza", nome, "ok", _maiuscola(dice) + ".")
 
 
-def controlli(imp, mem: Optional[dict], adesso: int, accesi: Set[str], sonde: Optional[Sonde] = None) -> Tuple[List[dict], dict]:
+# ---- sicurezza: come e' messo il server contro chi prova a entrarci. Si guarda e si dice; non si cambia nulla,
+# perche' cambiare da soli come si entra in un server e' il modo piu' rapido per restarne chiusi fuori.
+GIORNI_DI_ATTESA = 3           # un aggiornamento di sicurezza che aspetta da piu' di cosi' non si installa da solo
+PORTE_DI_SEMPRE = (22, 80, 443)
+
+
+def _sicuro(cid: str, nome: str, tipo: str, testo: str) -> dict:
+    return dict(_uno(cid, nome, tipo, testo), gruppo="sicurezza")
+
+
+def _accesso(sonde: Sonde) -> dict:
+    nome = "Ingresso nel server dal terminale"
+    s = sonde.accesso_ssh()
+    if not s:
+        return _sicuro("accesso", nome, "ignoto", "non si riesce a leggere come è impostato (il programma sshd non risponde)")
+    if s.get("passwordauthentication") == "yes":
+        chi = ", anche come amministratore (root)" if s.get("permitrootlogin") == "yes" else ""
+        return _sicuro("accesso", nome, "avviso", f"Nel server si entra ancora con una password{chi}. Su internet i tentativi di "
+                       "indovinarla sono continui, giorno e notte. Va sostituita con una chiave: si fa dal terminale, una volta, "
+                       "con chi cura lo stack. Finché resta così, la password deve essere lunga e usata solo qui.")
+    return _sicuro("accesso", nome, "ok", "Si entra solo con una chiave: le password sono rifiutate.")
+
+
+def _aggiornamenti(sonde: Sonde, mem: dict, adesso: int) -> dict:
+    nome = "Aggiornamenti di sicurezza del sistema"
+    accesi, aspettano = sonde.aggiornamenti_di_sicurezza()
+    if accesi is None and aspettano is None:
+        mem.pop("aspettano_da", None)
+        return _sicuro("aggiornamenti", nome, "ignoto", "questo sistema non dice come sono impostati")
+    if aspettano:
+        mem.setdefault("aspettano_da", adesso)
+    else:
+        mem.pop("aspettano_da", None)
+    if accesi is False:
+        return _sicuro("aggiornamenti", nome, "avviso", "Il sistema non installa da solo gli aggiornamenti di sicurezza: le falle "
+                       "corrette da chi fa il sistema qui restano aperte. Va riacceso (pacchetto unattended-upgrades) con chi cura lo stack.")
+    da = adesso - int(mem.get("aspettano_da") or adesso)
+    if aspettano and da >= GIORNI_DI_ATTESA * 86400:
+        return _sicuro("aggiornamenti", nome, "avviso", f"{aspettano} aggiornamenti di sicurezza aspettano da {da // 86400} giorni: "
+                       "il sistema dovrebbe installarli da solo ogni notte e non lo sta facendo. Va guardato con chi cura lo stack.")
+    return _sicuro("aggiornamenti", nome, "ok", "Il sistema li installa da solo" + (f"; {aspettano} in attesa di stanotte." if aspettano else "; nessuno in attesa."))
+
+
+def _segreti(sonde: Sonde, imp) -> dict:
+    nome = "File con i segreti"
+    guai, visti = [], 0
+    for percorso, che in ((getattr(imp, "segreti", ""), "il file dei segreti"), (getattr(imp, "file", ""), "il file dell'impianto")):
+        modo = sonde.permessi(percorso) if percorso else None
+        if modo is None:
+            continue
+        visti += 1
+        if modo & 0o007:
+            guai.append(f"{che} ({percorso}) si può {'leggere e cambiare' if modo & 0o002 else 'leggere'} da qualunque utente del server")
+    if guai:
+        return _sicuro("segreti", nome, "errore", _maiuscola("; ".join(guai)) + ". Dentro ci sono le password di database, login e "
+                       "certificati. Rimedio, dal terminale: chmod o-rwx sul file; poi va capito chi ha cambiato i permessi.")
+    return _sicuro("segreti", nome, "ok" if visti else "ignoto", "Li legge solo chi deve." if visti else "non si trovano i file da guardare")
+
+
+def _porte(sonde: Sonde, attese: Set[int]) -> dict:
+    nome = "Porte aperte verso internet"
+    aperte = sonde.porte_in_ascolto()
+    if aperte is None:
+        return _sicuro("porte", nome, "ignoto", "non si riesce a leggere su quali porte ascolta il server")
+    ssh = (sonde.accesso_ssh() or {}).get("port", "")
+    previste = set(attese) | set(PORTE_DI_SEMPRE) | ({int(ssh)} if ssh.isdigit() else set())
+    in_piu = sorted(aperte - previste)
+    if in_piu:
+        return _sicuro("porte", nome, "avviso", "Il server ascolta da qualunque indirizzo anche su porte che lo stack non prevede: "
+                       + ", ".join(str(p) for p in in_piu[:12]) + ". Se dietro c'è un database o una pagina di amministrazione, chiunque "
+                       "su internet può provarci. Se non le hai aperte tu apposta, vanno chiuse con chi cura lo stack.")
+    return _sicuro("porte", nome, "ok", "Aperte solo quelle previste: " + ", ".join(str(p) for p in sorted(aperte & previste)) + ".")
+
+
+def controlli(imp, mem: Optional[dict], adesso: int, accesi: Set[str], sonde: Optional[Sonde] = None,
+              porte_attese: Optional[Set[int]] = None) -> Tuple[List[dict], dict]:
     """Fa tutti i controlli. "mem" e' quello che questa funzione ha restituito al giro prima (contatori e storia)."""
     sonde = sonde or Sonde()
     mem = dict(mem) if isinstance(mem, dict) else {}
@@ -377,8 +496,11 @@ def controlli(imp, mem: Optional[dict], adesso: int, accesi: Set[str], sonde: Op
     passi = (lambda: _disco(sonde, imp, mem, adesso), lambda: _memoria(sonde, mem),
              lambda: _uccisi(sonde, mem, adesso, contenitori), lambda: _rete(sonde, mem),
              lambda: _contenitori(contenitori, mem, accesi), lambda: _riavvio(sonde, mem, adesso),
-             lambda: _orologio(sonde, mem), lambda: _lentezza(sonde, imp, mem))
-    nomi = ("disco", "memoria", "uccisi", "rete", "contenitori", "riavvio", "orologio", "lentezza")
+             lambda: _orologio(sonde, mem), lambda: _lentezza(sonde, imp, mem),
+             lambda: _accesso(sonde), lambda: _aggiornamenti(sonde, mem, adesso), lambda: _segreti(sonde, imp),
+             lambda: _porte(sonde, set(porte_attese or ())))
+    nomi = ("disco", "memoria", "uccisi", "rete", "contenitori", "riavvio", "orologio", "lentezza",
+            "accesso", "aggiornamenti", "segreti", "porte")
     fatti = []
     for cid, passo in zip(nomi, passi):
         try:

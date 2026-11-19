@@ -40,7 +40,22 @@ from impianto import (Impianto, almeno, ambiente_azione, carica_stack, file_sicu
 
 FILE = ("salute.json",)
 PAUSA = ("pausa-avvisi.json",)
+RIMEDI_FERMI = ("rimedi-fermi.json",)     # se c'e', la guardia non preme nulla da sola (lo decide chi amministra)
 PAUSA_MASSIMA = 240          # minuti: una pausa dimenticata non deve zittire la sorveglianza per giorni
+
+
+def rimedi_fermi(imp: Impianto) -> bool:
+    return isinstance(leggi_json(imp.p(*RIMEDI_FERMI)), dict)
+
+
+def porte_previste(s, imp: Impianto, installati: dict) -> set:
+    """Le porte che i moduli installati aprono apposta verso internet (dalle loro schede), piu' quella del secondo accesso."""
+    porte = {int(imp.porta_diretta)} if str(getattr(imp, "porta_diretta", "") or "").isdigit() else set()
+    for mid, m in s.moduli.items():
+        if (installati.get(mid) or {}).get("acceso"):
+            porte |= {i["valore"] for i in m.get("indirizzi", [])
+                      if isinstance(i, dict) and i.get("tipo") == "porta" and isinstance(i.get("valore"), int)}
+    return porte
 
 
 def pausa_fino(imp: Impianto) -> int:
@@ -163,6 +178,9 @@ def giro(imp: Impianto, sonde: "vigilanza.Sonde" = None) -> int:
             tornati.append(mid)
         dopo[mid] = {"tipo": x["tipo"], "testo": x["testo"], "falliti": falliti, "nome": nomi[mid], "modo": x.get("modo", ""),
                      "in_piu": bool(x.get("in_piu")),
+                     # "provato": su questo server il controllo e' riuscito almeno una volta. La guardia non preme un
+                     # rimedio per un controllo che qui non ha mai detto "a posto": potrebbe essere il controllo a sbagliare
+                     "provato": bool(v.get("provato")) or x["tipo"] == "ok",
                      "giu": giu or (bool(v.get("giu")) and x["tipo"] == "errore"),
                      "da": v.get("da", adesso) if v.get("tipo") == x["tipo"] else adesso}
     ancora_giu = [mid for mid, x in dopo.items() if x["giu"]]
@@ -174,8 +192,10 @@ def giro(imp: Impianto, sonde: "vigilanza.Sonde" = None) -> int:
     server, memoria = vecchio.get("server") or [], vecchio.get("vigilanza") or {}
     peggio, rientrati = [], []
     if sonde is not None:
-        accesi = {mid for mid, v in leggi_installati(imp).items() if isinstance(v, dict) and v.get("acceso")}
-        fatti, memoria = vigilanza.controlli(imp, memoria, adesso, accesi, sonde)
+        installati = leggi_installati(imp)
+        accesi = {mid for mid, v in installati.items() if isinstance(v, dict) and v.get("acceso")}
+        previste = set() if s.errori else porte_previste(s, imp, installati)
+        fatti, memoria = vigilanza.controlli(imp, memoria, adesso, accesi, sonde, previste)
         peggio, rientrati = vigilanza.che_cosa_e_cambiato(server, fatti)
         server = fatti
         print("\n== Il server")
@@ -247,6 +267,22 @@ def giro(imp: Impianto, sonde: "vigilanza.Sonde" = None) -> int:
     return 1 if ancora_giu else 0
 
 
+def ferma_i_rimedi(imp: Impianto, fermi: bool) -> int:
+    """Spegne o riaccende i rimedi che la guardia preme da sola. Gli avvisi restano come sono."""
+    print("== Rimedi automatici\n\n== In breve")
+    if fermi:
+        scrivi_json(imp.p(*RIMEDI_FERMI), {"da": int(time.time())}, 0o644)
+        print("✔ Rimedi automatici fermi: la sorveglianza continua a misurare e ad avvisare, ma non riavvia più nulla da sola.")
+        print("  Restano fermi finché non premi \"Riaccendi i rimedi automatici\": il Riepilogo lo ricorda.")
+        return 0
+    try:
+        os.unlink(imp.p(*RIMEDI_FERMI))
+    except OSError:
+        pass
+    print("✔ Rimedi automatici accesi.")
+    return 0
+
+
 def pausa(imp: Impianto, minuti: int) -> int:
     """Sospende gli avvisi per posta (minuti > 0) o li riaccende (0)."""
     print("== Avvisi per posta")
@@ -268,7 +304,7 @@ def pausa(imp: Impianto, minuti: int) -> int:
 
 def main(argomenti: List[str] = None) -> int:
     ap = argparse.ArgumentParser(description="Salute dei moduli dello stack.")
-    ap.add_argument("comando", choices=("stato", "giro", "fresco", "pausa", "riprendi"))
+    ap.add_argument("comando", choices=("stato", "giro", "fresco", "pausa", "riprendi", "ferma-rimedi", "riaccendi-rimedi"))
     ap.add_argument("--durata", type=int, default=120, help="per 'pausa': per quanti minuti (al massimo 240)")
     ap.add_argument("--impianto", required=True)
     ap.add_argument("--minuti", type=int, default=30, help="per 'fresco': quanto puo' essere vecchio l'ultimo giro")
@@ -280,6 +316,8 @@ def main(argomenti: List[str] = None) -> int:
         return 2
     if a.comando == "giro":
         return giro(imp, vigilanza.Sonde())
+    if a.comando in ("ferma-rimedi", "riaccendi-rimedi"):
+        return ferma_i_rimedi(imp, a.comando == "ferma-rimedi")
     if a.comando in ("pausa", "riprendi"):
         return pausa(imp, a.durata if a.comando == "pausa" else 0)
     if a.comando == "fresco":   # e' il controllo del modulo sorveglianza: l'ultimo giro e' recente?

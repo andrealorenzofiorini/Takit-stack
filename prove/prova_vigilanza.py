@@ -35,6 +35,20 @@ class Finte(v.Sonde):
         self.mem = {"MemTotal": 8000000, "MemAvailable": 5000000, "SwapTotal": 4000000, "SwapFree": 4000000}
         self.quanti_uccisi, self.id_avvio, self.acceso, self.in_rete = 0, "avvio-1", 500000, True
         self.ora_giusta, self.ms, self.lista, self.diario = True, 1.2, [], ""
+        self.ssh = {"passwordauthentication": "no", "permitrootlogin": "prohibit-password", "port": "22"}
+        self.da_soli, self.in_attesa, self.modi, self.porte = True, 0, {}, {22, 80, 443}
+
+    def accesso_ssh(self):
+        return self.ssh
+
+    def aggiornamenti_di_sicurezza(self):
+        return self.da_soli, self.in_attesa
+
+    def permessi(self, percorso):
+        return self.modi.get(percorso, 0o600)
+
+    def porte_in_ascolto(self):
+        return self.porte
 
     def spazio(self, percorso):
         return {"dove": 1, "usati": self.usati, "liberi": self.liberi, "posti": self.posti, "pieno": self.pieno}
@@ -68,7 +82,7 @@ class Finte(v.Sonde):
 
 
 class Imp:
-    dati, lavoro, docker = "/dati", "/lavoro", "docker"
+    dati, lavoro, docker, segreti, file = "/dati", "/lavoro", "docker", "/etc/segreti.env", "/etc/impianto.json"
 
 
 def contenitore(nome, stato="running", salute_="healthy", riavvii=0, riparte="unless-stopped", senza_memoria=False):
@@ -81,13 +95,15 @@ class Controlli(unittest.TestCase):
 
     def giro(self, dopo=300, accesi=("nucleo-tak", "identita")):
         self.ora += dopo
-        fatti, self.mem = v.controlli(Imp, self.mem, self.ora, set(accesi), self.s)
+        fatti, self.mem = v.controlli(Imp, self.mem, self.ora, set(accesi), self.s, {8089})
         json.dumps(self.mem)                         # quello che si ricorda deve poter stare in un file
         return {x["id"]: x for x in fatti}
 
     def test_a_posto_dice_tutto_a_posto_e_fa_tutti_i_controlli(self):
         fatti = self.giro()
-        self.assertEqual(list(fatti), ["disco", "memoria", "uccisi", "rete", "contenitori", "riavvio", "orologio", "lentezza"])
+        self.assertEqual(list(fatti), ["disco", "memoria", "uccisi", "rete", "contenitori", "riavvio", "orologio", "lentezza",
+                                       "accesso", "aggiornamenti", "segreti", "porte"])
+        self.assertEqual([x["id"] for x in fatti.values() if x.get("gruppo") == "sicurezza"], ["accesso", "aggiornamenti", "segreti", "porte"])
         self.assertEqual({x["tipo"] for x in fatti.values()}, {"ok"})
         self.assertIn("liberi 45,0 GB", fatti["disco"]["testo"])           # le sigle restano maiuscole
 
@@ -194,6 +210,47 @@ class Controlli(unittest.TestCase):
         self.s.ms = 2.0
         self.assertEqual(self.giro()["lentezza"]["tipo"], "ok")
 
+    def test_la_sicurezza_si_guarda_e_si_dice_senza_cambiare_nulla(self):
+        self.s.ssh = {"passwordauthentication": "yes", "permitrootlogin": "yes", "port": "22"}
+        a = self.giro()["accesso"]
+        self.assertEqual(a["tipo"], "avviso")
+        self.assertIn("si entra ancora con una password, anche come amministratore (root)", a["testo"])
+        self.s.ssh = None
+        self.assertEqual(self.giro()["accesso"]["tipo"], "ignoto")              # non riuscire a guardare non e' un allarme
+        self.s.da_soli = False
+        self.assertIn("non installa da solo", self.giro()["aggiornamenti"]["testo"])
+        self.s.da_soli, self.s.in_attesa = True, 4
+        self.assertEqual(self.giro()["aggiornamenti"]["tipo"], "ok")            # arrivati oggi: li installa stanotte
+        g = self.giro(4 * 86400)["aggiornamenti"]
+        self.assertEqual(g["tipo"], "avviso")
+        self.assertIn("4 aggiornamenti di sicurezza aspettano da 4 giorni", g["testo"])
+        self.s.in_attesa = 0
+        self.assertEqual(self.giro()["aggiornamenti"]["tipo"], "ok")
+        self.s.modi = {"/etc/segreti.env": 0o644}
+        f = self.giro()["segreti"]
+        self.assertEqual(f["tipo"], "errore")
+        self.assertIn("Il file dei segreti (/etc/segreti.env) si può leggere da qualunque utente", f["testo"])
+        self.s.modi = {"/etc/segreti.env": 0o640}                               # il gruppo della console lo legge: va bene
+        self.assertEqual(self.giro()["segreti"]["tipo"], "ok")
+        self.s.porte = {22, 80, 443, 8089, 5432, 9000}
+        q = self.giro()["porte"]
+        self.assertEqual(q["tipo"], "avviso")
+        self.assertIn("non prevede: 5432, 9000.", q["testo"])
+        self.s.porte, self.s.ssh = {2222, 443}, {"passwordauthentication": "no", "port": "2222"}   # la porta del terminale spostata e' prevista
+        self.assertEqual(self.giro()["porte"]["tipo"], "ok")
+        with open(os.path.join(RADICE, "strumenti", "vigilanza.py"), encoding="utf-8") as f:
+            programma = f.read()
+        for vietato in ("sshd_config", "ufw ", "iptables", "systemctl", "chmod(", "apt-get install"):
+            self.assertNotIn(vietato, programma)
+
+    def test_le_porte_previste_vengono_dalle_schede_dei_moduli_accesi(self):
+        s = controlla.carica(RADICE)
+
+        class I:
+            porta_diretta = 19392
+        self.assertEqual(salute.porte_previste(s, I, {"nucleo-tak": {"acceso": True}}), {19392, 8089, 8443, 8446})
+        self.assertEqual(salute.porte_previste(s, I, {"nucleo-tak": {"acceso": False}}), {19392})
+
     def test_un_controllo_che_si_rompe_non_ferma_gli_altri(self):
         self.s.memoria = lambda: 1 / 0
         fatti = self.giro()
@@ -239,10 +296,10 @@ class GiroConIlServer(Banco):
     def test_il_giro_scrive_i_controlli_e_avvisa_quando_cambiano(self):
         testo = self.giro()
         self.assertIn("== Il server", testo)
-        self.assertIn("✔ A posto i 8 controlli del server.", testo)
+        self.assertIn("controlli del server.", testo)
         self.assertEqual(self.mandate, [])
         scritto = leggi_json(self.imp.p(*salute.FILE))
-        self.assertEqual(len(scritto["server"]), 8)
+        self.assertEqual(len(scritto["server"]), 12)
         self.assertIn("giro", scritto["vigilanza"])
         self.s.pieno = 92
         self.assertIn("ERRORE: Spazio sul disco", self.giro())
@@ -316,7 +373,7 @@ class GuardiaCheRiavvia(Banco):
         scrivi(os.path.join(self.lavoro, "installati.json"), json.dumps({"portale": {"acceso": True, "quando": 1}}))
 
     def salute(self, falliti=3, server=(), **voce):
-        m = dict({"tipo": "errore", "testo": "la pagina sulla porta 19330 non risponde", "falliti": falliti, "in_piu": False}, **voce)
+        m = dict({"tipo": "errore", "testo": "la pagina sulla porta 19330 non risponde", "falliti": falliti, "in_piu": False, "provato": True}, **voce)
         scrivi(self.imp.p(*salute.FILE), json.dumps({"quando": 1, "moduli": {"portale": m}, "server": list(server)}))
 
     def guardia(self, adesso=100000, carico=(0.2, 0.2, 0.2)):
@@ -346,6 +403,42 @@ class GuardiaCheRiavvia(Banco):
         self.assertEqual(coda, [])
         self.assertIn("il server è sotto sforzo", testo)
         self.assertEqual(len(self.guardia()[1]), 1)                          # passato lo sforzo, si'
+
+    def test_un_controllo_mai_riuscito_su_questo_server_non_fa_riavviare_niente(self):
+        """Se un controllo qui non ha mai detto "a posto", puo' essere lui a sbagliare: non gli si affida un riavvio."""
+        self.salute(provato=False)
+        testo, coda = self.guardia()
+        self.assertEqual(coda, [])
+        self.assertIn("il suo controllo su questo server non è mai riuscito: non premo nulla", testo)
+
+    def test_quando_il_guaio_e_del_server_non_riavvia_i_moduli(self):
+        for controllo, frase in (({"id": "disco", "tipo": "errore"}, "il disco del server è quasi pieno"),
+                                 ({"id": "memoria", "tipo": "avviso"}, "la memoria del server è quasi finita"),
+                                 ({"id": "lentezza", "tipo": "errore"}, "il disco del server è quasi bloccato")):
+            self.salute(server=[controllo])
+            testo, coda = self.guardia()
+            self.assertEqual(coda, [], frase)
+            self.assertIn(frase, testo)
+        giu = {"tipo": "errore", "testo": "non risponde", "falliti": 3, "in_piu": False, "provato": True}
+        scrivi(os.path.join(self.lavoro, "installati.json"), json.dumps({m: {"acceso": True} for m in ("portale", "identita", "nucleo-tak")}))
+        scrivi(self.imp.p(*salute.FILE), json.dumps({"quando": 1, "moduli": {"portale": giu, "identita": giu, "nucleo-tak": giu}, "server": []}))
+        testo, coda = self.guardia()
+        self.assertEqual(coda, [])
+        self.assertIn("sono fermi 3 moduli insieme: la causa è comune", testo)
+
+    def test_con_i_rimedi_fermi_la_guardia_non_preme_nulla_e_la_console_lo_ricorda(self):
+        self.salute()
+        with redirect_stdout(io.StringIO()) as testo:
+            self.assertEqual(salute.ferma_i_rimedi(self.imp, True), 0)
+        self.assertIn("non riavvia più nulla da sola", testo.getvalue())
+        testo, coda = self.guardia()
+        self.assertEqual(coda, [])
+        self.assertIn("I rimedi automatici sono fermi", testo)
+        self.assertTrue(c.genera_stato(self.imp)["rimedi_fermi"])
+        with redirect_stdout(io.StringIO()):
+            salute.ferma_i_rimedi(self.imp, False)
+        self.assertFalse(c.genera_stato(self.imp)["rimedi_fermi"])
+        self.assertEqual(len(self.guardia()[1]), 1)
 
     def test_un_modulo_spento_apposta_o_che_non_ha_servizi_non_si_riavvia(self):
         self.salute()
@@ -543,12 +636,26 @@ class Pagina(unittest.TestCase):
         self.assertIn('"Riprendono da soli "+alle(stato.pausa_avvisi)+"', self.t)
 
     def test_nella_sorveglianza_si_vede_quello_che_chiede_qualcosa_e_il_resto_e_chiuso(self):
-        self.assertIn('if(m.id==="sorveglianza")p.append(cartaControlli());', self.t)
-        carta = self.t.split("function cartaControlli(){")[1].split("\n}\n")[0]
-        self.assertIn("guai=daGuardare(), resto=tutti.filter(x=>!guai.includes(x));", carta)
-        self.assertIn('elencoChiuso(guai.length?"Gli altri controlli":"Che cosa viene controllato",resto.length,"controlli");', carta)
-        # dei due pulsanti della pausa si vede quello che serve adesso
-        self.assertIn('.filter(a=>m.id!=="sorveglianza"||a.id!==(stato.pausa_avvisi?"pausa":"riprendi"));', self.t)
+        self.assertIn('p.append(cartaControlli("","Controlli del server"));p.append(cartaControlli("sicurezza","Sicurezza del server"));', self.t)
+        carta = self.t.split("function cartaControlli(gruppo,titolo){")[1].split("\n}\n")[0]
+        self.assertIn('tutti=(stato.controlli||[]).filter(x=>(x.gruppo||"")===gruppo);', carta)
+        self.assertIn('elencoChiuso(guai.length?"Gli altri controlli":"Che cosa viene controllato",resto.length,"controlli"+gruppo);', carta)
+        # dei pulsanti che vanno a coppie (pausa, rimedi) si vede quello che serve adesso
+        self.assertIn('(a.id!==(stato.pausa_avvisi?"pausa":"riprendi")&&a.id!==(stato.rimedi_fermi?"ferma-rimedi":"riaccendi-rimedi"))', self.t)
+        self.assertIn('if(stato.rimedi_fermi)cose.push({tipo:"avviso",titolo:"I rimedi automatici sono fermi",', self.t)
+
+    def test_la_descrizione_di_un_pulsante_sta_sotto_la_tendina_info(self):
+        t = self.t
+        self.assertIn('const chiave="info:"+scheda+":"+nome, b=el("button","info","info"), p=el("p","tenue spiegazione",testo);', t)
+        self.assertIn('b.setAttribute("aria-controls",p.id);b.setAttribute("aria-expanded",p.hidden?"false":"true");b.setAttribute("aria-label","Informazioni su: "+nome);', t)
+        self.assertIn("p.hidden=!aperti[chiave];", t)                    # chiusa finche' qualcuno non la apre
+        # vale per i pulsanti dei moduli, per quelli di manutenzione e per il pulsante grande
+        self.assertIn("b.disabled=fermi();inFila(contenitore,b,true);contenitore.append(zona);", t)
+        self.assertIn("b.disabled=fermi();inFila(dove,b,true);};", t)
+        self.assertIn('if(a.descrizione){const [b,p]=tendina(a.nome,a.descrizione);z.classList.add("con-info","grande");z.append(b,p);}k.append(z);', t)
+        # non per i passi della prima installazione: li' la riga sotto e' lo stato, non una descrizione
+        self.assertIn('segno(fatto?"ok":m===prossimo?"avviso":"neutro"),()=>vai(m.id,true)));});', t)
+        self.assertIn("button.info{min-height:44px;min-width:58px}", t)
 
     def test_lo_stato_dice_quali_pulsanti_preme_anche_lo_stack(self):
         t = tempfile.mkdtemp()

@@ -99,6 +99,14 @@ dentro; si apre toccandola e resta aperto finché si sta sulla pagina. Ci stanno
 C'erano già: "Chi sta usando il server", "Manutenzione", "Azioni delicate", "Dettagli tecnici", "Note sulle
 schede". Regola: resta in vista quello che chiede di fare qualcosa o che si usa spesso.
 
+**La tendina "info"** (dal `2.0.0-alfa.16`, richiesta di Andrea del 19/11 alle 16:52). Di ogni pulsante si vede
+il nome; la descrizione sta sotto il piccolo pulsante "info" accanto, che la apre e la richiude. Vale per i
+pulsanti dei moduli, per quelli di "Manutenzione" e per il pulsante grande. Non vale per le cose da fare del
+Riepilogo (lì il testo è l'avviso) né per i passi della prima installazione (lì la riga sotto è lo stato).
+Da sapere: un pulsante senza conferma parte al primo tocco, e adesso che cosa fa lo si legge solo aprendo
+"info". I pulsanti che fermano qualcosa di importante chiedono già conferma o dei dati; quelli che lo stack
+preme da solo stanno nell'elenco chiuso.
+
 ### La sorveglianza: che cosa controlla e che cosa ripara
 
 Ogni cinque minuti (`strumenti/salute.py giro`) e, dal `2.0.0-alfa.15`, con tutti i controlli del "Guard Dog" di
@@ -139,6 +147,30 @@ Quello che chiede qualcosa compare anche nel Riepilogo, tra le cose da fare, con
 Sempre con le stesse protezioni: mai nel primo quarto d'ora dopo l'accensione del server, mai a meno di un
 quarto d'ora dal rimedio precedente, mai più di tre volte in un giorno per lo stesso guasto (poi un'email:
 "serve una persona"), mai mentre la console sta facendo un altro lavoro.
+
+Dal `2.0.0-alfa.16` la guardia è fatta per **non fare danni quando sbaglia**:
+
+- **un controllo deve essere riuscito almeno una volta su questo server** prima che gli si affidi un rimedio
+  (voce `provato` in `salute.json`). Un controllo che qui non ha mai detto "a posto" può essere lui a
+  sbagliare: la guardia lo dice e non preme nulla;
+- **se il guaio è del server, non si riavviano i moduli**: disco oltre il 90%, memoria quasi finita, disco
+  quasi bloccato, carico alto, o tre moduli fermi insieme (causa comune);
+- **un rimedio per giro**: mai due riavvii nello stesso momento;
+- **l'interruttore**: pagina Sorveglianza, azioni delicate, "Ferma i rimedi automatici". La sorveglianza
+  continua a misurare e ad avvisare ma non tocca più nulla, finché non si preme "Riaccendi i rimedi
+  automatici". Il Riepilogo lo ricorda tra le cose da fare;
+- ogni rimedio premuto resta tra le operazioni ("lo stack, da solo") e, dove c'è la posta, manda un'email.
+
+**La sicurezza del server** (pagina Sorveglianza, "Sicurezza del server"; dal `2.0.0-alfa.16`). Quattro
+controlli che guardano e dicono, a ogni giro, e **non cambiano nulla**: cambiare da soli come si entra in un
+server è il modo più rapido per restarne chiusi fuori.
+
+| Controllo | Quando avvisa |
+|---|---|
+| Ingresso nel server dal terminale | se si entra ancora con una password invece che con una chiave |
+| Aggiornamenti di sicurezza del sistema | se il sistema non li installa da solo, o se aspettano da più di tre giorni |
+| File con i segreti | se il file dei segreti o quello dell'impianto si possono leggere da qualunque utente (errore) |
+| Porte aperte verso internet | se il server ascolta da qualunque indirizzo su porte che le schede dei moduli accesi non prevedono |
 
 **Ogni notte**: scadenze dei certificati, certificato pubblico, e "Controlla il database del TAK Server"
 (grandezza: avviso a 25 GB, errore a 40; pulizia ordinaria sopra un milione di righe cancellate da ripulire).

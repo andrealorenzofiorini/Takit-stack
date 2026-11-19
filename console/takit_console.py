@@ -78,7 +78,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.15"
+VERSIONE = "2.0.0-alfa.16"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -101,6 +101,7 @@ GIA_DETTO = "_detto"                       # in quel file: quando si e' detto pe
 PAUSA_DOPO_L_AVVIO = 15 * 60               # a server appena acceso i moduli stanno ancora partendo: non si tocca nulla
 PAUSA_TRA_RIMEDI = 15 * 60                 # dopo un rimedio si aspetta che faccia effetto
 GIRI_PER_RIAVVIARE = 3                     # un modulo che non risponde proprio: dopo tre giri (15 minuti) lo si fa ripartire
+MODULI_FERMI_INSIEME = 3                   # tanti moduli fermi nello stesso momento: la causa non e' in nessuno di loro
 CARICO_CHE_FRENA = 2.0                     # carico per processore oltre il quale non si riavvia nulla: peggiorerebbe
 RIMEDI_AL_GIORNO = 3                       # oltre, serve una persona: un rimedio che non rimedia non va ripetuto all'infinito
 BISCOTTO = "takit_sessione"
@@ -463,6 +464,7 @@ def genera_stato(imp: Impianto) -> dict:
         "controlli": [x for x in (sorvegliato.get("server") or []) if isinstance(x, dict) and x.get("id")][:20],
         "controllati": int(sorvegliato.get("quando") or 0),
         "pausa_avvisi": salute.pausa_fino(imp) if salute.pausa_fino(imp) > time.time() else 0,
+        "rimedi_fermi": salute.rimedi_fermi(imp),
     }
 
 
@@ -950,9 +952,13 @@ def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Option
     if s.errori:
         print("ERRORE: le schede hanno errori: la guardia non preme nulla.")
         return 2
+    if salute.rimedi_fermi(imp):
+        print("  I rimedi automatici sono fermi (pagina Sorveglianza): la guardia non preme nulla.")
+        return 0
     adesso = time.time() if adesso is None else adesso
     acceso_da = macchina.acceso_da() if acceso_da is None else acceso_da
     misurati = (leggi_json(imp.p(*salute.FILE)) or {}).get("moduli") or {}
+    del_server = {x.get("id"): x for x in (leggi_json(imp.p(*salute.FILE)) or {}).get("server") or [] if isinstance(x, dict)}
     premuti = leggi_json(imp.p(*RIMEDI))
     premuti = premuti if isinstance(premuti, dict) else {}
     # quando si e' detto per posta che un rimedio non basta: sta nello stesso file, sotto una voce che non e' un modulo
@@ -1003,19 +1009,32 @@ def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Option
     carico, processori = macchina.carico() if carico is None else carico, os.cpu_count() or 1
     sforzo = (f"il server è sotto sforzo (carico {carico[1]:.1f} su {processori} processori) e un riavvio lo caricherebbe di più"
               if carico and carico[1] / processori >= CARICO_CHE_FRENA else "")
+    # ...e nemmeno quando il guaio e' del server intero: far ripartire un modulo non libera un disco e non da' memoria
+    fermi_insieme = [mid for mid, v in misurati.items() if isinstance(v, dict) and v.get("tipo") == "errore"
+                     and int(v.get("falliti") or 0) >= salute.GIRI_PER_CADERE and (installati.get(mid) or {}).get("acceso")]
+    perche_no = (sforzo
+                 or ("il disco del server è quasi pieno: prima va liberato" if (del_server.get("disco") or {}).get("tipo") == "errore" else "")
+                 or ("la memoria del server è quasi finita: un riavvio la chiederebbe tutta insieme" if (del_server.get("memoria") or {}).get("tipo") == "avviso" else "")
+                 or ("il disco del server è quasi bloccato: è il server, non il modulo" if (del_server.get("lentezza") or {}).get("tipo") == "errore" else "")
+                 or (f"sono fermi {len(fermi_insieme)} moduli insieme: la causa è comune, riavviarli uno a uno non serve"
+                     if len(fermi_insieme) >= MODULI_FERMI_INSIEME else ""))
     for mid in moduli_in_uso(s, imp):
         m, v = s.moduli[mid], misurati.get(mid)
         if not isinstance(v, dict) or v.get("tipo") != "errore" or not (installati.get(mid) or {}).get("acceso"):
+            continue
+        if not v.get("provato") and int(v.get("falliti") or 0) >= salute.GIRI_PER_CADERE:
+            # un controllo che su questo server non e' mai riuscito puo' essere lui a sbagliare: non gli si affida un riavvio
+            print(f"  {m['nome']}: da guardare, ma il suo controllo su questo server non è mai riuscito: non premo nulla, serve una persona.")
             continue
         rimedio = m["controllo"].get("rimedio") if controlla.almeno(m, 6) else None
         if v.get("in_piu"):
             # la porta risponde ma un pezzo del modulo no: il rimedio e' quello che dice la sua scheda
             if rimedio and int(v.get("falliti") or 0) >= salute.GIRI_PER_CADERE:
                 nome_pulsante = next((a["nome"] for a in controlla.azioni_di(m) if a["id"] == rimedio), rimedio)
-                premi(mid, m["nome"], mid, rimedio, nome_pulsante, v.get("testo") or "")
+                premi(mid, m["nome"], mid, rimedio, nome_pulsante, v.get("testo") or "", frena=perche_no)
         elif ha_servizi(m) and int(v.get("falliti") or 0) >= GIRI_PER_RIAVVIARE:
             # non risponde proprio, da un quarto d'ora: si fa quello che farebbe per prima cosa una persona
-            premi("riavvia:" + mid, m["nome"], mid, "sistema-riavvia", AZIONI_DI_SISTEMA["sistema-riavvia"], v.get("testo") or "", frena=sforzo)
+            premi("riavvia:" + mid, m["nome"], mid, "sistema-riavvia", AZIONI_DI_SISTEMA["sistema-riavvia"], v.get("testo") or "", frena=perche_no)
     # il disco: sopra l'80 per cento si toglie quello che si puo' rifare, una volta al giorno
     disco = next((x for x in (leggi_json(imp.p(*salute.FILE)) or {}).get("server") or []
                   if isinstance(x, dict) and x.get("id") == "disco"), None)

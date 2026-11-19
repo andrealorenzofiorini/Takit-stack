@@ -123,7 +123,7 @@ class Guardia(Banco):
         self.salute(falliti=2)
 
     def salute(self, **voce):
-        v = dict({"tipo": "errore", "testo": "l'elenco non accetta l'utente di servizio", "falliti": 2, "in_piu": True}, **voce)
+        v = dict({"tipo": "errore", "testo": "l'elenco non accetta l'utente di servizio", "falliti": 2, "in_piu": True, "provato": True}, **voce)
         scrivi(self.imp.p(*salute.FILE), json.dumps({"quando": 1, "moduli": {"identita": v}}))
 
     def coda(self):

@@ -94,6 +94,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 19/11/2026, 13:37 | Andrea: "Prova arruolamento fatta" | **Il risultato non l'ha detto**: non si sa ancora se il TAK Server 5.8 ha accettato nome e password di `prova1lab`, se gli ha firmato il certificato e quale canale gli ha dato. Chiesto di nuovo. La posta la imposterà più avanti |
 | 19/11/2026, 15:00 | Andrea: è a casa, non al server; manderà le righe di "In breve" della prova di arruolamento. Chiede "una visualizzazione ottimizzata per lo smartphone" | Fatta nella sessione (console `2.0.0-alfa.14`), provata con un browser che fa il telefono. **Sul server e su un telefono vero non è ancora stata vista.** Il laboratorio, per quel che ha riferito Andrea, è alla alfa.11 con TAK Portal 2.0.37 |
 | 19/11/2026, 16:10 | Andrea chiede: il non necessario in elenchi chiusi; tutti i controlli del Guard Dog di infra-TAK nella sorveglianza; "procedi col prossimo punto" | Fatti i primi due nella sessione (console `2.0.0-alfa.15`). **Nessuno dei controlli nuovi è stato visto su un server.** Il "prossimo punto" è stato letto come il secondo dell'ordine in `studio-infra-tak.md`, i certificati del TAK Server dalla console: non cominciato, chiesto ad Andrea da quale dei tre pezzi partire |
+| 19/11/2026, 16:52 | Andrea: "va bene" al certificato per un programma come prossimo punto; guardia e sicurezza "il più sicure possibile"; descrizioni dei pulsanti sotto una tendina "info" | Fatte guardia, sicurezza e tendina (console `2.0.0-alfa.16`), provate nella sessione. **Sul server non è ancora arrivata nemmeno la alfa.15.** Il certificato per un programma non è cominciato |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -629,6 +630,16 @@ parte; il pulsante lo cambia; lo stato scritto subito dopo veniva ancora dal fil
 fino al giro successivo (due minuti al massimo). Sarebbe successo uguale con "Imposta la posta", che c'è dalla
 alfa.8 e sul server non è mai stata premuta. Corretto: dopo ogni pulsante il file dell'impianto viene riletto
 (`takit_console.riletto`).
+
+**Guardia più prudente, sicurezza del server, tendina "info" (19/11, console `2.0.0-alfa.16`).** Che cosa cambia
+sul laboratorio: nella pagina Sorveglianza compare "Sicurezza del server". **Ci si aspetta un avviso giallo**:
+"Nel server si entra ancora con una password" (nel laboratorio si entra come `root` con la password; è nella
+lista delle cose da fare prima di un server vero). Arriva anche nel Riepilogo, tra le cose da fare. Non è un
+guasto e non si sistema dalla console: si passa alla chiave dal terminale, con chi cura lo stack.
+Mai provato su un server: che `sshd -T` e `ss -H -ltn` rispondano come ci si aspetta (se non rispondono il
+controllo dice "non si riesce a leggere" e non avvisa); che tra le porte aperte non ce ne siano di non
+previste (se ne elenca qualcuna, **va detto quali**: può essere una porta dello stack dimenticata nelle
+schede, e allora è la scheda da correggere).
 
 **I controlli del Guard Dog e gli elenchi chiusi (19/11, console `2.0.0-alfa.15`).** Che cosa cambia sul server
 del laboratorio con questo aggiornamento, senza premere altro:

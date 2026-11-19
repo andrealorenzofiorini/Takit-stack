@@ -440,6 +440,20 @@ database del TAK Server non sono stati presi. **(3)** Il controllo dei telefoni 
 da fare, con dei telefoni veri. **Niente di tutto questo è stato visto su un server**: è provato con un server
 finto e con un Docker finto.
 
+**La guardia deve essere il più sicura possibile.** (Andrea, 19/11 alle 16:52: "per la parte di sicurezza e guard dog, implementa un sistema il più sicuro possibile")
+Letto in due sensi, tutti e due fatti con la `2.0.0-alfa.16`. **Sicura quando sbaglia**: un rimedio parte solo
+se il suo controllo è già riuscito su questo server; non si riavvia un modulo quando il guaio è del server;
+c'è un interruttore che ferma tutti i rimedi automatici. **Sicurezza del server**: quattro controlli (password
+al posto della chiave, aggiornamenti di sicurezza, permessi dei file con i segreti, porte aperte che nessuno
+ha previsto). Scelta di Claude, detta ad Andrea: i controlli di sicurezza **avvisano e non correggono**.
+Chiudere l'ingresso con la password, o una porta, da un programma che non sa chi sta usando che cosa, può
+lasciare l'amministratore fuori dal suo server senza modo di rientrare dalla console.
+
+**Le descrizioni dei pulsanti stanno sotto una tendina "info".** (Andrea, 19/11 alle 16:52; Claude alle 16:10 le aveva lasciate in vista)
+Claude le aveva tenute perché un pulsante senza conferma parte subito e la descrizione dice che cosa ferma.
+Andrea le vuole raccolte: la pagina è meno piena. Fatto. Quello che resta vero: prima di premere un pulsante
+che non si conosce, si apre "info".
+
 **Quello che non serve a prima vista sta in un elenco chiuso con il conto.** (Andrea, 19/11 alle 16:10)
 Come "Note sulle schede". Regola di Claude per decidere che cosa: resta in vista quello che chiede di fare
 qualcosa o che si usa spesso; va nell'elenco chiuso quello che lo stack fa già da solo, quello che è già

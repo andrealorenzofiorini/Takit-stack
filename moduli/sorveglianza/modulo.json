@@ -24,6 +24,12 @@
      "file": "azioni/pausa.sh", "argomenti": []},
     {"id": "riprendi", "nome": "Riaccendi gli avvisi",
      "descrizione": "Chiude subito la pausa degli avvisi per posta.",
-     "file": "azioni/riprendi.sh", "argomenti": []}
+     "file": "azioni/riprendi.sh", "argomenti": []},
+    {"id": "ferma-rimedi", "nome": "Ferma i rimedi automatici",
+     "descrizione": "La sorveglianza continua a misurare e ad avvisare, ma non riavvia più nulla e non libera più il disco da sola. Da usare se un rimedio automatico sta facendo più danno che bene. Restano fermi finché non li riaccendi.",
+     "file": "azioni/ferma-rimedi.sh", "argomenti": [], "conferma": "Fermare i rimedi automatici? Da adesso, se un modulo si blocca di notte, resta bloccato finché non lo riavvia una persona."},
+    {"id": "riaccendi-rimedi", "nome": "Riaccendi i rimedi automatici",
+     "descrizione": "La sorveglianza torna a riavviare da sola quello che non risponde, con le sue protezioni.",
+     "file": "azioni/riaccendi-rimedi.sh", "argomenti": []}
   ]
 }
