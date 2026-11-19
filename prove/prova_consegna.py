@@ -481,5 +481,119 @@ class CertificatoDellAmministratore(unittest.TestCase):
         self.assertTrue(attrezzi.ha_servizi(m))
 
 
+DOCKER_DEI_PROGRAMMI = """#!/bin/bash
+# Docker finto: "run" fa quello che fa makeCert.sh client <nome> (un certificato firmato dall'autorita' di prova),
+# "exec" annota come viene registrato nel TAK Server.
+Q="$(dirname "$0")"
+case "$1" in
+  inspect) [ ! -f "$Q/spento" ] ;;
+  image) exit 0 ;;
+  run) cd "$FILES_DI_PROVA" || exit 9
+       openssl req -new -newkey rsa:2048 -sha256 -keyout "$NOME.key" -passout "pass:$CAPASS" -out "$NOME.csr" -subj "/C=IT/O=TAK/CN=$NOME" 2>/dev/null || exit 8
+       openssl x509 -sha256 -req -days 20 -in "$NOME.csr" -CA ca.pem -CAkey ca-do-not-share.key -out "$NOME.pem" -set_serial 0x77 -passin "pass:$CAPASS" 2>/dev/null || exit 7 ;;
+  exec) [ -f "$Q/non-registra" ] && exit 1
+        shift; while [ "$1" = "-e" ]; do echo "$2" >> "$Q/registrato"; shift 2; done; echo "$*" >> "$Q/registrato" ;;
+esac
+"""
+
+
+class CertificatoPerUnProgramma(CertificatoDellAmministratore):
+    """Il pulsante "Crea il certificato per un programma": openssl vero, autorita' di prova, Docker finto."""
+
+    def setUp(self):
+        super().setUp()
+        self.certificati()
+        base = os.path.dirname(self.segreti)
+        self.docker = os.path.join(base, "docker")
+        with open(self.docker, "w") as f:
+            f.write(DOCKER_DEI_PROGRAMMI)
+        os.chmod(self.docker, 0o755)
+        self.ambiente.update(TAKIT_DOCKER=self.docker, FILES_DI_PROVA=self.files, TAKIT_ATTESA_PARTI="0",
+                             TAKIT_RISPOSTA_ORGANIZZAZIONE="CNSAS", TAKIT_RISPOSTA_UNITA="Stazione", TAKIT_RISPOSTA_CITTA="Varese",
+                             TAKIT_RISPOSTA_REGIONE="Lombardia", TAKIT_RISPOSTA_PAESE="IT", TAKIT_RISPOSTA_RADICE="takit-radice",
+                             TAKIT_RISPOSTA_INTERMEDIA="takit-intermedia")
+        self.base = base
+
+    def crea(self, nome="ponte-meshtastic", canale="PROVA Squadra", password=PASSWORD):
+        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", "azioni", "certificato-programma.sh")],
+                              input=f"{nome}\n{canale}\n{password}\n", env=self.ambiente, capture_output=True, text=True)
+
+    def registrato(self):
+        try:
+            with open(os.path.join(self.base, "registrato")) as f:
+                return f.read()
+        except OSError:
+            return ""
+
+    def test_crea_registra_in_un_solo_canale_e_consegna(self):
+        r = self.crea()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('legge e scrive nel solo canale "PROVA Squadra". Non è amministratore.', r.stdout)
+        self.assertEqual(os.stat(self.esce).st_mode & 0o777, 0o600)
+        # nel TAK Server: il comando della guida, con il canale; mai "-A" (amministratore)
+        scritto = self.registrato()
+        self.assertIn("CANALE=PROVA Squadra", scritto)
+        self.assertIn('UserManager.jar certmod -g "$CANALE" "certs/files/$NOME.pem"', scritto)
+        self.assertNotIn("certmod -A", scritto)
+        # il file si apre con la password scelta e porta anche l'autorita'
+        dentro = self.openssl("pkcs12", "-in", self.esce, "-passin", "env:P", "-nokeys", P=PASSWORD)
+        self.assertEqual(dentro.returncode, 0, dentro.stderr)
+        self.assertEqual(dentro.stdout.count("BEGIN CERTIFICATE"), 2)
+        self.assertNotEqual(self.openssl("pkcs12", "-in", self.esce, "-passin", "pass:sbagliata", "-noout").returncode, 0)
+        self.assertNotIn(PASSWORD, r.stdout + r.stderr)
+        self.assertNotIn(self.SEGRETO, r.stdout + r.stderr)
+
+    def test_premuto_di_nuovo_consegna_una_copia_senza_rifare_il_certificato(self):
+        self.assertEqual(self.crea().returncode, 0)
+        with open(os.path.join(self.files, "ponte-meshtastic.pem")) as f:
+            primo = f.read()
+        r = self.crea(canale="PROVA Main", password="Un-altra-password-lunga-42")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("il programma esiste già", r.stdout)
+        with open(os.path.join(self.files, "ponte-meshtastic.pem")) as f:
+            self.assertEqual(f.read(), primo)
+        self.assertIn("CANALE=PROVA Main", self.registrato())
+
+    def test_non_tocca_i_certificati_che_ci_sono_gia_e_rifiuta_i_nomi_dello_stack(self):
+        for nome in ("admin", "takserver", "takit-servizi", "takit-intermedia", "Admin"):
+            r = self.crea(nome=nome)
+            self.assertEqual(r.returncode, 1, nome)
+        open(os.path.join(self.files, "sensore-uno.pem"), "w").close()       # un certificato fatto a mano, non da questo pulsante
+        r = self.crea(nome="sensore-uno")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("non è stato creato da questo pulsante", r.stdout)
+        self.assertFalse(os.path.exists(self.esce))
+
+    def test_i_campi_sbagliati_si_fermano_prima_di_fare_qualunque_cosa(self):
+        for nome, canale, frase in (("ab", "PROVA", "da 5 a 40 caratteri"), ("ponte; rm -rf /", "PROVA", "da 5 a 40 caratteri"),
+                                    ("ponte-uno", "-A", "il canale va scritto"), ("ponte-uno", "canale'; echo", "il canale va scritto")):
+            r = self.crea(nome=nome, canale=canale)
+            self.assertEqual(r.returncode, 1, (nome, canale))
+            self.assertIn(frase, r.stdout)
+        self.assertEqual(self.registrato(), "")
+        self.assertFalse(os.path.exists(os.path.join(self.files, "ponte-uno.pem")))
+
+    def test_se_il_tak_server_non_registra_non_consegna_niente(self):
+        open(os.path.join(self.base, "non-registra"), "w").close()
+        r = self.crea()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("il TAK Server non l'ha registrato", r.stdout)
+        self.assertFalse(os.path.exists(self.esce))
+        os.unlink(os.path.join(self.base, "non-registra"))
+        open(os.path.join(self.base, "spento"), "w").close()
+        self.assertIn("il TAK Server non è acceso", self.crea(nome="altro-programma").stdout)
+
+    def test_la_scheda_chiede_nome_canale_e_password_e_consegna_il_file(self):
+        with open(os.path.join(RADICE, "moduli", "nucleo-tak", "modulo.json"), encoding="utf-8") as f:
+            a = next(x for x in json.load(f)["azioni"] if x["id"] == "certificato-programma")
+        self.assertEqual([(k["id"], k["tipo"]) for k in a["chiede"]], [("nome", "nome"), ("canale", "testo"), ("password", "password-nuova")])
+        self.assertEqual(a["consegna"]["nome"], "programma-takserver.p12")
+
+
+# usa gli attrezzi della classe dell'amministratore (autorita' di prova, openssl), non le sue prove
+for _nome in [n for n in dir(CertificatoDellAmministratore) if n.startswith("test_") and n not in CertificatoPerUnProgramma.__dict__]:
+    setattr(CertificatoPerUnProgramma, _nome, None)
+
+
 if __name__ == "__main__":
     unittest.main()

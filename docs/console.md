@@ -82,6 +82,17 @@ più curate, quella di infra-TAK compresa. Il codice e lo stile sono scritti da 
 copiato nulla. Che cosa si è preso come idea dalla sua console, e che cosa resta da prendere, è in
 `studio-infra-tak.md`.
 
+### La veste della pagina
+
+Dal `2.0.0-alfa.17` (Andrea, 19/11 alle 17:15: "l'impaginazione è troppo semplicistica e poco professionale").
+Sul computer il Riepilogo è un cruscotto a due colonne: a sinistra le cose da fare e i moduli, a destra le
+misure del server e le ultime operazioni. I riquadri hanno una testata; i titoli di sezione hanno la loro
+riga; le voci che si aprono hanno una freccia disegnata al posto del triangolo del browser; nella scheda di un
+modulo il nome di ogni voce sta sopra il suo valore. Dietro la testata della pagina ci sono, appena visibili,
+le curve di livello di una carta. Tutto questo è nel foglio di stile, in un blocco solo ("Veste"); l'unica
+cosa che cambia nel programma della pagina è che il Riepilogo, una volta disegnato, sposta i suoi pezzi nelle
+due colonne (`.cruscotto`, `.colonna`, `.fianco`). Sul telefono le due colonne stanno una sotto l'altra.
+
 ### Quello che non serve a prima vista
 
 Dal `2.0.0-alfa.15` (richiesta di Andrea del 19/11: "mettiamo il non necessario a prima vista in un elenco come
@@ -426,6 +437,19 @@ se l'indirizzo che manda non è tra quelli che ha verificato. Il risultato lo ri
 Una notte in cui i pulsanti non hanno niente da dire non manda niente. Quello che preme una persona non manda
 niente: il risultato ce l'ha davanti. Se la posta non parte, chi lavora va avanti lo stesso; com'è andato
 l'ultimo invio lo dice il controllo del modulo ("ultima email non consegnata: ...").
+
+### Il certificato per un programma
+
+Dal `2.0.0-alfa.17`, pagina del TAK Server, "Crea il certificato per un programma": per collegare un sensore,
+un ponte verso un altro sistema, uno strumento di prova. Chiede il nome del programma, il canale in cui può
+leggere e scrivere, e una password per il file. Crea il certificato con lo script ufficiale del pacchetto
+(`makeCert.sh client`), lo registra con il comando della guida (`UserManager.jar certmod -g <canale>`) e
+consegna un file `.p12` che contiene anche il certificato dell'autorità. Il programma **non è amministratore**
+ed entra in quel solo canale. Non cambia di chi il server si fida e rifiuta i nomi che il TAK Server o lo
+stack usano già. Premuto di nuovo con lo stesso nome consegna una copia nuova, senza rifare il certificato.
+**Non ancora scritti**: togliere l'accesso a un programma, la revoca, una nuova autorità intermedia.
+**Mai provato su un TAK Server vero**: che un certificato registrato così, con gli utenti letti dal login,
+entri davvero nel canale scritto.
 
 ### Provare l'arruolamento di un utente senza un telefono
 

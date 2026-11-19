@@ -657,6 +657,17 @@ class Pagina(unittest.TestCase):
         self.assertIn('segno(fatto?"ok":m===prossimo?"avviso":"neutro"),()=>vai(m.id,true)));});', t)
         self.assertIn("button.info{min-height:44px;min-width:58px}", t)
 
+    def test_il_riepilogo_e_un_cruscotto_a_due_colonne_fatto_con_i_pezzi_di_prima(self):
+        t = self.t
+        self.assertIn('const cruscotto=el("div","cruscotto"), colonna=el("div","colonna"), fianco=el("aside","fianco");', t)
+        self.assertIn('(n.id==="server"||n.tagName==="DETAILS"?fianco:colonna).append(n);}', t)       # a destra il server e la storia
+        self.assertIn('if(n.tagName==="H1"||n.classList.contains("verdetto")', t)                     # titolo e verdetto restano larghi
+        self.assertIn("@media (min-width:1180px){\n .cruscotto{grid-template-columns:minmax(0,1fr) 340px;gap:26px}", t)
+        # la veste viene prima delle regole del telefono, che cosi' restano le ultime a decidere
+        self.assertLess(t.index("/* ---- Veste (19/11/2026)"), t.index("@media (max-width:899px){"))
+        self.assertIn("details:not(.riga-storia)>summary::-webkit-details-marker{display:none}", t)
+        self.assertIn(".carta>h2:first-child{margin:-16px -16px 14px;padding:12px 16px}", t.split("@media (max-width:899px){")[1])
+
     def test_lo_stato_dice_quali_pulsanti_preme_anche_lo_stack(self):
         t = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, t, True)

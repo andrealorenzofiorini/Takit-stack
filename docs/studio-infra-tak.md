@@ -124,7 +124,8 @@ Non presi, e perché:
 Fatti il 18/11: il rimedio automatico per l'elenco del login e gli avvisi di scadenza dei certificati.
 
 1. *(fatto il 19/11)* Soglie del disco negli avvisi; un'email quando la guardia preme un rimedio o una notte dà un avviso.
-2. Certificati del TAK Server dalla console (nuova intermedia, revoca, certificato per un programma): è il
+2. *(19/11: fatto il certificato per un programma; restano nuova intermedia e revoca, che non si disfano e
+   aspettano una prova in laboratorio)* Certificati del TAK Server dalla console (nuova intermedia, revoca, certificato per un programma): è il
    pezzo dove conviene di più partire dal codice di infra-TAK, perché la procedura è delicata.
 3. Aggiornamento del pacchetto di TAK Server.
 4. "Solo errori" nei registri; "che cosa è cambiato" nel rapporto.
