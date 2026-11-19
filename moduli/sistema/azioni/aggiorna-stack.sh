@@ -8,6 +8,9 @@ set -uo pipefail
 : "${TAKIT_RADICE:?questo file va lanciato dalla console}" "${TAKIT_IMPIANTO:?}"
 GIT=${TAKIT_GIT:-git}
 MINIMO=${TAKIT_SPAZIO_MINIMO_MB:-300}
+# La console lancia questo file dalla cartella del modulo, e la versione nuova puo' toglierla o cambiarle nome:
+# si lavora dalla cartella dello stack, che resta.
+cd "$TAKIT_RADICE" 2>/dev/null || cd /
 
 echo "== Aggiornamento dello stack"
 liberi=$(df -Pm "$TAKIT_RADICE" 2>/dev/null | awk 'NR==2 {print $4}')

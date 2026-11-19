@@ -196,11 +196,12 @@ class Deposito(unittest.TestCase):
         self.git(self.origine, "add", "-A")
         self.git(self.origine, "commit", "-q", "-m", titolo)
 
-    def premi(self, file, **in_piu):
+    def premi(self, file, da=None, **in_piu):
         ambiente = {"PATH": os.environ["PATH"], "TAKIT_RADICE": self.copia, "TAKIT_IMPIANTO": self.impianto, "HOME": self.t,
                     "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
         ambiente.update(in_piu)
-        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "sistema", "azioni", file)], capture_output=True, text=True, env=ambiente)
+        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "sistema", "azioni", file)], capture_output=True, text=True,
+                              env=ambiente, cwd=da)
 
 
 class AggiornaLoStack(Deposito):
@@ -240,6 +241,28 @@ class AggiornaLoStack(Deposito):
         self.pubblica("Documenti")
         r = self.premi("aggiorna-stack.sh")
         self.assertIn("L'installazione dei moduli non cambia: non serve altro.", r.stdout)
+
+    def test_regge_una_versione_che_toglie_la_cartella_da_cui_e_stato_lanciato(self):
+        """La console lancia il pulsante dalla cartella del suo modulo. Il 19/11/2026 il modulo ha cambiato nome:
+        la cartella e' sparita mentre l'aggiornamento era in corso."""
+        scrivi(os.path.join(self.origine, "moduli", "vecchio", "modulo.json"), json.dumps({"nome": "Vecchio"}))
+        self.pubblica("C'e' un modulo che poi cambiera' nome")
+        self.assertEqual(self.premi("aggiorna-stack.sh").returncode, 0)
+        partenza = os.path.join(self.copia, "moduli", "vecchio")
+        self.assertTrue(os.path.isdir(partenza))
+        self.git(self.origine, "mv", "moduli/vecchio", "moduli/nuovo")
+        self.pubblica("Il modulo cambia nome")
+        r = self.premi("aggiorna-stack.sh", da=partenza)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(os.path.exists(partenza))
+        self.assertIn("✔ Stack aggiornato dalla versione", r.stdout)
+        self.assertIn("  - Il modulo cambia nome", r.stdout)
+        self.assertNotIn("getcwd", r.stdout + r.stderr)
+        # e i due file si mettono da soli in una cartella che resta
+        with open(os.path.join(RADICE, "moduli", "sistema", "azioni", "aggiorna-stack.sh"), encoding="utf-8") as f:
+            self.assertIn('\ncd "$TAKIT_RADICE" 2>/dev/null || cd /\n', f.read())
+        with open(os.path.join(RADICE, "aggiorna.sh"), encoding="utf-8") as f:
+            self.assertIn('\ncd "$QUI"\n', f.read())
 
     def test_se_aggiorna_sh_non_riesce_lo_dice_come_errore(self):
         scrivi(os.path.join(self.copia, "aggiorna.sh"), "#!/bin/sh\necho 'ERRORE: non riesco a scaricare la versione nuova.' >&2\nexit 1\n")

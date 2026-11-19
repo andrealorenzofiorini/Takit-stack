@@ -10,6 +10,9 @@
 set -euo pipefail
 
 QUI=$(cd "$(dirname "$0")" && pwd)
+# Chi lancia questo file dalla console parte dalla cartella di un modulo, e una versione nuova puo' toglierla
+# (il 19/11/2026 "console" e' diventato "sistema"): ci si mette in una cartella che resta.
+cd "$QUI"
 ETC=/etc/takit-stack
 IMPIANTO=$ETC/impianto.json
 
