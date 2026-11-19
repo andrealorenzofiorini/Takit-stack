@@ -668,6 +668,12 @@ class Pagina(unittest.TestCase):
         self.assertIn("details:not(.riga-storia)>summary::-webkit-details-marker{display:none}", t)
         self.assertIn(".carta>h2:first-child{margin:-16px -16px 14px;padding:12px 16px}", t.split("@media (max-width:899px){")[1])
 
+    def test_un_giro_di_sorveglianza_non_chiude_quello_che_e_aperto(self):
+        """I testi dei controlli cambiano a ogni giro: fuori dalla pagina Sorveglianza non fanno ridisegnare la pagina."""
+        d = self.t.split("function disegna(forza){")[1].split("\n}\n")[0]
+        self.assertIn('const controlli=scheda==="sorveglianza"?stato.controlli:(stato.controlli||[]).map(x=>x.id+":"+x.tipo);', d)
+        self.assertIn('controlli:controlli,controllati:scheda==="sorveglianza"?stato.controllati:0});', d)
+
     def test_lo_stato_dice_quali_pulsanti_preme_anche_lo_stack(self):
         t = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, t, True)

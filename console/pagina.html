@@ -791,6 +791,17 @@ function pannelloRiepilogo(p){
   if(stato.pausa_avvisi)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",
     dettaglio:"Riprendono da soli "+alle(stato.pausa_avvisi)+". La sorveglianza continua a misurare e a riparare.",
     azione:{nome:"Riaccendi gli avvisi",fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")}});
+  /* i backup: si fanno, ma se si perde il server si perdono anche loro */
+  if(stato.moduli.some(m=>m.id==="copie")){
+    if(stato.backup_solo_qui)cose.push({tipo:"avviso",titolo:"I backup stanno solo su questo server",
+      dettaglio:"Se si rompe il disco, o il server intero, si perdono anche loro. Va impostato un archivio fuori dal server.",
+      azione:{nome:"Apri Backup",vai:"copie"}});
+    if(stato.chiave_backup)cose.push({tipo:"avviso",titolo:"La chiave dei backup c'è solo su questo server",
+      dettaglio:"Senza, se si perde il server i backup non si riaprono, nemmeno quelli fuori dal server. Va scaricata una volta e conservata altrove.",
+      /* si scarica da qui: nella pagina del Backup il pulsante sta tra le azioni delicate, chiuse */
+      azione:{nome:"Scarica la chiave",si:"Sì, scaricala",conferma:"Scaricare la chiave dei backup? Con questa chiave e un backup si leggono utenti, certificati e password dei moduli: va custodita come la password più importante.",
+        fai:()=>lancia({modulo:"copie",azione:"chiave"},null,"Scarica la chiave dei backup")}});
+  }
   if(stato.rimedi_fermi)cose.push({tipo:"avviso",titolo:"I rimedi automatici sono fermi",
     dettaglio:"La sorveglianza avvisa ma non riavvia nulla da sola: se un modulo si blocca, resta bloccato finché non lo riavvia una persona.",
     azione:{nome:"Riaccendi i rimedi",fai:()=>lancia({modulo:"sorveglianza",azione:"riaccendi-rimedi"},null,"Riaccendi i rimedi automatici")}});
@@ -1207,7 +1218,12 @@ function disegna(forza){
   disegnaLavoro();
   // il resto si ridisegna solo se qualcosa e' cambiato: cosi' un riquadro aperto non si richiude da solo
   /* le misure del server cambiano a ogni giro e si ridisegnano da sole; il riavvio in sospeso invece e' una cosa da fare */
-  const senza=Object.assign({},stato,{generato:0,aggiorno:false,server:null,riavvio:!!(stato.server&&stato.server.riavvio),in_corso:stato.in_corso?stato.in_corso.id:null});
+  /* i controlli del server cambiano testo a ogni giro (la memoria libera, la velocita' del disco): conta solo se uno
+     cambia stato. Ridisegnare ogni cinque minuti chiudeva una conferma aperta. Nella pagina Sorveglianza, dove si
+     leggono, contano anche i testi. */
+  const controlli=scheda==="sorveglianza"?stato.controlli:(stato.controlli||[]).map(x=>x.id+":"+x.tipo);
+  const senza=Object.assign({},stato,{generato:0,aggiorno:false,server:null,riavvio:!!(stato.server&&stato.server.riavvio),in_corso:stato.in_corso?stato.in_corso.id:null,
+    controlli:controlli,controllati:scheda==="sorveglianza"?stato.controllati:0});
   const nuova=JSON.stringify(senza)+"|"+scheda+"|"+(atteso||"");
   if(!forza&&(nuova===firma||campiAperti)){disegnaServer();return;}
   firma=nuova;campiAperti=false;

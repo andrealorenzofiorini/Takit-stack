@@ -97,6 +97,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 19/11/2026, 16:52 | Andrea: "va bene" al certificato per un programma come prossimo punto; guardia e sicurezza "il più sicure possibile"; descrizioni dei pulsanti sotto una tendina "info" | Fatte guardia, sicurezza e tendina (console `2.0.0-alfa.16`), provate nella sessione. **Sul server non è ancora arrivata nemmeno la alfa.15.** Il certificato per un programma non è cominciato |
 | 19/11/2026, 17:15 | Andrea: "procedi col prossimo punto del programma, ma l'impaginazione è da migliorare ancora, è troppo semplicistica e poco professionale" | Fatti nella sessione il certificato per un programma e una veste nuova della pagina (console `2.0.0-alfa.17`). **Nessuno dei due visto sul server.** Per il certificato la prova vera è collegare un programma e vedere se entra nel canale |
 | 19/11/2026, 17:49 | Andrea: "ok procedi, poi vedrò il risultato sul PC una volta a casa" | Aggiunto "Togli l'accesso a un programma" (stessa versione `2.0.0-alfa.17`, la pagina non cambia). Per la veste si aspetta il suo parere dal computer. Nuova autorità intermedia e revoca non cominciate: aspettano la prova del certificato per un programma sul laboratorio |
+| 19/11/2026, 18:02 | Andrea: "procedi con tutti i punti che puoi già portare avanti per arrivare a completare il sistema" | Fatti nella sessione (console `2.0.0-alfa.18`): archivio dei backup dalla console, verifica della copia fuori dal server, chiave dei backup da scaricare. **Trovato un difetto mai visto su un server**: l'invio all'archivio non avrebbe mai funzionato (vedi sotto) |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -632,6 +633,26 @@ parte; il pulsante lo cambia; lo stato scritto subito dopo veniva ancora dal fil
 fino al giro successivo (due minuti al massimo). Sarebbe successo uguale con "Imposta la posta", che c'è dalla
 alfa.8 e sul server non è mai stata premuta. Corretto: dopo ogni pulsante il file dell'impianto viene riletto
 (`takit_console.riletto`).
+
+**Backup fuori dal server e chiave dei backup (19/11 sera, console `2.0.0-alfa.18`).** Che cosa cambia sul
+laboratorio con questo aggiornamento: nel Riepilogo compaiono due righe, "I backup stanno solo su questo
+server" e "La chiave dei backup c'è solo su questo server". Sono vere: sul laboratorio non c'è un archivio.
+
+**Il difetto trovato.** Il programma che parla con l'archivio (`strumenti/archivio_s3.py`, preso dal programma
+delle copie di Takit-admin) usava due librerie senza caricarle (`os` e `shutil`). Al primo backup con un
+archivio impostato l'invio si sarebbe fermato con un errore di Python, non con un messaggio. Non era mai
+successo perché nessun server ha mai avuto un archivio impostato da questo stack. Trovato dalla prova nuova,
+che fa parlare il programma vero con un archivio finto; corretto. Cercati nello stesso modo, in tutti i file
+Python dello stack, altri nomi usati senza essere definiti: nessuno. **Da guardare anche nel programma delle
+copie del server takit in funzione** (Takit-admin): se ha la stessa riga, lì funziona solo perché qualcos'altro
+carica quelle librerie, o non funziona affatto. Non toccato: il server in funzione non si tocca.
+
+Provato nella sessione: il programma vero contro un archivio S3 finto in HTTP (invio con ricontrollo, elenco,
+scaricamento, cancellazione, i rifiuti di permesso e di chiave sbagliata); la firma delle richieste contro i
+tre esempi della documentazione di Amazon S3; la verifica che riscarica la copia fuori e se ne accorge quando è
+rovinata; la chiave preparata dal programma vero che esegue i pulsanti; la pagina con un browser vero.
+**Mai provato contro Cloudflare R2 vero**: l'HTTPS e la risposta vera di R2 si vedono solo premendo "Imposta
+l'archivio fuori dal server" sul laboratorio.
 
 **Guardia più prudente, sicurezza del server, tendina "info" (19/11, console `2.0.0-alfa.16`).** Che cosa cambia
 sul laboratorio: nella pagina Sorveglianza compare "Sicurezza del server". **Ci si aspetta un avviso giallo**:

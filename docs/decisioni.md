@@ -440,6 +440,15 @@ database del TAK Server non sono stati presi. **(3)** Il controllo dei telefoni 
 da fare, con dei telefoni veri. **Niente di tutto questo è stato visto su un server**: è provato con un server
 finto e con un Docker finto.
 
+**I backup si portano fuori dal server dalla console, e la loro chiave si consegna.** (Andrea, 19/11 alle 18:02: "procedi con tutti i punti che puoi già portare avanti per arrivare a completare il sistema"; il come è di Claude)
+Era il punto 8 di "Cosa manca": l'archivio si poteva impostare solo scrivendo a mano nel file dell'impianto.
+Ora si imposta come la posta, provandolo prima di salvare. In più, due scelte di Claude: **(1)** la chiave che
+cifra i backup si scarica dalla console, una volta, e il Riepilogo la chiede finché non è stato fatto: senza,
+perso il server, i backup nell'archivio non si riaprono; **(2)** nell'archivio ogni server ha la sua cartella e
+ci restano le ultime 30 copie: prima non se ne toglieva nessuna, e due server sullo stesso archivio si
+sarebbero mescolati. Non è ancora un ripristino: rimettere i dati su un server nuovo resta da scrivere e da
+provare con un secondo server.
+
 **La guardia deve essere il più sicura possibile.** (Andrea, 19/11 alle 16:52: "per la parte di sicurezza e guard dog, implementa un sistema il più sicuro possibile")
 Letto in due sensi, tutti e due fatti con la `2.0.0-alfa.16`. **Sicura quando sbaglia**: un rimedio parte solo
 se il suo controllo è già riuscito su questo server; non si riavvia un modulo quando il guaio è del server;

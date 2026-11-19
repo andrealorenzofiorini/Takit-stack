@@ -16,6 +16,12 @@ Uso
   copie.py stato     --impianto FILE    dice quando e' stata fatta l'ultima copia riuscita
   copie.py attiva    --impianto FILE    accende i backup automatici di ogni notte
   copie.py disattiva --impianto FILE    li spegne: le copie gia' fatte e le impostazioni restano
+  copie.py archivio  --impianto FILE    imposta l'archivio fuori dal server (quattro righe da standard input); lo prova
+                                        prima di salvare
+  copie.py chiave    --impianto FILE    prepara da scaricare la chiave dei backup (lo lancia la console, con TAKIT_CONSEGNA)
+
+Nell'archivio fuori dal server le copie stanno in copie/<dominio>/ e ne restano le ultime 30. "verifica" scarica
+davvero l'ultima che c'e' li' e la riapre.
 
 Nella console il modulo si chiama "Backup" (dal 19/11/2026; prima "Copie di sicurezza"). Dove il profilo lo mette
 tra i moduli aggiuntivi si puo' spegnere: nel file dell'impianto la voce "copie" prende "attive": false.
@@ -25,6 +31,7 @@ Va conservata anche fuori dal server.
 Solo libreria standard di Python, piu' gpg e tar.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -38,7 +45,8 @@ from typing import Dict, List, Optional, Tuple
 
 import archivio_s3
 import posta
-from impianto import (Impianto, almeno, ambiente_azione, carica_stack, copie_attive, file_sicuro, lancia_e_segui,
+from impianto import (RE_CONTENITORE, RE_SEGRETO_SICURO, Impianto, almeno, ambiente_azione, cambia_segreti, carica_stack,
+                      copie_attive, file_sicuro, lancia_e_segui,
                       leggi_impianto, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti, riscrivi, scrivi,
                       scrivi_json, togli)
 
@@ -178,7 +186,7 @@ def fai_copia(imp: Impianto, da_solo: bool = False) -> int:
     adesso = int(time.time())
     nome = time.strftime("takit-%Y%m%d-%H%M%S.tar.gz.gpg", time.localtime(adesso))
     os.makedirs(imp.copie["cartella"], mode=0o700, exist_ok=True)
-    errore, caricata = None, ""
+    errore, caricata, vecchie_fuori = None, "", ""
     with tempfile.TemporaryDirectory(dir=imp.copie["cartella"], prefix=".lavoro-") as lavoro:
         pacco = os.path.join(lavoro, "pacco")
         os.makedirs(pacco)
@@ -207,13 +215,12 @@ def fai_copia(imp: Impianto, da_solo: bool = False) -> int:
         peso = os.path.getsize(finale)
         for vecchia in copie_presenti(imp)[:-imp.copie["tieni"]]:
             os.unlink(os.path.join(imp.copie["cartella"], vecchia))
-        archivio = imp.copie.get("archivio")
-        if archivio:
+        a = archivio_di(imp, segreti)
+        if a:
             try:
-                archivio_s3.Archivio(dict(archivio, chiave_id=segreti.get("COPIE_ARCHIVIO_ID", ""),
-                                          segreto=segreti.get("COPIE_ARCHIVIO_SEGRETO", ""))).manda(
-                    archivio_s3.PREFISSO + nome, finale)
+                a.manda(cartella_fuori(imp) + nome, finale)
                 caricata = "mandata anche fuori dal server"
+                vecchie_fuori = togli_le_vecchie_fuori(a, imp)
             except (archivio_s3.Errore, OSError) as e:
                 caricata = f"NON mandata fuori dal server: {str(e)[:200]}"
         esito = {"quando": adesso, "riuscita": True, "completa": not mancanti, "file": nome, "byte": peso,
@@ -232,6 +239,8 @@ def fai_copia(imp: Impianto, da_solo: bool = False) -> int:
             problemi.append(caricata)
         elif caricata:
             print(f"✔ Copia {caricata}.")
+            if vecchie_fuori:
+                print(f"! {vecchie_fuori[:1].upper()}{vecchie_fuori[1:]}.")
         else:
             print("! La copia resta solo su questo server: nel file dell'impianto non c'è un archivio esterno.")
     for p in problemi:
@@ -242,57 +251,6 @@ def fai_copia(imp: Impianto, da_solo: bool = False) -> int:
                                      "\n".join(problemi) + ("\n\n" + dettagli if dettagli else "") + "\n", segreti)
         print(("✔ avviso mandato: " if riuscito else "! avviso non mandato: ") + come)
     return 1 if problemi else 0
-
-
-def verifica(imp: Impianto) -> int:
-    """La prova del nove: riapre l'ultima copia e controlla che ci sia ogni dato che le schede dichiarano."""
-    print("== Verifica dell'ultima copia")
-    presenti = copie_presenti(imp) if imp.copie else []
-    if not presenti:
-        print("ERRORE: non c'è nessuna copia da verificare.")
-        return 1
-    chiave = leggi_segreti(imp).get("COPIE_CHIAVE_CIFRATURA", "")
-    s = carica_stack(imp)
-    if s.errori:
-        print("ERRORE: le schede hanno errori: " + s.errori[0])
-        return 2
-    ultima = presenti[-1]
-    problemi = []
-    with tempfile.TemporaryDirectory(dir=imp.copie["cartella"], prefix=".verifica-") as lavoro:
-        tar = os.path.join(lavoro, "pacco.tar.gz")
-        errore = apri(os.path.join(imp.copie["cartella"], ultima), tar, chiave)
-        if errore:
-            print(f"ERRORE: la copia {ultima} non si riapre con la chiave di questo server: {errore[-160:]}")
-            return 1
-        dentro = os.path.join(lavoro, "dentro")
-        with tarfile.open(tar, "r:gz") as t:
-            try:
-                t.extractall(dentro, filter="data")
-            except TypeError:      # Python piu' vecchio di 3.12
-                t.extractall(dentro)
-        inventario = leggi_json(os.path.join(dentro, "inventario.json")) or {}
-        voci = {v.get("posto"): v for v in inventario.get("voci", []) if isinstance(v, dict)}
-        for v in dati_dichiarati(s, imp):
-            posto = os.path.join(dentro, v["posto"])
-            scritta = voci.get(v["posto"], {})
-            quanti, byte = _peso(posto) if os.path.exists(posto) else (0, 0)
-            if not os.path.exists(posto) or quanti == 0:
-                problemi.append(f"{v['modulo']}: {v['nome']}")
-                print(f"  ! {v['modulo']}: {v['nome']} NON c'è nella copia" + (f" ({scritta['perche']})" if scritta.get("perche") else ""))
-            elif (quanti, byte) != (scritta.get("file"), scritta.get("byte")):
-                problemi.append(f"{v['modulo']}: {v['nome']} (diverso dall'inventario)")
-                print(f"  ! {v['modulo']}: {v['nome']} non corrisponde all'inventario")
-            else:
-                print(f"  ✔ {v['modulo']}: {v['nome']} ({quanti} file, {grandezza(byte)})")
-        for nome in ("impianto/impianto.json", "impianto/segreti.env"):
-            if not os.path.isfile(os.path.join(dentro, nome)):
-                print(f"  ! {nome} non c'è nella copia")
-    print("\n== In breve")
-    if problemi:
-        print(f"ERRORE: nella copia {ultima} mancano {len(problemi)} dati dichiarati dalle schede: " + "; ".join(problemi))
-        return 1
-    print(f"✔ La copia {ultima} si riapre e contiene tutti i dati che le schede dichiarano.")
-    return 0
 
 
 def stato(imp: Impianto) -> int:
@@ -362,9 +320,289 @@ def accendi_o_spegni(percorso: str, imp: Impianto, accese: bool) -> int:
     return 0
 
 
+CAMPI_ARCHIVIO = ("Indirizzo dell'archivio", "Nome del contenitore", "Identificativo della chiave", "Chiave segreta")
+PROVA_ARCHIVIO = "takit-prova-di-collegamento.txt"   # fuori da "copie/": non si confonde mai con un backup
+TIENI_FUORI = 30                                      # quante copie di questo server tenere nell'archivio fuori dal server
+CHIAVE_CONSEGNATA = ("chiave-backup.json",)          # quando la chiave dei backup e' stata consegnata, e quale chiave
+
+
+def archivio_di(imp: Impianto, segreti: Optional[Dict[str, str]] = None):
+    """L'archivio fuori dal server impostato su questo server, oppure None."""
+    conf = (imp.copie or {}).get("archivio")
+    if not conf:
+        return None
+    segreti = leggi_segreti(imp) if segreti is None else segreti
+    return archivio_s3.Archivio(dict(conf, chiave_id=segreti.get("COPIE_ARCHIVIO_ID", ""),
+                                     segreto=segreti.get("COPIE_ARCHIVIO_SEGRETO", "")))
+
+
+def cartella_fuori(imp: Impianto) -> str:
+    """Dove stanno le copie di questo server nell'archivio. Ogni server ha la sua cartella: due server che usano lo
+    stesso archivio non si cancellano le copie a vicenda."""
+    return archivio_s3.PREFISSO + (re.sub(r"[^A-Za-z0-9.-]", "-", imp.dominio or "") or "server") + "/"
+
+
+def quando_dal_nome(nome: str) -> str:
+    trovato = re.match(r"^takit-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})", nome)
+    return f"del {trovato[3]}/{trovato[2]}/{trovato[1]} alle {trovato[4]}:{trovato[5]}" if trovato else ""
+
+
+def copie_fuori(a, imp: Impianto) -> List[str]:
+    """I nomi delle copie di questo server che ci sono nell'archivio, dalla piu' vecchia alla piu' recente."""
+    dove = cartella_fuori(imp)
+    return sorted(n[len(dove):] for n, _ in a.elenco(dove) if n.startswith(dove) and RE_NOME_COPIA.match(n[len(dove):]))
+
+
+def togli_le_vecchie_fuori(a, imp: Impianto) -> str:
+    """Nell'archivio restano le ultime TIENI_FUORI copie di questo server. Tocca solo i file che si chiamano come le
+    copie dello stack, e solo nella cartella di questo server. Restituisce una frase se qualcosa non e' andato."""
+    try:
+        vecchie = copie_fuori(a, imp)[:-TIENI_FUORI]
+        for n in vecchie:
+            a.cancella(cartella_fuori(imp) + n)
+    except (archivio_s3.Errore, OSError) as e:
+        return f"le copie vecchie nell'archivio non sono state tolte: {str(e)[:160]}"
+    return ""
+
+
+def _controlla_copia(s, imp: Impianto, cifrata: str, chiave: str, lavoro: str) -> Tuple[Optional[str], List[str]]:
+    """Riapre una copia cifrata e la confronta con quello che dichiarano le schede.
+    Restituisce (perche' non si riapre, oppure None; i dati che mancano)."""
+    tar = os.path.join(lavoro, "pacco.tar.gz")
+    errore = apri(cifrata, tar, chiave)
+    if errore:
+        return errore[-200:], []
+    dentro = os.path.join(lavoro, "dentro")
+    try:
+        with tarfile.open(tar, "r:gz") as t:
+            try:
+                t.extractall(dentro, filter="data")
+            except TypeError:      # Python piu' vecchio di 3.12
+                t.extractall(dentro)
+    except (tarfile.TarError, OSError) as e:
+        return f"si riapre ma il pacco dentro e' rovinato ({str(e)[:120]})", []
+    inventario = leggi_json(os.path.join(dentro, "inventario.json")) or {}
+    voci = {v.get("posto"): v for v in inventario.get("voci", []) if isinstance(v, dict)}
+    problemi = []
+    for v in dati_dichiarati(s, imp):
+        posto = os.path.join(dentro, v["posto"])
+        scritta = voci.get(v["posto"], {})
+        quanti, byte = _peso(posto) if os.path.exists(posto) else (0, 0)
+        if not os.path.exists(posto) or quanti == 0:
+            problemi.append(f"{v['modulo']}: {v['nome']}")
+            print(f"  ! {v['modulo']}: {v['nome']} NON c'è nella copia" + (f" ({scritta['perche']})" if scritta.get("perche") else ""))
+        elif (quanti, byte) != (scritta.get("file"), scritta.get("byte")):
+            problemi.append(f"{v['modulo']}: {v['nome']} (diverso dall'inventario)")
+            print(f"  ! {v['modulo']}: {v['nome']} non corrisponde all'inventario")
+        else:
+            print(f"  ✔ {v['modulo']}: {v['nome']} ({quanti} file, {grandezza(byte)})")
+    for nome in ("impianto/impianto.json", "impianto/segreti.env"):
+        if not os.path.isfile(os.path.join(dentro, nome)):
+            problemi.append(nome)
+            print(f"  ! {nome} non c'è nella copia")
+    return None, problemi
+
+
+def verifica(imp: Impianto) -> int:
+    """La prova del nove: riapre l'ultima copia e controlla che ci sia ogni dato che le schede dichiarano. Se c'e'
+    un archivio fuori dal server fa lo stesso con l'ultima copia che c'e' li': e' quella che serve se il server si
+    perde, e si prova solo scaricandola davvero."""
+    print("== Verifica dell'ultima copia")
+    presenti = copie_presenti(imp) if imp.copie else []
+    if not presenti:
+        print("ERRORE: non c'è nessuna copia da verificare.")
+        return 1
+    chiave = leggi_segreti(imp).get("COPIE_CHIAVE_CIFRATURA", "")
+    s = carica_stack(imp)
+    if s.errori:
+        print("ERRORE: le schede hanno errori: " + s.errori[0])
+        return 2
+    ultima = presenti[-1]
+    with tempfile.TemporaryDirectory(dir=imp.copie["cartella"], prefix=".verifica-") as lavoro:
+        errore, problemi = _controlla_copia(s, imp, os.path.join(imp.copie["cartella"], ultima), chiave, lavoro)
+    if errore:
+        print(f"\n== In breve\nERRORE: la copia {ultima} non si riapre con la chiave di questo server: {errore}")
+        return 1
+    a, fuori, errore_fuori, problemi_fuori = archivio_di(imp), "", "", []
+    if a:
+        print("\n== La copia fuori dal server")
+        try:
+            nomi = copie_fuori(a, imp)
+            if not nomi:
+                errore_fuori = "nell'archivio non c'è nessuna copia di questo server"
+            else:
+                fuori = nomi[-1]
+                print(f"  scarico {fuori}...")
+                with tempfile.TemporaryDirectory(dir=imp.copie["cartella"], prefix=".verifica-fuori-") as lavoro:
+                    scaricata = os.path.join(lavoro, fuori)
+                    a.scarica(cartella_fuori(imp) + fuori, scaricata)
+                    errore_fuori, problemi_fuori = _controlla_copia(s, imp, scaricata, chiave, lavoro)
+        except (archivio_s3.Errore, OSError) as e:
+            errore_fuori = str(e)[:220]
+    print("\n== In breve")
+    codice = 0
+    if problemi:
+        print(f"ERRORE: nella copia {ultima} mancano {len(problemi)} dati dichiarati dalle schede: " + "; ".join(problemi))
+        codice = 1
+    else:
+        print(f"✔ La copia {ultima} si riapre e contiene tutti i dati che le schede dichiarano.")
+    if not a:
+        print("! Non c'è un archivio fuori dal server: se si perde il server, si perdono anche i backup.")
+    elif errore_fuori:
+        print(f"ERRORE: la copia fuori dal server{' ' + fuori if fuori else ''} non va: {errore_fuori}.")
+        codice = 1
+    elif problemi_fuori:
+        print(f"ERRORE: nella copia fuori dal server {fuori} mancano {len(problemi_fuori)} dati: " + "; ".join(problemi_fuori))
+        codice = 1
+    else:
+        print(f"✔ Anche la copia fuori dal server più recente ({fuori}, {quando_dal_nome(fuori)}) è stata scaricata, "
+              "si riapre ed è completa.")
+        if fuori < ultima:
+            print(f"! È più vecchia dell'ultima fatta qui ({quando_dal_nome(ultima)}): l'ultima non è arrivata fuori dal server.")
+    return codice
+
+
+def imposta_archivio(percorso: str, imp: Impianto, righe: List[str]) -> int:
+    """Scrive dove mandare i backup fuori dal server (un archivio S3: Cloudflare R2, Backblaze, ...). Prima lo prova
+    davvero: scrive un file piccolo, lo riscarica e lo confronta, lo cancella. Se la prova non riesce non cambia
+    niente, cosi' un errore di battitura non toglie un archivio che funzionava. Un backup che resta solo sul server
+    non protegge dal guasto piu' probabile: il disco, o il server intero."""
+    righe = [r.strip() for r in righe[:len(CAMPI_ARCHIVIO)]]
+    print("== In breve")
+    if len(righe) < len(CAMPI_ARCHIVIO) or not all(righe):
+        print("ERRORE: mancano dei dati: servono " + ", ".join(CAMPI_ARCHIVIO).lower() + ".")
+        return 2
+    indirizzo, contenitore, chiave_id, segreto = righe
+    indirizzo = (indirizzo if "://" in indirizzo else "https://" + indirizzo).rstrip("/")
+    difetti = []
+    if not re.match(r"^https://[A-Za-z0-9.-]{4,120}$", indirizzo):
+        difetti.append("Indirizzo dell'archivio: deve essere come https://NUMERO-DEL-CONTO.r2.cloudflarestorage.com, senza "
+                       "niente dopo (il nome del contenitore va scritto nel suo campo)")
+    if not RE_CONTENITORE.match(contenitore):
+        difetti.append("Nome del contenitore: lettere minuscole, cifre, punti e trattini, da 3 a 63 caratteri")
+    for nome, valore in (("Identificativo della chiave", chiave_id), ("Chiave segreta", segreto)):
+        if not RE_SEGRETO_SICURO.match(valore):
+            difetti.append(f"{nome}: può contenere solo lettere senza accento, cifre e i segni . _ ~ + = @ : / -")
+    if difetti:
+        for d in difetti:
+            print(f"ERRORE: {d}.")
+        print("  Non ho cambiato niente.")
+        return 1
+    nuovo = {"indirizzo": indirizzo, "contenitore": contenitore}
+    come_era = "resta l'archivio di prima" if (imp.copie or {}).get("archivio") else "i backup restano solo su questo server"
+    scritto = f"Prova di collegamento della console takit, {time.strftime('%d/%m/%Y %H:%M')}.\n"
+    nota = ""
+    with tempfile.TemporaryDirectory(dir=imp.lavoro, prefix=".prova-archivio-") as lavoro:
+        mandato, tornato = os.path.join(lavoro, "mandato.txt"), os.path.join(lavoro, "tornato.txt")
+        scrivi(mandato, scritto, 0o600)
+        try:
+            a = archivio_s3.Archivio(dict(nuovo, chiave_id=chiave_id, segreto=segreto))
+            a.manda(PROVA_ARCHIVIO, mandato)
+            a.scarica(PROVA_ARCHIVIO, tornato)
+            with open(tornato, encoding="utf-8", errors="replace") as f:
+                if f.read() != scritto:
+                    raise archivio_s3.Errore("il file di prova riscaricato non è uguale a quello mandato")
+        except (archivio_s3.Errore, OSError, ValueError) as e:
+            print(f"ERRORE: la prova dell'archivio non è riuscita: {str(e)[:220]}.")
+            print("  Di solito: la chiave non può leggere e scrivere in quel contenitore, o il contenitore si chiama in un altro modo.")
+            print(f"  Non ho cambiato niente: {come_era}.")
+            return 1
+        try:
+            a.cancella(PROVA_ARCHIVIO)
+        except (archivio_s3.Errore, OSError) as e:
+            nota = ("! La chiave può scrivere ma non cancellare: nell'archivio è rimasto il file di prova, e le copie vecchie "
+                    f"non verranno tolte ({str(e)[:120]}). Se vuoi che lo stack ne tenga solo le ultime {TIENI_FUORI}, "
+                    "dai alla chiave anche il permesso di cancellare.")
+    try:
+        with open(percorso, encoding="utf-8") as f:
+            dati = json.load(f)
+        voce = dati.get("copie") if isinstance(dati.get("copie"), dict) else {
+            "cartella": os.path.join(os.path.dirname(imp.dati.rstrip("/")), "copie")}
+        dati["copie"] = dict(voce, archivio=nuovo)
+        di_prova = f"{percorso}.prova-{os.getpid()}.json"
+        scrivi(di_prova, json.dumps(dati, ensure_ascii=False, indent=2) + "\n", 0o600)
+        try:
+            leggi_impianto(di_prova)
+        finally:
+            togli(di_prova)
+        cambia_segreti(imp, {"COPIE_ARCHIVIO_ID": chiave_id, "COPIE_ARCHIVIO_SEGRETO": segreto})
+        riscrivi(percorso, json.dumps(dati, ensure_ascii=False, indent=2) + "\n")
+    except (OSError, ValueError) as e:
+        print(f"ERRORE: la prova è riuscita, ma non sono riuscito a salvare le impostazioni: {str(e)[:200]}.")
+        return 1
+    print(f"✔ Archivio impostato e provato: contenitore {contenitore} su {indirizzo.split('://', 1)[1]} "
+          "(mandato, riscaricato e cancellato un file di prova).")
+    if nota:
+        print(nota)
+    print(f"  I backup di questo server vanno nella cartella {cartella_fuori(imp)} dell'archivio; lì ne restano le ultime {TIENI_FUORI}.")
+    if dati["copie"].get("attive", True) is False:
+        print("  I backup automatici sono spenti: l'archivio si usa da quando li riaccendi.")
+    else:
+        print('  Dal prossimo backup una copia cifrata va anche lì. Per mandarne una subito: "Fai un backup adesso".')
+    print("  La chiave che cifra i backup sta solo su questo server: se non l'hai già fatto, scaricala e conservala altrove.")
+    return 0
+
+
+def _impronta(chiave: str) -> str:
+    return hashlib.sha256(("takit-chiave-backup:" + chiave).encode("utf-8")).hexdigest()[:16]
+
+
+def chiave_da_conservare(imp: Impianto) -> bool:
+    """I backup si fanno, ma la loro chiave non e' mai stata consegnata (o e' cambiata da allora): se si perde il
+    server, i backup non si riaprono, nemmeno quelli fuori dal server."""
+    if not copie_attive(imp):
+        return False
+    try:
+        chiave = leggi_segreti(imp).get("COPIE_CHIAVE_CIFRATURA", "")
+    except OSError:
+        return False
+    fatto = leggi_json(imp.p(*CHIAVE_CONSEGNATA))
+    return bool(chiave) and not (isinstance(fatto, dict) and fatto.get("impronta") == _impronta(chiave))
+
+
+def consegna_chiave(imp: Impianto) -> int:
+    """Prepara, da scaricare una volta sola, la chiave che cifra i backup, con le istruzioni per riaprirli a mano."""
+    print("== Chiave dei backup")
+    dove = os.environ.get("TAKIT_CONSEGNA", "")
+    if not dove:
+        print("ERRORE: questo comando lo lancia la console, che prepara il file da scaricare.")
+        return 2
+    chiave = leggi_segreti(imp).get("COPIE_CHIAVE_CIFRATURA", "")
+    if len(chiave) < 20:
+        print("ERRORE: tra i segreti manca COPIE_CHIAVE_CIFRATURA: su questo server i backup non si possono cifrare.")
+        return 1
+    server = imp.dominio or "questo server"
+    testo = (f"Chiave dei backup di takit, server {server}\n"
+             f"Scaricata dalla console il {time.strftime('%d/%m/%Y alle %H:%M')}.\n\n"
+             f"COPIE_CHIAVE_CIFRATURA={chiave}\n\n"
+             "CHE COSA È\n"
+             "  La chiave con cui sono cifrati tutti i backup di questo server, anche quelli nell'archivio fuori dal server.\n"
+             "  Senza, un backup non si riapre. Con questa chiave e un backup si leggono utenti, certificati e password\n"
+             "  dei moduli: va custodita come la password più importante.\n\n"
+             "DOVE CONSERVARLA\n"
+             "  In un gestore di password, oppure stampata e chiusa in un posto sicuro, lontano dal server.\n"
+             "  Non mandarla per email e non lasciarla in questa cartella: dopo averla messa al sicuro, cancella il file.\n\n"
+             "COME SI RIAPRE UN BACKUP A MANO (da un computer con gpg)\n"
+             "  gpg --decrypt takit-AAAAMMGG-HHMMSS.tar.gz.gpg > backup.tar.gz\n"
+             "  Quando gpg chiede la passphrase, scrivi la chiave qui sopra: solo la parte dopo il segno =.\n"
+             "  tar -xzf backup.tar.gz\n"
+             "  Dentro: inventario.json (che cosa c'è), impianto/ (file dell'impianto e dei segreti), una cartella per modulo.\n")
+    try:
+        scrivi(dove, testo, 0o600)
+        scrivi_json(imp.p(*CHIAVE_CONSEGNATA), {"quando": int(time.time()), "impronta": _impronta(chiave)}, 0o600)
+    except OSError as e:
+        print(f"ERRORE: non sono riuscito a preparare il file: {str(e)[:160]}")
+        return 1
+    print("\n== In breve")
+    print("✔ La chiave dei backup è pronta da scaricare, per pochi minuti.")
+    print("  Mettila in un gestore di password o stampala, e conservala lontano dal server. Poi cancella il file scaricato.")
+    print("  Senza questa chiave i backup non si riaprono, nemmeno quelli fuori dal server.")
+    return 0
+
+
 def main(argomenti=None) -> int:
     ap = argparse.ArgumentParser(description="Copie di sicurezza dello stack.")
-    ap.add_argument("comando", choices=("copia", "verifica", "stato", "attiva", "disattiva"))
+    ap.add_argument("comando", choices=("copia", "verifica", "stato", "attiva", "disattiva", "archivio", "chiave"))
     ap.add_argument("--impianto", required=True)
     ap.add_argument("--da-solo", action="store_true",
                     help="e' il giro di ogni notte: se i backup automatici sono spenti non fa nulla")
@@ -376,6 +614,10 @@ def main(argomenti=None) -> int:
         return 2
     if a.comando in ("attiva", "disattiva"):
         return accendi_o_spegni(a.impianto, imp, a.comando == "attiva")
+    if a.comando == "archivio":
+        return imposta_archivio(a.impianto, imp, sys.stdin.read().split("\n"))
+    if a.comando == "chiave":
+        return consegna_chiave(imp)
     if a.comando == "copia":
         return fai_copia(imp, a.da_solo)
     return {"verifica": verifica, "stato": stato}[a.comando](imp)

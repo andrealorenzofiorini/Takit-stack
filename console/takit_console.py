@@ -50,6 +50,7 @@ RADICE_STACK = os.path.dirname(QUI)
 sys.path.insert(0, os.path.join(RADICE_STACK, "strumenti"))
 import aggiornamenti  # noqa: E402
 import controlla  # noqa: E402
+import copie as backup  # noqa: E402
 import misure as macchina  # noqa: E402  (qui dentro "misure" sono gia' quelle della salute dei moduli)
 import posta  # noqa: E402
 import salute  # noqa: E402
@@ -78,7 +79,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.17"
+VERSIONE = "2.0.0-alfa.18"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -465,6 +466,10 @@ def genera_stato(imp: Impianto) -> dict:
         "controllati": int(sorvegliato.get("quando") or 0),
         "pausa_avvisi": salute.pausa_fino(imp) if salute.pausa_fino(imp) > time.time() else 0,
         "rimedi_fermi": salute.rimedi_fermi(imp),
+        # i backup si fanno, ma restano solo su questo server, o la loro chiave c'e' solo qui: tutti e due vuol dire
+        # che se si perde il server si perdono anche i backup
+        "backup_solo_qui": bool(backup.copie_attive(imp) and not (imp.copie or {}).get("archivio")),
+        "chiave_backup": backup.chiave_da_conservare(imp),
     }
 
 

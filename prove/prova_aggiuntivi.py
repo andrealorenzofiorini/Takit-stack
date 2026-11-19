@@ -374,7 +374,9 @@ class PostaEBackup(unittest.TestCase):
         self.assertEqual(backup["nome"], "Backup")
         self.assertEqual([(a["id"], a["nome"]) for a in backup["azioni"]],
                          [("attiva", "Attiva i backup"), ("copia", "Fai un backup adesso"),
-                          ("verifica", "Verifica l'ultimo backup"), ("disattiva", "Disattiva i backup")])
+                          ("verifica", "Verifica l'ultimo backup"),
+                          ("archivio", "Imposta l'archivio fuori dal server"), ("chiave", "Scarica la chiave dei backup"),
+                          ("disattiva", "Disattiva i backup")])
         self.assertEqual([a["id"] for a in posta["azioni"]], ["imposta", "prova", "disattiva"])
         self.assertEqual(posta["azioni"][2]["nome"], "Togli la posta")
         for m in (backup, posta):

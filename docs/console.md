@@ -257,6 +257,33 @@ e mostra, ma l'avviso resta nella console.
 Nella pagina di un pezzo così il pulsante con `id` `attiva` c'è solo quando non è in uso, quello con `id`
 `disattiva` solo quando lo è: sono i due nomi riservati a questo (vedi `contratto-moduli.md`).
 
+### I backup fuori dal server, e la loro chiave
+
+Dal `2.0.0-alfa.18`. Un backup che resta sul server non protegge dal guasto più probabile: il disco, o il server
+intero. E un backup portato fuori non serve a niente se la chiave che lo cifra c'è solo sul server. Per questo
+il Riepilogo, finché i backup sono accesi, ricorda le due cose che mancano:
+
+- **"I backup stanno solo su questo server"**: pagina Backup, "Imposta l'archivio fuori dal server". Chiede
+  indirizzo, contenitore, identificativo e chiave segreta di un archivio S3 (Cloudflare R2 o simili) e, prima di
+  salvare, lo prova davvero: manda un file, lo riscarica e lo confronta, lo cancella. Se un passo non riesce non
+  cambia niente. La chiave segreta va tra i segreti del server e non compare nei risultati.
+- **"La chiave dei backup c'è solo su questo server"**: "Scarica la chiave" (dalla riga del Riepilogo, con
+  conferma; nella pagina Backup sta tra le azioni delicate). Consegna, una volta sola, un file con la chiave e
+  le istruzioni per riaprire un backup a mano con `gpg`. La console ricorda di averla consegnata; se la chiave
+  cambia, lo richiede.
+
+Nell'archivio le copie di ogni server stanno nella sua cartella, `copie/<dominio>/`: due server che usano lo
+stesso archivio non si toccano. Lì ne restano le ultime 30 (sul server il numero lo dice la voce `tieni`).
+"**Verifica l'ultimo backup**" riapre l'ultima copia del server e, se c'è un archivio, **scarica davvero**
+l'ultima copia che c'è lì e la riapre: è quella che serve il giorno che il server non c'è più.
+
+Come preparare l'archivio su Cloudflare (una volta, dal sito di Cloudflare):
+1. R2, "Create bucket": un contenitore solo per questi backup (per esempio `takit-lab-backup`).
+2. R2, "Manage R2 API Tokens", "Create API token": permesso "Object Read & Write", **solo su quel contenitore**.
+   Cloudflare mostra una volta sola "Access Key ID" e "Secret Access Key": vanno scritti nella console, non
+   altrove.
+3. Nella pagina del contenitore, "Settings": l'indirizzo "S3 API" senza il nome del contenitore in fondo.
+
 Questi pulsanti non stanno nelle schede: la console li mette da sola su ogni modulo che ha la voce `servizi`,
 quindi anche su un modulo aggiunto con un'estensione. Un modulo non installato, spento apposta o non ancora
 fornito dallo stack non viene misurato e non fa partire avvisi.

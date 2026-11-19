@@ -7,7 +7,9 @@ Solo libreria standard di Python.
 import hashlib
 import hmac
 import http.client
+import os
 import re
+import shutil
 import ssl
 import time
 import urllib.parse
