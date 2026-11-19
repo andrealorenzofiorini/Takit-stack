@@ -458,7 +458,7 @@ class ChiedonoIModuli(unittest.TestCase):
         self.imp = c.Impianto("centrale", radice=RADICE, dominio="esempio.org", lavoro=self.lavoro)
         vecchio = os.environ.get("TAKIT_PROVA_CHIEDI")
         os.environ["TAKIT_PROVA_CHIEDI"] = "1"
-        self.addCleanup(lambda: os.environ.pop("TAKIT_PROVA_CHIEDI") if vecchio is None
+        self.addCleanup(lambda: os.environ.pop("TAKIT_PROVA_CHIEDI", None) if vecchio is None
                         else os.environ.__setitem__("TAKIT_PROVA_CHIEDI", vecchio))
 
     def chiedi(self, modulo, azione, utente="andrea"):
