@@ -46,7 +46,11 @@ USCITA_INIZIO = 15000       # di questi, quanti dall'inizio; il resto dalla fine
 ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
 INGRESSO_MAX = 4096         # quello che un'azione riceve "da tastiera": poche righe
 CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
-                   "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta", "github")
+                   "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta", "github", "icaro")
+# ICARO (dal 20/11/2026): l'Hub e' di un altro gestore; nell'impianto c'e' solo dove sta e che ruolo hanno in ICARO gli
+# utenti che non amministrano. I ruoli sono quelli di ICARO (auth/oidc_routes.py), tranne i due che danno i gruppi.
+RUOLI_ICARO = ("user", "sar", "dispatcher", "geodata manager", "guest")
+RE_HUB = re.compile(r"^https://[A-Za-z0-9]([A-Za-z0-9.-]{0,118}[A-Za-z0-9])?(:[0-9]{2,5})?$")
 SICUREZZE_POSTA = ("starttls", "ssl", "nessuna")
 
 
@@ -66,6 +70,7 @@ class Impianto:
         self.github = "https://api.github.com"      # dove si chiede se un modulo ha una versione nuova
         self.file = ""         # da quale file e' stato letto, se da un file
         self.campanello = campanello    # se chiamare, a ogni giro riuscito, l'indirizzo segreto di chi sorveglia da fuori
+        self.icaro: Optional[dict] = None    # {"hub": "https://...", "ruolo": "user"} quando ICARO e' collegato al login
 
     def p(self, *pezzi: str) -> str:
         return os.path.join(self.lavoro, *pezzi)
@@ -154,6 +159,13 @@ def leggi_impianto(percorso: str) -> Impianto:
     if not isinstance(github, str) or not re.match(r"^(https://[A-Za-z0-9.-]{4,120}|http://127\.0\.0\.1:[0-9]{2,5})$", github):
         raise ValueError(f"{percorso}: 'github' deve essere un indirizzo https://")
     imp.github = github
+    icaro = d.get("icaro")
+    if icaro is not None:
+        buona = (isinstance(icaro, dict) and set(icaro) == {"hub", "ruolo"} and isinstance(icaro["hub"], str)
+                 and RE_HUB.match(icaro["hub"]) and icaro["ruolo"] in RUOLI_ICARO)
+        if not buona:
+            raise ValueError(f"{percorso}: 'icaro' deve avere 'hub' (https://...) e 'ruolo' (uno tra {', '.join(RUOLI_ICARO)})")
+        imp.icaro = dict(icaro)
     imp.file = os.path.abspath(percorso)
     return imp
 
@@ -366,7 +378,7 @@ def in_uso(s, imp: Impianto, mid: str, installati: Optional[Dict[str, dict]] = N
     Un modulo con i suoi servizi c'e' se e' stato installato. Quello che fa parte dello stack c'e' sempre, con
     un'eccezione: i pezzi di cui si puo' fare a meno (controlla.SI_PUO_FARE_SENZA), quando il profilo li mette
     tra gli aggiuntivi. Quelli sono in uso se nel file dell'impianto c'e' la loro voce: la posta quando e' stata
-    impostata, i backup finche' non vengono spenti. Un modulo senza servizi che non fa parte dello stack (non
+    impostata, i backup finche' non vengono spenti, ICARO quando e' collegato al login. Un modulo senza servizi che non fa parte dello stack (non
     ancora scritto, o gestito da altri) non c'e'."""
     m = s.moduli[mid]
     if ha_servizi(m):
@@ -378,6 +390,8 @@ def in_uso(s, imp: Impianto, mid: str, installati: Optional[Dict[str, dict]] = N
             return bool(imp.posta)
         if mid == "copie":
             return copie_attive(imp)
+        if mid == "icaro":
+            return bool(imp.icaro)
     return True
 
 

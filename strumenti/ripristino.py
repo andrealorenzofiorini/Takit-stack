@@ -73,6 +73,8 @@ SCRITTE_A_MANO = (
     ("l'archivio fuori dal server", lambda d: bool((d.get("copie") or {}).get("archivio")),
      ("COPIE_ARCHIVIO_ID", "COPIE_ARCHIVIO_SEGRETO")),
     ("il campanello della sorveglianza", lambda d: d.get("campanello") is True, ("SORVEGLIANZA_CAMPANELLO",)),
+    # ICARO: nell'impianto solo dove sta l'Hub e il ruolo degli utenti; il collegamento vero sta nel database del login
+    ("il collegamento di ICARO", lambda d: bool(d.get("icaro")), ()),
 )
 
 
@@ -450,6 +452,8 @@ def rimetti_le_impostazioni(s, percorso: str, imp: Impianto, p: Piano) -> List[s
                 d["posta"] = vecchio["posta"]
             elif cosa == "l'archivio fuori dal server":
                 d["copie"] = dict(d.get("copie") or {"cartella": imp.copie["cartella"]}, archivio=vecchio["copie"]["archivio"])
+            elif cosa == "il collegamento di ICARO":
+                d["icaro"] = vecchio["icaro"]
             else:
                 d["campanello"] = True
         else:

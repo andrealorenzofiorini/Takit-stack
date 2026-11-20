@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Crea il certificato con cui un programma (un sensore, un ponte verso un altro sistema, uno strumento di
 # prova) si collega al TAK Server, e lo consegna in un file .p12 protetto da una password scelta adesso.
-# Riceve tre righe: il nome del programma, il canale in cui puo' leggere e scrivere, la password del file.
+# Riceve quattro righe: il nome del programma, il canale, che cosa fa nel canale (scrive, legge, scrive e legge; dal
+# 20/11/2026: per esempio l'Hub di ICARO in solo ascolto), la password del file.
 #
 # Che cosa fa, nell'ordine:
 #   1. crea il certificato con lo script ufficiale del pacchetto (./makeCert.sh client <nome>), nel contenitore
 #      ufficiale dei certificati, senza rete: lo firma l'autorita' intermedia di questo server;
-#   2. lo registra nel TAK Server con il comando della guida (UserManager.jar certmod -g <canale>): il programma
-#      entra in quel solo canale. NON e' amministratore: non vede la pagina di amministrazione e non gli altri canali;
+#   2. lo registra nel TAK Server con il comando della guida (UserManager.jar certmod, -g per leggere e scrivere, -ig
+#      per scrivere, -og per leggere; guida 18.3): il programma entra in quel solo canale. NON e' amministratore: non
+#      vede la pagina di amministrazione e non gli altri canali;
 #   3. prepara il file .p12 con dentro anche il certificato dell'autorita', e lo consegna una volta sola.
 # Non cambia di chi il server si fida e non tocca i certificati che ci sono gia'. Se il programma esiste gia'
 # (creato da questo pulsante) ne consegna una copia nuova e gli rimette il canale scritto adesso.
@@ -23,6 +25,7 @@ umask 077
 
 IFS= read -r NOME || true
 IFS= read -r CANALE || true
+IFS= read -r COSA || true
 IFS= read -r NUOVA || true
 fine() { echo; echo "== In breve"; echo "ERRORE: $1"; shift; for r in "$@"; do echo "  $r"; done; rm -f "$TAKIT_CONSEGNA"; exit 1; }
 
@@ -30,6 +33,8 @@ fine() { echo; echo "== In breve"; echo "ERRORE: $1"; shift; for r in "$@"; do e
 nome_libero_per_un_programma "${NOME:-}" || fine "$PROGRAMMA_DIFETTO"
 canale_del_programma_valido "${CANALE:-}" || fine "$PROGRAMMA_DIFETTO" \
   "Per un utente creato dal portale nel gruppo \"tak_PROVA Squadra\" il canale è \"PROVA Squadra\"."
+direzione_scritta "${COSA:-}" || fine "$PROGRAMMA_DIFETTO" \
+  "Un programma che porta dati sulla mappa scrive; uno che guarda soltanto (l'Hub di ICARO in ascolto) legge."
 command -v openssl >/dev/null 2>&1 || fine "su questo server manca openssl."
 "$D" inspect "$SERVER" >/dev/null 2>&1 || fine "il TAK Server non è acceso: prima va acceso dalla sua pagina."
 
@@ -40,7 +45,7 @@ fi
 crea_il_programma "$NOME" || fine "$PROGRAMMA_DIFETTO"
 
 echo "  lo registro nel TAK Server, nel canale \"$CANALE\"..."
-registra_il_programma "$NOME" "$CANALE" entrambi || fine "$PROGRAMMA_DIFETTO" \
+registra_il_programma "$NOME" "$CANALE" "$DIREZIONE" || fine "$PROGRAMMA_DIFETTO" \
   "Premi di nuovo il pulsante con lo stesso nome: il certificato c'è già, riprova solo la registrazione."
 
 rm -f "$TAKIT_CONSEGNA"
@@ -55,7 +60,12 @@ chmod 600 "$TAKIT_CONSEGNA"
 echo
 echo "== In breve"
 echo "✔ Certificato del programma \"$NOME\" pronto, protetto dalla password che hai scelto. Vale fino al $(scadenza "$FILES/$NOME.pem")."
-echo "✔ Nel TAK Server il programma legge e scrive nel solo canale \"$CANALE\". Non è amministratore."
+case "$DIREZIONE" in
+  scrive) fa="scrive (senza leggere)" ;;
+  legge) fa="legge (senza scrivere)" ;;
+  *) fa="legge e scrive" ;;
+esac
+echo "✔ Nel TAK Server il programma $fa nel solo canale \"$CANALE\". Non è amministratore."
 echo "  La password non è stata salvata: se la dimentichi, premi di nuovo il pulsante con lo stesso nome."
 echo "== Come si usa"
 echo "  - Scarica il file e dallo al programma insieme alla password. Dentro c'è anche il certificato dell'autorità di questo server."

@@ -155,6 +155,19 @@ togli_il_programma() {
   date +%s > "$PROGRAMMI/$nome.tolto"
 }
 
+# Che cosa fa un programma nel suo canale, da come l'ha scritto una persona nella console: mette DIREZIONE a scrive,
+# legge o entrambi; se non si capisce, PROGRAMMA_DIFETTO dice perche' e restituisce 1.
+direzione_scritta() {
+  local cosa
+  cosa=$(printf '%s' "${1:-}" | tr 'A-Z' 'a-z' | tr -s ' ' | sed 's/^ //; s/ $//')
+  case "$cosa" in
+    scrive|scrivere|manda|"solo scrive") DIREZIONE=scrive ;;
+    legge|leggere|riceve|ascolta|"solo legge"|"solo ascolto") DIREZIONE=legge ;;
+    "scrive e legge"|"legge e scrive"|"tutti e due"|"tutte e due"|entrambi) DIREZIONE=entrambi ;;
+    *) PROGRAMMA_DIFETTO="alla domanda \"Che cosa fa nel canale\" rispondi scrive, legge oppure scrive e legge."; return 1 ;;
+  esac
+}
+
 # Che cosa fa un programma nel suo canale, in parole.
 cosa_fa_il_programma() {
   case "$(sed -n 2p "$PROGRAMMI/$1" 2>/dev/null)" in

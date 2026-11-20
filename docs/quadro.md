@@ -10,7 +10,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Backup (`copie`) | Ogni notte copia i dati di tutti i moduli (utenti, certificati, database), li cifra e li mette al sicuro, anche fuori dal server. Se a una copia manca qualcosa lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit | takit-stack | in-lavorazione |
 | Federazione (`federazione`) | Collega un nodo da campo al server centrale: quando c'è un'uscita su internet i due server si riallineano. | nessuno | TAK Server | previsto |
 | Flussi di dati (Node-RED) (`flussi`) | Node-RED: flussi disegnati dalla sua pagina per portare sulla mappa i dati di altri sistemi, o i dati della mappa altrove. | infra-TAK | Node-RED | in-lavorazione |
-| ICARO (`icaro`) | Carte, meteo e pianificazione per gli interventi, con l'app usata dai volontari. Gira su una macchina di un altro gestore: lo stack ne tiene solo il collegamento. | esterno | ICARO | previsto |
+| ICARO (`icaro`) | Carte, meteo e pianificazione per gli interventi, con l'app dei volontari. L'Hub è di un altro gestore e gira altrove: lo stack lo fa entrare con il login unico (icona, chi entra, ruoli e attributi di TAK Portal) e prepara i codici per l'Hub. | takit | takit-stack | in-lavorazione |
 | Login unico (Authentik) (`identita`) | Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali. | infra-TAK | authentik | in-lavorazione |
 | Ingresso (Caddy) (`ingresso`) | La porta d'ingresso di tutte le pagine: riceve le richieste https, tiene i certificati e le passa al modulo giusto. | infra-TAK | Caddy | in-lavorazione |
 | Mappa nel browser (CloudTAK) (`mappa-web`) | La mappa TAK dentro il browser, per la sala operativa. | infra-TAK | CloudTAK | previsto |
@@ -31,14 +31,14 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Portale di arruolamento (`arruolamento-utenti`) | Richiesta di accesso, approvazione, agenzie, QR di arruolamento e delle preferenze, nominativo calcolato. | portale | icaro |
 | Pacchetti di carte offline (`carte-pacchetti`) | Pacchetti di carte per zona, da scaricare e usare senza rete. | carte-offline | nessuno |
 | Pubblicazione HTTPS (`https`) | Pubblica una pagina o un servizio su un indirizzo https con un certificato valido. | ingresso | carte-offline, flussi, identita, mappa-web, portale, rete-radio, sistema, video |
-| Gestione di utenti e applicazioni (`identita-gestione`) | Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico. Chi la offre risponde, dentro lo stack, a http://identita-server:9000 (su questo server: 127.0.0.1:9000) e accetta come chiave di amministratore il segreto IDENTITA_TOKEN_GESTIONE, che appartiene all'utente di servizio adm_takit-gestione. | identita | portale, sistema |
+| Gestione di utenti e applicazioni (`identita-gestione`) | Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico. Chi la offre risponde, dentro lo stack, a http://identita-server:9000 (su questo server: 127.0.0.1:9000) e accetta come chiave di amministratore il segreto IDENTITA_TOKEN_GESTIONE, che appartiene all'utente di servizio adm_takit-gestione. | identita | icaro, portale, sistema |
 | Elenco di utenti e gruppi (LDAP) (`ldap`) | Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali. Chi lo offre risponde, dentro lo stack, al nome takit-elenco sulla porta 3389, con radice dc=takldap (utenti in ou=users, gruppi in ou=groups) e l'utente di servizio cn=adm_ldapservice, la cui password è il segreto LDAP_SERVIZIO_PASSWORD. | identita | nucleo-tak, video (se c'è) |
 | Login unico (OpenID Connect) (`oidc`) | Un programma chiede al login unico chi è l'utente e riceve nome, gruppi e attributi. | identita | icaro |
 | Invio di email (`posta`) | Un modulo consegna un'email (avvisi, inviti) senza sapere quale fornitore la spedisce. | posta | copie (se c'è), identita (se c'è), portale (se c'è), rete-radio (se c'è), sorveglianza (se c'è) |
 | Fornitore di posta (`smtp-esterno`) | Servizio esterno che spedisce davvero le email (oggi Brevo). | servizio esterno | posta |
-| API del TAK Server (`tak-api`) | API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni, certificati. Chi la offre risponde, dentro lo stack, al suo nome pubblico takserver.<dominio> sulla porta 8443, e lascia in <dati>/nucleo-tak/per-i-servizi/ un certificato di amministratore per gli altri moduli (takit-servizi.p12, la cui password è il segreto TAK_SERVIZI_PASSWORD) e le autorità con cui riconoscere il server (ca.pem). | nucleo-tak | icaro, mappa-web, portale |
-| Arruolamento dei dispositivi (`tak-arruolamento`) | Un dispositivo ottiene il proprio certificato con nome utente e password (porta 8446). | nucleo-tak | icaro |
-| Flusso dei dati TAK (`tak-dati`) | Collegamento TAK cifrato con certificato del client (porta 8089): posizioni, chat, oggetti. | nucleo-tak | federazione, flussi, icaro, mappa-web, rete-radio |
+| API del TAK Server (`tak-api`) | API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni, certificati. Chi la offre risponde, dentro lo stack, al suo nome pubblico takserver.<dominio> sulla porta 8443, e lascia in <dati>/nucleo-tak/per-i-servizi/ un certificato di amministratore per gli altri moduli (takit-servizi.p12, la cui password è il segreto TAK_SERVIZI_PASSWORD) e le autorità con cui riconoscere il server (ca.pem). | nucleo-tak | mappa-web, portale |
+| Arruolamento dei dispositivi (`tak-arruolamento`) | Un dispositivo ottiene il proprio certificato con nome utente e password (porta 8446). | nucleo-tak | nessuno |
+| Flusso dei dati TAK (`tak-dati`) | Collegamento TAK cifrato con certificato del client (porta 8089): posizioni, chat, oggetti. | nucleo-tak | federazione, flussi, mappa-web, rete-radio |
 | Federazione tra server TAK (`tak-federazione`) | Due server TAK si scambiano i dati quando sono collegati tra loro. | federazione | nessuno |
 | Video in diretta (`video-rtsp`) | Ricezione e distribuzione di flussi video (RTSP). | video | nessuno |
 
@@ -82,5 +82,6 @@ Domande aperte:
 - video: licenza da verificare
 - video: non e' in nessun profilo
 - interfaccia 'carte-pacchetti': nessun modulo la usa ancora
+- interfaccia 'tak-arruolamento': nessun modulo la usa ancora
 - interfaccia 'tak-federazione': nessun modulo la usa ancora
 - interfaccia 'video-rtsp': nessun modulo la usa ancora

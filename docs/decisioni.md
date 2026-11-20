@@ -560,6 +560,19 @@ stack ne ha bisogno. Scelte di Claude, dette ad Andrea:
 Provato nella sessione con il motore vero e un Docker finto (stesso server, server nuovo, rifiuti, guasti) e, per i
 database, con un PostgreSQL 16 vero. **Mai provato su un server.**
 
+**Le parti che mancano: prima ICARO; federazione da fare; passaggio del server takit e video aspettano.**
+(Andrea, 20/11, 12:44 e 12:52)
+Andrea: "farò tutte le prove domani, ora concentriamoci sulla costruzione delle parti mancanti". Claude ha proposto
+l'ordine: ICARO, scaricare e caricare un backup, aggiornare il pacchetto del TAK Server, chiave SSH dalla console,
+piccole cose della console; nuova autorità intermedia e revoca dopo le prove. Alle tre domande Andrea ha risposto: il
+passaggio del server takit (autorità di oggi o nuova) aspetta; il video per i droni aspetta; "sicuramente dobbiamo
+implementare la federazione".
+ICARO, scelte di Claude, dette ad Andrea: il modulo è un pezzo dello stack di cui si fa a meno, come posta e backup
+(in uso quando l'impianto ha la voce `icaro`), perché l'Hub sta altrove e qui non c'è niente da installare; il
+collegamento si fa con le API del login, le stesse di `collega-icaro.sh` provate sul server takit, e non con un
+"blueprint" mai provato; il segreto resta solo nel login e i codici per l'Hub si scaricano una volta sola; il
+certificato dell'Hub si dà dal TAK Server, che ora sa fare anche un programma che legge soltanto.
+
 **Nello stack la rete radio fa tutto quello che fa accanto a infra-TAK, e ogni release va bene su tutti e due.**
 (Andrea, 19/11, sera)
 Andrea: una release che peggiora l'uso su un altro sistema è sbagliata; deve poter aggiornare il server ufficiale

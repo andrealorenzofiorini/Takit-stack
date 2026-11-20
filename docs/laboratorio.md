@@ -103,6 +103,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 19/11/2026, 20:49 | Andrea: una release non deve peggiorare l'uso su un altro sistema, il server ufficiale va aggiornato dopo ogni release, e nello stack servono tutte le funzioni del programma originale | Fatti nella sessione: mesh2tak 1.22.0 e console `2.0.0-alfa.21`. Nello stack tornano "Gestisci la radio" da internet (`meshtastic-NOME`, pubblicato dall'ingresso dello stack dietro al login), "Aggiorna il server" dalla pagina (lo esegue la console) e le figure delle icone. Accanto a infra-TAK la 1.22.0 si comporta come la 1.20.0: provata con tutte le prove di mesh2tak su GitHub (sshd, Caddy, browser veri). Con lo stack provata anche con la console e il motore veri dello stack, su un server finto. **Non provato con un gateway vero dentro lo stack**: in laboratorio non ce n'è uno |
 | 20/11/2026, 10:23 | Andrea: Node-RED generale, senza il flusso degli elicotteri; CloudTAK non si usa | Fatti nella sessione: modulo Flussi (Node-RED 5.0.10) e console `2.0.0-alfa.22`, con il pulsante che dà a Node-RED il certificato di un programma; CloudTAK fuori dal profilo. Provati: la scheda e il file dei servizi (validato da Docker Compose), l'installazione con il motore vero su un server finto, i pulsanti dei certificati con openssl vero, la prova del collegamento contro un TAK Server finto in TLS. **Mai provato su un server** (vedi sotto, "Node-RED in laboratorio") |
 | 20/11/2026, 11:33 | Andrea: "Il prossimo punto?" | Fatto nella sessione: il ripristino dei backup, console `2.0.0-alfa.23` (pagina Backup, "Mostra i backup" e "Rimetti un backup"; backup con versioni, stato e proprietari dei file). Provato con il motore vero e un Docker finto (stesso server, server nuovo, rifiuti, un database che non si carica) e, per i database, con un PostgreSQL 16 vero. **Mai provato su un server** (vedi sotto, "Rimettere un backup sullo stesso server") |
+| 20/11/2026, 12:44 | Andrea: "concentriamoci sulla costruzione delle parti mancanti" | Fatto nella sessione: il modulo ICARO, console `2.0.0-alfa.24` (il collegamento dell'Hub con il login, come `collega-icaro.sh` sul server takit, dalla console, con i codici da scaricare) e il certificato di un programma che legge soltanto. Provato con un Authentik finto, con le regole del login eseguite davvero e con un browser vero. **Mai provato su un server** (vedi sotto, "ICARO in laboratorio") |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -858,6 +859,23 @@ per qualche minuto. Passi:
 
 Da guardare soprattutto: il caricamento dei database veri (Authentik, TAK Server con PostGIS, portale), il TAK
 Server che riparte con i certificati rimessi, la console che si ritrova dopo il ritorno del login.
+
+**ICARO in laboratorio (dal 20/11, da fare).** L'Hub di ICARO vero resta collegato al login del server takit: in
+laboratorio si prova solo il lato del login. **I codici scaricati in laboratorio non vanno dati a chi gestisce l'Hub**:
+se li caricasse, ICARO smetterebbe di entrare con il login di takit. Passi:
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.24` o successiva.
+2. Aggiungi o togli, ICARO, "Collega ICARO": indirizzo dell'Hub quello vero (lo stesso usato per takit), ruolo `user`.
+   Atteso: "✔ ICARO è collegato al login" e il file `codici-icaro.txt` da scaricare (scaricarlo e cancellarlo).
+3. In una finestra anonima, `https://authentik.lab.takit.org` come `prova1lab`: nella pagina iniziale c'è l'icona di
+   ICARO (presa dall'Hub). Anche per `akadmin`.
+4. "Controlla ICARO". Atteso: "fornitore ICARO presente", "da internet il login risponde come ...", "l'icona si scarica
+   dall'Hub" e un avviso che l'Hub usa ancora il login di takit: in laboratorio è giusto così.
+5. "Cerca nomi di ICARO tra gli utenti" con `prova1lab,mario.rossi`: il primo c'è, il secondo no.
+6. Alla fine, "Scollega ICARO": l'icona sparisce dalla pagina iniziale del login.
+
+Da guardare soprattutto: che le chiamate del 15/11, provate sull'Authentik di takit, vadano anche sull'Authentik 2026.8
+dello stack (fornitore con `grant_types`, icona da indirizzo).
 
 **Rimettere un backup su un server nuovo (da fare quando c'è un secondo server per qualche ora).** Il caso del disco
 rotto. Serve l'archivio fuori dal server già impostato sul laboratorio, con almeno un backup arrivato lì. Passi:

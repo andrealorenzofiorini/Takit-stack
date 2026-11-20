@@ -246,6 +246,7 @@ Non c'è niente da installare o disinstallare: sono **in uso** oppure no (`impia
 |---|---|---|---|
 | Posta di servizio | il file dell'impianto ha la voce `posta` | "Imposta la posta" (prova prima di salvare) | "Togli la posta": toglie la voce e i due segreti del fornitore |
 | Backup | il file dell'impianto ha la voce `copie`, senza `"attive": false` | "Attiva i backup" | "Disattiva i backup": scrive `"attive": false`; cartella, numero di copie e archivio restano, e restano le copie già fatte |
+| ICARO (dalla `alfa.24`) | il file dell'impianto ha la voce `icaro` (indirizzo dell'Hub, ruolo degli utenti) | "Collega ICARO" | "Scollega ICARO": toglie dal login applicazione, icona, regola e mappa, e la voce |
 
 Su un server nuovo `installa.sh` scrive la voce `copie`: **i backup partono accesi**, la posta no (servono i
 dati del fornitore). Un pezzo non in uso non viene misurato, non fa partire avvisi e non è segnato in rosso;
@@ -283,6 +284,38 @@ Come preparare l'archivio su Cloudflare (una volta, dal sito di Cloudflare):
    Cloudflare mostra una volta sola "Access Key ID" e "Secret Access Key": vanno scritti nella console, non
    altrove.
 3. Nella pagina del contenitore, "Settings": l'indirizzo "S3 API" senza il nome del contenitore in fondo.
+
+### ICARO: l'Hub entra con il login unico
+
+Dalla `2.0.0-alfa.24` (richiesta di Andrea del 20/11: "concentriamoci sulla costruzione delle parti mancanti"; era
+l'unico modulo del server centrale non ancora scritto). L'Hub di ICARO e i suoi client sono di un altro gestore e
+girano altrove: lo stack tiene solo il collegamento con il login, come faceva `collega-icaro.sh` di Takit-admin sul
+server takit (provato il 15-16/11/2026 sull'Authentik vero: da lì vengono le stesse chiamate). Pagina ICARO:
+
+- **"Collega ICARO"**: chiede l'indirizzo dell'Hub (`https://...`, quello da cui ICARO si apre da internet) e il ruolo in
+  ICARO di chi non amministra (`user`, oppure `sar`, `dispatcher`, `geodata manager`, `guest`). Crea o rimette a posto
+  nel login, con la chiave della gestione (`IDENTITA_TOKEN_GESTIONE`): il fornitore OpenID "ICARO" (ritorno solo verso
+  l'Hub), l'applicazione "icaro" con l'icona presa dall'Hub, la regola "Allow ICARO" (entra chi ha almeno un canale,
+  cioè un gruppo `tak_`, e chi amministra TAK Portal; vale da sola anche per le agenzie future) e la mappa "ICARO:
+  ruoli di TAK Portal" (ambito `icaro`: i gruppi, due segni fissi per chi amministra, tutti gli attributi che TAK Portal
+  ha scritto sull'utente nel campo `tak_portal`). Non crea gruppi. Scrive la voce `icaro` nell'impianto. Alla fine
+  lascia **da scaricare una volta sola** i codici per l'Hub (le righe `ICARO_OIDC_*`): contengono il segreto, quindi
+  non compaiono mai nel risultato, che la console conserva. Rilanciarlo non fa doppioni e non cambia il segreto.
+- **"Controlla ICARO"**: il collegamento c'è; da internet rispondono il login (`/.well-known/openid-configuration`) e
+  l'icona; l'Hub (`/api/auth/oidc/status`) usa il login di questo server, con l'ambito dei ruoli e i gruppi giusti.
+- **"Cerca nomi di ICARO tra gli utenti"**: al primo accesso un account di ICARO si lega a quello del login con lo
+  stesso nome; prima di collegare un Hub che ha già i suoi utenti, si controlla che siano le stesse persone.
+- **"Codici per l'Hub di ICARO"** e **"Cambia il segreto di ICARO"** (azioni delicate): i codici di nuovo, oppure un
+  segreto nuovo (quello di prima smette di valere) con i codici nuovi.
+- **"Scollega ICARO"** (azione delicata).
+
+Ruoli: amministratore globale di TAK Portal -> `admin` di ICARO; amministratore di agenzia (`authentik-...-AgencyAdmin`)
+-> `superuser`; gli altri -> il ruolo scelto. Il controllo del modulo (ogni 5 minuti, solo quando è in uso) guarda che
+fornitore e applicazione ci siano ancora nel login. Un ripristino porta il collegamento con il database del login, e la
+voce `icaro` se il server non ce l'ha.
+
+Il certificato con cui l'Hub legge il canale della squadra si dà dal TAK Server, "Crea il certificato per un programma",
+che dalla `alfa.24` chiede anche che cosa fa il programma: per l'Hub in solo ascolto (decisione del 16/11) `legge`.
 
 ### Rimettere un backup
 

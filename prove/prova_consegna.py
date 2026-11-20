@@ -541,9 +541,9 @@ class CertificatoPerUnProgramma(CertificatoDellAmministratore):
                              TAKIT_RISPOSTA_INTERMEDIA="takit-intermedia")
         self.base = base
 
-    def crea(self, nome="ponte-meshtastic", canale="PROVA Squadra", password=PASSWORD):
+    def crea(self, nome="ponte-meshtastic", canale="PROVA Squadra", password=PASSWORD, cosa="scrive e legge"):
         return subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", "azioni", "certificato-programma.sh")],
-                              input=f"{nome}\n{canale}\n{password}\n", env=self.ambiente, capture_output=True, text=True)
+                              input=f"{nome}\n{canale}\n{cosa}\n{password}\n", env=self.ambiente, capture_output=True, text=True)
 
     def registrato(self):
         try:
@@ -569,6 +569,16 @@ class CertificatoPerUnProgramma(CertificatoDellAmministratore):
         self.assertNotEqual(self.openssl("pkcs12", "-in", self.esce, "-passin", "pass:sbagliata", "-noout").returncode, 0)
         self.assertNotIn(PASSWORD, r.stdout + r.stderr)
         self.assertNotIn(self.SEGRETO, r.stdout + r.stderr)
+
+    def test_un_programma_che_legge_soltanto(self):
+        """L'Hub di ICARO in solo ascolto (decisione di Andrea del 16/11/2026): registrato con -og, guida 18.3."""
+        r = self.crea(nome="icaro-hub", cosa="legge")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('legge (senza scrivere) nel solo canale "PROVA Squadra"', r.stdout)
+        self.assertIn('UserManager.jar certmod -og "$CANALE"', self.registrato())
+        r = self.crea(nome="sensore-due", cosa="manda dati")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("rispondi scrive, legge oppure scrive e legge", r.stdout)
 
     def test_premuto_di_nuovo_consegna_una_copia_senza_rifare_il_certificato(self):
         self.assertEqual(self.crea().returncode, 0)
@@ -636,7 +646,8 @@ class CertificatoPerUnProgramma(CertificatoDellAmministratore):
     def test_la_scheda_chiede_nome_canale_e_password_e_consegna_il_file(self):
         with open(os.path.join(RADICE, "moduli", "nucleo-tak", "modulo.json"), encoding="utf-8") as f:
             a = next(x for x in json.load(f)["azioni"] if x["id"] == "certificato-programma")
-        self.assertEqual([(k["id"], k["tipo"]) for k in a["chiede"]], [("nome", "nome"), ("canale", "testo"), ("password", "password-nuova")])
+        self.assertEqual([(k["id"], k["tipo"]) for k in a["chiede"]],
+                         [("nome", "nome"), ("canale", "testo"), ("cosa", "testo"), ("password", "password-nuova")])
         self.assertEqual(a["consegna"]["nome"], "programma-takserver.p12")
 
 

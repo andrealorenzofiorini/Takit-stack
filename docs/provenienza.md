@@ -43,7 +43,7 @@ e che cosa non si può copiare.
 | mesh2tak | takit | GPL-3.0 | Codice nostro, richiamato: dal 19/11/2026 il modulo `rete-radio` scarica `rete-meshtastic.sh` dalla release di mesh2tak e lo lancia, senza copiarlo qui | sì (scelta del 12/11/2026) |
 | Figure delle icone di ATAK (catalogo `nodered/icon-catalog.json` di infra-TAK) | raccolte da infra-TAK dagli insiemi di icone di ATAK | da verificare (il repository di infra-TAK è AGPL-3.0, ma le figure vengono da altri) | Dato scaricato sul server dal modulo `rete-radio`, da un commit fisso di infra-TAK e solo con l'impronta scritta in `moduli/rete-radio/servizi/catalogo-icone.txt`; la pagina della rete ne usa 27 dell'insieme "OSM". Non entra in questo repository né in mesh2tak | no |
 | Node-RED | OpenJS Foundation e contributori | Apache-2.0 | Immagine ufficiale (`nodered/node-red`, etichetta `<versione>-24`), usata così com'è. Le impostazioni (`moduli/flussi/servizi/settings.js`) sono scritte da noi | no |
-| ICARO | un altro gestore | non pubblica | Servizio esterno | — |
+| ICARO | un altro gestore | non pubblica | Servizio esterno: lo stack ne tiene solo il collegamento con il login (`moduli/icaro`), il suo codice non entra qui | — |
 
 "Verificata: no" vuol dire che la licenza va letta nel repository del progetto prima di rendere pubblico
 takit-stack. Il programma di controllo ricorda quelle ancora aperte.
@@ -54,6 +54,7 @@ takit-stack. Il programma di controllo ricorda quelle ancora aperte.
 |---|---|---|---|---|
 | `moduli/nucleo-tak/azioni/scadenze.sh` | infra-TAK 10.4.1-alpha, `scripts/guarddog/tak-intca-watch.sh` (Copyright (C) 2026 Andreas Johansson, TAKWERX) | AGPL-3.0-or-later | La regola degli avvisi di scadenza: a 90, 75, 60 e 45 giorni, poi ogni giorno sotto i 30, con il ricordo dell'ultimo avviso. Cambiati i certificati guardati, i testi e il modo di avvisare | 18/11/2026 |
 | `strumenti/vigilanza.py`, `moduli/nucleo-tak/servizi/guardia.sh`, `moduli/nucleo-tak/azioni/database.sh`, `moduli/sistema/azioni/libera-spazio.sh` | infra-TAK 10.4.1-alpha, `scripts/guarddog/` (`tak-disk-watch.sh`, `tak-swap-reclaim.sh`, `tak-network-watch.sh`, `tak-diskio-watch.sh`, `tak-restart-watch.sh`, `tak-process-watch.sh`, `tak-oom-watch.sh`, `tak-db-watch.sh`, `tak-cotdb-watch.sh`, `tak-auto-vacuum.sh`, `tak-buildcache-reclaim.sh`; Copyright (C) 2026 Andreas Johansson, TAKWERX) | AGPL-3.0-or-later | Le regole e le soglie dei controlli (che cosa guardare, a che valore avvisare, dopo quanti fallimenti). I programmi sono scritti da capo, per un impianto in contenitori; ogni file dice in testa da dove viene | 19/11/2026 |
+| `moduli/icaro/azioni/icaro.py`, `prove/finto_authentik.py` | Takit-admin (`collega-icaro.sh` 1.6.0 e `prove/finto_authentik.py`; stesso autore, codice nostro) | GPL-3.0 (lo stack è AGPL-3.0: la sezione 13 delle due licenze permette di unirli) | Le chiamate al login per collegare ICARO (fornitore, applicazione, regola, mappa, codici per l'Hub) e il login finto delle prove. Qui leggono l'impianto dello stack e i codici si scaricano dalla console | 20/11/2026 |
 
 Presa come impostazione e riscritta, senza codice: le protezioni contro i rimedi a catena della guardia
 (`console/takit_console.py`, `cmd_guardia`), che seguono quelle del "Guard Dog" di infra-TAK.

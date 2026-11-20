@@ -25,14 +25,8 @@ IFS= read -r CANALE || true
 IFS= read -r COSA || true
 fine() { echo; echo "== In breve"; echo "ERRORE: $1"; shift; for r in "$@"; do echo "  $r"; done; exit 1; }
 
-cosa=$(printf '%s' "${COSA:-}" | tr 'A-Z' 'a-z' | tr -s ' ' | sed 's/^ //; s/ $//')
-case "$cosa" in
-  scrive|scrivere|manda|solo\ scrive) DIREZIONE=scrive ;;
-  legge|leggere|riceve|solo\ legge) DIREZIONE=legge ;;
-  "scrive e legge"|"legge e scrive"|"tutti e due"|entrambi|tutte\ e\ due) DIREZIONE=entrambi ;;
-  *) fine "alla domanda \"Che cosa fa nel canale\" rispondi scrive, legge oppure scrive e legge." \
-       "Un flusso che porta sulla mappa dati di un altro sistema scrive; uno che porta altrove i dati della mappa legge." ;;
-esac
+direzione_scritta "${COSA:-}" || fine "$PROGRAMMA_DIFETTO" \
+  "Un flusso che porta sulla mappa dati di un altro sistema scrive; uno che porta altrove i dati della mappa legge."
 nome_libero_per_un_programma "${NOME:-}" || fine "$PROGRAMMA_DIFETTO"
 canale_del_programma_valido "${CANALE:-}" || fine "$PROGRAMMA_DIFETTO" \
   "Per un gruppo del portale che si chiama \"tak_Elicotteri\" il canale è \"Elicotteri\"."
