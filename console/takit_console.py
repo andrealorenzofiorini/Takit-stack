@@ -43,7 +43,7 @@ import threading
 import time
 import urllib.parse
 import zipfile
-from typing import Dict, List, Optional, Tuple
+from typing import BinaryIO, Dict, List, Optional, Tuple
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE_STACK = os.path.dirname(QUI)
@@ -79,7 +79,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.25"
+VERSIONE = "2.0.0-alfa.26"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -117,6 +117,7 @@ RE_NOME_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")
 RE_FILE_CARICATO = re.compile(r"^[0-9a-f]{16}\.dato$")
 RE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 PEZZO = 1 << 20
+PEZZO_DATO = 64 << 10       # quanto si scrive alla volta verso il browser, quando gli si da' un file
 ATTESA_SISTEMA = 90 * 60        # installare un modulo puo' voler dire costruire delle immagini: molto piu' di un pulsante normale
 DENTRO_MASSIMO = 20 * (1 << 30)     # un pacchetto che si apre in piu' di 20 GB non e' un pacchetto
 PASSWORD_MINIMA = 12        # la password la sceglie l'amministratore: almeno cosi' lunga
@@ -128,7 +129,7 @@ CONSEGNE = ("pubblico", "consegne")
 PREPARAZIONE = ("preparazione",)         # dove l'azione scrive il file: ci entra solo l'amministratore del server
 RITIRATE = ("servizio", "ritirate")      # i gettoni gia' usati: li segna il servizio web, nella sua cartella
 RE_GETTONE = re.compile(r"^[0-9a-f]{32}$")
-CONSEGNA_MAX = 64 * (1 << 20)
+CONSEGNA_MAX = controlla.MB_MASSIMI << 20     # il file piu' grande che si da' (un backup): si da' a pezzi, dal disco
 CAMPO_MAX = 128                          # caratteri di quello che l'amministratore scrive in un campo
 RE_CAMPO = re.compile(r"^[\x20-\x7e]{1,%d}$" % CAMPO_MAX)      # una riga, caratteri della tastiera senza accenti
 # I campi che restano scritti (finiscono, per esempio, dentro un certificato): solo quello che ogni programma legge uguale
@@ -206,14 +207,32 @@ def ogni_notte(m: dict, a: dict) -> bool:
 
 
 def consegna_di(m: dict, a: dict, dominio: str = "") -> Optional[dict]:
-    """Il file che un'azione lascia da scaricare, se ne lascia uno. Dal formato 10 nel nome c'e' anche il dominio."""
+    """Il file che un'azione lascia da scaricare, se ne lascia uno. Dal formato 10 nel nome c'e' anche il dominio; dal
+    formato 11 il file puo' essere piu' grande dei soliti 64 MB, e nel nome un "*" e' la parte che sceglie il pulsante."""
     c = a.get("consegna") if controlla.almeno(m, 4) else None
     if not isinstance(c, dict):
         return None
     voce = {k: c[k] for k in ("nome", "descrizione", "minuti")}
     if controlla.almeno(m, 10):
         voce["nome"] = voce["nome"].replace("{dominio}", dominio or "questo-server")
+    voce["massimo_mb"] = c.get("massimo_mb", controlla.CONSEGNA_MB) if controlla.almeno(m, 11) else controlla.CONSEGNA_MB
     return voce
+
+
+def nome_scelto(modello: str, scritto: str) -> str:
+    """Il nome del file da scaricare quando la scheda ne lascia scegliere una parte al pulsante ("*", formato 11):
+    quello che il pulsante ha scritto, se rispetta il modello, oppure ""."""
+    prima, _, dopo = modello.partition("*")
+    parte = scritto[len(prima):len(scritto) - len(dopo)] if len(scritto) > len(prima) + len(dopo) else ""
+    buono = (scritto.startswith(prima) and scritto.endswith(dopo) and controlla.RE_PARTE_SCELTA.match(parte)
+             and RE_NOME_FILE.match(scritto))
+    return scritto if buono else ""
+
+
+def riceve_di(m: dict, a: dict) -> Optional[dict]:
+    """Il file che un pulsante riceve dal computer di chi amministra (formato 11), se ne riceve uno."""
+    r = a.get("riceve") if controlla.almeno(m, 11) else None
+    return {k: r[k] for k in controlla.CHIAVI_RICEVE} if isinstance(r, dict) else None
 
 
 TIPI_SEGRETI = ("password-nuova", "password")     # i campi che non compaiono mai in un risultato
@@ -388,8 +407,9 @@ def pubblica_consegna(imp: Impianto, preparato: str, regole: dict, mid: str, aid
         return None, "l'azione è finita ma non ha lasciato il file promesso"
     if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
         return None, "quello che l'azione ha lasciato non è un file normale"
-    if not 0 < st.st_size <= CONSEGNA_MAX:
-        return None, "il file lasciato dall'azione è vuoto o troppo grande"
+    massimo = regole.get("massimo_mb", controlla.CONSEGNA_MB)
+    if not 0 < st.st_size <= min(massimo << 20, CONSEGNA_MAX):
+        return None, f"il file lasciato dall'azione è vuoto o più grande di {massimo} MB"
     cartella = imp.p(*CONSEGNE)
     os.makedirs(cartella, mode=0o750, exist_ok=True)
     _solo_per_il_servizio(imp, cartella, 0o750)
@@ -489,6 +509,7 @@ def genera_stato(imp: Impianto) -> dict:
                         "chiede": [{k: c[k] for k in ("id", "nome", "descrizione", "tipo", "esempio") if k in c}
                                    for c in chiede_di(m, a)],
                         "consegna": consegna_di(m, a, imp.dominio), "ogni_notte": ogni_notte(m, a),
+                        "riceve": riceve_di(m, a),
                         # lo preme anche lo stack, da solo: il rimedio della guardia, la pulizia del disco
                         "da_solo": a["id"] == (m["controllo"].get("rimedio") if controlla.almeno(m, 6) else None)
                                    or (mid, a["id"]) == ("sistema", "libera-spazio")}
@@ -593,17 +614,25 @@ def campo_scritto(valore: str) -> bool:
             or (len(valore) <= CERTIFICATI_MAX and difetto_dei_certificati(valore) == ""))
 
 
+def file_del_lavoro_valido(lavoro: dict) -> bool:
+    """Il file caricato che un lavoro porta con se': quello che il servizio web ha ricevuto, con la sua impronta."""
+    return (all(isinstance(lavoro.get(k), str) for k in ("file", "nome", "sha256"))
+            and isinstance(lavoro.get("byte"), int) and not isinstance(lavoro["byte"], bool) and lavoro["byte"] > 0
+            and bool(RE_FILE_CARICATO.match(lavoro["file"])) and bool(RE_NOME_FILE.match(lavoro["nome"]))
+            and bool(RE_SHA256.match(lavoro["sha256"])))
+
+
 def lavoro_valido(lavoro: dict) -> bool:
     if lavoro.get("tipo") == "pacchetto":
-        return (all(isinstance(lavoro.get(k), str) for k in ("id", "utente", "modulo", "file", "nome", "sha256"))
-                and isinstance(lavoro.get("byte"), int) and not isinstance(lavoro["byte"], bool) and lavoro["byte"] > 0
+        return (file_del_lavoro_valido(lavoro) and all(isinstance(lavoro.get(k), str) for k in ("id", "utente", "modulo"))
                 and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"]))
-                and bool(controlla.RE_ID.match(lavoro["modulo"])) and bool(RE_FILE_CARICATO.match(lavoro["file"]))
-                and bool(RE_NOME_FILE.match(lavoro["nome"])) and bool(RE_SHA256.match(lavoro["sha256"])))
+                and bool(controlla.RE_ID.match(lavoro["modulo"])))
     if lavoro.get("tipo") == "accesso":
         return (lavoro.get("fai") == "chiudi" and all(isinstance(lavoro.get(k), str) for k in ("id", "utente"))
                 and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"])))
     campi = lavoro.get("campi", {})
+    if lavoro.get("tipo") == "azione" and "file" in lavoro and not file_del_lavoro_valido(lavoro):
+        return False
     return (lavoro.get("tipo") == "azione"
             and all(isinstance(lavoro.get(k), str) for k in ("id", "utente", "modulo", "azione"))
             and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"]))
@@ -615,7 +644,7 @@ def lavoro_valido(lavoro: dict) -> bool:
 
 
 def grandezza(n: int) -> str:
-    return f"{n / (1 << 20):.1f} MB" if n >= 1 << 20 else f"{max(1, n // 1024)} KB"
+    return f"{n / (1 << 20):.1f} MB".replace(".", ",") if n >= 1 << 20 else f"{max(1, n // 1024)} KB"
 
 
 def difetto_del_pacchetto(percorso: str, regole: dict) -> str:
@@ -642,6 +671,31 @@ def difetto_del_pacchetto(percorso: str, regole: dict) -> str:
     return ("non sembra il pacchetto giusto: dentro manca " + ", ".join(mancano)) if mancano else ""
 
 
+def copia_controllata(sorgente: str, arrivo: str, lavoro: dict) -> str:
+    """Copia il file caricato dalla cartella del servizio web in una dove scrive solo l'amministratore, e controlla la
+    copia: grandezza e impronta devono essere quelle che il servizio web ha misurato mentre lo riceveva. Cosi' quello
+    che e' stato controllato e' proprio quello che resta. Restituisce "" oppure perche' no (e allora la copia non c'e')."""
+    impronta_vera, quanti = hashlib.sha256(), 0
+    try:
+        fd = os.open(sorgente, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd, "rb") as da, open(os.open(arrivo, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as a:
+            if not stat.S_ISREG(os.fstat(da.fileno()).st_mode):
+                raise OSError("non e' un file")
+            for pezzo in iter(lambda: da.read(PEZZO), b""):
+                quanti += len(pezzo)
+                if quanti > lavoro["byte"]:
+                    break
+                impronta_vera.update(pezzo)
+                a.write(pezzo)
+    except OSError:
+        togli(arrivo)
+        return "non riesco a leggere il file caricato. Caricalo di nuovo."
+    if quanti != lavoro["byte"] or impronta_vera.hexdigest() != lavoro["sha256"]:
+        togli(arrivo)
+        return "il file arrivato non è quello che la pagina ha mandato. Caricalo di nuovo."
+    return ""
+
+
 def esegui_pacchetto(imp: Impianto, lavoro: dict) -> dict:
     """Mette al sicuro un file caricato dalla pagina, dopo averlo ricontrollato da capo."""
     mid, adesso = lavoro["modulo"], int(time.time())
@@ -665,32 +719,16 @@ def esegui_pacchetto(imp: Impianto, lavoro: dict) -> dict:
     esito["nome"] = f"{m['nome']}: Carica {regole['nome']}"
     nome = lavoro["nome"]
     if not (nome.startswith(regole["prefisso"]) and nome.endswith(regole["estensione"])):
-        return chiudi(2, f"ERRORE: il file deve chiamarsi {regole['prefisso']}...{regole['estensione']}")
+        return chiudi(2, f"ERRORE: il nome del file deve iniziare con {regole['prefisso']} e finire con {regole['estensione']}")
     if lavoro["byte"] > regole["massimo_mb"] * (1 << 20):
         return chiudi(2, "ERRORE: il file è più grande del massimo previsto.")
     cartella = os.path.join(imp.dati, mid, "pacchetto")
     os.makedirs(cartella, mode=0o700, exist_ok=True)
     arrivo = os.path.join(cartella, f".arrivo-{lavoro['id']}")
-    # si copia in una cartella dove scrive solo l'amministratore, e i controlli si fanno sulla copia:
-    # cosi' quello che e' stato controllato e' proprio quello che resta
-    impronta_vera, quanti = hashlib.sha256(), 0
-    try:
-        fd = os.open(sorgente, os.O_RDONLY | os.O_NOFOLLOW)
-        with os.fdopen(fd, "rb") as da, open(os.open(arrivo, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as a:
-            if not stat.S_ISREG(os.fstat(da.fileno()).st_mode):
-                raise OSError("non e' un file")
-            for pezzo in iter(lambda: da.read(PEZZO), b""):
-                quanti += len(pezzo)
-                if quanti > lavoro["byte"]:
-                    break
-                impronta_vera.update(pezzo)
-                a.write(pezzo)
-    except OSError:
-        togli(arrivo)
-        return chiudi(2, "ERRORE: non riesco a leggere il file caricato. Caricalo di nuovo.")
-    if quanti != lavoro["byte"] or impronta_vera.hexdigest() != lavoro["sha256"]:
-        togli(arrivo)
-        return chiudi(2, "ERRORE: il file arrivato non è quello che la pagina ha mandato. Caricalo di nuovo.")
+    perche = copia_controllata(sorgente, arrivo, lavoro)
+    if perche:
+        return chiudi(2, f"ERRORE: {perche}")
+    quanti = lavoro["byte"]
     difetto = difetto_del_pacchetto(arrivo, regole)
     if difetto:
         togli(arrivo)
@@ -730,8 +768,12 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     mid, aid, utente = lavoro["modulo"], lavoro["azione"], lavoro["utente"]
     esito = {"id": lavoro["id"], "tipo": "azione", "modulo": mid, "azione": aid, "nome": f"{mid}: {aid}",
              "utente": utente, "inizio": int(time.time())}
+    # il file caricato dalla pagina per un pulsante che ne riceve uno (formato 11): comunque vada, poi si toglie
+    caricato = imp.p(*CARICATI, lavoro["file"]) if "file" in lavoro else ""
 
     def chiudi(codice: int, uscita: str) -> dict:
+        if caricato:
+            togli(caricato)
         esito.update(fine=int(time.time()), codice=codice, uscita=uscita)
         salva_esito(imp, esito)
         return esito
@@ -790,24 +832,53 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     di_notte = lavoro.get("di_notte") is True
     if di_notte and not ogni_notte(m, a):
         return chiudi(2, f"ERRORE: l'azione {aid} non è tra quelle che lo stack lancia da solo.")
+    # il file che il pulsante riceve: nome e grandezza come dice la scheda, e la copia e' quella che la pagina ha mandato
+    riceve = riceve_di(m, a)
+    if riceve and not caricato:
+        return chiudi(2, f"ERRORE: questo pulsante lavora su un file ({riceve['nome']}): sceglilo dalla pagina.")
+    if caricato and not riceve:
+        return chiudi(2, "ERRORE: questo pulsante non riceve nessun file.")
+    if riceve and not (lavoro["nome"].startswith(riceve["prefisso"]) and lavoro["nome"].endswith(riceve["estensione"])):
+        return chiudi(2, f"ERRORE: il nome del file deve iniziare con {riceve['prefisso']} e finire con {riceve['estensione']}.")
+    if riceve and lavoro["byte"] > riceve["massimo_mb"] << 20:
+        return chiudi(2, f"ERRORE: il file è più grande di {riceve['massimo_mb']} MB.")
     ingresso = ("".join(campi[c["id"]] + "\n" for c in chiede)).encode("utf-8") if chiede else None
     nascosti = dict(leggi_segreti(imp))
     nascosti.update({f"campo {c['id']}": campi[c["id"]] for c in chiede if c["tipo"] in TIPI_SEGRETI})
     in_piu, regole, preparato = ({"TAKIT_DI_NOTTE": "1"} if di_notte else {}), consegna_di(m, a, imp.dominio), ""
     in_piu["TAKIT_INTERFACCE_PRONTE"] = " ".join(interfacce_pronte(s, imp))
-    if regole:
+    scelta, arrivato = "", ""
+    scrivi_json(imp.p(*IN_CORSO), {"id": esito["id"], "nome": esito["nome"], "utente": utente,
+                                   "inizio": esito["inizio"]})
+    if regole or riceve:
         os.makedirs(imp.p(*PREPARAZIONE), mode=0o700, exist_ok=True)
         os.chmod(imp.p(*PREPARAZIONE), 0o700)
+    if riceve:
+        arrivato = imp.p(*PREPARAZIONE, esito["id"] + ".caricato")
+        togli(arrivato)
+        perche = copia_controllata(caricato, arrivato, lavoro)
+        if perche:
+            return chiudi(2, f"ERRORE: {perche}")
+        togli(caricato)         # la copia c'e': quello del servizio web non serve piu', e il disco si libera subito
+        in_piu.update(TAKIT_FILE=arrivato, TAKIT_FILE_NOME=lavoro["nome"])
+    if regole:
         preparato = imp.p(*PREPARAZIONE, esito["id"] + ".dato")
         togli(preparato)
         in_piu["TAKIT_CONSEGNA"] = preparato
-    scrivi_json(imp.p(*IN_CORSO), {"id": esito["id"], "nome": esito["nome"], "utente": utente,
-                                   "inizio": esito["inizio"]})
+        if "*" in regole["nome"]:
+            # una parte del nome la sceglie il pulsante: scrive il nome intero in questo file
+            scelta = imp.p(*PREPARAZIONE, esito["id"] + ".nome")
+            togli(scelta)
+            in_piu["TAKIT_CONSEGNA_NOME"] = scelta
     # dal formato 9 un pulsante lungo (rimettere un backup) puo' lavorare fino a 90 minuti, come un'installazione
     attesa = a["minuti_massimi"] * 60 if controlla.almeno(m, 9) and isinstance(a.get("minuti_massimi"), int) else ATTESA_SCRIPT
-    codice, uscita = lancia_e_segui(["/bin/bash", percorso] + list(a["argomenti"]), cartella,
-                                    ambiente_azione(imp, mid, cartella, utente, in_piu), imp.p(*IN_CORSO_TESTO),
-                                    attesa=min(attesa, ATTESA_SISTEMA), ingresso=ingresso, nascosti=nascosti)
+    try:
+        codice, uscita = lancia_e_segui(["/bin/bash", percorso] + list(a["argomenti"]), cartella,
+                                        ambiente_azione(imp, mid, cartella, utente, in_piu), imp.p(*IN_CORSO_TESTO),
+                                        attesa=min(attesa, ATTESA_SISTEMA), ingresso=ingresso, nascosti=nascosti)
+    finally:
+        if arrivato:        # quello che il pulsante non ha messo al suo posto non resta
+            togli(arrivato)
     # i segreti si rileggono: un pulsante puo' averne cambiati (un ripristino rimette quelli del backup)
     nascosti.update({f"dopo {n}": v for n, v in leggi_segreti(imp).items()})
     uscita = nascondi_segreti(uscita, nascosti)
@@ -817,6 +888,11 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         esito.update(fine=int(time.time()), codice=0, uscita="")
         return esito
     if regole:
+        if codice == 0 and scelta:
+            nome = nome_scelto(regole["nome"], leggi_poco(scelta))
+            regole = dict(regole, nome=nome)
+            if not nome:
+                codice, uscita = 1, uscita + "\nERRORE: il pulsante non ha detto come si chiama il file da scaricare."
         if codice == 0:
             voce, perche = pubblica_consegna(imp, preparato, regole, mid, aid, esito["id"])
             if voce:
@@ -825,7 +901,18 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
             else:
                 codice, uscita = 1, uscita + f"\nERRORE: {perche}."
         togli(preparato)
+        if scelta:
+            togli(scelta)
     return chiudi(codice, uscita)
+
+
+def leggi_poco(percorso: str, quanto: int = 300) -> str:
+    """L'inizio di un file scritto da un pulsante (un nome): una riga, e non tutto il file se e' grande."""
+    try:
+        with open(percorso, "rb") as f:
+            return f.read(quanto).decode("utf-8", "replace").strip()
+    except OSError:
+        return ""
 
 
 def in_breve(uscita: str, righe: int = 25) -> List[str]:
@@ -1181,14 +1268,33 @@ class Servizio:
         metti_in_coda(self.imp, lavoro)
 
     def ricevi_pacchetto(self, mid: str, nome: str, lunga: int, flusso, utente: str) -> Tuple[int, dict]:
-        """Riceve un file dalla pagina e lo lascia, con la sua impronta, a chi lavora. Qui non si apre nulla."""
+        """Riceve il pacchetto che un modulo aspetta (formato 3) e lo lascia, con la sua impronta, a chi lavora."""
         stato = leggi_json(self.imp.p(*STATO), {}) or {}
         m = next((x for x in stato.get("moduli", []) if x.get("id") == mid), None) if controlla.RE_ID.match(mid or "") else None
         regole = (m or {}).get("pacchetto")
         if not regole or stato.get("fermo"):
             return 404, {"errore": "questo modulo non aspetta nessun file"}
+        return self._ricevi(regole, nome, lunga, flusso, {"tipo": "pacchetto", "utente": utente, "modulo": mid})
+
+    def ricevi_file(self, mid: str, aid: str, nome: str, lunga: int, flusso, utente: str) -> Tuple[int, dict]:
+        """Riceve il file di un pulsante che ne riceve uno (formato 11, per esempio un backup) e mette in coda il
+        pulsante con quel file. Il file lo apre e lo controlla il pulsante: qui solo nome, grandezza e impronta."""
+        stato = leggi_json(self.imp.p(*STATO), {}) or {}
+        m = next((x for x in stato.get("moduli", []) if x.get("id") == mid), None) if controlla.RE_ID.match(mid or "") else None
+        a = next((x for x in (m or {}).get("azioni", []) if x.get("id") == aid), None) if controlla.RE_ID.match(aid or "") else None
+        regole = (a or {}).get("riceve")
+        if not regole or stato.get("fermo"):
+            return 404, {"errore": "questo pulsante non c'e' piu' o non riceve file: ricarica la pagina"}
+        return self._ricevi(regole, nome, lunga, flusso,
+                            {"tipo": "azione", "utente": utente, "modulo": mid, "azione": aid})
+
+    def _ricevi(self, regole: dict, nome: str, lunga: int, flusso, lavoro: dict) -> Tuple[int, dict]:
+        """Riceve un file dalla pagina e lo lascia, con la sua impronta, a chi lavora. Qui non si apre nulla.
+        Se nel frattempo e' partito un altro lavoro (il giro di notte, un rimedio della guardia), il file non si
+        butta: il suo lavoro va in coda e parte dopo. Caricare di nuovo qualche GB sarebbe peggio che aspettare."""
         if not (RE_NOME_FILE.match(nome or "") and nome.startswith(regole["prefisso"]) and nome.endswith(regole["estensione"])):
-            return 400, {"errore": f"il file deve chiamarsi {regole['prefisso']}...{regole['estensione']}, come esce da dove l'hai scaricato"}
+            return 400, {"errore": f"il nome del file deve iniziare con {regole['prefisso']} e finire con {regole['estensione']}, "
+                                   "come esce da dove l'hai scaricato (senza spazi o parentesi aggiunti dal computer)"}
         if lunga <= 0 or lunga > regole["massimo_mb"] * (1 << 20):
             return 413, {"errore": f"il file è vuoto o più grande di {regole['massimo_mb']} MB"}
         cartella = self.imp.p(*CARICATI)
@@ -1200,7 +1306,7 @@ class Servizio:
         parte = os.path.join(cartella, secrets.token_hex(8))
         try:
             for vecchio in os.listdir(cartella):        # avanzi di caricamenti interrotti
-                if time.time() - os.stat(os.path.join(cartella, vecchio)).st_mtime > 3600:
+                if time.time() - os.stat(os.path.join(cartella, vecchio)).st_mtime > 3600 * 3:
                     togli(os.path.join(cartella, vecchio))
             impronta_file, restano = hashlib.sha256(), lunga
             with open(os.open(parte + ".parte", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
@@ -1212,13 +1318,9 @@ class Servizio:
                     impronta_file.update(pezzo)
                     restano -= len(pezzo)
             os.replace(parte + ".parte", parte + ".dato")
+            lavoro = dict(lavoro, id=secrets.token_hex(8), file=os.path.basename(parte) + ".dato", nome=nome,
+                          sha256=impronta_file.hexdigest(), byte=lunga, ora=int(time.time()))
             with self.blocco:
-                if self.in_corso() or any(e_lavoro_vero(n) for n in self.coda()):
-                    togli(parte + ".dato")
-                    return 409, {"errore": "c'e' gia' un lavoro in corso: aspetta che finisca e carica di nuovo"}
-                lavoro = {"tipo": "pacchetto", "id": secrets.token_hex(8), "utente": utente, "modulo": mid,
-                          "file": os.path.basename(parte) + ".dato", "nome": nome, "sha256": impronta_file.hexdigest(),
-                          "byte": lunga, "ora": int(time.time())}
                 self.accoda(lavoro)
             return 200, {"id": lavoro["id"]}
         except OSError:
@@ -1278,6 +1380,8 @@ class Servizio:
         a = next((x for x in (m or {}).get("azioni", []) if x.get("id") == aid), None)
         if not m or not (di_sistema or a):
             return 404, {"errore": "questo pulsante non c'e' piu': ricarica la pagina"}
+        if not di_sistema and a.get("riceve"):
+            return 400, {"errore": "questo pulsante lavora su un file: sceglilo dalla pagina"}
         if aid == "sistema-disinstalla" and not (m.get("classe") == "aggiuntivo" and m["sistema"].get("installato")):
             return 409, {"errore": "si disinstallano solo i moduli aggiuntivi installati: gli altri si possono spegnere"}
         # i campi scritti dall'amministratore: qui un primo controllo, per dirgli subito che cosa non va
@@ -1308,12 +1412,14 @@ class Servizio:
         return (isinstance(d, dict) and int(d.get("scade") or 0) > time.time()
                 and not os.path.exists(self.imp.p(*RITIRATE, gettone)))
 
-    def consegna(self, gettone: str) -> Tuple[int, dict, bytes]:
-        """Da' il file una volta sola. Chi arriva per secondo, o tardi, non lo trova piu'."""
+    def apri_consegna(self, gettone: str) -> Tuple[int, dict, Optional[BinaryIO]]:
+        """Apre il file da dare, una volta sola: chi arriva per secondo, o tardi, non lo trova piu'. Restituisce
+        (codice, quello che se ne sa o l'errore, il file aperto). Il file si da' a pezzi, leggendolo dal disco: puo'
+        essere un backup di qualche GB. Chi lo da' chiama poi consegnato(), che dice se e' arrivato tutto."""
         sparito = (410, {"errore": "questo file non c'è più: è già stato scaricato oppure è scaduto. "
-                                    "Premi di nuovo il pulsante per prepararne un altro."}, b"")
+                                    "Premi di nuovo il pulsante per prepararne un altro."}, None)
         if not RE_GETTONE.match(gettone or ""):
-            return 400, {"errore": "richiesta non valida"}, b""
+            return 400, {"errore": "richiesta non valida"}, None
         d = leggi_json(self.imp.p(*CONSEGNE, gettone + ".json"))
         if not isinstance(d, dict) or int(d.get("scade") or 0) <= time.time() or not isinstance(d.get("nome"), str):
             return sparito
@@ -1328,19 +1434,24 @@ class Servizio:
                 if time.time() - os.stat(os.path.join(segni, vecchio)).st_mtime > 86400:
                     togli(os.path.join(segni, vecchio))
             fd = os.open(self.imp.p(*CONSEGNE, gettone + ".dato"), os.O_RDONLY | os.O_NOFOLLOW)
-            try:
-                st = os.fstat(fd)
-                if not stat.S_ISREG(st.st_mode) or not 0 < st.st_size <= CONSEGNA_MAX:
-                    return sparito
-                with os.fdopen(os.dup(fd), "rb") as f:
-                    corpo = f.read(CONSEGNA_MAX + 1)
-            finally:
-                os.close(fd)
         except OSError:
             return sparito
-        with self.blocco:       # a chi lavora: il file e' stato dato, va tolto dal server
-            self.accoda({"tipo": "consegna", "gettone": gettone})
-        return 200, {"nome": d["nome"]}, corpo
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or not 0 < st.st_size <= CONSEGNA_MAX or st.st_size != d.get("byte"):
+            os.close(fd)
+            return sparito
+        return 200, {"nome": d["nome"], "byte": st.st_size}, os.fdopen(fd, "rb")
+
+    def consegnato(self, gettone: str, arrivato: bool) -> None:
+        """Il file e' stato dato tutto: chi lavora lo toglie dal server. Se il collegamento si e' interrotto a meta'
+        (un backup grande, una rete che cade) il segno si toglie: entro il suo tempo si puo' scaricare di nuovo."""
+        if not RE_GETTONE.match(gettone or ""):
+            return
+        if arrivato:
+            with self.blocco:
+                self.accoda({"tipo": "consegna", "gettone": gettone})
+        else:
+            togli(self.imp.p(*RITIRATE, gettone))
 
     def esito(self, lid: str) -> Tuple[int, dict]:
         if not RE_LAVORO.match(lid):
@@ -1483,6 +1594,29 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
             self.end_headers()
             self.wfile.write(corpo)
 
+        def _manda_file(self, file: BinaryIO, lunga: int, nome: str) -> None:
+            """Da' un file a pezzi, con le stesse regole di sicurezza di tutto il resto: non si tiene in memoria."""
+            self.send_response(200)
+            for chiave, valore in (("Content-Type", "application/octet-stream"), ("Cache-Control", "no-store"),
+                                   ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
+                                   ("Content-Security-Policy", POLITICA_DELLA_PAGINA), ("Referrer-Policy", "no-referrer"),
+                                   ("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()"),
+                                   ("Strict-Transport-Security", "max-age=31536000"),
+                                   ("Cross-Origin-Opener-Policy", "same-origin"), ("Content-Length", str(lunga)),
+                                   ("Content-Disposition", f'attachment; filename="{nome}"')):
+                self.send_header(chiave, valore)
+            self.end_headers()
+            # a pezzi piccoli: ogni scrittura deve finire entro il tempo del collegamento (15 secondi), e con una rete
+            # lenta un pezzo da 1 MB non ci starebbe; uno da 64 KB si', anche a 5 KB al secondo
+            restano = lunga
+            while restano:
+                pezzo = file.read(min(PEZZO_DATO, restano))
+                if not pezzo:
+                    raise OSError("il file si e' accorciato mentre lo davo")
+                self.wfile.write(pezzo)
+                restano -= len(pezzo)
+            self.wfile.flush()
+
         def _utente(self) -> str:
             if diretto is not None:
                 for pezzo in (self.headers.get("Cookie") or "").split(";"):
@@ -1527,11 +1661,20 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
                 origine = urllib.parse.urlsplit(self.headers.get("Origin") or "").netloc
                 if self.headers.get("X-Takit-Console") != "1" or (origine and origine != self.headers.get("Host")):
                     return self._manda(403, {"errore": "richiesta non accettata"})
-                codice, risposta, corpo = servizio.consegna((urllib.parse.parse_qs(u.query).get("id") or [""])[0])
-                if codice != 200:
+                gettone = (urllib.parse.parse_qs(u.query).get("id") or [""])[0]
+                codice, risposta, file = servizio.apri_consegna(gettone)
+                if codice != 200 or file is None:
                     return self._manda(codice, risposta)
-                return self._manda(200, corpo, "application/octet-stream",
-                                   (("Content-Disposition", f'attachment; filename="{risposta["nome"]}"'),))
+                arrivato = False
+                try:
+                    self._manda_file(file, risposta["byte"], risposta["nome"])
+                    arrivato = True
+                except (OSError, ValueError):       # il collegamento e' caduto a meta' (anche ssl e tempo scaduto)
+                    self.close_connection = True
+                finally:
+                    file.close()
+                    servizio.consegnato(gettone, arrivato)
+                return None
             self._manda(404, {"errore": "non trovato"})
 
         def do_POST(self):  # noqa: N802
@@ -1583,12 +1726,15 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
             if not utente or self.headers.get("X-Takit-Console") != "1" or (origine and origine != self.headers.get("Host")):
                 self.close_connection = True       # il file non viene letto: si chiude e basta
                 return self._manda(403, {"errore": "serve il login"})
-            if u.path != "/api/pacchetto":
+            if u.path not in ("/api/pacchetto", "/api/carica"):
                 self.close_connection = True
                 return self._manda(404, {"errore": "non trovato"})
-            q = urllib.parse.parse_qs(u.query)
-            codice, risposta = servizio.ricevi_pacchetto((q.get("modulo") or [""])[0], (q.get("nome") or [""])[0], lunga,
-                                                         self.rfile, utente)
+            q = {k: (v or [""])[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+            if u.path == "/api/carica":         # il file di un pulsante che ne riceve uno (formato 11)
+                codice, risposta = servizio.ricevi_file(q.get("modulo", ""), q.get("azione", ""), q.get("nome", ""), lunga,
+                                                        self.rfile, utente)
+            else:
+                codice, risposta = servizio.ricevi_pacchetto(q.get("modulo", ""), q.get("nome", ""), lunga, self.rfile, utente)
             if codice != 200:
                 self.close_connection = True
             self._manda(codice, risposta)

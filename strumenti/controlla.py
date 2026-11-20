@@ -25,8 +25,12 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 10               # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 11               # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)  # i formati che si leggono: le schede dei formati vecchi restano valide
+# dal formato 11 (20/11/2026, per scaricare e caricare i backup dalla console) un pulsante puo' ricevere un file dal
+# computer di chi amministra ("riceve": il file arriva al file del pulsante in TAKIT_FILE), e il file che consegna puo'
+# essere grande ("consegna.massimo_mb", fino a 20 GB: la console lo da' a pezzi) e avere una parte del nome scelta dal
+# pulsante (un "*" in "consegna.nome": il pulsante scrive il nome intero nel file TAKIT_CONSEGNA_NOME)
 # dal formato 9 (20/11/2026) un dato esportato puo' dire come si rimette ("rimetti": un file .sh del modulo, lanciato
 # dal ripristino a modulo spento, con TAKIT_COPIA_CARTELLA = la cartella con quello che l'esportazione aveva lasciato),
 # e un pulsante puo' durare piu' dei 15 minuti di tutti gli altri ("minuti_massimi", fino a 90: rimettere un backup)
@@ -100,6 +104,10 @@ CHIAVI_AZIONE = ("id", "nome", "descrizione", "file", "argomenti", "evidenza", "
 # e lasciargli un file da scaricare una volta sola ("consegna")
 CHIAVI_AZIONE_FORMATO_4 = ("chiede", "consegna", "ogni_notte")
 CHIAVI_AZIONE_FORMATO_9 = ("minuti_massimi",)
+CHIAVI_AZIONE_FORMATO_11 = ("riceve",)
+CHIAVI_RICEVE = ("nome", "prefisso", "estensione", "massimo_mb")
+RE_ESTENSIONE = re.compile(r"^(\.[a-z0-9]{1,8}){1,3}$")
+MB_MASSIMI = 20480       # un file che si carica o si scarica dalla console: al massimo 20 GB (un backup grande)
 MINUTI_MASSIMI = 90      # un pulsante lungo non dura piu' di un'installazione (ATTESA_SISTEMA della console)
 # I tipi di campo. "password-nuova": una password scelta in quel momento, scritta due volte, mai conservata.
 # "testo": una riga semplice (lettere senza accento, cifre, spazi, punto, trattino). "nome": un nome senza spazi.
@@ -120,8 +128,11 @@ TIPI_CAMPO_DA_CONSERVARE = ("testo", "nome", "paese")     # quelli che si posson
 CAMPI_MASSIMI = 8
 CHIAVI_CAMPO = ("id", "nome", "descrizione", "tipo", "esempio")
 CHIAVI_CONSEGNA = ("nome", "descrizione", "minuti")
+CHIAVI_CONSEGNA_FORMATO_11 = ("massimo_mb",)
 RE_NOME_CONSEGNA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 MINUTI_CONSEGNA = 60                 # un file da scaricare non resta in attesa piu' di cosi'
+CONSEGNA_MB = 64                     # senza "massimo_mb", un file da scaricare non e' piu' grande di cosi'
+RE_PARTE_SCELTA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")   # quello che il pulsante mette al posto di "*"
 PREFISSO_LIBERO = "x-"  # le voci che iniziano cosi' sono del modulo: non vengono mai interpretate
 
 
@@ -288,25 +299,52 @@ def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO) -> L
     return errori
 
 
-def _controlla_consegna(qui: str, consegna, con_dominio: bool = False) -> List[str]:
+def _controlla_consegna(qui: str, consegna, con_dominio: bool = False, dal_11: bool = False) -> List[str]:
     """Il file che un'azione lascia da scaricare, una volta sola (formato 4). Dal formato 10 il nome puo' contenere
     una volta {dominio}: la console ci scrive il dominio del server (per esempio federazione-lab.takit.org.pem), cosi'
-    due file presi da due server non si confondono."""
+    due file presi da due server non si confondono. Dal formato 11 il nome puo' contenere una volta "*", la parte che
+    sceglie il pulsante (per esempio takit-*.tar.gz.gpg: il nome del backup), e "massimo_mb" dice quanto puo' essere
+    grande il file (senza, 64 MB)."""
     if not isinstance(consegna, dict):
         return [f"{qui}: 'consegna' deve essere un oggetto"]
-    errori = [f"{qui}: voce '{k}' non prevista in 'consegna'" for k in sorted(consegna) if k not in CHIAVI_CONSEGNA]
+    permesse = CHIAVI_CONSEGNA + (CHIAVI_CONSEGNA_FORMATO_11 if dal_11 else ())
+    errori = [f"{qui}: voce '{k}' non prevista in 'consegna'" + (" (c'e' dal formato 11)" if k in CHIAVI_CONSEGNA_FORMATO_11 else "")
+              for k in sorted(consegna) if k not in permesse]
     nome = consegna.get("nome")
     if isinstance(nome, str) and con_dominio and nome.count("{dominio}") == 1:
         nome = nome.replace("{dominio}", "dominio")
+    if isinstance(nome, str) and dal_11 and nome.count("*") == 1 and not nome.startswith("*"):
+        nome = nome.replace("*", "x")
     if not isinstance(nome, str) or not RE_NOME_CONSEGNA.match(nome):
         dal_10 = " ({dominio} nel nome c'e' dal formato 10)" if isinstance(nome, str) and "{dominio}" in nome and not con_dominio else ""
-        errori.append(f"{qui}: 'consegna.nome' deve essere il nome del file da scaricare (per esempio certificato.p12){dal_10}")
+        dal_11_ = " (* nel nome c'e' dal formato 11, una volta e non all'inizio)" if isinstance(nome, str) and "*" in nome else ""
+        errori.append(f"{qui}: 'consegna.nome' deve essere il nome del file da scaricare (per esempio certificato.p12){dal_10}{dal_11_}")
     if not isinstance(consegna.get("descrizione"), str) or len(consegna["descrizione"]) > 300:
         errori.append(f"{qui}: 'consegna.descrizione' deve essere una frase (anche vuota, al massimo 300 caratteri)")
     minuti = consegna.get("minuti")
     if not isinstance(minuti, int) or isinstance(minuti, bool) or not 1 <= minuti <= MINUTI_CONSEGNA:
         errori.append(f"{qui}: 'consegna.minuti' deve essere un numero da 1 a {MINUTI_CONSEGNA}: per quanto il file resta da scaricare")
+    if dal_11 and "massimo_mb" in consegna and not _megabyte(consegna["massimo_mb"]):
+        errori.append(f"{qui}: 'consegna.massimo_mb' deve essere un numero da 1 a {MB_MASSIMI}: quanti MB puo' avere il file al massimo")
     return errori
+
+
+def _megabyte(n) -> bool:
+    return isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= MB_MASSIMI
+
+
+def _controlla_riceve(qui: str, riceve) -> List[str]:
+    """Il file che un pulsante riceve dal computer di chi amministra (formato 11): come si chiama e quanto e' grande.
+    La console lo controlla prima di accettarlo; che cosa contiene lo controlla il file del pulsante."""
+    buono = (isinstance(riceve, dict) and set(riceve) == set(CHIAVI_RICEVE)
+             and isinstance(riceve.get("nome"), str) and 0 < len(riceve["nome"].strip()) <= 80
+             and isinstance(riceve.get("prefisso"), str) and RE_PEZZO_DI_NOME.match(riceve["prefisso"])
+             and isinstance(riceve.get("estensione"), str) and RE_ESTENSIONE.match(riceve["estensione"])
+             and _megabyte(riceve.get("massimo_mb")))
+    if buono:
+        return []
+    return [f"{qui}: 'riceve' descrive il file che il pulsante riceve: nome (che cos'e', per esempio \"un backup\"), "
+            f"prefisso e estensione del nome del file (per esempio takit- e .tar.gz.gpg), massimo_mb (da 1 a {MB_MASSIMI})"]
 
 
 def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> List[str]:
@@ -321,7 +359,7 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
     if len(azioni) > AZIONI_MASSIME:
         errori.append(f"{dove}: troppe azioni (al massimo {AZIONI_MASSIME})")
     permesse = (CHIAVI_AZIONE + (CHIAVI_AZIONE_FORMATO_4 if almeno(m, 4) else ())
-                + (CHIAVI_AZIONE_FORMATO_9 if almeno(m, 9) else ()))
+                + (CHIAVI_AZIONE_FORMATO_9 if almeno(m, 9) else ()) + (CHIAVI_AZIONE_FORMATO_11 if almeno(m, 11) else ()))
     visti = set()
     for i, a in enumerate(azioni):
         qui = f"{dove}: azione {i + 1}"
@@ -341,7 +379,8 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
         for k in sorted(a):
             if k not in permesse and not k.startswith(PREFISSO_LIBERO):
                 dal = (" (c'e' dal formato 4)" if k in CHIAVI_AZIONE_FORMATO_4 else
-                       " (c'e' dal formato 9)" if k in CHIAVI_AZIONE_FORMATO_9 else "")
+                       " (c'e' dal formato 9)" if k in CHIAVI_AZIONE_FORMATO_9 else
+                       " (c'e' dal formato 11)" if k in CHIAVI_AZIONE_FORMATO_11 else "")
                 errori.append(f"{qui}: voce '{k}' non prevista in un'azione{dal}")
         if "minuti_massimi" in a and "minuti_massimi" in permesse:
             minuti = a["minuti_massimi"]
@@ -352,7 +391,14 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
             tipi = TIPI_CAMPO + (TIPI_CAMPO_FORMATO_7 if almeno(m, 7) else ()) + (TIPI_CAMPO_FORMATO_10 if almeno(m, 10) else ())
             errori += _controlla_chiede(qui, a["chiede"], tipi)
         if "consegna" in a and "consegna" in permesse:
-            errori += _controlla_consegna(qui, a["consegna"], almeno(m, 10))
+            errori += _controlla_consegna(qui, a["consegna"], almeno(m, 10), almeno(m, 11))
+        if "riceve" in a and "riceve" in permesse:
+            errori += _controlla_riceve(qui, a["riceve"])
+            # il file arriva con il pulsante: niente campi da scrivere, niente file da dare indietro, nessuna conferma
+            # (si e' appena scelto il file), e lo stack da solo non lo preme
+            if any(k in a for k in ("chiede", "consegna", "conferma", "ogni_notte")):
+                errori.append(f"{qui}: un pulsante che riceve un file non puo' anche chiedere qualcosa, consegnare un file, "
+                              "volere una conferma o partire ogni notte")
         if "ogni_notte" in a and "ogni_notte" in permesse:
             # un pulsante che lo stack preme anche da solo: di notte non c'e' nessuno a rispondere
             if a["ogni_notte"] is not True:
@@ -586,9 +632,9 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
             errori.append(f"{dove}: 'controllo.rimedio' vale solo insieme a 'controllo.in_piu'")
         elif pulsante is None:
             errori.append(f"{dove}: 'controllo.rimedio' deve essere l'id di un pulsante di questo modulo")
-        elif any(k in pulsante for k in ("chiede", "consegna", "conferma")):
-            errori.append(f"{dove}: il pulsante del rimedio non puo' chiedere nulla, consegnare un file o volere una conferma: "
-                          "lo preme lo stack, da solo")
+        elif any(k in pulsante for k in ("chiede", "consegna", "conferma", "riceve")):
+            errori.append(f"{dove}: il pulsante del rimedio non puo' chiedere nulla, ricevere o consegnare un file o volere "
+                          "una conferma: lo preme lo stack, da solo")
     for i, d in enumerate(m["dati"]):
         if not isinstance(d, dict):
             continue

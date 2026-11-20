@@ -22,6 +22,10 @@ Uso
   copie.py chiave    --impianto FILE    prepara da scaricare la chiave dei backup (lo lancia la console, con TAKIT_CONSEGNA)
   copie.py elenco    --impianto FILE    i backup che si possono rimettere, qui e nell'archivio fuori dal server
   copie.py rimetti   --impianto FILE    rimette un backup (due righe da standard input: quale, la chiave): vedi ripristino.py
+  copie.py scarica   --impianto FILE    prepara da scaricare un backup (una riga da standard input: quale; lo lancia la
+                                        console, con TAKIT_CONSEGNA e TAKIT_CONSEGNA_NOME): vedi ripristino.py
+  copie.py carica    --impianto FILE    mette tra i backup di questo server quello caricato dalla pagina (lo lancia la
+                                        console, con TAKIT_FILE e TAKIT_FILE_NOME): vedi ripristino.py
 
 Nell'archivio fuori dal server le copie stanno in copie/<dominio>/ e ne restano le ultime 30. "verifica" scarica
 davvero l'ultima che c'e' li' e la riapre.
@@ -34,6 +38,10 @@ sovrappongono mai: lavorano uno alla volta (blocco sul file .in-uso nella cartel
 
 Nella console il modulo si chiama "Backup" (dal 19/11/2026; prima "Copie di sicurezza"). Dove il profilo lo mette
 tra i moduli aggiuntivi si puo' spegnere: nel file dell'impianto la voce "copie" prende "attive": false.
+
+Dal 20/11/2026 (console 2.0.0-alfa.26) un backup si scarica dalla console e si carica dalla console. Quello caricato
+sta nella sottocartella "caricati" della cartella delle copie, da solo (uno nuovo prende il suo posto): li' non lo
+toccano le copie di ogni notte, che delle loro tengono solo le ultime, e il ripristino lo trova come gli altri.
 
 La chiave che cifra le copie e' il segreto COPIE_CHIAVE_CIFRATURA: senza, una copia non si riapre.
 Va conservata anche fuori dal server.
@@ -76,6 +84,7 @@ INVENTARIO = 2
 # quando e' stata consegnata la chiave dei backup.
 STATO_NEL_BACKUP = ("installati.json", "versioni.json", "risposte.json", "pacchetti.json", "chiave-backup.json")
 BLOCCO = ".in-uso"         # nella cartella delle copie: chi copia o rimette lo tiene chiuso finche' lavora
+CARICATI = "caricati"      # nella cartella delle copie: il backup caricato dalla console (uno solo)
 
 
 class Occupato(Exception):
@@ -262,10 +271,74 @@ def copie_presenti(imp: Impianto) -> List[str]:
         return []
 
 
+def cartella_caricati(imp: Impianto) -> str:
+    return os.path.join(imp.copie["cartella"], CARICATI)
+
+
+def copie_caricate(imp: Impianto) -> List[str]:
+    """Il backup caricato dalla console, se c'e' (di solito uno solo)."""
+    try:
+        return sorted(n for n in os.listdir(cartella_caricati(imp)) if RE_NOME_COPIA.match(n))
+    except OSError:
+        return []
+
+
+def _pacchetto_pgp(testa: bytes, da: int) -> Tuple[int, int, int]:
+    """Il pacchetto OpenPGP (RFC 4880/9580) che comincia al byte "da": (tipo, dove comincia il contenuto, quanto e'
+    lungo; -1 se la lunghezza non e' scritta in testa). (-1, 0, 0) se li' non comincia un pacchetto."""
+    if da + 1 >= len(testa) or not testa[da] & 0x80:
+        return -1, 0, 0
+    b = testa[da]
+    if b & 0x40:                                    # intestazione nuova
+        tipo, l1 = b & 0x3F, testa[da + 1]
+        if l1 < 192:
+            return tipo, da + 2, l1
+        if l1 < 224:
+            return (tipo, da + 3, ((l1 - 192) << 8) + testa[da + 2] + 192) if da + 2 < len(testa) else (-1, 0, 0)
+        if l1 == 255:
+            return (tipo, da + 6, int.from_bytes(testa[da + 2:da + 6], "big")) if da + 5 < len(testa) else (-1, 0, 0)
+        return tipo, da + 2, -1                     # lunghezza a pezzi: va bene solo per i dati cifrati
+    tipo, quanti = (b >> 2) & 0x0F, b & 3           # intestazione vecchia (quella che gpg usa per la chiave)
+    if quanti == 3:
+        return tipo, da + 1, -1
+    n = (1, 2, 4)[quanti]
+    return (tipo, da + 1 + n, int.from_bytes(testa[da + 1:da + 1 + n], "big")) if da + n < len(testa) else (-1, 0, 0)
+
+
+def difetto_del_backup(percorso: str) -> str:
+    """Perche' un file non sembra un backup dello stack, oppure "". Senza la chiave non si apre: si guarda solo com'e'
+    fatto. Un backup e' quello che esce da "gpg --symmetric": prima la chiave della sessione cifrata con una password
+    (pacchetto 3), poi i dati cifrati e protetti da modifiche (pacchetto 18, o 20 per i gpg piu' nuovi)."""
+    try:
+        with open(percorso, "rb") as f:
+            testa = f.read(4096)
+            grande = os.fstat(f.fileno()).st_size
+    except OSError:
+        return "non si riesce a leggere"
+    if testa.startswith(b"-----BEGIN PGP"):
+        return "è un file gpg scritto come testo: i backup dello stack sono binari"
+    tipo, inizio, lungo = _pacchetto_pgp(testa, 0)
+    if tipo != 3 or not 4 <= lungo <= 512 or testa[inizio:inizio + 1] not in (b"\x04", b"\x05", b"\x06"):
+        return "non è un file cifrato con una password da gpg, come i backup dello stack"
+    dove = inizio + lungo
+    while True:                                     # si puo' cifrare per piu' password: altri pacchetti 3
+        tipo, inizio, lungo = _pacchetto_pgp(testa, dove)
+        if tipo != 3 or lungo < 0:
+            break
+        dove = inizio + lungo
+    if tipo not in (18, 20):
+        return "è cifrato con una password, ma i dati dentro non sono protetti come quelli dei backup dello stack"
+    if lungo >= 0 and inizio + lungo > grande:
+        return "è più corto di quello che dice la sua intestazione: non è arrivato intero"
+    if grande < 64:
+        return "è troppo piccolo per essere un backup"
+    return ""
+
+
 def grandezza(n: int) -> str:
     for unita in ("byte", "KB", "MB", "GB"):
         if n < 1024 or unita == "GB":
-            return f"{n:.0f} {unita}" if unita == "byte" else f"{n:.1f} {unita}"
+            return f"{n:.0f} {unita}" if unita == "byte" else f"{n:.1f} {unita}".replace(".", ",")      # all'italiana
         n /= 1024
     return ""
 
@@ -754,7 +827,7 @@ def consegna_chiave(imp: Impianto) -> int:
 def main(argomenti=None) -> int:
     ap = argparse.ArgumentParser(description="Copie di sicurezza dello stack.")
     ap.add_argument("comando", choices=("copia", "verifica", "stato", "attiva", "disattiva", "archivio", "chiave",
-                                        "elenco", "rimetti"))
+                                        "elenco", "rimetti", "scarica", "carica"))
     ap.add_argument("--impianto", required=True)
     ap.add_argument("--da-solo", action="store_true",
                     help="e' il giro di ogni notte: se i backup automatici sono spenti non fa nulla")
@@ -764,10 +837,14 @@ def main(argomenti=None) -> int:
     except ValueError as e:
         print(f"ERRORE: {e}")
         return 2
-    if a.comando in ("elenco", "rimetti"):
+    if a.comando in ("elenco", "rimetti", "scarica", "carica"):
         import ripristino                      # qui e non in cima: ripristino.py usa questo file
         if a.comando == "elenco":
             return ripristino.elenca(imp)
+        if a.comando == "scarica":
+            return ripristino.scarica(imp, sys.stdin.read().split("\n"))
+        if a.comando == "carica":
+            return ripristino.carica(imp)
         return ripristino.rimetti(a.impianto, imp, sys.stdin.read().split("\n"))
     if a.comando in ("attiva", "disattiva"):
         return accendi_o_spegni(a.impianto, imp, a.comando == "attiva")

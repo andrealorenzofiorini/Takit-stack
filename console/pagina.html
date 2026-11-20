@@ -303,7 +303,8 @@ let ripreso=false;           /* l'operazione attesa viene da prima di un ricaric
 const DI_PRIMA={"console":"sistema"};
 const schedaDaIndirizzo=()=>{const s=decodeURIComponent(location.hash.slice(1))||"stato";return Object.prototype.hasOwnProperty.call(DI_PRIMA,s)?DI_PRIMA[s]:s;};
 let scheda=schedaDaIndirizzo();
-let carico=null;   /* il file che si sta caricando: {modulo, nome, fatto (0-100), errore} */
+let carico=null;   /* il file che si sta caricando: {modulo, azione (formato 11, "" per il pacchetto), nome, fatto (0-100), errore} */
+let scaricando=null;   /* il file che si sta scaricando: {gettone, fatto, tutto} */
 let campiAperti=false;   /* l'amministratore sta scrivendo in un campo: la pagina non si ridisegna sotto le sue mani */
 const esiti=new Map();
 const VERSIONE_PAGINA="@@VERSIONE@@";
@@ -353,7 +354,10 @@ function percheNonRisponde(e){
   if(!e.codice)return "il collegamento con la console non riesce";
   return "la console risponde «"+e.message+"»";
 }
-function occupato(){return !!(stato&&(stato.in_corso||stato.in_coda))||!!atteso;}
+/* un file che va o viene (un backup puo' metterci minuti): intanto la pagina non si ricarica da sola. Mentre si carica
+   i pulsanti aspettano (alla fine parte il suo lavoro); mentre si scarica no: al server non serve niente */
+function trasferendo(){return !!((carico&&carico.fatto>=0)||scaricando);}
+function occupato(){return !!(stato&&(stato.in_corso||stato.in_coda))||!!atteso||!!(carico&&carico.fatto>=0);}
 /* i pulsanti sono fermi mentre si lavora e quando le schede hanno errori */
 function fermi(){return occupato()||!!(stato&&stato.fermo);}
 function annuncia(testo){const a=document.getElementById("avviso-basso");a.textContent=testo;a.classList.add("su");
@@ -467,30 +471,56 @@ function corpoRisultato(e,conTitolo){
   }
   return k;
 }
-/* scaricare consuma il file: lo chiede la pagina, con la sua intestazione, non un collegamento */
-async function scarica(c){
+/* scaricare consuma il file: lo chiede la pagina, con la sua intestazione, non un collegamento. Un file grande (un
+   backup) arriva a pezzi: la pagina dice a che punto e'; se il collegamento cade a meta' il file resta sul server */
+async function scarica(c,avanza){
   if(FINTO)throw new Error("Questa è un'anteprima: non c'è nessun file da scaricare.");
-  const r=await fetch("/api/consegna?id="+encodeURIComponent(c.gettone),{cache:"no-store",headers:{"X-Takit-Console":"1"}});
+  let r;
+  try{r=await fetch("/api/consegna?id="+encodeURIComponent(c.gettone),{cache:"no-store",headers:{"X-Takit-Console":"1"}});}
+  catch(x){throw new Error("La console non risponde: controlla il collegamento e riprova.");}
   if(!r.ok){let d={};try{d=await r.json();}catch(e){}
-    const x=new Error(d.errore||("errore "+r.status));x.sparito=r.status===410;throw x;}
-  const u=URL.createObjectURL(await r.blob()),a=el("a");a.href=u;a.download=c.nome;a.hidden=true;
+    const x=new Error(maiuscola(d.errore||("errore "+r.status)));x.sparito=r.status===410;throw x;}
+  const tutto=Number(r.headers.get("Content-Length"))||c.byte||0;let dato=null;
+  try{
+    /* due copie dello stesso flusso: una la conta, l'altra la mette da parte il browser (sul disco, se e' grande) */
+    if(avanza&&tutto>4194304&&r.body&&r.body.tee){
+      const [uno,due]=r.body.tee(),pronto=new Response(uno).blob(),l=due.getReader();let fatto=0;
+      for(;;){const {done,value}=await l.read();if(done)break;fatto+=value.length;avanza(fatto,tutto);}
+      dato=await pronto;
+    }else dato=await r.blob();
+  }catch(x){dato=null;}
+  if(!dato||(tutto&&dato.size!==tutto))throw new Error("Lo scaricamento si è interrotto prima della fine: riprova. "+
+    "Se il file non è più sul server, premi di nuovo il pulsante che lo prepara.");
+  const u=URL.createObjectURL(dato),a=el("a");a.href=u;a.download=c.nome;a.hidden=true;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
 }
+/* lo stesso risultato puo' stare in vista in piu' punti: si ridisegnano tutti */
+function rifaiConsegna(e){for(const z of document.querySelectorAll('[data-consegna="'+e.consegna.gettone+'"]'))z.replaceWith(bloccoConsegna(e));}
+function avanzaScarico(gettone,fatto,tutto){
+  const quanto=Math.floor(fatto*100/tutto);if(!scaricando||scaricando.gettone!==gettone||quanto===scaricando.fatto)return;scaricando.fatto=quanto;
+  for(const z of document.querySelectorAll('[data-consegna="'+gettone+'"]')){const b=z.querySelector(".avanzo"),q=z.querySelector(".quanto");
+    if(b)b.style.width=quanto+"%";if(q)q.textContent=quanto+"% di "+grande(tutto);}
+}
 function bloccoConsegna(e){
-  const c=e.consegna,z=el("div","consegna");
+  const c=e.consegna,z=el("div","consegna");z.dataset.consegna=c.gettone;
   if(c.scaricato){z.classList.add("spenta");z.append(el("strong",null,c.nome+" scaricato"));
     z.append(el("div","tenue","Lo trovi tra i file scaricati dal browser. Dal server è stato cancellato."));return z;}
-  if(c.pronta===false||c.scade*1000<Date.now()){z.classList.add("spenta");z.append(el("strong",null,c.nome+" non è più sul server"));
+  const mio=scaricando&&scaricando.gettone===c.gettone?scaricando:null;
+  if(!mio&&(c.pronta===false||c.scade*1000<Date.now())){z.classList.add("spenta");z.append(el("strong",null,c.nome+" non è più sul server"));
     z.append(el("div","tenue","È già stato scaricato oppure è scaduto. Se ti serve ancora, premi di nuovo il pulsante che lo prepara."));return z;}
-  z.append(el("strong",null,c.nome+" è pronto"));
+  z.append(el("strong",null,c.nome+" è pronto"+(c.byte>=1048576?" ("+grande(c.byte)+")":"")));
+  if(mio){
+    const f=el("div","binario"),b=el("div","avanzo");b.style.width=mio.fatto+"%";f.append(b);z.append(f);
+    z.append(el("p","tenue quanto",mio.fatto+"% di "+grande(mio.tutto)));
+    z.append(el("p","tenue","Non chiudere questa pagina finché non ha finito."));return z;}
   const ora=new Date(c.scade*1000).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
   z.append(el("div","tenue","Si scarica una volta sola, entro le "+ora+". Poi viene cancellato dal server."));
-  const g=el("div","riga"),sb=el("p","sbaglio");sb.hidden=true;sb.setAttribute("role","alert");
+  const g=el("div","riga"),sb=el("p","sbaglio");sb.setAttribute("role","alert");sb.hidden=!c.errore;sb.textContent=c.errore||"";
   const b=el("button","deciso","Scarica "+c.nome);b.type="button";
-  b.addEventListener("click",async()=>{b.disabled=true;sb.hidden=true;
-    try{await scarica(c);c.scaricato=true;z.replaceWith(bloccoConsegna(e));annuncia("Scaricato: "+c.nome);}
-    catch(x){if(x.sparito){c.pronta=false;z.replaceWith(bloccoConsegna(e));return;}
-      b.disabled=false;sb.textContent=x.message;sb.hidden=false;}});
+  b.addEventListener("click",async()=>{b.disabled=true;c.errore="";scaricando={gettone:c.gettone,fatto:0,tutto:c.byte||0};rifaiConsegna(e);
+    try{await scarica(c,(fatto,tutto)=>avanzaScarico(c.gettone,fatto,tutto));c.scaricato=true;annuncia("Scaricato: "+c.nome);}
+    catch(x){if(x.sparito)c.pronta=false;else c.errore=x.message;}
+    scaricando=null;rifaiConsegna(e);});
   g.append(b);z.append(g);z.append(sb);return z;
 }
 function cartaRisultato(e){
@@ -1047,6 +1077,7 @@ function apriCampi(zona,m,a,ritorno){
 function filaAzione(contenitore,m,a,classe){
   const zona=el("div","conferma");zona.hidden=true;
   const b=fila(a.nome,(a.descrizione||"")+(a.ogni_notte?" Lo stack lo fa anche da solo, ogni notte.":""),null,()=>{
+    if(a.riceve){zonaFile(zona,m,a,b,true);return;}
     if(a.chiede&&a.chiede.length){apriCampi(zona,m,a,b);return;}
     if(!a.conferma){lancia({modulo:m.id,azione:a.id},null,a.nome);return;}
     zona.hidden=false;zona.replaceChildren(el("div",null,a.conferma));const g=el("div","riga");
@@ -1054,26 +1085,57 @@ function filaAzione(contenitore,m,a,classe){
     g.append(pulsante("Annulla","",()=>{zona.hidden=true;b.focus();}));zona.append(g);g.firstChild.focus();
   },classe);
   b.disabled=fermi();inFila(contenitore,b,true);contenitore.append(zona);
+  /* il file di questo pulsante che si sta caricando, o che non e' stato accettato, resta in vista */
+  if(a.riceve&&carico&&carico.modulo===m.id&&carico.azione===a.id)zonaFile(zona,m,a,b,false);
 }
-function grande(n){return n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" KB";}
-/* manda un file al server cosi' com'e', mostrando a che punto e'; il controllo vero lo fa il server dopo */
-function caricaFile(m,file){
-  const pk=m.pacchetto;carico={modulo:m.id,nome:file.name,fatto:0,errore:""};
+function grande(n){return n>=1073741824?(n/1073741824).toFixed(1).replace(".",",")+" GB":n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" KB";}
+const megabyte=mb=>mb>=1024?String(Math.round(mb/102.4)/10).replace(".",",")+" GB":mb+" MB";
+/* manda un file al server cosi' com'e', mostrando a che punto e'; il controllo vero lo fa il server dopo. E' il
+   pacchetto che un modulo aspetta, oppure (formato 11, con "a") il file di un pulsante che ne riceve uno */
+function caricaFile(m,file,a){
+  const pk=a?a.riceve:m.pacchetto;carico={modulo:m.id,azione:a?a.id:"",nome:file.name,fatto:0,errore:""};
   const fine=testo=>{carico.errore=testo;carico.fatto=-1;disegna(true);};
-  if(!file.name.startsWith(pk.prefisso)||!file.name.endsWith(pk.estensione))return fine("Il file deve chiamarsi "+pk.prefisso+"…"+pk.estensione+", come esce da dove l'hai scaricato.");
-  if(file.size>pk.massimo_mb*1048576)return fine("Il file è più grande di "+pk.massimo_mb+" MB: non sembra quello giusto.");
+  if(!file.name.startsWith(pk.prefisso)||!file.name.endsWith(pk.estensione))return fine("Il nome del file deve iniziare con "+pk.prefisso+" e finire con "+pk.estensione+", come esce da dove l'hai scaricato.");
+  if(!file.size)return fine("Il file è vuoto: non sembra quello giusto.");
+  if(file.size>pk.massimo_mb*1048576)return fine("Il file è più grande di "+megabyte(pk.massimo_mb)+": non sembra quello giusto.");
   if(FINTO)return fine("Questa è un'anteprima: il file non viene caricato.");
   disegna(true);
-  const x=new XMLHttpRequest();x.open("PUT","/api/pacchetto?modulo="+encodeURIComponent(m.id)+"&nome="+encodeURIComponent(file.name));
+  const x=new XMLHttpRequest(),dove=a?"/api/carica?modulo="+encodeURIComponent(m.id)+"&azione="+encodeURIComponent(a.id):"/api/pacchetto?modulo="+encodeURIComponent(m.id);
+  x.open("PUT",dove+"&nome="+encodeURIComponent(file.name));
   x.setRequestHeader("X-Takit-Console","1");
   x.upload.onprogress=e=>{if(!e.lengthComputable)return;carico.fatto=Math.floor(e.loaded*100/e.total);
     const b=document.getElementById("barra-carico"),t=document.getElementById("testo-carico");
     if(b)b.style.width=carico.fatto+"%";if(t)t.textContent=carico.fatto+"% di "+grande(file.size);};
   x.onerror=()=>fine("Il caricamento si è interrotto: controlla il collegamento e riprova.");
+  x.onabort=()=>fine("Caricamento interrotto: sul server non è rimasto niente.");
+  carico.ferma=()=>x.abort();
   x.onload=()=>{let d={};try{d=JSON.parse(x.responseText);}catch(e){}
-    if(x.status!==200)return fine(d.errore||("errore "+x.status));
-    carico=null;atteso=d.id;attesoDa=Date.now();stato.in_coda=true;disegna(true);aggiorna();};
+    if(x.status!==200){const t=maiuscola(d.errore||("errore "+x.status));return fine(t+(/[.!?]$/.test(t)?"":"."));}
+    carico=null;ultimoErrore="";atteso=d.id;attesoDa=Date.now();ripreso=false;ricorda(atteso);stato.in_coda=true;disegna(true);aggiorna();};
   x.send(file);
+}
+function bottoneFerma(mio){const g=el("div","riga"),b=el("button",null,"Interrompi il caricamento");b.type="button";
+  b.addEventListener("click",()=>{if(mio.ferma)mio.ferma();});g.append(b);return g;}
+/* un pulsante che riceve un file (formato 11): si sceglie il file, poi si vede a che punto e' il caricamento. Quello
+   che sta succedendo e' in "carico": se la pagina si ridisegna, questa parte torna com'era */
+function zonaFile(zona,m,a,ritorno,daMe){
+  const r=a.riceve,mio=carico&&carico.modulo===m.id&&carico.azione===a.id?carico:null;
+  zona.className="campi";zona.hidden=false;zona.replaceChildren();
+  if(mio&&mio.fatto>=0){zona.append(el("div",null,"Carico "+mio.nome+"…"));
+    const f=el("div","binario"),b=el("div","avanzo");b.id="barra-carico";b.style.width=mio.fatto+"%";f.append(b);zona.append(f);
+    const t=el("p","tenue",mio.fatto+"%");t.id="testo-carico";zona.append(t);
+    zona.append(el("p","tenue","Non chiudere questa pagina finché non ha finito."));zona.append(bottoneFerma(mio));return;}
+  campiAperti=true;
+  if(mio&&mio.errore){const n=el("div","nota");n.append(el("strong",null,"File non caricato"));n.append(el("div",null,mio.errore));zona.append(n);}
+  zona.append(el("p","sopra","Scegli "+r.nome+" dal tuo computer: il nome inizia con "+r.prefisso+" e finisce con "+r.estensione+", al massimo "+megabyte(r.massimo_mb)+
+    ". Mentre si carica non chiudere la pagina."));
+  /* il browser filtra per l'ultima parte del nome: con ".tar.gz.gpg" qualche sistema non mostrerebbe nessun file */
+  const scelta=el("input");scelta.type="file";scelta.accept="."+r.estensione.split(".").pop();scelta.hidden=true;
+  scelta.addEventListener("change",()=>{if(scelta.files.length)caricaFile(m,scelta.files[0],a);});
+  const g=el("div","riga"),vai2=el("button","deciso","Scegli il file");vai2.type="button";vai2.addEventListener("click",()=>scelta.click());
+  const no=el("button",null,"Annulla");no.type="button";
+  no.addEventListener("click",()=>{if(mio)carico=null;campiAperti=false;zona.hidden=true;zona.replaceChildren();ritorno.focus();});
+  g.append(vai2);g.append(no);zona.append(scelta);zona.append(g);if(daMe)vai2.focus();
 }
 function cartaPacchetto(m){
   const pk=m.pacchetto,k=el("section","carta");k.append(el("h2",null,pk.nome));
@@ -1082,11 +1144,11 @@ function cartaPacchetto(m){
     const r=el("div","el");r.append(segno("ok"));r.append(el("span","t","Caricato "+quando(c.quando)+" da "+c.utente));l.append(r);
     const v=(a,b)=>{const e=el("div","el voce2");e.append(el("span",null,a));e.append(el("span","mono",b));l.append(e);};
     v("File",c.nome);v("Grandezza",grande(c.byte));v("Impronta sha256",c.sha256);k.append(l);}
-  const mio=carico&&carico.modulo===m.id?carico:null;
+  const mio=carico&&carico.modulo===m.id&&!carico.azione?carico:null;
   if(mio&&mio.fatto>=0){const z=el("div","gruppo");z.append(el("div",null,"Carico "+mio.nome+"…"));
     const f=el("div","binario"),b=el("div","avanzo");b.id="barra-carico";b.style.width=mio.fatto+"%";f.append(b);z.append(f);
     const t=el("p","tenue",mio.fatto+"%");t.id="testo-carico";z.append(t);
-    z.append(el("p","tenue","Non chiudere questa pagina finché non ha finito."));k.append(z);return k;}
+    z.append(el("p","tenue","Non chiudere questa pagina finché non ha finito."));z.append(bottoneFerma(mio));k.append(z);return k;}
   if(mio&&mio.errore){const n=el("div","nota");n.append(el("strong",null,"File non caricato"));n.append(el("div",null,mio.errore));k.append(n);}
   const z=el("div","gruppo"),scelta=el("input");z.style.marginTop="14px";scelta.type="file";scelta.accept=pk.estensione;scelta.hidden=true;
   scelta.addEventListener("change",()=>{if(scelta.files.length)caricaFile(m,scelta.files[0]);});
@@ -1105,7 +1167,7 @@ function pannelloModulo(p,m){
   t.append(d);p.append(t);
   cartelloFermo(p);
   if(m.pacchetto){const c=cartaPacchetto(m);
-    if(m.pacchetto.caricato&&!(carico&&carico.modulo===m.id)){const d=elencoChiuso(m.pacchetto.nome+": caricato",0,"pacchetto");d.append(c);p.append(d);}
+    if(m.pacchetto.caricato&&!(carico&&carico.modulo===m.id&&!carico.azione)){const d=elencoChiuso(m.pacchetto.nome+": caricato",0,"pacchetto");d.append(c);p.append(d);}
     else p.append(c);}
   if(m.id==="sorveglianza"){p.append(cartaControlli("","Controlli del server"));p.append(cartaControlli("sicurezza","Sicurezza del server"));}
   const due=el("div","due");
@@ -1137,8 +1199,8 @@ function pannelloModulo(p,m){
     z.append(el("div",null,"Questo modulo è stato installato prima che la console li chiedesse. Scrivili adesso."));
     const g=el("div","gruppo");rivedi(g,"Scrivi i dati","Non cambia nulla da solo: i dati vengono solo salvati.");z.append(g);k.append(z);
   }
-  /* un'azione che chiede qualcosa sta sempre in una riga: i suoi campi si aprono li' sotto */
-  const chiede=a=>!!(a.chiede&&a.chiede.length);
+  /* un'azione che chiede qualcosa, o che riceve un file, sta sempre in una riga: i suoi campi si aprono li' sotto */
+  const chiede=a=>!!(a.chiede&&a.chiede.length)||!!a.riceve;
   /* un pezzo dello stack tra gli aggiuntivi: "attiva" c'e' solo quando non e' in uso, "disattiva" solo quando lo e';
      finche' non e' in uso il pulsante grande e' quello che lo mette in uso */
   const fuori=delloStack(m)&&!inUso(m);
@@ -1313,7 +1375,7 @@ async function aggiorna(){
     }
     disegna(false);
     // dopo un aggiornamento della console la pagina aperta e' quella vecchia: si ricarica da sola, una volta
-    if(!FINTO&&stato.console&&stato.console!==VERSIONE_PAGINA&&!occupato()){
+    if(!FINTO&&stato.console&&stato.console!==VERSIONE_PAGINA&&!occupato()&&!trasferendo()){
       let fatto=false;try{fatto=sessionStorage.getItem("ricaricata")===stato.console;sessionStorage.setItem("ricaricata",stato.console);}catch(e){fatto=true;}
       if(!fatto){location.reload();return;}
     }

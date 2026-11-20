@@ -2,8 +2,11 @@
 """Rimettere un backup: i moduli tornano com'erano quando il backup e' stato fatto.
 
 Lo lanciano i pulsanti della pagina Backup, attraverso copie.py:
-  copie.py elenco  --impianto FILE    i backup che si possono rimettere: su questo server e nell'archivio fuori
+  copie.py elenco  --impianto FILE    i backup che si possono rimettere: su questo server, caricato dalla console e
+                                      nell'archivio fuori
   copie.py rimetti --impianto FILE    due righe da standard input: quale backup ("ultimo" o il suo nome) e la chiave
+  copie.py scarica --impianto FILE    una riga da standard input: quale backup preparare da scaricare (dalla alfa.26)
+  copie.py carica  --impianto FILE    il backup caricato dalla pagina, che la console passa in TAKIT_FILE (dalla alfa.26)
 
 Vale per due casi, con lo stesso programma:
 - lo stesso server, con i moduli installati (un dato cancellato per sbaglio, un aggiornamento andato male);
@@ -143,6 +146,25 @@ def backup_qui(imp: Impianto) -> List[Tuple[str, int]]:
     return trovati
 
 
+def backup_caricati(imp: Impianto) -> List[Tuple[str, int]]:
+    """Il backup caricato dalla console (alfa.26): sta in una cartella sua, dove le copie di ogni notte non lo toccano."""
+    trovati = []
+    for n in copie.copie_caricate(imp) if imp.copie else []:
+        try:
+            trovati.append((n, os.path.getsize(os.path.join(copie.cartella_caricati(imp), n))))
+        except OSError:
+            pass
+    return trovati
+
+
+DOVE = {"qui": "su questo server", "caricato": "caricato dalla console", "fuori": "fuori dal server"}
+
+
+def percorso_del_backup(imp: Impianto, dove: str, nome: str) -> str:
+    """Dove sta su questo server un backup scelto con scegli() ("fuori" non sta qui: va scaricato)."""
+    return os.path.join(copie.cartella_caricati(imp) if dove == "caricato" else imp.copie["cartella"], nome)
+
+
 def backup_fuori(imp: Impianto) -> Tuple[List[Tuple[str, int]], str]:
     """I backup di questo dominio nell'archivio fuori dal server, dal piu' vecchio. Restituisce (elenco, errore)."""
     a = copie.archivio_di(imp)
@@ -163,6 +185,11 @@ def elenca(imp: Impianto) -> int:
         print(f"  {nome_corto(n)}   {quando(n)}   {copie.grandezza(b)}")
     if not qui:
         print("  nessuno")
+    caricati = backup_caricati(imp)
+    if caricati:
+        print("\n== Backup caricato dalla console")
+        for n, b in reversed(caricati):
+            print(f"  {nome_corto(n)}   {quando(n)}   {copie.grandezza(b)}")
     fuori, errore = backup_fuori(imp)
     if copie.archivio_di(imp):
         print("\n== Backup nell'archivio fuori dal server")
@@ -173,7 +200,7 @@ def elenca(imp: Impianto) -> int:
         elif not fuori:
             print("  nessuno")
     print("\n== In breve")
-    tutti = sorted(set(n for n, _ in qui) | set(n for n, _ in fuori))
+    tutti = sorted(set(n for n, _ in qui) | set(n for n, _ in caricati) | set(n for n, _ in fuori))
     if errore:
         print(f"ERRORE: l'archivio fuori dal server non risponde ({errore[:120]}): qui sopra solo i backup di questo server.")
     if not tutti:
@@ -182,32 +209,174 @@ def elenca(imp: Impianto) -> int:
               "prima \"Imposta l'archivio fuori dal server\" con i dati di quello di prima."))
         return 1 if errore else 0
     ultimo = tutti[-1]
-    print(f"✔ {len(qui)} backup su questo server" + (f", {len(fuori)} nell'archivio fuori dal server" if copie.archivio_di(imp) else "")
+    print(f"✔ {len(qui)} backup su questo server" + (", 1 caricato dalla console" if caricati else "")
+          + (f", {len(fuori)} nell'archivio fuori dal server" if copie.archivio_di(imp) else "")
           + f". Il più recente è {nome_corto(ultimo)}, {quando(ultimo)}.")
     print("  Per rimetterne uno: \"Rimetti un backup\", scrivendo \"ultimo\" oppure il suo nome (per esempio "
           f"{nome_corto(ultimo)}) e la chiave dei backup.")
     return 1 if errore else 0
 
 
-def scegli(imp: Impianto, quale: str) -> Tuple[str, str, str, List[str]]:
-    """Quale backup rimettere. Restituisce (dove: "qui" o "fuori", nome del file, errore, note)."""
-    qui = [n for n, _ in backup_qui(imp)]
+def trovati(imp: Impianto) -> Tuple[Dict[str, Tuple[str, int]], List[str]]:
+    """Tutti i backup che si possono rimettere o scaricare: nome -> (dove, grandezza). Se lo stesso backup sta in piu'
+    posti vale il piu' vicino: su questo server, poi quello caricato dalla console, poi l'archivio fuori dal server."""
     fuori, errore = backup_fuori(imp)
-    fuori = [n for n, _ in fuori]
+    tutti = {n: ("fuori", b) for n, b in fuori}
+    tutti.update({n: ("caricato", b) for n, b in backup_caricati(imp)})
+    tutti.update({n: ("qui", b) for n, b in backup_qui(imp)})
     note = [f"l'archivio fuori dal server non risponde ({errore[:120]}): ho guardato solo su questo server"] if errore else []
+    return tutti, note
+
+
+def scegli(imp: Impianto, quale: str, gia_trovati=None) -> Tuple[str, str, str, List[str]]:
+    """Quale backup rimettere o scaricare. Restituisce (dove: "qui", "caricato" o "fuori", nome del file, errore, note).
+    "gia_trovati": quello che trovati() ha gia' detto (per non chiedere due volte all'archivio fuori dal server)."""
+    tutti, note = gia_trovati or trovati(imp)
     if quale == "ultimo":
-        tutti = sorted(set(qui) | set(fuori))
         if not tutti:
-            return "", "", ("non c'è nessun backup da rimettere: su questo server non ce ne sono"
-                            + (", e nell'archivio fuori dal server nemmeno" if copie.archivio_di(imp) and not errore else "")
+            fuori_detto = copie.archivio_di(imp) and not note
+            return "", "", ("non c'è nessun backup: su questo server non ce ne sono"
+                            + (", e nell'archivio fuori dal server nemmeno" if fuori_detto else "")
                             + ("" if copie.archivio_di(imp) else ", e l'archivio fuori dal server non è impostato")), note
-        nome = tutti[-1]
+        nome = max(tutti)
     else:
         nome = quale + FINE_DEL_NOME
-        if nome not in qui and nome not in fuori:
+        if nome not in tutti:
             return "", "", (f"il backup {quale} non c'è, né su questo server né nell'archivio fuori dal server. "
                             "Quelli che ci sono li mostra \"Mostra i backup\""), note
-    return ("qui" if nome in qui else "fuori"), nome, "", note
+    return tutti[nome][0], nome, "", note
+
+
+def quale_scritto(scritto: str) -> str:
+    """Quello che l'amministratore ha scritto per dire quale backup: "ultimo", oppure il nome senza la fine (anche se
+    l'ha incollato con .tar.gz.gpg in fondo). "" se non si capisce."""
+    quale = nome_corto(scritto.strip())
+    if quale.lower() in ("ultimo", "l'ultimo", "ultima", "l'ultima"):
+        return "ultimo"
+    return quale if RE_QUALE.match(quale) else ""
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Scaricare un backup dalla console, e caricarne uno (dalla alfa.26)
+
+def scarica(imp: Impianto, righe: List[str]) -> int:
+    """Prepara da scaricare un backup ("ultimo" o per nome): da questo server, quello caricato o dall'archivio fuori.
+    Lo lancia la console: il file va in TAKIT_CONSEGNA, il suo nome in TAKIT_CONSEGNA_NOME."""
+    print("== Backup da scaricare")
+    dove_file, dove_nome = os.environ.get("TAKIT_CONSEGNA", ""), os.environ.get("TAKIT_CONSEGNA_NOME", "")
+    if not dove_file or not dove_nome:
+        print("\n== In breve\nERRORE: questo comando lo lancia la console, che prepara il file da scaricare.")
+        return 2
+    quale = quale_scritto((righe + [""])[0])
+    if not quale:
+        print("\n== In breve\nERRORE: scrivi \"ultimo\" oppure il nome di un backup, come takit-20261120-034000 (li mostra "
+              "\"Mostra i backup\").")
+        return 2
+    if not imp.copie:
+        print("\n== In breve\nERRORE: nel file dell'impianto manca la voce 'copie': non so dove cercare i backup.")
+        return 2
+    try:
+        with copie.blocco(imp):
+            return _scarica(imp, quale, dove_file, dove_nome)
+    except copie.Occupato:
+        print("\n== In breve\nERRORE: una copia o un ripristino sono in corso. Riprova quando hanno finito.")
+        return 1
+
+
+def _scarica(imp: Impianto, quale: str, dove_file: str, dove_nome: str) -> int:
+    tutti, note = trovati(imp)
+    dove, nome, errore, _ = scegli(imp, quale, (tutti, note))
+    for n in note:
+        print(f"! {n[:1].upper()}{n[1:]}.")
+    if errore:
+        print(f"\n== In breve\nERRORE: {errore[:1].upper()}{errore[1:]}.")
+        return 2
+    grande = tutti[nome][1]
+    print(f"  backup: {nome_corto(nome)}, {quando(nome)}, {copie.grandezza(grande)} ({DOVE[dove]})", flush=True)
+    libero = shutil.disk_usage(os.path.dirname(dove_file)).free
+    if libero < grande + MARGINE:
+        print(f"\n== In breve\nERRORE: sul disco non c'è abbastanza spazio per prepararlo: servono "
+              f"{copie.grandezza(grande + MARGINE)}, liberi {copie.grandezza(libero)}. \"Libera spazio sul disco\", "
+              "nella pagina Sistema, e riprova.")
+        return 1
+    try:
+        if dove == "fuori":
+            print("  lo scarico dall'archivio fuori dal server...", flush=True)
+            copie.archivio_di(imp).scarica(copie.cartella_fuori(imp) + nome, dove_file)
+        else:
+            shutil.copyfile(percorso_del_backup(imp, dove, nome), dove_file)
+        os.chmod(dove_file, 0o600)
+        scrivi(dove_nome, nome + "\n", 0o600)
+    except (archivio_s3.Errore, OSError) as e:
+        togli(dove_file)
+        print(f"\n== In breve\nERRORE: non sono riuscito a prepararlo: {str(e)[:200]}")
+        return 1
+    print("\n== In breve")
+    print(f"✔ Il backup {nome_corto(nome)} ({quando(nome)}, {copie.grandezza(grande)}) è pronto da scaricare.")
+    print("  È cifrato: senza la chiave dei backup non si apre. Conservalo lontano da questo server, e la chiave in un "
+          "posto diverso dal backup.")
+    print("  Per rimetterlo, anche su un server nuovo: \"Carica un backup\", poi \"Rimetti un backup\".")
+    return 0
+
+
+def carica(imp: Impianto) -> int:
+    """Mette tra i backup di questo server quello caricato dalla pagina. Lo lancia la console: il file (gia' controllato
+    nella grandezza e nell'impronta) e' in TAKIT_FILE, il nome che aveva in TAKIT_FILE_NOME. Qui si controlla che sia
+    fatto come un backup dello stack; che cosa c'e' dentro lo controlla "Rimetti un backup", con la chiave."""
+    print("== Backup caricato dalla console")
+    file, nome = os.environ.get("TAKIT_FILE", ""), os.environ.get("TAKIT_FILE_NOME", "")
+    if not file or not os.path.isfile(file):
+        print("\n== In breve\nERRORE: questo comando lo lancia la console, con il file caricato dalla pagina.")
+        return 2
+    if not imp.copie:
+        print("\n== In breve\nERRORE: nel file dell'impianto manca la voce 'copie': non so dove mettere i backup.")
+        return 2
+    if not copie.RE_NOME_COPIA.match(nome):
+        print("\n== In breve\nERRORE: il file deve chiamarsi come lo chiama lo stack, per esempio "
+              "takit-20261120-034000.tar.gz.gpg: è lì la data del backup. Se il computer l'ha rinominato (per esempio con "
+              "\" (1)\" in fondo), ridagli il suo nome e caricalo di nuovo.")
+        return 2
+    grande = os.path.getsize(file)
+    print(f"  file: {nome}, {copie.grandezza(grande)}, del {quando(nome)}", flush=True)
+    difetto = copie.difetto_del_backup(file)
+    if difetto:
+        print(f"\n== In breve\nERRORE: {nome} non sembra un backup dello stack: {difetto}. Non l'ho tenuto.")
+        return 2
+    try:
+        with copie.blocco(imp):
+            if nome in copie.copie_presenti(imp):
+                print("\n== In breve")
+                print(f"✔ Il backup {nome_corto(nome)} c'è già su questo server: non serve caricarlo, non l'ho tenuto due "
+                      "volte.")
+                print("  Per rimetterlo: \"Rimetti un backup\", con il suo nome e la chiave dei backup.")
+                return 0
+            cartella = copie.cartella_caricati(imp)
+            os.makedirs(cartella, mode=0o700, exist_ok=True)
+            os.chmod(cartella, 0o700)
+            prima = copie.copie_caricate(imp)
+            arrivo = os.path.join(cartella, f".{nome}.arrivo")
+            shutil.move(file, arrivo)
+            os.chmod(arrivo, 0o600)
+            os.replace(arrivo, os.path.join(cartella, nome))
+            for vecchio in prima:                   # ne resta uno solo: l'ultimo caricato
+                if vecchio != nome:
+                    togli(os.path.join(cartella, vecchio))
+    except copie.Occupato:
+        print("\n== In breve\nERRORE: una copia o un ripristino sono in corso: caricalo di nuovo quando hanno finito.")
+        return 1
+    except OSError as e:
+        print(f"\n== In breve\nERRORE: non sono riuscito a metterlo tra i backup: {str(e)[:200]}")
+        return 1
+    tolti = [n for n in prima if n != nome]
+    print("\n== In breve")
+    print(f"✔ Backup {nome_corto(nome)} ({quando(nome)}, {copie.grandezza(grande)}) caricato: sta tra i backup di questo "
+          "server.")
+    if tolti:
+        print(f"  Ha preso il posto di quello caricato prima ({', '.join(nome_corto(n) for n in tolti)}): se ne tiene uno solo.")
+    print(f"  Per rimetterlo: \"Rimetti un backup\", scrivendo {nome_corto(nome)} e la chiave dei backup del server che "
+          "l'ha fatto.")
+    print("  Le copie di ogni notte non lo toccano.")
+    return 0
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -224,7 +393,7 @@ def apri_il_backup(imp: Impianto, dove: str, nome: str, chiave: str, lavoro: str
         except (archivio_s3.Errore, OSError) as e:
             return "", f"non riesco a scaricarlo dall'archivio fuori dal server: {str(e)[:200]}"
     else:
-        file = os.path.join(imp.copie["cartella"], nome)
+        file = percorso_del_backup(imp, dove, nome)
     tar = os.path.join(lavoro, "backup.tar.gz")
     errore = copie.apri(file, tar, chiave)
     if dove == "fuori":
@@ -592,13 +761,11 @@ def rimetti_i_dati(s, imp: Impianto, p: Piano, mid: str, nascosti: Dict[str, str
 
 def rimetti(percorso: str, imp: Impianto, righe: List[str]) -> int:
     print("== Ripristino di un backup")
-    quale, chiave = [(righe + ["", ""])[i].strip() for i in (0, 1)]
+    scritto, chiave = [(righe + ["", ""])[i].strip() for i in (0, 1)]
     if chiave.startswith(PREFISSO_CHIAVE):
         chiave = chiave[len(PREFISSO_CHIAVE):].strip()
-    quale = nome_corto(quale)
-    if quale.lower() in ("ultimo", "l'ultimo", "ultima", "l'ultima"):
-        quale = "ultimo"
-    if quale != "ultimo" and not RE_QUALE.match(quale):
+    quale = quale_scritto(scritto)
+    if not quale:
         print("\n== In breve\nERRORE: scrivi \"ultimo\" oppure il nome di un backup, come takit-20261120-034000 (li mostra "
               "\"Mostra i backup\"). Non ho toccato niente.")
         return 2
@@ -629,8 +796,7 @@ def _rimetti(percorso: str, imp: Impianto, quale: str, chiave: str) -> int:
     if errore:
         print(f"\n== In breve\nERRORE: {errore[:1].upper()}{errore[1:]}. Non ho toccato niente.")
         return 2
-    print(f"  backup: {nome_corto(nome)}, {quando(nome)} ({'su questo server' if dove == 'qui' else 'fuori dal server'})",
-          flush=True)
+    print(f"  backup: {nome_corto(nome)}, {quando(nome)} ({DOVE[dove]})", flush=True)
     # Un ripristino o una copia fermati a meta' (il pulsante oltre il suo tempo, il server spento) lasciano qui la loro
     # cartella di lavoro, con dentro i segreti in chiaro. Con il blocco in mano nessun altro sta lavorando: si toglie.
     for vecchia in glob.glob(os.path.join(imp.copie["cartella"], ".ripristino-*")) + \

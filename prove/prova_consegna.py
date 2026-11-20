@@ -75,6 +75,17 @@ def lavoro(campi=None, lid="0123456789abcdef"):
     return d
 
 
+def prendi(servizio, gettone):
+    """Come lo da' il servizio web: apre il file, lo legge tutto, dice che e' arrivato. (codice, dati, contenuto)"""
+    codice, dati, file = servizio.apri_consegna(gettone)
+    if file is None:
+        return codice, dati, b""
+    with file:
+        corpo = file.read()
+    servizio.consegnato(gettone, True)
+    return codice, dati, corpo
+
+
 def tutto_il_testo(cartella):
     """Tutto quello che sta scritto sotto una cartella, per cercarci una password."""
     pezzi = []
@@ -140,7 +151,7 @@ class Formato4(unittest.TestCase):
         self.assertTrue(attrezzi.ha_servizi(m))
         self.assertTrue(controlla.almeno(m, 2) and controlla.almeno(m, 3) and controlla.almeno(m, 4))
         self.assertFalse(controlla.almeno(finto.modulo("x", formato=3), 4))
-        for strano in (True, "4", 11, None):     # 11: un formato che non esiste ancora
+        for strano in (True, "4", 12, None):     # 12: un formato che non esiste ancora
             self.assertFalse(controlla.almeno(finto.modulo("x", formato=strano), 1))
 
     def test_un_modulo_puo_fare_domande_all_installazione(self):
@@ -195,7 +206,7 @@ class CampiEConsegna(unittest.TestCase):
     def test_lo_stato_dice_che_cosa_chiede_e_che_cosa_consegna_il_pulsante(self):
         a = c.genera_stato(self.imp)["moduli"][2]["azioni"][0]
         self.assertEqual(a["chiede"], [CAMPO])
-        self.assertEqual(a["consegna"], CONSEGNA)
+        self.assertEqual(a["consegna"], dict(CONSEGNA, massimo_mb=64))      # prima del formato 11, 64 MB
 
     def test_la_password_arriva_al_file_e_non_resta_scritta_da_nessuna_parte(self):
         esito = c.esegui_lavoro(self.imp, lavoro({"password": PASSWORD}))
@@ -226,9 +237,9 @@ class CampiEConsegna(unittest.TestCase):
         self.assertIn("certificato.p12 è pronto", esito["uscita"])
         self.assertEqual(os.listdir(self.imp.p(*c.PREPARAZIONE)), [])       # dove l'ha scritto il file non resta nulla
         self.assertEqual(self.servizio.esito(esito["id"])[1]["consegna"]["pronta"], True)
-        codice, dati, corpo = self.servizio.consegna(consegna["gettone"])
+        codice, dati, corpo = prendi(self.servizio, consegna["gettone"])
         self.assertEqual((codice, dati["nome"], corpo), (200, "certificato.p12", b"contenuto-del-file"))
-        self.assertEqual(self.servizio.consegna(consegna["gettone"])[0], 410)       # la seconda volta non c'e' piu'
+        self.assertEqual(prendi(self.servizio, consegna["gettone"])[0], 410)       # la seconda volta non c'e' piu'
         self.assertEqual(self.servizio.esito(esito["id"])[1]["consegna"]["pronta"], False)
         self.assertFalse(any(c.e_lavoro_vero(n) for n in self.servizio.coda()))    # togliere il file non occupa la console
         c.cmd_lavora(self.imp)                                                      # chi lavora lo toglie dal server
@@ -249,7 +260,7 @@ class CampiEConsegna(unittest.TestCase):
         voce = c.leggi_json(scheda)
         voce["scade"] = int(time.time()) - 1
         c.scrivi_json(scheda, voce)
-        self.assertEqual(self.servizio.consegna(gettone)[0], 410)
+        self.assertEqual(prendi(self.servizio, gettone)[0], 410)
         c.cmd_lavora(self.imp)
         self.assertEqual(os.listdir(self.imp.p(*c.CONSEGNE)), [])
 
@@ -257,14 +268,14 @@ class CampiEConsegna(unittest.TestCase):
         primo = c.esegui_lavoro(self.imp, lavoro({"password": PASSWORD}))["consegna"]["gettone"]
         secondo = c.esegui_lavoro(self.imp, lavoro({"password": PASSWORD}, lid="fedcba9876543210"))["consegna"]["gettone"]
         self.assertNotEqual(primo, secondo)
-        self.assertEqual(self.servizio.consegna(primo)[0], 410)
-        self.assertEqual(self.servizio.consegna(secondo)[0], 200)
+        self.assertEqual(prendi(self.servizio, primo)[0], 410)
+        self.assertEqual(prendi(self.servizio, secondo)[0], 200)
 
     def test_un_gettone_inventato_o_storto_non_da_niente(self):
         c.esegui_lavoro(self.imp, lavoro({"password": PASSWORD}))
         for gettone in ("", "0" * 32, "../stato", "0" * 31, "G" * 32):
             with self.subTest(gettone=gettone):
-                self.assertIn(self.servizio.consegna(gettone)[0], (400, 410))
+                self.assertIn(prendi(self.servizio, gettone)[0], (400, 410))
 
     def test_se_il_file_fallisce_o_non_lascia_nulla_non_c_e_consegna(self):
         self.segno("fallisci")

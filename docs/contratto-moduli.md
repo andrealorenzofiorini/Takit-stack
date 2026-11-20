@@ -3,7 +3,7 @@
 Ogni modulo ha una cartella `moduli/<nome>/` con dentro una scheda, `modulo.json`. La scheda è il contratto tra
 il modulo e il resto dello stack: chi la legge sa cosa aspettarsi senza aprire il codice del modulo.
 
-I formati sono dieci e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
+I formati sono undici e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
 obbligatorie; un elenco può essere vuoto. Il formato 2 aggiunge due voci facoltative, `azioni` e `pagina`,
 descritte più sotto. Il formato 3 aggiunge le voci che servono a una macchina: come si misura il modulo, dove
 stanno i suoi dati, quali servizi accende. Il formato 4 permette a un pulsante di chiedere qualcosa
@@ -14,7 +14,9 @@ esiste già e un nome utente. Il formato 8 permette a un modulo di avere servizi
 invece che di Docker, installati e tolti da file suoi, e un sottodominio per ogni voce di un elenco che il modulo
 tiene aggiornato. Il formato 9 permette a un dato esportato di dire come si rimette da un backup (`rimetti`) e a un
 pulsante di lavorare più a lungo (`minuti_massimi`). Il formato 10 permette a un pulsante di chiedere certificati
-pubblici (l'autorità di un altro server) e un elenco di canali del TAK Server. Ogni formato tiene tutto quello dei precedenti. Una
+pubblici (l'autorità di un altro server) e un elenco di canali del TAK Server. Il formato 11 permette a un pulsante di
+ricevere un file dal computer di chi amministra (`riceve`) e di consegnarne uno grande con una parte del nome scelta da
+lui (`consegna.massimo_mb` e `*` nel nome). Ogni formato tiene tutto quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
@@ -23,7 +25,7 @@ Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md)
 
 | Voce | Cosa contiene |
 |---|---|
-| `formato` | Un numero da `1` a `10` |
+| `formato` | Un numero da `1` a `11` |
 | `id` | Il nome del modulo: lettere minuscole, cifre, trattini. Uguale al nome della cartella |
 | `nome` | Il nome che si legge nella console |
 | `descrizione` | Una o due frasi, in parole semplici |
@@ -100,15 +102,16 @@ I pulsanti del modulo nella console. Ogni pulsante lancia un file `.sh` che sta 
 Al massimo 12 pulsanti per modulo. In un pulsante una voce sconosciuta è un errore, non un avviso: gira come
 amministratore, quindi niente si ignora in silenzio. Le regole complete sono in [console.md](console.md).
 
-#### Pulsanti che chiedono qualcosa e lasciano un file (formato 4)
+#### Pulsanti che chiedono qualcosa, lasciano un file o ne ricevono uno (formati 4 e 11)
 
-Due voci facoltative in più dentro un pulsante.
+Voci facoltative in più dentro un pulsante.
 
 | Voce | Cosa contiene |
 |---|---|
 | `chiede` | Da 1 a 8 campi che la console chiede all'amministratore prima di lanciare il file. Ogni campo ha `id`, `nome` (l'etichetta), `descrizione` (una riga di aiuto, anche vuota) e `tipo` |
-| `consegna` | Il file che il pulsante lascia da scaricare: `nome` (il nome con cui viene scaricato; dal formato 10 può contenere una volta `{dominio}`, che la console sostituisce con il dominio del server, per esempio `federazione-{dominio}.pem`), `descrizione`, `minuti` (da 1 a 60: per quanto resta disponibile) |
+| `consegna` | Il file che il pulsante lascia da scaricare: `nome` (il nome con cui viene scaricato; dal formato 10 può contenere una volta `{dominio}`, che la console sostituisce con il dominio del server, per esempio `federazione-{dominio}.pem`; dal formato 11 una volta `*`, non all'inizio: la parte che sceglie il pulsante, scrivendo il nome intero nel file indicato da `TAKIT_CONSEGNA_NOME`, per esempio `takit-*.tar.gz.gpg`), `descrizione`, `minuti` (da 1 a 60: per quanto resta disponibile) e, dal formato 11, `massimo_mb` (da 1 a 20480: quanto può essere grande il file; senza, 64) |
 | `ogni_notte` | Si scrive `true`. Il pulsante lo preme anche lo stack, da solo, ogni notte alle 4:30 (solo se il modulo è installato). Non può avere `chiede`, `consegna` o `conferma`: di notte non c'è nessuno a rispondere |
+| `riceve` | Dal formato 11. Il file che il pulsante riceve dal computer di chi amministra: `nome` (che cos'è, per esempio `un backup`), `prefisso` ed `estensione` del nome del file (per esempio `takit-` e `.tar.gz.gpg`), `massimo_mb` (da 1 a 20480). La console controlla nome, grandezza e che il file arrivato sia quello mandato; il pulsante lo riceve in `TAKIT_FILE` (il nome originale in `TAKIT_FILE_NOME`) e **deve controllare lui che cosa contiene**. Quello che non sposta viene cancellato. Non può avere `chiede`, `consegna`, `conferma` o `ogni_notte` |
 
 I tipi di campo:
 

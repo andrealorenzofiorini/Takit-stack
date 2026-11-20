@@ -213,6 +213,10 @@ dare l'amministratore, e dice che cosa manca. Dopo l'installazione compaiono, so
 "Riavvia", "Mostra il registro" e "Aggiorna l'installazione" e, tra le azioni delicate, "Spegni". Ogni
 operazione tocca solo quel modulo.
 
+Questi pulsanti non stanno nelle schede: la console li mette da sola su ogni modulo che ha la voce `servizi`,
+quindi anche su un modulo aggiunto con un'estensione. Un modulo non installato, spento apposta o non ancora
+fornito dallo stack non viene misurato e non fa partire avvisi.
+
 ### Moduli necessari e moduli aggiuntivi
 
 Chi è aggiuntivo lo dice il profilo del server (voce `aggiuntivi`, vedi `contratto-moduli.md`); tutti gli
@@ -379,8 +383,9 @@ Un ripristino porta la federazione con i dati del TAK Server (configurazione e c
 
 Dalla `2.0.0-alfa.23`. Un backup che non si è mai rimesso non è provato. Nella pagina Backup:
 
-- **"Mostra i backup"**: quelli che ci sono su questo server e nell'archivio fuori dal server (gli ultimi 15 per
-  posto), con data e grandezza, e il nome da scrivere per rimetterne uno. Non cambia niente.
+- **"Mostra i backup"**: quelli che ci sono su questo server, quello caricato dalla console (dalla `alfa.26`) e quelli
+  nell'archivio fuori dal server (gli ultimi 15 per posto), con data e grandezza, e il nome da scrivere per
+  rimetterne uno. Non cambia niente.
 - **"Rimetti un backup"** (tra le azioni delicate): chiede quale backup (`ultimo`, oppure il nome, per esempio
   `takit-20261120-034000`) e **la chiave dei backup**, quella scaricata con "Scarica la chiave dei backup". La chiave
   si chiede anche sullo stesso server: è la prova che quella conservata altrove è giusta, e il giorno che serve
@@ -390,12 +395,14 @@ Dalla `2.0.0-alfa.23`. Un backup che non si è mai rimesso non è provato. Nella
 Vale in due casi, con lo stesso pulsante:
 1. **Lo stesso server**, con i moduli installati: un dato cancellato per sbaglio, un aggiornamento andato male.
 2. **Un server nuovo con lo stesso dominio**, quando quello di prima è perso: si installa lo stack con `installa.sh`,
-   si entra dal secondo accesso, si imposta l'archivio fuori dal server con i dati di prima, si carica il pacchetto
-   del TAK Server (lo stesso file di prima: lo stack non lo conserva), e si preme "Rimetti un backup" **senza
-   installare prima i moduli**: li installa il ripristino. Prima va spostato il nome nel DNS sul server nuovo.
+   si entra dal secondo accesso, si imposta l'archivio fuori dal server con i dati di prima **oppure** si carica il
+   backup dal proprio computer ("Carica un backup", dalla `alfa.26`), si carica il pacchetto del TAK Server (lo
+   stesso file di prima: lo stack non lo conserva), e si preme "Rimetti un backup" **senza installare prima i
+   moduli**: li installa il ripristino. Prima va spostato il nome nel DNS sul server nuovo.
 
 Che cosa fa, nell'ordine (`strumenti/ripristino.py`):
-1. Trova il backup (prima su questo server, poi nell'archivio), lo scarica se serve, lo riapre con la chiave scritta.
+1. Trova il backup (prima su questo server, poi quello caricato dalla console, poi nell'archivio), lo scarica se serve,
+   lo riapre con la chiave scritta.
 2. **Controlla tutto prima di toccare qualcosa**, e se qualcosa non va lo dice e si ferma: stesso dominio e stesso
    profilo; backup completo; fatto con uno stack non più nuovo di questo; fatto dalla `alfa.23` in poi (i backup di
    prima non dicono quali moduli erano installati e con quali versioni); moduli che questo stack conosce; ogni dato
@@ -437,9 +444,30 @@ Da sapere:
   altro dominio è un'altra cosa (il passaggio del server takit allo stack).
 - Il dominio nel DNS, il pacchetto del TAK Server e le chiavi per entrare nel server non stanno nel backup.
 
-Questi pulsanti non stanno nelle schede: la console li mette da sola su ogni modulo che ha la voce `servizi`,
-quindi anche su un modulo aggiunto con un'estensione. Un modulo non installato, spento apposta o non ancora
-fornito dallo stack non viene misurato e non fa partire avvisi.
+### Scaricare e caricare un backup
+
+Dalla `2.0.0-alfa.26`. Un backup che sta solo sul server, o solo nell'archivio fuori, si perde con loro; e su un
+server nuovo senza archivio non c'era modo di portarne uno. Nella pagina Backup:
+
+- **"Scarica un backup"**: chiede quale (`ultimo`, oppure il nome, come lo mostra "Mostra i backup") e lo prepara da
+  scaricare, con il suo nome vero (`takit-20261120-034000.tar.gz.gpg`). Lo prende da questo server, da quello caricato
+  o dall'archivio fuori dal server. È cifrato: senza la chiave dei backup non si apre. Resta da scaricare un'ora, una
+  volta sola. Un backup può essere grande (fino a 20 GB): la console lo dà a pezzi, leggendolo dal disco, e la pagina
+  dice a che punto è (`37% di 1,2 GB`). Se il collegamento cade a metà, il file resta sul server e si riprova con lo
+  stesso pulsante "Scarica" (finché non scade).
+- **"Carica un backup"**: si sceglie il file dal proprio computer; la pagina lo manda e dice a che punto è (c'è
+  "Interrompi il caricamento"). Poi il backup sta tra quelli di questo server, pronto per "Rimetti un backup". Il
+  nome deve essere quello dato dallo stack: è lì la data del backup. Un nome cambiato dal computer
+  (`takit-… (1).tar.gz.gpg`) si rifiuta e il risultato dice di ridargli il suo nome.
+
+Che cosa si controlla al caricamento: il nome, la grandezza e l'impronta (che il file arrivato sia quello mandato),
+e **che sia fatto come un backup dello stack**: un file cifrato con una password da `gpg`, con i dati protetti da
+modifiche, intero. Il contenuto (dominio, moduli, completezza) non si può guardare senza la chiave: lo controlla
+"Rimetti un backup", prima di toccare qualcosa. Un backup che c'è già su questo server non si tiene due volte.
+
+Dove sta: nella sottocartella `caricati` della cartella delle copie, **uno solo** (uno caricato dopo prende il suo
+posto). Lì le copie di ogni notte, che delle loro tengono solo le ultime, non lo cancellano. Se un backup con lo
+stesso nome c'è sia qui sia caricato sia fuori, vale quello più vicino: su questo server, poi caricato, poi fuori.
 
 ## Gli aggiornamenti
 
@@ -497,6 +525,9 @@ modulo c'è "Scegli il file da caricare", con la barra che dice a che punto è.
   repository.
 - Nel risultato c'è l'impronta sha256, da confrontare con quella pubblicata dove lo si è scaricato.
 - Un modulo che aspetta un file non si installa finché il file non è caricato.
+- Mentre si carica, gli altri pulsanti aspettano e c'è "Interrompi il caricamento". Se nel frattempo è partito un
+  lavoro dello stack (il giro di notte, un rimedio della sorveglianza), dalla `alfa.26` il controllo del file parte
+  dopo: prima il file si buttava e andava caricato di nuovo.
 
 ## Il secondo accesso
 
@@ -777,7 +808,30 @@ primo a usarlo è il TAK Server, con "Consegna il certificato dell'amministrator
 - Il file consegnato sta in una cartella che legge solo il servizio web. Si scarica una volta sola, entro i
   minuti scritti nella scheda, e solo dalla pagina della console (un collegamento aperto da un altro sito non
   lo consuma). Poi viene cancellato dal server.
-- Se lo scaricamento si interrompe, il file è comunque consumato: si preme di nuovo il pulsante.
+- Dalla `alfa.26` il file si dà a pezzi, leggendolo dal disco, e può essere grande quanto dice la scheda
+  (`consegna.massimo_mb`, formato 11; senza, 64 MB). Se il collegamento cade a metà, il servizio web se ne accorge e
+  il file resta: entro i suoi minuti si scarica di nuovo. Se invece è arrivato tutto e il browser non l'ha salvato,
+  è consumato: si preme di nuovo il pulsante.
+- Dal formato 11 una parte del nome la può scegliere il pulsante: un `*` in `consegna.nome` (per esempio
+  `takit-*.tar.gz.gpg`). Il pulsante scrive il nome intero nel file indicato da `TAKIT_CONSEGNA_NOME`; la console lo
+  accetta solo se rispetta il modello (al posto di `*` lettere, cifre, punti, trattini, al massimo 64 caratteri),
+  altrimenti non consegna niente.
+
+### Pulsanti che ricevono un file (formato 11)
+
+Dalla `alfa.26` un pulsante può ricevere un file dal computer di chi amministra (voce `riceve` della scheda). Il
+primo è "Carica un backup". Nella pagina il pulsante sta in una riga; premuto, si sceglie il file e si vede a che
+punto è il caricamento, che si può interrompere. Intanto gli altri pulsanti aspettano.
+
+- Il file lo riceve il servizio web (`PUT /api/carica`), in una cartella sua: nome e grandezza come dice la scheda,
+  e ne calcola l'impronta. Non lo apre. Poi mette in coda il pulsante; se nel frattempo è partito un altro lavoro (il
+  giro di notte), il pulsante parte dopo: il file non si butta.
+- Chi lavora ricontrolla nome e grandezza sulla scheda, copia il file in una cartella dove scrive solo
+  l'amministratore e controlla che la copia sia quella mandata (grandezza e impronta). Il pulsante la riceve in
+  `TAKIT_FILE` (permessi 600), con il nome originale in `TAKIT_FILE_NOME`. **Che cosa contiene lo controlla il file
+  del pulsante.** Quello che il pulsante non sposta al suo posto viene cancellato alla fine.
+- Un pulsante che riceve un file non chiede altri campi, non consegna file, non vuole conferma e non lo preme lo
+  stack da solo.
 
 **Installare un'estensione vuol dire fidarsi di chi l'ha scritta.** I suoi pulsanti girano come amministratore,
 come quelli dello stack. Le regole sopra impediscono gli errori e gli abusi dalla pagina, non proteggono da

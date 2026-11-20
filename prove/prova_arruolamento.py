@@ -391,7 +391,7 @@ class Formato7(unittest.TestCase):
         campi = [{"id": "utente", "nome": "Nome utente", "tipo": "utente", "descrizione": ""},
                  {"id": "password", "nome": "Password", "tipo": "password", "descrizione": ""}]
         self.assertEqual(self.errori(campi), [])
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI), (10, (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)))
+        self.assertEqual((controlla.FORMATO, controlla.FORMATI), (11, (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)))
         # in una scheda di prima non ci sono, e l'errore dice da quando
         (errore,) = self.errori(campi[1:], formato=6)
         self.assertIn("'password' c'e' dal formato 7, e solo nei pulsanti", errore)

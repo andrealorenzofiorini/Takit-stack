@@ -615,7 +615,7 @@ class Pagina(unittest.TestCase):
         self.assertIn("const daSolo=a=>!a.conferma&&!grande(a)&&(a.ogni_notte||a.da_solo);", self.t)
         self.assertIn('const x=elencoChiuso("Lo stack lo fa anche da solo",daSole.length,"dasole");', self.t)
         # il pacchetto gia' caricato; resta aperto mentre se ne carica uno
-        self.assertIn('if(m.pacchetto.caricato&&!(carico&&carico.modulo===m.id)){const d=elencoChiuso(m.pacchetto.nome+": caricato",0,"pacchetto");', self.t)
+        self.assertIn('if(m.pacchetto.caricato&&!(carico&&carico.modulo===m.id&&!carico.azione)){const d=elencoChiuso(m.pacchetto.nome+": caricato",0,"pacchetto");', self.t)
 
     def test_un_pulsante_che_chiede_conferma_non_finisce_mai_nell_elenco_chiuso(self):
         """Un'azione delicata ha gia' il suo posto, con la sua conferma: non deve sparire tra le cose di ogni notte."""

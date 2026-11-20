@@ -616,6 +616,39 @@ la mappatura dei gruppi tra server (`federatedGroupMapping`). Il profilo `campo`
 i moduli necessari: da rivedere quando si fa il nodo da campo. Provato contro un TAK Server finto che risponde come il
 sorgente pubblico; **mai provato con un TAK Server vero**.
 
+**Scaricare e caricare un backup dalla console: due pulsanti della pagina Backup, e il formato 11 per tutti.**
+(Andrea, 20/11, 17:21, "Procedi"; scelte di Claude)
+Scelte, dette ad Andrea:
+- **due pulsanti della scheda Backup**, "Scarica un backup" (l'ultimo o per nome, da questo server, caricato o
+  dall'archivio fuori) e "Carica un backup", invece di una pagina scritta apposta nella console: la console legge le
+  schede, e quello che serviva (un file grande da dare, un file da ricevere) serve anche ad altri moduli. Per questo
+  il **formato 11**: `riceve` (un pulsante riceve un file in `TAKIT_FILE`; che cosa contiene lo controlla il
+  pulsante), `consegna.massimo_mb` (fino a 20 GB) e un `*` nel nome del file consegnato (il nome vero del backup,
+  scritto dal pulsante e accettato solo se rispetta il modello). Il "pacchetto" (formato 3) non è stato riusato: è il
+  file da cui si installa un modulo, entra nei backup e il ripristino lo confronta;
+- **il file si dà a pezzi, leggendolo dal disco**: prima la console lo leggeva tutto in memoria (massimo 64 MB). La
+  pagina lo chiede ancora con la sua intestazione (un collegamento non lo consuma), e ne fa due copie del flusso: una
+  la conta, per dire a che punto è, l'altra la mette da parte il browser, che per un file grande usa il disco. Uno
+  scaricamento nativo del browser avrebbe avuto la sua barra, ma senza l'intestazione: si sarebbe dovuto allentare il
+  controllo che impedisce a un collegamento di consumare il file;
+- **se il collegamento cade a metà il file resta**: il servizio web se ne accorge (la scrittura fallisce) e toglie il
+  segno di "consegnato"; entro i suoi minuti si riprova. Con un backup di qualche GB, ricominciare da capo sarebbe
+  peggio. Se invece al server risulta arrivato tutto, il file è consumato come prima;
+- **un backup caricato sta in una cartella sua** (`caricati`, dentro quella delle copie), **uno solo**: tra le copie
+  di ogni notte sarebbe il più vecchio, e la regola "tieni le ultime" lo cancellerebbe, anche con la copia che il
+  ripristino fa prima di cominciare. Il ripristino e l'elenco lo trovano come gli altri; a parità di nome vale il più
+  vicino (questo server, poi caricato, poi fuori);
+- **al caricamento si controlla com'è fatto, non che cosa contiene**: nome, grandezza, impronta, e che sia un file
+  `gpg` cifrato con una password con i dati protetti da modifiche, intero (si leggono le intestazioni OpenPGP, senza
+  chiave). Il contenuto lo controlla "Rimetti un backup" con la chiave scritta: su un server nuovo la chiave di
+  questo server non è quella del backup;
+- **un file caricato non si butta perché nel frattempo è partito un altro lavoro**: il suo lavoro va in coda (vale
+  anche per il pacchetto del TAK Server). Mentre si carica, i pulsanti della pagina aspettano e il caricamento si può
+  interrompere; mentre si scarica no, perché al server non serve niente.
+Provato nella sessione con gpg vero, l'archivio S3 finto delle altre prove, il ripristino vero fino a rimettere su un
+server nuovo un backup caricato dalla pagina, e con un browser vero (un backup di 40 MB scaricato e caricato a rete
+rallentata). **Mai provato su un server.**
+
 **Nello stack la rete radio fa tutto quello che fa accanto a infra-TAK, e ogni release va bene su tutti e due.**
 (Andrea, 19/11, sera)
 Andrea: una release che peggiora l'uso su un altro sistema è sbagliata; deve poter aggiornare il server ufficiale

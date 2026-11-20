@@ -105,6 +105,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 20/11/2026, 11:33 | Andrea: "Il prossimo punto?" | Fatto nella sessione: il ripristino dei backup, console `2.0.0-alfa.23` (pagina Backup, "Mostra i backup" e "Rimetti un backup"; backup con versioni, stato e proprietari dei file). Provato con il motore vero e un Docker finto (stesso server, server nuovo, rifiuti, un database che non si carica) e, per i database, con un PostgreSQL 16 vero. **Mai provato su un server** (vedi sotto, "Rimettere un backup sullo stesso server") |
 | 20/11/2026, 12:44 | Andrea: "concentriamoci sulla costruzione delle parti mancanti" | Fatto nella sessione: il modulo ICARO, console `2.0.0-alfa.24` (il collegamento dell'Hub con il login, come `collega-icaro.sh` sul server takit, dalla console, con i codici da scaricare) e il certificato di un programma che legge soltanto. Provato con un Authentik finto, con le regole del login eseguite davvero e con un browser vero. **Mai provato su un server** (vedi sotto, "ICARO in laboratorio") |
 | 20/11/2026, 12:52 | Andrea: "Punto C sicuramente dobbiamo implementare la federazione" | Fatto nella sessione: il modulo Federazione, console `2.0.0-alfa.25` (accendere e spegnere la federazione del TAK Server a server fermo, i dati di questo server da scaricare, aggiungere un server federato con le sue autorità e i canali, collegarsi con il controllo del nome e dell'autorità, cambiare i canali, togliere; porta 9001 pubblicata dal TAK Server; campi `certificato` e `canali` della console, formato 10). Provato contro un TAK Server finto che risponde come il sorgente pubblico 5.7, con porte di federazione finte in TLS e con un browser vero. **Mai provato con un TAK Server vero** (vedi sotto, "Federazione in laboratorio") |
+| 20/11/2026, 17:21 | Andrea: "Procedi" (scaricare e caricare un backup dalla console) | Fatto nella sessione: console `2.0.0-alfa.26`, pagina Backup con "Scarica un backup" (l'ultimo o per nome, anche dall'archivio fuori o quello caricato) e "Carica un backup"; la console dà i file a pezzi (fino a 20 GB, con l'avanzamento nella pagina e un nuovo tentativo se il collegamento cade) e riceve file per i pulsanti (formato 11). Provato con gpg vero, l'archivio S3 finto, il ripristino vero fino a un server nuovo, e con un browser vero (40 MB a rete rallentata, interruzione, nome cambiato dal computer). **Mai provato su un server** (vedi sotto, "Scaricare e caricare un backup") |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -861,6 +862,27 @@ per qualche minuto. Passi:
 Da guardare soprattutto: il caricamento dei database veri (Authentik, TAK Server con PostGIS, portale), il TAK
 Server che riparte con i certificati rimessi, la console che si ritrova dopo il ritorno del login.
 
+**Scaricare e caricare un backup (dal 20/11, da fare).** Sul laboratorio, dal computer (sul telefono funziona, ma un
+backup grande è meglio tenerlo su un computer). Passi:
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.26` o successiva.
+2. Backup, "Fai un backup adesso". Poi "Scarica un backup", quale `ultimo`. Atteso: "✔ Il backup takit-... è pronto
+   da scaricare" e il riquadro con la grandezza; "Scarica takit-...tar.gz.gpg": la pagina dice a che punto è, poi il
+   file è tra quelli scaricati dal browser, con quel nome e la stessa grandezza scritta nel risultato.
+3. Facoltativo, per vedere il nuovo tentativo: un backup grande, e a metà scaricamento staccare la rete del computer
+   per qualche secondo. Atteso: "Lo scaricamento si è interrotto prima della fine: riprova"; ripremuto "Scarica",
+   arriva intero.
+4. Backup, "Carica un backup", "Scegli il file": quello appena scaricato. Atteso: "✔ Il backup ... c'è già su questo
+   server: non serve caricarlo". Poi un file qualsiasi rinominato `takit-20250101-000000.tar.gz.gpg`: atteso "non
+   sembra un backup dello stack ... Non l'ho tenuto".
+5. Se c'è l'archivio fuori dal server con un backup che qui non c'è più (più vecchio dei 7 tenuti), scaricarlo da lì
+   con "Scarica un backup" e il suo nome, poi caricarlo: atteso "✔ Backup ... caricato" e in "Mostra i backup" la
+   riga "Backup caricato dalla console".
+6. Facoltativo: "Rimetti un backup" con il nome del backup caricato e la chiave, come nella prova qui sopra.
+
+Da guardare soprattutto: che l'ingresso (Caddy) e il login lascino passare un file di qualche centinaio di MB in tutte
+e due le direzioni senza tagliarlo (nessun limite scritto, ma non è mai stato provato), e quanto ci mette.
+
 **ICARO in laboratorio (dal 20/11, da fare).** L'Hub di ICARO vero resta collegato al login del server takit: in
 laboratorio si prova solo il lato del login. **I codici scaricati in laboratorio non vanno dati a chi gestisce l'Hub**:
 se li caricasse, ICARO smetterebbe di entrare con il login di takit. Passi:
@@ -917,8 +939,9 @@ parte (o un flusso di Node-RED che scrive da una parte e un telefono dall'altra)
 rotto. Serve l'archivio fuori dal server già impostato sul laboratorio, con almeno un backup arrivato lì. Passi:
 spegnere il laboratorio (o lasciarlo acceso con il DNS già spostato); un server Hetzner nuovo con Ubuntu 24.04;
 `lab` e `*.lab` nel DNS verso il suo indirizzo; `installa.sh`; secondo accesso; Backup, "Imposta l'archivio fuori dal
-server" con gli stessi dati; TAK Server, caricare lo stesso pacchetto; Backup, "Rimetti un backup" con `ultimo` e la
-chiave, **senza installare prima nessun modulo**. Atteso: i moduli installati uno alla volta, poi rimessi; dopo, si
+server" con gli stessi dati (oppure, dalla `alfa.26`, "Carica un backup" con un backup scaricato prima: è la prova
+senza archivio); TAK Server, caricare lo stesso pacchetto; Backup, "Rimetti un backup" con `ultimo` e la chiave,
+**senza installare prima nessun modulo**. Atteso: i moduli installati uno alla volta, poi rimessi; dopo, si
 entra con gli utenti di prima e i telefoni non rifanno niente.
 
 **Guardato il 19/11 alle 18:07: viene quasi certamente da Ignite, ed è innocuo su un server solo.** Nello
