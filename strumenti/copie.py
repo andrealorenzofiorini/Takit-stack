@@ -77,6 +77,17 @@ def dati_dichiarati(s, imp: Impianto) -> List[dict]:
     return voci
 
 
+def copia_albero(sorgente: str, destinazione: str) -> None:
+    """Copia una cartella di un modulo acceso: un file che il programma toglie mentre si copia (un file provvisorio
+    di Node-RED o del portale) non ferma il backup, perche' nel backup non serviva."""
+    def copia(da: str, a: str) -> None:
+        try:
+            shutil.copy2(da, a)
+        except FileNotFoundError:
+            pass
+    shutil.copytree(sorgente, destinazione, symlinks=True, copy_function=copia)
+
+
 def _peso(percorso: str) -> Tuple[int, int]:
     if os.path.isfile(percorso):
         return 1, os.path.getsize(percorso)
@@ -104,7 +115,7 @@ def raccogli(s, imp: Impianto, lavoro: str) -> List[dict]:
             else:
                 os.makedirs(os.path.dirname(destinazione), exist_ok=True)
                 if os.path.isdir(sorgente):
-                    shutil.copytree(sorgente, destinazione, symlinks=True)
+                    copia_albero(sorgente, destinazione)
                 else:
                     os.makedirs(destinazione)
                     shutil.copy2(sorgente, destinazione)

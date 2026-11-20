@@ -12,13 +12,14 @@
 # Non cambia di chi il server si fida e non tocca i certificati che ci sono gia'. Se il programma esiste gia'
 # (creato da questo pulsante) ne consegna una copia nuova e gli rimette il canale scritto adesso.
 # Togliere l'accesso a un programma: azioni/togli-programma.sh. Revocare un certificato non e' ancora scritto.
+# Crea e registra con servizi/programmi.sh, lo stesso che usa Node-RED (modulo flussi) per i suoi programmi.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}" "${TAKIT_SEGRETI:?}" "${TAKIT_CONSEGNA:?}"
 QUI=$(cd "$(dirname "$0")" && pwd)
 source "$QUI/../servizi/comune.sh"
 source "$QUI/../servizi/per-i-servizi.sh"          # da li' viene il comando che crea un certificato
+source "$QUI/../servizi/programmi.sh"
 umask 077
-PROGRAMMI="$TAKIT_DATI/nucleo-tak/programmi"       # quali certificati sono di un programma creato da qui
 
 IFS= read -r NOME || true
 IFS= read -r CANALE || true
@@ -26,53 +27,21 @@ IFS= read -r NUOVA || true
 fine() { echo; echo "== In breve"; echo "ERRORE: $1"; shift; for r in "$@"; do echo "  $r"; done; rm -f "$TAKIT_CONSEGNA"; exit 1; }
 
 [ -n "${NUOVA:-}" ] || fine "non è arrivata la password scelta."
-[[ "${NOME:-}" =~ ^[A-Za-z][A-Za-z0-9-]{4,39}$ ]] || fine "il nome del programma deve avere da 5 a 40 caratteri, solo lettere senza accento, cifre e trattini, e cominciare con una lettera."
-[[ "${CANALE:-}" =~ ^[A-Za-z0-9][A-Za-z0-9\ _.-]{0,62}$ ]] || fine "il canale va scritto come si legge nel TAK Server: lettere senza accento, cifre, spazi, punti e trattini." \
+nome_libero_per_un_programma "${NOME:-}" || fine "$PROGRAMMA_DIFETTO"
+canale_del_programma_valido "${CANALE:-}" || fine "$PROGRAMMA_DIFETTO" \
   "Per un utente creato dal portale nel gruppo \"tak_PROVA Squadra\" il canale è \"PROVA Squadra\"."
-minuscolo=$(printf '%s' "$NOME" | tr 'A-Z' 'a-z')
-case "$minuscolo" in
-  admin|root|ca|user|takserver*|takit-*|letsencrypt*|truststore*|fed-truststore*|intermediate*|"$(printf '%s' "${TAKIT_RISPOSTA_RADICE:-}" | tr 'A-Z' 'a-z')"|"$(printf '%s' "${TAKIT_RISPOSTA_INTERMEDIA:-}" | tr 'A-Z' 'a-z')")
-    fine "\"$NOME\" è un nome che il TAK Server o lo stack usano già per sé: scegline un altro." ;;
-esac
 command -v openssl >/dev/null 2>&1 || fine "su questo server manca openssl."
 "$D" inspect "$SERVER" >/dev/null 2>&1 || fine "il TAK Server non è acceso: prima va acceso dalla sua pagina."
 
 echo "== Certificato per il programma \"$NOME\""
-if [ -e "$FILES/$NOME.pem" ] || [ -e "$FILES/$NOME.key" ] || [ -e "$FILES/$NOME.p12" ]; then
-  [ -f "$PROGRAMMI/$NOME" ] || fine "esiste già un certificato che si chiama \"$NOME\" e non è stato creato da questo pulsante: scegli un altro nome."
+if certificato_del_programma_presente "$NOME" && [ -f "$PROGRAMMI/$NOME" ]; then
   echo "  il programma esiste già: preparo una copia nuova del suo certificato"
-else
-  dati_dell_autorita || fine "non posso creare il certificato: $AUT_DIFETTO"
-  if ! "$D" image inspect takit/tak-ca:corrente >/dev/null 2>&1; then
-    (cd "$APERTO" && costruisci_il_contenitore_dei_certificati) || fine "non sono riuscito a preparare il contenitore dei certificati."
-  fi
-  echo "  creo il certificato con lo script del pacchetto..."
-  if ! CAPASS="$PASS_CERT" STATE="$AUT_REGIONE" CITY="$AUT_CITTA" ORGANIZATION="$AUT_ORG" \
-       ORGANIZATIONAL_UNIT="$AUT_UNITA" NOME="$NOME" \
-       "$D" run --rm --network none --user 0:0 --entrypoint /bin/bash \
-         -e CAPASS -e STATE -e CITY -e ORGANIZATION -e ORGANIZATIONAL_UNIT -e NOME \
-         -v "$FILES:/tak/certs/files" takit/tak-ca:corrente -c "$COMANDO_DEL_CERTIFICATO" \
-         > "$REGISTRI/certificato-programma.log" 2>&1; then
-    tail -n 12 "$REGISTRI/certificato-programma.log" | nascondi
-    fine "lo script del pacchetto non ha creato il certificato. Le ultime righe sono qui sopra."
-  fi
-  permessi_del_pacchetto
 fi
-[ -s "$FILES/$NOME.pem" ] && [ -s "$FILES/$NOME.key" ] || fine "il certificato di \"$NOME\" non c'è, anche se lo script non ha dato errori."
-mkdir -p "$PROGRAMMI" && chmod 700 "$PROGRAMMI"
+crea_il_programma "$NOME" || fine "$PROGRAMMA_DIFETTO"
 
 echo "  lo registro nel TAK Server, nel canale \"$CANALE\"..."
-registrato=""
-for _ in 1 2 3; do
-  if "$D" exec -e NOME="$NOME" -e CANALE="$CANALE" "$SERVER" bash -c 'cd /opt/tak && java -jar utils/UserManager.jar certmod -g "$CANALE" "certs/files/$NOME.pem"' >/dev/null 2>&1; then
-    registrato=si; break
-  fi
-  sleep "${TAKIT_ATTESA_PARTI:-10}"
-done
-[ -n "$registrato" ] || fine "il certificato è stato creato ma il TAK Server non l'ha registrato." \
+registra_il_programma "$NOME" "$CANALE" entrambi || fine "$PROGRAMMA_DIFETTO" \
   "Premi di nuovo il pulsante con lo stesso nome: il certificato c'è già, riprova solo la registrazione."
-printf '%s\n' "$CANALE" > "$PROGRAMMI/$NOME"
-rm -f "$PROGRAMMI/$NOME.tolto"          # se gli era stato tolto l'accesso, adesso e' rientrato
 
 rm -f "$TAKIT_CONSEGNA"
 if ! errore=$(VECCHIA="$PASS_CERT" NUOVA="$NUOVA" openssl pkcs12 -export \

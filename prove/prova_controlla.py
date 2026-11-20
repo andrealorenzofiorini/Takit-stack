@@ -301,7 +301,7 @@ class RepositoryVero(unittest.TestCase):
         # ogni modulo che oggi esiste (infra-TAK, takit, esterno) sta nel profilo centrale,
         # tranne il video, lasciato fuori di proposito (vedi domande aperte del profilo)
         oggi = {mid for mid, m in self.stack.moduli.items() if m["oggi"]["fornitore"] != "nessuno"}
-        self.assertEqual(oggi - set(self.stack.profili["centrale"]["moduli"]), {"video"})
+        self.assertEqual(oggi - set(self.stack.profili["centrale"]["moduli"]), {"video", "mappa-web"})  # CloudTAK: Andrea, 20/11/2026
 
     def test_il_quadro_e_aggiornato(self):
         with open(os.path.join(RADICE, "docs", "quadro.md"), encoding="utf-8") as f:

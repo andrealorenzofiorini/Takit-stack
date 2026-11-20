@@ -1,0 +1,180 @@
+# I programmi che si collegano al TAK Server con un certificato loro: un sensore, un ponte verso un altro sistema,
+# un flusso di Node-RED. Da solo non fa nulla: lo legge con "source" chi lo usa, dopo comune.sh e per-i-servizi.sh.
+# Lo usano i pulsanti del TAK Server ("Crea il certificato per un programma", "Togli l'accesso a un programma") e
+# i moduli che usano l'interfaccia tak-dati e danno un certificato ai loro programmi (flussi: Node-RED).
+#
+# Un programma e' un certificato fatto dallo script ufficiale del pacchetto (./makeCert.sh client <nome>, nel
+# contenitore ufficiale dei certificati, senza rete), firmato dall'autorita' intermedia di questo server, e
+# registrato nel TAK Server con il comando della guida (UserManager.jar certmod, guida 18.3) in un solo canale:
+#   -g   legge e scrive
+#   -ig  solo scrive ("in group": puo' mandare messaggi nel canale)
+#   -og  solo legge  ("out group": riceve i messaggi del canale)
+# Il TAK Server da' a un certificato i gruppi del login se il suo nome e' un utente del login con dei gruppi;
+# altrimenti quelli registrati qui (guida, 9.6). Per questo un programma non deve chiamarsi come un utente del
+# portale. Non e' mai amministratore.
+#
+# Ogni programma fatto da qui ha un file in $PROGRAMMI: il canale (riga 1), che cosa fa nel canale (riga 2:
+# entrambi, scrive, legge; manca nei programmi fatti fino al 20/11/2026, che leggono e scrivono) e chi l'ha
+# chiesto (riga 3: vuota per il pulsante del TAK Server, "flussi" per Node-RED). "<nome>.tolto" accanto vuol dire
+# che gli e' stato tolto l'accesso.
+
+PROGRAMMI="$TAKIT_DATI/nucleo-tak/programmi"
+RE_NOME_PROGRAMMA='^[A-Za-z][A-Za-z0-9-]{4,39}$'
+RE_CANALE_PROGRAMMA='^[A-Za-z0-9][A-Za-z0-9 _.-]{0,62}$'
+PROGRAMMA_DIFETTO=""
+
+# Il nome va bene per un programma? Non uno dei nomi che il TAK Server o lo stack usano per se'.
+nome_libero_per_un_programma() {
+  local nome=$1 m radice intermedia
+  PROGRAMMA_DIFETTO=""
+  if ! [[ $nome =~ $RE_NOME_PROGRAMMA ]]; then
+    PROGRAMMA_DIFETTO="il nome del programma deve avere da 5 a 40 caratteri, solo lettere senza accento, cifre e trattini, e cominciare con una lettera."
+    return 1
+  fi
+  m=${nome,,}
+  radice=${TAKIT_RISPOSTA_RADICE:-}; intermedia=${TAKIT_RISPOSTA_INTERMEDIA:-}
+  if autorita_sul_disco; then
+    [ -n "$radice" ] || radice=$C_RADICE
+    [ -n "$intermedia" ] || intermedia=$C_INTERMEDIA
+  fi
+  case "$m" in
+    admin|root|ca|user|takserver*|takit-*|letsencrypt*|truststore*|fed-truststore*|intermediate*)
+      PROGRAMMA_DIFETTO="\"$nome\" è un nome che il TAK Server o lo stack usano già per sé: scegline un altro."; return 1 ;;
+  esac
+  if { [ -n "$radice" ] && [ "$m" = "${radice,,}" ]; } || { [ -n "$intermedia" ] && [ "$m" = "${intermedia,,}" ]; }; then
+    PROGRAMMA_DIFETTO="\"$nome\" è un nome che il TAK Server o lo stack usano già per sé: scegline un altro."; return 1
+  fi
+  return 0
+}
+
+canale_del_programma_valido() {
+  PROGRAMMA_DIFETTO=""
+  [[ ${1:-} =~ $RE_CANALE_PROGRAMMA ]] && return 0
+  PROGRAMMA_DIFETTO="il canale va scritto come si legge nel TAK Server: lettere senza accento, cifre, spazi, punti e trattini."
+  return 1
+}
+
+# I dati che vanno nel certificato. Il pulsante del TAK Server riceve quelli scritti nella console all'installazione
+# (TAKIT_RISPOSTA_*); il pulsante di un altro modulo non li riceve, e prende quelli dell'autorita' che firma, sul
+# disco: sono gli stessi, e sono quelli che finiscono comunque nella catena del certificato.
+dati_per_i_certificati() {
+  dati_dell_autorita && return 0
+  local soggetto v
+  [ -s "$FILES/ca.pem" ] || return 1
+  soggetto=$(openssl x509 -in "$FILES/ca.pem" -noout -subject -nameopt multiline 2>/dev/null) || return 1
+  AUT_ORG=$(printf '%s\n' "$soggetto" | sed -n 's/^ *organizationName *= *//p' | head -n 1)
+  AUT_UNITA=$(printf '%s\n' "$soggetto" | sed -n 's/^ *organizationalUnitName *= *//p' | head -n 1)
+  AUT_CITTA=$(printf '%s\n' "$soggetto" | sed -n 's/^ *localityName *= *//p' | head -n 1)
+  AUT_REGIONE=$(printf '%s\n' "$soggetto" | sed -n 's/^ *stateOrProvinceName *= *//p' | head -n 1)
+  for v in "$AUT_ORG" "$AUT_UNITA" "$AUT_CITTA" "$AUT_REGIONE"; do
+    if ! [[ $v =~ $RE_TESTO_AUT ]]; then
+      AUT_DIFETTO="nell'autorità che firma non trovo organizzazione, unità, città e regione da mettere nel certificato."
+      return 1
+    fi
+  done
+  AUT_DIFETTO=""
+  return 0
+}
+
+# C'e' gia' un certificato con questo nome? (anche fatto a mano: in quel caso non si tocca)
+certificato_del_programma_presente() {
+  [ -e "$FILES/$1.pem" ] || [ -e "$FILES/$1.key" ] || [ -e "$FILES/$1.p12" ]
+}
+
+# Crea il certificato del programma, se non c'e'. Se c'e' gia', deve essere di un programma fatto da qui.
+crea_il_programma() {
+  local nome=$1
+  PROGRAMMA_DIFETTO=""
+  if certificato_del_programma_presente "$nome"; then
+    if [ ! -f "$PROGRAMMI/$nome" ]; then
+      PROGRAMMA_DIFETTO="esiste già un certificato che si chiama \"$nome\" e non è stato creato da questo pulsante: scegli un altro nome."
+      return 1
+    fi
+  else
+    if ! dati_per_i_certificati; then
+      PROGRAMMA_DIFETTO="non posso creare il certificato: $AUT_DIFETTO"; return 1
+    fi
+    if ! "$D" image inspect takit/tak-ca:corrente >/dev/null 2>&1; then
+      if ! (cd "$APERTO" && costruisci_il_contenitore_dei_certificati); then
+        PROGRAMMA_DIFETTO="non sono riuscito a preparare il contenitore dei certificati."; return 1
+      fi
+    fi
+    mkdir -p "$REGISTRI"
+    echo "  creo il certificato con lo script del pacchetto..."
+    if ! CAPASS="$PASS_CERT" STATE="$AUT_REGIONE" CITY="$AUT_CITTA" ORGANIZATION="$AUT_ORG" \
+         ORGANIZATIONAL_UNIT="$AUT_UNITA" NOME="$nome" \
+         "$D" run --rm --network none --user 0:0 --entrypoint /bin/bash \
+           -e CAPASS -e STATE -e CITY -e ORGANIZATION -e ORGANIZATIONAL_UNIT -e NOME \
+           -v "$FILES:/tak/certs/files" takit/tak-ca:corrente -c "$COMANDO_DEL_CERTIFICATO" \
+           > "$REGISTRI/certificato-programma.log" 2>&1; then
+      tail -n 12 "$REGISTRI/certificato-programma.log" | nascondi
+      PROGRAMMA_DIFETTO="lo script del pacchetto non ha creato il certificato. Le ultime righe sono qui sopra."; return 1
+    fi
+    permessi_del_pacchetto
+  fi
+  if [ ! -s "$FILES/$nome.pem" ] || [ ! -s "$FILES/$nome.key" ]; then
+    PROGRAMMA_DIFETTO="il certificato di \"$nome\" non c'è, anche se lo script non ha dato errori."; return 1
+  fi
+  mkdir -p "$PROGRAMMI" && chmod 700 "$PROGRAMMI"
+}
+
+# Registra il programma nel TAK Server, in un solo canale; sostituisce i canali che aveva prima.
+# registra_il_programma NOME CANALE [entrambi|scrive|legge] [chi]
+registra_il_programma() {
+  local nome=$1 canale=$2 direzione=${3:-entrambi} chi=${4:-} opzione comando registrato=""
+  PROGRAMMA_DIFETTO=""
+  case "$direzione" in
+    entrambi) opzione=-g ;;
+    scrive) opzione=-ig ;;
+    legge) opzione=-og ;;
+    *) PROGRAMMA_DIFETTO="non so che cosa vuol dire \"$direzione\" per un programma."; return 1 ;;
+  esac
+  comando='cd /opt/tak && java -jar utils/UserManager.jar certmod '"$opzione"' "$CANALE" "certs/files/$NOME.pem"'
+  for _ in 1 2 3; do
+    if "$D" exec -e NOME="$nome" -e CANALE="$canale" "$SERVER" bash -c "$comando" >/dev/null 2>&1; then
+      registrato=si; break
+    fi
+    sleep "${TAKIT_ATTESA_PARTI:-10}"
+  done
+  if [ -z "$registrato" ]; then
+    PROGRAMMA_DIFETTO="il certificato è stato creato ma il TAK Server non l'ha registrato."; return 1
+  fi
+  mkdir -p "$PROGRAMMI" && chmod 700 "$PROGRAMMI"
+  printf '%s\n%s\n%s\n' "$canale" "$direzione" "$chi" > "$PROGRAMMI/$nome"
+  rm -f "$PROGRAMMI/$nome.tolto"          # se gli era stato tolto l'accesso, adesso e' rientrato
+}
+
+# Toglie al programma i canali nel TAK Server (UserManager.jar certmod -D). Non e' una revoca.
+togli_il_programma() {
+  local nome=$1
+  PROGRAMMA_DIFETTO=""
+  if ! "$D" exec -e NOME="$nome" "$SERVER" bash -c 'cd /opt/tak && java -jar utils/UserManager.jar certmod -D "certs/files/$NOME.pem"' >/dev/null 2>&1; then
+    PROGRAMMA_DIFETTO="il TAK Server non ha tolto il programma. Riprova tra un minuto; se resta così, prepara un rapporto per l'assistenza."
+    return 1
+  fi
+  date +%s > "$PROGRAMMI/$nome.tolto"
+}
+
+# Che cosa fa un programma nel suo canale, in parole.
+cosa_fa_il_programma() {
+  case "$(sed -n 2p "$PROGRAMMI/$1" 2>/dev/null)" in
+    scrive) printf 'scrive' ;;
+    legge) printf 'legge' ;;
+    *) printf 'legge e scrive' ;;
+  esac
+}
+
+# L'elenco dei programmi fatti da qui, una riga ciascuno.
+elenco_dei_programmi() {
+  local f n chi trovati=""
+  for f in "$PROGRAMMI"/*; do
+    [ -f "$f" ] || continue
+    n=$(basename "$f"); case "$n" in *.tolto) continue ;; esac
+    trovati=si
+    chi=""
+    [ "$(sed -n 3p "$f")" = "flussi" ] && chi=", per Node-RED"
+    if [ -f "$f.tolto" ]; then echo "  - $n: accesso tolto$chi"
+    else echo "  - $n: canale \"$(head -n 1 "$f")\" ($(cosa_fa_il_programma "$n")$chi)"; fi
+  done
+  [ -n "$trovati" ] || echo "  (nessun programma creato da questa console)"
+}

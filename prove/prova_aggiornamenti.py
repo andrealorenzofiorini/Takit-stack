@@ -32,7 +32,8 @@ class Aggiornamenti(unittest.TestCase):
 
         class GitHubFinto(http.server.BaseHTTPRequestHandler):
             def do_GET(self):  # noqa: N802
-                corpo = json.dumps(prova.rilascio).encode() if self.path == "/repos/progetto/login/releases/latest" else b"{}"
+                rilasci = prova.rilascio if isinstance(prova.rilascio, list) else [prova.rilascio]
+                corpo = json.dumps(rilasci).encode() if self.path == "/repos/progetto/login/releases?per_page=30" else b"{}"
                 self.send_response(200 if corpo != b"{}" else 404)
                 self.end_headers()
                 self.wfile.write(corpo)
@@ -63,6 +64,22 @@ class Aggiornamenti(unittest.TestCase):
                                "mittente": "takit@esempio.org", "destinatari": ["anna@esempio.org"]}}
         self.imp = self.scrivi_impianto()
         os.makedirs(self.imp.lavoro)
+
+    def test_la_versione_piu_nuova_tra_gli_ultimi_rilasci_non_quella_fatta_per_ultima(self):
+        """Node-RED ripara ancora la 4.1 accanto alla 5.0; Authentik le versioni di prima: il rilascio fatto per
+        ultimo puo' essere piu' vecchio di quello installato."""
+        self.rilascio = [{"tag_name": "version/1.2.9"},                                  # correzione di una serie vecchia
+                         {"tag_name": "version/1.9.0", "prerelease": True},              # una prova
+                         {"tag_name": "version/2.0.0-rc1"},                              # anche se non e' segnata
+                         {"tag_name": "version/1.8.0", "draft": True},                   # una bozza
+                         {"tag_name": "version/1.4.0"}, {"tag_name": "version/1.3.5"}, "rotto", {"tag_name": 5}]
+        self.assertEqual(aggiornamenti.ultima_su_github(self.dati["github"], "progetto/login", "version/"), ("1.4.0", ""))
+        self.rilascio = [{"tag_name": "version/../../etc"}, {"tag_name": "nightly"}]
+        self.assertEqual(aggiornamenti.ultima_su_github(self.dati["github"], "progetto/login", "version/"),
+                         ("", "tra gli ultimi rilasci nessuno ha un nome che capisco"))
+        self.assertEqual(aggiornamenti.versione_del_rilascio("v2.11.7"), "2.11.7")
+        self.assertEqual(aggiornamenti.versione_del_rilascio("5.0.10"), "5.0.10")
+        self.assertEqual(aggiornamenti.versione_del_rilascio("5.0.0-beta.6"), "")
 
     def scrivi_impianto(self, **cambi):
         self.dati.update(cambi)

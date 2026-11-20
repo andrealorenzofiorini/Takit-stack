@@ -99,23 +99,47 @@ def piu_nuova(candidata: str, attuale: str) -> bool:
     return bool(a) and bool(b) and a > b
 
 
+RILASCI_GUARDATI = 30
+RE_PROVA = re.compile(r"(alpha|beta|rc|dev|pre|next)", re.I)
+
+
+def versione_del_rilascio(etichetta, togli: str = "") -> str:
+    """Il numero di versione scritto nel nome di un rilascio ("version/2026.8.5", "v2.11.7", "5.0.10"), o ""."""
+    if not isinstance(etichetta, str):
+        return ""
+    if togli and etichetta.startswith(togli):
+        etichetta = etichetta[len(togli):]
+    versione = etichetta[1:] if re.match(r"^v\d", etichetta) else etichetta
+    return versione if RE_VERSIONE.match(versione) and re.match(r"^\d", versione) and not RE_PROVA.search(versione) else ""
+
+
 def ultima_su_github(base: str, progetto: str, togli: str = "") -> Tuple[str, str]:
-    """L'ultimo rilascio di un progetto. Restituisce (versione, "") oppure ("", perche' non si sa)."""
-    richiesta = urllib.request.Request(f"{base}/repos/{progetto}/releases/latest",
+    """La versione piu' nuova di un progetto, per numero, tra i suoi ultimi rilasci (non le bozze, non le prove).
+    Restituisce (versione, "") oppure ("", perche' non si sa).
+    Non quello che GitHub chiama "l'ultimo": per GitHub e' il rilascio fatto per ultimo, e un progetto che ripara
+    anche una serie vecchia (Node-RED 4.1 accanto alla 5.0, Authentik con le correzioni per le versioni di prima)
+    farebbe sembrare l'ultimo un rilascio piu' vecchio di quello installato, e la versione nuova non si vedrebbe."""
+    richiesta = urllib.request.Request(f"{base}/repos/{progetto}/releases?per_page={RILASCI_GUARDATI}",
                                        headers={"User-Agent": "takit-stack", "Accept": "application/vnd.github+json"})
     try:
-        with urllib.request.urlopen(richiesta, timeout=15) as r:
-            etichetta = json.loads(r.read(200000).decode("utf-8")).get("tag_name")
+        with urllib.request.urlopen(richiesta, timeout=20) as r:
+            rilasci = json.loads(r.read(8 << 20).decode("utf-8"))
     except urllib.error.HTTPError as e:
         return "", f"GitHub risponde {e.code}"
     except (OSError, ValueError):
         return "", "GitHub non risponde"
-    if not isinstance(etichetta, str):
-        return "", "GitHub non dice quale sia l'ultimo rilascio"
-    if togli and etichetta.startswith(togli):
-        etichetta = etichetta[len(togli):]
-    versione = etichetta[1:] if re.match(r"^v\d", etichetta) else etichetta
-    return (versione, "") if RE_VERSIONE.match(versione) else ("", "l'ultimo rilascio ha un nome che non capisco")
+    if not isinstance(rilasci, list):
+        return "", "GitHub non dice quali sono i rilasci"
+    migliore = ""
+    for r in rilasci:
+        if not isinstance(r, dict) or r.get("draft") or r.get("prerelease"):
+            continue
+        versione = versione_del_rilascio(r.get("tag_name"), togli)
+        if versione and (not migliore or piu_nuova(versione, migliore)):
+            migliore = versione
+    if not migliore:
+        return "", "tra gli ultimi rilasci nessuno ha un nome che capisco"
+    return migliore, ""
 
 
 def controlla(imp: Impianto) -> int:

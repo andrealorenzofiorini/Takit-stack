@@ -54,6 +54,12 @@ Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md)
 Ogni voce ha `tipo` (`sottodominio` o `porta`), `valore` e `accesso`:
 `pubblico`, `login`, `login-amministratori`, `certificato`, `chiave-ssh`.
 
+Un modulo che usa l'interfaccia `tak-dati` e deve dare a un suo programma un certificato per il TAK Server
+(Node-RED, per i suoi flussi) usa `moduli/nucleo-tak/servizi/programmi.sh`, dopo `comune.sh` e
+`per-i-servizi.sh` dello stesso modulo: `nome_libero_per_un_programma`, `crea_il_programma`,
+`registra_il_programma NOME CANALE entrambi|scrive|legge CHI`, `togli_il_programma`. È lo stesso file dei
+pulsanti del TAK Server; i dati per il certificato li prende dall'autorità che firma.
+
 Dal formato 8 c'è anche il tipo `sottodomini`: un indirizzo per ogni voce di un elenco che il modulo installato
 scrive e tiene aggiornato (la rete radio: una pagina per ogni gateway). Ha solo `valore` (il prefisso con un
 asterisco, per esempio `meshtastic-*`), `accesso` (`login` o `login-amministratori`) ed `elenco` (il nome del

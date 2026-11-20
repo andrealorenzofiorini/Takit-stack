@@ -1,21 +1,59 @@
 {
-  "formato": 2,
+  "formato": 8,
   "id": "flussi",
   "nome": "Flussi di dati (Node-RED)",
   "icona": "flusso",
-  "descrizione": "Porta sulla mappa i dati che arrivano da internet: oggi gli elicotteri (ADS-B) e CalTopo.",
+  "descrizione": "Node-RED: flussi disegnati dalla sua pagina per portare sulla mappa i dati di altri sistemi, o i dati della mappa altrove.",
   "tipo": "servizio",
-  "stato": "previsto",
+  "stato": "in-lavorazione",
   "oggi": {"fornitore": "infra-TAK", "nota": "Node-RED installato dalla console infra-TAK. Il flusso degli elicotteri scrive sul canale Elicotteri con un certificato dedicato."},
   "origine": {"progetto": "Node-RED", "indirizzo": "https://github.com/node-red/node-red", "licenza": "Apache-2.0", "uso": "immagine-ufficiale"},
   "richiede": ["ingresso", "identita", "nucleo-tak"],
   "offre": [],
   "usa": ["https", "accesso-protetto", "tak-dati"],
   "usa_se_presente": [],
-  "indirizzi": [],
-  "segreti": [],
-  "dati": [
-    {"nome": "flussi", "tipo": "cartella", "nota": "I flussi e i certificati che usano."}
+  "pagina": {"nome": "Apri l'editor di Node-RED", "sottodominio": "flussi"},
+  "indirizzi": [
+    {"tipo": "sottodominio", "valore": "flussi", "accesso": "login-amministratori", "porta_locale": 19480}
   ],
-  "controllo": {"tipo": "http", "bersaglio": "pagina di Node-RED"}
+  "segreti": ["FLUSSI_CHIAVE_CREDENZIALI", "TAK_CERT_PASSWORD"],
+  "dati": [
+    {"nome": "flussi", "tipo": "cartella", "percorso": "dati", "nota": "I flussi, le loro credenziali (cifrate con un segreto dello stack), quello che ricordano e i nodi aggiunti dalla tavolozza."},
+    {"nome": "certificati", "tipo": "cartella", "percorso": "certificati", "nota": "I certificati che i flussi usano per il TAK Server. Si possono rifare con il pulsante."}
+  ],
+  "controllo": {"tipo": "http", "bersaglio": "editor di Node-RED", "porta": 19480, "percorso": "/"},
+  "versione": {"variabile": "FLUSSI_VERSIONE", "provata": "5.0.10", "novita": {"github": "node-red/node-red"}},
+  "servizi": {"file": "servizi/compose.yaml", "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh"},
+  "azioni": [
+    {
+      "id": "certificato",
+      "nome": "Dai a Node-RED il certificato di un programma",
+      "descrizione": "Per un flusso che manda dati al TAK Server o li legge: crea il certificato di un programma, lo fa entrare in un solo canale e lo mette nei file che Node-RED sa leggere (/certs). Non è amministratore. Il risultato dice che cosa scrivere nei nodi.",
+      "file": "azioni/certificato.sh",
+      "argomenti": [],
+      "evidenza": true,
+      "chiede": [
+        {"id": "nome", "nome": "Nome del programma", "tipo": "nome", "descrizione": "Come si chiamerà nel TAK Server. Non usare il nome di un utente del portale.", "esempio": "flusso-elicotteri"},
+        {"id": "canale", "nome": "Canale", "tipo": "testo", "descrizione": "Il canale, scritto come nel TAK Server. Per il gruppo del portale \"tak_Elicotteri\" è \"Elicotteri\".", "esempio": "Elicotteri"},
+        {"id": "cosa", "nome": "Che cosa fa nel canale", "tipo": "testo", "descrizione": "scrive (porta dati sulla mappa), legge (porta altrove i dati della mappa), oppure scrive e legge.", "esempio": "scrive"}
+      ]
+    },
+    {
+      "id": "togli-certificato",
+      "nome": "Togli un certificato a Node-RED",
+      "descrizione": "Il TAK Server non dà più nessun canale a quel programma e i suoi file escono da Node-RED. Non è una revoca: si torna indietro ridandolo con lo stesso nome. Se non ricordi il nome, scrivine uno qualunque: il risultato elenca i programmi che ci sono.",
+      "file": "azioni/togli-certificato.sh",
+      "argomenti": [],
+      "chiede": [
+        {"id": "nome", "nome": "Nome del programma", "tipo": "nome", "descrizione": "Come è stato scritto quando è stato dato a Node-RED."}
+      ]
+    },
+    {
+      "id": "controlla",
+      "nome": "Controlla Node-RED",
+      "descrizione": "Dice se Node-RED risponde, con che versione e quanti flussi, e per ogni certificato dato a Node-RED fino a quando vale, in che canale è e se da dentro Node-RED il TAK Server lo accetta. Non cambia nulla.",
+      "file": "azioni/controlla.sh",
+      "argomenti": []
+    }
+  ]
 }

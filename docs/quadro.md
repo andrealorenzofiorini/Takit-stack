@@ -9,7 +9,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | nessuno | takit-stack | previsto |
 | Backup (`copie`) | Ogni notte copia i dati di tutti i moduli (utenti, certificati, database), li cifra e li mette al sicuro, anche fuori dal server. Se a una copia manca qualcosa lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit | takit-stack | in-lavorazione |
 | Federazione (`federazione`) | Collega un nodo da campo al server centrale: quando c'è un'uscita su internet i due server si riallineano. | nessuno | TAK Server | previsto |
-| Flussi di dati (Node-RED) (`flussi`) | Porta sulla mappa i dati che arrivano da internet: oggi gli elicotteri (ADS-B) e CalTopo. | infra-TAK | Node-RED | previsto |
+| Flussi di dati (Node-RED) (`flussi`) | Node-RED: flussi disegnati dalla sua pagina per portare sulla mappa i dati di altri sistemi, o i dati della mappa altrove. | infra-TAK | Node-RED | in-lavorazione |
 | ICARO (`icaro`) | Carte, meteo e pianificazione per gli interventi, con l'app usata dai volontari. Gira su una macchina di un altro gestore: lo stack ne tiene solo il collegamento. | esterno | ICARO | previsto |
 | Login unico (Authentik) (`identita`) | Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali. | infra-TAK | authentik | in-lavorazione |
 | Ingresso (Caddy) (`ingresso`) | La porta d'ingresso di tutte le pagine: riceve le richieste https, tiene i certificati e le passa al modulo giusto. | infra-TAK | Caddy | in-lavorazione |
@@ -64,13 +64,12 @@ Lo stack completo su un server sempre collegato a internet. Corrisponde a quello
 
 Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, sorveglianza.
 
-Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, icaro, flussi, mappa-web.
+Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, icaro, flussi.
 
 Servizi esterni: smtp-esterno, archivio-s3.
 
 Domande aperte:
 
-- CloudTAK (mappa-web) resta, ora che ICARO ha la sua versione Web?
 - Il modulo video serve davvero? Dipende dall'uso dei droni.
 
 ## Da guardare
@@ -78,6 +77,7 @@ Domande aperte:
 - federazione: licenza da verificare
 - identita: licenza da verificare
 - mappa-web: licenza da verificare
+- mappa-web: non e' in nessun profilo
 - nucleo-tak: licenza da verificare
 - video: licenza da verificare
 - video: non e' in nessun profilo

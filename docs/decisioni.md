@@ -527,6 +527,18 @@ che legge solo l'amministratore; se la copia non riesce, non toglie niente.
 Prima un aggiuntivo non scelto (il portale non installato, la rete radio) faceva risultare il backup incompleto,
 perché i suoi dati "mancavano". Non c'è niente da salvare: ora non entra nel conto.
 
+**Node-RED generale, senza flussi già fatti; CloudTAK non si usa.** (Andrea, 20/11, mattina)
+Claude aveva proposto come punto successivo Node-RED con il flusso degli elicotteri (l'unica funzione in uso
+sul server takit che nello stack mancava del tutto). Andrea: "Fai solo node red generale senza il flusso degli
+elicotteri, cloud tak lascia stare perché non useremo quell'interfaccia". Quindi:
+- modulo Flussi con Node-RED 5.0.10 (l'ultima uscita, come deciso il 19/11 per le installazioni nuove), senza
+  flussi; l'editor solo dietro al login dello stack, senza un login di Node-RED (scelta di Claude: un secondo
+  login per la stessa persona non aggiunge sicurezza verso chi viene da fuori, e la porta resta sul server);
+- un pulsante che dà a Node-RED il certificato di un programma nei file che Node-RED sa leggere, perché senza
+  servirebbe il terminale (sul server takit erano tre comandi `openssl`); scelta di Claude, detta ad Andrea;
+- CloudTAK (`mappa-web`) esce dal profilo del server centrale; la scheda resta nel repository, non si sviluppa.
+  Chiude la domanda aperta del profilo ("CloudTAK resta, ora che ICARO ha la sua versione Web?").
+
 **Nello stack la rete radio fa tutto quello che fa accanto a infra-TAK, e ogni release va bene su tutti e due.**
 (Andrea, 19/11, sera)
 Andrea: una release che peggiora l'uso su un altro sistema è sbagliata; deve poter aggiornare il server ufficiale

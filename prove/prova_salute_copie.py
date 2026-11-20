@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE = os.path.dirname(QUI)
@@ -433,12 +434,37 @@ class ModuliVeri(Banco):
         giro = premi("sorveglianza", "giro", 2)
         self.assertIn("Giro di sorveglianza", giro["uscita"])
         copia = premi("copie", "copia", 3)
-        self.assertEqual(copia["codice"], 1, copia["uscita"])          # i moduli veri non dicono ancora tutti dove stanno i dati
-        self.assertIn("INCOMPLETA", copia["uscita"])
+        # dal 20/11/2026 (Node-RED con i suoi dati, CloudTAK fuori dal profilo) i moduli veri dicono tutti dove stanno
+        # i loro dati: su un impianto senza moduli installati la copia e' completa
+        self.assertEqual(copia["codice"], 0, copia["uscita"])
+        self.assertNotIn("INCOMPLETA", copia["uscita"])
+        self.assertIn("fatta", copia["uscita"])
         self.assertNotIn(CHIAVE, copia["uscita"])
         stato = c.genera_stato(imp)
         salute_di = {m["id"]: m["salute"]["tipo"] for m in stato["moduli"]}
-        self.assertEqual((salute_di["posta"], salute_di["sorveglianza"], salute_di["copie"]), ("ok", "ok", "errore"))
+        self.assertEqual((salute_di["posta"], salute_di["sorveglianza"]), ("ok", "ok"))
+        self.assertNotEqual(salute_di["copie"], "errore")
+
+
+class CopiaDiUnaCartellaAccesa(unittest.TestCase):
+    def test_un_file_sparito_mentre_si_copia_non_ferma_il_backup(self):
+        base = finto.cartella_temporanea(self)
+        sorgente = os.path.join(base, "dati")
+        os.makedirs(os.path.join(sorgente, "context", "global"))
+        for nome in ("flows.json", "context/global/global.json", "context/global/.provvisorio"):
+            with open(os.path.join(sorgente, nome), "w") as f:
+                f.write("x")
+        vero = shutil.copy2
+
+        def sparisce(da, a, **chiavi):
+            if da.endswith(".provvisorio"):
+                os.unlink(da)                     # il programma l'ha tolto proprio adesso
+            return vero(da, a, **chiavi)
+        with mock.patch.object(copie.shutil, "copy2", sparisce):
+            copie.copia_albero(sorgente, os.path.join(base, "copia"))
+        self.assertTrue(os.path.isfile(os.path.join(base, "copia", "flows.json")))
+        self.assertTrue(os.path.isfile(os.path.join(base, "copia", "context", "global", "global.json")))
+        self.assertFalse(os.path.exists(os.path.join(base, "copia", "context", "global", ".provvisorio")))
 
 
 if __name__ == "__main__":

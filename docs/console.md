@@ -306,6 +306,14 @@ Moduli con la versione controllata: Login (Authentik), TAK Portal e, dal `2.0.0-
 dalle uscite di `caddyserver/caddy` su GitHub). Prima l'ingresso usava l'immagine `caddy:2`, cioè "l'ultima
 uscita il giorno in cui si scarica": un server reinstallato o un'immagine scaricata di nuovo poteva passare a
 una versione nuova senza che nessuno l'avesse scelta. Ora la versione è scritta e cambia solo con "Aggiorna".
+Dal `2.0.0-alfa.20` anche la rete radio (uscite di mesh2tak) e dal `2.0.0-alfa.22` Node-RED (uscite di `node-red/node-red`).
+
+**Quale versione è "la nuova".** Dal `2.0.0-alfa.22` lo stack guarda gli ultimi 30 rilasci del progetto su GitHub
+e prende quello con il numero più alto, saltando bozze e prove (alpha, beta, rc). Prima prendeva quello che
+GitHub chiama "l'ultimo", cioè il rilascio fatto per ultimo: un progetto che ripara anche una serie vecchia
+(Node-RED fa uscire la 4.1 accanto alla 5.0, Authentik corregge le versioni di prima) lo faceva sembrare più
+vecchio di quello installato, e la versione nuova non si vedeva. Può essere il motivo per cui il 19/11 il
+controllo sul laboratorio non ha proposto Authentik 2026.8.5: da vedere al prossimo controllo.
 
 **Quale versione ha un server.** Ogni server annota la versione di ogni modulo che installa
 (`<lavoro>/versioni.json`): quella provata con lo stack al momento dell'installazione, poi quella scelta con
@@ -535,7 +543,41 @@ stack usano già. Premuto di nuovo con lo stesso nome consegna una copia nuova, 
 ricreandolo con lo stesso nome; se il nome scritto non esiste, il risultato elenca i programmi che ci sono.
 **Non ancora scritti**: la revoca, una nuova autorità intermedia.
 **Mai provato su un TAK Server vero**: che un certificato registrato così, con gli utenti letti dal login,
-entri davvero nel canale scritto.
+entri davvero nel canale scritto. La guida (9.6) dice che sì, se il nome del programma non è un utente del
+login con dei gruppi: in quel caso il TAK Server prende i gruppi registrati qui. Per questo un programma non
+deve chiamarsi come un utente del portale.
+Dal `2.0.0-alfa.22` crea e registra con `moduli/nucleo-tak/servizi/programmi.sh`, lo stesso file che usa
+Node-RED (vedi sotto); i programmi hanno anche che cosa fanno nel canale (legge e scrive, solo scrive, solo
+legge: `certmod -g`, `-ig`, `-og`, guida 18.3).
+
+### Flussi di dati (Node-RED)
+
+Dal `2.0.0-alfa.22` (modulo aggiuntivo "Flussi di dati (Node-RED)"): Node-RED 5, l'immagine ufficiale con
+Node.js 24, senza flussi già fatti. Si installa da "Aggiungi o togli".
+
+| Che cosa | Come |
+|---|---|
+| L'editor | `https://flussi.<dominio>`, dietro al login dello stack, solo per gli amministratori. Node-RED non ha un login suo: la sua porta (19480) è aperta solo sul server |
+| I flussi e quello che ricordano | nella cartella dei dati dello stack (`<dati>/flussi/dati`), quindi nei backup; le credenziali scritte nei nodi sono cifrate con un segreto dello stack (`FLUSSI_CHIAVE_CREDENZIALI`), così restano leggibili dopo un aggiornamento o un ripristino |
+| Le impostazioni (`settings.js`) | le riscrive lo stack a ogni installazione: niente notizie d'uso mandate fuori, niente "progetti", contesto salvato sul disco |
+| Il contenitore | utente 1000 dell'immagine, senza privilegi, al massimo 1 GB di memoria |
+| La versione | quella provata nella scheda (5.0.10); le nuove le propone la console, come per gli altri moduli |
+
+Per un flusso che manda dati al TAK Server o li legge: "**Dai a Node-RED il certificato di un programma**".
+Chiede il nome, il canale e che cosa fa nel canale (`scrive`, `legge`, `scrive e legge`); crea e registra il
+programma come il pulsante del TAK Server, ma invece di un `.p12` da scaricare mette in `/certs` di Node-RED
+`<nome>.pem`, `<nome>.key` (senza password: il nodo TLS di Node-RED non sa aprire un `.p12`) e `ca.pem`. Il
+risultato dice che cosa scrivere nei nodi: indirizzo `takserver.<dominio>`, porta 8089, i tre file, "Verify
+server certificate" acceso. Sul server takit di prima questo voleva dire tre comandi `openssl` nel terminale.
+"**Togli un certificato a Node-RED**" toglie i canali al programma (`certmod -D`) e i suoi file da Node-RED.
+"**Controlla Node-RED**" dice versione, flussi, e per ogni certificato fino a quando vale, il canale e se da
+dentro Node-RED il TAK Server lo accetta (`servizi/prova-collegamento.js`, che si collega come un flusso e non
+manda niente).
+
+Disinstallare Node-RED lascia i dati e i programmi nel TAK Server: si tolgono con "Togli un certificato a
+Node-RED" prima, oppure dopo dalla pagina del TAK Server ("Togli l'accesso a un programma").
+**Mai provato su un server**: l'editor dietro al login (con il collegamento continuo che usa, "websocket"), un
+flusso vero verso il TAK Server.
 
 ### Provare l'arruolamento di un utente senza un telefono
 

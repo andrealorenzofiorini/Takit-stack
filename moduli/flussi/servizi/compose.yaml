@@ -1,0 +1,40 @@
+# Flussi di dati: Node-RED, l'immagine ufficiale (nodered/node-red), con Node.js 24 (l'etichetta -24).
+#
+# Differenze volute dal modo d'uso di esempio del progetto:
+#   - l'editor e' aperto solo su questo server (127.0.0.1): da fuori ci si arriva dall'ingresso dello stack,
+#     dietro al login, solo per gli amministratori. Node-RED non ha un login suo (vedi settings.js);
+#   - il contenitore gira con l'utente 1000 dell'immagine, senza privilegi (cap_drop ALL, no-new-privileges) e
+#     con un limite di memoria: un flusso sbagliato non puo' prendersi tutto il server;
+#   - dati e impostazioni stanno nella cartella dei dati dello stack (cosi' entrano nei backup); il file delle
+#     impostazioni lo scrive servizi/prepara.sh a ogni installazione;
+#   - i certificati per il TAK Server stanno in una cartella a parte, di sola lettura per Node-RED: li mette li'
+#     il pulsante "Dai a Node-RED il certificato di un programma";
+#   - le credenziali dei flussi sono cifrate con un segreto dello stack, non con uno inventato da Node-RED.
+# Dentro lo stack il TAK Server risponde al suo nome pubblico, takserver.<dominio>, porta 8089.
+
+# Un limite ai registri: senza, Docker li tiene per sempre e prima o poi riempiono il disco.
+x-registro: &registro
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+
+services:
+  flussi:
+    logging: *registro
+    image: docker.io/nodered/node-red:${FLUSSI_VERSIONE:?}-24
+    restart: unless-stopped
+    user: "1000:1000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    environment:
+      TZ: Europe/Rome
+      NODE_RED_CREDENTIAL_SECRET: ${FLUSSI_CHIAVE_CREDENZIALI:?}
+    ports:
+      - "127.0.0.1:19480:1880"
+    volumes:
+      - ${TAKIT_DATI:?}/flussi/dati:/data
+      - ${TAKIT_DATI:?}/flussi/certificati:/certs:ro

@@ -101,6 +101,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 19/11/2026, 18:07 | Andrea: "procedi" | Fatti nella sessione (console `2.0.0-alfa.19`): versione dell'ingresso scritta (Caddy 2.11.7 invece di "l'ultima"), regole di sicurezza della pagina mandate al browser, controllo delle porte aperte che conta anche quelle legate all'indirizzo pubblico del server. Guardato l'avviso del TAK Server su `takserver.jks` (vedi sotto): innocuo, non toccato |
 | 19/11/2026, 19:13 | Andrea: "non ho altri server di prova a disposizione ora, procedi con mesh2tak" | Fatti nella sessione: mesh2tak 1.21.0 (la rete dentro lo stack) e console `2.0.0-alfa.20` (modulo Rete radio, schede formato 8 con servizi del server). Provato con server finti, un gateway finto in HTTPS e le prove di mesh2tak su GitHub (sshd e Caddy veri, browser). **Mai provato su un server**: è la prossima prova in laboratorio (vedi sotto, "La rete radio in laboratorio") |
 | 19/11/2026, 20:49 | Andrea: una release non deve peggiorare l'uso su un altro sistema, il server ufficiale va aggiornato dopo ogni release, e nello stack servono tutte le funzioni del programma originale | Fatti nella sessione: mesh2tak 1.22.0 e console `2.0.0-alfa.21`. Nello stack tornano "Gestisci la radio" da internet (`meshtastic-NOME`, pubblicato dall'ingresso dello stack dietro al login), "Aggiorna il server" dalla pagina (lo esegue la console) e le figure delle icone. Accanto a infra-TAK la 1.22.0 si comporta come la 1.20.0: provata con tutte le prove di mesh2tak su GitHub (sshd, Caddy, browser veri). Con lo stack provata anche con la console e il motore veri dello stack, su un server finto. **Non provato con un gateway vero dentro lo stack**: in laboratorio non ce n'è uno |
+| 20/11/2026, 10:23 | Andrea: Node-RED generale, senza il flusso degli elicotteri; CloudTAK non si usa | Fatti nella sessione: modulo Flussi (Node-RED 5.0.10) e console `2.0.0-alfa.22`, con il pulsante che dà a Node-RED il certificato di un programma; CloudTAK fuori dal profilo. Provati: la scheda e il file dei servizi (validato da Docker Compose), l'installazione con il motore vero su un server finto, i pulsanti dei certificati con openssl vero, la prova del collegamento contro un TAK Server finto in TLS. **Mai provato su un server** (vedi sotto, "Node-RED in laboratorio") |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -819,6 +820,23 @@ dalla pagina solo quando uscirà una versione dopo la 1.22.0.
 Da guardare: che la pagina arrivi davvero dietro al login (l'ingresso la pubblica dalla scheda, porta 19400); che il
 certificato pubblico per `meshtastic.lab.takit.org` arrivi (DNS `*.lab` già presente). Un gateway vero sul laboratorio
 servirebbe un secondo Raspberry: il gateway di casa lavora con il server takit e non si sposta.
+
+**Node-RED in laboratorio (dal 20/11, da fare).** Passi:
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.22` o successiva.
+2. Aggiungi o togli, "Flussi di dati (Node-RED)", "Installa". Atteso: "cartelle pronte", "Node-RED 5.0.10
+   risponde: 0 flussi". Il primo avvio scarica l'immagine (circa 200 MB).
+3. Aprire `https://flussi.lab.takit.org`: chiede il login, poi l'editor. In basso a destra non deve restare la
+   scritta di collegamento perso (l'editor usa un collegamento continuo, che passa dal login).
+4. Nella pagina di Node-RED nella console, "Dai a Node-RED il certificato di un programma": nome
+   `flusso-prova`, canale `PROVA Squadra`, che cosa fa `scrive`. Atteso: "scrive (senza leggere) nel solo
+   canale".
+5. "Controlla Node-RED". Atteso: "flusso-prova: vale fino al ..., scrive nel canale "PROVA Squadra"; da
+   Node-RED il TAK Server lo accetta".
+6. Facoltativo, la prova vera di un flusso: nell'editor un nodo "inject" collegato a un "tcp out" configurato
+   come dice il risultato del passo 4, che manda un punto (un CoT); un telefono nel canale `PROVA Squadra` lo
+   vede. Senza telefono si vede solo che il nodo "tcp out" dice "connected".
+7. Alla fine, "Togli un certificato a Node-RED" con `flusso-prova`.
 
 **Guardato il 19/11 alle 18:07: viene quasi certamente da Ignite, ed è innocuo su un server solo.** Nello
 schema del TAK Server (`TAKIgniteConfig.xsd`) il collegamento cifrato tra i pezzi di Ignite ha come valori di

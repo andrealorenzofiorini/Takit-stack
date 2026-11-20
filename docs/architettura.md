@@ -32,7 +32,7 @@ L'elenco completo, sempre aggiornato, è in [quadro.md](quadro.md). In sintesi:
 |---|---|---|
 | Nucleo | `ingresso`, `identita`, `nucleo-tak`, `portale`, `posta` | Li installa e li aggiorna infra-TAK |
 | Gestione | `sistema` (la console), `copie`, `sorveglianza` | Programmi di takit (`Takit-admin`) |
-| Funzioni | `rete-radio`, `icaro`, `flussi`, `mappa-web`, `video` | In parte takit, in parte infra-TAK, ICARO è di un altro gestore |
+| Funzioni | `rete-radio`, `icaro`, `flussi`, `mappa-web`, `video` | In parte takit, in parte infra-TAK, ICARO è di un altro gestore. `mappa-web` (CloudTAK) dal 20/11/2026 non si usa: fuori dal profilo del server centrale |
 | Mancanti | `carte-offline`, `federazione` | Non esistono |
 
 ## Le interfacce
