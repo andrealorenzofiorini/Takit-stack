@@ -225,7 +225,8 @@ class AggiornaLoStack(Deposito):
         self.assertIn(f"✔ Stack aggiornato dalla versione {prima} alla {dopo}.", r.stdout)
         self.assertIn("  - Console: pagina di aiuto\n  - Login: l'elenco risponde dalla memoria", r.stdout)
         self.assertIn("! Questa versione cambia il modo in cui sono installati: Login unico (Authentik).", r.stdout)
-        self.assertIn("premi \"Aggiorna l'installazione\"", r.stdout)
+        # dalla alfa.29 resta anche in "Da fare" finche' non lo si preme
+        self.assertIn("Premi \"Aggiorna l'installazione\" per ognuno (lo trovi in \"Da fare\" nel Riepilogo", r.stdout)
         self.assertNotIn("Flussi", r.stdout)
         # se di un modulo installato cambiano solo la scheda e i pulsanti non c'e' niente da premere: quelli si
         # leggono dal disco ogni volta (il 18/11 l'avviso e' comparso tre volte su tre senza che servisse)

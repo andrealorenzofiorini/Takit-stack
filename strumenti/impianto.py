@@ -8,6 +8,7 @@ dall'amministratore.
 
 Solo libreria standard di Python.
 """
+import hashlib
 import json
 import os
 import re
@@ -338,6 +339,49 @@ def leggi_installati(imp: Impianto) -> Dict[str, dict]:
     """Quali moduli sono stati installati su questo server dal motore: {modulo: {"quando", "acceso"}}."""
     d = leggi_json(imp.p("installati.json"))
     return {k: v for k, v in d.items() if isinstance(v, dict)} if isinstance(d, dict) else {}
+
+
+# I file con cui si installa un modulo (dalla alfa.29). Il 20/11/2026 in laboratorio la porta 9001 non rispondeva: il
+# contenitore del TAK Server era di prima della versione dello stack che la pubblica, e "Aggiorna l'installazione" non
+# era stato premuto, perche' l'aggiornamento dello stack lo dice una volta sola, nel suo risultato. Ogni installazione
+# riuscita annota in installati.json (voce "servizi") l'impronta di ogni file della cartella servizi/ del modulo; la
+# console la confronta con quella dei file di adesso e, se e' diversa, lo dice in "Da fare" finche' non si preme.
+# Regola gia' scritta (19/11): quello che viene installato sta in servizi/, quello che serve solo a un pulsante in azioni/.
+def da_contare_nei_servizi(relativo: str) -> bool:
+    """Un file di servizi/ che conta: non i programmi Python compilati e non i file nascosti (di un editor, di git)."""
+    pezzi = relativo.split("/")
+    return not (relativo.endswith(".pyc") or "__pycache__" in pezzi or any(x.startswith(".") for x in pezzi))
+
+
+def impronte_dei_servizi(cartella_modulo: str) -> Dict[str, str]:
+    """{file: sha256 del contenuto} per i file della cartella servizi/ di un modulo, con il percorso relativo a lei.
+    Un collegamento simbolico conta per dove punta. Vuoto se la cartella non c'e'."""
+    base = os.path.join(cartella_modulo, "servizi")
+    impronte: Dict[str, str] = {}
+    for qui, cartelle, file in os.walk(base):
+        cartelle.sort()
+        for nome in sorted(file):
+            percorso = os.path.join(qui, nome)
+            relativo = os.path.relpath(percorso, base).replace(os.sep, "/")
+            if not da_contare_nei_servizi(relativo):
+                continue
+            try:
+                if os.path.islink(percorso):
+                    impronte[relativo] = "link:" + hashlib.sha256(os.readlink(percorso).encode("utf-8", "surrogateescape")).hexdigest()
+                else:
+                    with open(percorso, "rb") as f:
+                        impronte[relativo] = hashlib.sha256(f.read()).hexdigest()
+            except OSError:
+                continue
+    return impronte
+
+
+def servizi_cambiati(annotate, adesso: Dict[str, str]) -> List[str]:
+    """I file di servizi/ diversi da quelli dell'ultima installazione: cambiati, nuovi o tolti. Senza impronte annotate
+    (un'installazione di prima che si annotassero, e che non si e' potuta ricostruire) non si sa: nessuno."""
+    if not isinstance(annotate, dict) or not annotate:
+        return []
+    return sorted(k for k in set(annotate) | set(adesso) if annotate.get(k) != adesso.get(k))
 
 
 def e_installato(m: dict, mid: str, installati: Dict[str, dict]) -> bool:

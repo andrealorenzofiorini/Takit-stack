@@ -745,6 +745,15 @@ allora il cambio; il nome di fabbrica resta e porta a quello nuovo. Quali pagine
 (`NOMI_CHE_SI_CAMBIANO`), non le schede: una voce nuova nelle schede vorrebbe un formato nuovo per tre pagine, e un
 modulo di un'estensione non deve poter dire da sé che il suo nome si cambia.
 
+**Un modulo da reinstallare resta in "Da fare" finché non lo si reinstalla.** (Andrea, 20/11, 22:40: "si fallo",
+alla proposta di Claude dopo la porta 9001) Ogni installazione riuscita annota le impronte dei file di `servizi/`; se
+un aggiornamento dello stack li cambia, la console lo dice in "Da fare" e nella pagina del modulo, con il pulsante.
+Scelte di Claude: conta solo `servizi/` (la regola già scritta il 19/11: quello che viene installato sta lì); un
+avviso in più per un commento cambiato costa poco, perché rifare l'installazione non riaccende un contenitore che non
+è cambiato; per i server di prima le impronte si ricostruiscono con git, e se git non lo sa dire non si avvisa (meglio
+un avviso in meno che uno sbagliato); il controllo più preciso (l'impronta della configurazione di Docker di ogni
+contenitore) non si è fatto perché non vede quello che cambia `prepara.sh`.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

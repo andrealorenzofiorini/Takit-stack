@@ -17,6 +17,7 @@ che mancano (mai quelli che ci sono gia') e scrive nella cartella indicata.
 Solo libreria standard di Python, piu' Docker con Compose sul server.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -24,11 +25,12 @@ import secrets
 import subprocess
 import sys
 import time
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import aggiornamenti
 import piano
 from impianto import (Impianto, almeno, ambiente_delle_risposte, carica_stack, cartella_dei_certificati_pubblici,
+                      da_contare_nei_servizi, impronte_dei_servizi,
                       di_sistema, domande_senza_risposta, e_installato, interfacce_pronte,
                       file_sicuro, ha_servizi, leggi_impianto, leggi_installati, leggi_json, leggi_segreti,
                       moduli_aggiuntivi, moduli_in_uso, nome_della_pagina, pagina_del_modulo, risposte_del_modulo,
@@ -600,6 +602,9 @@ def solo_il_sistema(imp: Impianto, esce: str) -> int:
     # un server installato quando lo stack non annotava le versioni: lo si fa adesso, una volta
     for mid, versione in aggiornamenti.annota_le_versioni(s, imp, leggi_installati(imp)).items():
         print(f"  versione annotata: {s.moduli[mid]['nome']} {versione}")
+    # e quando non annotava i file con cui ogni modulo e' stato installato (dalla alfa.29): ricostruiti con git
+    for mid, quanti in annota_le_impronte(s, imp).items():
+        print(f"  file dei servizi annotati: {s.moduli[mid]['nome']} ({quanti})")
     return 0
 
 
@@ -865,6 +870,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         if gancio("dopo"):
             print(f"ERRORE: {m['nome']} è passato alla versione {nuova} ed è acceso, ma l'ultima parte dell'aggiornamento non è riuscita.")
             return 1
+        annota_i_servizi(imp, s, mid)
         print("\n== In breve")
         print(f"✔ {m['nome']} è aggiornato alla versione {nuova}.")
         return 0
@@ -919,6 +925,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         if gancio("dopo"):
             print(f"ERRORE: {m['nome']} è acceso, ma l'ultima parte dell'installazione non è riuscita.")
             return 1
+        annota_i_servizi(imp, s, mid)
         print("\n== In breve")
         print(f"✔ {m['nome']} è installato e acceso.")
         return 0
@@ -935,6 +942,105 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     print("\n== In breve")
     print(f"✔ {m['nome']} è stato " + ("spento. I suoi dati restano dove sono." if fai == "spegni" else "riavviato."))
     return 0
+
+
+def annota_i_servizi(imp: Impianto, s, mid: str) -> None:
+    """Installazione (o aggiornamento) riuscita fino in fondo: le impronte dei file di servizi/ con cui e' stato fatto.
+    La console le confronta con quelle di adesso: se un aggiornamento dello stack li cambia, in "Da fare" c'e' "va
+    aggiornata l'installazione" finche' non la si rifa'. Un'installazione che non arriva in fondo non le annota."""
+    installati = leggi_installati(imp)
+    if mid in installati:
+        installati[mid] = dict(installati[mid], servizi=impronte_dei_servizi(s.cartella_di[mid]))
+        scrivi_json(imp.p("installati.json"), installati, 0o644)
+
+
+GIT = "git"
+
+
+def impronte_di_allora(radice: str, relativa: str, quando: int) -> Optional[Dict[str, str]]:
+    """Le impronte dei file di servizi/ di un modulo come erano quando e' stato installato l'ultima volta, per i server
+    installati prima che si annotassero. Il commit su cui era lo stack a quell'ora si legge nel registro dei movimenti
+    di git (reflog: ogni "git pull" ci scrive dove e' arrivato e quando); se il registro non c'e', l'ultimo commit fatto
+    prima di quell'ora. I file si leggono da git. None se non si sa (allora non si dice niente: meglio un avviso in
+    meno che uno sbagliato)."""
+    def git(*argomenti: str) -> Optional[bytes]:
+        try:
+            r = subprocess.run([GIT, "-C", radice, "-c", f"safe.directory={radice}", *argomenti],
+                               stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return r.stdout if r.returncode == 0 else None
+    commit = ""
+    registro = git("log", "-g", "--date=unix", "--format=%H %gd", "HEAD")
+    # dal movimento piu' recente al piu' vecchio: il primo fatto entro quell'ora e' dove stava HEAD
+    for riga in (registro or b"").decode("utf-8", "replace").splitlines():
+        trovato = re.match(r"^([0-9a-f]{40}) HEAD@\{(\d+)\}$", riga.strip())
+        if trovato and int(trovato.group(2)) <= quando:
+            commit = trovato.group(1)
+            break
+    if not commit:
+        commit = (git("rev-list", "-1", f"--before={quando}", "HEAD") or b"").decode("utf-8", "replace").strip()
+    if not re.match(r"^[0-9a-f]{40}$", commit):
+        return None
+    prefisso = f"{relativa}/servizi/"
+    elenco = git("ls-tree", "-r", "-z", commit, "--", prefisso)
+    if elenco is None:
+        return None
+    impronte: Dict[str, str] = {}
+    for voce in elenco.split(b"\0"):
+        testa, _, percorso = voce.partition(b"\t")
+        pezzi = testa.split()
+        if len(pezzi) != 3 or pezzi[1] != b"blob":
+            continue
+        relativo = percorso.decode("utf-8", "surrogateescape")
+        if not relativo.startswith(prefisso):
+            continue
+        relativo = relativo[len(prefisso):]
+        if not da_contare_nei_servizi(relativo):
+            continue
+        contenuto = git("cat-file", "blob", pezzi[2].decode())
+        if contenuto is None:
+            return None
+        impronte[relativo] = ("link:" if pezzi[0] == b"120000" else "") + hashlib.sha256(contenuto).hexdigest()
+    return impronte or None
+
+
+def annota_le_impronte(s, imp: Impianto) -> Dict[str, int]:
+    """Per i moduli installati quando lo stack non annotava i file dei servizi: le impronte di allora, ricostruite con
+    git, una volta. L'ora e' quella dell'ultima installazione o, se dopo c'e' stato un aggiornamento di versione
+    riuscito (rifa' anche lui l'installazione), quella dell'aggiornamento. Restituisce {modulo: quanti file}."""
+    installati = leggi_installati(imp)
+    dopo = ultimi_aggiornamenti(imp)
+    fatte: Dict[str, int] = {}
+    for mid, voce in installati.items():
+        if mid not in s.moduli or "servizi" in voce or not ha_servizi(s.moduli[mid]):
+            continue
+        relativa = os.path.relpath(s.cartella_di[mid], imp.radice)
+        if relativa.startswith(".."):
+            continue                  # un modulo di un'estensione, fuori dal repository: git non lo conosce
+        quando = max(int(voce.get("quando") or 0), dopo.get(mid, 0))
+        impronte = impronte_di_allora(imp.radice, relativa.replace(os.sep, "/"), quando) if quando else None
+        if impronte is not None:
+            installati[mid] = dict(voce, servizi=impronte)
+            fatte[mid] = len(impronte)
+    if fatte:
+        scrivi_json(imp.p("installati.json"), installati, 0o644)
+    return fatte
+
+
+def ultimi_aggiornamenti(imp: Impianto) -> Dict[str, int]:
+    """Quando e' finito l'ultimo aggiornamento di versione riuscito di ogni modulo, dai risultati della console."""
+    cartella, fine = imp.p("pubblico", "esiti"), {}
+    try:
+        nomi = os.listdir(cartella)
+    except OSError:
+        return fine
+    for nome in nomi:
+        e = leggi_json(os.path.join(cartella, nome))
+        if (isinstance(e, dict) and e.get("azione") == "sistema-aggiorna" and e.get("codice") == 0
+                and isinstance(e.get("modulo"), str) and isinstance(e.get("fine"), (int, float))):
+            fine[e["modulo"]] = max(fine.get(e["modulo"], 0), int(e["fine"]))
+    return fine
 
 
 def rileggi_gli_indirizzi(imp: Impianto, esce: str, prova: str = "") -> int:

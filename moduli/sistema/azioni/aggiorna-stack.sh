@@ -76,7 +76,8 @@ FINE_PYTHON
 )
 if [ -n "$da_premere" ]; then
   echo "! Questa versione cambia il modo in cui sono installati: $da_premere."
-  echo "  Nella pagina di ognuno premi \"Aggiorna l'installazione\": finche' non lo fai restano installati come prima."
+  echo "  Premi \"Aggiorna l'installazione\" per ognuno (lo trovi in \"Da fare\" nel Riepilogo, finche' non lo fai):"
+  echo "  fino ad allora restano installati come prima."
 else
   echo "L'installazione dei moduli non cambia: non serve altro."
 fi

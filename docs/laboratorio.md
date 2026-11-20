@@ -108,6 +108,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 20/11/2026, 17:21 | Andrea: "Procedi" (scaricare e caricare un backup dalla console) | Fatto nella sessione: console `2.0.0-alfa.26`, pagina Backup con "Scarica un backup" (l'ultimo o per nome, anche dall'archivio fuori o quello caricato) e "Carica un backup"; la console dà i file a pezzi (fino a 20 GB, con l'avanzamento nella pagina e un nuovo tentativo se il collegamento cade) e riceve file per i pulsanti (formato 11). Provato con gpg vero, l'archivio S3 finto, il ripristino vero fino a un server nuovo, e con un browser vero (40 MB a rete rallentata, interruzione, nome cambiato dal computer). **Mai provato su un server** (vedi sotto, "Scaricare e caricare un backup") |
 | 20/11/2026, 18:36 | Andrea: "si procedi, prendi come riferimento quello che fa infratak e se puoi miglioralo" (aggiornare il TAK Server a un pacchetto nuovo) | Fatto nella sessione: console `2.0.0-alfa.27`, pagina TAK Server con "Aggiorna il TAK Server al pacchetto caricato" (controlli, backup, immagini costruite a TAK Server acceso, copia del database, scambio, controllo della versione che risponde, ritorno da solo se non risponde) e "Torna al pacchetto di prima"; con lo stesso pacchetto rifà le immagini. Provato con un Docker e un TAK Server finti e con un server cifrato vero per la domanda della versione. **Mai provato con un pacchetto vero** (vedi sotto, "Aggiornare il pacchetto del TAK Server") |
 | 20/11/2026, 21:24 | Andrea, dal laboratorio: "Server federati" dice "sulla porta 9001 rifiuta il collegamento" con la federazione accesa; il punto di ritorno della alfa.27 è "una grande cazzata"; Riepilogo a due colonne e "Aggiungi o togli" da cambiare; "Cosa puoi fare" da migliorare; Caddy deve mostrare tutti gli indirizzi, "eventualmente modificabili" | Fatto nella sessione, console `2.0.0-alfa.28`: il punto di ritorno resta una versione che funzionava (un tentativo non riuscito non lo tocca); la porta 9001 era quasi certamente non pubblicata dal contenitore del TAK Server, nato prima della alfa.25 (i pulsanti adesso lo distinguono, "Accendi" rifà il contenitore); Riepilogo a una colonna, "Catalogo dei moduli", segni ed etichette nei pulsanti; pagina Ingresso con tutti gli indirizzi e il cambio del nome di console, portale e Node-RED, provato prima di farlo. **Da provare sul laboratorio** (vedi sotto, "La alfa.28 in laboratorio") |
+| 20/11/2026, 22:40 | Andrea: "si fallo" (l'avviso fisso per i moduli da reinstallare) | Fatto nella sessione, console `2.0.0-alfa.29`: ogni installazione annota i file con cui è stata fatta; se un aggiornamento dello stack li cambia, "Da fare" dice "va aggiornata l'installazione" con il pulsante. Per i moduli installati prima le impronte si ricostruiscono dal registro di git al primo aggiornamento. **Da vedere sul laboratorio**: dopo l'aggiornamento alla alfa.29 il TAK Server deve comparire in "Da fare" (passi in "La alfa.28 in laboratorio") |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -910,12 +911,16 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
-**La alfa.28 in laboratorio (dal 20/11 sera, da fare).** Passi:
+**La alfa.28 e la alfa.29 in laboratorio (dal 20/11 sera, da fare).** Passi:
 
-1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.28` o successiva.
-2. **Porta 9001.** TAK Server, Manutenzione, "Aggiorna l'installazione": rifà il contenitore del TAK Server con la porta
-   9001 (riparte una volta, due-cinque minuti). Poi Federazione, "Server federati". Atteso: niente più "rifiuta il
-   collegamento". Se c'è ancora un avviso, adesso dice quale delle tre cose è (non pubblicata, il TAK Server dentro
+1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.29` o successiva.
+2. **Porta 9001.** Riepilogo, "Da fare": deve esserci "TAK Server: va aggiornata l'installazione" (la alfa.29 ha
+   ricostruito con git i file con cui era stato installato; possono esserci anche Ingresso, Login o Portale, se sono
+   stati installati prima delle ultime versioni). Premere "Aggiorna l'installazione" su ognuno, uno alla volta, e
+   confermare: il TAK Server riparte una volta (due-cinque minuti). Ogni riga deve sparire quando l'installazione è
+   riuscita. Se la riga del TAK Server non c'è, la stessa cosa da TAK Server, Manutenzione, "Aggiorna l'installazione",
+   e dirlo (vuol dire che git non ha saputo dire con che cosa era stato installato). Poi Federazione, "Server
+   federati". Atteso: niente più "rifiuta il collegamento". Se c'è ancora un avviso, adesso dice quale delle tre cose è (non pubblicata, il TAK Server dentro
    non ascolta, non ci si arriva): incollare le righe di "In breve". Facoltativo, dal computer di casa, il comando
    `openssl s_client` del passo 7 della federazione qui sotto.
 3. **La pagina.** Riepilogo: una colonna sola, la striscia del server sotto la prima riga. Nel menu "Catalogo dei

@@ -56,6 +56,7 @@ import posta  # noqa: E402
 import salute  # noqa: E402
 from impianto import (ATTESA_SCRIPT, RE_EMAIL, RISPOSTE, Impianto, ambiente_azione, carica_stack, classe_del_modulo, domande_di,  # noqa: E402,F401
                       in_uso, indirizzo_della_console, nome_della_pagina, NOMI_CHE_SI_CAMBIANO, PERCHE_FISSI,
+                      impronte_dei_servizi, servizi_cambiati,
                       domande_senza_risposta, e_installato, interfacce_pronte, risposte_del_modulo,
                       file_sicuro, ha_servizi, lancia_e_segui, leggi, leggi_impianto, leggi_installati, leggi_json,
                       leggi_segreti, moduli_in_uso, nascondi_segreti, pulisci_uscita, scrivi, scrivi_json, togli)
@@ -79,7 +80,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.28"
+VERSIONE = "2.0.0-alfa.29"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -476,7 +477,12 @@ def genera_stato(imp: Impianto) -> dict:
         voce, date = installati.get(mid) or {}, risposte_del_modulo(imp, mid)
         domande = [dict({k: c.get(k, "") for k in ("id", "nome", "descrizione", "tipo", "esempio")},
                         risposta=date.get(c["id"], "")) for c in domande_di(m)]
+        # i file con cui si installa, cambiati da un aggiornamento dello stack dopo l'ultima installazione (alfa.29):
+        # finche' non si rifa' l'installazione il modulo gira come prima. Per un modulo spento no: "Riaccendi" la rifa'
+        cambiati = (servizi_cambiati(voce.get("servizi"), impronte_dei_servizi(s.cartella_di[mid]))
+                    if voce.get("acceso") else [])
         return {"installato": bool(voce), "acceso": bool(voce.get("acceso")), "quando": int(voce.get("quando") or 0),
+                "da_rifare": cambiati[:12], "da_rifare_quanti": len(cambiati),
                 "domande": domande, "senza_risposta": any(not d["risposta"] for d in domande),
                 "mancano": [s.moduli[x]["nome"] for x in m["richiede"]
                             if x in s.moduli and not e_installato(s.moduli[x], x, installati)],

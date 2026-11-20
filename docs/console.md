@@ -33,7 +33,9 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
     stack ("Aggiorna", parte subito); una versione nuova di un modulo ("Aggiorna", chiede conferma sotto la
     riga); il server da riavviare ("Riavvia", con la conferma scritta nella scheda); backup spenti ("Attiva i
     backup"); posta non in uso ("Apri Posta di servizio": chiede sei dati, quindi porta alla sua pagina); il
-    secondo accesso ancora aperto ("Chiudi"). Se non c'è niente da fare l'elenco non c'è;
+    secondo accesso ancora aperto ("Chiudi"); dalla `alfa.29` un modulo di cui un aggiornamento dello stack ha cambiato
+    i file con cui si installa ("Aggiorna l'installazione", vedi "Gli aggiornamenti"). Se non c'è niente da fare
+    l'elenco non c'è;
   - **il server** in una striscia: processori, memoria, disco, da quanto è acceso; sotto, chiuso, chi lo sta
     usando;
   - una tessera per modulo, nelle tre famiglie; tra gli aggiuntivi l'ultima tessera è "Catalogo dei moduli". Un
@@ -530,6 +532,21 @@ mostra "È uscita una versione nuova dello stack". Quel conto è scritto insieme
 (`aggiornamenti.json`, voce `stack.versione`): appena lo stack viene aggiornato l'avviso sparisce, e non dice
 più niente fino al controllo successivo (dal `2.0.0-alfa.12`; prima restava fino al controllo del giorno dopo,
 anche a stack aggiornato).
+
+**Moduli da reinstallare dopo un aggiornamento dello stack** (dalla `alfa.29`). Un aggiornamento dello stack può
+cambiare i file con cui si installa un modulo (la sua cartella `servizi/`: che cosa si accende e come si prepara).
+Finché non si preme "Aggiorna l'installazione" il modulo gira come prima, senza le novità: il 20/11 la porta 9001 del
+TAK Server non rispondeva per questo. "Aggiorna lo stack" lo diceva solo nel suo risultato, che si legge una volta.
+Adesso ogni installazione riuscita fino in fondo (anche un aggiornamento di versione) annota in `installati.json` le
+impronte (sha256) dei file di `servizi/` del modulo; la console le confronta con i file di adesso e, se sono diversi,
+mette in **"Da fare"** e in cima alla pagina del modulo "va aggiornata l'installazione", con il pulsante (chiede
+conferma: per il TAK Server dice dei telefoni che si scollegano). La riga sparisce quando l'installazione è riuscita.
+Un modulo spento non la mostra: "Riaccendi" rifà già l'installazione. Per i moduli installati prima della `alfa.29`
+le impronte di allora le ricostruisce, una volta, il primo `aggiorna.sh` (`motore.py sistema`): il commit su cui era
+lo stack all'ora dell'ultima installazione (o dell'ultimo aggiornamento di versione riuscito) si legge nel registro dei
+movimenti di git (reflog), i file da git. Se git non lo sa dire, per quel modulo non si dice niente finché non viene
+reinstallato. I file del modulo fuori da `servizi/` (scheda, pulsanti in `azioni/`) si leggono dal disco ogni volta e
+non contano.
 
 ### Il TAK Server: passare a un pacchetto nuovo
 

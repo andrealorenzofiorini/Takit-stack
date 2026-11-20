@@ -860,6 +860,18 @@ function pannelloAggiuntivi(p){
 /* Una cosa che aspetta chi amministra: che cosa e', due parole di perche', e il pulsante che la risolve li' dove si
    legge (richiesta di Andrea del 19/11/2026: gli avvisi erano riquadri alti, e per agire bisognava cambiare pagina).
    azione: {nome, vai} porta a una pagina; {nome, fai} lancia subito; con "conferma" prima chiede, sotto la riga. */
+/* ---- Un modulo di cui un aggiornamento dello stack ha cambiato i file con cui si installa (dalla alfa.29): finche' non
+   si rifa' l'installazione gira come prima. Il 20/11/2026 la porta 9001 del TAK Server non c'era per questo: lo diceva
+   solo il risultato di "Aggiorna lo stack", letto una volta. Adesso resta in "Da fare" e nella pagina del modulo. ---- */
+const daRifare=m=>!!(m.sistema&&m.sistema.installato&&m.sistema.acceso&&m.sistema.da_rifare&&m.sistema.da_rifare.length);
+function testoDaRifare(m){const s=m.sistema, n=s.da_rifare_quanti||s.da_rifare.length;
+  return "Un aggiornamento dello stack ha cambiato "+(n===1?"un file":n+" file")+" con cui si installa ("+
+    s.da_rifare.slice(0,3).join(", ")+(n>3?" e altri":"")+"). Finché non aggiorni l'installazione gira come prima, senza le novità.";}
+function faiDaRifare(m){return {nome:"Aggiorna l'installazione",si:"Sì, aggiorna",
+  conferma:"Aggiornare l'installazione di "+m.nome+"? "+(m.id==="nucleo-tak"?
+    "Il TAK Server può ripartire: due-cinque minuti in cui i telefoni si scollegano e rientrano da soli. Fallo quando nessuno lo sta usando.":
+    "Può ripartire una volta: qualche secondo."),
+  fai:()=>lancia({modulo:m.id,azione:"sistema-installa"},null,"Aggiorna l'installazione")};}
 function cosaDaFare(contenitore,c){
   const riga=el("div","faccenda"), zona=el("div","conferma");zona.hidden=true;
   if(!contenitore.querySelector(".faccenda"))riga.classList.add("prima");
@@ -934,6 +946,8 @@ function pannelloRiepilogo(p){
     cose.push({tipo:"avviso",titolo:"È uscita una versione nuova dello stack",
       dettaglio:(n===1?"Una modifica":n+" modifiche")+" dopo la versione di questo server. Aggiornare riavvia la console per qualche secondo; moduli e dati non vengono toccati.",
       azione:a?{nome:"Aggiorna",classe:"deciso",fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sistema"}});}
+  for(const m of stato.moduli.filter(daRifare))cose.push({tipo:"avviso",titolo:m.nome+": va aggiornata l'installazione",
+    dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});
   for(const m of stato.moduli.filter(x=>x.versione&&x.versione.nuova&&eInstallato(x))){const ver=m.versione;
     cose.push({tipo:"avviso",titolo:m.nome+": è uscita la versione "+ver.ultima,dettaglio:"Installata la "+ver.installata+".",
       azione:{nome:"Aggiorna",classe:"deciso",si:"Sì, aggiorna",conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Fallo quando nessuno lo sta usando.",
@@ -1399,6 +1413,7 @@ function pannelloModulo(p,m){
   const altre=azioni.filter(a=>!a.conferma&&!grande(a)&&!daSolo(a)), daSole=azioni.filter(daSolo);
   const ver=m.versione;
   if(fuori)cosaDaFare(k,{tipo:"avviso",titolo:"Non è in uso su questo server.",dettaglio:"È un modulo aggiuntivo: il sistema si usa anche senza. "+(m.senza?m.senza.testo:"")});
+  if(daRifare(m))cosaDaFare(k,{tipo:"avviso",titolo:"Va aggiornata l'installazione.",dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});
   if(ver&&ver.nuova&&sis&&sis.installato){
     /* la console avvisa, non installa: decide l'amministratore quando. Il pulsante e' qui in cima, e nel Riepilogo */
     cosaDaFare(k,{tipo:"avviso",titolo:"È uscita la versione "+ver.ultima+".",dettaglio:"Installata la "+ver.installata+".",
