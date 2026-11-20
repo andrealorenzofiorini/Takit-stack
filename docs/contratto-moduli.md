@@ -3,7 +3,7 @@
 Ogni modulo ha una cartella `moduli/<nome>/` con dentro una scheda, `modulo.json`. La scheda è il contratto tra
 il modulo e il resto dello stack: chi la legge sa cosa aspettarsi senza aprire il codice del modulo.
 
-I formati sono sette e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
+I formati sono nove e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
 obbligatorie; un elenco può essere vuoto. Il formato 2 aggiunge due voci facoltative, `azioni` e `pagina`,
 descritte più sotto. Il formato 3 aggiunge le voci che servono a una macchina: come si misura il modulo, dove
 stanno i suoi dati, quali servizi accende. Il formato 4 permette a un pulsante di chiedere qualcosa
@@ -12,7 +12,8 @@ lasciare aperti alcuni percorsi a chi non è entrato. Il formato 6 permette a un
 più e un rimedio che lo stack preme da solo. Il formato 7 permette a un pulsante di chiedere una password che
 esiste già e un nome utente. Il formato 8 permette a un modulo di avere servizi del server (unità di systemd)
 invece che di Docker, installati e tolti da file suoi, e un sottodominio per ogni voce di un elenco che il modulo
-tiene aggiornato. Ogni formato tiene tutto quello dei precedenti. Una
+tiene aggiornato. Il formato 9 permette a un dato esportato di dire come si rimette da un backup (`rimetti`) e a un
+pulsante di lavorare più a lungo (`minuti_massimi`). Ogni formato tiene tutto quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
@@ -93,6 +94,7 @@ I pulsanti del modulo nella console. Ogni pulsante lancia un file `.sh` che sta 
 | `argomenti` | Gli argomenti fissi passati al file, della forma `--parola` o `--parola=valore`. Può essere vuoto |
 | `evidenza` | Facoltativa. `true` per il pulsante principale del modulo, mostrato grande |
 | `conferma` | Facoltativa. La frase mostrata prima di procedere: il pulsante finisce tra le "Azioni delicate" |
+| `minuti_massimi` | Facoltativa, dal formato 9. Per quanti minuti il pulsante può lavorare, da 16 a 90 (senza, 15 come tutti). Per un lavoro lungo come rimettere un backup |
 
 Al massimo 12 pulsanti per modulo. In un pulsante una voce sconosciuta è un errore, non un avviso: gira come
 amministratore, quindi niente si ignora in silenzio. Le regole complete sono in [console.md](console.md).
@@ -183,6 +185,7 @@ Senza questa voce il modulo ha il disegno generico (`cubo`).
 | `controllo` | `file` | Per i controlli `stato`: un file `.sh` del modulo. Esce con 0 se va bene; l'ultima riga dice perché |
 | ogni voce di `dati` | `percorso` | Dove sta il dato, dentro la cartella dei dati del modulo (`<dati>/<modulo>/...`) |
 | ogni voce di `dati` | `esporta` | In alternativa: un file `.sh` del modulo che scrive il dato in `$TAKIT_COPIA_CARTELLA` (per i database) |
+| una voce di `dati` con `esporta` | `rimetti` (formato 9) | Un file `.sh` del modulo che rimette quel dato da un backup. Lo lancia il ripristino a modulo spento, con `$TAKIT_COPIA_CARTELLA` = la cartella con quello che `esporta` aveva lasciato; esce con 0 se è riuscito, e se non riesce deve lasciare il dato di prima com'era. Per un database PostgreSQL in un contenitore c'è `strumenti/rimetti-database.sh` (carica in un database nuovo, scambia solo se è riuscito). Senza `rimetti` un backup con quel modulo non si rimette: il ripristino lo dice prima di cominciare. Un dato con `percorso` lo rimette lo stack, con proprietari e permessi |
 | ogni sottodominio di `indirizzi` | `porta_locale` | La porta, su questo server, a cui l'ingresso manda chi arriva a quell'indirizzo |
 | un sottodominio di `indirizzi` con accesso `certificato` | `certificato_pubblico` (formato 4) | Si scrive `true`. Il modulo risponde da solo sulle sue porte, ma gli serve un certificato pubblico (Let's Encrypt) per quel nome: l'ingresso lo ottiene e lo rinnova, senza mandare niente a nessuna porta. I file del modulo lo trovano in `$TAKIT_CERTIFICATI_PUBBLICI/<chi lo ha rilasciato>/<nome>/<nome>.crt` e `.key`. Che cosa farne lo decide il modulo |
 | un sottodominio di `indirizzi` con accesso `login` o `login-amministratori` | `aperti` (formato 5) | Un elenco, da 1 a 12, di percorsi che restano aperti a chi non è entrato (una richiesta di accesso, un'immagine). Un percorso inizia con `/` e può finire con `*` ("tutto quello che inizia così"); non può essere l'intera pagina. L'ingresso li manda al modulo senza chiedere al login, e senza nessuna delle intestazioni che dicono chi è entrato |

@@ -539,6 +539,27 @@ elicotteri, cloud tak lascia stare perché non useremo quell'interfaccia". Quind
 - CloudTAK (`mappa-web`) esce dal profilo del server centrale; la scheda resta nel repository, non si sviluppa.
   Chiude la domanda aperta del profilo ("CloudTAK resta, ora che ICARO ha la sua versione Web?").
 
+**Rimettere un backup, dalla console.** (Andrea, 20/11, "Il prossimo punto?"; scelte di Claude)
+Andrea ha chiesto il punto successivo; Claude ha scelto il ripristino (era il prossimo dell'ordine detto ad Andrea il
+19/11, dopo CloudTAK, che Andrea ha tolto). Un backup mai rimesso non è provato, e il passaggio del server takit allo
+stack ne ha bisogno. Scelte di Claude, dette ad Andrea:
+- **un pulsante solo per due casi**: lo stesso server (un dato perso, un aggiornamento andato male) e un server nuovo
+  con lo stesso dominio, dove il ripristino installa anche i moduli;
+- **la chiave dei backup si scrive sempre**, anche sullo stesso server: è la prova che quella conservata è giusta;
+- **prima si controlla tutto, poi si tocca**: un backup di un altro dominio, incompleto, fatto da uno stack più nuovo
+  o prima della `alfa.23`, con moduli che lo stack non conosce o con un dato che la scheda non sa rimettere si rifiuta
+  senza cambiare niente; così anche un modulo già installato con segreti diversi da quelli del backup (dopo non
+  ripartirebbe: su un server nuovo si rimette prima di installare i moduli);
+- **prima di cambiare, un backup di com'è adesso**: è la strada per tornare indietro;
+- **un database si scambia solo a caricamento riuscito** (`strumenti/rimetti-database.sh`); se non si carica, i file
+  di quel modulo non si toccano;
+- **le impostazioni scritte a mano restano quelle di questo server** (posta, archivio, campanello), se ci sono;
+- **un modulo installato dopo il backup resta com'è**: toglierlo sarebbe una scelta di chi amministra;
+- i backup dalla `alfa.23` portano con sé versione dello stack, moduli installati con le loro versioni, pacchetto
+  caricato, lo stato della console e i proprietari dei file; la copia di notte non si fa su un server senza moduli.
+Provato nella sessione con il motore vero e un Docker finto (stesso server, server nuovo, rifiuti, guasti) e, per i
+database, con un PostgreSQL 16 vero. **Mai provato su un server.**
+
 **Nello stack la rete radio fa tutto quello che fa accanto a infra-TAK, e ogni release va bene su tutti e due.**
 (Andrea, 19/11, sera)
 Andrea: una release che peggiora l'uso su un altro sistema è sbagliata; deve poter aggiornare il server ufficiale

@@ -11,7 +11,8 @@ forte, con un'email. Un dato che la scheda dichiara senza dire dove sta conta co
 
 Uso
   copie.py copia     --impianto FILE    fa una copia adesso (con --da-solo, come la lancia il giro di ogni notte:
-                                        se i backup automatici sono spenti non fa nulla e non si lamenta)
+                                        se i backup automatici sono spenti, o se su questo server non e' ancora
+                                        installato nessun modulo, non fa nulla e non si lamenta)
   copie.py verifica  --impianto FILE    riapre l'ultima copia e controlla che ci sia tutto quello che le schede dichiarano
   copie.py stato     --impianto FILE    dice quando e' stata fatta l'ultima copia riuscita
   copie.py attiva    --impianto FILE    accende i backup automatici di ogni notte
@@ -19,9 +20,17 @@ Uso
   copie.py archivio  --impianto FILE    imposta l'archivio fuori dal server (quattro righe da standard input); lo prova
                                         prima di salvare
   copie.py chiave    --impianto FILE    prepara da scaricare la chiave dei backup (lo lancia la console, con TAKIT_CONSEGNA)
+  copie.py elenco    --impianto FILE    i backup che si possono rimettere, qui e nell'archivio fuori dal server
+  copie.py rimetti   --impianto FILE    rimette un backup (due righe da standard input: quale, la chiave): vedi ripristino.py
 
 Nell'archivio fuori dal server le copie stanno in copie/<dominio>/ e ne restano le ultime 30. "verifica" scarica
 davvero l'ultima che c'e' li' e la riapre.
+
+Dal 20/11/2026 (inventario formato 2) un backup dice anche con che cosa e' stato fatto: versione dello stack, moduli
+installati con le loro versioni, il nome del pacchetto caricato, e porta con se' i file dello stato della console che
+servono a rimetterlo (moduli installati, versioni, risposte date all'installazione). I file copiati tengono il loro
+proprietario: Node-RED, il portale e il TAK Server leggono i loro dati con un utente loro. Copie e ripristini non si
+sovrappongono mai: lavorano uno alla volta (blocco sul file .in-uso nella cartella delle copie).
 
 Nella console il modulo si chiama "Backup" (dal 19/11/2026; prima "Copie di sicurezza"). Dove il profilo lo mette
 tra i moduli aggiuntivi si puo' spegnere: nel file dell'impianto la voce "copie" prende "attive": false.
@@ -31,6 +40,8 @@ Va conservata anche fuori dal server.
 Solo libreria standard di Python, piu' gpg e tar.
 """
 import argparse
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -43,10 +54,12 @@ import tempfile
 import time
 from typing import Dict, List, Optional, Tuple
 
+import aggiornamenti
 import archivio_s3
+import misure
 import posta
 from impianto import (RE_CONTENITORE, RE_SEGRETO_SICURO, Impianto, almeno, ambiente_azione, cambia_segreti, carica_stack,
-                      copie_attive, file_sicuro, ha_servizi, in_uso, lancia_e_segui,
+                      copie_attive, file_sicuro, ha_servizi, in_uso, lancia_e_segui, leggi_installati,
                       leggi_impianto, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti, riscrivi, scrivi,
                       scrivi_json, togli)
 
@@ -54,6 +67,45 @@ FILE = ("copie.json",)
 RE_NOME_COPIA = re.compile(r"^takit-\d{8}-\d{6}\.tar\.gz\.gpg$")
 VECCHIA_ORE = 36
 ATTESA_ESPORTA = 30 * 60
+# Il formato dell'inventario dentro un backup. Il 2 (20/11/2026) aggiunge con che cosa e' stato fatto (versione dello
+# stack, moduli installati e loro versioni, pacchetti caricati) e la cartella impianto/stato: senza, un backup non si
+# puo' rimettere su un server nuovo, perche' non si saprebbe che cosa installare e con quali versioni.
+INVENTARIO = 2
+# I file dello stato della console che un ripristino deve ritrovare: quali moduli erano installati, con quali
+# versioni, le risposte date all'installazione (i dati delle autorita' del TAK Server), quale pacchetto era caricato,
+# quando e' stata consegnata la chiave dei backup.
+STATO_NEL_BACKUP = ("installati.json", "versioni.json", "risposte.json", "pacchetti.json", "chiave-backup.json")
+BLOCCO = ".in-uso"         # nella cartella delle copie: chi copia o rimette lo tiene chiuso finche' lavora
+
+
+class Occupato(Exception):
+    """Un'altra copia, una verifica o un ripristino stanno gia' lavorando."""
+
+
+@contextlib.contextmanager
+def blocco(imp: Impianto):
+    """Una copia, una verifica o un ripristino alla volta: una copia fatta mentre un ripristino rimette i dati
+    salverebbe un server a meta', e due ripristini insieme si pesterebbero i piedi."""
+    os.makedirs(imp.copie["cartella"], mode=0o700, exist_ok=True)
+    fd = os.open(os.path.join(imp.copie["cartella"], BLOCCO), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Occupato()
+        yield
+    finally:
+        os.close(fd)
+
+
+def versione_della_console(radice: str) -> str:
+    """Il numero di versione della console di questo stack ("2.0.0-alfa.23"), letto dal suo file. "" se non si trova."""
+    try:
+        with open(os.path.join(radice, "console", "takit_console.py"), encoding="utf-8") as f:
+            trovato = re.search(r'^VERSIONE = "([0-9A-Za-z.+-]{1,40})"$', f.read(), re.M)
+    except OSError:
+        return ""
+    return trovato.group(1) if trovato else ""
 
 
 def cartella_del_dato(nome: str) -> str:
@@ -77,15 +129,33 @@ def dati_dichiarati(s, imp: Impianto) -> List[dict]:
     return voci
 
 
+def stesso_proprietario(da: str, a: str) -> None:
+    """Il file copiato resta di chi era: Node-RED, il portale, il TAK Server leggono i loro dati con un utente loro, e
+    un ripristino che li rimettesse dell'amministratore li fermerebbe. Solo l'amministratore puo' farlo: per gli
+    altri (le prove) i file restano di chi copia."""
+    try:
+        st = os.lstat(da)
+        os.lchown(a, st.st_uid, st.st_gid)
+    except OSError:
+        pass
+
+
 def copia_albero(sorgente: str, destinazione: str) -> None:
-    """Copia una cartella di un modulo acceso: un file che il programma toglie mentre si copia (un file provvisorio
-    di Node-RED o del portale) non ferma il backup, perche' nel backup non serviva."""
+    """Copia una cartella di un modulo acceso, con permessi e proprietari: un file che il programma toglie mentre si
+    copia (un file provvisorio di Node-RED o del portale) non ferma il backup, perche' nel backup non serviva."""
     def copia(da: str, a: str) -> None:
         try:
             shutil.copy2(da, a)
         except FileNotFoundError:
-            pass
+            return
+        stesso_proprietario(da, a)
     shutil.copytree(sorgente, destinazione, symlinks=True, copy_function=copia)
+    # copytree crea le cartelle con i permessi giusti ma come chi copia: il proprietario si rimette dopo
+    for radice, cartelle, file in os.walk(sorgente):
+        dentro = os.path.relpath(radice, sorgente)
+        stesso_proprietario(radice, os.path.normpath(os.path.join(destinazione, dentro)))
+        for nome in cartelle + [f for f in file if os.path.islink(os.path.join(radice, f))]:
+            stesso_proprietario(os.path.join(radice, nome), os.path.normpath(os.path.join(destinazione, dentro, nome)))
 
 
 def _peso(percorso: str) -> Tuple[int, int]:
@@ -118,7 +188,8 @@ def raccogli(s, imp: Impianto, lavoro: str) -> List[dict]:
                     copia_albero(sorgente, destinazione)
                 else:
                     os.makedirs(destinazione)
-                    shutil.copy2(sorgente, destinazione)
+                    copiato = shutil.copy2(sorgente, destinazione)
+                    stesso_proprietario(sorgente, copiato)
         elif v["esporta"]:
             cartella = s.cartella_di[v["modulo"]]
             file, perche = file_sicuro(cartella, v["esporta"])
@@ -140,11 +211,30 @@ def raccogli(s, imp: Impianto, lavoro: str) -> List[dict]:
             quanti, byte = _peso(destinazione)
             voce.update(stato="copiato", perche="", file=quanti, byte=byte)
         inventario.append(voce)
-    os.makedirs(os.path.join(lavoro, "impianto"), exist_ok=True)
+    os.makedirs(os.path.join(lavoro, "impianto", "stato"), exist_ok=True)
     for sorgente, nome in ((imp.file, "impianto.json"), (imp.segreti, "segreti.env")):
         if sorgente and os.path.isfile(sorgente):
             shutil.copy2(sorgente, os.path.join(lavoro, "impianto", nome))
+    for nome in STATO_NEL_BACKUP:
+        if os.path.isfile(imp.p(nome)):
+            shutil.copy2(imp.p(nome), os.path.join(lavoro, "impianto", "stato", nome))
     return inventario
+
+
+def con_che_cosa(s, imp: Impianto) -> dict:
+    """Le voci dell'inventario che dicono con che cosa e' stato fatto il backup: servono a rimetterlo."""
+    installati, caricati = leggi_installati(imp), leggi_json(imp.p("pacchetti.json")) or {}
+    moduli = {}
+    for mid, voce in installati.items():
+        m = s.moduli.get(mid)
+        if m is None:
+            continue
+        moduli[mid] = {"versione": aggiornamenti.installata(imp, mid, m) if aggiornamenti.con_versione(m) else "",
+                       "acceso": voce.get("acceso", True) is not False}
+    pacchetti = {mid: v["nome"] for mid, v in caricati.items()
+                 if isinstance(v, dict) and isinstance(v.get("nome"), str) and mid in installati}
+    return {"stack": {"versione": versione_della_console(imp.radice), "commit": misure.versione_dello_stack(imp.radice)},
+            "installati": moduli, "pacchetti": pacchetti}
 
 
 def _gpg(argomenti: List[str], chiave: str) -> Optional[str]:
@@ -180,17 +270,39 @@ def grandezza(n: int) -> str:
     return ""
 
 
-def fai_copia(imp: Impianto, da_solo: bool = False) -> int:
+def fai_copia(imp: Impianto, da_solo: bool = False, chiave: Optional[str] = None, bloccato: bool = False) -> int:
+    """Fa un backup adesso. "chiave": cifrarlo con questa e non con quella di questo server (la usa il ripristino per
+    il backup di prima, quando la chiave scritta e' diversa: dopo, il server usera' quella). "bloccato": chi chiama
+    tiene gia' il blocco delle copie."""
     print("== Copia di sicurezza")
     if da_solo and not copie_attive(imp):
         # il giro di ogni notte: dove i backup automatici sono spenti (o mai impostati) non e' un guasto
         print("I backup automatici sono spenti su questo server: questa notte non si fa la copia.")
         return 0
+    if da_solo and not leggi_installati(imp):
+        # Un server appena installato non ha niente da salvare. Una copia vuota, per di piu', finirebbe nell'archivio
+        # fuori dal server accanto a quelle del server di prima con lo stesso dominio, e sarebbe "l'ultima".
+        print("Su questo server non è ancora installato nessun modulo: questa notte non c'è niente da copiare.")
+        return 0
     if not imp.copie:
         print("ERRORE: nel file dell'impianto manca la voce 'copie': non so dove mettere le copie.")
         return 2
+    if bloccato:
+        return _fai_copia(imp, chiave)
+    try:
+        with blocco(imp):
+            return _fai_copia(imp, chiave)
+    except Occupato:
+        if da_solo:
+            print("Un ripristino o un'altra copia sono in corso: questa notte la copia non si fa, si rifà la prossima.")
+            return 0
+        print("ERRORE: un ripristino o un'altra copia sono in corso. Riprova quando hanno finito.")
+        return 1
+
+
+def _fai_copia(imp: Impianto, chiave_scelta: Optional[str]) -> int:
     segreti = leggi_segreti(imp)
-    chiave = segreti.get("COPIE_CHIAVE_CIFRATURA", "")
+    chiave = chiave_scelta or segreti.get("COPIE_CHIAVE_CIFRATURA", "")
     if len(chiave) < 20:
         print("ERRORE: tra i segreti manca COPIE_CHIAVE_CIFRATURA (almeno 20 caratteri): senza, la copia non si cifra.")
         return 2
@@ -198,9 +310,17 @@ def fai_copia(imp: Impianto, da_solo: bool = False) -> int:
     if s.errori:
         print("ERRORE: le schede hanno errori, quindi non so che cosa copiare: " + s.errori[0])
         return 2
+    os.makedirs(imp.copie["cartella"], mode=0o700, exist_ok=True)
     adesso = int(time.time())
     nome = time.strftime("takit-%Y%m%d-%H%M%S.tar.gz.gpg", time.localtime(adesso))
-    os.makedirs(imp.copie["cartella"], mode=0o700, exist_ok=True)
+    for _ in range(3):
+        # due backup nello stesso secondo (quello che il ripristino fa prima di cominciare, subito dopo un altro) avrebbero
+        # lo stesso nome, e il secondo prenderebbe il posto del primo, anche nell'archivio fuori dal server
+        if not os.path.exists(os.path.join(imp.copie["cartella"], nome)):
+            break
+        time.sleep(1.05)
+        adesso = int(time.time())
+        nome = time.strftime("takit-%Y%m%d-%H%M%S.tar.gz.gpg", time.localtime(adesso))
     errore, caricata, vecchie_fuori = None, "", ""
     with tempfile.TemporaryDirectory(dir=imp.copie["cartella"], prefix=".lavoro-") as lavoro:
         pacco = os.path.join(lavoro, "pacco")
@@ -208,8 +328,9 @@ def fai_copia(imp: Impianto, da_solo: bool = False) -> int:
         inventario = raccogli(s, imp, pacco)
         mancanti = [v for v in inventario if v["stato"] == "mancante"]
         with open(os.path.join(pacco, "inventario.json"), "w", encoding="utf-8") as f:
-            json.dump({"formato": 1, "quando": adesso, "profilo": imp.profilo, "dominio": imp.dominio,
-                       "completa": not mancanti, "voci": inventario}, f, ensure_ascii=False, indent=1)
+            json.dump(dict({"formato": INVENTARIO, "quando": adesso, "profilo": imp.profilo, "dominio": imp.dominio,
+                            "completa": not mancanti}, **con_che_cosa(s, imp), voci=inventario),
+                      f, ensure_ascii=False, indent=1)
         for v in inventario:
             if v["stato"] == "copiato":
                 print(f"  ✔ {v['modulo']}: {v['nome']} ({v['file']} file, {grandezza(v['byte'])})")
@@ -272,6 +393,9 @@ def stato(imp: Impianto) -> int:
     """Il controllo del modulo copie: l'ultima copia e' riuscita, completa e recente?"""
     ultimo = leggi_json(imp.p(*FILE))
     if not isinstance(ultimo, dict) or not ultimo.get("quando"):
+        if not leggi_installati(imp):
+            print("nessun modulo installato: non c'è ancora niente da copiare")
+            return 0
         print("nessuna copia fatta finora")
         return 1
     ore = (int(time.time()) - int(ultimo["quando"])) // 3600
@@ -423,6 +547,18 @@ def verifica(imp: Impianto) -> int:
     un archivio fuori dal server fa lo stesso con l'ultima copia che c'e' li': e' quella che serve se il server si
     perde, e si prova solo scaricandola davvero."""
     print("== Verifica dell'ultima copia")
+    if not imp.copie:
+        print("ERRORE: non c'è nessuna copia da verificare.")
+        return 1
+    try:
+        with blocco(imp):
+            return _verifica(imp)
+    except Occupato:
+        print("ERRORE: un ripristino o una copia sono in corso. Riprova quando hanno finito.")
+        return 1
+
+
+def _verifica(imp: Impianto) -> int:
     presenti = copie_presenti(imp) if imp.copie else []
     if not presenti:
         print("ERRORE: non c'è nessuna copia da verificare.")
@@ -617,7 +753,8 @@ def consegna_chiave(imp: Impianto) -> int:
 
 def main(argomenti=None) -> int:
     ap = argparse.ArgumentParser(description="Copie di sicurezza dello stack.")
-    ap.add_argument("comando", choices=("copia", "verifica", "stato", "attiva", "disattiva", "archivio", "chiave"))
+    ap.add_argument("comando", choices=("copia", "verifica", "stato", "attiva", "disattiva", "archivio", "chiave",
+                                        "elenco", "rimetti"))
     ap.add_argument("--impianto", required=True)
     ap.add_argument("--da-solo", action="store_true",
                     help="e' il giro di ogni notte: se i backup automatici sono spenti non fa nulla")
@@ -627,6 +764,11 @@ def main(argomenti=None) -> int:
     except ValueError as e:
         print(f"ERRORE: {e}")
         return 2
+    if a.comando in ("elenco", "rimetti"):
+        import ripristino                      # qui e non in cima: ripristino.py usa questo file
+        if a.comando == "elenco":
+            return ripristino.elenca(imp)
+        return ripristino.rimetti(a.impianto, imp, sys.stdin.read().split("\n"))
     if a.comando in ("attiva", "disattiva"):
         return accendi_o_spegni(a.impianto, imp, a.comando == "attiva")
     if a.comando == "archivio":

@@ -1,5 +1,5 @@
 {
-  "formato": 8,
+  "formato": 9,
   "id": "rete-radio",
   "nome": "Rete radio (mesh2tak)",
   "icona": "antenna",
@@ -20,7 +20,7 @@
   ],
   "segreti": [],
   "dati": [
-    {"nome": "rete dei gateway", "tipo": "cartella", "nota": "Gateway approvati e loro chiavi, certificato e canale per i gateway nuovi, icone e dati degli impianti: con questi i gateway non vanno approvati di nuovo. Rilievo e luoghi si riscaricano.", "esporta": "azioni/esporta.sh"}
+    {"nome": "rete dei gateway", "tipo": "cartella", "nota": "Gateway approvati e loro chiavi, certificato e canale per i gateway nuovi, icone e dati degli impianti: con questi i gateway non vanno approvati di nuovo. Rilievo e luoghi si riscaricano.", "esporta": "azioni/esporta.sh", "rimetti": "azioni/rimetti.sh"}
   ],
   "controllo": {"tipo": "http", "bersaglio": "pagina della rete", "porta": 19400, "percorso": "/icona.svg"},
   "servizi": {"sistema": ["mesh2tak-rete-web.service", "mesh2tak-rete-lavori.path"], "prepara": "servizi/installa.sh", "togli": "servizi/togli.sh"},

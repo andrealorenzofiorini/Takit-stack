@@ -391,7 +391,7 @@ class Formato7(unittest.TestCase):
         campi = [{"id": "utente", "nome": "Nome utente", "tipo": "utente", "descrizione": ""},
                  {"id": "password", "nome": "Password", "tipo": "password", "descrizione": ""}]
         self.assertEqual(self.errori(campi), [])
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI), (8, (1, 2, 3, 4, 5, 6, 7, 8)))
+        self.assertEqual((controlla.FORMATO, controlla.FORMATI), (9, (1, 2, 3, 4, 5, 6, 7, 8, 9)))
         # in una scheda di prima non ci sono, e l'errore dice da quando
         (errore,) = self.errori(campi[1:], formato=6)
         self.assertIn("'password' c'e' dal formato 7, e solo nei pulsanti", errore)
@@ -402,7 +402,7 @@ class Formato7(unittest.TestCase):
     def test_la_scheda_del_tak_server_ha_il_pulsante(self):
         with open(os.path.join(TAK, "modulo.json"), encoding="utf-8") as f:
             m = json.load(f)
-        self.assertEqual(m["formato"], 7)
+        self.assertGreaterEqual(m["formato"], 7)     # dal 20/11/2026 e' al 9: i suoi database si sanno rimettere
         (a,) = [x for x in m["azioni"] if x["id"] == "prova-arruolamento"]
         self.assertEqual([(x["id"], x["tipo"]) for x in a["chiede"]], [("utente", "utente"), ("password", "password")])
         self.assertNotIn("conferma", a)                  # non cambia nulla: non c'e' niente da confermare

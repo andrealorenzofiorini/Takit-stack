@@ -398,7 +398,7 @@ class Copie(Banco):
             with open(os.path.join(self.arrivo, nome), "w") as f:
                 f.write("x")
         self.zitto(copie.fai_copia, imp)
-        rimaste = sorted(os.listdir(self.arrivo))
+        rimaste = sorted(n for n in os.listdir(self.arrivo) if not n.startswith("."))   # .in-uso e' il blocco delle copie
         self.assertEqual(len(rimaste), 3)
         self.assertEqual((rimaste[0], rimaste[1]), ("altro.txt", "takit-20260102-010101.tar.gz.gpg"))
 

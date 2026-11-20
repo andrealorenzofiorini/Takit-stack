@@ -1,5 +1,5 @@
 {
-  "formato": 7,
+  "formato": 9,
   "id": "nucleo-tak",
   "nome": "TAK Server",
   "icona": "server",
@@ -23,7 +23,8 @@
     {"nome": "certificati", "tipo": "cartella", "nota": "Certificati e chiavi della CA. Persi questi, tutti i dispositivi rifanno l'arruolamento.", "percorso": "pacchetto-aperto/tak/certs/files"},
     {"nome": "CoreConfig.xml", "tipo": "file", "nota": "Configurazione del server.", "percorso": "pacchetto-aperto/tak/CoreConfig.xml"},
     {"nome": "UserAuthenticationFile.xml", "tipo": "file", "nota": "Permessi dei certificati di servizio.", "percorso": "pacchetto-aperto/tak/UserAuthenticationFile.xml"},
-    {"nome": "cot", "tipo": "database", "nota": "Dati TAK: posizioni, chat, missioni, pacchetti.", "esporta": "copie/esporta-db.sh"}
+    {"nome": "cot", "tipo": "database", "nota": "Dati TAK: posizioni, chat, missioni, pacchetti.", "esporta": "copie/esporta-db.sh", "rimetti": "copie/rimetti-db.sh"},
+    {"nome": "programmi", "tipo": "cartella", "nota": "Quali programmi hanno un certificato, con il loro canale e che cosa possono fare: senza, la console non li elenca più (i certificati restano validi).", "esporta": "copie/esporta-programmi.sh", "rimetti": "copie/rimetti-programmi.sh"}
   ],
   "controllo": {"tipo": "tcp", "bersaglio": "8089", "porta": 8089, "in_piu": "servizi/guardia.sh", "rimedio": "riparti"},
   "pacchetto": {"nome": "Pacchetto di TAK Server", "descrizione": "Il file takserver-docker-hardened-…zip che si scarica da tak.gov con il proprio account (per la 5.8 è l'unico pacchetto Docker). Si carica qui e resta su questo server: non va in chat né nel repository.", "prefisso": "takserver-docker-hardened-", "estensione": ".zip", "massimo_mb": 3072, "dentro": ["docker/Dockerfile.ca", "docker/Dockerfile.hardened-takserver", "docker/Dockerfile.hardened-takserver-db", "tak/certs/", "tak/db-utils/"]},

@@ -25,8 +25,11 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 8                # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7, 8)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 9                # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9)  # i formati che si leggono: le schede dei formati vecchi restano valide
+# dal formato 9 (20/11/2026) un dato esportato puo' dire come si rimette ("rimetti": un file .sh del modulo, lanciato
+# dal ripristino a modulo spento, con TAKIT_COPIA_CARTELLA = la cartella con quello che l'esportazione aveva lasciato),
+# e un pulsante puo' durare piu' dei 15 minuti di tutti gli altri ("minuti_massimi", fino a 90: rimettere un backup)
 # dal formato 8 un modulo puo' avere servizi di sistema invece che Docker: "servizi": {"sistema": [unita' di systemd],
 # "prepara": file che li installa e li accende, "togli": file che li toglie}. Per i programmi che vivono sul server
 # stesso, con un installatore loro (per esempio la parte server di mesh2tak)
@@ -96,6 +99,8 @@ CHIAVI_AZIONE = ("id", "nome", "descrizione", "file", "argomenti", "evidenza", "
 # dal formato 4 un'azione puo' chiedere qualcosa all'amministratore prima di partire ("chiede")
 # e lasciargli un file da scaricare una volta sola ("consegna")
 CHIAVI_AZIONE_FORMATO_4 = ("chiede", "consegna", "ogni_notte")
+CHIAVI_AZIONE_FORMATO_9 = ("minuti_massimi",)
+MINUTI_MASSIMI = 90      # un pulsante lungo non dura piu' di un'installazione (ATTESA_SISTEMA della console)
 # I tipi di campo. "password-nuova": una password scelta in quel momento, scritta due volte, mai conservata.
 # "testo": una riga semplice (lettere senza accento, cifre, spazi, punto, trattino). "nome": un nome senza spazi.
 # "paese": la sigla di due lettere di un paese.
@@ -300,7 +305,8 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
         return [f"{dove}: 'azioni' deve essere un elenco"]
     if len(azioni) > AZIONI_MASSIME:
         errori.append(f"{dove}: troppe azioni (al massimo {AZIONI_MASSIME})")
-    permesse = CHIAVI_AZIONE + (CHIAVI_AZIONE_FORMATO_4 if almeno(m, 4) else ())
+    permesse = (CHIAVI_AZIONE + (CHIAVI_AZIONE_FORMATO_4 if almeno(m, 4) else ())
+                + (CHIAVI_AZIONE_FORMATO_9 if almeno(m, 9) else ()))
     visti = set()
     for i, a in enumerate(azioni):
         qui = f"{dove}: azione {i + 1}"
@@ -319,8 +325,14 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
             qui = f"{dove}: azione '{aid}'"
         for k in sorted(a):
             if k not in permesse and not k.startswith(PREFISSO_LIBERO):
-                dal_4 = " (c'e' dal formato 4)" if k in CHIAVI_AZIONE_FORMATO_4 else ""
-                errori.append(f"{qui}: voce '{k}' non prevista in un'azione{dal_4}")
+                dal = (" (c'e' dal formato 4)" if k in CHIAVI_AZIONE_FORMATO_4 else
+                       " (c'e' dal formato 9)" if k in CHIAVI_AZIONE_FORMATO_9 else "")
+                errori.append(f"{qui}: voce '{k}' non prevista in un'azione{dal}")
+        if "minuti_massimi" in a and "minuti_massimi" in permesse:
+            minuti = a["minuti_massimi"]
+            if not isinstance(minuti, int) or isinstance(minuti, bool) or not 16 <= minuti <= MINUTI_MASSIMI:
+                errori.append(f"{qui}: 'minuti_massimi' e' un numero da 16 a {MINUTI_MASSIMI}: per quanti minuti il pulsante "
+                              "puo' lavorare (senza, 15 come tutti)")
         if "chiede" in a and "chiede" in permesse:
             errori += _controlla_chiede(qui, a["chiede"], TIPI_CAMPO + TIPI_CAMPO_FORMATO_7 if almeno(m, 7) else TIPI_CAMPO)
         if "consegna" in a and "consegna" in permesse:
@@ -385,7 +397,7 @@ def controlla_interfacce(dati, dove: str = "moduli/interfacce.json") -> Tuple[Di
         return {}, [f"{dove}: deve contenere un elenco 'interfacce'"]
     errori: List[str] = []
     if dati.get("formato") not in FORMATI:
-        errori.append(f"{dove}: 'formato' deve essere 1, 2 o 3")
+        errori.append(f"{dove}: 'formato' deve essere uno tra {', '.join(map(str, FORMATI))}")
     trovate: Dict[str, dict] = {}
     for voce in dati["interfacce"]:
         if not isinstance(voce, dict) or not isinstance(voce.get("id"), str) or not RE_ID.match(voce["id"]):
@@ -415,7 +427,7 @@ def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict], dove: Option
     if errori:
         return errori
     if m["formato"] not in FORMATI:
-        errori.append(f"{dove}: 'formato' deve essere 1, 2 o 3")
+        errori.append(f"{dove}: 'formato' deve essere uno tra {', '.join(map(str, FORMATI))}")
     if m["id"] != cartella:
         errori.append(f"{dove}: 'id' ({m['id']}) deve essere uguale al nome della cartella")
     if not RE_ID.match(cartella):
@@ -572,6 +584,13 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
             errori.append(f"{qui}: 'percorso' e' una cartella o un file dentro i dati del modulo, senza / all'inizio")
         if "esporta" in d:
             errori += _file_del_modulo(qui, "'esporta'", d["esporta"], RE_FILE_AZIONE, cartella_sul_disco)
+        if "rimetti" in d:
+            if not almeno(m, 9):
+                errori.append(f"{qui}: 'rimetti' c'e' dal formato 9")
+            elif "esporta" not in d:
+                errori.append(f"{qui}: 'rimetti' va insieme a 'esporta': un dato con 'percorso' lo rimette lo stack")
+            else:
+                errori += _file_del_modulo(qui, "'rimetti'", d["rimetti"], RE_FILE_AZIONE, cartella_sul_disco)
     for i, x in enumerate(m["indirizzi"]):
         if isinstance(x, dict) and "porta_locale" in x and (x.get("tipo") != "sottodominio"
                                                              or not porta_buona(x["porta_locale"])):
@@ -703,7 +722,7 @@ def controlla_forma_profilo(nome_file: str, p, interfacce: Dict[str, dict], dove
     if errori:
         return errori
     if p["formato"] not in FORMATI:
-        errori.append(f"{dove}: 'formato' deve essere 1, 2 o 3")
+        errori.append(f"{dove}: 'formato' deve essere uno tra {', '.join(map(str, FORMATI))}")
     if p["id"] + ".json" != nome_file:
         errori.append(f"{dove}: 'id' ({p['id']}) deve essere uguale al nome del file")
     if p["stato"] not in STATI_PROFILO:

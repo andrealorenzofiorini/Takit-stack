@@ -1,5 +1,5 @@
 {
-  "formato": 6,
+  "formato": 9,
   "id": "identita",
   "nome": "Login unico (Authentik)",
   "icona": "chiave",
@@ -17,7 +17,7 @@
   ],
   "segreti": ["IDENTITA_CHIAVE_SEGRETA", "IDENTITA_DB_PASSWORD", "IDENTITA_TOKEN_GESTIONE", "IDENTITA_TOKEN_LDAP", "LDAP_SERVIZIO_PASSWORD"],
   "dati": [
-    {"nome": "database", "tipo": "database", "nota": "Utenti, gruppi, applicazioni, regole. Senza, cambiano anche i codici consegnati a ICARO.", "esporta": "copie/esporta-db.sh"}
+    {"nome": "database", "tipo": "database", "nota": "Utenti, gruppi, applicazioni, regole. Senza, cambiano anche i codici consegnati a ICARO.", "esporta": "copie/esporta-db.sh", "rimetti": "copie/rimetti-db.sh"}
   ],
   "controllo": {"tipo": "http", "bersaglio": "pagina di login", "porta": 9000, "percorso": "/-/health/live/",
                 "in_piu": "servizi/elenco/guardia.sh", "rimedio": "riavvia-elenco"},

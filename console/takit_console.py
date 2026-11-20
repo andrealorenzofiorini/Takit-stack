@@ -79,7 +79,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.22"
+VERSIONE = "2.0.0-alfa.23"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -748,9 +748,13 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         in_piu["TAKIT_CONSEGNA"] = preparato
     scrivi_json(imp.p(*IN_CORSO), {"id": esito["id"], "nome": esito["nome"], "utente": utente,
                                    "inizio": esito["inizio"]})
+    # dal formato 9 un pulsante lungo (rimettere un backup) puo' lavorare fino a 90 minuti, come un'installazione
+    attesa = a["minuti_massimi"] * 60 if controlla.almeno(m, 9) and isinstance(a.get("minuti_massimi"), int) else ATTESA_SCRIPT
     codice, uscita = lancia_e_segui(["/bin/bash", percorso] + list(a["argomenti"]), cartella,
                                     ambiente_azione(imp, mid, cartella, utente, in_piu), imp.p(*IN_CORSO_TESTO),
-                                    ingresso=ingresso, nascosti=nascosti)
+                                    attesa=min(attesa, ATTESA_SISTEMA), ingresso=ingresso, nascosti=nascosti)
+    # i segreti si rileggono: un pulsante puo' averne cambiati (un ripristino rimette quelli del backup)
+    nascosti.update({f"dopo {n}": v for n, v in leggi_segreti(imp).items()})
     uscita = nascondi_segreti(uscita, nascosti)
     if di_notte and codice == 0 and not uscita.strip():
         # di notte un pulsante che non aveva niente da fare non dice niente, e non lascia un risultato:

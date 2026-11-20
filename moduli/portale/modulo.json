@@ -1,5 +1,5 @@
 {
-  "formato": 5,
+  "formato": 9,
   "id": "portale",
   "nome": "Portale di arruolamento (TAK Portal)",
   "icona": "persone",
@@ -19,7 +19,7 @@
   "segreti": ["PORTALE_DB_PASSWORD", "IDENTITA_TOKEN_GESTIONE", "TAK_SERVIZI_PASSWORD"],
   "dati": [
     {"nome": "impostazioni", "tipo": "cartella", "nota": "Impostazioni di TAK Portal, il suo certificato per il TAK Server, i file caricati dalle sue pagine.", "percorso": "dati"},
-    {"nome": "database", "tipo": "database", "nota": "Agenzie, modelli dei gruppi, richieste di accesso e la copia di utenti e gruppi del login.", "esporta": "copie/esporta-db.sh"}
+    {"nome": "database", "tipo": "database", "nota": "Agenzie, modelli dei gruppi, richieste di accesso e la copia di utenti e gruppi del login.", "esporta": "copie/esporta-db.sh", "rimetti": "copie/rimetti-db.sh"}
   ],
   "controllo": {"tipo": "http", "bersaglio": "stato del portale", "porta": 19330, "percorso": "/api/system/health"},
   "pagina": {"nome": "Apri il portale", "sottodominio": "takportal"},

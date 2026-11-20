@@ -843,8 +843,15 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             return 2
         if mid not in installati and aggiornamenti.con_versione(m):
             # una installazione nuova parte dalla versione provata con lo stack di adesso, cioe' l'ultima uscita
-            # che lo stack conosce; un modulo gia' installato resta alla sua
-            print(f"  versione: {aggiornamenti.annota_una_nuova_installazione(imp, mid, m)}", flush=True)
+            # che lo stack conosce; un modulo gia' installato resta alla sua. Per un ripristino (TAKIT_DAL_BACKUP)
+            # vale la versione annotata dal backup: i dati che ci vanno dentro sono di quella.
+            annotate = leggi_json(imp.p(*aggiornamenti.VERSIONI))
+            dal_backup = (os.environ.get("TAKIT_DAL_BACKUP") == "1" and isinstance(annotate, dict)
+                          and isinstance(annotate.get(mid), str) and aggiornamenti.RE_VERSIONE.match(annotate[mid]))
+            if dal_backup:
+                print(f"  versione: {annotate[mid]} (quella del backup)", flush=True)
+            else:
+                print(f"  versione: {aggiornamenti.annota_una_nuova_installazione(imp, mid, m)}", flush=True)
         solo = set(installati) | {mid} | {x for x in moduli_in_uso(s, imp) if s.moduli[x]["origine"]["uso"] == "interno"}
         codice, _ = prepara(imp, esce, zitto=True, solo=solo)
         if codice:

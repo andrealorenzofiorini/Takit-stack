@@ -70,7 +70,7 @@ class Formato6(unittest.TestCase):
     def test_il_login_ha_il_controllo_dell_elenco_e_il_suo_rimedio(self):
         with open(os.path.join(RADICE, "moduli", "identita", "modulo.json"), encoding="utf-8") as f:
             m = json.load(f)
-        self.assertEqual(m["formato"], 6)
+        self.assertGreaterEqual(m["formato"], 6)    # dal 20/11/2026 e' al 9: il suo database si sa rimettere
         self.assertEqual((m["controllo"]["in_piu"], m["controllo"]["rimedio"]), ("servizi/elenco/guardia.sh", "riavvia-elenco"))
         rimedio = next(a for a in m["azioni"] if a["id"] == "riavvia-elenco")
         self.assertFalse({"conferma", "chiede", "consegna"} & set(rimedio))

@@ -284,6 +284,68 @@ Come preparare l'archivio su Cloudflare (una volta, dal sito di Cloudflare):
    altrove.
 3. Nella pagina del contenitore, "Settings": l'indirizzo "S3 API" senza il nome del contenitore in fondo.
 
+### Rimettere un backup
+
+Dalla `2.0.0-alfa.23`. Un backup che non si è mai rimesso non è provato. Nella pagina Backup:
+
+- **"Mostra i backup"**: quelli che ci sono su questo server e nell'archivio fuori dal server (gli ultimi 15 per
+  posto), con data e grandezza, e il nome da scrivere per rimetterne uno. Non cambia niente.
+- **"Rimetti un backup"** (tra le azioni delicate): chiede quale backup (`ultimo`, oppure il nome, per esempio
+  `takit-20261120-034000`) e **la chiave dei backup**, quella scaricata con "Scarica la chiave dei backup". La chiave
+  si chiede anche sullo stesso server: è la prova che quella conservata altrove è giusta, e il giorno che serve
+  davvero non è il momento di scoprire che non lo è. Si può incollare anche con `COPIE_CHIAVE_CIFRATURA=` davanti.
+  Il pulsante può lavorare fino a 90 minuti (voce `minuti_massimi` della scheda, formato 9).
+
+Vale in due casi, con lo stesso pulsante:
+1. **Lo stesso server**, con i moduli installati: un dato cancellato per sbaglio, un aggiornamento andato male.
+2. **Un server nuovo con lo stesso dominio**, quando quello di prima è perso: si installa lo stack con `installa.sh`,
+   si entra dal secondo accesso, si imposta l'archivio fuori dal server con i dati di prima, si carica il pacchetto
+   del TAK Server (lo stesso file di prima: lo stack non lo conserva), e si preme "Rimetti un backup" **senza
+   installare prima i moduli**: li installa il ripristino. Prima va spostato il nome nel DNS sul server nuovo.
+
+Che cosa fa, nell'ordine (`strumenti/ripristino.py`):
+1. Trova il backup (prima su questo server, poi nell'archivio), lo scarica se serve, lo riapre con la chiave scritta.
+2. **Controlla tutto prima di toccare qualcosa**, e se qualcosa non va lo dice e si ferma: stesso dominio e stesso
+   profilo; backup completo; fatto con uno stack non più nuovo di questo; fatto dalla `alfa.23` in poi (i backup di
+   prima non dicono quali moduli erano installati e con quali versioni); moduli che questo stack conosce; ogni dato
+   esportato con il suo file `rimetti`; lo stesso pacchetto del TAK Server; **nessun modulo già installato qui con
+   segreti diversi da quelli del backup** (dopo non ripartirebbe: su un server nuovo si rimette prima di installare);
+   spazio sul disco per i dati e per i database caricati accanto a quelli di prima.
+3. Se su questo server c'è qualcosa di installato, fa **un backup di com'è adesso**: il risultato dice il suo nome, ed
+   è la strada per tornare indietro (rimettere quello).
+4. Mette in pausa gli avvisi per posta (al massimo 100 minuti; una pausa più lunga messa da chi amministra resta).
+5. Rimette i segreti, le versioni dei moduli e le risposte date all'installazione come nel backup. Le impostazioni
+   scritte a mano (posta, archivio fuori dal server, campanello) restano quelle di questo server, se le ha: sono
+   quelle che funzionano adesso; altrimenti prende quelle del backup. Da quel momento i backup si cifrano con la
+   chiave scritta.
+6. Un modulo alla volta, nell'ordine di accensione: se su questo server non c'è lo installa (con la versione del
+   backup); lo spegne; rimette prima i database (ognuno con il file `rimetti` della sua scheda: carica il backup in un
+   database nuovo e lo scambia con quello di prima **solo se il caricamento è riuscito**), poi cartelle e file
+   (quelli di prima restano accanto, `.prima-del-ripristino`, finché il modulo non è ripartito); lo reinstalla, così
+   riparte con dati, segreti e versioni del backup. Se un database non si carica, i file di quel modulo non si
+   toccano e il modulo riparte com'era: metà e metà sarebbe peggio. Un modulo che non riesce non ferma gli altri.
+7. Riscrive gli indirizzi dei moduli, toglie la pausa degli avvisi, dice in breve com'è andata e che cosa fare per
+   quello che non è andato.
+
+Un modulo installato qui e non nel backup resta com'è (il risultato lo dice: quello che ha creato nel TAK Server o nel
+login dopo il backup non c'è più). Copie, verifiche e ripristini lavorano uno alla volta (blocco `.in-uso` nella
+cartella delle copie): la copia di notte, se trova un ripristino in corso, salta un giro.
+
+Che cosa si vede durante il ripristino: **i moduli sono spenti per qualche minuto**, compresi l'ingresso e il login,
+quindi la console aperta dal login perde la pagina. Il lavoro va avanti lo stesso. Meglio seguirlo dal secondo
+accesso, se è ancora aperto; altrimenti aspettare e ricaricare la pagina: si entra con gli utenti e le password del
+backup. I telefoni non devono rifare niente: autorità e certificati sono quelli di prima.
+
+Da sapere:
+- La copia di ogni notte non si fa su un server su cui non è installato nessun modulo: un backup vuoto, nell'archivio
+  accanto a quelli del server di prima con lo stesso dominio, sarebbe "l'ultimo". "Fai un backup adesso" lo fa
+  comunque; il ripristino rifiuta un backup senza moduli.
+- I file dei moduli tornano dei loro proprietari: dalla `alfa.23` il backup li conserva (Node-RED, il portale, il TAK
+  Server leggono i loro dati con un utente loro).
+- Non si rimette un backup su un server con un altro dominio: certificati e indirizzi portano quel nome. Passare a un
+  altro dominio è un'altra cosa (il passaggio del server takit allo stack).
+- Il dominio nel DNS, il pacchetto del TAK Server e le chiavi per entrare nel server non stanno nel backup.
+
 Questi pulsanti non stanno nelle schede: la console li mette da sola su ogni modulo che ha la voce `servizi`,
 quindi anche su un modulo aggiunto con un'estensione. Un modulo non installato, spento apposta o non ancora
 fornito dallo stack non viene misurato e non fa partire avvisi.

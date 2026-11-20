@@ -102,6 +102,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 19/11/2026, 19:13 | Andrea: "non ho altri server di prova a disposizione ora, procedi con mesh2tak" | Fatti nella sessione: mesh2tak 1.21.0 (la rete dentro lo stack) e console `2.0.0-alfa.20` (modulo Rete radio, schede formato 8 con servizi del server). Provato con server finti, un gateway finto in HTTPS e le prove di mesh2tak su GitHub (sshd e Caddy veri, browser). **Mai provato su un server**: è la prossima prova in laboratorio (vedi sotto, "La rete radio in laboratorio") |
 | 19/11/2026, 20:49 | Andrea: una release non deve peggiorare l'uso su un altro sistema, il server ufficiale va aggiornato dopo ogni release, e nello stack servono tutte le funzioni del programma originale | Fatti nella sessione: mesh2tak 1.22.0 e console `2.0.0-alfa.21`. Nello stack tornano "Gestisci la radio" da internet (`meshtastic-NOME`, pubblicato dall'ingresso dello stack dietro al login), "Aggiorna il server" dalla pagina (lo esegue la console) e le figure delle icone. Accanto a infra-TAK la 1.22.0 si comporta come la 1.20.0: provata con tutte le prove di mesh2tak su GitHub (sshd, Caddy, browser veri). Con lo stack provata anche con la console e il motore veri dello stack, su un server finto. **Non provato con un gateway vero dentro lo stack**: in laboratorio non ce n'è uno |
 | 20/11/2026, 10:23 | Andrea: Node-RED generale, senza il flusso degli elicotteri; CloudTAK non si usa | Fatti nella sessione: modulo Flussi (Node-RED 5.0.10) e console `2.0.0-alfa.22`, con il pulsante che dà a Node-RED il certificato di un programma; CloudTAK fuori dal profilo. Provati: la scheda e il file dei servizi (validato da Docker Compose), l'installazione con il motore vero su un server finto, i pulsanti dei certificati con openssl vero, la prova del collegamento contro un TAK Server finto in TLS. **Mai provato su un server** (vedi sotto, "Node-RED in laboratorio") |
+| 20/11/2026, 11:33 | Andrea: "Il prossimo punto?" | Fatto nella sessione: il ripristino dei backup, console `2.0.0-alfa.23` (pagina Backup, "Mostra i backup" e "Rimetti un backup"; backup con versioni, stato e proprietari dei file). Provato con il motore vero e un Docker finto (stesso server, server nuovo, rifiuti, un database che non si carica) e, per i database, con un PostgreSQL 16 vero. **Mai provato su un server** (vedi sotto, "Rimettere un backup sullo stesso server") |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -837,6 +838,34 @@ servirebbe un secondo Raspberry: il gateway di casa lavora con il server takit e
    come dice il risultato del passo 4, che manda un punto (un CoT); un telefono nel canale `PROVA Squadra` lo
    vede. Senza telefono si vede solo che il nodo "tcp out" dice "connected".
 7. Alla fine, "Togli un certificato a Node-RED" con `flusso-prova`.
+
+**Rimettere un backup sullo stesso server (dal 20/11, da fare).** Serve la chiave dei backup: se non è mai stata
+scaricata, pagina Backup, "Scarica la chiave dei backup". Meglio fare la prova dal secondo accesso
+(`https://<indirizzo del server>:19392/`), se è ancora aperto: durante il ripristino ingresso e login sono spenti
+per qualche minuto. Passi:
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.23` o successiva.
+2. Backup, "Fai un backup adesso". I backup fatti prima della `alfa.23` non si rimettono.
+3. Cambiare qualcosa che si vede: in TAK Portal creare un utente `prova2lab` (oppure, nella pagina di Node-RED,
+   dare un certificato a un programma `flusso-due`).
+4. Backup, "Mostra i backup". Atteso: il backup del passo 2 come più recente.
+5. Backup, "Rimetti un backup": quale `ultimo`, la chiave. Atteso nel risultato: "✔ Rimesso il backup ...: Ingresso
+   (Caddy), Login unico (Authentik), TAK Server, Portale di arruolamento (TAK Portal)" (più Node-RED e la rete radio,
+   se installati) e "Prima di cominciare ho fatto un backup di com'era: takit-...". Può volerci un quarto d'ora.
+6. Ricaricare la pagina ed entrare di nuovo. In TAK Portal `prova2lab` non deve esserci più; `prova1lab` sì.
+   "Controlla l'elenco di utenti e gruppi" (login) e "Controlla i collegamenti del portale" devono andare.
+7. Facoltativo, per tornare a com'era prima del passo 5: "Rimetti un backup" con il nome del backup di com'era.
+
+Da guardare soprattutto: il caricamento dei database veri (Authentik, TAK Server con PostGIS, portale), il TAK
+Server che riparte con i certificati rimessi, la console che si ritrova dopo il ritorno del login.
+
+**Rimettere un backup su un server nuovo (da fare quando c'è un secondo server per qualche ora).** Il caso del disco
+rotto. Serve l'archivio fuori dal server già impostato sul laboratorio, con almeno un backup arrivato lì. Passi:
+spegnere il laboratorio (o lasciarlo acceso con il DNS già spostato); un server Hetzner nuovo con Ubuntu 24.04;
+`lab` e `*.lab` nel DNS verso il suo indirizzo; `installa.sh`; secondo accesso; Backup, "Imposta l'archivio fuori dal
+server" con gli stessi dati; TAK Server, caricare lo stesso pacchetto; Backup, "Rimetti un backup" con `ultimo` e la
+chiave, **senza installare prima nessun modulo**. Atteso: i moduli installati uno alla volta, poi rimessi; dopo, si
+entra con gli utenti di prima e i telefoni non rifanno niente.
 
 **Guardato il 19/11 alle 18:07: viene quasi certamente da Ignite, ed è innocuo su un server solo.** Nello
 schema del TAK Server (`TAKIgniteConfig.xsd`) il collegamento cifrato tra i pezzi di Ignite ha come valori di
