@@ -115,6 +115,30 @@ exit 0
         self.assertIn("nessun elenco dei fili trovato", testo)
         self.assertIn("======== Portale e ingresso", testo)
 
+    def test_un_aggiornamento_del_pacchetto_non_riuscito_porta_i_suoi_registri(self):
+        nt = os.path.join(self.base, "dati", "nucleo-tak")
+        tolto = os.path.join(nt, "pacchetto-tolto")
+        os.makedirs(os.path.join(tolto, "tak", "logs"))
+        os.makedirs(os.path.join(nt, "costruzione"))
+        with open(os.path.join(tolto, ".pacchetto"), "w") as f:
+            f.write("takserver-docker-hardened-5.9-RELEASE-2\n")
+        with open(os.path.join(tolto, "tak", "logs", "takserver-messaging.log"), "w") as f:
+            f.write("riga normale\nERROR SchemaManager: la versione dello schema non va (segreto-dei-certificati)\n")
+        with open(os.path.join(nt, "costruzione", "takserver-aggiornamento.log"), "w") as f:
+            f.write("#9 naming to takit/takserver:takserver-docker-hardened-5.9-RELEASE-2 done\n")
+        with open(os.path.join(nt, "aggiornamento.json"), "w") as f:
+            json.dump({"fase": "avvio", "da": {"versione": "5.8-RELEASE-103"}}, f)
+        self.scrivi_docker()
+        r = self.lancia()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        testo = self.rapporto()
+        self.assertIn("--- aggiornamento del pacchetto INTERROTTO (il suo diario)\n{\"fase\": \"avvio\"", testo)
+        self.assertIn("--- tentativo non riuscito (takserver-docker-hardened-5.9-RELEASE-2), takserver-messaging.log: errori\n"
+                      "ERROR SchemaManager: la versione dello schema non va (•••)", testo)
+        self.assertNotIn("riga normale\nERROR SchemaManager", testo)
+        self.assertIn("takserver-aggiornamento.log: ultime righe\n#9 naming to", testo)
+        self.assertNotIn("pacchetto di prima, tenuto", testo)
+
 
 if __name__ == "__main__":
     unittest.main()

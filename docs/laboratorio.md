@@ -106,6 +106,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 20/11/2026, 12:44 | Andrea: "concentriamoci sulla costruzione delle parti mancanti" | Fatto nella sessione: il modulo ICARO, console `2.0.0-alfa.24` (il collegamento dell'Hub con il login, come `collega-icaro.sh` sul server takit, dalla console, con i codici da scaricare) e il certificato di un programma che legge soltanto. Provato con un Authentik finto, con le regole del login eseguite davvero e con un browser vero. **Mai provato su un server** (vedi sotto, "ICARO in laboratorio") |
 | 20/11/2026, 12:52 | Andrea: "Punto C sicuramente dobbiamo implementare la federazione" | Fatto nella sessione: il modulo Federazione, console `2.0.0-alfa.25` (accendere e spegnere la federazione del TAK Server a server fermo, i dati di questo server da scaricare, aggiungere un server federato con le sue autorità e i canali, collegarsi con il controllo del nome e dell'autorità, cambiare i canali, togliere; porta 9001 pubblicata dal TAK Server; campi `certificato` e `canali` della console, formato 10). Provato contro un TAK Server finto che risponde come il sorgente pubblico 5.7, con porte di federazione finte in TLS e con un browser vero. **Mai provato con un TAK Server vero** (vedi sotto, "Federazione in laboratorio") |
 | 20/11/2026, 17:21 | Andrea: "Procedi" (scaricare e caricare un backup dalla console) | Fatto nella sessione: console `2.0.0-alfa.26`, pagina Backup con "Scarica un backup" (l'ultimo o per nome, anche dall'archivio fuori o quello caricato) e "Carica un backup"; la console dà i file a pezzi (fino a 20 GB, con l'avanzamento nella pagina e un nuovo tentativo se il collegamento cade) e riceve file per i pulsanti (formato 11). Provato con gpg vero, l'archivio S3 finto, il ripristino vero fino a un server nuovo, e con un browser vero (40 MB a rete rallentata, interruzione, nome cambiato dal computer). **Mai provato su un server** (vedi sotto, "Scaricare e caricare un backup") |
+| 20/11/2026, 18:36 | Andrea: "si procedi, prendi come riferimento quello che fa infratak e se puoi miglioralo" (aggiornare il TAK Server a un pacchetto nuovo) | Fatto nella sessione: console `2.0.0-alfa.27`, pagina TAK Server con "Aggiorna il TAK Server al pacchetto caricato" (controlli, backup, immagini costruite a TAK Server acceso, copia del database, scambio, controllo della versione che risponde, ritorno da solo se non risponde) e "Torna al pacchetto di prima"; con lo stesso pacchetto rifà le immagini. Provato con un Docker e un TAK Server finti e con un server cifrato vero per la domanda della versione. **Mai provato con un pacchetto vero** (vedi sotto, "Aggiornare il pacchetto del TAK Server") |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -882,6 +883,29 @@ backup grande è meglio tenerlo su un computer). Passi:
 
 Da guardare soprattutto: che l'ingresso (Caddy) e il login lascino passare un file di qualche centinaio di MB in tutte
 e due le direzioni senza tagliarlo (nessun limite scritto, ma non è mai stato provato), e quanto ci mette.
+
+**Aggiornare il pacchetto del TAK Server (dal 20/11, da fare).** In laboratorio c'è un pacchetto solo, la
+5.8-RELEASE-103: con quello il pulsante rifà le immagini da capo e fa tutto il giro di un aggiornamento (backup,
+costruzione, copia del database, scambio, controllo della versione), e dopo si può tornare indietro. Servono circa 8 GB
+liberi sul disco, più la grandezza del database. Passi:
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.27` o successiva.
+2. TAK Server, Manutenzione, "Aggiorna l'installazione". Atteso, come prima: "pacchetto
+   takserver-docker-hardened-5.8-RELEASE-103 gia' aperto", e il TAK Server non riparte.
+3. Un telefono collegato, e un punto o una chat sulla mappa: servono a vedere quanto resta scollegato e che dopo i dati
+   ci sono ancora.
+4. Azioni delicate, "Aggiorna il TAK Server al pacchetto caricato" (il pacchetto caricato è già quello: non serve
+   caricarlo di nuovo). Atteso, dopo 20-40 minuti: "✔ Immagini del TAK Server rifatte dal pacchetto 5.8-RELEASE-103",
+   "È rimasto fermo circa N minuti" e il nome del backup fatto prima. Il telefono rientra da solo, senza rifare
+   l'arruolamento; il punto e la chat di prima ci sono.
+5. Sul telefono un'altra chat, poi "Torna al pacchetto di prima". Atteso: "✔ Il TAK Server è tornato alla
+   5.8-RELEASE-103, con il database del ..."; la chat del passo 5 non c'è più (è arrivata dopo), quelle di prima sì.
+6. Le pagine che parlano con il TAK Server: il portale (un utente si vede), la rete radio e i flussi, se installati.
+7. Se qualcosa non va: Sistema, "Prepara un rapporto per l'assistenza".
+
+Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiornamenti del sistema operativo delle
+immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
+(se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
 **ICARO in laboratorio (dal 20/11, da fare).** L'Hub di ICARO vero resta collegato al login del server takit: in
 laboratorio si prova solo il lato del login. **I codici scaricati in laboratorio non vanno dati a chi gestisce l'Hub**:

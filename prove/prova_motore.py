@@ -1535,7 +1535,7 @@ exit 0
         self.assertNotIn("build ", self.docker_chiamato(), "senza il costruttore giusto non deve costruire niente")
         self.assertFalse(os.path.exists(self.aperto), "si deve fermare prima di toccare qualsiasi cosa")
 
-    def test_senza_segreti_o_con_un_altro_pacchetto_si_ferma(self):
+    def test_senza_segreti_si_ferma(self):
         with open(self.segreti, "w") as f:
             f.write("TAK_DB_PASSWORD=solo-questo\n")
         self.assertEqual(self.prepara().returncode, 1)
@@ -1543,11 +1543,54 @@ exit 0
         with open(self.segreti, "w") as f:
             f.write("TAK_DB_PASSWORD=uno-qualsiasi\nTAK_CERT_PASSWORD=un-altro-ancora\n")
         self.assertEqual(self.prepara().returncode, 0)
+
+    def test_un_pacchetto_caricato_diverso_non_cambia_quello_in_uso(self):
+        # passare a un pacchetto nuovo lo fa il pulsante "Aggiorna il TAK Server al pacchetto caricato" (azioni/pacchetto.py):
+        # la preparazione resta con il pacchetto in uso e le sue immagini, e lo dice
+        self.assertEqual(self.prepara().returncode, 0)
         with open(os.path.join(self.aperto, ".pacchetto"), "w") as f:
-            f.write("un-altro-pacchetto\n")
+            f.write("takserver-docker-hardened-9.8-RELEASE-7\n")
+        os.unlink(self.registro)
+        r = self.prepara()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("pacchetto takserver-docker-hardened-9.8-RELEASE-7 gia' aperto", r.stdout)
+        self.assertIn("caricato un altro pacchetto (takserver-docker-hardened-9.9-RELEASE-1)", r.stdout)
+        self.assertIn("\"Aggiorna il TAK Server al pacchetto caricato\"", r.stdout)
+        chiamate = self.docker_chiamato()
+        self.assertIn("-t takit/takserver:takserver-docker-hardened-9.8-RELEASE-7 -f docker/Dockerfile.hardened-takserver .",
+                      chiamate)
+        self.assertIn("tag takit/tak-db:takserver-docker-hardened-9.8-RELEASE-7 takit/tak-db:corrente", chiamate)
+        self.assertNotIn("9.9-RELEASE-1", chiamate)
+        # un pacchetto ricostruito (immagini rifatte con gli aggiornamenti di sicurezza) ha un'etichetta sua
+        with open(os.path.join(self.aperto, ".etichetta"), "w") as f:
+            f.write("takserver-docker-hardened-9.8-RELEASE-7-r20261121090000\n")
+        os.unlink(self.registro)
+        self.assertEqual(self.prepara().returncode, 0)
+        self.assertIn("tag takit/takserver:takserver-docker-hardened-9.8-RELEASE-7-r20261121090000 takit/takserver:corrente",
+                      self.docker_chiamato())
+        # col pacchetto gia' aperto, quello caricato non serve
+        self.in_piu = {"TAKIT_PACCHETTO": ""}
+        self.assertEqual(self.prepara().returncode, 0)
+
+    def test_un_aggiornamento_del_pacchetto_interrotto_nello_scambio_non_si_tocca(self):
+        self.assertEqual(self.prepara().returncode, 0)
+        diario = os.path.join(self.dati, "nucleo-tak", "aggiornamento.json")
+        with open(diario, "w") as f:
+            f.write('{"fase": "avvio"}')
+        # con la cartella in uso al suo posto si prepara quella (lo fa anche l'aggiornamento, per accendere)
+        self.assertEqual(self.prepara().returncode, 0)
+        # senza, verrebbe riaperta da capo, con certificati nuovi: no
+        os.rename(self.aperto, os.path.join(self.dati, "nucleo-tak", "pacchetto-nuovo"))
         r = self.prepara()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("un altro pacchetto", r.stdout)
+        self.assertIn("si e' interrotto a meta'", r.stdout)
+        self.assertIn("\"Torna al pacchetto di prima\"", r.stdout)
+        self.assertFalse(os.path.exists(self.aperto))
+        # lo stesso con il pacchetto di prima messo da parte e il diario gia' tolto
+        os.unlink(diario)
+        os.makedirs(os.path.join(self.dati, "nucleo-tak", "prima", "pacchetto"))
+        self.assertEqual(self.prepara().returncode, 1)
+        self.assertFalse(os.path.exists(self.aperto))
 
     def test_rifare_i_certificati_mette_da_parte_quelli_di_prima_e_aggiorna_la_configurazione(self):
         # la situazione del primo server di prova: una radice sola, nessuna intermedia, dati mai chiesti

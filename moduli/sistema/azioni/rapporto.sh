@@ -220,6 +220,20 @@ for registro in takserver-api.log takserver-messaging.log takserver-config.log; 
 done
 prova "i suoi registri" 10 bash -c 'ls -la --time-style=long-iso "$0" | cut -c1-160' "$TAK/logs"
 prova "registro del contenitore (ultime righe)" 20 "$D" logs --tail 25 "$SERVER_TAK"
+# l'aggiornamento del pacchetto (azioni/pacchetto.py, dalla alfa.27): un lavoro interrotto, il pacchetto di prima tenuto
+# per tornare indietro, e i registri di un tentativo non riuscito, che restano nella cartella lasciata
+NT="$TAKIT_DATI/nucleo-tak"
+[ -e "$NT/aggiornamento.json" ] && prova "aggiornamento del pacchetto INTERROTTO (il suo diario)" 5 cat "$NT/aggiornamento.json"
+[ -e "$NT/prima/prima.json" ] && prova "pacchetto di prima, tenuto per tornare indietro" 5 cat "$NT/prima/prima.json"
+for registro in takserver-messaging.log takserver-api.log; do
+  if [ -s "$NT/pacchetto-tolto/tak/logs/$registro" ]; then
+    prova "tentativo non riuscito ($(cat "$NT/pacchetto-tolto/.pacchetto" 2>/dev/null)), $registro: errori" 30 bash -c \
+      'grep -i -E "error|exception|fatal|refused" "$0" | tail -n 45; echo "(fine elenco)"' "$NT/pacchetto-tolto/tak/logs/$registro"
+  fi
+done
+for registro in "$NT"/costruzione/*-aggiornamento.log; do
+  [ -s "$registro" ] && prova "costruzione dell'ultimo aggiornamento, $(basename "$registro"): ultime righe" 10 tail -n 20 "$registro"
+done
 
 sezione "Portale e ingresso"
 prova "registro del portale (ultime righe)" 20 "$D" logs --tail 60 "$PORTALE"

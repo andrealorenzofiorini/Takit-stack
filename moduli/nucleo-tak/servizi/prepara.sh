@@ -3,10 +3,28 @@
 # volta sola, con i dati che l'amministratore ha scritto nella console), scrive la configurazione e costruisce
 # le due immagini. Lo lancia il motore, come amministratore.
 # Si puo' rilanciare: quello che e' gia' fatto non viene rifatto.
+# Il pacchetto e' quello in uso (pacchetto-aperto, con il suo nome in .pacchetto). Solo alla prima installazione si
+# apre quello caricato nella console: passare a un pacchetto nuovo lo fa il pulsante "Aggiorna il TAK Server al pacchetto
+# caricato" (azioni/pacchetto.py), che tiene certificati, configurazione e database e sa tornare indietro.
 set -euo pipefail
-: "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia il motore}" "${TAKIT_SEGRETI:?}" "${TAKIT_PACCHETTO:?}"
+: "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia il motore}" "${TAKIT_SEGRETI:?}"
 source "$(dirname "$0")/comune.sh"
-nome=$(basename "$TAKIT_PACCHETTO" .zip)
+QUI_SERVIZI=$(cd "$(dirname "$0")" && pwd)
+# Un aggiornamento del pacchetto interrotto proprio mentre scambiava le cartelle (server spento, pulsante oltre il suo
+# tempo): qui non si tocca niente, perche' la cartella del pacchetto che manca verrebbe riaperta da capo, con
+# certificati nuovi. Con la cartella al suo posto, invece, si prepara quella (anche durante l'aggiornamento: e' lui
+# che fa ripartire il TAK Server con il motore).
+if [ ! -d "$APERTO" ] && { [ -e "$DIARIO_AGGIORNAMENTO" ] || [ -d "$TAKIT_DATI/nucleo-tak/prima/pacchetto" ]; }; then
+  echo "ERRORE: un aggiornamento del pacchetto del TAK Server si e' interrotto a meta'. Nella pagina del TAK Server,"
+  echo "  Azioni delicate, \"Torna al pacchetto di prima\": rimette il TAK Server com'era. Non ho toccato niente."
+  exit 1
+fi
+if [ -f "$APERTO/.pacchetto" ]; then
+  nome=$(cat "$APERTO/.pacchetto")
+else
+  : "${TAKIT_PACCHETTO:?manca il pacchetto del TAK Server: va caricato dalla console}"
+  nome=$(basename "$TAKIT_PACCHETTO" .zip)
+fi
 serve_buildkit
 # i dati dell'autorita' di certificazione si chiedono prima di installare: senza, non si tocca nulla
 if ! dati_dell_autorita; then
@@ -15,45 +33,23 @@ if ! dati_dell_autorita; then
 fi
 
 echo "== Pacchetto"
-if [ -d "$APERTO" ] && [ "$(cat "$APERTO/.pacchetto" 2>/dev/null)" != "$nome" ]; then
-  echo "ERRORE: il TAK Server e' gia' stato preparato con un altro pacchetto ($(cat "$APERTO/.pacchetto" 2>/dev/null))."
-  echo "  Passare a un pacchetto nuovo conservando certificati e dati non e' ancora previsto."
-  exit 1
-fi
 if [ ! -d "$APERTO" ]; then
   rm -rf "$APERTO.nuovo"
-  python3 - "$TAKIT_PACCHETTO" "$APERTO.nuovo" <<'PY'
-import os, sys, zipfile
-sorgente, destinazione = sys.argv[1], sys.argv[2]
-with zipfile.ZipFile(sorgente) as z:
-    nomi = z.namelist()
-    cima = {n.split("/")[0] for n in nomi}
-    taglio = len(cima.pop()) + 1 if len(cima) == 1 else 0      # di solito tutto sta in una cartella sola
-    radice = os.path.realpath(destinazione)
-    for voce in z.infolist():
-        dentro = voce.filename[taglio:]
-        if not dentro:
-            continue
-        arrivo = os.path.realpath(os.path.join(radice, dentro))
-        if not arrivo.startswith(radice + os.sep):
-            sys.exit("ERRORE: il pacchetto contiene un percorso che esce dalla sua cartella")
-        if voce.is_dir():
-            os.makedirs(arrivo, exist_ok=True)
-            continue
-        os.makedirs(os.path.dirname(arrivo), exist_ok=True)
-        with z.open(voce) as da, open(arrivo, "wb") as a:
-            while True:
-                pezzo = da.read(1 << 20)
-                if not pezzo:
-                    break
-                a.write(pezzo)
-PY
+  python3 "$QUI_SERVIZI/pacchetto_tak.py" apri "$TAKIT_PACCHETTO" "$APERTO.nuovo" || exit 1
   echo "$nome" > "$APERTO.nuovo/.pacchetto"
   mv "$APERTO.nuovo" "$APERTO"
   echo "  ✔ pacchetto $nome aperto"
 else
   echo "  ✔ pacchetto $nome gia' aperto"
+  caricato=$(basename "${TAKIT_PACCHETTO:-}" .zip)
+  if [ -n "$caricato" ] && [ "$caricato" != "$nome" ]; then
+    echo "! Nella console e' caricato un altro pacchetto ($caricato): il TAK Server resta con questo finche' non premi"
+    echo "    \"Aggiorna il TAK Server al pacchetto caricato\" (Azioni delicate, nella pagina del TAK Server)."
+  fi
 fi
+# le immagini di questo pacchetto: di solito si chiamano come lui; un pacchetto ricostruito ha un'etichetta sua
+etichetta=$(cat "$APERTO/.etichetta" 2>/dev/null || true)
+[ -n "$etichetta" ] || etichetta=$nome
 cd "$APERTO"
 find tak docker -type f -name "*.sh" -exec chmod u+rx {} +
 
@@ -80,14 +76,14 @@ permessi_del_pacchetto
 
 echo "== Immagini"
 costruisci() {   # nome dell'immagine, file di costruzione, descrizione
-  if "$D" image inspect "$1:$nome" >/dev/null 2>&1; then
+  if "$D" image inspect "$1:$etichetta" >/dev/null 2>&1; then
     echo "  ✔ $3: gia' costruita"
   else
     echo "  costruisco $3 (puo' volerci una decina di minuti)..."
-    costruzione "$(basename "$1")" -t "$1:$nome" -f "$2" . || exit 1
+    costruzione "$(basename "$1")" -t "$1:$etichetta" -f "$2" . || exit 1
     echo "  ✔ $3: costruita"
   fi
-  "$D" tag "$1:$nome" "$1:corrente"
+  "$D" tag "$1:$etichetta" "$1:corrente"
 }
 costruisci takit/tak-db docker/Dockerfile.hardened-takserver-db "il database"
 costruisci takit/takserver docker/Dockerfile.hardened-takserver "il TAK Server"

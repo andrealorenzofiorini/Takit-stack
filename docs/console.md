@@ -481,7 +481,8 @@ mai nulla da solo.** Se trova una versione nuova:
 - se l'aggiornamento non riesce, rimette la versione di prima e lo dice.
 
 Il TAK Server non si può controllare da soli: tak.gov non dice in modo automatico quale sia l'ultima versione.
-Lì l'aggiornamento resta legato al file che l'amministratore carica.
+Lì l'aggiornamento resta legato al file che l'amministratore carica (vedi "Il TAK Server: passare a un pacchetto
+nuovo", qui sotto).
 
 Moduli con la versione controllata: Login (Authentik), TAK Portal e, dal `2.0.0-alfa.19`, l'Ingresso (Caddy,
 dalle uscite di `caddyserver/caddy` su GitHub). Prima l'ingresso usava l'immagine `caddy:2`, cioè "l'ultima
@@ -510,6 +511,63 @@ mostra "È uscita una versione nuova dello stack". Quel conto è scritto insieme
 (`aggiornamenti.json`, voce `stack.versione`): appena lo stack viene aggiornato l'avviso sparisce, e non dice
 più niente fino al controllo successivo (dal `2.0.0-alfa.12`; prima restava fino al controllo del giorno dopo,
 anche a stack aggiornato).
+
+### Il TAK Server: passare a un pacchetto nuovo
+
+Dalla `alfa.27`. Si scarica da tak.gov il pacchetto nuovo (`takserver-docker-hardened-…zip`) e lo si carica nel
+riquadro "Pacchetto di TAK Server" della sua pagina. Caricarlo non cambia niente: il TAK Server resta con il pacchetto
+in uso, anche con "Aggiorna l'installazione", che lo dice. Poi, tra le azioni delicate, **"Aggiorna il TAK Server al
+pacchetto caricato"**: da mezz'ora a un'ora, con il TAK Server fermo solo per lo scambio, di solito pochi minuti. Lo fa
+`moduli/nucleo-tak/azioni/pacchetto.py`, nell'ordine:
+
+1. **I controlli, senza toccare niente.** Il TAK Server è acceso e risponde con la sua versione: glielo si chiede con
+   il certificato dei moduli, come dopo, per sapere se la versione nuova va. La versione del pacchetto caricato,
+   letta dentro il pacchetto (`tak/version.txt`): più vecchia, rifiutata (un database aggiornato non torna indietro);
+   uguale, si rifanno le immagini. Il pacchetto è quello "hardened" per Docker. C'è spazio per il pacchetto aperto, le
+   immagini nuove e una copia del database. Nessun backup o ripristino in corso.
+2. **Un backup dello stack**, se i backup sono impostati.
+3. **La preparazione, mentre il TAK Server lavora.** Il pacchetto nuovo si apre accanto a quello in uso
+   (`pacchetto-nuovo`) e riceve quello che è di questo server: `CoreConfig.xml`, `UserAuthenticationFile.xml`,
+   `certs/files`, le regole su quanto tenere i dati (`retention/*.yml`, si cambiano dalla pagina del TAK Server) e le
+   cartelle create dal TAK Server che il pacchetto nuovo non ha. Non i registri, che restano con il pacchetto di
+   prima, e non `TAKIgniteConfig.xml`, che la versione nuova rifà dal suo esempio. La configurazione si scrive come
+   all'installazione; le due immagini si costruiscono da capo (`--pull --no-cache`, etichetta il nome del pacchetto).
+   Poi si guarda che il database nuovo usi la stessa versione principale di PostgreSQL dei dati: se no, ci si ferma.
+4. **Lo scambio, a TAK Server fermo** (avvisi per posta in pausa, nessun backup insieme): si copiano i dati del
+   database, si riportano configurazione, utenti e certificati di quel momento, la cartella in uso va in
+   `prima/pacchetto` e quella nuova al suo posto.
+5. **L'accensione**, con il motore, come "Aggiorna l'installazione". Partendo, il database del TAK Server aggiorna da
+   solo il suo schema. Si aspetta fino a 25 minuti che il TAK Server risponda **con la versione nuova** e che la porta
+   8089 accetti collegamenti; se il suo contenitore si ferma, non si aspetta oltre.
+6. **Se non risponde come deve, si torna da soli** a com'era: database copiato al passo 4, cartella e immagini di
+   prima, e si controlla che risponda la versione di prima. La cartella del tentativo resta in `pacchetto-tolto`, con
+   i suoi registri, per il rapporto dell'assistenza.
+
+Dopo un aggiornamento riuscito, pacchetto e database di prima restano in `<dati>/nucleo-tak/prima/` fino
+all'aggiornamento successivo (uno solo: chi aggiorna di nuovo lo sostituisce). **"Torna al pacchetto di prima"**
+rimette la versione di prima con il database di quel momento: quello che è arrivato dopo si perde, ma prima finisce
+in un backup. Certificati e utenti restano quelli di adesso; la configurazione torna quella di prima, perché quella
+scritta dalla versione nuova potrebbe avere voci che la vecchia non conosce, e allora non partirebbe.
+
+Con lo stesso pacchetto in uso il pulsante **rifà le immagini da capo**, con gli aggiornamenti di sicurezza usciti per
+il loro sistema operativo (etichetta `<pacchetto>-rAAAAMMGGhhmmss`, scritta in `.etichetta` nella cartella del
+pacchetto). In laboratorio è il modo di provare tutto il giro senza un pacchetto nuovo.
+
+Il **tempo**: i due pulsanti hanno 90 e 60 minuti. Se a immagini pronte non resta il tempo per accendere e, se serve,
+tornare indietro, il TAK Server non si ferma; una costruzione che ci mette troppo si interrompe. Un lavoro interrotto
+comunque (server spento) lascia un diario (`<dati>/nucleo-tak/aggiornamento.json`): lo sistema il pulsante premuto
+dopo, uno dei due. Se la versione nuova era partita e risponde, l'aggiornamento si chiude come riuscito; altrimenti
+si rimette com'era. Con il diario e la cartella in uso fuori posto, "Aggiorna l'installazione" non apre il pacchetto
+da capo (farebbe certificati nuovi).
+
+Quando una costruzione si ferma su uno dei due guai noti delle immagini del TAK Server (un `curl` che vuole un OpenSSL
+più nuovo; gli archivi di PostgreSQL che non hanno ancora la versione minore di RHEL più recente), il file di
+costruzione si corregge e si riprova una volta, anche alla prima installazione. I rimedi vengono da infra-TAK (vedi
+`provenienza.md`); i file del pacchetto si toccano solo se serve.
+
+Non previsto: un pacchetto con un'altra versione principale di PostgreSQL (serve un'esportazione e un'importazione
+del database, come infra-TAK fa per il passaggio alla 5.8) e il passaggio da un TAK Server installato come pacchetto
+di sistema (il server takit di oggi): sono il trasloco, da fare a parte.
 
 ## Caricare un file dalla console
 

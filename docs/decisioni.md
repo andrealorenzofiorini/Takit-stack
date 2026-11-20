@@ -649,6 +649,44 @@ Provato nella sessione con gpg vero, l'archivio S3 finto delle altre prove, il r
 server nuovo un backup caricato dalla pagina, e con un browser vero (un backup di 40 MB scaricato e caricato a rete
 rallentata). **Mai provato su un server.**
 
+**Aggiornare il TAK Server a un pacchetto nuovo: dalla console, come infra-TAK, ma tornando indietro da soli.**
+(Andrea, 20/11, 18:36, "prendi come riferimento quello che fa infratak e se puoi miglioralo"; scelte di Claude)
+Il riferimento è l'aggiornamento dei contenitori di infra-TAK 10.4.1-alpha, che segue la guida: pacchetto nuovo
+accanto al vecchio, certificati, `CoreConfig.xml` e `UserAuthenticationFile.xml` portati, immagini rifatte,
+contenitori riaccesi sullo stesso volume del database, lo schema aggiornato dal TAK Server partendo. Scelte, dette ad
+Andrea:
+- **due pulsanti della pagina del TAK Server**, "Aggiorna il TAK Server al pacchetto caricato" e "Torna al pacchetto
+  di prima". Caricare un pacchetto nuovo non cambia niente da solo: fino alla `alfa.26` "Aggiorna l'installazione" con un altro
+  pacchetto caricato si fermava; ora resta con quello in uso e indica il pulsante;
+- **si costruisce mentre il TAK Server lavora**: infra-TAK ferma tutto prima di costruire; qui il TAK Server è fermo
+  solo per la copia del database e lo scambio delle cartelle;
+- **si torna indietro, anche da soli**: a TAK Server fermo si copiano i dati del database e la cartella di prima si
+  mette da parte (infra-TAK la cancella prima di costruire, e del database non tiene copia). Se la versione nuova non
+  risponde entro il suo tempo, lo stack rimette tutto com'era. Pacchetto e database di prima restano fino
+  all'aggiornamento dopo: si tiene un solo punto di ritorno, perché un database vecchio di mesi non serve a nessuno;
+- **"è partito" vuol dire che risponde con la versione nuova**: lo si chiede al TAK Server con il certificato dei
+  moduli, e si prova la porta 8089. infra-TAK aspetta una riga del registro e, se non la vede, avvisa soltanto. Per
+  questo si parte solo da un TAK Server che risponde: altrimenti dopo non si saprebbe di chi è la colpa;
+- **prima i controlli che si fanno senza toccare niente**: la versione scritta nel pacchetto (più vecchia: no, un
+  database aggiornato non torna indietro; uguale: si rifanno le immagini, con gli aggiornamenti di sicurezza),
+  la stessa versione principale di PostgreSQL (diversa: non si fa, serve un'esportazione), lo spazio, nessun backup in
+  corso. Poi un backup dello stack;
+- **i due rimedi di infra-TAK per la costruzione** (`microdnf update --nobest`; gli archivi di PostgreSQL sulla
+  versione principale di RHEL) sono presi con la loro licenza (`servizi/pacchetto_tak.py`, vedi `provenienza.md`), ma si
+  usano solo quando una costruzione si ferma proprio su quel guaio, riprovando una volta: i file del pacchetto
+  restano come li pubblica tak.gov. Vale anche per la prima installazione;
+- **si porta anche quello che l'amministratore cambia dalle pagine del TAK Server** (le regole di retention) e quello
+  che il TAK Server crea lavorando; non i registri, che restano con il pacchetto di prima, e non `TAKIgniteConfig.xml`,
+  che la versione nuova rifà dal suo esempio;
+- **"Torna al pacchetto di prima" tiene certificati e utenti di adesso**, e rimette la configurazione e il database di
+  quel momento: la configurazione della versione nuova potrebbe avere voci che la vecchia non conosce;
+- **il tempo del pulsante** (90 minuti): se a immagini pronte non resta il tempo per accendere e, se serve, tornare
+  indietro, il TAK Server non si ferma. Un lavoro interrotto comunque (server spento) tiene un diario, e lo sistema il
+  pulsante premuto dopo.
+Non fatto: il passaggio a un'altra versione principale di PostgreSQL (infra-TAK lo fa per la 5.8; qui il laboratorio è
+già sulla 5.8) e il trasloco da un TAK Server installato come pacchetto di sistema. Provato con un Docker e un TAK
+Server finti e con la domanda della versione a un server cifrato vero. **Mai provato con un pacchetto vero.**
+
 **Nello stack la rete radio fa tutto quello che fa accanto a infra-TAK, e ogni release va bene su tutti e due.**
 (Andrea, 19/11, sera)
 Andrea: una release che peggiora l'uso su un altro sistema è sbagliata; deve poter aggiornare il server ufficiale

@@ -21,6 +21,8 @@ D=${TAKIT_DOCKER:-docker}
 APERTO="$TAKIT_DATI/nucleo-tak/pacchetto-aperto"
 FILES="$APERTO/tak/certs/files"
 SERVER=takit-nucleo-tak-server-1
+# Il diario di un aggiornamento del pacchetto in corso (azioni/pacchetto.py): finche' c'e', il pacchetto non si tocca
+DIARIO_AGGIORNAMENTO="$TAKIT_DATI/nucleo-tak/aggiornamento.json"
 # Il nome con cui i dispositivi raggiungono il server. Il certificato del server porta questo nome (cosi' chi
 # controlla il nome lo trova), e per questo nome l'ingresso ottiene il certificato pubblico dell'arruolamento.
 NOME_SERVER="takserver.${TAKIT_DOMINIO:-}"
@@ -86,13 +88,25 @@ serve_buildkit() {
 
 # Costruisce un'immagine. Quello che Docker scrive (migliaia di righe) finisce in un file; sullo schermo
 # arriva solo se va male, e solo la fine, che e' dove sta scritto il motivo.
-costruzione() {   # nome del registro, poi gli argomenti di "docker build"
+# Se il motivo e' un guaio noto delle immagini del TAK Server (pacchetto_tak.py, rimedi presi da infra-TAK), il file di
+# costruzione si corregge e si riprova una volta: altrimenti i file del pacchetto restano come li pubblica tak.gov.
+costruzione() {   # nome del registro, poi gli argomenti di "docker build" (con -f il file di costruzione)
   local registro="$REGISTRI/$1.log"; shift
-  if ! DOCKER_BUILDKIT=1 "$D" build --progress=plain "$@" > "$registro" 2>&1; then
-    echo "ERRORE: la costruzione non e' riuscita. Ultime righe (il resto e' in $registro):"
-    tail -n 45 "$registro" | nascondi
-    return 1
+  local file="" prossimo="" a corretti
+  for a in "$@"; do
+    if [ -n "$prossimo" ]; then file=$a; prossimo=""; fi
+    [ "$a" = "-f" ] && prossimo=si
+  done
+  if DOCKER_BUILDKIT=1 "$D" build --progress=plain "$@" > "$registro" 2>&1; then return 0; fi
+  if [ -n "$file" ] && corretti=$(python3 "$(dirname "${BASH_SOURCE[0]}")/pacchetto_tak.py" rimedi "$registro" "$file"); then
+    echo "  la costruzione si e' fermata su un guaio noto: lo correggo e riprovo"
+    echo "$corretti"
+    cp "$registro" "$registro.primo-tentativo" 2>/dev/null || true
+    if DOCKER_BUILDKIT=1 "$D" build --progress=plain "$@" > "$registro" 2>&1; then return 0; fi
   fi
+  echo "ERRORE: la costruzione non e' riuscita. Ultime righe (il resto e' in $registro):"
+  tail -n 45 "$registro" | nascondi
+  return 1
 }
 
 # Gli stessi permessi che da' il file di costruzione: dentro il contenitore lavora l'utente "tak" (1001).
