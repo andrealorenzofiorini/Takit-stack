@@ -107,6 +107,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 20/11/2026, 12:52 | Andrea: "Punto C sicuramente dobbiamo implementare la federazione" | Fatto nella sessione: il modulo Federazione, console `2.0.0-alfa.25` (accendere e spegnere la federazione del TAK Server a server fermo, i dati di questo server da scaricare, aggiungere un server federato con le sue autorità e i canali, collegarsi con il controllo del nome e dell'autorità, cambiare i canali, togliere; porta 9001 pubblicata dal TAK Server; campi `certificato` e `canali` della console, formato 10). Provato contro un TAK Server finto che risponde come il sorgente pubblico 5.7, con porte di federazione finte in TLS e con un browser vero. **Mai provato con un TAK Server vero** (vedi sotto, "Federazione in laboratorio") |
 | 20/11/2026, 17:21 | Andrea: "Procedi" (scaricare e caricare un backup dalla console) | Fatto nella sessione: console `2.0.0-alfa.26`, pagina Backup con "Scarica un backup" (l'ultimo o per nome, anche dall'archivio fuori o quello caricato) e "Carica un backup"; la console dà i file a pezzi (fino a 20 GB, con l'avanzamento nella pagina e un nuovo tentativo se il collegamento cade) e riceve file per i pulsanti (formato 11). Provato con gpg vero, l'archivio S3 finto, il ripristino vero fino a un server nuovo, e con un browser vero (40 MB a rete rallentata, interruzione, nome cambiato dal computer). **Mai provato su un server** (vedi sotto, "Scaricare e caricare un backup") |
 | 20/11/2026, 18:36 | Andrea: "si procedi, prendi come riferimento quello che fa infratak e se puoi miglioralo" (aggiornare il TAK Server a un pacchetto nuovo) | Fatto nella sessione: console `2.0.0-alfa.27`, pagina TAK Server con "Aggiorna il TAK Server al pacchetto caricato" (controlli, backup, immagini costruite a TAK Server acceso, copia del database, scambio, controllo della versione che risponde, ritorno da solo se non risponde) e "Torna al pacchetto di prima"; con lo stesso pacchetto rifà le immagini. Provato con un Docker e un TAK Server finti e con un server cifrato vero per la domanda della versione. **Mai provato con un pacchetto vero** (vedi sotto, "Aggiornare il pacchetto del TAK Server") |
+| 20/11/2026, 21:24 | Andrea, dal laboratorio: "Server federati" dice "sulla porta 9001 rifiuta il collegamento" con la federazione accesa; il punto di ritorno della alfa.27 è "una grande cazzata"; Riepilogo a due colonne e "Aggiungi o togli" da cambiare; "Cosa puoi fare" da migliorare; Caddy deve mostrare tutti gli indirizzi, "eventualmente modificabili" | Fatto nella sessione, console `2.0.0-alfa.28`: il punto di ritorno resta una versione che funzionava (un tentativo non riuscito non lo tocca); la porta 9001 era quasi certamente non pubblicata dal contenitore del TAK Server, nato prima della alfa.25 (i pulsanti adesso lo distinguono, "Accendi" rifà il contenitore); Riepilogo a una colonna, "Catalogo dei moduli", segni ed etichette nei pulsanti; pagina Ingresso con tutti gli indirizzi e il cambio del nome di console, portale e Node-RED, provato prima di farlo. **Da provare sul laboratorio** (vedi sotto, "La alfa.28 in laboratorio") |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -807,7 +808,7 @@ vecchi e spenti, senza nome dello stack (`kind_mirzakhani`, `objective_beaver`):
 la prova in laboratorio è della pagina e del server, non di un gateway vero. Passi:
 
 1. Aggiornare lo stack (Sistema, "Aggiorna lo stack all'ultima versione"): versione `2.0.0-alfa.21` o successiva.
-2. Aggiungi o togli, "Rete radio (mesh2tak)", "Installa". Atteso nelle righe: mesh2tak 1.22.0 scaricato ("è quello
+2. Catalogo dei moduli (fino alla alfa.27 "Aggiungi o togli"), "Rete radio (mesh2tak)", "Installa". Atteso nelle righe: mesh2tak 1.22.0 scaricato ("è quello
    provato con lo stack"), "catalogo delle icone di ATAK scaricato e controllato", "un indirizzo anche per ogni
    gateway", "Caddy: lo gestisce lo stack takit", "Authentik: lo gestisce lo stack takit", servizio della pagina
    attivo, e l'email di prova degli avvisi (o, se la posta non è impostata, l'avviso che non partirà).
@@ -829,7 +830,7 @@ servirebbe un secondo Raspberry: il gateway di casa lavora con il server takit e
 **Node-RED in laboratorio (dal 20/11, da fare).** Passi:
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.22` o successiva.
-2. Aggiungi o togli, "Flussi di dati (Node-RED)", "Installa". Atteso: "cartelle pronte", "Node-RED 5.0.10
+2. Catalogo dei moduli, "Flussi di dati (Node-RED)", "Installa". Atteso: "cartelle pronte", "Node-RED 5.0.10
    risponde: 0 flussi". Il primo avvio scarica l'immagine (circa 200 MB).
 3. Aprire `https://flussi.lab.takit.org`: chiede il login, poi l'editor. In basso a destra non deve restare la
    scritta di collegamento perso (l'editor usa un collegamento continuo, che passa dal login).
@@ -896,8 +897,10 @@ liberi sul disco, più la grandezza del database. Passi:
    ci sono ancora.
 4. Azioni delicate, "Aggiorna il TAK Server al pacchetto caricato" (il pacchetto caricato è già quello: non serve
    caricarlo di nuovo). Atteso, dopo 20-40 minuti: "✔ Immagini del TAK Server rifatte dal pacchetto 5.8-RELEASE-103",
-   "È rimasto fermo circa N minuti" e il nome del backup fatto prima. Il telefono rientra da solo, senza rifare
-   l'arruolamento; il punto e la chat di prima ci sono.
+   "È rimasto fermo circa N minuti", il nome del backup fatto prima e (dalla `alfa.28`) "Il punto di ritorno adesso è
+   la 5.8-RELEASE-103, che funzionava". Il telefono rientra da solo, senza rifare l'arruolamento; il punto e la chat
+   di prima ci sono. Se invece il risultato è un errore, deve dire "Il punto di ritorno non è cambiato" (o che non
+   c'era): un tentativo non riuscito non lo tocca mai.
 5. Sul telefono un'altra chat, poi "Torna al pacchetto di prima". Atteso: "✔ Il TAK Server è tornato alla
    5.8-RELEASE-103, con il database del ..."; la chat del passo 5 non c'è più (è arrivata dopo), quelle di prima sì.
 6. Le pagine che parlano con il TAK Server: il portale (un utente si vede), la rete radio e i flussi, se installati.
@@ -907,12 +910,42 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
+**La alfa.28 in laboratorio (dal 20/11 sera, da fare).** Passi:
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.28` o successiva.
+2. **Porta 9001.** TAK Server, Manutenzione, "Aggiorna l'installazione": rifà il contenitore del TAK Server con la porta
+   9001 (riparte una volta, due-cinque minuti). Poi Federazione, "Server federati". Atteso: niente più "rifiuta il
+   collegamento". Se c'è ancora un avviso, adesso dice quale delle tre cose è (non pubblicata, il TAK Server dentro
+   non ascolta, non ci si arriva): incollare le righe di "In breve". Facoltativo, dal computer di casa, il comando
+   `openssl s_client` del passo 7 della federazione qui sotto.
+3. **La pagina.** Riepilogo: una colonna sola, la striscia del server sotto la prima riga. Nel menu "Catalogo dei
+   moduli" al posto di "Aggiungi o togli". Nella pagina del TAK Server, "Cosa puoi fare": un segno a sinistra di ogni
+   pulsante, e sotto il nome le etichette ("chiede 2 dati", "ti dà un file", "fino a 90 minuti" in giallo).
+4. **Gli indirizzi.** Ingresso (Caddy): il riquadro "Indirizzi dei moduli" con `lab.takit.org`, `authentik`,
+   `takserver`, `takportal`, `admin` e le porte 80, 443, 8089, 8443, 8446, 9001. "info" accanto ad `authentik` e
+   `takserver` dice perché il nome resta fisso.
+5. **Cambiare un nome** (in laboratorio il DNS ha `*.lab`: ogni nome nuovo porta già al server). Su
+   `takportal.lab.takit.org`, "Cambia", nome `portale`, "Cambia il nome". Atteso, in un paio di minuti: "✔
+   portale.lab.takit.org arriva a questo server e ha il suo certificato", "il portale scrive portale.lab.takit.org
+   nelle sue email", "takportal.lab.takit.org porta a portale.lab.takit.org", e in breve "✔ La pagina Portale di
+   arruolamento (TAK Portal) adesso si chiama portale.lab.takit.org". Aprire `https://takportal.lab.takit.org`: deve
+   arrivare a `portale.lab.takit.org`, passando dal login. Nel portale, "Server Settings": l'indirizzo pubblico è
+   quello nuovo.
+6. Rimettere il nome di fabbrica: "Cambia" sulla stessa riga, nome `takportal`. Atteso: niente prova (ha già il suo
+   certificato) e "portale.lab.takit.org non porta più a nessuna pagina".
+7. Facoltativo, il nome della console: lo stesso con `admin` e `console`. A metà lavoro la pagina perde la console e
+   mostra il collegamento a `console.lab.takit.org`; il login può chiedere di entrare di nuovo. Poi di nuovo `admin`.
+
+Da guardare soprattutto: quanto ci mette Caddy a prendere il certificato di un nome nuovo, che il login riconosca
+subito il nome nuovo (se la pagina dice "not found" per più di un minuto: Sistema, "Rileggi gli indirizzi dei moduli",
+e dirlo), che i collegamenti già mandati dal portale con il nome di prima arrivino ancora.
+
 **ICARO in laboratorio (dal 20/11, da fare).** L'Hub di ICARO vero resta collegato al login del server takit: in
 laboratorio si prova solo il lato del login. **I codici scaricati in laboratorio non vanno dati a chi gestisce l'Hub**:
 se li caricasse, ICARO smetterebbe di entrare con il login di takit. Passi:
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.24` o successiva.
-2. Aggiungi o togli, ICARO, "Collega ICARO": indirizzo dell'Hub quello vero (lo stesso usato per takit), ruolo `user`.
+2. Catalogo dei moduli, ICARO, "Collega ICARO": indirizzo dell'Hub quello vero (lo stesso usato per takit), ruolo `user`.
    Atteso: "✔ ICARO è collegato al login" e il file `codici-icaro.txt` da scaricare (scaricarlo e cancellarlo).
 3. In una finestra anonima, `https://authentik.lab.takit.org` come `prova1lab`: nella pagina iniziale c'è l'icona di
    ICARO (presa dall'Hub). Anche per `akadmin`.
@@ -931,7 +964,7 @@ server. Passi:
    "Aggiorna l'installazione" per il TAK Server: va fatto (pubblica la porta 9001 e scrive nella federazione il deposito
    del server con il nome vero). Il TAK Server riparte.
 2. Se nel pannello Hetzner il server ha un firewall: aprire la porta **9001 TCP** in entrata.
-3. Aggiungi o togli, Federazione, "Accendi la federazione", "Sì, procedi". Atteso: "federazione accesa nella
+3. Catalogo dei moduli, Federazione, "Accendi la federazione", "Sì, procedi". Atteso: "federazione accesa nella
    configurazione del TAK Server", "il TAK Server è ripartito e risponde", "risponde con il certificato del server
    (takserver.lab.takit.org), firmato da "takit-lab-intermedia"", "tolte le autorità di questo stesso server
    (takit-lab-radice)". Fino a cinque minuti.

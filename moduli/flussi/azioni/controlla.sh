@@ -58,7 +58,7 @@ done
 echo
 echo "== In breve"
 if [ "$problemi" -eq 0 ]; then
-  echo "✔ Node-RED è a posto. L'editor è su https://flussi.$TAKIT_DOMINIO (solo amministratori)."
+  echo "✔ Node-RED è a posto. L'editor è su https://${TAKIT_PAGINA:-flussi.$TAKIT_DOMINIO} (solo amministratori)."
   exit 0
 fi
 echo "ERRORE: qualcosa non va: le righe con ✘ qui sopra dicono che cosa."

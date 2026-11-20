@@ -14,7 +14,8 @@ QUI_SERVIZI=$(cd "$(dirname "$0")" && pwd)
 # tempo): qui non si tocca niente, perche' la cartella del pacchetto che manca verrebbe riaperta da capo, con
 # certificati nuovi. Con la cartella al suo posto, invece, si prepara quella (anche durante l'aggiornamento: e' lui
 # che fa ripartire il TAK Server con il motore).
-if [ ! -d "$APERTO" ] && { [ -e "$DIARIO_AGGIORNAMENTO" ] || [ -d "$TAKIT_DATI/nucleo-tak/prima/pacchetto" ]; }; then
+if [ ! -d "$APERTO" ] && { [ -e "$DIARIO_AGGIORNAMENTO" ] || [ -d "$TAKIT_DATI/nucleo-tak/prima/pacchetto" ] \
+                            || [ -d "$TAKIT_DATI/nucleo-tak/tentativo/pacchetto" ]; }; then
   echo "ERRORE: un aggiornamento del pacchetto del TAK Server si e' interrotto a meta'. Nella pagina del TAK Server,"
   echo "  Azioni delicate, \"Torna al pacchetto di prima\": rimette il TAK Server com'era. Non ho toccato niente."
   exit 1

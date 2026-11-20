@@ -321,6 +321,8 @@ class Aggiornamento(Banco):
         self.assertIn("✔ Il TAK Server è passato dalla 5.8-RELEASE-103 alla 5.9-RELEASE-2.", breve)
         self.assertIn("i telefoni non devono rifare niente", breve)
         self.assertIn("\"Torna al pacchetto di prima\"", breve)
+        self.assertIn("Il punto di ritorno adesso è la 5.8-RELEASE-103, che funzionava", breve)
+        self.assertFalse(os.path.exists(os.path.join(self.radice, "tentativo")))
         # la versione nuova, con quello che e' di questo server
         tak = os.path.join(self.aperto, "tak")
         self.assertEqual(self.versione_in_uso(), "5.9-RELEASE-2")
@@ -380,12 +382,68 @@ class Aggiornamento(Banco):
         self.assertEqual(self.corrente(), "5.8-RELEASE-103")
         self.assertNotIn(f"takit/takserver:{NUOVO}", self.stato()["immagini"])
         self.assertFalse(os.path.exists(os.path.join(self.radice, "prima")))
+        self.assertFalse(os.path.exists(os.path.join(self.radice, "tentativo")))
         self.assertFalse(os.path.exists(os.path.join(self.radice, "aggiornamento.json")))
+        self.assertIn("Un punto di ritorno non c'era e non c'è", breve)
         # la cartella del tentativo resta, con i suoi registri, per chi deve capire che cosa non andava
         tolto = os.path.join(self.radice, "pacchetto-tolto")
         self.assertEqual(self.leggi(os.path.join(tolto, "tak", "version.txt")).strip(), "5.9-RELEASE-2")
         self.assertIn(os.path.join(tolto, "tak", "logs"), breve)
         self.assertTrue(os.path.isfile(os.path.join(self.aperto, "tak", "logs", "takserver-messaging.log")))
+
+    def test_un_tentativo_non_riuscito_lascia_il_punto_di_ritorno_alla_versione_che_funzionava(self):
+        codice, testo = self.lancia()                                       # 5.8 -> 5.9-2, riesce
+        self.assertEqual(codice, 0, testo)
+        self.carica_pacchetto("takserver-docker-hardened-5.9-RELEASE-7", "5.9-RELEASE-7")
+        self.non_risponde = {"5.9-RELEASE-7"}
+        codice, testo = self.lancia()                                       # 5.9-2 -> 5.9-7, non risponde
+        self.assertEqual(codice, 1, testo)
+        breve = self.breve(testo)
+        self.assertIn("Ho rimesso il TAK Server com'era, con la 5.9-RELEASE-2", breve)
+        self.assertIn("Il punto di ritorno non è cambiato: è ancora la 5.8-RELEASE-103", breve)
+        self.assertEqual(self.versione_in_uso(), "5.9-RELEASE-2")
+        self.assertEqual(self.schema(), "5.9-RELEASE-2")                   # il database del tentativo, rimesso
+        prima = os.path.join(self.radice, "prima")
+        self.assertEqual(lib.leggi_json(os.path.join(prima, "prima.json"))["versione"], "5.8-RELEASE-103")
+        self.assertEqual(self.leggi(os.path.join(prima, "database", "schema")), "5.8-RELEASE-103")
+        self.assertEqual(self.leggi(os.path.join(prima, "pacchetto", "tak", "version.txt")).strip(), "5.8-RELEASE-103")
+        self.assertIn(f"takit/takserver:{VECCHIO}", self.stato()["immagini"])     # le immagini per tornarci
+        self.assertFalse(os.path.exists(os.path.join(self.radice, "tentativo")))
+        # e ci si torna davvero, con il suo database
+        self.accensioni = []
+        codice, testo = self.lancia("torna")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("✔ Il TAK Server è tornato alla 5.8-RELEASE-103", self.breve(testo))
+        self.assertEqual((self.versione_in_uso(), self.schema()), ("5.8-RELEASE-103", "5.8-RELEASE-103"))
+        self.assertEqual(self.accensioni, ["5.8-RELEASE-103"])
+
+    def test_la_copia_di_un_tentativo_senza_diario_non_si_tocca(self):
+        os.makedirs(os.path.join(self.radice, "tentativo", "database"))
+        codice, testo = self.lancia()
+        self.assertEqual(codice, 2, testo)
+        self.assertIn("senza il suo diario", testo)
+        self.assertTrue(os.path.isdir(os.path.join(self.radice, "tentativo", "database")))
+        self.assertNotIn("build", self.chiamate())
+
+    def test_lo_spazio_non_conta_il_punto_di_ritorno(self):
+        codice, testo = self.lancia()                                       # un punto di ritorno, la 5.8
+        self.assertEqual(codice, 0, testo)
+        self.scrivi(os.path.join(self.volume, "base", "16384", "grande"), "x" * (20 << 20))
+        self.carica_pacchetto("takserver-docker-hardened-5.9-RELEASE-7", "5.9-RELEASE-7")
+        z = os.path.join(self.radice, "pacchetto", "takserver-docker-hardened-5.9-RELEASE-7.zip")
+        tak = os.path.join(self.aperto, "tak")
+        quali = pacchetto.da_portare(tak, pacchetto.nomi_in_tak(z))
+        per_preparare = (pt.grandezza_aperto(z) + sum(pacchetto.occupa(os.path.join(tak, q)) for q in quali)
+                         + pacchetto.SPAZIO_IMMAGINI + pacchetto.MARGINE)
+        # abbastanza per preparare, non per la copia del database (20 MB): il punto di ritorno non si toglie per farci posto
+        liberi = per_preparare + (10 << 20)
+        with mock.patch.object(pacchetto, "libero", lambda percorso: (liberi, os.stat(self.base).st_dev)):
+            codice, testo = self.lancia()
+        self.assertEqual(codice, 2, testo)
+        self.assertIn("Il punto di ritorno di adesso (la 5.8-RELEASE-103,", testo)
+        self.assertIn("resta finché l'aggiornamento non è riuscito", testo)
+        self.assertNotIn("build", self.chiamate().split("-t takit/takserver:" + NUOVO)[-1])
+        self.assertEqual(lib.leggi_json(os.path.join(self.radice, "prima", "prima.json"))["versione"], "5.8-RELEASE-103")
 
     def test_se_il_tak_server_nuovo_si_ferma_non_aspetta_tutto_il_tempo(self):
         self.si_ferma = {"5.9-RELEASE-2"}
@@ -719,10 +777,19 @@ class Interrotto(Banco):
     def test_interrotto_nello_scambio_delle_cartelle(self):
         # il diario dice "scambio": la cartella in uso e' gia' stata messa da parte, quella nuova non e' ancora al suo posto
         nuovo = os.path.join(self.radice, "pacchetto-nuovo")
+        tentativo = os.path.join(self.radice, "tentativo")
+        os.makedirs(tentativo)
+        os.rename(self.aperto, os.path.join(tentativo, "pacchetto"))
+        shutil.copytree(self.volume, os.path.join(tentativo, "database"))
+        # un punto di ritorno di un aggiornamento riuscito prima (la 5.7): non si tocca
         prima = os.path.join(self.radice, "prima")
-        os.makedirs(prima)
-        os.rename(self.aperto, os.path.join(prima, "pacchetto"))
-        shutil.copytree(self.volume, os.path.join(prima, "database"))
+        os.makedirs(os.path.join(prima, "database"))
+        fai_zip(os.path.join(self.base, "v.zip"), "takserver-docker-hardened-5.7-RELEASE-40", "5.7-RELEASE-40")
+        pt.apri(os.path.join(self.base, "v.zip"), os.path.join(prima, "pacchetto"))
+        self.scrivi(os.path.join(prima, "pacchetto", ".pacchetto"), "takserver-docker-hardened-5.7-RELEASE-40\n")
+        lib.scrivi_json(os.path.join(prima, "prima.json"), {"nome": "takserver-docker-hardened-5.7-RELEASE-40",
+                                                            "versione": "5.7-RELEASE-40", "quando": 1,
+                                                            "etichetta": "takserver-docker-hardened-5.7-RELEASE-40"})
         fai_zip(os.path.join(self.base, "n.zip"), NUOVO, "5.9-RELEASE-2")
         pt.apri(os.path.join(self.base, "n.zip"), nuovo)
         s = self.stato()
@@ -741,7 +808,9 @@ class Interrotto(Banco):
         # la versione nuova non era partita: il database non torna alla copia
         self.assertTrue(os.path.isfile(os.path.join(self.volume, "arrivato-dopo-la-copia")))
         self.assertFalse(os.path.exists(nuovo))
-        self.assertFalse(os.path.exists(prima))
+        self.assertFalse(os.path.exists(tentativo))
+        self.assertEqual(pacchetto.punto_di_ritorno(pacchetto.Posto(self.imp))["versione"], "5.7-RELEASE-40")
+        self.assertIn("Il punto di ritorno non è cambiato: è ancora la 5.7-RELEASE-40", testo)
         self.assertEqual(self.accensioni, ["5.8-RELEASE-103"])
 
     def test_interrotto_mentre_preparava_non_tocca_il_tak_server(self):

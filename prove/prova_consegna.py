@@ -377,7 +377,8 @@ class ServizioWeb(unittest.TestCase):
 
     def test_la_pagina_non_trasforma_mai_un_testo_in_html_o_in_programma(self):
         """Quello che arriva dal server entra nella pagina solo come testo: l'unico HTML scritto a mano sono le
-        icone, che vengono da una tabella della pagina stessa e non dal server."""
+        icone dei moduli e i segni dei pulsanti (dalla alfa.28), che vengono da due tabelle della pagina stessa e non
+        dal server: un nome che non c'e' nella tabella prende il disegno di riserva."""
         import re as _re
         pagina = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "console", "pagina.html"),
                       encoding="utf-8").read()
@@ -385,8 +386,10 @@ class ServizioWeb(unittest.TestCase):
                         "setInterval(\"", "javascript:"):
             self.assertNotIn(vietato, pagina)
         usi = [r.strip() for r in pagina.splitlines() if "innerHTML" in r]
-        self.assertEqual(len(usi), 1, usi)
-        self.assertTrue(_re.search(r"innerHTML=Object\.prototype\.hasOwnProperty\.call\(ICONE,nome\)\?ICONE\[nome\]:ICONE\.cubo", usi[0]), usi[0])
+        self.assertEqual(len(usi), 2, usi)
+        for tabella, riserva in (("ICONE", "cubo"), ("GLIFI", "azione")):
+            regola = rf"innerHTML=Object\.prototype\.hasOwnProperty\.call\({tabella},nome\)\?{tabella}\[nome\]:{tabella}\.{riserva};"
+            self.assertEqual(len([u for u in usi if _re.search(regola, u)]), 1, (tabella, usi))
 
     def test_i_campi_sbagliati_si_dicono_subito_e_non_entrano_in_coda(self):
         for campi, perche in ((None, "mancano"), ({"password": "corta"}, "almeno 12"),

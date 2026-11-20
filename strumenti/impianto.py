@@ -47,7 +47,23 @@ ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
 INGRESSO_MAX = 4096         # quello che un'azione riceve "da tastiera": poche righe
 CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
                    "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta", "github", "icaro",
-                   "federazione")
+                   "federazione", "nomi")
+# I nomi delle pagine (dal 20/11/2026, Andrea: "caddy dovrebbe mostrare tutti gli indirizzi degli altri moduli,
+# eventualmente modificabili"). Nell'impianto, voce "nomi": per una pagina ("modulo/nome scritto nella sua scheda") il
+# nome scelto qui, la parte prima del dominio. Si cambiano solo queste tre: il loro nome lo usa soltanto chi le apre
+# dal browser, e il nome di fabbrica resta e porta a quello nuovo. Le altre restano fisse, per i motivi scritti sotto.
+NOMI_CHE_SI_CAMBIANO = ("sistema/admin", "portale/takportal", "flussi/flussi")
+PERCHE_FISSI = {
+    "identita/authentik": "è l'indirizzo del login: lo conoscono ICARO, il portale e ogni pagina che passa dal login. "
+                          "Cambiarlo vuol dire rifare il collegamento con ICARO, insieme a chi gestisce l'Hub.",
+    "nucleo-tak/takserver": "è scritto nei certificati del TAK Server e nella configurazione di ogni dispositivo "
+                            "arruolato: cambiarlo vuol dire rifare l'arruolamento di tutti.",
+    "rete-radio/meshtastic": "lo usa mesh2tak, che si installa e si aggiorna per conto suo: il nome lo decide lui.",
+    "rete-radio/meshtastic-*": "una pagina per ogni gateway, con il nome del gateway: le crea e le toglie mesh2tak.",
+}
+# la parte prima del dominio: da 2 a 40 caratteri tra lettere minuscole, cifre e trattini; comincia con una lettera,
+# non finisce con un trattino e non ha due trattini di seguito (xn--... e' la scrittura dei nomi con gli accenti)
+RE_NOME_PAGINA = re.compile(r"^(?!.*--)[a-z][a-z0-9-]{0,38}[a-z0-9]$")
 # ICARO (dal 20/11/2026): l'Hub e' di un altro gestore; nell'impianto c'e' solo dove sta e che ruolo hanno in ICARO gli
 # utenti che non amministrano. I ruoli sono quelli di ICARO (auth/oidc_routes.py), tranne i due che danno i gruppi.
 RUOLI_ICARO = ("user", "sar", "dispatcher", "geodata manager", "guest")
@@ -120,6 +136,7 @@ class Impianto:
         self.campanello = campanello    # se chiamare, a ogni giro riuscito, l'indirizzo segreto di chi sorveglia da fuori
         self.icaro: Optional[dict] = None    # {"hub": "https://...", "ruolo": "user"} quando ICARO e' collegato al login
         self.federazione: Optional[dict] = None   # {"accesa": True, "server": [...]} da quando la federazione e' stata accesa
+        self.nomi: Dict[str, str] = {}   # {"sistema/admin": "console"}: i nomi delle pagine scelti qui (NOMI_CHE_SI_CAMBIANO)
 
     def p(self, *pezzi: str) -> str:
         return os.path.join(self.lavoro, *pezzi)
@@ -221,8 +238,39 @@ def leggi_impianto(percorso: str) -> Impianto:
             raise ValueError(f"{percorso}: 'federazione' deve avere 'accesa' (true o false) e 'server', l'elenco dei server "
                              "federati con nome, autorita', canali e direzione")
         imp.federazione = json.loads(json.dumps(federazione))
+    nomi = d.get("nomi")
+    if nomi is not None:
+        buona = (isinstance(nomi, dict) and set(nomi) <= set(NOMI_CHE_SI_CAMBIANO)
+                 and all(isinstance(v, str) and RE_NOME_PAGINA.match(v) for v in nomi.values())
+                 and len(set(nomi.values())) == len(nomi))
+        if not buona:
+            raise ValueError(f"{percorso}: 'nomi' dice il nome scelto per le pagine che si possono rinominare "
+                             f"({', '.join(NOMI_CHE_SI_CAMBIANO)}): lettere minuscole, cifre e trattini, uno diverso per pagina")
+        imp.nomi = {k: v for k, v in nomi.items() if v != k.split("/", 1)[1]}
     imp.file = os.path.abspath(percorso)
     return imp
+
+
+def nome_della_pagina(imp: "Impianto", mid: str, valore: str) -> str:
+    """Il nome (la parte prima del dominio) della pagina di un modulo su questo server: quello scritto nella sua scheda
+    oppure, per le pagine che si possono rinominare, quello scelto dall'amministratore."""
+    chiave = f"{mid}/{valore}"
+    return (imp.nomi or {}).get(chiave, valore) if chiave in NOMI_CHE_SI_CAMBIANO else valore
+
+
+def pagina_del_modulo(imp: "Impianto", mid: str) -> str:
+    """Il nome intero della pagina di un modulo che si puo' rinominare (console, portale, flussi), "" per gli altri:
+    i loro file lo ricevono in TAKIT_PAGINA, per scriverlo dove serve (il portale nelle email che manda)."""
+    for chiave in NOMI_CHE_SI_CAMBIANO:
+        modulo, valore = chiave.split("/", 1)
+        if modulo == mid and imp.dominio:
+            return f"{nome_della_pagina(imp, mid, valore)}.{imp.dominio}"
+    return ""
+
+
+def indirizzo_della_console(imp: "Impianto") -> str:
+    """L'indirizzo della console, per le email e i messaggi: "" se il dominio non c'e'."""
+    return f"https://{nome_della_pagina(imp, 'sistema', 'admin')}.{imp.dominio}/" if imp.dominio else ""
 
 
 def leggi_segreti(imp: Impianto) -> Dict[str, str]:
@@ -522,6 +570,8 @@ def ambiente_azione(imp: Impianto, mid: str, cartella: str, utente: str,
         "TAKIT_IMPIANTO": imp.file or "", "TAKIT_DATI": imp.dati, "TAKIT_SEGRETI": imp.segreti,
         "TAKIT_CERTIFICATI_PUBBLICI": cartella_dei_certificati_pubblici(imp), "TAKIT_DOCKER": imp.docker,
     }
+    if pagina_del_modulo(imp, mid):
+        ambiente["TAKIT_PAGINA"] = pagina_del_modulo(imp, mid)
     ambiente.update(ambiente_delle_risposte(risposte_del_modulo(imp, mid)))
     ambiente.update(in_piu or {})
     return ambiente

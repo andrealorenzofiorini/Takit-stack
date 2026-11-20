@@ -55,7 +55,7 @@ import misure as macchina  # noqa: E402  (qui dentro "misure" sono gia' quelle d
 import posta  # noqa: E402
 import salute  # noqa: E402
 from impianto import (ATTESA_SCRIPT, RE_EMAIL, RISPOSTE, Impianto, ambiente_azione, carica_stack, classe_del_modulo, domande_di,  # noqa: E402,F401
-                      in_uso,
+                      in_uso, indirizzo_della_console, nome_della_pagina, NOMI_CHE_SI_CAMBIANO, PERCHE_FISSI,
                       domande_senza_risposta, e_installato, interfacce_pronte, risposte_del_modulo,
                       file_sicuro, ha_servizi, lancia_e_segui, leggi, leggi_impianto, leggi_installati, leggi_json,
                       leggi_segreti, moduli_in_uso, nascondi_segreti, pulisci_uscita, scrivi, scrivi_json, togli)
@@ -79,7 +79,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.27"
+VERSIONE = "2.0.0-alfa.28"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -177,12 +177,22 @@ def elenco_esiti(imp: Impianto) -> List[dict]:
     return esiti
 
 
-def _indirizzo(imp: Impianto, i: dict) -> dict:
+def _indirizzo(imp: Impianto, mid: str, m: dict, i: dict) -> dict:
+    """Un indirizzo della scheda di un modulo, per la pagina. Per un sottodominio anche il nome di fabbrica ("valore"),
+    il nome di adesso ("nome", diverso se rinominato), se si puo' cambiare e, se no, perche'; "pagina" se l'ingresso
+    lo pubblica come pagina (gli altri nomi servono per il certificato, o non hanno ancora la loro porta)."""
+    voce = {"tipo": i["tipo"], "accesso": i["accesso"]}
     if i["tipo"] in ("sottodominio", "sottodomini"):       # "sottodomini": meshtastic-*.dominio, uno per voce
-        mostra = f"{i['valore']}.{imp.dominio}" if imp.dominio else f"{i['valore']}.(dominio da scegliere)"
+        nome = nome_della_pagina(imp, mid, i["valore"]) if i["tipo"] == "sottodominio" else i["valore"]
+        chiave = f"{mid}/{i['valore']}"
+        voce.update(mostra=f"{nome}.{imp.dominio}" if imp.dominio else f"{nome}.(dominio da scegliere)",
+                    valore=i["valore"], nome=nome, cambiabile=chiave in NOMI_CHE_SI_CAMBIANO,
+                    perche_fisso=PERCHE_FISSI.get(chiave, ""),
+                    pagina=(i["tipo"] == "sottodominio" and controlla.almeno(m, 3) and bool(i.get("porta_locale"))
+                            and i["accesso"] != "certificato"))
     else:
-        mostra = f"porta {i['valore']}"
-    return {"tipo": i["tipo"], "mostra": mostra, "accesso": i["accesso"]}
+        voce["mostra"] = f"porta {i['valore']}"
+    return voce
 
 
 def _apri(imp: Impianto, m: dict) -> Optional[dict]:
@@ -193,7 +203,7 @@ def _apri(imp: Impianto, m: dict) -> Optional[dict]:
         return {"nome": pagina["nome"], "url": pagina["indirizzo"]}
     if not imp.dominio:
         return None
-    return {"nome": pagina["nome"], "url": f"https://{pagina['sottodominio']}.{imp.dominio}/"}
+    return {"nome": pagina["nome"], "url": f"https://{nome_della_pagina(imp, m['id'], pagina['sottodominio'])}.{imp.dominio}/"}
 
 
 def chiede_di(m: dict, a: dict) -> List[dict]:
@@ -502,7 +512,7 @@ def genera_stato(imp: Impianto) -> dict:
             "icona": m.get("icona", "") if controlla.almeno(m, 2) else "",
             "oggi": {"fornitore": m["oggi"]["fornitore"], "nota": m["oggi"]["nota"]},
             "origine": {k: m["origine"][k] for k in ("progetto", "indirizzo", "licenza", "uso")},
-            "indirizzi": [_indirizzo(imp, i) for i in m["indirizzi"]],
+            "indirizzi": [_indirizzo(imp, mid, m, i) for i in m["indirizzi"]],
             "dati": [d["nome"] for d in m["dati"]], "segreti": len(m["segreti"]),
             "azioni": [{"id": a["id"], "nome": a["nome"], "descrizione": a["descrizione"],
                         "evidenza": bool(a.get("evidenza")), "conferma": a.get("conferma") or "",
@@ -510,6 +520,9 @@ def genera_stato(imp: Impianto) -> dict:
                                    for c in chiede_di(m, a)],
                         "consegna": consegna_di(m, a, imp.dominio), "ogni_notte": ogni_notte(m, a),
                         "riceve": riceve_di(m, a),
+                        # quanto puo' durare, se si e' detto (formato 9): la pagina lo dice per quelli lunghi
+                        "minuti": a["minuti_massimi"] if controlla.almeno(m, 9) and isinstance(a.get("minuti_massimi"), int)
+                                  else 0,
                         # lo preme anche lo stack, da solo: il rimedio della guardia, la pulizia del disco
                         "da_solo": a["id"] == (m["controllo"].get("rimedio") if controlla.almeno(m, 6) else None)
                                    or (mid, a["id"]) == ("sistema", "libera-spazio")}
@@ -956,7 +969,7 @@ def lettera_per_esito(imp: Impianto, esito: dict) -> Tuple[str, str]:
         testo.append(f"Lo stack preme un rimedio al massimo {RIMEDI_AL_GIORNO} volte in un giorno per modulo. "
                      "Se non basta lo dice, con un'altra email, e si ferma.")
     if imp.dominio:
-        testo.append(f"Il risultato intero è nella console: https://admin.{imp.dominio}/")
+        testo.append(f"Il risultato intero è nella console: {indirizzo_della_console(imp)}")
     return oggetto, "\n".join(testo) + "\n"
 
 
@@ -1168,7 +1181,7 @@ def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Option
                 testo = (f"Il controllo di {nome} non va: {perche or 'senza altro motivo'}.\n"
                          f"Lo stack ha premuto da solo \"{pulsante}\" {len(quando)} volte in un giorno e non è bastato.\n"
                          "Non lo preme più finché non passa un giorno dalla prima volta: serve una persona.\n"
-                         + (f"\nConsole: https://admin.{imp.dominio}/\n" if imp.dominio else ""))
+                         + (f"\nConsole: {indirizzo_della_console(imp)}\n" if imp.dominio else ""))
                 try:
                     posta.manda(imp, f"takit {dove}: {nome} non si ripara da solo, serve una persona", testo)
                 except Exception:              # noqa: BLE001
@@ -1631,7 +1644,7 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
 
         def _pagina_accesso(self, nota: str = "") -> None:
             if accesso_aperto(servizio.imp) is None:
-                dove = f"https://admin.{servizio.imp.dominio}/" if servizio.imp.dominio else "l'indirizzo della console"
+                dove = indirizzo_della_console(servizio.imp) or "l'indirizzo della console"
                 corpo, codice = f"<p>Il secondo accesso è chiuso. Si entra dal login: {dove}</p>", 403
             else:
                 # un errore sta sotto il pulsante, dove si e' appena premuto; una spiegazione sta sopra, prima di scrivere

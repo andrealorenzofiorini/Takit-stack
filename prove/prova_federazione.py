@@ -198,7 +198,11 @@ class Banco(unittest.TestCase):
         self.registro = os.path.join(base, "docker.txt")
         self.docker = os.path.join(base, "docker")
         self.scrivi(self.docker, '#!/bin/bash\necho "$*" >> "$REGISTRO_DOCKER"\n'
-                                 'case "$1" in inspect) echo "${DOCKER_ACCESO:-true}";; esac\nexit 0\n')
+                                 'case "$1" in\n'
+                                 '  inspect) case "$*" in *PortBindings*) echo "${DOCKER_PORTE:-true}";;\n'
+                                 '           *) echo "${DOCKER_ACCESO:-true}";; esac;;\n'
+                                 '  exec) [ -n "${DOCKER_TCP:-}" ] && cat "$DOCKER_TCP";;\n'
+                                 'esac\nexit 0\n')
         os.chmod(self.docker, 0o755)
         self.consegna = os.path.join(base, "consegna.pem")
         self.ambiente = dict(os.environ, TAKIT_DOCKER=self.docker, REGISTRO_DOCKER=self.registro, TAKIT_IMPIANTO=self.file,
@@ -407,8 +411,77 @@ class Accendere(Banco):
 
     def test_se_la_porta_9001_non_risponde_lo_dice(self):
         self.qui.chiudi()
-        r = self.accesa()
-        self.assertIn("! Sulla porta 9001", self.breve(r))
+        r = self.lancia("accendi")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        breve = self.breve(r)
+        self.assertNotIn("✔ La federazione è accesa", breve)
+        self.assertIn("ma non risponde: gli altri server non possono collegarsi", breve)
+        self.assertIn("! La federazione non risponde: sulla porta 9001 rifiuta il collegamento", breve)
+
+    def motore_finto(self):
+        """Il motore che rifa' il contenitore del TAK Server: qui annota soltanto come e' stato chiamato."""
+        chiamate = os.path.join(os.path.dirname(self.registro), "motore.txt")
+        motore = os.path.join(os.path.dirname(self.registro), "motore.py")
+        self.scrivi(motore, "import sys\nwith open(%r, 'a') as f:\n    f.write(' '.join(sys.argv[1:]) + '\\n')\n"
+                            "print('== Preparazione\\n  contenitori rifatti')\n" % chiamate)
+        return motore, chiamate
+
+    def test_un_contenitore_che_non_pubblica_la_porta_9001_si_rifa(self):
+        # in laboratorio (20/11): la federazione accesa, ma il contenitore del TAK Server era di prima della alfa.25 e la
+        # porta 9001 non era pubblicata; un riavvio non la pubblica
+        motore, chiamate = self.motore_finto()
+        senza = json.dumps({"8089/tcp": [{"HostIp": "", "HostPort": "8089"}], "8443/tcp": [{"HostIp": "", "HostPort": "8443"}]})
+        r = self.lancia("accendi", DOCKER_PORTE=senza, TAKIT_PROVA_MOTORE=motore)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("non pubblica ancora la porta 9001", r.stdout)
+        self.assertIn("rifaccio il contenitore del TAK Server", r.stdout)
+        self.assertIn("    == Preparazione", r.stdout)                   # le righe del motore, rientrate
+        with open(chiamate) as f:
+            self.assertEqual(f.read(), f"modulo --fai installa --modulo nucleo-tak --impianto {self.file}\n")
+        docker = self.docker_chiamato()
+        self.assertIn("stop -t 60 takit-nucleo-tak-server-1", docker)
+        self.assertNotIn("start takit-nucleo-tak-server-1", docker)        # lo riaccende il motore, con le porte nuove
+        self.assertIn('enableFederation="true"', self.scritta())
+        self.assertIn("✔ La federazione è accesa", self.breve(r))
+        # gia' accesa nella configurazione, com'era in laboratorio: premere di nuovo lo rifa' lo stesso
+        os.unlink(chiamate)
+        r = self.lancia("accendi", DOCKER_PORTE=senza, TAKIT_PROVA_MOTORE=motore)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("niente da cambiare, nessun riavvio", r.stdout)
+        self.assertTrue(os.path.exists(chiamate))
+        # con la porta pubblicata non si rifa' niente
+        os.unlink(chiamate)
+        con = json.dumps({"9001/tcp": [{"HostIp": "", "HostPort": "9001"}]})
+        r = self.lancia("accendi", DOCKER_PORTE=con, TAKIT_PROVA_MOTORE=motore)
+        self.assertIn("niente da cambiare, nessun riavvio", r.stdout)
+        self.assertFalse(os.path.exists(chiamate))
+
+    def test_server_federati_dice_perche_la_porta_non_risponde(self):
+        self.accesa()
+        self.qui.chiudi()
+        senza = json.dumps({"8089/tcp": [{"HostIp": "", "HostPort": "8089"}]})
+        r = self.lancia("elenco", DOCKER_PORTE=senza)
+        self.assertIn("! La federazione non risponde: il contenitore del TAK Server non pubblica la porta 9001", r.stdout)
+        self.assertIn("Rimedio: nella pagina del TAK Server, Manutenzione, \"Aggiorna l'installazione\"", r.stdout)
+        r = self.lancia("stato", DOCKER_PORTE=senza)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("non pubblica la porta 9001", r.stdout)
+        # pubblicata, ma dentro il contenitore nessuno ascolta: si guarda il registro del TAK Server
+        con = json.dumps({"9001/tcp": [{"HostIp": "", "HostPort": "9001"}]})
+        tcp = os.path.join(os.path.dirname(self.registro), "tcp.txt")
+        self.scrivi(tcp, "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+                         "   0: 00000000:1F99 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1001 0 1234 1\n")
+        registro = os.path.join(self.dati, "nucleo-tak", "pacchetto-aperto", "tak", "logs", "takserver-messaging.log")
+        self.scrivi(registro, "2026-11-20 INFO tutto bene\n2026-11-20 ERROR c.b.m.f.FederationServer - Federation v2 server "
+                              "not started: keystore was tampered with, or password was incorrect\n")
+        r = self.lancia("elenco", DOCKER_PORTE=con, DOCKER_TCP=tcp)
+        self.assertIn("la porta 9001 è pubblicata, ma dentro il contenitore il TAK Server non ci ascolta", r.stdout)
+        self.assertIn("Federation v2 server not started: keystore was tampered with", r.stdout)
+        self.assertNotIn("tutto bene", r.stdout)
+        # e se ascolta dentro, il guaio e' tra il server e il contenitore
+        self.scrivi(tcp, "   1: 00000000:2329 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1001 0 1235 1\n")
+        r = self.lancia("elenco", DOCKER_PORTE=con, DOCKER_TCP=tcp)
+        self.assertIn("dentro il contenitore il TAK Server ascolta sulla 9001, ma dal server non ci si arriva", r.stdout)
 
     def test_tak_spento_non_tocca_niente(self):
         r = self.lancia("accendi", DOCKER_ACCESO="false")

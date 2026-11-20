@@ -34,7 +34,8 @@ from typing import Dict, List
 
 import posta
 import vigilanza
-from impianto import (Impianto, almeno, ambiente_azione, carica_stack, file_sicuro, ha_servizi, in_uso, lancia_e_segui,
+from impianto import (Impianto, almeno, ambiente_azione, carica_stack, file_sicuro, ha_servizi, in_uso,
+                      indirizzo_della_console, lancia_e_segui,
                       leggi_impianto, leggi_installati, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti,
                       scrivi_json)
 
@@ -234,7 +235,7 @@ def giro(imp: Impianto, sonde: "vigilanza.Sonde" = None) -> int:
         oggetto = (f"takit {dove}: da guardare {', '.join(guai)}" if guai else f"takit {dove}: tornato a posto {', '.join(bene)}")
         testo = "\n".join(righe) + f"\n\nControllato alle {time.strftime('%H:%M del %d/%m/%Y', time.localtime(adesso))}.\n"
         if imp.dominio:
-            testo += f"Console: https://admin.{imp.dominio}/\n"
+            testo += f"Console: {indirizzo_della_console(imp)}\n"
         riuscito, esito = posta.manda(imp, oggetto[:200], testo)
         avviso = esito if riuscito else "NON MANDATO: " + esito
         if riuscito:

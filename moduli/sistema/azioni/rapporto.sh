@@ -224,7 +224,8 @@ prova "registro del contenitore (ultime righe)" 20 "$D" logs --tail 25 "$SERVER_
 # per tornare indietro, e i registri di un tentativo non riuscito, che restano nella cartella lasciata
 NT="$TAKIT_DATI/nucleo-tak"
 [ -e "$NT/aggiornamento.json" ] && prova "aggiornamento del pacchetto INTERROTTO (il suo diario)" 5 cat "$NT/aggiornamento.json"
-[ -e "$NT/prima/prima.json" ] && prova "pacchetto di prima, tenuto per tornare indietro" 5 cat "$NT/prima/prima.json"
+[ -e "$NT/prima/prima.json" ] && prova "punto di ritorno (pacchetto di prima, tenuto per tornare indietro)" 5 cat "$NT/prima/prima.json"
+[ -e "$NT/tentativo/prima.json" ] && prova "copia di sicurezza dell'aggiornamento in corso o interrotto" 5 cat "$NT/tentativo/prima.json"
 for registro in takserver-messaging.log takserver-api.log; do
   if [ -s "$NT/pacchetto-tolto/tak/logs/$registro" ]; then
     prova "tentativo non riuscito ($(cat "$NT/pacchetto-tolto/.pacchetto" 2>/dev/null)), $registro: errori" 30 bash -c \

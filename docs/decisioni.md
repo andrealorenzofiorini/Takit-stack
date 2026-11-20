@@ -707,6 +707,44 @@ lo stack alfa.21:
 Ogni release di mesh2tak passa le prove di tutti e due i modi; quella con lo stack anche con la console e il motore
 veri dello stack (a mano, prima di pubblicarla).
 
+**Il punto di ritorno del TAK Server è sempre una versione che funzionava.** (Andrea, 20/11, 21:24, correzione)
+Nella alfa.27 ogni tentativo di aggiornamento metteva la versione di quel momento al posto del punto di ritorno, anche
+se poi non riusciva. Andrea: "questa è una grande cazzata! deve ritornare indietro ad una versione stabile e
+funzionante". Ha ragione: dopo due tentativi falliti di fila il punto di ritorno poteva non essere più quello buono.
+Dalla alfa.28 la copia di un tentativo sta a parte (`tentativo/`) e diventa il punto di ritorno (`prima/`) solo quando
+la versione nuova risponde; un tentativo che non riesce, o interrotto, viene tolto e lascia il punto di ritorno com'era,
+e il risultato lo dice. Lo spazio del punto di ritorno non si conta tra quello che serve per aggiornare: non si toglie
+mai per fare posto (se il disco non basta, va ingrandito).
+
+**La porta 9001 che non risponde: si dice perché, e "Accendi" rifà il contenitore che non la pubblica.** (laboratorio,
+20/11, 21:24) Andrea ha incollato "sulla porta 9001 rifiuta il collegamento" con la federazione accesa. Lettura: il
+rifiuto arriva dal server stesso, quindi la 9001 non è pubblicata; il contenitore del TAK Server è nato prima della
+alfa.25 (che pubblica la porta) e la porta di un contenitore non cambia con un riavvio. Dalla alfa.28 i pulsanti
+distinguono le tre cause (non pubblicata, pubblicata ma il TAK Server dentro non ascolta, ascolta ma non ci si arriva)
+e dicono il rimedio; "Accendi la federazione" rifà da solo il contenitore con il motore, e se alla fine la porta non
+risponde non scrive più "✔ accesa". Da fare a parte: un avviso fisso in "Da fare" quando un aggiornamento dello stack
+cambia i servizi di un modulo installato (è la causa vera: oggi lo dice solo il risultato dell'aggiornamento).
+
+**Console: Riepilogo a una colonna, "Catalogo dei moduli", segni ed etichette nei pulsanti.** (Andrea, 20/11, 21:24)
+"Non mi piace la visualizzazione del riepilogo a 2 colonne": torna una colonna, con la striscia del server sotto il
+verdetto. "Aggiungi o togli" diventa "Catalogo dei moduli": è il nome di quello che si vede (tutti i moduli aggiuntivi,
+in uso o no); aggiungere e togliere stanno nella pagina di ogni modulo. "Migliorare l'infografica della scheda cosa
+puoi fare": ogni pulsante ha un segno per il genere di cosa che fa e, sotto il nome, le etichette di quello che
+comporta (chiede dei dati, dà o riceve un file, lo fa anche da solo, può durare a lungo). Scelte di Claude: i segni si
+ricavano dal nome del pulsante (comincia con il verbo), senza una voce nuova nelle schede; le etichette dalle voci che
+le schede hanno già.
+
+**Gli indirizzi dei moduli: tutti nella pagina dell'ingresso; il nome si cambia solo a tre pagine.** (Andrea, 20/11,
+21:24: "caddy dovrebbe mostrare tutti gli indirizzi degli altri moduli, eventualmente modificabili"; scelte di Claude)
+Si mostrano tutti: pagine (con chi entra) e porte dirette. Il nome si cambia solo dove lo usa soltanto chi apre la
+pagina dal browser: console, portale, editor di Node-RED. Restano fissi, e la console dice perché: il login (lo
+conoscono ICARO, il portale e ogni pagina protetta: cambiarlo vuol dire rifare il collegamento con ICARO), il TAK Server
+(il nome è nei certificati e in ogni dispositivo arruolato), la rete radio (lo decide mesh2tak). Il cambio non lascia
+mai una pagina senza un nome che funziona: prima il DNS, poi la prova del nome nuovo con il suo certificato, e solo
+allora il cambio; il nome di fabbrica resta e porta a quello nuovo. Quali pagine si rinominano lo decide lo stack
+(`NOMI_CHE_SI_CAMBIANO`), non le schede: una voce nuova nelle schede vorrebbe un formato nuovo per tre pagine, e un
+modulo di un'estensione non deve poter dire da sé che il suo nome si cambia.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

@@ -657,12 +657,14 @@ class Pagina(unittest.TestCase):
         self.assertIn('segno(fatto?"ok":m===prossimo?"avviso":"neutro"),()=>vai(m.id,true)));});', t)
         self.assertIn("button.info{min-height:44px;min-width:58px}", t)
 
-    def test_il_riepilogo_e_un_cruscotto_a_due_colonne_fatto_con_i_pezzi_di_prima(self):
+    def test_il_riepilogo_e_una_colonna_sola_con_il_server_sotto_il_verdetto(self):
+        # dal 19/11 (alfa.17) al 20/11 un cruscotto a due colonne; Andrea, 20/11: "non mi piace la visualizzazione del
+        # riepilogo a 2 colonne"
         t = self.t
-        self.assertIn('const cruscotto=el("div","cruscotto"), colonna=el("div","colonna"), fianco=el("aside","fianco");', t)
-        self.assertIn('(n.id==="server"||n.tagName==="DETAILS"?fianco:colonna).append(n);}', t)       # a destra il server e la storia
-        self.assertIn('if(n.tagName==="H1"||n.classList.contains("verdetto")', t)                     # titolo e verdetto restano larghi
-        self.assertIn("@media (min-width:1180px){\n .cruscotto{grid-template-columns:minmax(0,1fr) 340px;gap:26px}", t)
+        for vecchio in ('el("div","cruscotto")', ".cruscotto{", ".fianco", "@media (min-width:1180px)"):
+            self.assertNotIn(vecchio, t)
+        self.assertIn('const sopra=[...p.children].filter(n=>n.tagName==="H1"||n.classList.contains("verdetto")||n.id==="fermo").pop();', t)
+        self.assertIn("if(srv&&sopra&&sopra!==srv)sopra.after(srv);", t)
         # la veste viene prima delle regole del telefono, che cosi' restano le ultime a decidere
         self.assertLess(t.index("/* ---- Veste (19/11/2026)"), t.index("@media (max-width:899px){"))
         self.assertIn("details:not(.riga-storia)>summary::-webkit-details-marker{display:none}", t)

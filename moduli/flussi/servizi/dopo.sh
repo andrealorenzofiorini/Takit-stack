@@ -20,7 +20,7 @@ fi
 echo "  ✔ Node-RED $VERSIONE_NODE_RED risponde: $FLUSSI_NODE_RED"
 echo
 echo "== Come si usa"
-echo "  - L'editor è su https://flussi.$TAKIT_DOMINIO, dopo il login, solo per gli amministratori."
+echo "  - L'editor è su https://${TAKIT_PAGINA:-flussi.$TAKIT_DOMINIO}, dopo il login, solo per gli amministratori."
 echo "  - Per mandare o leggere dati del TAK Server: \"Dai a Node-RED il certificato di un programma\", qui in questa"
 echo "    pagina. Poi, nei nodi: indirizzo $NOME_TAK, porta 8089, con i file di quel certificato."
 exit 0

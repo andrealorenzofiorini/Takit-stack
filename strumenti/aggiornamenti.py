@@ -24,7 +24,8 @@ from typing import Dict, Tuple
 
 import misure
 import posta
-from impianto import Impianto, almeno, carica_stack, leggi_impianto, leggi_json, moduli_in_uso, scrivi_json
+from impianto import (Impianto, almeno, carica_stack, indirizzo_della_console, leggi_impianto, leggi_json, moduli_in_uso,
+                      scrivi_json)
 
 FILE = ("aggiornamenti.json",)
 VERSIONI = ("versioni.json",)
@@ -187,7 +188,7 @@ def controlla(imp: Impianto) -> int:
     if scoperte and imp.posta:
         righe = [f"{v['nome']}: installata {v['installata']}, è uscita la {v['ultima']}" for v in scoperte]
         testo = ("\n".join(righe) + "\n\nNon è stato installato nulla. Quando vuoi, aggiorna dalla pagina del modulo nella console"
-                 + (f": https://admin.{imp.dominio}/\n" if imp.dominio else ".\n"))
+                 + (f": {indirizzo_della_console(imp)}\n" if imp.dominio else ".\n"))
         riuscito, esito = posta.manda(imp, f"takit {imp.dominio or ''}: ci sono aggiornamenti".replace("  ", " "), testo)
         print(("✔ avviso mandato: " if riuscito else "! avviso non mandato: ") + esito)
     nuove = [v for v in dopo.values() if v["nuova"]]

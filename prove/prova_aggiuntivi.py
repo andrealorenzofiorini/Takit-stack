@@ -418,7 +418,7 @@ class Pagina(unittest.TestCase):
         t = pagina()
         self.assertIn('famiglia("Sistema",stato.moduli.filter(m=>classe(m)==="sistema"));', t)
         self.assertIn('famiglia("Moduli",stato.moduli.filter(m=>classe(m)==="necessario"));', t)
-        self.assertIn('voce("aggiuntivi","Aggiungi o togli"', t)
+        self.assertIn('voce("aggiuntivi","Catalogo dei moduli"', t)
         self.assertIn('famiglia("Moduli aggiuntivi",inPiu.filter(inUso));', t)
         self.assertIn('gruppo("Sistema",della("sistema"))', t)
         self.assertIn('gruppo("Moduli",della("necessario"))', t)
@@ -439,7 +439,10 @@ class Pagina(unittest.TestCase):
     def test_c_e_la_pagina_dei_moduli_aggiuntivi(self):
         t = pagina()
         self.assertIn("function pannelloAggiuntivi(p){", t)
-        self.assertIn('else if(scheda==="aggiuntivi"){p.append(el("h1",null,"Moduli aggiuntivi"));pannelloAggiuntivi(p);}', t)
+        # "Catalogo dei moduli" dal 20/11/2026 (Andrea: "la dicitura aggiungi o togli deve essere cambiata")
+        self.assertIn('else if(scheda==="aggiuntivi"){p.append(el("h1",null,"Catalogo dei moduli"));pannelloAggiuntivi(p);}', t)
+        for vecchio in ('null,"Aggiungi o togli"', '"aggiuntivi","Aggiungi o togli"', 'da \\"Aggiungi o togli\\"'):
+            self.assertNotIn(vecchio, t)
         for titolo in ("In uso su questo server", "Si possono aggiungere", "Non ancora disponibili"):
             self.assertIn(titolo, t)
 

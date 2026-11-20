@@ -143,6 +143,16 @@ class Impostazioni(unittest.TestCase):
         self.assertEqual(self.scrivi(), (0, ""))
         self.assertEqual(os.stat(self.file).st_mtime_ns, prima)
 
+    def test_il_nome_scelto_per_la_pagina_del_portale_finisce_nelle_sue_email(self):
+        # "Cambia il nome di una pagina" (ingresso): il motore da' al portale TAKIT_PAGINA, prepara.sh la passa qui
+        self.assertEqual(self.scrivi(PAGINA="portale.prova.esempio.org"), (0, "cambiate"))
+        self.assertEqual(self.leggi()["TAK_PORTAL_PUBLIC_URL"], "https://portale.prova.esempio.org")
+        self.assertEqual(self.leggi()["AUTHENTIK_PUBLIC_URL"], "https://authentik.prova.esempio.org")   # il login no
+        # un nome che non e' di questo dominio, o scritto male, non si usa
+        for sbagliato in ("portale.altro.example", "Portale.prova.esempio.org", "a/b.prova.esempio.org", ".prova.esempio.org"):
+            self.scrivi(PAGINA=sbagliato)
+            self.assertEqual(self.leggi()["TAK_PORTAL_PUBLIC_URL"], "https://takportal.prova.esempio.org", sbagliato)
+
     def test_quello_che_ha_scelto_chi_amministra_il_portale_resta(self):
         with open(self.file, "w") as f:
             json.dump({"SERVER_NAME": "CNSAS Varese", "CALLSIGN_FORMAT_EXPRESSION": "{{lastNameUpper}}", "TAK_URL": "https://vecchio:8443/Marti",

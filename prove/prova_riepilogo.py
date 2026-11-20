@@ -175,14 +175,15 @@ class PaginaDiUnModulo(unittest.TestCase):
         """Riavvia, il registro e il rifare l'installazione ci sono per ogni modulo: in vista restano i pulsanti
         che sono suoi. Sul telefono la pagina del TAK Server era lunga tre schermi e mezzo."""
         m = self.m
-        dentro = m.split('x.append(el("summary",null,"Manutenzione"));')[1].split("k.append(x);")[0]
+        voce = 'const sm=el("summary",null,"Manutenzione");sm.prepend(glifo("attrezzi"));x.append(sm);'
+        dentro = m.split(voce)[1].split("k.append(x);")[0]
         for nome in ('"Riavvia"', '"Mostra il registro"', '"Aggiorna l\'installazione"', '"Cambia i dati scritti all\'installazione"'):
             self.assertIn(nome, dentro)
         # chiusa finche' qualcuno non la apre; aperta da sola quando il modulo non risponde, perche' e' li' che si cerca
         self.assertIn('x.open=manutenzioneAperta||st.tipo==="errore";', m)
         self.assertIn('if(st.tipo!=="errore")manutenzioneAperta=x.open;', m)
         # un modulo spento ha "Riaccendi" in vista, fuori dalla voce chiusa
-        fuori = m.split('x.append(el("summary",null,"Manutenzione"));')[0]
+        fuori = m.split(voce)[0]
         self.assertIn('if(!sis.acceso){const z=el("div","gruppo");riga(z,"Riaccendi",', fuori)
 
 

@@ -49,7 +49,8 @@ from typing import Callable, Dict, List, Optional, Tuple
 from xml.dom import minidom
 
 QUI = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(QUI, "..", "..", "..", "strumenti"))
+STRUMENTI = os.path.normpath(os.path.join(QUI, "..", "..", "..", "strumenti"))
+sys.path.insert(0, STRUMENTI)
 import impianto as attrezzi  # noqa: E402
 
 PORTA_FEDERAZIONE = 9001          # federazione versione 2: la porta che il TAK Server usa e che lo stack pubblica
@@ -671,12 +672,12 @@ def federazione_nella_configurazione(posto: Posto) -> bool:
     return bool(voci) and bool(re.search(r'\senableFederation="true"', voci[0].group(0)))
 
 
-def riparti_con(posto: Posto, accesa: bool) -> bool:
-    """Ferma il TAK Server, scrive la federazione, lo riaccende. Se non torna a rispondere rimette la configurazione di
-    prima. Restituisce True se la configurazione e' cambiata."""
+def riparti_con(posto: Posto, accesa: bool, rifai: bool = False) -> bool:
+    """Ferma il TAK Server, scrive la federazione, lo riaccende (con "rifai": rifacendo il suo contenitore, per le porte
+    nuove). Se non torna a rispondere rimette la configurazione di prima. Restituisce True se e' ripartito."""
     with open(posto.configurazione, encoding="utf-8") as f:
         adesso = f.read()
-    if configurazione_con_federazione(adesso, accesa, posto.deposito(), posto.password) == adesso:
+    if configurazione_con_federazione(adesso, accesa, posto.deposito(), posto.password) == adesso and not rifai:
         ok("la configurazione del TAK Server è già così: niente da cambiare, nessun riavvio")
         return False
     nota("fermo il TAK Server: i telefoni si scollegano e rientrano da soli quando riparte (due-cinque minuti)...")
@@ -687,10 +688,17 @@ def riparti_con(posto: Posto, accesa: bool) -> bool:
     with open(posto.configurazione, encoding="utf-8") as f:
         prima = f.read()
     try:
-        cambia_la_configurazione(posto, accesa)
-        ok("federazione " + ("accesa" if accesa else "spenta") + " nella configurazione del TAK Server")
+        if cambia_la_configurazione(posto, accesa):
+            ok("federazione " + ("accesa" if accesa else "spenta") + " nella configurazione del TAK Server")
     finally:
-        codice, uscita = docker("start", CONTENITORE)
+        if rifai:
+            nota("rifaccio il contenitore del TAK Server, come \"Aggiorna l'installazione\" (qualche minuto)...")
+            codice = rifai_il_contenitore(posto)
+            uscita = "il motore non è riuscito a rifarlo (il motivo è qui sopra)"
+            if codice != 0 and docker("inspect", "-f", "{{.State.Running}}", CONTENITORE)[1].strip() == "true":
+                codice = 0          # acceso: e' un passo dopo l'accensione che non e' riuscito, si guarda se risponde
+        else:
+            codice, uscita = docker("start", CONTENITORE)
     if codice != 0:
         raise Errore(f"non riesco a riaccendere il TAK Server ({uscita.strip()[-200:]}): dalla sua pagina, \"Riavvia\"")
     nota("lo riaccendo e aspetto che risponda...")
@@ -720,6 +728,89 @@ def aspetta(prova: Callable[[], bool], secondi: float) -> bool:
         time.sleep(PAUSA)
 
 
+def porta_pubblicata(posto: Posto) -> Optional[bool]:
+    """Il contenitore del TAK Server pubblica la porta della federazione sul server? None se non si capisce. Le porte
+    pubblicate sono quelle del file dei servizi di quando il contenitore e' stato creato: un riavvio non le cambia."""
+    codice, uscita = docker("inspect", "-f", "{{json .HostConfig.PortBindings}}", CONTENITORE)
+    if codice != 0:
+        return None
+    try:
+        porte = json.loads(uscita.strip() or "null")
+    except ValueError:
+        return None
+    if not isinstance(porte, dict) or not porte:
+        return None
+    return f"{PORTA_FEDERAZIONE}/tcp" in porte
+
+
+def ascolta_dentro(posto: Posto) -> Optional[bool]:
+    """Dentro il contenitore qualcuno ascolta sulla porta della federazione? Lo dicono /proc/net/tcp e tcp6, che ci sono
+    sempre (le immagini del TAK Server non hanno ss o netstat). None se non si capisce."""
+    _, uscita = docker("exec", CONTENITORE, "cat", "/proc/net/tcp", "/proc/net/tcp6", attesa=30)
+    righe = [r.split() for r in uscita.split("\n")]
+    righe = [c for c in righe if len(c) > 3 and re.fullmatch(r"[0-9A-Fa-f]+:[0-9A-Fa-f]{4}", c[1])]
+    if not righe:
+        return None
+    porta = f"{PORTA_FEDERAZIONE:04X}"
+    return any(c[1].upper().endswith(":" + porta) and c[3] == "0A" for c in righe)      # 0A: in ascolto
+
+
+def errori_della_federazione(posto: Posto, quante: int = 3) -> List[str]:
+    """Le ultime righe del registro del TAK Server con un errore della federazione, senza segreti."""
+    file = os.path.join(posto.tak, "logs", "takserver-messaging.log")
+    try:
+        with open(file, "rb") as f:
+            f.seek(max(0, os.path.getsize(file) - (2 << 20)))
+            righe = f.read().decode("utf-8", "replace").split("\n")
+    except OSError:
+        return []
+    segreti = attrezzi.leggi_segreti(posto.imp)
+    trovate = [r.strip() for r in righe if re.search(r"(?i)federat", r)
+               and re.search(r"(?i)error|exception|fail|refus|unable|cannot|denied|invalid", r)]
+    return [attrezzi.nascondi_segreti(r, segreti)[:220] for r in trovate[-quante:]]
+
+
+def perche_non_risponde(posto: Posto, perche: str) -> Tuple[str, bool]:
+    """Il motivo per cui la federazione non risponde sulla sua porta, il piu' preciso che si riesce a capire dal server; e
+    se lo si sistema rifacendo il contenitore del TAK Server."""
+    if "rifiuta il collegamento" not in perche and "non risponde" not in perche:
+        return perche, False
+    if porta_pubblicata(posto) is False:
+        return (f"il contenitore del TAK Server non pubblica la porta {PORTA_FEDERAZIONE} (è stato creato prima della "
+                "versione dello stack che la pubblica, e un riavvio non basta: va rifatto)"), True
+    dentro = ascolta_dentro(posto)
+    if dentro is False:
+        righe = errori_della_federazione(posto)
+        return (f"la porta {PORTA_FEDERAZIONE} è pubblicata, ma dentro il contenitore il TAK Server non ci ascolta: la sua "
+                "federazione non è partita" + (". Nel suo registro: " + " | ".join(righe) if righe else
+                                                " (nel suo registro non trovo errori della federazione: guarda \"Mostra il "
+                                                "registro\" del TAK Server)")), False
+    if dentro:
+        return (f"dentro il contenitore il TAK Server ascolta sulla {PORTA_FEDERAZIONE}, ma dal server non ci si arriva "
+                "(il collegamento tra server e contenitore)"), True
+    return perche, False
+
+
+def rifai_il_contenitore(posto: Posto) -> int:
+    """Il contenitore del TAK Server rifatto con il file dei servizi di adesso (e le sue porte), come "Aggiorna
+    l'installazione": lo fa il motore. Le sue righe si vedono man mano, rientrate."""
+    motore = os.environ.get("TAKIT_PROVA_MOTORE") or os.path.join(STRUMENTI, "motore.py")
+    segreti = attrezzi.leggi_segreti(posto.imp)
+    sys.stdout.flush()
+    try:
+        p = subprocess.Popen([sys.executable, motore, "modulo", "--fai", "installa", "--modulo", "nucleo-tak", "--impianto",
+                              posto.imp.file], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    except OSError as e:
+        print(f"    ERRORE: non riesco a lanciare il motore: {e.strerror}", flush=True)
+        return 127
+    for riga in iter(p.stdout.readline, b""):
+        testo = attrezzi.nascondi_segreti(riga.decode("utf-8", "replace"), segreti).rstrip()
+        if testo.strip():
+            print("    " + testo, flush=True)
+    p.stdout.close()
+    return p.wait()
+
+
 def federazione_risponde(posto: Posto) -> Tuple[bool, str, List[Certificato]]:
     """La federazione di questo server risponde sulla sua porta con il certificato del server?"""
     catena, perche = catena_di(posto.nome_server, PORTA_FEDERAZIONE, f"127.0.0.1:{PORTA_LOCALE}")
@@ -745,7 +836,11 @@ def accendi(percorso: str, imp) -> int:
     tak = posto.api()
     tak.chiama("GET", "version")        # prima di toccare: lo stack deve poter parlare con il TAK Server
     passo("Configurazione del TAK Server")
-    riparti_con(posto, True)
+    rifatto = porta_pubblicata(posto) is False
+    if rifatto:
+        nota(f"il contenitore del TAK Server non pubblica ancora la porta {PORTA_FEDERAZIONE} (è stato creato prima della "
+             "versione dello stack che la pubblica): va rifatto, e lo faccio adesso")
+    riparti_con(posto, True, rifai=rifatto)
     passo("La federazione sulla porta 9001")
     nota("aspetto che la federazione risponda (il TAK Server la fa partire dopo una trentina di secondi)...")
     risposta: List = []
@@ -753,13 +848,22 @@ def accendi(percorso: str, imp) -> int:
     def prova() -> bool:
         risposta[:] = list(federazione_risponde(posto))
         return risposta[0]
-    if aspetta(prova, ATTESA_FEDERAZIONE):
+    risponde = aspetta(prova, ATTESA_FEDERAZIONE)
+    if not risponde:
+        motivo, da_rifare = perche_non_risponde(posto, risposta[1] if risposta else "non risponde")
+        if da_rifare and not rifatto:
+            nota(f"{motivo}: lo rifaccio")
+            rifatto = True
+            riparti_con(posto, True, rifai=True)
+            risponde = aspetta(prova, ATTESA_FEDERAZIONE)
+            if not risponde:
+                motivo, _ = perche_non_risponde(posto, risposta[1] if risposta else "non risponde")
+    if risponde:
         catena = risposta[2]
         firma = catena[1].nome if len(catena) > 1 else "?"
         ok(f"risponde con il certificato del server ({posto.nome_server}), firmato da \"{firma}\"")
     else:
-        avviso((risposta[1] if risposta else f"la porta {PORTA_FEDERAZIONE} non risponde") +
-               ": guarda il registro del TAK Server (pagina del TAK Server, \"Manutenzione\")")
+        avviso(f"la federazione non risponde: {motivo}")
     passo("Di chi si fida la federazione")
     mie = {c.impronta: c for c in posto.mie()}
     tolte = []
@@ -780,6 +884,11 @@ def accendi(percorso: str, imp) -> int:
     v["accesa"] = True
     scrivi_la_voce(percorso, v)
     ok("annotato nell'impianto: la federazione è in uso su questo server")
+    if not risponde:
+        in_breve("  La federazione è scritta nella configurazione del TAK Server, ma non risponde: gli altri server non "
+                 "possono collegarsi. Il motivo è qui sotto; \"Prepara un rapporto per l'assistenza\" (pagina Sistema) se "
+                 "non è chiaro come sistemarlo.")
+        return 1
     in_breve(f"✔ La federazione è accesa: il TAK Server accetta collegamenti sulla porta {PORTA_FEDERAZIONE} solo dai server "
              "federati che aggiungi qui.",
              "  Adesso: \"Dati di questo server per la federazione\", e il file va all'amministratore dell'altro server; "
@@ -1107,7 +1216,10 @@ def elenco(imp) -> int:
         if bene:
             ok(f"accesa: risponde sulla porta {PORTA_FEDERAZIONE} con il certificato di {posto.nome_server}")
         else:
-            avviso(perche)
+            motivo, da_rifare = perche_non_risponde(posto, perche)
+            avviso(f"la federazione non risponde: {motivo}"
+                   + (". Rimedio: nella pagina del TAK Server, Manutenzione, \"Aggiorna l'installazione\": rifà il suo "
+                      "contenitore con la porta (il TAK Server riparte una volta)" if da_rifare else ""))
     else:
         nota("spenta: i server qui sotto restano scritti, ma non si collegano")
     autorita, uscite, attivi, federati = tak.autorita(), tak.uscite(), tak.collegamenti_attivi(), tak.federati()
@@ -1182,7 +1294,8 @@ def stato(imp) -> int:
         return 1
     bene, perche, _ = federazione_risponde(posto)
     if not bene:
-        print(perche)
+        motivo, da_rifare = perche_non_risponde(posto, perche)
+        print(motivo + ("; rimedio: \"Aggiorna l'installazione\" del TAK Server" if da_rifare else ""))
         return 1
     quanti = len(voce(imp)["server"])
     try:

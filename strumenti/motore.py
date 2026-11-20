@@ -31,7 +31,8 @@ import piano
 from impianto import (Impianto, almeno, ambiente_delle_risposte, carica_stack, cartella_dei_certificati_pubblici,
                       di_sistema, domande_senza_risposta, e_installato, interfacce_pronte,
                       file_sicuro, ha_servizi, leggi_impianto, leggi_installati, leggi_json, leggi_segreti,
-                      moduli_aggiuntivi, moduli_in_uso, risposte_del_modulo, scrivi, scrivi_json)
+                      moduli_aggiuntivi, moduli_in_uso, nome_della_pagina, pagina_del_modulo, risposte_del_modulo,
+                      scrivi, scrivi_json)
 
 PROGETTO = "takit"
 # I moduli con servizi di sistema (formato 8) si comandano con systemd. Le prove mettono qui due programmi finti.
@@ -127,12 +128,23 @@ def pagine_elencate(s, imp: Impianto, solo=None) -> List[dict]:
     return pagine
 
 
-def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
+def caddyfile(s, imp: Impianto, solo=None, prova: str = "") -> Tuple[str, List[str]]:
     """Il file dell'ingresso: un blocco per ogni sottodominio che dice a quale porta locale mandare.
 
-    Con "solo" si pubblicano soltanto gli indirizzi di quei moduli (quelli installati).
+    Con "solo" si pubblicano soltanto gli indirizzi di quei moduli (quelli installati). Una pagina rinominata (voce
+    "nomi" dell'impianto) risponde al nome scelto, e il suo nome di fabbrica porta li'. Con "prova" c'e' in piu' un nome
+    che risponde soltanto una riga: serve a provare un nome nuovo (DNS e certificato) prima di darlo a una pagina.
     Restituisce (testo, cose da sapere)."""
     note: List[str] = []
+    # un nome scritto due volte fermerebbe l'ingresso intero: il secondo si salta, e lo si dice
+    usati = {imp.dominio}
+
+    def libero(nome: str, di_chi: str) -> bool:
+        if nome in usati:
+            note.append(f"{nome} ({di_chi}): questo nome è già usato da un'altra pagina, non lo pubblico due volte")
+            return False
+        usati.add(nome)
+        return True
     porta_login = next((s.moduli[m]["servizi"]["accesso_protetto"] for m in moduli_in_uso(s, imp)
                         if con_servizi(s, m) and "accesso_protetto" in s.moduli[m]["servizi"]
                         and (solo is None or m in solo)), None)
@@ -148,10 +160,13 @@ def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
         for i in m["indirizzi"]:
             if i["tipo"] != "sottodominio":
                 continue
-            nome = f"{i['valore']}.{imp.dominio}"
+            nome = f"{nome_della_pagina(imp, mid, i['valore'])}.{imp.dominio}"
+            di_fabbrica = f"{i['valore']}.{imp.dominio}"
             if i["accesso"] == "certificato" and almeno(m, 4) and i.get("certificato_pubblico") is True:
                 # Il modulo risponde da solo sulle sue porte, ma gli serve un certificato pubblico per questo nome
                 # (per esempio per l'arruolamento dei dispositivi): l'ingresso lo ottiene e lo rinnova.
+                if not libero(nome, m["nome"]):
+                    continue
                 r += [f"# {m['nome']}: solo per ottenere il certificato pubblico di questo nome", f"{nome} {{",
                       f'\trespond "takit: questo nome serve a {mid}, che risponde sulle sue porte. Qui non c\'e\' una pagina." 200', "}", ""]
                 continue
@@ -162,12 +177,13 @@ def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
             if i["accesso"] == "certificato":
                 note.append(f"{nome} ({m['nome']}): si entra con il certificato, non passa dall'ingresso")
                 continue
+            if i["accesso"] in ("login", "login-amministratori") and not porta_login:
+                note.append(f"{nome} ({m['nome']}): chiede il login ma nessun modulo acceso lo offre, non lo pubblico")
+                continue
+            if not libero(nome, m["nome"]):
+                continue
             r += [f"# {m['nome']}", f"{nome} {{"]
             if i["accesso"] in ("login", "login-amministratori"):
-                if not porta_login:
-                    note.append(f"{nome} ({m['nome']}): chiede il login ma nessun modulo acceso lo offre, non lo pubblico")
-                    r = r[:-2]
-                    continue
                 # I percorsi che la scheda lascia aperti a chi non e' entrato (formato 5): arrivano al modulo senza
                 # passare dal login, e senza nessuna delle intestazioni che dicono chi e' entrato.
                 aperti = [p for p in i.get("aperti", []) if isinstance(p, str)] if almeno(m, 5) else []
@@ -187,9 +203,16 @@ def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
             else:
                 r.append(f"\treverse_proxy 127.0.0.1:{porta}")
             r += ["}", ""]
+            # rinominata: il nome di fabbrica resta e porta al nome scelto, con il resto dell'indirizzo (segnalibri,
+            # collegamenti nelle email gia' mandate). 308: chi mandava dati li rimanda uguali al nome nuovo.
+            if nome != di_fabbrica and libero(di_fabbrica, m["nome"]):
+                r += [f"# {m['nome']}: il nome di fabbrica di questa pagina, che porta a quello scelto",
+                      f"{di_fabbrica} {{", f"\tredir https://{nome}{{uri}} 308", "}", ""]
     for p in pagine_elencate(s, imp, solo):
         if not porta_login:
             note.append(f"{p['ospite']} ({p['nome']}): chiede il login ma nessun modulo acceso lo offre, non lo pubblico")
+            continue
+        if not libero(p["ospite"], p["nome"]):
             continue
         r += [f"# {p['nome']} (dall'elenco del modulo)", f"{p['ospite']} {{", "\troute {"] + [
             f"\t\trequest_header -{h}" for h in INTESTAZIONI_DA_TOGLIERE] + [
@@ -216,6 +239,10 @@ def caddyfile(s, imp: Impianto, solo=None) -> Tuple[str, List[str]]:
             'collegamento si sta rifacendo. Riprova tra un minuto." 502',
             "\t}",
             "}", ""]
+    if prova and libero(prova, "nome in prova"):
+        r += ["# Un nome nuovo in prova (\"Cambia il nome di una pagina\"): risponde solo questa riga, per vedere che il nome",
+              "# arriva a questo server e che il suo certificato c'e'. Alla fine della prova sparisce.",
+              f"{prova} {{", f'\trespond "{RIGA_DELLA_PROVA}" 200', "}", ""]
     return "\n".join(r), note
 
 
@@ -234,6 +261,10 @@ GRUPPO_AMMINISTRATORI = "authentik Admins"
 PAGINE_DI_PRIMA = {("sistema", "admin"): ("takit-console-admin", "Console takit")}
 
 
+# quello che risponde un nome nuovo in prova (vedi caddyfile)
+RIGA_DELLA_PROVA = "takit: nome nuovo in prova"
+
+
 def _pagine_dei_moduli(s, imp: Impianto, quali) -> List[dict]:
     pagine = []
     for mid in ordine_di_accensione(s, imp):
@@ -244,8 +275,9 @@ def _pagine_dei_moduli(s, imp: Impianto, quali) -> List[dict]:
             if (i["tipo"] == "sottodominio" and almeno(m, 3) and i.get("porta_locale")
                     and i["accesso"] in ("login", "login-amministratori")):
                 sigla, nome = PAGINE_DI_PRIMA.get((mid, i["valore"]), (f"takit-{mid}-{i['valore']}", m["nome"]))
+                # la sigla resta quella del nome di fabbrica: rinominata, nel login e' la stessa applicazione
                 pagine.append({"sigla": sigla, "nome": nome,
-                               "indirizzo": f"https://{i['valore']}.{imp.dominio}",
+                               "indirizzo": f"https://{nome_della_pagina(imp, mid, i['valore'])}.{imp.dominio}",
                                "solo_amministratori": i["accesso"] == "login-amministratori"})
     return pagine
 
@@ -571,7 +603,7 @@ def solo_il_sistema(imp: Impianto, esce: str) -> int:
     return 0
 
 
-def prepara(imp: Impianto, esce: str, zitto: bool = False, solo=None) -> Tuple[int, List[str]]:
+def prepara(imp: Impianto, esce: str, zitto: bool = False, solo=None, prova: str = "") -> Tuple[int, List[str]]:
     """Scrive in una cartella tutto quello che serve per accendere. Restituisce (codice, comando compose)."""
     dici = (lambda *a: None) if zitto else print
     dici("== Preparazione")
@@ -587,7 +619,7 @@ def prepara(imp: Impianto, esce: str, zitto: bool = False, solo=None) -> Tuple[i
         return 2, []
     creati, da_dare = prepara_segreti(s, imp)
     comando, dentro, fuori = comando_compose(s, imp, esce)
-    testo_ingresso, note = caddyfile(s, imp, solo)
+    testo_ingresso, note = caddyfile(s, imp, solo, prova)
     scrivi(os.path.join(esce, "Caddyfile"), testo_ingresso, 0o644)
     scrivi_il_login(s, imp, esce, solo)
     scrivi(os.path.join(esce, "ambiente.env"), ambiente(imp, esce, s), 0o644)
@@ -705,6 +737,8 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
                     "TAKIT_MOTORE": esce, "TAKIT_MODULO": mid, "TAKIT_DOCKER": imp.docker,
                     "TAKIT_CERTIFICATI_PUBBLICI": cartella_dei_certificati_pubblici(imp),
                     "TAKIT_INTERFACCE_PRONTE": " ".join(interfacce_pronte(s, imp))}
+        if pagina_del_modulo(imp, mid):
+            ambiente["TAKIT_PAGINA"] = pagina_del_modulo(imp, mid)
         ambiente.update(ambiente_delle_risposte(risposte_del_modulo(imp, mid)))
         if aggiornamenti.con_versione(m):
             # la versione da installare: quella scelta con un aggiornamento, altrimenti quella provata con lo stack
@@ -903,9 +937,10 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     return 0
 
 
-def rileggi_gli_indirizzi(imp: Impianto, esce: str) -> int:
+def rileggi_gli_indirizzi(imp: Impianto, esce: str, prova: str = "") -> int:
     """Riscrive i file dell'ingresso e del login per i moduli installati e fa ripartire l'ingresso: serve quando cambia
-    l'elenco delle pagine di un modulo (un gateway aggiunto o tolto). Pochi secondi senza pagine."""
+    l'elenco delle pagine di un modulo (un gateway aggiunto o tolto) o il nome di una pagina. Pochi secondi senza pagine.
+    Con "prova" l'ingresso risponde anche a quel nome (vedi caddyfile)."""
     print("== Indirizzi dei moduli", flush=True)
     s = carica_stack(imp)
     if s.errori:
@@ -913,10 +948,12 @@ def rileggi_gli_indirizzi(imp: Impianto, esce: str) -> int:
         return 2
     installati = leggi_installati(imp)
     solo = set(installati) | {x for x in moduli_in_uso(s, imp) if s.moduli[x]["origine"]["uso"] == "interno"}
-    codice, _ = prepara(imp, esce, zitto=True, solo=solo)
+    codice, _ = prepara(imp, esce, zitto=True, solo=solo, prova=prova)
     if codice:
         print("ERRORE: non sono riuscito a riscrivere i file dell'ingresso e del login.")
         return codice
+    if prova:
+        print(f"  ✔ l'ingresso risponde anche a {prova}, in prova")
     elencate = pagine_elencate(s, imp, solo)
     print(f"  ✔ ingresso e login riscritti: {len(pagine_protette(s, imp, solo))} pagine dietro al login, di cui "
           f"{len(elencate)} dagli elenchi dei moduli")
@@ -952,6 +989,7 @@ def main(argomenti=None) -> int:
     ap.add_argument("--fai", choices=COSE_SU_UN_MODULO, help="per 'modulo': che cosa fare")
     ap.add_argument("--esce", default=None, help="la cartella in cui scrivere (se manca, quella dell'impianto)")
     ap.add_argument("--a-secco", action="store_true", help="dice che cosa farebbe, senza farlo")
+    ap.add_argument("--prova", default="", help="per 'indirizzi': un nome nuovo, intero, a cui l'ingresso risponde una riga")
     a = ap.parse_args(argomenti)
     try:
         imp = leggi_impianto(a.impianto)
@@ -962,7 +1000,11 @@ def main(argomenti=None) -> int:
     if a.comando == "sistema":
         return solo_il_sistema(imp, esce)
     if a.comando == "indirizzi":
-        return rileggi_gli_indirizzi(imp, esce)
+        if a.prova and not (a.prova.endswith("." + imp.dominio) and
+                            re.match(r"^[a-z][a-z0-9-]{0,38}[a-z0-9]$", a.prova[:-len(imp.dominio) - 1])):
+            print(f"ERRORE: --prova vuole un nome intero che finisce con .{imp.dominio}")
+            return 2
+        return rileggi_gli_indirizzi(imp, esce, a.prova)
     if a.comando == "modulo":
         if not a.modulo or not a.fai:
             print("ERRORE: servono --modulo e --fai.")

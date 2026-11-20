@@ -57,6 +57,7 @@ import copie  # noqa: E402
 import piano as piano_degli_ordini  # noqa: E402
 import salute  # noqa: E402
 from impianto import (RE_SEGRETO_RIGA, RE_SEGRETO_SICURO, Impianto, almeno, ambiente_azione,  # noqa: E402
+                      NOMI_CHE_SI_CAMBIANO, RE_NOME_PAGINA,
                       cambia_segreti, carica_stack, federazione_buona, file_sicuro, ha_servizi, lancia_e_segui,
                       leggi_impianto, leggi_installati, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti,
                       riscrivi, scrivi, scrivi_json, togli)
@@ -637,6 +638,15 @@ def rimetti_le_impostazioni(s, percorso: str, imp: Impianto, p: Piano) -> List[s
         elif "federazione" in d:
             d.pop("federazione")
             presi.append("la federazione (nel backup non c'era)")
+    # I nomi scelti per le pagine (dalla alfa.28) restano quelli di questo server. Da un backup non tornano da soli: un
+    # nome che nel DNS non porta qui lascerebbe la pagina senza certificato (e la console potrebbe non aprirsi piu').
+    # Con il nome di fabbrica una pagina si apre sempre; si dice quali erano, per rifarli con "Cambia".
+    di_allora = vecchio.get("nomi") if isinstance(vecchio.get("nomi"), dict) else {}
+    di_allora = {k: v for k, v in di_allora.items() if k in NOMI_CHE_SI_CAMBIANO and isinstance(v, str) and RE_NOME_PAGINA.match(v)}
+    if di_allora and not d.get("nomi"):
+        detto.append("! Nel backup c'erano nomi scelti per le pagine (" + ", ".join(
+            f"{v} al posto di {k.split('/', 1)[1]}" for k, v in sorted(di_allora.items())) + "): qui le pagine hanno il "
+            "nome di fabbrica, che funziona sempre. Per riaverli: Ingresso (Caddy), \"Cambia\" sulla riga della pagina.")
     a_mano = scritti_a_mano(s)
     nuovi = {}
     for n, v in p.segreti.items():

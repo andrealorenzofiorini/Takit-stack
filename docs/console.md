@@ -19,8 +19,8 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
     installano con la prima installazione; si possono spegnere, non togliere.
   - **Moduli aggiuntivi**: funzioni in più, di cui il sistema può fare a meno. Dal `2.0.0-alfa.11` ci sono
     anche **Backup** (fino al 19/11 "Copie di sicurezza") e **Posta di servizio**. Nell'elenco ci sono quelli
-    in uso e la voce "Aggiungi o togli", che apre la pagina con tutti: in uso, da aggiungere, non ancora
-    disponibili.
+    in uso e la voce "Catalogo dei moduli" (fino alla `alfa.27` "Aggiungi o togli"), che apre la pagina con
+    tutti: in uso, da aggiungere, non ancora disponibili.
 
   Sul telefono (schermi sotto i 900 punti di larghezza) l'elenco è lo stesso, in un cassetto che si apre dal
   pulsante con le tre righe in alto a sinistra: vedi "Sul telefono", più sotto.
@@ -36,7 +36,7 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
     secondo accesso ancora aperto ("Chiudi"). Se non c'è niente da fare l'elenco non c'è;
   - **il server** in una striscia: processori, memoria, disco, da quanto è acceso; sotto, chiuso, chi lo sta
     usando;
-  - una tessera per modulo, nelle tre famiglie; tra gli aggiuntivi l'ultima tessera è "Aggiungi o togli". Un
+  - una tessera per modulo, nelle tre famiglie; tra gli aggiuntivi l'ultima tessera è "Catalogo dei moduli". Un
     modulo aggiuntivo non in uso non compare e non pesa sul verdetto;
   - le ultime operazioni.
 
@@ -85,13 +85,22 @@ copiato nulla. Che cosa si è preso come idea dalla sua console, e che cosa rest
 ### La veste della pagina
 
 Dal `2.0.0-alfa.17` (Andrea, 19/11 alle 17:15: "l'impaginazione è troppo semplicistica e poco professionale").
-Sul computer il Riepilogo è un cruscotto a due colonne: a sinistra le cose da fare e i moduli, a destra le
-misure del server e le ultime operazioni. I riquadri hanno una testata; i titoli di sezione hanno la loro
-riga; le voci che si aprono hanno una freccia disegnata al posto del triangolo del browser; nella scheda di un
-modulo il nome di ogni voce sta sopra il suo valore. Dietro la testata della pagina ci sono, appena visibili,
-le curve di livello di una carta. Tutto questo è nel foglio di stile, in un blocco solo ("Veste"); l'unica
-cosa che cambia nel programma della pagina è che il Riepilogo, una volta disegnato, sposta i suoi pezzi nelle
-due colonne (`.cruscotto`, `.colonna`, `.fianco`). Sul telefono le due colonne stanno una sotto l'altra.
+I riquadri hanno una testata; i titoli di sezione hanno la loro riga; le voci che si aprono hanno una freccia
+disegnata al posto del triangolo del browser; nella scheda di un modulo il nome di ogni voce sta sopra il suo
+valore. Dietro la testata della pagina ci sono, appena visibili, le curve di livello di una carta. Tutto questo è
+nel foglio di stile, in un blocco solo ("Veste").
+
+Dalla `alfa.28` il Riepilogo è di nuovo **una colonna sola** (Andrea, 20/11: "non mi piace la visualizzazione del
+riepilogo a 2 colonne"): sotto il verdetto la striscia del server, poi "Da fare", i moduli, le ultime operazioni. Sul
+telefono l'ordine è lo stesso.
+
+**"Cosa puoi fare"** (dalla `alfa.28`, Andrea: "bisogna migliorare l'infografica"): ogni pulsante ha a sinistra un
+segno che dice che genere di cosa fa (prova, crea, scarica, carica, togli, riavvia, aggiorna, torna indietro,
+elenco, imposta, certificato, utente, spegni), scelto dal nome del pulsante e da quello che chiede o dà; sotto il nome
+le etichette di quello che comporta: "chiede un dato" o "chiede N dati", "ti dà un file", "riceve un file dal
+computer", "anche ogni notte, da solo", "anche da solo, se serve" e, in giallo, "fino a N minuti" per i pulsanti che
+possono durare 20 minuti o più. Le tre voci chiuse hanno il loro segno: la luna per quello che lo stack fa da solo,
+la chiave inglese per la Manutenzione, il triangolo giallo per le Azioni delicate. La spiegazione resta sotto "info".
 
 ### Quello che non serve a prima vista
 
@@ -224,7 +233,7 @@ altri moduli del profilo sono necessari. La differenza, per chi amministra:
 
 | | Necessario | Aggiuntivo |
 |---|---|---|
-| Quando si installa | Con la prima installazione | Solo se serve, da "Aggiungi o togli" |
+| Quando si installa | Con la prima installazione | Solo se serve, dal "Catalogo dei moduli" |
 | Si può spegnere | Sì | Sì |
 | Si può disinstallare | No | Sì: "Disinstalla", tra le azioni delicate della sua pagina |
 
@@ -370,6 +379,16 @@ porta 9001 si presenti con il certificato del server. Non guarda se i server fed
 campo il collegamento che va e viene è normale. La porta 9001 la pubblica sempre il TAK Server (scheda e file dei
 servizi del modulo TAK Server); a federazione spenta dentro non ascolta nessuno. Va aperta anche nel firewall del
 fornitore, se c'è.
+
+**Se la porta 9001 non risponde** (dalla `alfa.28`, visto in laboratorio il 20/11: "sulla porta 9001 rifiuta il
+collegamento" con la federazione accesa). La causa più probabile era un contenitore del TAK Server creato prima della
+`alfa.25`: la porta pubblicata è scritta nel contenitore quando nasce, e un riavvio (`docker stop` e `start`, come fa
+"Accendi") non la aggiunge. Adesso i pulsanti dicono quale delle tre è: il contenitore **non pubblica** la 9001 (va
+rifatto: TAK Server, Manutenzione, "Aggiorna l'installazione"); la porta è pubblicata ma **dentro il TAK Server non
+ascolta** (la sua federazione non è partita: con le righe del suo registro che ne parlano); dentro ascolta ma **dal
+server non ci si arriva** (firewall). "Accendi la federazione" rifà da solo il contenitore che non pubblica la porta,
+con il motore come "Aggiorna l'installazione", e se alla fine la porta non risponde non dice più "accesa": lo dice come
+errore, con il motivo.
 
 Limiti del TAK Server da sapere: mentre il collegamento manca, posizioni e chat non vengono recuperate; al ritorno si
 riallineano le missioni (Data Sync) delle ultime 12 ore. Chi ha un certificato firmato da un'autorità aggiunta può
@@ -534,8 +553,8 @@ pacchetto caricato"**: da mezz'ora a un'ora, con il TAK Server fermo solo per lo
    all'installazione; le due immagini si costruiscono da capo (`--pull --no-cache`, etichetta il nome del pacchetto).
    Poi si guarda che il database nuovo usi la stessa versione principale di PostgreSQL dei dati: se no, ci si ferma.
 4. **Lo scambio, a TAK Server fermo** (avvisi per posta in pausa, nessun backup insieme): si copiano i dati del
-   database, si riportano configurazione, utenti e certificati di quel momento, la cartella in uso va in
-   `prima/pacchetto` e quella nuova al suo posto.
+   database, si riportano configurazione, utenti e certificati di quel momento, la cartella in uso va nella copia del
+   tentativo (`tentativo/pacchetto`, con il database in `tentativo/database`) e quella nuova al suo posto.
 5. **L'accensione**, con il motore, come "Aggiorna l'installazione". Partendo, il database del TAK Server aggiorna da
    solo il suo schema. Si aspetta fino a 25 minuti che il TAK Server risponda **con la versione nuova** e che la porta
    8089 accetti collegamenti; se il suo contenitore si ferma, non si aspetta oltre.
@@ -543,10 +562,15 @@ pacchetto caricato"**: da mezz'ora a un'ora, con il TAK Server fermo solo per lo
    prima, e si controlla che risponda la versione di prima. La cartella del tentativo resta in `pacchetto-tolto`, con
    i suoi registri, per il rapporto dell'assistenza.
 
-Dopo un aggiornamento riuscito, pacchetto e database di prima restano in `<dati>/nucleo-tak/prima/` fino
-all'aggiornamento successivo (uno solo: chi aggiorna di nuovo lo sostituisce). **"Torna al pacchetto di prima"**
-rimette la versione di prima con il database di quel momento: quello che è arrivato dopo si perde, ma prima finisce
-in un backup. Certificati e utenti restano quelli di adesso; la configurazione torna quella di prima, perché quella
+**Il punto di ritorno è sempre una versione che funzionava** (dalla `alfa.28`; nella `alfa.27` ogni tentativo
+sostituiva il punto di ritorno anche se poi non riusciva: Andrea, 20/11, "deve ritornare indietro ad una versione
+stabile e funzionante"). La copia fatta al passo 4 sta a parte, in `<dati>/nucleo-tak/tentativo/`, e diventa il punto
+di ritorno (`<dati>/nucleo-tak/prima/`) **solo quando la versione nuova risponde**. Un tentativo che non riesce, o che
+si interrompe, viene tolto e lascia il punto di ritorno com'era: il risultato lo dice ("Il punto di ritorno non è
+cambiato: è ancora la ..."). **"Torna al pacchetto di prima"** rimette la versione del punto di ritorno con il
+database di quel momento: quello che è arrivato dopo si perde, ma prima finisce in un backup. Il punto di ritorno
+cambia solo con il prossimo aggiornamento riuscito; lo spazio che occupa non conta tra quello che serve per
+aggiornare (se non basta, il disco va ingrandito: il punto di ritorno non si toglie per far posto). Certificati e utenti restano quelli di adesso; la configurazione torna quella di prima, perché quella
 scritta dalla versione nuova potrebbe avere voci che la vecchia non conosce, e allora non partirebbe.
 
 Con lo stesso pacchetto in uso il pulsante **rifà le immagini da capo**, con gli aggiornamenti di sicurezza usciti per
@@ -657,8 +681,58 @@ Dice alla console che cosa gira su questo server. Esempio in `console/impianto-e
 | `porta` | Facoltativa. La porta su cui ascolta il servizio web, solo su 127.0.0.1 |
 | `posta`, `copie`, `campanello`, `icaro` | Facoltative. Le scrivono i pulsanti della console (pagine Posta di servizio, Backup, Sorveglianza, ICARO) |
 | `federazione` | Facoltativa. La scrive la pagina Federazione: `accesa` (vero o falso) e `server`, l'elenco dei server federati con nome, autorità (impronta e nome), canali, direzione e, se è questo server a collegarsi, `collegamento` (indirizzo e porta). Quello che il TAK Server fa davvero sta nella sua configurazione |
+| `nomi` | Facoltativa (dalla `alfa.28`). La scrive "Cambia il nome di una pagina" (Ingresso): per ogni pagina rinominata (`sistema/admin`, `portale/takportal`, `flussi/flussi`) il nome scelto, la parte prima del dominio. Vedi "Gli indirizzi dei moduli" |
 
 Nel file non ci sono segreti.
+
+## Gli indirizzi dei moduli
+
+Dalla `alfa.28` (Andrea, 20/11: "caddy dovrebbe mostrare tutti gli indirizzi degli altri moduli, eventualmente
+modificabili"). Nella pagina **Ingresso (Caddy)** il riquadro "Indirizzi dei moduli" elenca, per i moduli in uso:
+
+- le **pagine**, un nome per riga, con il modulo e chi entra (aperto a tutti, con il login, solo amministratori, con
+  il certificato). Il nome si apre con un tocco; in cima c'è il nome del server da solo, che risponde soltanto
+  "ingresso acceso" e serve a vedere che nome e certificato funzionano. `takserver.<dominio>` ha una pagina solo per
+  ottenere il certificato pubblico: i dispositivi entrano dalle porte dirette;
+- le **porte dirette**, che portano ai moduli senza passare dall'ingresso (80 e 443 dell'ingresso, 8089, 8443, 8446 e
+  9001 del TAK Server, ...).
+
+**Il nome si cambia solo a tre pagine**: la console (`admin`), il portale (`takportal`) e l'editor di Node-RED
+(`flussi`). Il loro nome lo usa soltanto chi le apre dal browser. Gli altri restano fissi, e la tendina "info" dice
+perché:
+
+| Pagina | Perché resta |
+|---|---|
+| `authentik` (login) | La conoscono ICARO, il portale e ogni pagina dietro al login: cambiarlo vuol dire rifare il collegamento con ICARO insieme a chi gestisce l'Hub |
+| `takserver` | È scritto nei certificati del TAK Server e nella configurazione di ogni dispositivo arruolato: andrebbero riarruolati tutti |
+| `meshtastic`, `meshtastic-*` | Li gestisce mesh2tak, che si installa e si aggiorna per conto suo |
+
+**Come si cambia** ("Cambia" sulla riga della pagina; lo fa `moduli/ingresso/azioni/indirizzi.py`, pulsante
+"Cambia il nome di una pagina" dell'ingresso):
+
+1. **Prima va creato il nome nel DNS**, verso questo server, come gli altri (un record A, o un CNAME verso il nome di
+   adesso). Il pulsante controlla che il nome sia scritto bene (2-40 caratteri tra lettere minuscole, cifre e
+   trattini), che non sia già di un'altra pagina, anche di un modulo non installato, e che nel DNS porti a questo
+   server: se no si ferma e dice che cosa manca, senza toccare niente.
+2. **Lo prova**: l'ingresso risponde anche al nome nuovo, con una riga e basta, e ne chiede il certificato. Il pulsante
+   aspetta fino a tre minuti che quel nome risponda con un certificato valido (lo chiede all'ingresso di questo server,
+   sulla porta 443, con il nome nuovo). Se non succede, l'ingresso torna com'era e non cambia nulla.
+3. **Cambia**: il nome va nell'impianto (voce `nomi`), il motore riscrive ingresso e login. La pagina risponde al nome
+   nuovo; il **nome di fabbrica resta e porta a quello nuovo** (segnalibri, collegamenti già mandati per email), con
+   il resto dell'indirizzo. Nel login è la stessa applicazione, con l'indirizzo nuovo. Se l'ingresso non riparte, si
+   rimette il nome di prima.
+4. Per il portale **rifà le sue impostazioni** (`TAK_PORTAL_PUBLIC_URL`: il suo indirizzo finisce nelle email che
+   manda). Se non riesce lo dice: basta "Aggiorna l'installazione" del portale.
+5. Guarda che il nome nuovo risponda e che quello di fabbrica porti lì.
+
+L'ingresso riparte due volte: qualche secondo senza pagine. Per tornare al nome di fabbrica si scrive quello (senza
+prova: ha già il suo certificato). Il nome scelto prima di quello nuovo, se non era quello di fabbrica, smette di
+rispondere: il risultato lo dice, e il suo record nel DNS si può togliere. Cambiando il nome della console, la pagina
+aperta perde la console a metà lavoro: compare il collegamento al nome nuovo, e il login può chiedere di entrare di
+nuovo. Le email dello stack scrivono l'indirizzo della console con il nome scelto; i file dei moduli rinominabili
+ricevono il nome intero della loro pagina in `TAKIT_PAGINA`. Un backup rimesso su un server nuovo non riporta i nomi scelti
+(un nome che lì non porta lascerebbe la pagina senza certificato): le pagine tornano con il nome di fabbrica, il
+risultato dice quali nomi c'erano, e si rifanno con "Cambia".
 
 ## Che cosa può fare un pulsante, e che cosa no
 
@@ -797,7 +871,7 @@ legge: `certmod -g`, `-ig`, `-og`, guida 18.3).
 ### Flussi di dati (Node-RED)
 
 Dal `2.0.0-alfa.22` (modulo aggiuntivo "Flussi di dati (Node-RED)"): Node-RED 5, l'immagine ufficiale con
-Node.js 24, senza flussi già fatti. Si installa da "Aggiungi o togli".
+Node.js 24, senza flussi già fatti. Si installa dal "Catalogo dei moduli".
 
 | Che cosa | Come |
 |---|---|

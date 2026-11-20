@@ -177,7 +177,7 @@ fi
 
 # ---------------------------------------------------------------------------------------------------
 echo "== Impostazioni"
-esito=$(DOMINIO="$TAKIT_DOMINIO" CHIAVE_LOGIN="$CHIAVE_LOGIN" PASS_P12="$PASS_P12" \
+esito=$(DOMINIO="$TAKIT_DOMINIO" CHIAVE_LOGIN="$CHIAVE_LOGIN" PASS_P12="$PASS_P12" PAGINA="${TAKIT_PAGINA:-}" \
         python3 -I "$QUI/impostazioni.py" "$DATI_PORTALE/settings.json") || { printf '%s\n' "$esito" | nascondi; exit 1; }
 if [ "$esito" = "cambiate" ]; then
   cambiato=si

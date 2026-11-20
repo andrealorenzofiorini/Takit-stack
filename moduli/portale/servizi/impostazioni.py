@@ -9,7 +9,8 @@ solo queste: al primo avvio TAK Portal ci aggiunge da solo tutte le altre con i 
 Voci scritte sempre (i nomi sono quelli di settings.example.json di TAK Portal):
   AUTHENTIK_URL, AUTHENTIK_TOKEN      il login dentro lo stack e la chiave con cui gestire utenti e gruppi
   AUTHENTIK_PUBLIC_URL                l'indirizzo pubblico del login
-  TAK_PORTAL_PUBLIC_URL               l'indirizzo pubblico del portale (finisce nelle email e nei collegamenti)
+  TAK_PORTAL_PUBLIC_URL               l'indirizzo pubblico del portale (finisce nelle email e nei collegamenti): il
+                                      nome scelto nella console (PAGINA), se c'e', altrimenti takportal.<dominio>
   TAK_URL                             il TAK Server, con il suo nome pubblico: e' il nome che finisce nei QR
   TAK_API_P12_PATH, TAK_API_P12_PASSPHRASE, TAK_CA_PATH    il certificato del portale e le autorita' del server
   PORTAL_AUTH_ENABLED = "true"        il portale si fida di chi e' entrato dal login. Con "false" chiunque
@@ -18,23 +19,24 @@ Voce scritta solo se e' vuota:
   PORTAL_AUTH_REQUIRED_GROUP          il gruppo di chi amministra il portale. Vuota, per TAK Portal vuol dire
                                       "tutti quelli che sono entrati": non la si lascia mai vuota.
 
-Uso: impostazioni.py FILE     con DOMINIO, CHIAVE_LOGIN e PASS_P12 nell'ambiente.
+Uso: impostazioni.py FILE     con DOMINIO, CHIAVE_LOGIN e PASS_P12 nell'ambiente (e PAGINA, se c'e').
 Scrive "cambiate" se ha cambiato qualcosa. Esce con 1 se non puo' scrivere.
 Solo libreria standard di Python.
 """
 import json
 import os
+import re
 import sys
 
 GRUPPO_AMMINISTRATORI = "authentik Admins"
 
 
-def sempre(dominio: str, chiave: str, password: str) -> dict:
+def sempre(dominio: str, chiave: str, password: str, pagina: str = "") -> dict:
     return {
         "AUTHENTIK_URL": "http://identita-server:9000",
         "AUTHENTIK_TOKEN": chiave,
         "AUTHENTIK_PUBLIC_URL": f"https://authentik.{dominio}",
-        "TAK_PORTAL_PUBLIC_URL": f"https://takportal.{dominio}",
+        "TAK_PORTAL_PUBLIC_URL": f"https://{pagina or 'takportal.' + dominio}",
         "TAK_URL": f"https://takserver.{dominio}:8443/Marti",
         "TAK_API_P12_PATH": "./data/certs/webadmin.p12",
         "TAK_API_P12_PASSPHRASE": password,
@@ -62,7 +64,11 @@ def main() -> int:
         if not isinstance(attuali, dict):
             print("ERRORE: il file delle impostazioni del portale non si legge: non lo tocco. Va guardato a mano: " + file)
             return 1
-    nuove = dict(attuali, **sempre(dominio, chiave, password))
+    # il nome della pagina del portale, se e' stato cambiato dalla console: deve finire con il dominio
+    pagina = os.environ.get("PAGINA", "")
+    if not (pagina.endswith("." + dominio) and re.match(r"^[a-z][a-z0-9-]{0,38}[a-z0-9]$", pagina[:-len(dominio) - 1])):
+        pagina = ""
+    nuove = dict(attuali, **sempre(dominio, chiave, password, pagina))
     if not str(nuove.get("PORTAL_AUTH_REQUIRED_GROUP") or "").strip():
         nuove["PORTAL_AUTH_REQUIRED_GROUP"] = GRUPPO_AMMINISTRATORI
     if nuove == attuali:

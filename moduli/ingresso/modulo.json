@@ -1,5 +1,5 @@
 {
-  "formato": 3,
+  "formato": 4,
   "id": "ingresso",
   "nome": "Ingresso (Caddy)",
   "icona": "porta",
@@ -21,6 +21,15 @@
     {"nome": "certificati", "tipo": "cartella", "nota": "Certificati https. Si possono rigenerare, ma tenerli evita i limiti di Let's Encrypt.", "percorso": "caddy"}
   ],
   "controllo": {"tipo": "tcp", "bersaglio": "443", "porta": 443},
+  "azioni": [
+    {"id": "cambia-indirizzo", "nome": "Cambia il nome di una pagina",
+     "descrizione": "Dà un altro nome a una pagina (console, portale, Node-RED). Prima va creato il nome nel DNS. Lo stack lo prova: se non arriva qui o non ha il certificato, non cambia nulla. Il nome di prima porta al nuovo. L'ingresso riparte due volte.",
+     "file": "azioni/cambia-indirizzo.sh", "argomenti": [],
+     "chiede": [
+       {"id": "pagina", "nome": "Pagina", "tipo": "testo", "descrizione": "Il nome di adesso, quello prima del dominio.", "esempio": "admin"},
+       {"id": "nuovo", "nome": "Nome nuovo", "tipo": "testo", "descrizione": "Solo la parte prima del dominio: lettere minuscole, cifre e trattini.", "esempio": "console"}
+     ]}
+  ],
   "servizi": {"file": "servizi/compose.yaml"},
   "versione": {"variabile": "INGRESSO_VERSIONE", "provata": "2.11.7", "novita": {"github": "caddyserver/caddy"}}
 }
