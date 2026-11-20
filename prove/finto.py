@@ -88,3 +88,60 @@ def scrivi_estensione(prova, nome, stack, interfacce=None):
     radice = os.path.join(cartella_temporanea(prova), nome)
     os.makedirs(radice)
     return scrivi_cartella(radice, stack, interfacce)
+
+
+# ---- Un server cifrato finto (dalla alfa.30): fa la parte della porta 8443 del TAK Server per le prove che chiedono
+# solo se comincia un collegamento cifrato (servizi/risponde.py). Il certificato si fa una volta, con openssl.
+_CERTIFICATO = {}
+
+
+def _certificato_di_prova():
+    if not _CERTIFICATO:
+        import subprocess
+        cartella = tempfile.mkdtemp(prefix="takit-tls-")
+        cert, chiave = os.path.join(cartella, "cert.pem"), os.path.join(cartella, "chiave.pem")
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                        "-keyout", chiave, "-out", cert, "-days", "2", "-subj", "/CN=takserver.prova"],
+                       check=True, capture_output=True)
+        _CERTIFICATO.update(cert=cert, chiave=chiave)
+    return _CERTIFICATO["cert"], _CERTIFICATO["chiave"]
+
+
+def server_tls(prova, vuole_un_certificato=False, chiude_subito=False):
+    """Un server su 127.0.0.1, a una porta qualunque, chiuso a fine prova. Restituisce la porta.
+    vuole_un_certificato: come il TAK Server sulla 8443, rifiuta chi non presenta un certificato (un avviso del
+    protocollo: chi chiede capisce lo stesso che e' acceso). chiude_subito: come il proxy di Docker quando nel
+    contenitore nessuno ascolta, accetta il collegamento e lo chiude."""
+    import socket
+    import ssl
+    import threading
+    contesto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    contesto.load_cert_chain(*_certificato_di_prova())
+    if vuole_un_certificato:
+        contesto.maximum_version = ssl.TLSVersion.TLSv1_2      # cosi' il rifiuto arriva durante l'inizio
+        contesto.verify_mode = ssl.CERT_REQUIRED
+        contesto.load_verify_locations(_certificato_di_prova()[0])
+    ascolto = socket.socket()
+    ascolto.bind(("127.0.0.1", 0))
+    ascolto.listen(16)
+
+    def servi():
+        while True:
+            try:
+                c, _ = ascolto.accept()
+            except OSError:
+                return
+            if chiude_subito:
+                c.close()
+                continue
+            try:
+                c.settimeout(5)
+                with contesto.wrap_socket(c, server_side=True) as t:
+                    t.recv(1)
+            except (OSError, ValueError):
+                pass
+            finally:
+                c.close()
+    threading.Thread(target=servi, daemon=True).start()
+    prova.addCleanup(ascolto.close)
+    return ascolto.getsockname()[1]

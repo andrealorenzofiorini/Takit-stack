@@ -88,3 +88,5 @@ costruisci() {   # nome dell'immagine, file di costruzione, descrizione
 }
 costruisci takit/tak-db docker/Dockerfile.hardened-takserver-db "il database"
 costruisci takit/takserver docker/Dockerfile.hardened-takserver "il TAK Server"
+
+federazione_mai_vuota || exit 1

@@ -206,6 +206,55 @@ class Certificato:
         return False
 
 
+# L'autorita' segnaposto (dalla alfa.30). Il TAK Server usa il deposito delle autorita' della federazione anche per un
+# connettore della sua parte web (8444): se il deposito e' vuoto la parte web non parte (8443, 8446, portale). Il
+# 20/11/2026 in laboratorio "Accendi la federazione" aveva tolto l'autorita' di questo stesso server, l'unica: alla
+# ripartenza dopo, la parte web non e' partita. Prima di togliere un'autorita' qui si mette sempre il segnaposto: un'autorita'
+# fatta su questo server e di cui nessuno ha la chiave (buttata appena fatta), che non fa entrare nessuno. La fa anche
+# il modulo del TAK Server (servizi/comune.sh), nello stesso file.
+SEGNAPOSTO = "takit-segnaposto-federazione"
+
+
+def segnaposto(posto) -> "Certificato":
+    pem = os.path.join(posto.files, SEGNAPOSTO + ".pem")
+    if not os.path.exists(pem):
+        with tempfile.TemporaryDirectory() as cartella:
+            codice, uscita = openssl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                                     "-keyout", os.path.join(cartella, "chiave.pem"), "-out", pem + ".nuovo", "-days", "7300",
+                                     "-subj", f"/O=takit/CN={SEGNAPOSTO}",
+                                     "-addext", "basicConstraints=critical,CA:TRUE",
+                                     "-addext", "keyUsage=critical,keyCertSign,cRLSign")
+        if codice or not os.path.exists(pem + ".nuovo"):
+            raise Errore("non riesco a fare il segnaposto per il deposito delle autorità della federazione: " + uscita[-200:])
+        os.replace(pem + ".nuovo", pem)
+        os.chmod(pem, 0o644)
+    with open(pem, encoding="utf-8") as f:
+        trovati = certificati_da_pem(f.read())
+    if not trovati:
+        raise Errore(f"il segnaposto della federazione ({pem}) non si legge")
+    return trovati[0]
+
+
+def impronta_del_segnaposto(posto) -> str:
+    """L'impronta del segnaposto, se c'e' gia' (per gli elenchi: non e' un'autorita' sconosciuta)."""
+    try:
+        with open(os.path.join(posto.files, SEGNAPOSTO + ".pem"), encoding="utf-8") as f:
+            trovati = certificati_da_pem(f.read())
+        return trovati[0].impronta if trovati else ""
+    except OSError:
+        return ""
+
+
+def tieni_il_segnaposto(tak, posto) -> str:
+    """Prima di togliere autorita' dal deposito della federazione: il segnaposto c'e', cosi' non resta mai vuoto."""
+    s = segnaposto(posto)
+    if s.impronta not in tak.autorita():
+        tak.aggiungi_autorita(s)
+        ok("messo nel deposito della federazione il segnaposto: un deposito vuoto non farebbe partire la parte web del "
+           "TAK Server, e il segnaposto non fa entrare nessuno")
+    return s.impronta
+
+
 def certificati_da_pem(testo: str) -> List[Certificato]:
     blocchi = re.findall(r"-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", testo, re.S)
     return [Certificato(base64.b64decode("".join(b.split()))) for b in blocchi]
@@ -866,6 +915,7 @@ def accendi(percorso: str, imp) -> int:
         avviso(f"la federazione non risponde: {motivo}")
     passo("Di chi si fida la federazione")
     mie = {c.impronta: c for c in posto.mie()}
+    fp_segnaposto = tieni_il_segnaposto(tak, posto)
     tolte = []
     for fp, x in tak.autorita().items():
         if fp in mie:
@@ -874,7 +924,8 @@ def accendi(percorso: str, imp) -> int:
     if tolte:
         ok("tolte le autorità di questo stesso server (" + ", ".join(tolte) + "): con quelle avrebbe potuto presentarsi come "
            "server federato qualunque dispositivo arruolato qui")
-    altre = [x for fp, x in tak.autorita().items() if fp not in {a['impronta'] for s in voce(imp)['server'] for a in s['autorita']}]
+    altre = [x for fp, x in tak.autorita().items()
+             if fp != fp_segnaposto and fp not in {a['impronta'] for s in voce(imp)['server'] for a in s['autorita']}]
     if altre:
         avviso(f"la federazione si fida anche di {len(altre)} autorità che lo stack non conosce (aggiunte dalla pagina di "
                "amministrazione del TAK Server): \"Server federati\" le elenca")
@@ -1187,6 +1238,7 @@ def togli(percorso: str, imp, righe: List[str]) -> int:
     for f in federati:
         tak.togli_federato(str(f.get("id") or ""))
         ok(f"tolto il collegamento registrato \"{f.get('name')}\"")
+    tieni_il_segnaposto(tak, posto)
     presenti = tak.autorita()
     for a in s["autorita"]:
         ci_sono = tak.canali_dell_autorita(a["impronta"])
@@ -1265,6 +1317,7 @@ def elenco(imp) -> int:
             avviso(f"\"{s['nome']}\": si sono presentati {len(nomi_certificati)} certificati diversi ({', '.join(nomi_certificati)}). "
                    "Dovrebbe essercene uno, quello del suo server (due, dopo un rinnovo): se uno non lo riconosci, togli il "
                    "server federato e aggiungilo di nuovo")
+    conosciute.add(impronta_del_segnaposto(posto))      # il segnaposto della federazione: lo mette lo stack
     estranee = [x for fp, x in autorita.items() if fp not in conosciute]
     uscite_estranee = [u for u in uscite if u.get("displayName") not in {nome_per_il_tak(s["nome"]) for s in v["server"]}]
     if estranee or uscite_estranee:

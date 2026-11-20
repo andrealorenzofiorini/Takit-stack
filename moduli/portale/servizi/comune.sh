@@ -149,7 +149,15 @@ prova_i_collegamenti() {
         echo "    Nella pagina del TAK Server premi \"Aggiorna l'installazione\", poi qui \"Aggiorna l'installazione\"." ;;
       "TAK "*)
         bene=1; echo "ERRORE: dal portale il TAK Server non si raggiunge (${resto#NON-RISPONDE })."
-        echo "    Se il TAK Server e' acceso, nella sua pagina premi \"Aggiorna l'installazione\": deve prendere il nome con cui il portale lo chiama." ;;
+        case "$resto" in
+          # il nome porta al TAK Server ma la porta e' chiusa: e' la sua parte web a non essere accesa (20/11/2026: non era
+          # partita), e rifare l'installazione del portale non serve
+          *ECONNREFUSED*|*ECONNRESET*)
+            echo "    La parte web del TAK Server (porta 8443) non è accesa: nella pagina del TAK Server c'è il motivo. Quando la"
+            echo "    sua pagina dice che risponde, qui premi \"Controlla i collegamenti del portale\"." ;;
+          *)
+            echo "    Se il TAK Server e' acceso, nella sua pagina premi \"Aggiorna l'installazione\": deve prendere il nome con cui il portale lo chiama." ;;
+        esac ;;
       "AMMINISTRATORE SI"*)
         echo "  ✔ TAK Server: il certificato del portale e' di un amministratore (certificati e revoche)" ;;
       "AMMINISTRATORE NO"*)

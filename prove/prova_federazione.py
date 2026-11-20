@@ -369,6 +369,10 @@ class Banco(unittest.TestCase):
         except OSError:
             return ""
 
+    def segnaposto(self):
+        """L'impronta dell'autorita' segnaposto (alfa.30): con lei il deposito della federazione non e' mai vuoto."""
+        return impronta(der_di(os.path.join(self.files, "takit-segnaposto-federazione.pem")))
+
     def accesa(self):
         r = self.lancia("accendi")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -395,9 +399,25 @@ class Accendere(Banco):
         # il commento e il resto non si toccano
         self.assertIn('<!-- <federation-server port="1" v2enabled="false"><tls keystoreFile="certs/vecchio.jks"/></federation-server> -->', t)
         self.assertIn('<fileExtension>pref</fileExtension>', t)
-        # la radice di questo server non resta tra quelle di cui si fida la federazione
-        self.assertEqual(self.tak["autorita"], {})
+        # la radice di questo server non resta tra quelle di cui si fida la federazione; resta il segnaposto, messo prima
+        # di toglierla: con il deposito vuoto la parte web del TAK Server non riparte (laboratorio, 20/11/2026)
+        self.assertEqual(set(self.tak["autorita"]), {self.segnaposto()})
+        domande = self.tak["domande"]
+        self.assertLess(domande.index(("POST", "/Marti/api/federatecertificates")),
+                        next(i for i, d in enumerate(domande) if d[0] == "DELETE" and "federatecertificates" in d[1]))
+        self.assertIn("messo nel deposito della federazione il segnaposto", r.stdout)
         self.assertIn("tolte le autorità di questo stesso server (prova-radice)", r.stdout)
+        with open(os.path.join(self.files, "takit-segnaposto-federazione.pem")) as f:
+            pem = f.read()
+        self.assertIn("BEGIN CERTIFICATE", pem)
+        self.assertNotIn("PRIVATE KEY", pem)
+        self.assertFalse([x for x in os.listdir(self.files) if "segnaposto" in x and x.endswith(".key")])
+        # nell'elenco non e' un'autorita' sconosciuta
+        self.assertNotIn("non scritti qui", self.lancia("elenco").stdout)
+        # accesa di nuovo: il segnaposto c'e' gia', non si carica due volte
+        prima = len([d for d in self.tak["domande"] if d == ("POST", "/Marti/api/federatecertificates")])
+        self.accesa()
+        self.assertEqual(len([d for d in self.tak["domande"] if d == ("POST", "/Marti/api/federatecertificates")]), prima)
         self.assertIn(f"risponde con il certificato del server ({NOME}), firmato da \"prova-intermedia\"", r.stdout)
         self.assertTrue(lib.federazione_accesa(self.imp()))
         self.assertIn("✔ La federazione è accesa", self.breve(r))
@@ -631,11 +651,12 @@ class Aggiungere(Banco):
         r = self.aggiungi(canali="PROVA Squadra, PROVA Main", direzione="riceve e manda")
         self.assertEqual(r.returncode, 0, r.stdout)
         fp_i, fp_r = (impronta(der_di(os.path.join(self.pki, x + ".pem"))) for x in ("altra-intermedia", "altra-radice"))
-        self.assertEqual(set(self.tak["autorita"]), {fp_i, fp_r})
+        self.assertEqual(set(self.tak["autorita"]), {fp_i, fp_r, self.segnaposto()})
         for fp in (fp_i, fp_r):
             self.assertEqual(self.tak["ca_gruppi"][fp], {"INBOUND": {"PROVA Squadra", "PROVA Main"}, "OUTBOUND": {"PROVA Squadra", "PROVA Main"}})
         caricati = [d for d in self.tak["domande"] if d == ("POST", "/Marti/api/federatecertificates")]
-        self.assertEqual(len(caricati), 2, "un file per ogni certificato: il TAK Server ne legge uno solo")
+        # uno per il segnaposto (accendendo), poi uno per ogni certificato: il TAK Server ne legge uno solo per file
+        self.assertEqual(len(caricati), 3, "un file per ogni certificato: il TAK Server ne legge uno solo")
         (s,) = self.imp().federazione["server"]
         self.assertEqual(s["nome"], "nodo-campo")
         self.assertEqual(s["autorita"], [{"impronta": fp_i, "nome": "altra-intermedia"}, {"impronta": fp_r, "nome": "altra-radice"}])
@@ -663,7 +684,7 @@ class Aggiungere(Banco):
             r = self.aggiungi(**argomenti)
             self.assertEqual(r.returncode, 1, argomenti)
             self.assertIn(atteso, r.stdout, argomenti)
-        self.assertEqual(self.tak["autorita"], {})
+        self.assertEqual(set(self.tak["autorita"]), {self.segnaposto()})
         self.assertIsNone(self.imp().federazione.get("server") or None)
 
     def test_una_catena_intera_tiene_solo_le_autorita(self):
@@ -789,7 +810,8 @@ class CanaliETogliere(Banco):
     def test_togliere_toglie_collegamento_registrazione_canali_e_autorita(self):
         r = self.lancia("togli", "nodo-campo\n")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertEqual((self.tak["uscite"], self.tak["federati"], self.tak["autorita"]), ({}, {}, {}))
+        # tolto l'ultimo server federato, nel deposito resta il segnaposto: vuoto, la parte web non ripartirebbe
+        self.assertEqual((self.tak["uscite"], self.tak["federati"], set(self.tak["autorita"])), ({}, {}, {self.segnaposto()}))
         self.assertTrue(all(not g for x in self.tak["ca_gruppi"].values() for g in x.values()))
         self.assertEqual(self.imp().federazione["server"], [])
         self.assertTrue(lib.federazione_accesa(self.imp()))

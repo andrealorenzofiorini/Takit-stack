@@ -96,6 +96,31 @@ def misura(s, imp: Impianto, mid: str) -> dict:
     return esito
 
 
+SILENZIO_TCP = 1.0     # secondi di silenzio dopo il collegamento che dicono "c'e' qualcuno che aspetta noi"
+
+
+def porta_con_qualcuno(porta: int) -> str:
+    """"" se sulla porta c'e' qualcuno che tiene il collegamento; altrimenti perche' no. Dalla alfa.30: una porta
+    pubblicata da Docker si apre sul server anche quando nel contenitore nessuno ascolta (il suo proxy accetta il
+    collegamento e lo chiude subito). Il 20/11/2026 in laboratorio una parte del TAK Server non era partita, e le prove
+    che aprivano soltanto la porta dicevano di si'."""
+    try:
+        k = socket.create_connection(("127.0.0.1", porta), timeout=ATTESA_RETE)
+    except OSError:
+        return f"la porta {porta} non accetta collegamenti"
+    chiuso = f"la porta {porta} si apre, ma il collegamento si chiude subito: dentro non ascolta nessuno"
+    try:
+        k.settimeout(SILENZIO_TCP)
+        try:
+            return chiuso if k.recv(1) == b"" else ""
+        except socket.timeout:
+            return ""
+        except OSError:
+            return chiuso
+    finally:
+        k.close()
+
+
 def _misura(s, imp: Impianto, mid: str) -> dict:
     m = s.moduli[mid]
     c = m["controllo"]
@@ -103,10 +128,9 @@ def _misura(s, imp: Impianto, mid: str) -> dict:
         return {"tipo": "ignoto", "testo": ""}
     tipo, porta = c.get("tipo"), c.get("porta")
     if tipo == "tcp" and porta:
-        try:
-            socket.create_connection(("127.0.0.1", porta), timeout=ATTESA_RETE).close()
-        except OSError:
-            return {"tipo": "errore", "testo": f"la porta {porta} non accetta collegamenti"}
+        perche = porta_con_qualcuno(porta)
+        if perche:
+            return {"tipo": "errore", "testo": perche}
         return {"tipo": "ok", "testo": f"porta {porta}"}
     if tipo == "http" and porta:
         k = http.client.HTTPConnection("127.0.0.1", porta, timeout=ATTESA_RETE)

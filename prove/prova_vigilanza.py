@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(RADICE, "console"))
 sys.path.insert(0, QUI)
 
 import controlla  # noqa: E402
+import finto  # noqa: E402
 import salute  # noqa: E402
 import takit_console as c  # noqa: E402
 import vigilanza as v  # noqa: E402
@@ -485,8 +486,11 @@ class TakServer(unittest.TestCase):
         scrivi(os.path.join(self.t, "processi"), TRE)
         self.registri = os.path.join(self.t, "dati", "nucleo-tak", "pacchetto-aperto", "tak", "logs")
         os.makedirs(self.registri)
+        # la parte web del TAK Server: dalla alfa.30 la guardia guarda che cominci un collegamento cifrato
+        self.web = str(finto.server_tls(self, vuole_un_certificato=True))
 
     def lancia(self, file, **ambiente):
+        ambiente = dict(dict(TAKIT_PORTA_DEL_SERVER=self.web), **ambiente)
         r = subprocess.run(["/bin/bash", os.path.join(RADICE, "moduli", "nucleo-tak", file)], capture_output=True, text=True, timeout=60,
                            env=dict(os.environ, TAKIT_DATI=os.path.join(self.t, "dati"), TAKIT_DOCKER=self.docker, **ambiente))
         return r.returncode, r.stdout.strip()
@@ -507,7 +511,29 @@ class TakServer(unittest.TestCase):
         self.assertTrue(azioni["database"]["ogni_notte"])
 
     def test_a_posto(self):
-        self.assertEqual(self.lancia("servizi/guardia.sh"), (0, "database pronto, programmi accesi (config, messaging, api), nessun errore di memoria"))
+        self.assertEqual(self.lancia("servizi/guardia.sh"),
+                         (0, "database pronto, programmi accesi (config, messaging, api), parte web che risponde, nessun errore di memoria"))
+
+    def test_la_parte_web_che_non_risponde_si_vede_anche_con_i_programmi_accesi(self):
+        """20/11/2026 in laboratorio: il programma "api" acceso, la sua applicazione morta partendo, la porta 8443 aperta
+        dal proxy di Docker. La guardia lo dice, e se il registro dice perche', lo dice."""
+        chiusa = str(finto.server_tls(self, chiude_subito=True))
+        codice, testo = self.lancia("servizi/guardia.sh", TAKIT_PORTA_DEL_SERVER=chiusa)
+        self.assertEqual(codice, 1)
+        self.assertEqual(testo, "la parte web del TAK Server non risponde (porte 8443 e 8446: pagina di amministrazione, portale, arruolamento)")
+        partito = subprocess.run(["date", "-u", "-d", "20 minutes ago", "+%Y-%m-%dT%H:%M:%S.000000000Z"], capture_output=True,
+                                 text=True).stdout.strip()
+        scrivi(os.path.join(self.t, "partito"), partito)
+        dieci = subprocess.run(["date", "-u", "-d", "10 minutes ago", "+%Y-%m-%d-%H:%M:%S.123"], capture_output=True, text=True).stdout.strip()
+        scrivi(os.path.join(self.registri, "takserver-api.log"),
+               f"{dieci} [main] ERROR o.apache.catalina.util.LifecycleBase - Failed to start component [Connector[\"https-jsse-nio-8444\"]]\n"
+               "Caused by: java.security.InvalidAlgorithmParameterException: the trustAnchors parameter must be non-empty\n"
+               f"{dieci} [main] ERROR o.s.b.d.LoggingFailureAnalysisReporter - \n\n***************************\n"
+               "APPLICATION FAILED TO START\n***************************\n\nDescription:\n\nThe Tomcat connector configured to "
+               "listen on port 8444 failed to start.\n")
+        codice, testo = self.lancia("servizi/guardia.sh", TAKIT_PORTA_DEL_SERVER=chiusa)
+        self.assertEqual(codice, 1)
+        self.assertIn("il deposito delle autorità della federazione (fed-truststore.jks) è vuoto", testo)
 
     def test_mentre_si_avvia_non_giudica(self):
         scrivi(os.path.join(self.t, "partito"), subprocess.run(["date", "-u", "-d", "3 minutes ago", "+%Y-%m-%dT%H:%M:%SZ"], capture_output=True, text=True).stdout)
@@ -532,6 +558,7 @@ class TakServer(unittest.TestCase):
         scrivi(os.path.join(self.t, "processi"), "PID COMMAND\n1 /bin/sh /opt/tak/avvia.sh\n")
         codice, testo = self.lancia("servizi/guardia.sh")
         self.assertEqual(codice, 0)
+        self.assertIn("parte web che risponde", testo)
         self.assertIn("non li giudico", testo)
         os.unlink(os.path.join(self.t, "processi"))                  # Docker non da' l'elenco
         self.assertEqual(self.lancia("servizi/guardia.sh")[0], 0)

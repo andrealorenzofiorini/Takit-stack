@@ -5,7 +5,9 @@
 #   2. i tre programmi del TAK Server (config, messaging, api) sono accesi: se "api" muore la 8089 resta aperta,
 #      ma arruolamento, pagina di amministrazione e portale smettono di funzionare;
 #   3. dall'ultimo controllo riuscito nessuno dei due programmi principali ha finito la sua memoria
-#      ("OutOfMemoryError: Java heap space"): dopo quell'errore il programma resta acceso ma non lavora piu' bene.
+#      ("OutOfMemoryError: Java heap space"): dopo quell'errore il programma resta acceso ma non lavora piu' bene;
+#   4. (dalla alfa.30) la parte web risponde davvero sulla 8443: il 20/11/2026 il programma "api" era acceso ma la sua
+#      applicazione non era partita, e la porta si apriva lo stesso (la tiene aperta Docker).
 # Esce con 0 se va tutto bene; l'ultima riga dice com'e' andata. Non cambia nulla sul TAK Server: il rimedio e' un
 # altro file (azioni/riparti.sh) e lo preme la guardia della console, con le sue protezioni.
 # Nei primi dieci minuti dopo un'accensione non giudica: il TAK Server ci mette alcuni minuti a partire, e
@@ -62,9 +64,14 @@ for p in messaging api; do
   fi
   echo "$lungo" > "$SEGNI/$p.letto" 2>/dev/null
 done
+QUI=$(cd "$(dirname "$0")" && pwd)
+if ! motivo=$(python3 "$QUI/risponde.py" tls "${TAKIT_PORTA_DEL_SERVER:-8443}" "$REGISTRI/takserver-api.log" "$partito" 2>/dev/null); then
+  echo "la parte web del TAK Server non risponde (porte 8443 e 8446: pagina di amministrazione, portale, arruolamento)${motivo:+: $motivo}"
+  exit 1
+fi
 if [ -z "$vede" ]; then
-  echo "database pronto, nessun errore di memoria; i programmi interni qui non si riescono a leggere e non li giudico"
+  echo "database pronto, parte web che risponde, nessun errore di memoria; i programmi interni qui non si riescono a leggere e non li giudico"
   exit 0
 fi
-echo "database pronto, programmi accesi (config, messaging, api), nessun errore di memoria"
+echo "database pronto, programmi accesi (config, messaging, api), parte web che risponde, nessun errore di memoria"
 exit 0

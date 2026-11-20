@@ -137,8 +137,17 @@ infra-TAK che hanno senso su questo impianto (l'elenco completo, con quelli non 
 
 **I moduli.** Ognuno come dice la sua scheda. Dopo due giri falliti: email. Il TAK Server ha un controllo in
 più (`moduli/nucleo-tak/servizi/guardia.sh`): database che accetta collegamenti, i tre programmi interni
-accesi (config, messaging, api), nessun "OutOfMemoryError" nei registri dall'ultimo controllo riuscito. Nei
-primi dieci minuti dopo un'accensione non giudica.
+accesi (config, messaging, api), nessun "OutOfMemoryError" nei registri dall'ultimo controllo riuscito e, dalla
+`alfa.30`, la parte web che risponde davvero sulla 8443. Nei primi dieci minuti dopo un'accensione non giudica.
+
+**Una porta che si apre non basta** (dalla `alfa.30`). Le porte pubblicate da Docker si aprono sul server anche quando
+nel contenitore nessuno ascolta: il "proxy" di Docker accetta il collegamento e lo chiude subito. Il 20/11 in
+laboratorio la parte web del TAK Server non era partita, e il controllo del modulo, l'installazione e il rimedio, che
+aprivano soltanto la porta, dicevano che rispondeva. Adesso il controllo `tcp` di una scheda conta solo se chi c'è
+dietro tiene aperto il collegamento (`salute.porta_con_qualcuno`); per la parte web del TAK Server
+`moduli/nucleo-tak/servizi/risponde.py` comincia un collegamento cifrato e, se nel registro della parte web c'è
+"APPLICATION FAILED TO START" scritto dopo l'ultima partenza, dice il motivo. Lo usano l'installazione (passo `dopo`),
+la guardia e il rimedio "Fai ripartire il TAK Server", che aspetta anche la parte web.
 
 **Il server** (`strumenti/vigilanza.py`; pagina Sorveglianza, "Controlli del server"):
 
@@ -375,6 +384,17 @@ federati si scambiano i dati dei canali scelti: posizioni, chat, oggetti, missio
   subito).
 - **"Togli un server federato"** e **"Spegni la federazione"** (azioni delicate). Spenta, autorità, canali e
   collegamenti restano scritti nel TAK Server e ripartono se la si riaccende.
+
+**Il deposito delle autorità della federazione non resta mai vuoto** (dalla `alfa.30`). Il TAK Server usa
+`fed-truststore.jks` anche per un connettore della sua parte web (8444): con il deposito vuoto la parte web non parte
+("the trustAnchors parameter must be non-empty"), e con lei la pagina di amministrazione (8443), l'arruolamento (8446) e
+il portale; i telefoni già collegati (8089) continuano. Il 20/11 in laboratorio "Accendi la federazione" (alfa.25) aveva
+tolto l'autorità di questo stesso server, che era l'unica: alla ripartenza dopo, la parte web non è partita. Adesso,
+prima di togliere un'autorità (accendendo, o togliendo un server federato), nel deposito si mette un **segnaposto**:
+`certs/files/takit-segnaposto-federazione.pem`, un'autorità fatta su questo server la cui chiave si butta appena fatta,
+quindi non fa entrare nessuno. "Server federati" non lo conta tra le autorità sconosciute. Un server con il deposito già
+vuoto si ripara con "Aggiorna l'installazione" del TAK Server: la preparazione lo trova vuoto, ci mette il segnaposto
+(con keytool, nel contenitore dell'immagine del TAK Server, senza rete) e lo fa ripartire.
 
 Il controllo del modulo (ogni 5 minuti, solo quando è accesa) guarda che `CoreConfig.xml` dica ancora accesa e che la
 porta 9001 si presenti con il certificato del server. Non guarda se i server federati sono collegati: per un nodo da

@@ -754,6 +754,19 @@ avviso in più per un commento cambiato costa poco, perché rifare l'installazio
 un avviso in meno che uno sbagliato); il controllo più preciso (l'impronta della configurazione di Docker di ogni
 contenitore) non si è fatto perché non vede quello che cambia `prepara.sh`.
 
+**La parte web del TAK Server ferma dopo "Aggiorna l'installazione": errore dello stack, alfa.25.** (laboratorio, 20/11,
+23:10: rapporto per l'assistenza) Dopo l'aggiornamento alla alfa.29 Andrea ha premuto "Aggiorna l'installazione" del TAK
+Server, come chiedeva "Da fare": il TAK Server è ripartito, ma la sua parte web no ("the trustAnchors parameter must be
+non-empty" sul connettore 8444): niente 8443, 8446 e portale; 8089 e la federazione (9001, finalmente pubblicata)
+funzionavano. Causa: "Accendi la federazione" toglie dal deposito della federazione le autorità di questo stesso server,
+e la radice era l'unica; il deposito vuoto non dà fastidio finché il TAK Server non riparte. Correzioni (alfa.30): il
+deposito non resta mai vuoto (un segnaposto senza chiave, che non apre la federazione a nessuno; la scelta di togliere le
+autorità di questo server resta, perché con loro qualunque dispositivo arruolato potrebbe presentarsi come server
+federato); l'installazione ripara un deposito già vuoto. Ed è venuto fuori un difetto più largo: **le prove dello stack
+aprivano soltanto le porte**, e una porta pubblicata da Docker si apre anche quando nel contenitore nessuno ascolta.
+Così l'installazione del TAK Server ha detto "✔ installato e acceso" con la parte web morta, e la sorveglianza non se ne
+sarebbe accorta. Regola da qui: una porta conta se chi c'è dietro tiene il collegamento (o comincia quello cifrato).
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

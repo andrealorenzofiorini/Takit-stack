@@ -361,17 +361,94 @@ PY
   fi
 }
 
-# Aspetta che il TAK Server risponda sulla sua porta 8443; se non ce la fa, dice perche'.
+# Aspetta che il TAK Server risponda sulla sua porta 8443; se non ce la fa, dice perche'. Dalla alfa.30 "risponde" vuol
+# dire che comincia un collegamento cifrato (servizi/risponde.py): la porta di un contenitore acceso si apre sul server
+# anche quando dentro nessuno ascolta, e il 20/11/2026 in laboratorio la parte web non era partita mentre questa prova,
+# che apriva soltanto la porta, diceva di si'. Se il registro della parte web dice che non e' partita, ci si ferma subito.
+QUI_COMUNE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 aspetta_il_server() {
-  local pronto=""
-  for _ in $(seq 1 90); do
-    if (exec 3<>"/dev/tcp/127.0.0.1/${TAKIT_PORTA_DEL_SERVER:-8443}") 2>/dev/null; then pronto=si; break; fi
+  local pronto="" motivo="" partito codice
+  partito=$("$D" inspect -f '{{.State.StartedAt}}' "$SERVER" 2>/dev/null) || partito=""
+  for _ in $(seq 1 "${TAKIT_GIRI_ATTESA_SERVER:-90}"); do
+    motivo=$(python3 "$QUI_COMUNE/risponde.py" tls "${TAKIT_PORTA_DEL_SERVER:-8443}" \
+             "$APERTO/tak/logs/takserver-api.log" "$partito" 2>/dev/null)
+    codice=$?
+    if [ "$codice" -eq 0 ]; then pronto=si; break; fi
+    if [ "$codice" -eq 2 ]; then break; fi
+    motivo=""
     if [ "$("$D" inspect -f '{{.State.Running}}' "$SERVER" 2>/dev/null)" != "true" ]; then break; fi
-    sleep 5
+    sleep "${TAKIT_PAUSA_ATTESA_SERVER:-5}"
   done
   if [ -z "$pronto" ]; then
-    echo "ERRORE: il TAK Server non risponde sulla porta 8443. Ultime righe del suo registro:"
-    "$D" logs --tail 25 "$SERVER" 2>&1 | nascondi || true
+    if [ -n "$motivo" ]; then
+      echo "ERRORE: la parte web del TAK Server (porte 8443 e 8446: pagina di amministrazione, portale, arruolamento) non è"
+      echo "  partita: $motivo."
+      echo "  I telefoni già collegati (porta 8089) continuano a funzionare."
+    else
+      echo "ERRORE: il TAK Server non risponde sulla porta 8443. Ultime righe del suo registro:"
+      "$D" logs --tail 25 "$SERVER" 2>&1 | nascondi || true
+    fi
     return 1
   fi
+}
+
+# ---- Il deposito delle autorita' della federazione non resta mai vuoto (dalla alfa.30).
+# Il TAK Server usa fed-truststore.jks anche per un connettore della sua parte web (8444, "fed_https"). Se il deposito e'
+# vuoto la parte web non parte ("the trustAnchors parameter must be non-empty"): niente 8443, niente arruolamento (8446),
+# niente portale; i telefoni gia' collegati (8089) continuano. Successo in laboratorio il 20/11/2026: "Accendi la
+# federazione" (alfa.25) toglie dal deposito l'autorita' di questo stesso server, che era l'unica, e alla ripartenza dopo
+# la parte web non e' partita. Da qui nel deposito c'e' sempre un'autorita' segnaposto, fatta su questo server e di cui
+# nessuno ha la chiave (buttata appena fatta): non fa entrare nessuno nella federazione.
+SEGNAPOSTO=takit-segnaposto-federazione
+segnaposto_della_federazione() {
+  local pem="$FILES/$SEGNAPOSTO.pem" chiave
+  [ -s "$pem" ] && return 0
+  chiave=$(mktemp) || return 1
+  if openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "$chiave" -out "$pem.nuovo" \
+       -days 7300 -subj "/O=takit/CN=$SEGNAPOSTO" -addext "basicConstraints=critical,CA:TRUE" \
+       -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1 && [ -s "$pem.nuovo" ]; then
+    rm -f "$chiave"; mv "$pem.nuovo" "$pem"; chmod 644 "$pem"
+    return 0
+  fi
+  rm -f "$chiave" "$pem.nuovo"
+  return 1
+}
+# keytool sul deposito della federazione, nel contenitore di un'immagine del TAK Server (sul server Java non c'e'),
+# senza rete, con la sola cartella dei certificati. La password arriva dall'ambiente, non dalla riga di comando.
+DEPOSITO_FEDERAZIONE='
+k=$(command -v keytool) || k="$(dirname "$(readlink -f "$(command -v java)")")/keytool"
+if [ "$1" = conta ]; then
+  "$k" -list -keystore /lavoro/fed-truststore.jks -storetype JKS -storepass:env P | sed -n "s/.*contains \([0-9][0-9]*\) entr.*/\1/p"
+else
+  "$k" -importcert -noprompt -trustcacerts -alias "$2" -file "/lavoro/$2.pem" -keystore /lavoro/fed-truststore.jks \
+    -storetype JKS -storepass:env P
+fi
+'
+nel_deposito_federazione() {   # conta | metti NOME
+  local immagine=takit/takserver:corrente
+  if "$D" image inspect takit/tak-ca:corrente >/dev/null 2>&1; then immagine=takit/tak-ca:corrente; fi
+  P="$PASS_CERT" "$D" run --rm --network none --user 0:0 --entrypoint /bin/bash -e P -v "$FILES:/lavoro" \
+    "$immagine" -c "$DEPOSITO_FEDERAZIONE" deposito "$@"
+}
+# Dice qualcosa solo se c'e' qualcosa da dire: un deposito che ha le sue autorita' non si nomina nemmeno.
+federazione_mai_vuota() {
+  [ -s "$FILES/fed-truststore.jks" ] || return 0     # lo crea makeRootCa.sh: se non c'e', non lo si inventa
+  local quante
+  quante=$(nel_deposito_federazione conta 2>/dev/null | tail -n 1)
+  case "$quante" in
+    ''|*[!0-9]*)
+      echo "== Federazione"
+      echo "! Non riesco a contare le autorità nel deposito della federazione: non lo tocco."; return 0 ;;
+  esac
+  [ "$quante" -gt 0 ] && return 0
+  echo "== Federazione"
+  if ! segnaposto_della_federazione || ! nel_deposito_federazione metti "$SEGNAPOSTO" >/dev/null 2>&1; then
+    echo "ERRORE: il deposito delle autorità della federazione è vuoto, e non sono riuscito a metterci il segnaposto: con il"
+    echo "  deposito vuoto la parte web del TAK Server (8443, 8446, portale) non parte."
+    return 1
+  fi
+  echo "  ✔ il deposito delle autorità della federazione era vuoto, e con un deposito vuoto la parte web del TAK Server"
+  echo "    non parte. Ci ho messo un segnaposto, che non fa entrare nessuno nella federazione"
+  # a server acceso il deposito nuovo vale solo dopo un riavvio: lo fa il passo dopo l'accensione
+  if [ "$("$D" inspect -f '{{.State.Running}}' "$SERVER" 2>/dev/null)" = "true" ]; then : > "$DA_RIAVVIARE"; fi
 }

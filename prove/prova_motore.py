@@ -1116,14 +1116,10 @@ exit 0
         self.assertEqual(self.configurazione(), prima)
 
     def con_il_server(self, file, acceso=True, porta=None, **in_piu):
-        """Lancia un file del modulo con una porta aperta al posto di quella del TAK Server (o, se e' data,
-        con la porta di un server finto). Restituisce il risultato e, in ordine, le chiamate a Docker che contano."""
-        import socket
-        ascolto = socket.socket()
-        self.addCleanup(ascolto.close)
-        ascolto.bind(("127.0.0.1", 0))
-        ascolto.listen(8)
-        ambiente = dict(dict(self.ambiente(), TAKIT_PORTA_DEL_SERVER=str(porta or ascolto.getsockname()[1]), TAKIT_ATTESA_RIAVVIO="0",
+        """Lancia un file del modulo con un server cifrato finto al posto della porta 8443 del TAK Server (o, se e' data,
+        con la porta di un server finto). Restituisce il risultato e, in ordine, le chiamate a Docker che contano.
+        Dalla alfa.30 una porta che si apre soltanto non basta: il TAK Server deve cominciare un collegamento cifrato."""
+        ambiente = dict(dict(self.ambiente(), TAKIT_PORTA_DEL_SERVER=str(porta or finto.server_tls(self)), TAKIT_ATTESA_RIAVVIO="0",
                              TAKIT_ATTESA_PARTI="0", TAKIT_ATTESA_SERVIZI="0.3"), **in_piu)
         segno = os.path.join(self.dati, "server-acceso")
         if acceso:
@@ -1135,7 +1131,6 @@ exit 0
             os.unlink(self.registro)
         r = subprocess.run(["bash", os.path.join(RADICE, "moduli", "nucleo-tak", *file)],
                            env=ambiente, capture_output=True, text=True)
-        ascolto.close()
         # in ordine: il contenitore di keytool, il riavvio, la registrazione dell'amministratore.
         # (Il certificato per gli altri moduli, che viene dopo, ha le sue prove: qui non si conta.)
         return r, [nome for riga in self.docker_chiamato().splitlines()

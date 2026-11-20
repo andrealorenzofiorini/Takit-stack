@@ -109,6 +109,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 20/11/2026, 18:36 | Andrea: "si procedi, prendi come riferimento quello che fa infratak e se puoi miglioralo" (aggiornare il TAK Server a un pacchetto nuovo) | Fatto nella sessione: console `2.0.0-alfa.27`, pagina TAK Server con "Aggiorna il TAK Server al pacchetto caricato" (controlli, backup, immagini costruite a TAK Server acceso, copia del database, scambio, controllo della versione che risponde, ritorno da solo se non risponde) e "Torna al pacchetto di prima"; con lo stesso pacchetto rifà le immagini. Provato con un Docker e un TAK Server finti e con un server cifrato vero per la domanda della versione. **Mai provato con un pacchetto vero** (vedi sotto, "Aggiornare il pacchetto del TAK Server") |
 | 20/11/2026, 21:24 | Andrea, dal laboratorio: "Server federati" dice "sulla porta 9001 rifiuta il collegamento" con la federazione accesa; il punto di ritorno della alfa.27 è "una grande cazzata"; Riepilogo a due colonne e "Aggiungi o togli" da cambiare; "Cosa puoi fare" da migliorare; Caddy deve mostrare tutti gli indirizzi, "eventualmente modificabili" | Fatto nella sessione, console `2.0.0-alfa.28`: il punto di ritorno resta una versione che funzionava (un tentativo non riuscito non lo tocca); la porta 9001 era quasi certamente non pubblicata dal contenitore del TAK Server, nato prima della alfa.25 (i pulsanti adesso lo distinguono, "Accendi" rifà il contenitore); Riepilogo a una colonna, "Catalogo dei moduli", segni ed etichette nei pulsanti; pagina Ingresso con tutti gli indirizzi e il cambio del nome di console, portale e Node-RED, provato prima di farlo. **Da provare sul laboratorio** (vedi sotto, "La alfa.28 in laboratorio") |
 | 20/11/2026, 22:40 | Andrea: "si fallo" (l'avviso fisso per i moduli da reinstallare) | Fatto nella sessione, console `2.0.0-alfa.29`: ogni installazione annota i file con cui è stata fatta; se un aggiornamento dello stack li cambia, "Da fare" dice "va aggiornata l'installazione" con il pulsante. Per i moduli installati prima le impronte si ricostruiscono dal registro di git al primo aggiornamento. **Da vedere sul laboratorio**: dopo l'aggiornamento alla alfa.29 il TAK Server deve comparire in "Da fare" (passi in "La alfa.28 in laboratorio") |
+| 20/11/2026, 23:10 | Andrea, dopo l'aggiornamento alla alfa.29: "Controlla i collegamenti del portale" dice "porta 8443 chiusa" (rapporto delle 22:09) | **Errore dello stack (alfa.25), visto adesso.** "Accendi la federazione" aveva tolto dal deposito delle autorità della federazione la radice di questo server, l'unica; alla ripartenza chiesta da "Da fare" (22:05) la parte web del TAK Server non è partita ("the trustAnchors parameter must be non-empty", connettore 8444): niente 8443, 8446 e portale. Funzionavano 8089 e la federazione sulla 9001 (la correzione della alfa.28 c'è: "Federation server (v2/https) started, listening on port 9001"). L'installazione ha detto "✔" perché provava solo ad aprire la porta, che Docker tiene aperta. Corretto nella console `2.0.0-alfa.30` (vedi sotto, "La alfa.30 in laboratorio") |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -910,6 +911,18 @@ liberi sul disco, più la grandezza del database. Passi:
 Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiornamenti del sistema operativo delle
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
+
+**La alfa.30 in laboratorio: rimettere in piedi la parte web del TAK Server (dal 20/11, 23:30, da fare subito).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.30` o successiva.
+2. Riepilogo, "Da fare": "TAK Server: va aggiornata l'installazione". "Aggiorna l'installazione", "Sì, aggiorna". Atteso
+   nelle righe, sotto "Federazione": "il deposito delle autorità della federazione era vuoto ... Ci ho messo un
+   segnaposto"; poi "Riavvio del TAK Server" e "✔ ripartito: risponde sulla porta 8443" (adesso vuol dire che la parte
+   web ha cominciato un collegamento cifrato, non solo che la porta si apre). Qualche minuto.
+3. Portale, "Controlla i collegamenti del portale". Atteso: "✔ TAK Server: il portale ci entra con il suo certificato".
+4. Federazione, "Server federati". Atteso: "risponde sulla porta 9001" e niente "autorità che lo stack non conosce" (il
+   segnaposto lo conosce).
+5. Se al passo 2 c'è un errore, incollare le righe: adesso dice il motivo preso dal registro della parte web.
 
 **La alfa.28 e la alfa.29 in laboratorio (dal 20/11 sera, da fare).** Passi:
 
