@@ -152,6 +152,10 @@ button:focus-visible,summary:focus-visible,a:focus-visible,[tabindex]:focus-visi
 .campi p{margin:8px 0 0}.campi p.sopra{margin:0 0 14px}
 .campi input.corto{max-width:7em;text-transform:uppercase}
 .campi input::placeholder{text-transform:none;color:var(--tenue)}
+.campi textarea{width:100%;box-sizing:border-box;min-height:9.5em;padding:10px 12px;border-radius:10px;border:1px solid var(--bordo);background:var(--carta);color:var(--testo);font:12px/1.45 var(--mono);resize:vertical}
+.campi textarea:focus-visible{outline:3px solid var(--accento);outline-offset:2px}
+.campi .da-file{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 0}
+.campi .da-file input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .sbaglio{color:var(--male);font-weight:600}
 button.deciso{background:var(--accento);color:var(--accento-t);border-color:var(--accento);font-weight:650}
 button.deciso:hover:not(:disabled){filter:brightness(1.08)}
@@ -927,7 +931,27 @@ function cartaControlli(gruppo,titolo){
 const REGOLA_PASSWORD="Almeno 12 caratteri, senza lettere accentate. Mescola maiuscole, minuscole, cifre o segni; oppure una frase di almeno 20 caratteri.";
 const REGOLE_CAMPO={testo:"",nome:"Senza spazi, da 5 a 40 caratteri: lettere, cifre e trattini.",paese:"Due lettere: per l'Italia IT.",
   utente:"Lettere senza accento, cifre, punto, trattino e trattino basso.",
-  email:"",indirizzi:"Se sono più di uno, separali con una virgola.",riga:"Scritto di seguito, senza spazi."};
+  email:"",indirizzi:"Se sono più di uno, separali con una virgola.",riga:"Scritto di seguito, senza spazi.",
+  canali:"Uno o più, separati da una virgola, scritti come nel TAK Server.",
+  certificato:"Incolla il testo da -----BEGIN CERTIFICATE----- a -----END CERTIFICATE----- (anche più di uno), oppure scegli il file (.pem, .crt, .cer)."};
+/* il campo "certificato" (formato 10): alla console va solo il base64 di ogni certificato, separati da una virgola.
+   Una chiave privata non parte mai: chi la incolla per sbaglio lo sa subito, e non lascia la pagina */
+function certificatiDa(testo){
+  if(/PRIVATE KEY/.test(testo))return {errore:"questa è una chiave privata, non un certificato: non va data a nessuno. Serve il file dell'autorità dell'altro server (.pem)."};
+  const blocchi=[...testo.matchAll(/-----BEGIN CERTIFICATE-----([\s\S]*?)-----END CERTIFICATE-----/g)].map(x=>x[1].replace(/\s+/g,""));
+  if(!blocchi.length)return {errore:"non trovo nessun certificato: serve il testo da -----BEGIN CERTIFICATE----- a -----END CERTIFICATE-----."};
+  if(blocchi.length>10)return {errore:"ci sono più di dieci certificati: servono solo quelli dell'autorità."};
+  if(blocchi.some(b=>!/^[A-Za-z0-9+/]+={0,2}$/.test(b)||b.length%4))return {errore:"uno dei certificati non si legge: incollalo di nuovo, tutto intero."};
+  return {valore:blocchi.join(",")};
+}
+/* un file scelto dal telefono o dal computer: testo (PEM) com'e', binario (DER) trasformato nel suo testo */
+async function testoDelCertificato(file){
+  if(file.size>65536)throw new Error("il file è troppo grande per essere un certificato");
+  const b=new Uint8Array(await file.arrayBuffer());
+  if(b[0]===0x30){let s="";for(const x of b)s+=String.fromCharCode(x);
+    return "-----BEGIN CERTIFICATE-----\n"+btoa(s).match(/.{1,64}/g).join("\n")+"\n-----END CERTIFICATE-----\n";}
+  return new TextDecoder("utf-8").decode(b);
+}
 /* quello che e' stato scritto nei campi che non sono segreti resta finche' la pagina e' aperta: se un pulsante non
    riesce per un errore di battitura, riaprendolo si corregge quello e non si riscrive tutto */
 const scritti=new Map();
@@ -938,12 +962,12 @@ const REGOLA_TESTI="Si scrive tutto senza lettere accentate: solo lettere, cifre
    restano nella pagina; gli altri campi sono dati che restano, e si ritrovano gia' scritti la volta dopo */
 function apriCampi(zona,m,a,ritorno){
   campiAperti=true;zona.className="campi";zona.hidden=false;
-  const f=el("form");f.noValidate=true;f.autocomplete="off";const coppie=[],semplici=[],segrete=[];
+  const f=el("form");f.noValidate=true;f.autocomplete="off";const coppie=[],semplici=[],segrete=[],certificati=[];
   if(a.titolo)f.append(el("p","sopra",a.titolo));
   if(a.conferma)f.append(el("p","sbaglio sopra",a.conferma));
   /* la regola dei testi semplici si dice solo se i campi da scrivere sono tutti di quel genere: in un modulo che
      chiede anche un indirizzo email direbbe una cosa non vera */
-  const daScrivere=a.chiede.filter(c=>c.tipo!=="password-nuova"&&c.tipo!=="password");
+  const daScrivere=a.chiede.filter(c=>c.tipo!=="password-nuova"&&c.tipo!=="password"&&c.tipo!=="certificato");
   if(daScrivere.length&&daScrivere.every(c=>c.tipo==="testo"||c.tipo==="nome"||c.tipo==="paese"))f.append(el("p","tenue sopra",REGOLA_TESTI));
   for(const c of a.chiede){
     const base="campo-"+m.id+"-"+a.id+"-"+c.id;
@@ -952,12 +976,27 @@ function apriCampi(zona,m,a,ritorno){
     if(c.tipo==="password-nuova"){
       const uno=nuovo(base,c.nome,"password"),due=nuovo(base+"-2","Scrivila di nuovo","password");uno.maxLength=due.maxLength=128;
       coppie.push({c,uno,due});f.append(el("p","tenue",(c.descrizione?c.descrizione+" ":"")+REGOLA_PASSWORD));
+    }else if(c.tipo==="certificato"){
+      /* un certificato (formato 10): un riquadro dove incollarlo e un pulsante per prenderlo da un file */
+      const l=el("label",null,c.nome);l.htmlFor=base;const area=el("textarea");area.id=base;area.spellcheck=false;area.rows=7;
+      area.setAttribute("autocapitalize","none");area.setAttribute("autocorrect","off");area.placeholder="-----BEGIN CERTIFICATE-----";
+      area.value=scritti.get(base)||"";f.append(l);f.append(area);
+      const riga=el("div","da-file"),scelta=el("input"),bottone=el("button",null,"Prendi da un file");
+      scelta.type="file";scelta.accept=".pem,.crt,.cer,.txt";scelta.tabIndex=-1;bottone.type="button";
+      const nome=el("span","tenue","");riga.append(bottone);riga.append(nome);riga.append(scelta);f.append(riga);
+      bottone.addEventListener("click",()=>scelta.click());
+      scelta.addEventListener("change",async()=>{const file=scelta.files&&scelta.files[0];if(!file)return;
+        try{area.value=await testoDelCertificato(file);nome.textContent=file.name;sb.hidden=true;}
+        catch(e){sb.textContent=maiuscola(e.message)+".";sb.hidden=false;}
+        scelta.value="";area.focus();});
+      certificati.push({c,i:area});
+      const aiuto=((c.descrizione?c.descrizione+" ":"")+REGOLE_CAMPO.certificato).trim();f.append(el("p","tenue",aiuto));
     }else if(c.tipo==="password"){
       /* una password che esiste gia' (formato 7): si scrive una volta, com'e', e non resta nella pagina */
       const i=nuovo(base,c.nome,"password");i.maxLength=128;segrete.push({c,i});
       if(c.descrizione)f.append(el("p","tenue",c.descrizione));
     }else{
-      const lunghi=c.tipo==="email"||c.tipo==="indirizzi"||c.tipo==="riga";
+      const lunghi=c.tipo==="email"||c.tipo==="indirizzi"||c.tipo==="riga"||c.tipo==="canali";
       const i=nuovo(base,c.nome,"text");i.maxLength=c.tipo==="paese"?2:c.tipo==="nome"?40:lunghi?128:64;i.value=c.risposta||scritti.get(base)||"";
       if(lunghi||c.tipo==="utente"){i.autocapitalize="none";i.setAttribute("autocorrect","off");}
       if(c.esempio)i.placeholder=c.tipo==="paese"?c.esempio:"Per esempio: "+c.esempio;if(c.tipo==="paese")i.className="corto";
@@ -981,6 +1020,11 @@ function apriCampi(zona,m,a,ritorno){
       if(!v)return sbaglia(x.c.nome+": va scritto.",x.i);
       x.i.value=v;campi[x.c.id]=v;scritti.set(x.i.id,v);
     }
+    for(const x of certificati){
+      const letti=certificatiDa(x.i.value);
+      if(letti.errore)return sbaglia(x.c.nome+": "+letti.errore,x.i);
+      scritti.set(x.i.id,x.i.value);campi[x.c.id]=letti.valore;
+    }
     for(const x of segrete){
       if(!x.i.value)return sbaglia(x.c.nome+": va scritta.",x.i);
       campi[x.c.id]=x.i.value;
@@ -994,11 +1038,11 @@ function apriCampi(zona,m,a,ritorno){
     try{const d=await chiedi("/api/azione",{modulo:m.id,azione:a.id,campi});
       chiudi();ultimoErrore="";atteso=d.id||null;attesoDa=Date.now();ripreso=false;ricorda(atteso);stato.in_coda=true;
       disegna(true);window.scrollTo({top:0,behavior:"smooth"});await aggiorna();}
-    catch(e){vai2.disabled=false;const primo=(semplici[0]&&semplici[0].i)||(segrete[0]&&segrete[0].i)||(coppie[0]&&coppie[0].uno);
-      const dove=semplici.find(x=>e.message.startsWith(x.c.nome+":"));
+    catch(e){vai2.disabled=false;const primo=(semplici[0]&&semplici[0].i)||(certificati[0]&&certificati[0].i)||(segrete[0]&&segrete[0].i)||(coppie[0]&&coppie[0].uno);
+      const dove=semplici.concat(certificati).find(x=>e.message.startsWith(x.c.nome+":"));
       sbaglia(e.message.charAt(0).toUpperCase()+e.message.slice(1)+(/[.!?]$/.test(e.message)?"":"."),dove?dove.i:primo);}
   });
-  zona.replaceChildren(f);const primo=(semplici[0]&&semplici[0].i)||(segrete[0]&&segrete[0].i)||(coppie[0]&&coppie[0].uno);if(primo)primo.focus();
+  zona.replaceChildren(f);const primo=(semplici[0]&&semplici[0].i)||(certificati[0]&&certificati[0].i)||(segrete[0]&&segrete[0].i)||(coppie[0]&&coppie[0].uno);if(primo)primo.focus();
 }
 function filaAzione(contenitore,m,a,classe){
   const zona=el("div","conferma");zona.hidden=true;
@@ -1101,8 +1145,10 @@ function pannelloModulo(p,m){
   /* della sorveglianza si vede "Sospendi gli avvisi" oppure "Riaccendi gli avvisi", secondo come stanno adesso */
   const azioni=(delloStack(m)?m.azioni.filter(a=>a.id!==(fuori?"disattiva":"attiva")):m.azioni)
     .filter(a=>m.id!=="sorveglianza"||(a.id!==(stato.pausa_avvisi?"pausa":"riprendi")&&a.id!==(stato.rimedi_fermi?"ferma-rimedi":"riaccendi-rimedi")));
-  const grande=a=>a.evidenza&&!a.conferma&&!chiede(a)&&(!fuori||a.id==="attiva");
-  const principali=azioni.filter(grande), delicate=azioni.filter(a=>a.conferma);
+  /* il pulsante che mette in uso un pezzo dello stack resta grande anche se chiede conferma (la federazione fa ripartire
+     il TAK Server): la conferma si apre sotto di lui, invece di stare chiusa tra le azioni delicate */
+  const grande=a=>a.evidenza&&!chiede(a)&&(!a.conferma||(fuori&&a.id==="attiva"))&&(!fuori||a.id==="attiva");
+  const principali=azioni.filter(grande), delicate=azioni.filter(a=>a.conferma&&!principali.includes(a));
   /* quello che lo stack fa gia' da solo (ogni notte, o quando la guardia lo ritiene) non serve a prima vista */
   const daSolo=a=>!a.conferma&&!grande(a)&&(a.ogni_notte||a.da_solo);
   const altre=azioni.filter(a=>!a.conferma&&!grande(a)&&!daSolo(a)), daSole=azioni.filter(daSolo);
@@ -1115,7 +1161,13 @@ function pannelloModulo(p,m){
         conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Fallo quando nessuno lo sta usando.",fai:di("aggiorna","Aggiorna alla "+ver.ultima)}});
   }
   for(const a of principali){
-    const z=el("div","gruppo");z.append(pulsante(a.nome,"primo",()=>lancia({modulo:m.id,azione:a.id},null,a.nome)));
+    const z=el("div","gruppo");
+    if(a.conferma){const zona=el("div","conferma");zona.hidden=true;
+      const b=pulsante(a.nome,"primo",()=>{zona.hidden=false;zona.replaceChildren(el("div",null,a.conferma));const g=el("div","riga");
+        g.append(pulsante("Sì, procedi","deciso",()=>{zona.hidden=true;lancia({modulo:m.id,azione:a.id},null,a.nome);}));
+        g.append(pulsante("Annulla","",()=>{zona.hidden=true;b.focus();}));zona.append(g);g.firstChild.focus();});
+      z.append(b);z.append(zona);}
+    else z.append(pulsante(a.nome,"primo",()=>lancia({modulo:m.id,azione:a.id},null,a.nome)));
     if(a.descrizione){const [b,p]=tendina(a.nome,a.descrizione);z.classList.add("con-info","grande");z.append(b,p);}k.append(z);
   }
   if(altre.length||m.apri){

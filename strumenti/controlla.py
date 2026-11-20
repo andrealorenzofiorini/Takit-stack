@@ -25,8 +25,8 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 9                # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 10               # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)  # i formati che si leggono: le schede dei formati vecchi restano valide
 # dal formato 9 (20/11/2026) un dato esportato puo' dire come si rimette ("rimetti": un file .sh del modulo, lanciato
 # dal ripristino a modulo spento, con TAKIT_COPIA_CARTELLA = la cartella con quello che l'esportazione aveva lasciato),
 # e un pulsante puo' durare piu' dei 15 minuti di tutti gli altri ("minuti_massimi", fino a 90: rimettere un backup)
@@ -80,7 +80,7 @@ CHIAVI_PROFILO_FACOLTATIVE = ("estende", "domande_aperte", "aggiuntivi")
 # I pezzi dello stack di cui si puo' fare a meno: un profilo li puo' mettere tra gli aggiuntivi. Non hanno
 # servizi da installare: "in uso" vuol dire che nel file dell'impianto c'e' la loro voce (impianto.in_uso).
 # Degli altri pezzi dello stack (la console, la sorveglianza) non si fa a meno.
-SI_PUO_FARE_SENZA = ("posta", "copie", "icaro")
+SI_PUO_FARE_SENZA = ("posta", "copie", "icaro", "federazione")
 CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina", "icona")   # facoltative, dal formato 2
 # i disegni che la console sa fare: la scheda ne sceglie uno per nome
 ICONE = ("porta", "chiave", "server", "persone", "busta", "schermo", "archivio", "occhio", "antenna", "telefono",
@@ -111,6 +111,11 @@ TIPI_CAMPO = ("password-nuova", "testo", "nome", "paese")
 # indirizzo email. "indirizzi": da uno a dieci indirizzi email, separati da una virgola. "riga": una riga senza
 # spazi di caratteri della tastiera (un nome utente dato da un altro servizio, un codice).
 TIPI_CAMPO_FORMATO_7 = ("password", "utente", "email", "indirizzi", "riga")
+# Dal formato 10 (20/11/2026, per la federazione) due tipi in piu', solo nei pulsanti. "certificato": uno o piu'
+# certificati pubblici (l'autorita' di un altro server), incollati o presi da un file; la pagina li riduce ai loro
+# base64 separati da una virgola, che arrivano al file del pulsante su una riga. "canali": da 1 a 10 canali del TAK
+# Server, separati da una virgola, scritti come nel TAK Server (con gli spazi).
+TIPI_CAMPO_FORMATO_10 = ("certificato", "canali")
 TIPI_CAMPO_DA_CONSERVARE = ("testo", "nome", "paese")     # quelli che si possono chiedere all'installazione
 CAMPI_MASSIMI = 8
 CHIAVI_CAMPO = ("id", "nome", "descrizione", "tipo", "esempio")
@@ -272,20 +277,30 @@ def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO) -> L
         if not isinstance(c.get("descrizione"), str) or len(c["descrizione"]) > 300:
             errori.append(f"{campo}: serve una 'descrizione' (anche vuota, al massimo 300 caratteri)")
         if c.get("tipo") not in tipi:
-            dal_7 = f" ('{c.get('tipo')}' c'e' dal formato 7, e solo nei pulsanti)" if c.get("tipo") in TIPI_CAMPO_FORMATO_7 else ""
-            errori.append(f"{campo}: 'tipo' deve essere uno tra {', '.join(tipi)}{dal_7}")
+            dal = (f" ('{c.get('tipo')}' c'e' dal formato 7, e solo nei pulsanti)" if c.get("tipo") in TIPI_CAMPO_FORMATO_7 else
+                   f" ('{c.get('tipo')}' c'e' dal formato 10, e solo nei pulsanti)" if c.get("tipo") in TIPI_CAMPO_FORMATO_10 else "")
+            errori.append(f"{campo}: 'tipo' deve essere uno tra {', '.join(tipi)}{dal}")
         if "esempio" in c and (not isinstance(c["esempio"], str) or not c["esempio"].strip() or len(c["esempio"]) > 64):
             errori.append(f"{campo}: 'esempio' deve essere un breve testo di esempio (al massimo 64 caratteri)")
+    # un certificato e' lungo: uno per pulsante, cosi' una richiesta resta piccola
+    if sum(1 for c in chiede if isinstance(c, dict) and c.get("tipo") == "certificato") > 1:
+        errori.append(f"{qui}: un pulsante puo' chiedere un solo campo 'certificato'")
     return errori
 
 
-def _controlla_consegna(qui: str, consegna) -> List[str]:
-    """Il file che un'azione lascia da scaricare, una volta sola (formato 4)."""
+def _controlla_consegna(qui: str, consegna, con_dominio: bool = False) -> List[str]:
+    """Il file che un'azione lascia da scaricare, una volta sola (formato 4). Dal formato 10 il nome puo' contenere
+    una volta {dominio}: la console ci scrive il dominio del server (per esempio federazione-lab.takit.org.pem), cosi'
+    due file presi da due server non si confondono."""
     if not isinstance(consegna, dict):
         return [f"{qui}: 'consegna' deve essere un oggetto"]
     errori = [f"{qui}: voce '{k}' non prevista in 'consegna'" for k in sorted(consegna) if k not in CHIAVI_CONSEGNA]
-    if not isinstance(consegna.get("nome"), str) or not RE_NOME_CONSEGNA.match(consegna["nome"]):
-        errori.append(f"{qui}: 'consegna.nome' deve essere il nome del file da scaricare (per esempio certificato.p12)")
+    nome = consegna.get("nome")
+    if isinstance(nome, str) and con_dominio and nome.count("{dominio}") == 1:
+        nome = nome.replace("{dominio}", "dominio")
+    if not isinstance(nome, str) or not RE_NOME_CONSEGNA.match(nome):
+        dal_10 = " ({dominio} nel nome c'e' dal formato 10)" if isinstance(nome, str) and "{dominio}" in nome and not con_dominio else ""
+        errori.append(f"{qui}: 'consegna.nome' deve essere il nome del file da scaricare (per esempio certificato.p12){dal_10}")
     if not isinstance(consegna.get("descrizione"), str) or len(consegna["descrizione"]) > 300:
         errori.append(f"{qui}: 'consegna.descrizione' deve essere una frase (anche vuota, al massimo 300 caratteri)")
     minuti = consegna.get("minuti")
@@ -334,9 +349,10 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
                 errori.append(f"{qui}: 'minuti_massimi' e' un numero da 16 a {MINUTI_MASSIMI}: per quanti minuti il pulsante "
                               "puo' lavorare (senza, 15 come tutti)")
         if "chiede" in a and "chiede" in permesse:
-            errori += _controlla_chiede(qui, a["chiede"], TIPI_CAMPO + TIPI_CAMPO_FORMATO_7 if almeno(m, 7) else TIPI_CAMPO)
+            tipi = TIPI_CAMPO + (TIPI_CAMPO_FORMATO_7 if almeno(m, 7) else ()) + (TIPI_CAMPO_FORMATO_10 if almeno(m, 10) else ())
+            errori += _controlla_chiede(qui, a["chiede"], tipi)
         if "consegna" in a and "consegna" in permesse:
-            errori += _controlla_consegna(qui, a["consegna"])
+            errori += _controlla_consegna(qui, a["consegna"], almeno(m, 10))
         if "ogni_notte" in a and "ogni_notte" in permesse:
             # un pulsante che lo stack preme anche da solo: di notte non c'e' nessuno a rispondere
             if a["ogni_notte"] is not True:

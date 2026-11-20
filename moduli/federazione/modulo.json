@@ -1,23 +1,185 @@
 {
-  "formato": 2,
+  "formato": 10,
   "id": "federazione",
   "nome": "Federazione",
   "icona": "nodi",
-  "descrizione": "Collega un nodo da campo al server centrale: quando c'è un'uscita su internet i due server si riallineano.",
+  "descrizione": "Collega questo TAK Server ad altri server TAK (un nodo da campo, un'altra stazione, un altro ente): i canali scelti passano da un server all'altro, nelle due direzioni o in una sola. È la federazione del TAK Server, versione 2, sulla porta 9001.",
   "tipo": "servizio",
-  "stato": "previsto",
-  "oggi": {"fornitore": "nessuno", "nota": "Non installata. infra-TAK offre un modulo Federation Hub. Come si comporta con un collegamento che va e viene è da provare."},
-  "origine": {"progetto": "TAK Server", "indirizzo": "https://tak.gov", "licenza": "da verificare", "uso": "pacchetto-ufficiale"},
-  "richiede": ["nucleo-tak"],
-  "offre": ["tak-federazione"],
-  "usa": ["tak-dati"],
+  "stato": "in-lavorazione",
+  "oggi": {
+    "fornitore": "nessuno",
+    "nota": "Sul server takit la federazione non è accesa."
+  },
+  "origine": {
+    "progetto": "takit-stack",
+    "indirizzo": "",
+    "licenza": "AGPL-3.0",
+    "uso": "interno",
+    "nota": "Usa la federazione del TAK Server attraverso la sua API, come la sua pagina di amministrazione (guida ufficiale, capitolo 12). Solo accendere e spegnere cambiano CoreConfig.xml, a TAK Server fermo."
+  },
+  "richiede": [
+    "nucleo-tak"
+  ],
+  "offre": [
+    "tak-federazione"
+  ],
+  "usa": [
+    "tak-api"
+  ],
   "usa_se_presente": [],
-  "indirizzi": [
-    {"tipo": "porta", "valore": 9001, "accesso": "certificato"}
-  ],
+  "indirizzi": [],
   "segreti": [],
-  "dati": [
-    {"nome": "certificati di federazione", "tipo": "cartella", "nota": "I certificati con cui i due server si riconoscono."}
-  ],
-  "controllo": {"tipo": "stato", "bersaglio": "collegamento con il server centrale"}
+  "dati": [],
+  "controllo": {
+    "tipo": "stato",
+    "bersaglio": "federazione accesa e in ascolto sulla porta 9001",
+    "file": "controllo/stato.sh"
+  },
+  "azioni": [
+    {
+      "id": "attiva",
+      "nome": "Accendi la federazione",
+      "descrizione": "Accende la federazione del TAK Server (versione 2, porta 9001). Il TAK Server riparte una volta. Poi si fida solo dei server federati che aggiungi qui: le autorità di questo stesso server vengono tolte dalla federazione.",
+      "file": "azioni/accendi.sh",
+      "argomenti": [],
+      "evidenza": true,
+      "conferma": "Accendere la federazione? Il TAK Server riparte una volta: due-cinque minuti in cui i telefoni si scollegano e rientrano da soli.",
+      "minuti_massimi": 20
+    },
+    {
+      "id": "elenco",
+      "nome": "Server federati",
+      "descrizione": "Dice quali server federati ci sono, con le loro autorità e i loro canali, e chi è collegato adesso. Dice anche se nel TAK Server qualcosa è stato cambiato dalla sua pagina di amministrazione. Non cambia niente.",
+      "file": "azioni/elenco.sh",
+      "argomenti": [],
+      "evidenza": true
+    },
+    {
+      "id": "dati",
+      "nome": "Dati di questo server per la federazione",
+      "descrizione": "Prepara il file da dare all'amministratore dell'altro server: indirizzo, porta e autorità di questo server. Non contiene segreti.",
+      "file": "azioni/dati.sh",
+      "argomenti": [],
+      "consegna": {
+        "nome": "federazione-{dominio}.pem",
+        "descrizione": "I dati di questo server per la federazione: indirizzo, porta e autorità. Non contiene segreti: si può mandare anche per email.",
+        "minuti": 30
+      }
+    },
+    {
+      "id": "aggiungi",
+      "nome": "Aggiungi un server federato",
+      "descrizione": "Fa fidare la federazione dell'autorità di un altro server e sceglie i canali da condividere con lui. Non lo collega: si collega uno dei due, una volta sola.",
+      "file": "azioni/aggiungi.sh",
+      "argomenti": [],
+      "chiede": [
+        {
+          "id": "nome",
+          "nome": "Nome del server federato",
+          "tipo": "nome",
+          "esempio": "nodo-campo",
+          "descrizione": "Come lo chiami qui, per esempio nodo-campo o stazione-como."
+        },
+        {
+          "id": "autorita",
+          "nome": "Autorità dell'altro server",
+          "tipo": "certificato",
+          "descrizione": "Il file che ti ha dato il suo amministratore. Con lo stack è \"Dati di questo server per la federazione\"; da un TAK Server senza lo stack, il suo ca.pem."
+        },
+        {
+          "id": "canali",
+          "nome": "Canali da condividere",
+          "tipo": "canali",
+          "esempio": "PROVA Squadra",
+          "descrizione": "I canali di questo server in cui arriva quello che manda l'altro e da cui parte quello che va all'altro. Per il gruppo \"tak_PROVA Squadra\" il canale è \"PROVA Squadra\"."
+        },
+        {
+          "id": "direzione",
+          "nome": "Direzione",
+          "tipo": "testo",
+          "esempio": "entrambe",
+          "descrizione": "entrambe (riceve e manda), manda (solo da qui all'altro), riceve (solo dall'altro a qui)."
+        }
+      ]
+    },
+    {
+      "id": "collegati",
+      "nome": "Collegati a un server federato",
+      "descrizione": "Questo server si collega a un server federato già aggiunto, e riprova da solo ogni 30 secondi se il collegamento cade. Serve solo da una delle due parti: quella che raggiunge l'altra.",
+      "file": "azioni/collegati.sh",
+      "argomenti": [],
+      "chiede": [
+        {
+          "id": "nome",
+          "nome": "Nome del server federato",
+          "tipo": "nome",
+          "esempio": "nodo-campo",
+          "descrizione": "Quello scritto in \"Aggiungi un server federato\"."
+        },
+        {
+          "id": "indirizzo",
+          "nome": "Indirizzo dell'altro server",
+          "tipo": "riga",
+          "esempio": "takserver.esempio.org",
+          "descrizione": "Il nome scritto nel suo certificato, non il numero IP: per un server con lo stack, takserver.<il suo dominio>. Aggiungi :porta solo se non è 9001."
+        }
+      ]
+    },
+    {
+      "id": "canali",
+      "nome": "Cambia i canali di un server federato",
+      "descrizione": "Cambia i canali condivisi con un server federato, anche se è collegato adesso.",
+      "file": "azioni/canali.sh",
+      "argomenti": [],
+      "chiede": [
+        {
+          "id": "nome",
+          "nome": "Nome del server federato",
+          "tipo": "nome",
+          "esempio": "nodo-campo",
+          "descrizione": "Quello scritto in \"Aggiungi un server federato\"."
+        },
+        {
+          "id": "canali",
+          "nome": "Canali da condividere",
+          "tipo": "canali",
+          "esempio": "PROVA Squadra",
+          "descrizione": "I canali di questo server in cui arriva quello che manda l'altro e da cui parte quello che va all'altro. Per il gruppo \"tak_PROVA Squadra\" il canale è \"PROVA Squadra\"."
+        },
+        {
+          "id": "direzione",
+          "nome": "Direzione",
+          "tipo": "testo",
+          "esempio": "entrambe",
+          "descrizione": "entrambe (riceve e manda), manda (solo da qui all'altro), riceve (solo dall'altro a qui)."
+        }
+      ]
+    },
+    {
+      "id": "togli",
+      "nome": "Togli un server federato",
+      "descrizione": "La federazione non si fida più della sua autorità, il collegamento si chiude e non si riapre.",
+      "file": "azioni/togli.sh",
+      "argomenti": [],
+      "conferma": "Togliere il server federato? Da quel momento non riceve e non manda più dati, finché non lo aggiungi di nuovo.",
+      "chiede": [
+        {
+          "id": "nome",
+          "nome": "Nome del server federato",
+          "tipo": "nome",
+          "esempio": "nodo-campo",
+          "descrizione": "Quello scritto in \"Aggiungi un server federato\"."
+        }
+      ]
+    },
+    {
+      "id": "disattiva",
+      "nome": "Spegni la federazione",
+      "descrizione": "Spegne la federazione: nessun server federato riceve o manda dati. Autorità, canali e collegamenti restano scritti, e ripartono se la riaccendi.",
+      "file": "azioni/spegni.sh",
+      "argomenti": [],
+      "conferma": "Spegnere la federazione? Il TAK Server riparte (due-cinque minuti) e nessun server federato riceve o manda più dati.",
+      "minuti_massimi": 20
+    }
+  ]
 }

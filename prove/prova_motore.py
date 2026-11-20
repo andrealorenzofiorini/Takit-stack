@@ -666,6 +666,15 @@ ESEMPIO = """<Configuration>
              truststore="JKS" truststoreFile="/opt/tak/certs/files/truststore-root.jks" truststorePass="atakatak">
         </tls>
     </security>
+    <federation>
+      <federation-server port="9000" v1enabled="false" v2port="9001" v2enabled="true">
+        <tls context="TLSv1.2"
+             keymanager="SunX509"
+             keystore="JKS" keystoreFile="certs/files/takserver.jks" keystorePass="atakatak"
+             truststore="JKS" truststoreFile="certs/files/fed-truststore.jks" truststorePass="atakatak"/>
+      </federation-server>
+    </federation>
+    <!-- <tls keystoreFile="certs/TAKServer.jks" truststoreFile="certs/fed-truststore.jks"/> -->
     <!--
     <certificateSigning CA="{TAKServer | MicrosoftCA}">
         <TAKServerCAConfig keystoreFile="certs/files/intermediate-signing.jks" keystorePass="atakatak"/>
@@ -987,6 +996,13 @@ exit 0
         self.assertIn('<connector port="8446" clientAuth="false" _name="cert_https"/>', testo)     # la preparazione non lo tocca
         self.assertIn('truststoreFile="/opt/tak/certs/files/truststore-prova-intermedia.jks"', testo)
         self.assertIn('<!-- <tls truststoreFile="certs/vecchio/truststore-root.jks"/> -->', testo)      # i commenti non si toccano
+        # la federazione (dal 20/11/2026): il server federato si presenta con il deposito che c'e' sul disco, quello con
+        # il nome pubblico; il deposito delle autorita' della federazione resta il suo
+        federazione = testo[testo.index("<federation-server"):testo.index("</federation-server>")]
+        self.assertIn('keystoreFile="certs/files/takserver.prova.esempio.org.jks" keystorePass="segreto-dei-certificati"', federazione)
+        self.assertIn('truststoreFile="certs/files/fed-truststore.jks" truststorePass="segreto-dei-certificati"', federazione)
+        self.assertIn('<!-- <tls keystoreFile="certs/TAKServer.jks" truststoreFile="certs/fed-truststore.jks"/> -->', testo)
+        self.assertNotIn("enableFederation", testo)        # accenderla e' un pulsante della pagina Federazione
         # Appendice C: il server firma con il deposito dell'intermedia, e nei certificati mette ente e unita'
         self.assertEqual(testo.count('<certificateSigning CA="TAKServer">'), 1)
         for pezzo in ('<nameEntry name="O" value="Ente di Prova"/>', '<nameEntry name="OU" value="Unita 1"/>',
@@ -1419,6 +1435,27 @@ exit 0
         self.assertIn("exec takit-nucleo-tak-server-1 bash -c (exec 3<>/dev/tcp/takit-elenco/3389)", self.docker_chiamato())
         r, chiamate = self.dopo()                                   # la volta dopo non c'e' piu' niente da rileggere
         self.assertNotIn("restart", chiamate)
+
+    def test_la_federazione_con_il_deposito_di_prima_si_corregge_e_il_server_riparte_una_volta(self):
+        """Un TAK Server installato prima della alfa.25: nella federazione c'e' ancora takserver.jks del file di esempio.
+        "Aggiorna l'installazione" a server acceso lo corregge e lascia il segno per ripartire."""
+        self.assertEqual(self.prepara().returncode, 0)
+        configurazione = os.path.join(self.aperto, "tak", "CoreConfig.xml")
+        with open(configurazione) as f:
+            testo = f.read()
+        nome = "takserver.prova.esempio.org.jks"
+        inizio = testo.index("<federation-server")
+        testo = testo[:inizio] + testo[inizio:].replace(f"certs/files/{nome}", "certs/files/takserver.jks", 1)
+        with open(configurazione, "w") as f:
+            f.write(testo)
+        with open(os.path.join(self.dati, "server-acceso"), "w") as f:
+            f.write("")
+        self.assertEqual(self.prepara().returncode, 0)
+        self.assertIn(f'keystoreFile="certs/files/{nome}"', self.configurazione()[self.configurazione().index("<federation-server"):])
+        self.assertTrue(os.path.exists(os.path.join(self.dati, "nucleo-tak", "da-riavviare")))
+        os.unlink(os.path.join(self.dati, "nucleo-tak", "da-riavviare"))
+        self.assertEqual(self.prepara().returncode, 0)          # niente da cambiare: niente da far ripartire
+        self.assertFalse(os.path.exists(os.path.join(self.dati, "nucleo-tak", "da-riavviare")))
 
     def test_dove_c_e_l_elenco_il_pulsante_dell_utente_dice_dove_si_creano_gli_utenti(self):
         self.con_l_elenco()

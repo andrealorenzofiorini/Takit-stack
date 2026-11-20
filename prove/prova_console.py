@@ -310,7 +310,7 @@ class Lavori(unittest.TestCase):
         with open(os.path.join(coda, "001-rotto.json"), "w") as f:
             f.write("{")
         with open(os.path.join(coda, "002-enorme.json"), "w") as f:
-            f.write(json.dumps(dict(lavoro(), x="y" * 5000)))
+            f.write(json.dumps(dict(lavoro(), x="y" * (c.LAVORO_MAX + 100))))
         os.symlink(os.path.join(self.radice, "moduli", "copie", "modulo.json"), os.path.join(coda, "003-finto.json"))
         with open(os.path.join(coda, "004-buono.json"), "w") as f:
             json.dump(lavoro(), f)

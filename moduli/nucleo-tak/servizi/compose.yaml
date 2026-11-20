@@ -56,6 +56,9 @@ services:
       - "8089:8089"   # dispositivi (posizioni, chat), con certificato
       - "8443:8443"   # pagina di amministrazione e servizi, con certificato
       - "8446:8446"   # arruolamento con nome utente e password
+      # federazione con altri server TAK (versione 2, con certificato): risponde solo quando la federazione e' accesa
+      # (pagina Federazione); a federazione spenta dentro non ascolta nessuno e il collegamento si chiude subito
+      - "9001:9001"
     volumes:
       - ${TAKIT_DATI:?}/nucleo-tak/pacchetto-aperto/tak:/opt/tak
 volumes:

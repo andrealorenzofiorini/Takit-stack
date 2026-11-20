@@ -104,6 +104,7 @@ Server di prova Hetzner, Ubuntu 24.04, dominio `lab.takit.org`. Quello che si è
 | 20/11/2026, 10:23 | Andrea: Node-RED generale, senza il flusso degli elicotteri; CloudTAK non si usa | Fatti nella sessione: modulo Flussi (Node-RED 5.0.10) e console `2.0.0-alfa.22`, con il pulsante che dà a Node-RED il certificato di un programma; CloudTAK fuori dal profilo. Provati: la scheda e il file dei servizi (validato da Docker Compose), l'installazione con il motore vero su un server finto, i pulsanti dei certificati con openssl vero, la prova del collegamento contro un TAK Server finto in TLS. **Mai provato su un server** (vedi sotto, "Node-RED in laboratorio") |
 | 20/11/2026, 11:33 | Andrea: "Il prossimo punto?" | Fatto nella sessione: il ripristino dei backup, console `2.0.0-alfa.23` (pagina Backup, "Mostra i backup" e "Rimetti un backup"; backup con versioni, stato e proprietari dei file). Provato con il motore vero e un Docker finto (stesso server, server nuovo, rifiuti, un database che non si carica) e, per i database, con un PostgreSQL 16 vero. **Mai provato su un server** (vedi sotto, "Rimettere un backup sullo stesso server") |
 | 20/11/2026, 12:44 | Andrea: "concentriamoci sulla costruzione delle parti mancanti" | Fatto nella sessione: il modulo ICARO, console `2.0.0-alfa.24` (il collegamento dell'Hub con il login, come `collega-icaro.sh` sul server takit, dalla console, con i codici da scaricare) e il certificato di un programma che legge soltanto. Provato con un Authentik finto, con le regole del login eseguite davvero e con un browser vero. **Mai provato su un server** (vedi sotto, "ICARO in laboratorio") |
+| 20/11/2026, 12:52 | Andrea: "Punto C sicuramente dobbiamo implementare la federazione" | Fatto nella sessione: il modulo Federazione, console `2.0.0-alfa.25` (accendere e spegnere la federazione del TAK Server a server fermo, i dati di questo server da scaricare, aggiungere un server federato con le sue autorità e i canali, collegarsi con il controllo del nome e dell'autorità, cambiare i canali, togliere; porta 9001 pubblicata dal TAK Server; campi `certificato` e `canali` della console, formato 10). Provato contro un TAK Server finto che risponde come il sorgente pubblico 5.7, con porte di federazione finte in TLS e con un browser vero. **Mai provato con un TAK Server vero** (vedi sotto, "Federazione in laboratorio") |
 | 17/11/2026 | Arruolamento, passi da 1 a 5 (aggiornamento, "Aggiorna l'installazione", lucchetto sulla 8446, "Rifai autorità e certificati", certificato nuovo dell'amministratore) | Andrea riferisce di essere arrivato al passo 5, senza segnalare errori. Non ho visto i testi dei risultati: il certificato pubblico sulla 8446 lo considero confermato solo quando un telefono si è arruolato |
 
 Da ricordare: finché l'amministratore del login non ha scelto la sua password, chiunque apra per primo quella
@@ -877,6 +878,41 @@ se li caricasse, ICARO smetterebbe di entrare con il login di takit. Passi:
 Da guardare soprattutto: che le chiamate del 15/11, provate sull'Authentik di takit, vadano anche sull'Authentik 2026.8
 dello stack (fornitore con `grant_types`, icona da indirizzo).
 
+**Federazione in laboratorio (dal 20/11, da fare).** Con un server solo si prova tutto tranne il collegamento tra due
+server. Passi:
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.25` o successiva. Il risultato chiede
+   "Aggiorna l'installazione" per il TAK Server: va fatto (pubblica la porta 9001 e scrive nella federazione il deposito
+   del server con il nome vero). Il TAK Server riparte.
+2. Se nel pannello Hetzner il server ha un firewall: aprire la porta **9001 TCP** in entrata.
+3. Aggiungi o togli, Federazione, "Accendi la federazione", "Sì, procedi". Atteso: "federazione accesa nella
+   configurazione del TAK Server", "il TAK Server è ripartito e risponde", "risponde con il certificato del server
+   (takserver.lab.takit.org), firmato da "takit-lab-intermedia"", "tolte le autorità di questo stesso server
+   (takit-lab-radice)". Fino a cinque minuti.
+4. "Dati di questo server per la federazione": si scarica `federazione-lab.takit.org.pem`. Aperto con un editor di testo:
+   in cima indirizzo, porta 9001 e due impronte; sotto due certificati, prima `takit-lab-intermedia`.
+5. "Aggiungi un server federato" con nome `prova-rifiuto`, il file del passo 4, canale `PROVA Squadra`, direzione
+   `entrambe`. Atteso: **rifiutato**, "è l'autorità di questo stesso server".
+6. "Server federati". Atteso: "✔ Federazione accesa: 0 server federati, 0 collegati adesso." e nessun avviso su
+   autorità che lo stack non conosce.
+7. Facoltativo, dalla porta di casa: in un terminale del computer
+   `openssl s_client -connect takserver.lab.takit.org:9001 -showcerts </dev/null 2>/dev/null | grep -E "^ *[0-9] s:"`.
+   Atteso: `0 s:...CN = takserver.lab.takit.org` e `1 s:...CN = takit-lab-intermedia`. Se non esce niente, la porta è
+   chiusa da qualche parte (firewall del fornitore).
+8. "Spegni la federazione" (azioni delicate). Atteso: "La federazione è spenta"; il TAK Server riparte.
+
+Da guardare soprattutto: che il TAK Server 5.8 riparta con la federazione accesa (passo 3; se no lo stack rimette la
+configurazione di prima e lo dice), che la sua porta 9001 si presenti con il certificato giusto, che le chiamate
+dell'API di federazione (lette sul sorgente 5.7) rispondano uguali nel 5.8.
+
+**Federazione vera (da fare con un secondo server per qualche ora, insieme alla prova qui sotto).** Sul secondo server
+lo stack con il suo dominio (per esempio `lab2.takit.org`) e il TAK Server installato. Su tutti e due: "Accendi la
+federazione"; "Dati di questo server per la federazione"; il file di ognuno va nell'altro con "Aggiungi un server
+federato" (canale `PROVA Squadra`, `entrambe`). Poi **da uno solo** dei due, "Collegati a un server federato" con il
+nome dell'altro server così come è scritto nel suo certificato (`takserver.lab2.takit.org`). Atteso, dopo meno di un
+minuto, su tutti e due in "Server federati": "collegato adesso". La prova dei dati che passano vuole un telefono per
+parte (o un flusso di Node-RED che scrive da una parte e un telefono dall'altra).
+
 **Rimettere un backup su un server nuovo (da fare quando c'è un secondo server per qualche ora).** Il caso del disco
 rotto. Serve l'archivio fuori dal server già impostato sul laboratorio, con almeno un backup arrivato lì. Passi:
 spegnere il laboratorio (o lasciarlo acceso con il DNS già spostato); un server Hetzner nuovo con Ubuntu 24.04;
@@ -890,8 +926,8 @@ schema del TAK Server (`TAKIgniteConfig.xsd`) il collegamento cifrato tra i pezz
 fabbrica `keyStoreFilePath` = `/opt/tak/certs/files/takserver.jks` e la password `atakatak`, ma è **spento**
 di fabbrica (`igniteTlsEnabled` = falso): il TAK Server cerca il file, non lo trova, lo scrive, e va avanti.
 Il certificato che usa davvero per i telefoni è quello che lo stack scrive nella voce `<tls>` di
-`CoreConfig.xml` (`takserver.<dominio>.jks`); la federazione, che userebbe anche lei quel nome, negli esempi è
-commentata e lo stack non la accende. **Non toccato**: per farlo tacere bisognerebbe aggiungere a
+`CoreConfig.xml` (`takserver.<dominio>.jks`); la federazione, che userebbe anche lei quel nome, nello stack è spenta
+finché non la si accende, e dalla `alfa.25` lo stack le scrive il deposito con il nome vero. **Non toccato**: per farlo tacere bisognerebbe aggiungere a
 `TAKIgniteConfig.xml` voci che non ho potuto provare con lo schema del 5.8, e una voce sbagliata lì ferma
 l'avvio del TAK Server. Da confermare al prossimo rapporto: se l'avviso è accanto alle righe di Ignite, è
 questo; se compare dopo che un telefono si è collegato sulla 8089, è un'altra cosa e va guardato.

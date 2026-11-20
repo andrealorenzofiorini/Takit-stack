@@ -243,8 +243,9 @@ crea_certificati() {
 scrivi_configurazione() {
   [ -f "$APERTO/tak/CoreConfig.xml" ] || cp "$APERTO/tak/CoreConfig.example.xml" "$APERTO/tak/CoreConfig.xml"
   autorita_sul_disco || true
-  PASS_DB="$PASS_DB" PASS_CERT="$PASS_CERT" C_INTERMEDIA="${C_INTERMEDIA:-}" AUT_ORG="${AUT_ORG:-}" AUT_UNITA="${AUT_UNITA:-}" \
-    C_DEPOSITO="$(deposito_del_server)" python3 - "$APERTO/tak/CoreConfig.xml" <<'PY' || return 1
+  local cambiata
+  cambiata=$(PASS_DB="$PASS_DB" PASS_CERT="$PASS_CERT" C_INTERMEDIA="${C_INTERMEDIA:-}" AUT_ORG="${AUT_ORG:-}" AUT_UNITA="${AUT_UNITA:-}" \
+    C_DEPOSITO="$(deposito_del_server)" python3 - "$APERTO/tak/CoreConfig.xml" <<'PY'
 import os, re, sys
 from xml.dom import minidom
 from xml.sax.saxutils import quoteattr
@@ -311,6 +312,18 @@ if intermedia:
         m = chiusure[-1]
         testo = testo[:m.start()] + "    " + firma + "\n\n" + testo[m.start():]
 
+# La federazione (dal 20/11/2026): il server federato si presenta con il certificato del server, quello con il nome vero.
+# Il file di esempio scrive takserver.jks, che qui non c'e': con la federazione accesa il TAK Server non partirebbe
+# la sua parte di federazione. Si scrive il deposito che c'e' sul disco, come per la voce <tls> di <security>.
+if deposito:
+    federazione = vivi(r"<federation-server\b[^>]*>", testo)
+    fine = testo.find("</federation-server>", federazione[0].end()) if federazione else -1
+    tls = vivi(r"<tls\b[^>]*>", testo, federazione[0].end(), fine) if fine > 0 else []
+    if tls:
+        m = tls[0]
+        voce = re.sub(r'(keystoreFile="[^"]*?)[^"/]+\.jks(")', lambda x: f"{x.group(1)}{deposito}{x.group(2)}", m.group(0), count=1)
+        testo = testo[:m.start()] + voce + testo[m.end():]
+
 if testo != prima:
     try:
         minidom.parseString(testo.encode("utf-8"))
@@ -319,7 +332,14 @@ if testo != prima:
     with open(percorso + ".nuovo", "w", encoding="utf-8") as f:
         f.write(testo)
     os.replace(percorso + ".nuovo", percorso)
+    print("cambiata")
 PY
+) || return 1
+  # Cambiata a server acceso: il TAK Server la rilegge solo ripartendo, e intanto potrebbe riscriverla con quella che ha
+  # in memoria. La fa ripartire una volta il passo dopo l'accensione, come per l'elenco del login.
+  if [ "$cambiata" = "cambiata" ] && [ "$("$D" inspect -f '{{.State.Running}}' "$SERVER" 2>/dev/null)" = "true" ]; then
+    : > "$DA_RIAVVIARE"
+  fi
   if [ -n "${C_INTERMEDIA:-}" ]; then
     echo "  ✔ configurazione scritta: password, autorita' intermedia \"$C_INTERMEDIA\" come firma, certificati per i dispositivi validi 730 giorni"
   else

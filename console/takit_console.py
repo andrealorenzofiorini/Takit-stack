@@ -79,7 +79,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.24"
+VERSIONE = "2.0.0-alfa.25"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -136,13 +136,21 @@ RE_TESTO = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9 .-]{0,62}[A-Za-z0-9.])?$")
 RE_NOME_SENZA_SPAZI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{4,39}$")
 RE_CAMPO_UTENTE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{3,63}$")   # il campo "utente" (formato 7): un nome come li fa il portale
 RE_CAMPO_RIGA = re.compile(r"^[\x21-\x7e]{1,%d}$" % CAMPO_MAX)       # il campo "riga" (formato 7): senza spazi e senza accenti
+# Il campo "certificato" (formato 10): la pagina lo manda gia' ridotto ai base64 dei certificati, separati da una
+# virgola. E' l'unico campo che puo' essere piu' lungo di CAMPO_MAX: fino a dieci certificati, ognuno di al massimo 8 KB.
+CERTIFICATI_MAX = 16384
+CERTIFICATI_PER_CAMPO = 10
+RE_CAMPO_CERTIFICATI = re.compile(r"^[A-Za-z0-9+/]+={0,2}(?:,[A-Za-z0-9+/]+={0,2}){0,%d}$" % (CERTIFICATI_PER_CAMPO - 1))
+# Il campo "canali" (formato 10): ogni canale come lo scrive il TAK Server, come per il certificato di un programma
+RE_CANALE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,62}$")
+CANALI_PER_CAMPO = 10
 RE_PAESE = re.compile(r"^[A-Z]{2}$")
 
 RE_LAVORO = re.compile(r"^[0-9a-f]{16}$")
 RE_UTENTE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$")
 
 ESITI_TENUTI = 40
-LAVORO_MAX = 4096           # una richiesta piu' grande di cosi' non e' una richiesta
+LAVORO_MAX = 32768          # una richiesta piu' grande di cosi' non e' una richiesta (ci sta un campo "certificato")
 SENZA_ATTESA = ("stato", "consegna")   # lavori di servizio: non occupano la console
 
 
@@ -197,10 +205,15 @@ def ogni_notte(m: dict, a: dict) -> bool:
     return controlla.almeno(m, 4) and a.get("ogni_notte") is True
 
 
-def consegna_di(m: dict, a: dict) -> Optional[dict]:
-    """Il file che un'azione lascia da scaricare, se ne lascia uno."""
+def consegna_di(m: dict, a: dict, dominio: str = "") -> Optional[dict]:
+    """Il file che un'azione lascia da scaricare, se ne lascia uno. Dal formato 10 nel nome c'e' anche il dominio."""
     c = a.get("consegna") if controlla.almeno(m, 4) else None
-    return {k: c[k] for k in ("nome", "descrizione", "minuti")} if isinstance(c, dict) else None
+    if not isinstance(c, dict):
+        return None
+    voce = {k: c[k] for k in ("nome", "descrizione", "minuti")}
+    if controlla.almeno(m, 10):
+        voce["nome"] = voce["nome"].replace("{dominio}", dominio or "questo-server")
+    return voce
 
 
 TIPI_SEGRETI = ("password-nuova", "password")     # i campi che non compaiono mai in un risultato
@@ -243,7 +256,47 @@ def difetto_del_campo(tipo: str, valore) -> str:
             "deve essere un nome senza spazi, da 5 a 40 caratteri: lettere senza accento, cifre e trattini"
     if tipo == "paese":
         return "" if RE_PAESE.match(valore) else "deve essere la sigla di due lettere maiuscole del paese (per l'Italia: IT)"
+    if tipo == "certificato":
+        return difetto_dei_certificati(valore)
+    if tipo == "canali":
+        pezzi = [x.strip() for x in valore.split(",")]
+        if len(valore) > CAMPO_MAX or not 1 <= len(pezzi) <= CANALI_PER_CAMPO or not all(RE_CANALE.match(x) for x in pezzi):
+            return ("devono essere da uno a dieci canali separati da una virgola, scritti come nel TAK Server: lettere "
+                    "senza accento, cifre, spazi, punti e trattini")
+        if len({x.lower() for x in pezzi}) != len(pezzi):
+            return "un canale è scritto due volte"
+        return ""
     return "non so leggere questo tipo di campo"
+
+
+def difetto_dei_certificati(valore: str) -> str:
+    """Il campo "certificato": da uno a dieci certificati, come li manda la pagina (base64 separati da virgole). Qui
+    si guarda solo che siano davvero certificati scritti per intero; che cosa sono lo dice il file del pulsante."""
+    rovinato = "uno dei certificati non si legge: incollalo di nuovo, tutto intero, da -----BEGIN CERTIFICATE----- a -----END CERTIFICATE-----"
+    if len(valore) > CERTIFICATI_MAX or not RE_CAMPO_CERTIFICATI.match(valore):
+        return ("deve contenere da uno a dieci certificati: il testo da -----BEGIN CERTIFICATE----- a "
+                "-----END CERTIFICATE-----, incollato o preso dal file")
+    for pezzo in valore.split(","):
+        try:
+            der = base64.b64decode(pezzo, validate=True)
+        except ValueError:
+            return rovinato
+        # un certificato e' una SEQUENCE di DER: comincia con 0x30 ed e' lungo quanto dice la sua testata
+        if not 100 <= len(der) <= 8192 or der[0] != 0x30 or not _lunghezza_der_giusta(der):
+            return rovinato
+    return ""
+
+
+def _lunghezza_der_giusta(der: bytes) -> bool:
+    if len(der) < 2:
+        return False
+    primo = der[1]
+    if primo < 0x80:
+        return 2 + primo == len(der)
+    quanti = primo & 0x7F
+    if not 1 <= quanti <= 2 or len(der) < 2 + quanti:
+        return False
+    return 2 + quanti + int.from_bytes(der[2:2 + quanti], "big") == len(der)
 
 
 def difetto_dei_campi(chiede: List[dict], campi) -> str:
@@ -435,7 +488,7 @@ def genera_stato(imp: Impianto) -> dict:
                         "evidenza": bool(a.get("evidenza")), "conferma": a.get("conferma") or "",
                         "chiede": [{k: c[k] for k in ("id", "nome", "descrizione", "tipo", "esempio") if k in c}
                                    for c in chiede_di(m, a)],
-                        "consegna": consegna_di(m, a), "ogni_notte": ogni_notte(m, a),
+                        "consegna": consegna_di(m, a, imp.dominio), "ogni_notte": ogni_notte(m, a),
                         # lo preme anche lo stack, da solo: il rimedio della guardia, la pulizia del disco
                         "da_solo": a["id"] == (m["controllo"].get("rimedio") if controlla.almeno(m, 6) else None)
                                    or (mid, a["id"]) == ("sistema", "libera-spazio")}
@@ -534,8 +587,10 @@ def salva_esito(imp: Impianto, esito: dict) -> None:
 def campo_scritto(valore: str) -> bool:
     """Un campo, comunque sia fatto, e' una riga sola di caratteri che si vedono, non piu' lunga di tanto: ai
     file dei moduli i campi arrivano uno per riga. Che cosa puo' contenere lo decide poi il suo tipo
-    (difetto_del_campo): una password che esiste gia' puo' avere anche lettere accentate."""
-    return 0 < len(valore) <= CAMPO_MAX and valore.isprintable()
+    (difetto_del_campo): una password che esiste gia' puo' avere anche lettere accentate. Solo un campo
+    "certificato" (formato 10) e' piu' lungo: una riga di base64 e virgole."""
+    return ((0 < len(valore) <= CAMPO_MAX and valore.isprintable())
+            or (len(valore) <= CERTIFICATI_MAX and difetto_dei_certificati(valore) == ""))
 
 
 def lavoro_valido(lavoro: dict) -> bool:
@@ -738,7 +793,7 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     ingresso = ("".join(campi[c["id"]] + "\n" for c in chiede)).encode("utf-8") if chiede else None
     nascosti = dict(leggi_segreti(imp))
     nascosti.update({f"campo {c['id']}": campi[c["id"]] for c in chiede if c["tipo"] in TIPI_SEGRETI})
-    in_piu, regole, preparato = ({"TAKIT_DI_NOTTE": "1"} if di_notte else {}), consegna_di(m, a), ""
+    in_piu, regole, preparato = ({"TAKIT_DI_NOTTE": "1"} if di_notte else {}), consegna_di(m, a, imp.dominio), ""
     in_piu["TAKIT_INTERFACCE_PRONTE"] = " ".join(interfacce_pronte(s, imp))
     if regole:
         os.makedirs(imp.p(*PREPARAZIONE), mode=0o700, exist_ok=True)
@@ -1485,7 +1540,7 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
                 n = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 n = -1
-            if n < 0 or n > 16384:
+            if n < 0 or n > LAVORO_MAX:
                 return self._manda(413, {"errore": "richiesta non valida"})
             grezzo = self.rfile.read(n)
             # contro i siti che provano a far cliccare il browser dell'amministratore

@@ -54,9 +54,9 @@ import copie  # noqa: E402
 import piano as piano_degli_ordini  # noqa: E402
 import salute  # noqa: E402
 from impianto import (RE_SEGRETO_RIGA, RE_SEGRETO_SICURO, Impianto, almeno, ambiente_azione,  # noqa: E402
-                      cambia_segreti, carica_stack, file_sicuro, ha_servizi, lancia_e_segui, leggi_impianto,
-                      leggi_installati, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti, riscrivi, scrivi,
-                      scrivi_json, togli)
+                      cambia_segreti, carica_stack, federazione_buona, file_sicuro, ha_servizi, lancia_e_segui,
+                      leggi_impianto, leggi_installati, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti,
+                      riscrivi, scrivi, scrivi_json, togli)
 
 RE_QUALE = re.compile(r"^takit-\d{8}-\d{6}$")
 FINE_DEL_NOME = ".tar.gz.gpg"
@@ -458,6 +458,16 @@ def rimetti_le_impostazioni(s, percorso: str, imp: Impianto, p: Piano) -> List[s
                 d["campanello"] = True
         else:
             da_non_toccare.update(nomi)
+    # La federazione segue il backup: quello che il TAK Server fa davvero (autorita', canali, collegamenti, accesa o spenta)
+    # torna con la sua configurazione e i suoi certificati, quindi anche i nomi e le scelte scritti qui vengono da li'.
+    if "nucleo-tak" in p.moduli:
+        if federazione_buona(vecchio.get("federazione")):
+            if d.get("federazione") != vecchio["federazione"]:
+                presi.append("la federazione")
+            d["federazione"] = vecchio["federazione"]
+        elif "federazione" in d:
+            d.pop("federazione")
+            presi.append("la federazione (nel backup non c'era)")
     a_mano = scritti_a_mano(s)
     nuovi = {}
     for n, v in p.segreti.items():

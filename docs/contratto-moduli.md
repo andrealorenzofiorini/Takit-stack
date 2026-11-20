@@ -3,7 +3,7 @@
 Ogni modulo ha una cartella `moduli/<nome>/` con dentro una scheda, `modulo.json`. La scheda è il contratto tra
 il modulo e il resto dello stack: chi la legge sa cosa aspettarsi senza aprire il codice del modulo.
 
-I formati sono nove e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
+I formati sono dieci e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
 obbligatorie; un elenco può essere vuoto. Il formato 2 aggiunge due voci facoltative, `azioni` e `pagina`,
 descritte più sotto. Il formato 3 aggiunge le voci che servono a una macchina: come si misura il modulo, dove
 stanno i suoi dati, quali servizi accende. Il formato 4 permette a un pulsante di chiedere qualcosa
@@ -13,7 +13,8 @@ più e un rimedio che lo stack preme da solo. Il formato 7 permette a un pulsant
 esiste già e un nome utente. Il formato 8 permette a un modulo di avere servizi del server (unità di systemd)
 invece che di Docker, installati e tolti da file suoi, e un sottodominio per ogni voce di un elenco che il modulo
 tiene aggiornato. Il formato 9 permette a un dato esportato di dire come si rimette da un backup (`rimetti`) e a un
-pulsante di lavorare più a lungo (`minuti_massimi`). Ogni formato tiene tutto quello dei precedenti. Una
+pulsante di lavorare più a lungo (`minuti_massimi`). Il formato 10 permette a un pulsante di chiedere certificati
+pubblici (l'autorità di un altro server) e un elenco di canali del TAK Server. Ogni formato tiene tutto quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
@@ -22,7 +23,7 @@ Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md)
 
 | Voce | Cosa contiene |
 |---|---|
-| `formato` | Un numero da `1` a `5` |
+| `formato` | Un numero da `1` a `10` |
 | `id` | Il nome del modulo: lettere minuscole, cifre, trattini. Uguale al nome della cartella |
 | `nome` | Il nome che si legge nella console |
 | `descrizione` | Una o due frasi, in parole semplici |
@@ -106,7 +107,7 @@ Due voci facoltative in più dentro un pulsante.
 | Voce | Cosa contiene |
 |---|---|
 | `chiede` | Da 1 a 8 campi che la console chiede all'amministratore prima di lanciare il file. Ogni campo ha `id`, `nome` (l'etichetta), `descrizione` (una riga di aiuto, anche vuota) e `tipo` |
-| `consegna` | Il file che il pulsante lascia da scaricare: `nome` (il nome con cui viene scaricato), `descrizione`, `minuti` (da 1 a 60: per quanto resta disponibile) |
+| `consegna` | Il file che il pulsante lascia da scaricare: `nome` (il nome con cui viene scaricato; dal formato 10 può contenere una volta `{dominio}`, che la console sostituisce con il dominio del server, per esempio `federazione-{dominio}.pem`), `descrizione`, `minuti` (da 1 a 60: per quanto resta disponibile) |
 | `ogni_notte` | Si scrive `true`. Il pulsante lo preme anche lo stack, da solo, ogni notte alle 4:30 (solo se il modulo è installato). Non può avere `chiede`, `consegna` o `conferma`: di notte non c'è nessuno a rispondere |
 
 I tipi di campo:
@@ -122,6 +123,8 @@ I tipi di campo:
 | `email` (formato 7, solo nei pulsanti) | Un indirizzo email |
 | `indirizzi` (formato 7, solo nei pulsanti) | Da uno a dieci indirizzi email, separati da una virgola |
 | `riga` (formato 7, solo nei pulsanti) | Una riga scritta di seguito, senza spazi e senza lettere accentate: un nome utente dato da un altro servizio, un codice |
+| `canali` (formato 10, solo nei pulsanti) | Da uno a dieci canali del TAK Server, separati da una virgola, scritti come li scrive il TAK Server (lettere senza accento, cifre, spazi, punti, trattini e trattini bassi; per il gruppo `tak_PROVA Squadra` il canale è `PROVA Squadra`). Arriva al file com'è stato scritto |
+| `certificato` (formato 10, solo nei pulsanti) | Uno o più certificati pubblici, fino a dieci: per esempio l'autorità di un altro server. Si incolla il testo da `-----BEGIN CERTIFICATE-----` a `-----END CERTIFICATE-----` o si sceglie il file (`.pem`, `.crt`, `.cer`, anche binario). La pagina rifiuta una chiave privata incollata per sbaglio e manda solo i certificati: al file arrivano **su una riga**, come base64 (DER) separati da una virgola. Uno solo per pulsante. La console controlla che siano certificati interi; che cosa sono (un'autorità, un server) lo deve controllare il file del pulsante |
 
 Un campo può avere un `esempio`: la pagina lo mostra in grigio dentro il campo vuoto. Quello che si scrive
 nei campi che non sono segreti resta nella pagina finché è aperta: se il pulsante non riesce per un errore di

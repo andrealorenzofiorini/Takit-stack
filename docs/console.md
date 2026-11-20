@@ -317,6 +317,64 @@ voce `icaro` se il server non ce l'ha.
 Il certificato con cui l'Hub legge il canale della squadra si dà dal TAK Server, "Crea il certificato per un programma",
 che dalla `alfa.24` chiede anche che cosa fa il programma: per l'Hub in solo ascolto (decisione del 16/11) `legge`.
 
+### Federazione con altri server TAK
+
+Dalla `2.0.0-alfa.25` (Andrea, 20/11 alle 12:52: "sicuramente dobbiamo implementare la federazione"). Due server TAK
+federati si scambiano i dati dei canali scelti: posizioni, chat, oggetti, missioni. È la federazione del TAK Server
+(guida ufficiale, capitolo 12), **versione 2 sulla porta 9001**, con certificato da tutte e due le parti. Il modulo
+"Federazione" è un aggiuntivo che non si installa: si accende e si spegne. Pagina Federazione:
+
+- **"Accendi la federazione"** (pulsante grande, con la conferma che si apre sotto): **a TAK Server fermo** scrive in
+  `CoreConfig.xml` `enableFederation="true"` e, nella voce `<federation-server>`, versione 2 sulla 9001 (`v2enabled`,
+  `v2port`, `v1enabled="false"`), il deposito del server con il nome vero e quello delle autorità della federazione
+  (`fed-truststore.jks`); poi lo riaccende e aspetta. Se non torna a rispondere rimette la configurazione di prima.
+  Poi aspetta che la porta 9001 si presenti con il certificato del server, e **toglie dalla federazione le autorità di
+  questo stesso server**: lo script ufficiale della radice le mette in `fed-truststore.jks`, e con loro qualunque
+  dispositivo arruolato qui potrebbe presentarsi sulla 9001 come server federato. Scrive nell'impianto `"federazione":
+  {"accesa": true, ...}`. Due-cinque minuti in cui i telefoni si scollegano e rientrano da soli.
+- **"Server federati"**: per ogni server federato le autorità di cui ci si fida, i canali, chi si collega a chi e se è
+  collegato adesso (con il motivo, in parole, se il collegamento non riesce). Dice anche quello che nel TAK Server è
+  stato cambiato dalla sua pagina di amministrazione (canali diversi, autorità o collegamenti che lo stack non conosce),
+  e se da un server federato si sono presentati più certificati diversi. Non cambia niente.
+- **"Dati di questo server per la federazione"**: lascia da scaricare `federazione-<dominio>.pem`, da dare
+  all'amministratore dell'altro server (anche per email: non contiene segreti). Dentro: indirizzo e porta, le impronte
+  SHA-256 e le autorità di questo server, **prima quella che firma il certificato del server** (l'intermedia): un TAK
+  Server senza lo stack, nella sua pagina "Manage Federate Certificate Authorities", legge solo il primo certificato di
+  un file, e basta quello.
+- **"Aggiungi un server federato"**: un nome (per esempio `nodo-campo`), le autorità dell'altro server (si incolla il
+  testo o si sceglie il file, anche binario; tipo di campo `certificato`), i canali da condividere (tipo di campo
+  `canali`) e la direzione (`entrambe`, `manda`, `riceve`). Le autorità entrano nella federazione attraverso l'API del
+  TAK Server, **una per volta** (il TAK Server ne legge una sola per file caricato); i canali si scrivono **per
+  autorità** (voce `federateCA`), così valgono già al primo collegamento. Rifiuta: un certificato che non è di
+  un'autorità (un server, un telefono), l'autorità di questo stesso server, un'autorità già di un altro server federato,
+  un'autorità scaduta. Un canale che il TAK Server oggi non conosce è un avviso.
+- **"Collegati a un server federato"** (da una sola delle due parti: quella che raggiunge l'altra; un nodo da campo, che
+  da internet non si raggiunge, si collega al centrale): il nome e l'indirizzo dell'altro. **L'indirizzo deve essere il
+  nome scritto nel certificato dell'altro server** (con lo stack `takserver.<il suo dominio>`), mai il numero IP: il
+  TAK Server, quando si collega, controlla il nome come un browser. Prima di scrivere il collegamento lo stack guarda
+  con quale certificato si presenta l'altro server (`openssl s_client`, senza fidarsi): se il nome non è quello scritto,
+  o se l'autorità che lo firma non è quella aggiunta, si ferma e dice perché. Se adesso non risponde lo scrive lo
+  stesso: il TAK Server riprova ogni 30 secondi, per sempre.
+- **"Cambia i canali di un server federato"**: i canali per autorità e anche quelli del collegamento già registrato
+  (il TAK Server dà i canali dell'autorità solo al primo collegamento; quelli dopo li cambia lo stack, e valgono
+  subito).
+- **"Togli un server federato"** e **"Spegni la federazione"** (azioni delicate). Spenta, autorità, canali e
+  collegamenti restano scritti nel TAK Server e ripartono se la si riaccende.
+
+Il controllo del modulo (ogni 5 minuti, solo quando è accesa) guarda che `CoreConfig.xml` dica ancora accesa e che la
+porta 9001 si presenti con il certificato del server. Non guarda se i server federati sono collegati: per un nodo da
+campo il collegamento che va e viene è normale. La porta 9001 la pubblica sempre il TAK Server (scheda e file dei
+servizi del modulo TAK Server); a federazione spenta dentro non ascolta nessuno. Va aperta anche nel firewall del
+fornitore, se c'è.
+
+Limiti del TAK Server da sapere: mentre il collegamento manca, posizioni e chat non vengono recuperate; al ritorno si
+riallineano le missioni (Data Sync) delle ultime 12 ore. Chi ha un certificato firmato da un'autorità aggiunta può
+presentarsi come server federato e ricevere i canali scelti per lei: si federa solo con server di cui ci si fida (per
+questo "Server federati" dice quanti certificati diversi si sono presentati).
+
+Un ripristino porta la federazione con i dati del TAK Server (configurazione e certificati) e, dal backup, anche la voce
+`federazione` dell'impianto.
+
 ### Rimettere un backup
 
 Dalla `2.0.0-alfa.23`. Un backup che non si è mai rimesso non è provato. Nella pagina Backup:
@@ -508,6 +566,8 @@ Dice alla console che cosa gira su questo server. Esempio in `console/impianto-e
 | `radice` | Facoltativa. Dove sta questo repository. Se manca, è quello da cui gira la console |
 | `lavoro` | Facoltativa. Dove la console tiene coda e risultati |
 | `porta` | Facoltativa. La porta su cui ascolta il servizio web, solo su 127.0.0.1 |
+| `posta`, `copie`, `campanello`, `icaro` | Facoltative. Le scrivono i pulsanti della console (pagine Posta di servizio, Backup, Sorveglianza, ICARO) |
+| `federazione` | Facoltativa. La scrive la pagina Federazione: `accesa` (vero o falso) e `server`, l'elenco dei server federati con nome, autorità (impronta e nome), canali, direzione e, se è questo server a collegarsi, `collegamento` (indirizzo e porta). Quello che il TAK Server fa davvero sta nella sua configurazione |
 
 Nel file non ci sono segreti.
 

@@ -573,6 +573,49 @@ collegamento si fa con le API del login, le stesse di `collega-icaro.sh` provate
 "blueprint" mai provato; il segreto resta solo nel login e i codici per l'Hub si scaricano una volta sola; il
 certificato dell'Hub si dà dal TAK Server, che ora sa fare anche un programma che legge soltanto.
 
+**La federazione: dalla console, con l'API del TAK Server, versione 2, canali per autorità.** (Andrea, 20/11, 12:52;
+scelte di Claude)
+Lette sul sorgente pubblico del TAK Server (5.7) e sulla guida (capitolo 12) prima di scrivere. Scelte, dette ad
+Andrea:
+- **tutto dall'API del TAK Server** (`/Marti/api/federatecertificates`, `federatecagroups`, `federategroups`,
+  `outgoingconnections`, `activeconnections`, `federates`), con il certificato dei moduli: è quello che fa la sua
+  pagina di amministrazione, e il TAK Server salva da solo configurazione e deposito delle autorità. **Solo accendere e
+  spegnere toccano `CoreConfig.xml`, a TAK Server fermo**: il TAK Server riscrive quel file da quello che ha in memoria
+  (`JAXBUtils.saveJAXifiedObject`), quindi un cambiamento fatto a server acceso sparirebbe al suo primo salvataggio, e
+  la guida dice di riavviare dopo aver cambiato la configurazione della federazione. Se dopo il cambio non riparte, lo
+  stack rimette il file di prima;
+- **versione 2 sola, porta 9001** (la versione 1 resta spenta, come nel file di esempio);
+- **canali per autorità** (voce `federateCA`): il TAK Server li dà al primo collegamento di un certificato firmato da
+  quell'autorità (`FederationServer`, `TakFigClient`: l'autorità è il secondo certificato della catena presentata),
+  quindi un server aggiunto funziona senza un secondo passaggio. Lo stack li scrive per ogni autorità del file
+  ricevuto (intermedia e radice: quale sia la seconda della catena dipende dall'altro server). Il TAK Server dà quei
+  canali una volta sola: per cambiarli dopo, lo stack cambia anche quelli del collegamento già registrato;
+- **il prezzo**: chi ha un certificato firmato da un'autorità aggiunta (anche un telefono di quel server) può
+  presentarsi sulla 9001 come server federato e ricevere i canali scelti. È il modo di fidarsi del TAK Server; si
+  federa solo con server di cui ci si fida, e "Server federati" dice se si sono presentati certificati diversi;
+- **le autorità di questo stesso server escono dalla federazione** quando la si accende: `makeRootCa.sh` copia la radice
+  in `fed-truststore.jks`, e con lei qualunque dispositivo arruolato qui potrebbe presentarsi come server federato;
+- **il nome dell'indirizzo è quello del certificato**: il TAK Server, quando si collega, controlla il nome come un
+  browser (`FigProtocolNegotiator`, `setEndpointIdentificationAlgorithm("HTTPS")`). Il certificato del server dello
+  stack porta `takserver.<dominio>` (scelta del 17/11): ci si collega con quel nome. Lo stack lo controlla prima di
+  scrivere il collegamento, insieme all'autorità che lo firma;
+- **la porta 9001 è sempre pubblicata dal TAK Server**: un file dei servizi che cambia porte secondo una scelta della
+  console vorrebbe ricreare il contenitore a ogni accensione; a federazione spenta dentro non ascolta nessuno. In più il
+  modulo TAK Server scrive nella federazione il deposito del server con il nome vero (il file di esempio dice
+  `takserver.jks`, che nello stack non c'è): senza, accesa la federazione, la sua parte non partirebbe. Dalla stessa
+  versione, ogni volta che "Aggiorna l'installazione" cambia `CoreConfig.xml` a TAK Server acceso, il TAK Server riparte
+  una volta (prima succedeva solo per l'elenco del login): letto a server acceso, il cambiamento non varrebbe, e il
+  TAK Server potrebbe riscrivere il file con quello che ha in memoria;
+- **nell'impianto solo i nomi e le scelte** (voce `federazione`): quello che il TAK Server fa davvero sta nella sua
+  configurazione e nei backup del TAK Server; un ripristino che rimette il TAK Server rimette anche la voce;
+- **due tipi di campo nuovi (formato 10)**: `certificato` (si incolla o si sceglie il file; la pagina rifiuta una
+  chiave privata e manda solo i certificati) e `canali`. E `{dominio}` nel nome di un file da scaricare, perché i
+  file presi da due server non si confondano.
+Non fatto: la federazione con un "Federation Hub", i gettoni al posto dei certificati (la guida li dice meno sicuri),
+la mappatura dei gruppi tra server (`federatedGroupMapping`). Il profilo `campo` (nodo da campo) ha la federazione tra
+i moduli necessari: da rivedere quando si fa il nodo da campo. Provato contro un TAK Server finto che risponde come il
+sorgente pubblico; **mai provato con un TAK Server vero**.
+
 **Nello stack la rete radio fa tutto quello che fa accanto a infra-TAK, e ogni release va bene su tutti e due.**
 (Andrea, 19/11, sera)
 Andrea: una release che peggiora l'uso su un altro sistema è sbagliata; deve poter aggiornare il server ufficiale

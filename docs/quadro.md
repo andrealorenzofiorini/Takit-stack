@@ -8,7 +8,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 |---|---|---|---|---|
 | Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | nessuno | takit-stack | previsto |
 | Backup (`copie`) | Ogni notte copia i dati di tutti i moduli (utenti, certificati, database), li cifra e li mette al sicuro, anche fuori dal server. Se a una copia manca qualcosa lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit | takit-stack | in-lavorazione |
-| Federazione (`federazione`) | Collega un nodo da campo al server centrale: quando c'è un'uscita su internet i due server si riallineano. | nessuno | TAK Server | previsto |
+| Federazione (`federazione`) | Collega questo TAK Server ad altri server TAK (un nodo da campo, un'altra stazione, un altro ente): i canali scelti passano da un server all'altro, nelle due direzioni o in una sola. È la federazione del TAK Server, versione 2, sulla porta 9001. | nessuno | takit-stack | in-lavorazione |
 | Flussi di dati (Node-RED) (`flussi`) | Node-RED: flussi disegnati dalla sua pagina per portare sulla mappa i dati di altri sistemi, o i dati della mappa altrove. | infra-TAK | Node-RED | in-lavorazione |
 | ICARO (`icaro`) | Carte, meteo e pianificazione per gli interventi, con l'app dei volontari. L'Hub è di un altro gestore e gira altrove: lo stack lo fa entrare con il login unico (icona, chi entra, ruoli e attributi di TAK Portal) e prepara i codici per l'Hub. | takit | takit-stack | in-lavorazione |
 | Login unico (Authentik) (`identita`) | Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali. | infra-TAK | authentik | in-lavorazione |
@@ -36,10 +36,10 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Login unico (OpenID Connect) (`oidc`) | Un programma chiede al login unico chi è l'utente e riceve nome, gruppi e attributi. | identita | icaro |
 | Invio di email (`posta`) | Un modulo consegna un'email (avvisi, inviti) senza sapere quale fornitore la spedisce. | posta | copie (se c'è), identita (se c'è), portale (se c'è), rete-radio (se c'è), sorveglianza (se c'è) |
 | Fornitore di posta (`smtp-esterno`) | Servizio esterno che spedisce davvero le email (oggi Brevo). | servizio esterno | posta |
-| API del TAK Server (`tak-api`) | API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni, certificati. Chi la offre risponde, dentro lo stack, al suo nome pubblico takserver.<dominio> sulla porta 8443, e lascia in <dati>/nucleo-tak/per-i-servizi/ un certificato di amministratore per gli altri moduli (takit-servizi.p12, la cui password è il segreto TAK_SERVIZI_PASSWORD) e le autorità con cui riconoscere il server (ca.pem). | nucleo-tak | mappa-web, portale |
+| API del TAK Server (`tak-api`) | API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni, certificati. Chi la offre risponde, dentro lo stack, al suo nome pubblico takserver.<dominio> sulla porta 8443, e lascia in <dati>/nucleo-tak/per-i-servizi/ un certificato di amministratore per gli altri moduli (takit-servizi.p12, la cui password è il segreto TAK_SERVIZI_PASSWORD) e le autorità con cui riconoscere il server (ca.pem). | nucleo-tak | federazione, mappa-web, portale |
 | Arruolamento dei dispositivi (`tak-arruolamento`) | Un dispositivo ottiene il proprio certificato con nome utente e password (porta 8446). | nucleo-tak | nessuno |
-| Flusso dei dati TAK (`tak-dati`) | Collegamento TAK cifrato con certificato del client (porta 8089): posizioni, chat, oggetti. | nucleo-tak | federazione, flussi, mappa-web, rete-radio |
-| Federazione tra server TAK (`tak-federazione`) | Due server TAK si scambiano i dati quando sono collegati tra loro. | federazione | nessuno |
+| Flusso dei dati TAK (`tak-dati`) | Collegamento TAK cifrato con certificato del client (porta 8089): posizioni, chat, oggetti. | nucleo-tak | flussi, mappa-web, rete-radio |
+| Federazione tra server TAK (`tak-federazione`) | Due server TAK si scambiano i dati dei canali scelti quando sono collegati tra loro: federazione versione 2 del TAK Server, porta 9001, con certificato da tutte e due le parti. Ognuno si fida delle autorita' dell'altro in un deposito suo (fed-truststore.jks); uno solo dei due si collega all'altro, con il nome scritto nel suo certificato. | federazione | nessuno |
 | Video in diretta (`video-rtsp`) | Ricezione e distribuzione di flussi video (RTSP). | video | nessuno |
 
 ## Profili
@@ -64,7 +64,7 @@ Lo stack completo su un server sempre collegato a internet. Corrisponde a quello
 
 Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, sorveglianza.
 
-Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, icaro, flussi.
+Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, icaro, flussi, federazione.
 
 Servizi esterni: smtp-esterno, archivio-s3.
 
@@ -74,7 +74,6 @@ Domande aperte:
 
 ## Da guardare
 
-- federazione: licenza da verificare
 - identita: licenza da verificare
 - mappa-web: licenza da verificare
 - mappa-web: non e' in nessun profilo

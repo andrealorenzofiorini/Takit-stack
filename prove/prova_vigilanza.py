@@ -248,7 +248,7 @@ class Controlli(unittest.TestCase):
 
         class I:
             porta_diretta = 19392
-        self.assertEqual(salute.porte_previste(s, I, {"nucleo-tak": {"acceso": True}}), {19392, 8089, 8443, 8446})
+        self.assertEqual(salute.porte_previste(s, I, {"nucleo-tak": {"acceso": True}}), {19392, 8089, 8443, 8446, 9001})
         self.assertEqual(salute.porte_previste(s, I, {"nucleo-tak": {"acceso": False}}), {19392})
 
     def test_un_controllo_che_si_rompe_non_ferma_gli_altri(self):

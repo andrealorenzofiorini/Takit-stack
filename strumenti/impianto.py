@@ -46,12 +46,60 @@ USCITA_INIZIO = 15000       # di questi, quanti dall'inizio; il resto dalla fine
 ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
 INGRESSO_MAX = 4096         # quello che un'azione riceve "da tastiera": poche righe
 CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
-                   "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta", "github", "icaro")
+                   "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta", "github", "icaro",
+                   "federazione")
 # ICARO (dal 20/11/2026): l'Hub e' di un altro gestore; nell'impianto c'e' solo dove sta e che ruolo hanno in ICARO gli
 # utenti che non amministrano. I ruoli sono quelli di ICARO (auth/oidc_routes.py), tranne i due che danno i gruppi.
 RUOLI_ICARO = ("user", "sar", "dispatcher", "geodata manager", "guest")
 RE_HUB = re.compile(r"^https://[A-Za-z0-9]([A-Za-z0-9.-]{0,118}[A-Za-z0-9])?(:[0-9]{2,5})?$")
 SICUREZZE_POSTA = ("starttls", "ssl", "nessuna")
+# La federazione con altri server TAK (dal 20/11/2026): se e' accesa, e per ogni server federato il nome scelto qui, le
+# sue autorita' (impronta SHA-256 come la scrive il TAK Server, e il nome), i canali e la direzione scelti qui e, se e'
+# questo server a collegarsi, dove. Quello che il TAK Server fa davvero sta nella sua configurazione (e nei backup del
+# TAK Server): qui ci sono i nomi e le scelte, per mostrarli e per accorgersi se sono cambiati.
+RE_NOME_FEDERATO = re.compile(r"^[a-z0-9][a-z0-9-]{3,38}[a-z0-9]$")
+RE_IMPRONTA = re.compile(r"^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$")
+RE_CANALE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,62}$")
+RE_OSPITE_FEDERATO = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$")
+DIREZIONI_FEDERAZIONE = ("entrambe", "manda", "riceve")
+FEDERATI_MASSIMI = 20
+
+
+def federazione_buona(f) -> bool:
+    """La voce "federazione" del file dell'impianto e' scritta bene?"""
+    if not (isinstance(f, dict) and set(f) <= {"accesa", "server"} and isinstance(f.get("accesa"), bool)
+            and isinstance(f.get("server", []), list) and len(f.get("server", [])) <= FEDERATI_MASSIMI):
+        return False
+    nomi, impronte = set(), set()
+    for s in f.get("server", []):
+        if not (isinstance(s, dict) and {"nome", "autorita", "canali", "direzione"} <= set(s)
+                and set(s) <= {"nome", "autorita", "canali", "direzione", "collegamento"}):
+            return False
+        if not (isinstance(s["nome"], str) and RE_NOME_FEDERATO.match(s["nome"]) and s["nome"] not in nomi):
+            return False
+        nomi.add(s["nome"])
+        aut = s["autorita"]
+        if not (isinstance(aut, list) and 1 <= len(aut) <= 10):
+            return False
+        for a in aut:
+            if not (isinstance(a, dict) and set(a) == {"impronta", "nome"} and isinstance(a["impronta"], str)
+                    and RE_IMPRONTA.match(a["impronta"]) and a["impronta"] not in impronte
+                    and isinstance(a["nome"], str) and 0 < len(a["nome"]) <= 128 and a["nome"].isprintable()):
+                return False
+            impronte.add(a["impronta"])
+        canali = s["canali"]
+        if not (isinstance(canali, list) and 1 <= len(canali) <= 10
+                and all(isinstance(c, str) and RE_CANALE.match(c) for c in canali)):
+            return False
+        if s["direzione"] not in DIREZIONI_FEDERAZIONE:
+            return False
+        col = s.get("collegamento")
+        if col is not None and not (isinstance(col, dict) and set(col) == {"indirizzo", "porta"}
+                                    and isinstance(col["indirizzo"], str) and RE_OSPITE_FEDERATO.match(col["indirizzo"])
+                                    and isinstance(col["porta"], int) and not isinstance(col["porta"], bool)
+                                    and 1 <= col["porta"] <= 65535):
+            return False
+    return True
 
 
 class Impianto:
@@ -71,6 +119,7 @@ class Impianto:
         self.file = ""         # da quale file e' stato letto, se da un file
         self.campanello = campanello    # se chiamare, a ogni giro riuscito, l'indirizzo segreto di chi sorveglia da fuori
         self.icaro: Optional[dict] = None    # {"hub": "https://...", "ruolo": "user"} quando ICARO e' collegato al login
+        self.federazione: Optional[dict] = None   # {"accesa": True, "server": [...]} da quando la federazione e' stata accesa
 
     def p(self, *pezzi: str) -> str:
         return os.path.join(self.lavoro, *pezzi)
@@ -166,6 +215,12 @@ def leggi_impianto(percorso: str) -> Impianto:
         if not buona:
             raise ValueError(f"{percorso}: 'icaro' deve avere 'hub' (https://...) e 'ruolo' (uno tra {', '.join(RUOLI_ICARO)})")
         imp.icaro = dict(icaro)
+    federazione = d.get("federazione")
+    if federazione is not None:
+        if not federazione_buona(federazione):
+            raise ValueError(f"{percorso}: 'federazione' deve avere 'accesa' (true o false) e 'server', l'elenco dei server "
+                             "federati con nome, autorita', canali e direzione")
+        imp.federazione = json.loads(json.dumps(federazione))
     imp.file = os.path.abspath(percorso)
     return imp
 
@@ -378,7 +433,7 @@ def in_uso(s, imp: Impianto, mid: str, installati: Optional[Dict[str, dict]] = N
     Un modulo con i suoi servizi c'e' se e' stato installato. Quello che fa parte dello stack c'e' sempre, con
     un'eccezione: i pezzi di cui si puo' fare a meno (controlla.SI_PUO_FARE_SENZA), quando il profilo li mette
     tra gli aggiuntivi. Quelli sono in uso se nel file dell'impianto c'e' la loro voce: la posta quando e' stata
-    impostata, i backup finche' non vengono spenti, ICARO quando e' collegato al login. Un modulo senza servizi che non fa parte dello stack (non
+    impostata, i backup finche' non vengono spenti, ICARO quando e' collegato al login, la federazione quando e' accesa. Un modulo senza servizi che non fa parte dello stack (non
     ancora scritto, o gestito da altri) non c'e'."""
     m = s.moduli[mid]
     if ha_servizi(m):
@@ -392,7 +447,14 @@ def in_uso(s, imp: Impianto, mid: str, installati: Optional[Dict[str, dict]] = N
             return copie_attive(imp)
         if mid == "icaro":
             return bool(imp.icaro)
+        if mid == "federazione":
+            return federazione_accesa(imp)
     return True
+
+
+def federazione_accesa(imp: Impianto) -> bool:
+    """La federazione e' accesa su questo server? Lo e' dal pulsante "Accendi la federazione" finche' non la si spegne."""
+    return isinstance(imp.federazione, dict) and imp.federazione.get("accesa") is True
 
 
 def classe_del_modulo(s, imp: Impianto, mid: str) -> str:
