@@ -492,6 +492,9 @@ def controlla_interfacce(dati, dove: str = "moduli/interfacce.json") -> Tuple[Di
                 errori.append(f"{dove}: all'interfaccia '{iid}' manca '{chiave}'")
         if "esterna" in voce and not isinstance(voce["esterna"], bool):
             errori.append(f"{dove}: nell'interfaccia '{iid}' 'esterna' deve essere true o false")
+        # (21/11/2026) usata da programmi fuori dallo stack: i telefoni che si arruolano, gli altri server federati
+        if "usata_da_fuori" in voce and not isinstance(voce["usata_da_fuori"], bool):
+            errori.append(f"{dove}: nell'interfaccia '{iid}' 'usata_da_fuori' deve essere true o false")
         trovate[iid] = voce
     return trovate, errori
 
@@ -1062,7 +1065,7 @@ def carica(radice: str, estensioni: Optional[List[str]] = None) -> Stack:
             s.avvisi.append(f"{mid}: non e' in nessun profilo")
     usate = {iid for m in s.moduli.values() for iid in m["usa"] + m["usa_se_presente"]}
     for iid in sorted(s.interfacce):
-        if iid not in usate:
+        if iid not in usate and not s.interfacce[iid].get("usata_da_fuori"):
             s.avvisi.append(f"interfaccia '{iid}': nessun modulo la usa ancora")
     return s
 

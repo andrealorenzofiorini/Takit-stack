@@ -912,6 +912,12 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
+**La alfa.34 in laboratorio: le note sulle schede (dal 21/11 sera).** Cambiano solo le schede, non i servizi.
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.34`. Nessun servizio riparte.
+2. Riepilogo, in fondo, "Note sulle schede": da 10 a 8. Non ci sono più "tak-arruolamento" e "tak-federazione";
+   restano le licenze da scrivere, CloudTAK e Video fuori dai profili, carte offline e video che nessuno usa ancora.
+
 **La alfa.33 in laboratorio: solo gli errori, dati rimasti, che cosa è cambiato (dal 21/11 sera).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.33`.

@@ -270,6 +270,23 @@ class ConRepositoryFinto(unittest.TestCase):
         self.assertIn("identita: licenza da verificare", s.avvisi)
         self.assertIn("solitario: non e' in nessun profilo", s.avvisi)
 
+    def test_un_interfaccia_usata_da_fuori_non_e_una_nota(self):
+        """(21/11) L'arruolamento lo usano i telefoni, la federazione gli altri server TAK: che nessun modulo dello stack
+        le usi e' normale, e non va detto. Le altre interfacce senza nessuno che le usa restano tra le note."""
+        import copy
+        interfacce = copy.deepcopy(INTERFACCE)
+        interfacce["interfacce"] += [{"id": "federa", "nome": "Federazione", "descrizione": "Con altri server.", "usata_da_fuori": True},
+                                     {"id": "video", "nome": "Video", "descrizione": "Flussi video."}]
+        st = stack_buono()
+        st["moduli"]["identita"]["offre"] = ["ldap", "federa", "video"]
+        s = controlla.carica(self.scrivi(st, interfacce=interfacce))
+        self.assertEqual(s.errori, [])
+        self.assertNotIn("interfaccia 'federa': nessun modulo la usa ancora", s.avvisi)
+        self.assertIn("interfaccia 'video': nessun modulo la usa ancora", s.avvisi)
+        interfacce["interfacce"][-2]["usata_da_fuori"] = "si"
+        self.assertIn("nell'interfaccia 'federa' 'usata_da_fuori' deve essere true o false",
+                      " ".join(controlla.carica(self.scrivi(st, interfacce=interfacce)).errori))
+
     def test_quadro_dice_chi_offre_e_chi_usa(self):
         testo = controlla.quadro(controlla.carica(self.scrivi(stack_buono())))
         self.assertIn("| HTTPS (`https`) | Pubblica una pagina. | ingresso | identita |", testo)

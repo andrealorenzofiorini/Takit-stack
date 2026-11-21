@@ -226,7 +226,9 @@ Regole per i file dei servizi: i nomi dei servizi iniziano con il nome del modul
 ## Le interfacce
 
 L'elenco è in `moduli/interfacce.json`. Ogni voce ha `id`, `nome`, `descrizione` ed eventualmente
-`"esterna": true` se la fornisce un servizio fuori dallo stack.
+`"esterna": true` se la fornisce un servizio fuori dallo stack, e `"usata_da_fuori": true` se la usano programmi fuori
+dallo stack (i telefoni che si arruolano, gli altri server TAK federati): per quelle il controllo non dice "nessun modulo
+la usa ancora".
 
 ## I profili
 

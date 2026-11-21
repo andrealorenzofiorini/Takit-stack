@@ -819,6 +819,14 @@ prossimo passo"). Scelte di Claude:
 - **"Che cosa è cambiato"** nel rapporto: oltre alle operazioni della console (che c'erano), quello che cambia il server
   senza passare dalla console: aggiornamenti automatici del sistema, accensioni, contenitori rifatti, file cambiati.
 
+**Note sulle schede che dicevano una cosa sbagliata (alfa.34).** Andrea, 21/11 alle 21:51, sulle note "interfaccia
+'tak-arruolamento' / 'tak-federazione': nessun modulo la usa ancora": "però abbiamo sia un modulo federazione che tak
+portal per gli arruolamenti". Aveva ragione: il portale manda i telefoni all'arruolamento del TAK Server (i suoi QR) ma
+la sua scheda non lo diceva, e la federazione la usano gli altri server TAK, non un modulo dello stack. Corretto: il
+portale usa `tak-arruolamento`; in `interfacce.json` la voce nuova `usata_da_fuori` (telefoni, altri server) toglie la
+nota per le interfacce che per natura servono a chi sta fuori. Restano le note vere: licenze da scrivere, moduli fuori
+dai profili (CloudTAK scartato, video in attesa), carte offline e video che nessuno usa ancora.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

@@ -10,7 +10,7 @@
   "origine": {"progetto": "TAK Portal", "indirizzo": "https://github.com/ValleyTacticalSolutions/TAK-Portal", "licenza": "AGPL-3.0", "uso": "sorgente-ufficiale"},
   "richiede": ["ingresso", "identita", "nucleo-tak"],
   "offre": ["arruolamento-utenti"],
-  "usa": ["https", "accesso-protetto", "identita-gestione", "tak-api"],
+  "usa": ["https", "accesso-protetto", "identita-gestione", "tak-api", "tak-arruolamento"],
   "usa_se_presente": ["posta"],
   "indirizzi": [
     {"tipo": "sottodominio", "valore": "takportal", "accesso": "login", "porta_locale": 19330,
