@@ -1374,7 +1374,8 @@ function pannelloModulo(p,m){
   if(m.id==="accesso-server"){const c=cartaControlli("sicurezza","Come si entra adesso","accesso");
     /* finche' si entra con la password, i tre passi per sostituirla: l'ordine conta */
     if((stato.controlli||[]).some(x=>x.id==="accesso"&&x.tipo==="avviso")){const d=el("div","come-si-fa");
-      d.append(el("p",null,"Per sostituire la password con una chiave:"));const o=el("ol");
+      d.append(el("p",null,"Il modo più semplice: \"Attiva il blocco dei tentativi\". Entri come adesso; chi sbaglia la password 5 volte in 10 minuti non può più provare per un'ora."));
+      d.append(el("p",null,"Il più sicuro: una chiave al posto della password."));const o=el("ol");
       for(const t of ["\"Crea una chiave per entrare nel server\" e scarica il file.",
         "Entra una volta nel server con quella chiave: il risultato del pulsante spiega come, dal computer o dal telefono.",
         "Torna qui: in \"Azioni delicate\", \"Spegni l'accesso con la password\". Lo fa solo se ha visto il tuo ingresso con la chiave."])o.append(el("li",null,t));

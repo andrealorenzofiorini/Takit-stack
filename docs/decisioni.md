@@ -789,6 +789,23 @@ Claude:
   quelli veri nelle cose che contano (ordine dei file di `sshd_config.d`, programma in funzione che cambia solo dopo il
   ricarico, `SSH_ASKPASS_REQUIRE`). La prima prova vera è in laboratorio (`docs/laboratorio.md`).
 
+**Si resta con la password, con il blocco dei tentativi (alfa.32).** Andrea, 21/11 alle 20:11: "Ma l'accesso con la
+chiave é proprio necessario? Io resterei con la password come ora senza complicare ulteriormente il login". Risposta di
+Claude: non è indispensabile, se la password è lunga, casuale e usata solo lì; la chiave resta più sicura, e per il server
+vero la consigliava. Proposta: fail2ban dalla console e, con il blocco acceso, l'avviso che esce da "Da fare". Andrea alle
+20:18: "Restiamo con la password e aggiungiamo fail2ban". Fatto così:
+- **Pulsante, non automatico**: un blocco può fermare anche l'amministratore che sbaglia la password, quindi lo accende
+  chi amministra (la regola del 19/11: la sorveglianza non cambia da sola come si entra). "Togli tutti i blocchi" è la
+  via d'uscita, e la console non è mai bloccata (il blocco riguarda solo la porta di ssh).
+- **5 errori in 10 minuti, un'ora di blocco, che cresce fino a una settimana per chi ci riprova**: abbastanza largo per chi
+  sbaglia a scrivere, abbastanza stretto per i programmi che provano password a ripetizione.
+- **Il controllo "Ingresso nel server dal terminale"**: password con il blocco acceso = verde, con la scelta scritta
+  ("va bene se la password è lunga, casuale e usata solo qui; una chiave resta più sicura"); password senza blocco =
+  giallo, in "Da fare". Un avviso fisso per una scelta già fatta diventa rumore, e si impara a non guardarlo.
+- La sorveglianza torna a guardare e basta: la alfa.31 le faceva creare `/run/sshd` quando mancava; tolto (lo fanno
+  solo i pulsanti).
+- Le chiavi restano nella pagina, per quando serviranno (server vero).
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

@@ -30,13 +30,33 @@ FRASE_DI_PROVA = "Una frase lunga per la chiave 42!"
 
 COMUNE = r'''
 import json, os, sys
-Q = os.path.dirname(os.path.abspath(__file__))
+Q = os.environ.get("TAKIT_PROVA_FINTI") or os.path.dirname(os.path.abspath(__file__))   # anche per chi e' stato copiato
 PREDEFINITI = {"passwordauthentication": "yes", "kbdinteractiveauthentication": "no", "usepam": "yes",
                "permitrootlogin": "without-password", "pubkeyauthentication": "yes",
                "authorizedkeysfile": ".ssh/authorized_keys .ssh/authorized_keys2", "port": "22"}
 def registra(chi):
     with open(os.path.join(Q, "chiamate"), "a") as f:
         f.write(chi + " " + json.dumps(sys.argv[1:]) + "\n")
+def f2b():
+    try:
+        return json.load(open(os.path.join(Q, "f2b.json")))
+    except OSError:
+        return {"acceso": False, "bloccati": [], "falliti": 0, "totale": 0, "sshd": False}
+def salva_f2b(s):
+    json.dump(s, open(os.path.join(Q, "f2b.json"), "w"))
+def prigione_sshd():
+    """Come fail2ban: jail.d, prima i .conf poi i .local; vale l'ultimo "enabled" della sezione [sshd]."""
+    cartella = os.environ["TAKIT_PROVA_FAIL2BAN_D"]
+    nomi = sorted(n for n in os.listdir(cartella) if n.endswith(".conf")) + sorted(n for n in os.listdir(cartella) if n.endswith(".local"))
+    acceso, sezione = False, ""
+    for n in nomi:
+        for riga in open(os.path.join(cartella, n)).read().splitlines():
+            r = riga.strip()
+            if r.startswith("["):
+                sezione = r
+            elif sezione == "[sshd]" and r.replace(" ", "").startswith("enabled="):
+                acceso = r.split("=", 1)[1].strip() == "true"
+    return acceso
 def effettiva():
     """Come sshd: i file di sshd_config.d in ordine alfabetico, poi sshd_config; vale il primo valore trovato."""
     cartella = os.environ["TAKIT_PROVA_SSHD_CONFIG_D"]
@@ -86,6 +106,15 @@ sys.exit(1)
 SYSTEMCTL = COMUNE + r'''
 registra("systemctl")
 a = sys.argv[1:]
+if a[-1:] == ["fail2ban.service"]:
+    if a[0] == "restart":
+        if os.path.exists(os.path.join(Q, "fail2ban-rotto")):
+            sys.stderr.write("Job for fail2ban.service failed because the control process exited with error code.\n")
+            sys.exit(1)
+        s = f2b()
+        s.update(acceso=True, sshd=prigione_sshd(), falliti=0 if not s.get("acceso") else s["falliti"])
+        salva_f2b(s)
+    sys.exit(0)
 if a[:1] == ["show"]:
     print("loaded" if a[-1] == "ssh.service" else "not-found")
     sys.exit(0)
@@ -160,6 +189,54 @@ if "-y" in a:
 sys.exit(1)
 '''
 
+FAIL2BAN = COMUNE + r'''
+registra("fail2ban-client")
+a = sys.argv[1:]
+s = f2b()
+if a == ["-t"]:
+    cartella = os.environ["TAKIT_PROVA_FAIL2BAN_D"]
+    if any("rotto" in open(os.path.join(cartella, n)).read() for n in os.listdir(cartella)):
+        sys.stderr.write("ERROR   Failed during configuration: rotto\n")
+        sys.exit(255)
+    print("OK: configuration test is successful")
+    sys.exit(0)
+if not s["acceso"]:
+    sys.stderr.write("Failed to access socket path: /var/run/fail2ban/fail2ban.sock. Is fail2ban running?\n")
+    sys.exit(255)
+if a == ["status", "sshd"]:
+    if not s["sshd"]:
+        sys.stderr.write("Sorry but the jail 'sshd' does not exist\n")
+        sys.exit(255)
+    print("Status for the jail: sshd\n|- Filter\n|  |- Currently failed:\t1\n|  |- Total failed:\t%d\n"
+          "|  `- Journal matches:\t_SYSTEMD_UNIT=ssh.service + _COMM=sshd\n`- Actions\n|  |- Currently banned:\t%d\n"
+          "|  |- Total banned:\t%d\n   `- Banned IP list:\t%s" % (s["falliti"], len(s["bloccati"]), s["totale"], " ".join(s["bloccati"])))
+    sys.exit(0)
+if a == ["unban", "--all"]:
+    print(len(s["bloccati"]))
+    s["bloccati"] = []
+    salva_f2b(s)
+    sys.exit(0)
+sys.exit(1)
+'''
+
+APT = COMUNE + r'''
+import shutil
+registra("apt-get")
+a = sys.argv[1:]
+if "install" in a:
+    if os.path.exists(os.path.join(Q, "apt-rotto")):
+        sys.stderr.write("E: Unable to locate package fail2ban\n")
+        sys.exit(100)
+    # come il pacchetto di Ubuntu: il programma, la cartella jail.d con il suo defaults-debian.conf, il servizio acceso
+    shutil.copy(os.path.join(Q, "fail2ban-client.pronto"), os.environ["TAKIT_PROVA_FAIL2BAN"])
+    os.chmod(os.environ["TAKIT_PROVA_FAIL2BAN"], 0o755)
+    cartella = os.environ["TAKIT_PROVA_FAIL2BAN_D"]
+    os.makedirs(cartella, exist_ok=True)
+    open(os.path.join(cartella, "defaults-debian.conf"), "w").write("[DEFAULT]\nbanaction = nftables\nbackend = systemd\n[sshd]\nenabled = true\n")
+    salva_f2b({"acceso": True, "bloccati": ["198.51.100.9"], "falliti": 12, "totale": 1, "sshd": True})
+sys.exit(0)
+'''
+
 JOURNALCTL = COMUNE + r'''
 import re, time
 registra("journalctl")
@@ -201,7 +278,7 @@ class Banco(unittest.TestCase):
         self.finti = os.path.join(self.base, "finti")
         os.makedirs(self.finti)
         for nome, testo in (("sshd", SSHD), ("ssh", SSH), ("ssh-keygen", KEYGEN), ("systemctl", SYSTEMCTL),
-                            ("journalctl", JOURNALCTL)):
+                            ("journalctl", JOURNALCTL), ("apt-get", APT), ("fail2ban-client.pronto", FAIL2BAN)):
             p = os.path.join(self.finti, nome)
             with open(p, "w") as f:
                 f.write("#!" + sys.executable + "\n" + testo)
@@ -219,13 +296,16 @@ class Banco(unittest.TestCase):
         # come un server di Hetzner nato con una password: cloud-init la accende in un file suo
         self.scrivi(os.path.join(self.cartella_d, "50-cloud-init.conf"), "PasswordAuthentication yes\n")
         self.scrivi(os.path.join(self.finti, "sshd_config"), "KbdInteractiveAuthentication no\nUsePAM yes\nPermitRootLogin yes\n")
+        self.fail2ban = os.path.join(self.base, "usr", "bin", "fail2ban-client")      # c'e' solo dopo l'installazione
+        os.makedirs(os.path.dirname(self.fail2ban))
+        self.jail_d = os.path.join(self.base, "etc", "fail2ban", "jail.d")
         self.preparazione = os.path.join(self.base, "preparazione")
         os.makedirs(self.preparazione, mode=0o700)
         self.consegna = os.path.join(self.preparazione, "lavoro.dato")
         self.nome_scelto = os.path.join(self.preparazione, "lavoro.nome")
         # il programma ssh in funzione e' partito con l'impostazione di adesso, come all'accensione del server
         subprocess.run([os.path.join(self.finti, "systemctl"), "try-reload-or-restart", "ssh.service"], check=True,
-                       env=dict(os.environ, TAKIT_PROVA_SSHD_CONFIG_D=self.cartella_d))
+                       env=dict(os.environ, TAKIT_PROVA_SSHD_CONFIG_D=self.cartella_d, TAKIT_PROVA_FAIL2BAN_D=self.jail_d))
         os.unlink(os.path.join(self.finti, "chiamate"))
 
     def scrivi(self, percorso, testo):
@@ -245,7 +325,10 @@ class Banco(unittest.TestCase):
                  TAKIT_PROVA_SYSTEMCTL=os.path.join(self.finti, "systemctl"),
                  TAKIT_PROVA_JOURNALCTL=os.path.join(self.finti, "journalctl"), TAKIT_PROVA_SSHD_CONFIG_D=self.cartella_d,
                  TAKIT_PROVA_CHIAVI_DEL_SERVER=self.etc, TAKIT_PROVA_RUN_SSHD=self.run, TAKIT_PROVA_CASA_ROOT=self.casa,
-                 TAKIT_PROVA_PAUSA_SSH="0", TAKIT_DOMINIO="lab.esempio.org", TZ="UTC")
+                 TAKIT_PROVA_PAUSA_SSH="0", TAKIT_DOMINIO="lab.esempio.org", TZ="UTC",
+                 TAKIT_PROVA_FAIL2BAN=self.fail2ban, TAKIT_PROVA_FAIL2BAN_D=self.jail_d,
+                 TAKIT_PROVA_APT=os.path.join(self.finti, "apt-get"), TAKIT_PROVA_PAUSA_FAIL2BAN="0",
+                 TAKIT_PROVA_FINTI=self.finti)
         e.update(ambiente)
         return subprocess.run([sys.executable, ACCESSO, comando], input=ingresso, env=e, capture_output=True, text=True,
                               timeout=120)
@@ -365,15 +448,15 @@ class MostraEStato(Banco):
                       r.stdout)
         self.assertIn(": root, con la chiave pc-andrea, da 203.0.113.7", r.stdout)
         self.assertIn(": root, con la password, da 203.0.113.7", r.stdout)
-        self.assertIn("2 chiavi. Nel server si entra ancora con la password. Per spegnerla: entra una volta con una chiave",
-                      r.stdout)
+        self.assertIn("Nel server si entra con la password, senza blocco dei tentativi: \"Attiva il blocco dei tentativi\". "
+                      "2 chiavi.", r.stdout)
 
     def test_stato_in_una_riga(self):
         r = self.accesso("stato")
-        self.assertEqual((r.returncode, r.stdout.strip()), (0, "si entra anche con la password (nessuna chiave)"))
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "si entra anche con la password, senza blocco dei tentativi (nessuna chiave)"))
         self.crea()
         r = self.accesso("stato")
-        self.assertEqual((r.returncode, r.stdout.strip()), (0, "si entra anche con la password (1 chiave)"))
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "si entra anche con la password, senza blocco dei tentativi (1 chiave)"))
         # password spenta e nessuna chiave: dal terminale non entra nessuno, ed e' un guasto da dire
         os.unlink(self.chiavi)
         self.scrivi(os.path.join(self.cartella_d, "00-takit-accesso.conf"), "PasswordAuthentication no\n")
@@ -388,7 +471,7 @@ class MostraEStato(Banco):
     def test_la_tastiera_con_pam_conta_come_password(self):
         os.unlink(os.path.join(self.cartella_d, "50-cloud-init.conf"))
         self.scrivi(os.path.join(self.finti, "sshd_config"), "PasswordAuthentication no\nKbdInteractiveAuthentication yes\nUsePAM yes\n")
-        self.assertEqual(self.accesso("stato").stdout.strip(), "si entra anche con la password (nessuna chiave)")
+        self.assertEqual(self.accesso("stato").stdout.strip(), "si entra anche con la password, senza blocco dei tentativi (nessuna chiave)")
 
 
 class SpegniERiaccendi(Banco):
@@ -509,6 +592,98 @@ class SpegniERiaccendi(Banco):
         self.assertIn("La password non l'ha spenta la console", r.stdout)
 
 
+class BloccoDeiTentativi(Banco):
+    @property
+    def file_della_console(self):
+        return os.path.join(self.jail_d, "takit-ssh.local")
+
+    def test_lo_installa_lo_accende_e_lo_verifica(self):
+        r = self.accesso("blocco")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("fail2ban non c'è: lo installo", r.stdout)
+        self.assertIn("✔ acceso: chi sbaglia la password 5 volte in 10 minuti non può più provare per un'ora", r.stdout)
+        self.assertIn("Blocca solo la porta di ssh (22): la console resta raggiungibile", r.stdout)
+        self.assertIn("\"Togli tutti i blocchi\"", r.stdout)
+        installa = [c for c in self.chiamate("apt-get") if "install" in c][0]
+        self.assertIn("fail2ban", installa)
+        self.assertIn("python3-systemd", installa)
+        self.assertIn("DPkg::Lock::Timeout=300", installa)
+        testo = self.leggi(self.file_della_console)
+        for voce in ("[sshd]", "enabled = true", "port = 22", "backend = systemd", "maxretry = 5", "findtime = 10m",
+                     "bantime = 1h", "bantime.increment = true", "ignoreip = 127.0.0.1/8 ::1", "_COMM=sshd-session"):
+            self.assertIn(voce, testo)
+        # prima la prova dell'impostazione, poi il riavvio di fail2ban
+        f2b = self.chiamate("fail2ban-client")
+        self.assertIn(["-t"], f2b)
+        self.assertIn(["restart", "fail2ban.service"], self.chiamate("systemctl"))
+        # rifatto: non lo reinstalla
+        self.assertEqual(self.accesso("blocco").returncode, 0)
+        self.assertEqual(len([c for c in self.chiamate("apt-get") if "install" in c]), 1)
+        # come si entra e il controllo del modulo lo dicono
+        r = self.accesso("mostra")
+        self.assertIn("✔ acceso: chi sbaglia la password 5 volte in 10 minuti", r.stdout)
+        self.assertIn("Indirizzi bloccati adesso: 1 (198.51.100.9)", r.stdout)
+        self.assertIn("✔ Nel server si entra con la password, protetta dal blocco dei tentativi", r.stdout)
+        self.assertEqual(self.accesso("stato").stdout.strip(), "si entra anche con la password, con il blocco dei tentativi (nessuna chiave)")
+
+    def test_senza_blocco_lo_dice_e_lo_propone(self):
+        r = self.accesso("mostra")
+        self.assertIn("! spento: fail2ban non è installato. Chi prova a indovinare la password può provare senza fine", r.stdout)
+        self.assertIn("senza blocco dei tentativi: \"Attiva il blocco dei tentativi\"", r.stdout)
+        self.assertEqual(self.accesso("stato").stdout.strip(), "si entra anche con la password, senza blocco dei tentativi (nessuna chiave)")
+
+    def test_un_impostazione_rifiutata_o_un_riavvio_che_non_riesce_non_cambiano_niente(self):
+        self.assertEqual(self.accesso("blocco").returncode, 0)
+        prima = self.leggi(self.file_della_console)
+        self.scrivi(os.path.join(self.jail_d, "zz-mio.local"), "rotto\n")
+        r = self.accesso("blocco")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Fail2ban rifiuta l'impostazione nuova", r.stdout)
+        self.assertEqual(self.leggi(self.file_della_console), prima)
+        os.unlink(os.path.join(self.jail_d, "zz-mio.local"))
+        os.unlink(self.file_della_console)
+        self.scrivi(os.path.join(self.finti, "fail2ban-rotto"), "")
+        r = self.accesso("blocco")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Fail2ban non riparte (Job for fail2ban.service failed", r.stdout)
+        self.assertIsNone(self.leggi(self.file_della_console))
+
+    def test_un_installazione_che_non_riesce(self):
+        self.scrivi(os.path.join(self.finti, "apt-rotto"), "")
+        r = self.accesso("blocco")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("L'installazione di fail2ban non è riuscita (E: Unable to locate package fail2ban)", r.stdout)
+
+    def test_togli_tutti_i_blocchi_e_spegnilo(self):
+        r = self.accesso("sblocca")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Il blocco dei tentativi non è acceso", r.stdout)
+        self.assertEqual(self.accesso("blocco").returncode, 0)
+        r = self.accesso("sblocca")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("tolti tutti i blocchi (1)", r.stdout)
+        self.assertIn("Indirizzi bloccati adesso: 0", self.accesso("mostra").stdout)
+        r = self.accesso("spegni-blocco")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("✔ spento: chi sbaglia la password può riprovare senza limiti", r.stdout)
+        self.assertIn("enabled = false", self.leggi(self.file_della_console))
+        self.assertTrue(os.path.exists(self.fail2ban))                 # fail2ban resta installato
+        self.assertEqual(self.accesso("stato").stdout.strip(), "si entra anche con la password, senza blocco dei tentativi (nessuna chiave)")
+        r = self.accesso("spegni-blocco")
+        self.assertIn("è già spento", r.stdout)
+        # si riaccende senza reinstallare
+        self.assertEqual(self.accesso("blocco").returncode, 0)
+        self.assertIn("enabled = true", self.leggi(self.file_della_console))
+        self.assertEqual(len([c for c in self.chiamate("apt-get") if "install" in c]), 1)
+
+    def test_il_controllo_del_modulo_non_crea_la_cartella_di_ssh(self):
+        os.rmdir(self.run)
+        r = self.accesso("stato")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("ssh non è ancora partito dopo l'accensione del server", r.stdout)
+        self.assertFalse(os.path.isdir(self.run))
+
+
 class TogliUnaChiave(Banco):
     def test_toglie_solo_quella_creata_qui_con_quel_nome(self):
         os.makedirs(os.path.dirname(self.chiavi), mode=0o700)
@@ -529,17 +704,24 @@ class TogliUnaChiave(Banco):
 
 class SicurezzaDelServer(unittest.TestCase):
     """Il controllo della sorveglianza che guarda come si entra: manda alla pagina dell'accesso al server."""
-    def controllo(self, impostazione):
+    def controllo(self, impostazione, blocco=None):
         class Sonde:
             def accesso_ssh(self):
                 return impostazione
+
+            def blocco_ssh(self):
+                return blocco
         return vigilanza._accesso(Sonde())
 
     def test_password_e_tastiera(self):
         c = self.controllo({"passwordauthentication": "yes", "permitrootlogin": "yes"})
         self.assertEqual((c["tipo"], c["pagina"], c["gruppo"]), ("avviso", "accesso-server", "sicurezza"))
         self.assertIn("anche come amministratore (root)", c["testo"])
-        self.assertIn("pagina \"Accesso al server\"", c["testo"])
+        self.assertIn("pagina \"Accesso al server\": \"Attiva il blocco dei tentativi\"", c["testo"])
+        # la scelta di Andrea: password e blocco dei tentativi. Esce da "Da fare", resta scritto in Sorveglianza
+        c = self.controllo({"passwordauthentication": "yes", "permitrootlogin": "yes"}, {"bloccati_ora": 2, "bloccati": 9, "falliti": 80})
+        self.assertEqual(c["tipo"], "ok")
+        self.assertIn("una chiave resta più sicura", c["testo"])
         c = self.controllo({"passwordauthentication": "no", "kbdinteractiveauthentication": "yes", "usepam": "yes"})
         self.assertEqual(c["tipo"], "avviso")
         c = self.controllo({"passwordauthentication": "no", "kbdinteractiveauthentication": "yes", "usepam": "no"})
@@ -558,7 +740,7 @@ class LaPagina(unittest.TestCase):
             t = f.read()
         self.assertIn("vai:x.pagina&&stato.moduli.some(m=>m.id===x.pagina)?x.pagina:\"sorveglianza\"", t)
         self.assertIn("if(m.id===\"accesso-server\"){const c=cartaControlli(\"sicurezza\",\"Come si entra adesso\",\"accesso\");", t)
-        self.assertIn("Per sostituire la password con una chiave:", t)
+        self.assertIn("Il modo più semplice: \\\"Attiva il blocco dei tentativi\\\"", t)
         for profilo in ("centrale", "campo"):
             with open(os.path.join(RADICE, "profili", profilo + ".json"), encoding="utf-8") as f:
                 self.assertIn("accesso-server", json.load(f)["moduli"])

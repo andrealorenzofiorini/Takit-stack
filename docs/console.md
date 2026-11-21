@@ -198,7 +198,7 @@ server è il modo più rapido per restarne chiusi fuori.
 
 | Controllo | Quando avvisa |
 |---|---|
-| Ingresso nel server dal terminale | se si entra ancora con una password invece che con una chiave (dalla `alfa.31` conta anche la "tastiera" di PAM, che chiede una password; la cosa da fare porta alla pagina "Accesso al server") |
+| Ingresso nel server dal terminale | se si entra con una password e il blocco dei tentativi (fail2ban) non è acceso (dalla `alfa.31` conta anche la "tastiera" di PAM, che chiede una password; la cosa da fare porta alla pagina "Accesso al server"). Dalla `alfa.32` una password con il blocco acceso è una scelta, non una cosa da fare: il controllo è verde e lo dice |
 | Aggiornamenti di sicurezza del sistema | se il sistema non li installa da solo, o se aspettano da più di tre giorni |
 | File con i segreti | se il file dei segreti o quello dell'impianto si possono leggere da qualunque utente (errore) |
 | Porte aperte verso internet | se il server ascolta da qualunque indirizzo su porte che le schede dei moduli accesi non prevedono |
@@ -213,10 +213,22 @@ avvisi". Al massimo quattro ore.
 
 ### L'accesso al server dal terminale (dalla `alfa.31`)
 
-Pagina **"Accesso al server"** (gruppo Sistema, modulo `accesso-server`, `moduli/accesso-server/azioni/accesso.py`). Le
-chiavi dell'amministratore (root) al posto della password, senza terminale. Cambia solo due cose: il file delle chiavi
-di root (`AuthorizedKeysFile`, di solito `/root/.ssh/authorized_keys`) e un file suo,
-`/etc/ssh/sshd_config.d/00-takit-accesso.conf`.
+Pagina **"Accesso al server"** (gruppo Sistema, modulo `accesso-server`, `moduli/accesso-server/azioni/accesso.py`). Il
+blocco dei tentativi (dalla `alfa.32`) e le chiavi dell'amministratore (root) al posto della password, senza terminale.
+Cambia solo tre cose: il file delle chiavi di root (`AuthorizedKeysFile`, di solito `/root/.ssh/authorized_keys`) e due
+file suoi, `/etc/ssh/sshd_config.d/00-takit-accesso.conf` e `/etc/fail2ban/jail.d/takit-ssh.local`.
+
+- **"Attiva il blocco dei tentativi"** (dalla `alfa.32`, scelta di Andrea del 21/11: si resta con la password e si
+  aggiunge fail2ban). Se fail2ban manca lo installa dai pacchetti di Ubuntu (`apt-get install fail2ban python3-systemd`,
+  aspettando fino a cinque minuti se gli aggiornamenti automatici tengono occupato apt). Scrive la prigione `sshd` in
+  `takit-ssh.local` (i `.local` vengono dopo `defaults-debian.conf`): porta di ssh letta da `sshd -T`, registro di
+  sistema (`backend = systemd`, `journalmatch` per `ssh.service`, `sshd.service`, `sshd` e `sshd-session`), 5 errori in
+  10 minuti, un'ora di blocco che cresce a ogni recidiva fino a una settimana (`bantime.increment`), mai 127.0.0.1.
+  Poi `fail2ban-client -t`, `systemctl enable` e `restart fail2ban.service`, e aspetta che `fail2ban-client status sshd`
+  risponda. Se un passo non torna, rimette il file di prima. Un blocco chiude solo la porta di ssh: la console resta
+  raggiungibile.
+- **"Togli tutti i blocchi"**: `fail2ban-client unban --all`, per chi si è bloccato da solo sbagliando la password.
+- **"Spegni il blocco dei tentativi"** (azione delicata): `enabled = false` nel file della console; fail2ban resta.
 
 - **"Crea una chiave per entrare nel server"** (nome, password della chiave). `ssh-keygen` crea una chiave ED25519 nella
   cartella di preparazione della console; la password gli arriva dall'ambiente attraverso `azioni/frase.sh`
@@ -226,9 +238,10 @@ di root (`AuthorizedKeysFile`, di solito `/root/.ssh/authorized_keys`) e un file
   commento `takit:<nome>:<AAAA-MM-GG>`; le righe che c'erano restano, e quella di prima resta accanto
   (`authorized_keys.takit-prima`). La privata si scarica una volta sola (`chiave-<nome>`, 15 minuti). Il risultato dice
   come si usa dal computer (`ssh -i FILE root@<dominio>`) e dal telefono, e le impronte con cui il server si presenta.
-- **"Mostra le chiavi"**: le chiavi (quelle create qui con nome e giorno, le altre come "messa fuori dalla console"),
-  l'ultimo ingresso con ognuna, gli ultimi cinque ingressi, le password sbagliate nelle ultime 24 ore. Il registro è
-  quello di sistema (`journalctl -t sshd -t sshd-session`, righe `Accepted ...`).
+- **"Mostra come si entra"** (fino alla `alfa.31` "Mostra le chiavi"): password sì o no, le password sbagliate nelle
+  ultime 24 ore, il blocco dei tentativi (acceso o no, chi è bloccato, quanti tentativi ha contato), le chiavi (quelle
+  create qui con nome e giorno, le altre come "messa fuori dalla console"), l'ultimo ingresso con ognuna, gli ultimi
+  cinque ingressi. Il registro è quello di sistema (`journalctl -t sshd -t sshd-session`, righe `Accepted ...`).
 - **"Togli una chiave"**: solo una creata qui. Non toglie l'ultima se la password è spenta.
 - **"Spegni l'accesso con la password"** (azione delicata). Lo fa solo se nel registro c'è, negli ultimi 30 giorni, un
   ingresso come root con una delle chiavi che ci sono adesso: chi preme ha già provato che la chiave funziona. Scrive
@@ -240,9 +253,10 @@ di root (`AuthorizedKeysFile`, di solito `/root/.ssh/authorized_keys`) e un file
   un passo qualcosa non torna, rimette com'era. Chi è già collegato resta collegato.
 - **"Riaccendi l'accesso con la password"** (azione delicata): toglie il file della console e fa rileggere. Una
   password spenta da un'altra impostazione non la tocca.
-- Il controllo del modulo, ogni cinque minuti, dice in una riga come si entra; è un errore se la password è spenta e non
-  c'è nessuna chiave (dal terminale non entrerebbe nessuno). Se `/run/sshd` manca (Ubuntu accende ssh dal socket al
-  primo collegamento) la si crea, come fa il suo servizio, perché `sshd -T` risponda.
+- Il controllo del modulo, ogni cinque minuti, dice in una riga come si entra (con la password, con o senza blocco
+  dei tentativi; oppure solo con una chiave); è un errore se la password è spenta e non c'è nessuna chiave (dal
+  terminale non entrerebbe nessuno). Guarda e basta: se `/run/sshd` manca (Ubuntu accende ssh dal socket al primo
+  collegamento) dice che ssh non è ancora partito. I pulsanti invece la creano, come fa il servizio di ssh.
 
 Se si perdono tutte le chiavi: questa pagina, "Riaccendi l'accesso con la password"; se anche la console non si apre,
 la console del fornitore (Hetzner: "Console" nel pannello del server) fa entrare con la password di root, che sshd

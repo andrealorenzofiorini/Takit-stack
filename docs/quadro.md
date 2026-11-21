@@ -6,7 +6,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 
 | Modulo | Cosa fa | Oggi lo fornisce | Viene da | Stato nello stack |
 |---|---|---|---|---|
-| Accesso al server (`accesso-server`) | Come si entra nel server dal terminale (SSH), per i lavori che la console non fa. Qui si creano le chiavi che prendono il posto della password, una per ogni computer o telefono, e la password si spegne solo dopo che una chiave ha funzionato davvero. Riguarda l'amministratore del server (root). | nessuno | takit-stack | in-lavorazione |
+| Accesso al server (`accesso-server`) | Come si entra nel server dal terminale (SSH), per i lavori che la console non fa. Qui si accende il blocco dei tentativi, che ferma chi prova a indovinare la password, e si creano le chiavi che possono prenderne il posto. Riguarda l'amministratore del server (root). | nessuno | takit-stack | in-lavorazione |
 | Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | nessuno | takit-stack | previsto |
 | Backup (`copie`) | Ogni notte copia i dati di tutti i moduli (utenti, certificati, database), li cifra e li mette al sicuro, anche fuori dal server. Se a una copia manca qualcosa lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit | takit-stack | in-lavorazione |
 | Federazione (`federazione`) | Collega questo TAK Server ad altri server TAK (un nodo da campo, un'altra stazione, un altro ente): i canali scelti passano da un server all'altro, nelle due direzioni o in una sola. È la federazione del TAK Server, versione 2, sulla porta 9001. | nessuno | takit-stack | in-lavorazione |

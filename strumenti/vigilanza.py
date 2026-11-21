@@ -171,18 +171,20 @@ class Sonde:
 
     def accesso_ssh(self) -> Optional[Dict[str, str]]:
         """Come e' impostato davvero l'ingresso nel server dal terminale (quello che dice il programma, non il file)."""
+        # (su Ubuntu ssh si accende dal socket al primo collegamento: fino ad allora sshd -T non risponde, e il
+        # controllo resta "non si sa". La sorveglianza guarda e basta: non crea nemmeno la cartella che gli manca)
         uscita = self._chiedi(["sshd", "-T"], 10)
-        if uscita is None and not os.path.isdir("/run/sshd"):
-            # su Ubuntu ssh si accende dal socket al primo collegamento: fino ad allora manca la sua cartella di
-            # lavoro, e sshd -T si rifiuta di rispondere. La si crea come fa il suo servizio, e si riprova
-            try:
-                os.makedirs("/run/sshd", mode=0o755, exist_ok=True)
-            except OSError:
-                return None
-            uscita = self._chiedi(["sshd", "-T"], 10)
         if uscita is None:
             return None
         return {r.split(" ", 1)[0].lower(): r.split(" ", 1)[1].strip().lower() for r in uscita.splitlines() if " " in r}
+
+    def blocco_ssh(self) -> Optional[Dict[str, int]]:
+        """Il blocco dei tentativi (fail2ban, prigione "sshd"): None se non c'e' o non lavora, altrimenti i suoi conti."""
+        uscita = self._chiedi(["fail2ban-client", "status", "sshd"], 15)
+        if not uscita or "Status for the jail: sshd" not in uscita:
+            return None
+        conto = lambda voce: int((re.search(re.escape(voce) + r":\s*(\d+)", uscita) or [0, 0])[1])
+        return {"bloccati_ora": conto("Currently banned"), "bloccati": conto("Total banned"), "falliti": conto("Total failed")}
 
     def aggiornamenti_di_sicurezza(self) -> Tuple[Optional[bool], Optional[int]]:
         """(se il sistema li installa da solo, quanti ne aspettano). None dove non si riesce a sapere."""
@@ -454,9 +456,18 @@ def _accesso(sonde: Sonde) -> dict:
     tastiera = (s.get("kbdinteractiveauthentication") or s.get("challengeresponseauthentication")) == "yes" and s.get("usepam") == "yes"
     if s.get("passwordauthentication") == "yes" or tastiera:
         chi = ", anche come amministratore (root)" if s.get("permitrootlogin") == "yes" else ""
-        return _sicuro("accesso", nome, "avviso", f"Nel server si entra ancora con una password{chi}. Su internet i tentativi di "
-                       "indovinarla sono continui, giorno e notte. Va sostituita con una chiave: si fa dalla pagina \"Accesso al "
-                       "server\". Finché resta così, la password deve essere lunga e usata solo qui.", pagina="accesso-server")
+        b = sonde.blocco_ssh()
+        if b is not None:
+            # la scelta del 21/11 (Andrea): la password resta, con il blocco dei tentativi. Non e' piu' una cosa da
+            # fare: resta scritta qui, con quello che la rende accettabile
+            return _sicuro("accesso", nome, "ok", f"Si entra con la password{chi}, e chi la sbaglia più volte di seguito viene "
+                           f"bloccato (fail2ban: {b['bloccati_ora']} indirizzi bloccati adesso). Va bene se la password è lunga, "
+                           "casuale e usata solo qui; una chiave resta più sicura (pagina \"Accesso al server\").",
+                           pagina="accesso-server")
+        return _sicuro("accesso", nome, "avviso", f"Nel server si entra con una password{chi}, e chi prova a indovinarla può "
+                       "provare senza limiti: su internet i tentativi sono continui, giorno e notte. Dalla pagina \"Accesso al "
+                       "server\": \"Attiva il blocco dei tentativi\", oppure una chiave al posto della password. La password deve "
+                       "essere lunga, casuale e usata solo qui.", pagina="accesso-server")
     return _sicuro("accesso", nome, "ok", "Si entra solo con una chiave: le password sono rifiutate.")
 
 

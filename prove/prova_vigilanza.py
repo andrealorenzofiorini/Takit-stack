@@ -38,9 +38,13 @@ class Finte(v.Sonde):
         self.ora_giusta, self.ms, self.lista, self.diario = True, 1.2, [], ""
         self.ssh = {"passwordauthentication": "no", "permitrootlogin": "prohibit-password", "port": "22"}
         self.da_soli, self.in_attesa, self.modi, self.porte = True, 0, {}, {22, 80, 443}
+        self.fail2ban = None
 
     def accesso_ssh(self):
         return self.ssh
+
+    def blocco_ssh(self):
+        return self.fail2ban
 
     def aggiornamenti_di_sicurezza(self):
         return self.da_soli, self.in_attesa
@@ -215,7 +219,15 @@ class Controlli(unittest.TestCase):
         self.s.ssh = {"passwordauthentication": "yes", "permitrootlogin": "yes", "port": "22"}
         a = self.giro()["accesso"]
         self.assertEqual(a["tipo"], "avviso")
-        self.assertIn("si entra ancora con una password, anche come amministratore (root)", a["testo"])
+        self.assertIn("si entra con una password, anche come amministratore (root), e chi prova a indovinarla può provare "
+                      "senza limiti", a["testo"])
+        self.assertEqual(a["pagina"], "accesso-server")
+        # la password scelta, con il blocco dei tentativi: non e' piu' una cosa da fare, resta scritta
+        self.s.fail2ban = {"bloccati_ora": 3, "bloccati": 40, "falliti": 900}
+        a = self.giro()["accesso"]
+        self.assertEqual(a["tipo"], "ok")
+        self.assertIn("chi la sbaglia più volte di seguito viene bloccato (fail2ban: 3 indirizzi bloccati adesso)", a["testo"])
+        self.s.fail2ban = None
         self.s.ssh = None
         self.assertEqual(self.giro()["accesso"]["tipo"], "ignoto")              # non riuscire a guardare non e' un allarme
         self.s.da_soli = False

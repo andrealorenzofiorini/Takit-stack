@@ -10,8 +10,14 @@ Comandi (li lanciano i file .sh dei pulsanti; i campi scritti nella console arri
   spegni     spegne l'accesso con la password: solo dopo aver visto nel registro di sistema un ingresso riuscito, negli
              ultimi GIORNI_PER_SPEGNERE giorni, con una delle chiavi che ci sono adesso
   riaccendi  riaccende l'accesso con la password (toglie il file della console)
+  blocco     accende il blocco dei tentativi (fail2ban, prigione "sshd"): chi sbaglia la password troppe volte di
+             seguito non puo' piu' provare per un po', solo sulla porta di ssh. Se fail2ban manca lo installa
+  sblocca    toglie tutti i blocchi (per chi ha bloccato se stesso sbagliando la password)
+  spegni-blocco  spegne il blocco dei tentativi (la prigione "sshd" resta spenta, fail2ban resta installato)
 
-Tocca soltanto le chiavi dell'amministratore (root) e un file suo, /etc/ssh/sshd_config.d/00-takit-accesso.conf. Non si
+Tocca soltanto le chiavi dell'amministratore (root), un file suo per ssh, /etc/ssh/sshd_config.d/00-takit-accesso.conf, e
+uno per fail2ban, /etc/fail2ban/jail.d/takit-ssh.local (dalla alfa.32: Andrea, 21/11, "restiamo con la password e
+aggiungiamo fail2ban"). Non si
 fida dei file: "sshd -T" dice come e' impostato il programma, e dopo ogni cambio un collegamento di prova da 127.0.0.1 dice
 che cosa offre davvero il programma in funzione (la lezione del 20/11: una prova che guarda solo una porta, o solo un
 file, puo' dire il falso).
@@ -64,6 +70,10 @@ SSH = _programma("TAKIT_PROVA_SSH", "ssh", "/usr/bin/ssh")
 KEYGEN = _programma("TAKIT_PROVA_SSH_KEYGEN", "ssh-keygen", "/usr/bin/ssh-keygen")
 SYSTEMCTL = _programma("TAKIT_PROVA_SYSTEMCTL", "systemctl", "/usr/bin/systemctl", "/bin/systemctl")
 JOURNALCTL = _programma("TAKIT_PROVA_JOURNALCTL", "journalctl", "/usr/bin/journalctl", "/bin/journalctl")
+FAIL2BAN = _programma("TAKIT_PROVA_FAIL2BAN", "fail2ban-client", "/usr/bin/fail2ban-client")
+APT = _programma("TAKIT_PROVA_APT", "apt-get", "/usr/bin/apt-get")
+CARTELLA_FAIL2BAN = os.environ.get("TAKIT_PROVA_FAIL2BAN_D") or "/etc/fail2ban/jail.d"
+PAUSA_FAIL2BAN = float(os.environ.get("TAKIT_PROVA_PAUSA_FAIL2BAN") or 2)
 CARTELLA_SSHD = os.environ.get("TAKIT_PROVA_SSHD_CONFIG_D") or "/etc/ssh/sshd_config.d"
 CHIAVI_DEL_SERVER = os.environ.get("TAKIT_PROVA_CHIAVI_DEL_SERVER") or "/etc/ssh"
 SEPARAZIONE = os.environ.get("TAKIT_PROVA_RUN_SSHD") or "/run/sshd"
@@ -80,6 +90,32 @@ IMPOSTAZIONE = (
     "PasswordAuthentication no\n"
     "KbdInteractiveAuthentication no\n"
     "PermitRootLogin prohibit-password\n")
+# Il blocco dei tentativi. I file .local di jail.d vengono dopo i .conf (defaults-debian.conf) e li correggono.
+# backend systemd: su Ubuntu 24.04 sshd scrive nel registro di sistema; il registro si legge con python3-systemd.
+# journalmatch: l'unita' di ssh si chiama ssh.service su Debian e Ubuntu, sshd.service altrove; dalla 9.8 di OpenSSH
+# chi gestisce un collegamento si chiama sshd-session. Un blocco riguarda solo la porta di ssh: la console resta aperta.
+FILE_BLOCCO = "takit-ssh.local"
+TENTATIVI, FINESTRA, PRIMO_BLOCCO = 5, "10m", "1h"
+BLOCCO = (
+    "# Scritto dalla console takit, pagina \"Accesso al server\": chi sbaglia la password del server troppe volte di\n"
+    "# seguito non puo' piu' provare per un po' (solo sulla porta di ssh: la console resta raggiungibile).\n"
+    "# Si cambia dalla console: i pulsanti riscrivono questo file.\n"
+    "[sshd]\n"
+    "enabled = true\n"
+    "port = {porta}\n"
+    "backend = systemd\n"
+    "journalmatch = _SYSTEMD_UNIT=ssh.service + _SYSTEMD_UNIT=sshd.service + _COMM=sshd + _COMM=sshd-session\n"
+    f"maxretry = {TENTATIVI}\n"
+    f"findtime = {FINESTRA}\n"
+    f"bantime = {PRIMO_BLOCCO}\n"
+    "bantime.increment = true\n"
+    "bantime.maxtime = 1w\n"
+    "ignoreip = 127.0.0.1/8 ::1\n")
+BLOCCO_SPENTO = (
+    "# Scritto dalla console takit, pagina \"Accesso al server\": il blocco dei tentativi e' spento.\n"
+    "# Si riaccende dalla console, \"Attiva il blocco dei tentativi\".\n"
+    "[sshd]\n"
+    "enabled = false\n")
 MARCA = "takit:"                # nel commento delle chiavi create qui: takit:<nome>:<AAAA-MM-GG>
 RE_NOME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{4,39}$")      # come il campo "nome" della console
 TIPI_DI_CHIAVE = {"ssh-ed25519": "ED25519", "ssh-rsa": "RSA", "ecdsa-sha2-nistp256": "ECDSA", "ecdsa-sha2-nistp384": "ECDSA",
@@ -156,6 +192,10 @@ def ultima_riga(*testi: str) -> str:
     return "nessuna risposta"
 
 
+def quanti(n: int, uno: str, tanti: str) -> str:
+    return f"{n} {uno if n == 1 else tanti}"
+
+
 def quando(secondi: float) -> str:
     return time.strftime("%-d/%-m/%Y alle %H:%M %Z", time.localtime(secondi))
 
@@ -168,11 +208,14 @@ def giorno(aaaammgg: str) -> str:
 # --------------------------------------------------------------------------------------------------------------------
 # Come e' impostato sshd, e che cosa offre davvero
 
+CREA_SEPARAZIONE = True       # il controllo di ogni cinque minuti guarda e basta: non crea nemmeno quella cartella
+
+
 def _sshd(*argomenti: str) -> Tuple[int, str, str]:
     """sshd. Se manca la sua cartella di lavoro (su Ubuntu acceso dal socket, finche' nessuno e' entrato dopo
     l'accensione del server) la si crea, come fa il suo servizio, e si riprova."""
     codice, uscita, errore = lancia([SSHD, *argomenti])
-    if codice != 0 and "privilege separation directory" in errore.lower():
+    if codice != 0 and "privilege separation directory" in errore.lower() and CREA_SEPARAZIONE:
         try:
             os.makedirs(SEPARAZIONE, mode=0o755, exist_ok=True)
         except OSError:
@@ -454,14 +497,120 @@ def come_e_entrato(x: dict, per_impronta: Dict[str, dict]) -> str:
 
 
 # --------------------------------------------------------------------------------------------------------------------
+# Il blocco dei tentativi (fail2ban)
+
+def fail2ban_presente() -> bool:
+    return os.path.exists(FAIL2BAN) if os.path.isabs(FAIL2BAN) else shutil.which(FAIL2BAN) is not None
+
+
+def _numero(testo: str, voce: str) -> int:
+    m = re.search(re.escape(voce) + r":\s*(\d+)", testo)
+    return int(m.group(1)) if m else 0
+
+
+def blocco_adesso() -> Optional[dict]:
+    """Come sta la prigione "sshd" di fail2ban: None se fail2ban non c'e'; {"attivo": False, "perche": ...} se non
+    lavora; altrimenti quanti tentativi ha contato e chi tiene bloccato."""
+    if not fail2ban_presente():
+        return None
+    codice, uscita, errore = lancia([FAIL2BAN, "status", "sshd"], attesa=20)
+    if codice != 0 or "Status for the jail: sshd" not in uscita:
+        return {"attivo": False, "perche": ultima_riga(errore, uscita)}
+    m = re.search(r"Banned IP list:\s*(.*)$", uscita, re.M)
+    return {"attivo": True, "falliti": _numero(uscita, "Total failed"), "bloccati_ora": _numero(uscita, "Currently banned"),
+            "bloccati": _numero(uscita, "Total banned"), "elenco": (m.group(1).split() if m else [])}
+
+
+def blocco_della_console() -> bool:
+    """Se il blocco acceso e' quello scritto qui (con i suoi tempi) e non quello di fabbrica di fail2ban."""
+    testo = leggi_byte(os.path.join(CARTELLA_FAIL2BAN, FILE_BLOCCO)) or b""
+    return b"enabled = true" in testo
+
+
+def come_blocca() -> str:
+    return (f"chi sbaglia la password {TENTATIVI} volte in 10 minuti non può più provare per un'ora, la volta dopo di "
+            "più, fino a una settimana")
+
+
+def _riparti_fail2ban() -> str:
+    """Fa ripartire fail2ban con l'impostazione nuova e aspetta che risponda. "" se e' andata, altrimenti perche' no."""
+    lancia([SYSTEMCTL, "enable", "fail2ban.service"], attesa=60)
+    codice, uscita, errore = lancia([SYSTEMCTL, "restart", "fail2ban.service"], attesa=120)
+    if codice != 0:
+        _, registro, _ = lancia([JOURNALCTL, "-q", "--no-pager", "-o", "cat", "-u", "fail2ban.service", "-n", "8"], attesa=30)
+        return f"fail2ban non riparte ({ultima_riga(errore, uscita)}; dal suo registro: {ultima_riga(registro)})"
+    return ""
+
+
+def _scrivi_blocco(contenuto: str) -> Optional[bytes]:
+    """Scrive il file della console per fail2ban e lo prova (fail2ban-client -t). Restituisce com'era prima."""
+    if not os.path.isdir(CARTELLA_FAIL2BAN):
+        raise Errore(f"manca la cartella {CARTELLA_FAIL2BAN}: fail2ban non è installato come lo installa Ubuntu")
+    p = os.path.join(CARTELLA_FAIL2BAN, FILE_BLOCCO)
+    prima = leggi_byte(p)
+    scrivi_sicuro(p, contenuto.encode(), 0o644)
+    codice, uscita, errore = lancia([FAIL2BAN, "-t"], attesa=60)
+    if codice != 0:
+        _rimetti_blocco(prima)
+        raise Errore(f"fail2ban rifiuta l'impostazione nuova ({ultima_riga(errore, uscita)}): l'ho tolta, non è cambiato niente")
+    return prima
+
+
+def _rimetti_blocco(prima: Optional[bytes]) -> None:
+    p = os.path.join(CARTELLA_FAIL2BAN, FILE_BLOCCO)
+    if prima is None:
+        try:
+            os.unlink(p)
+        except FileNotFoundError:
+            pass
+    else:
+        scrivi_sicuro(p, prima, 0o644)
+
+
+def _aspetta_il_blocco(acceso: bool) -> Optional[dict]:
+    """Aspetta (fino a mezzo minuto) che la prigione "sshd" sia accesa, o spenta, come si vuole."""
+    stato = None
+    for prova in range(16):
+        stato = blocco_adesso()
+        if bool(stato and stato.get("attivo")) == acceso:
+            return stato
+        if prova < 15:
+            time.sleep(PAUSA_FAIL2BAN)
+    return stato
+
+
+def installa_fail2ban() -> None:
+    nota("fail2ban non c'è: lo installo dai pacchetti di Ubuntu (qualche minuto).")
+    ambiente = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
+    aspetta = ["-o", "DPkg::Lock::Timeout=300"]       # se gli aggiornamenti automatici stanno lavorando, si aspetta
+    lancia([APT, *aspetta, "-q", "update"], ambiente=ambiente, attesa=300)      # se non riesce si prova lo stesso
+    codice, uscita, errore = lancia([APT, *aspetta, "-q", "-y", "install", "fail2ban", "python3-systemd"],
+                                    ambiente=ambiente, attesa=600)
+    if codice != 0 or not fail2ban_presente():
+        raise Errore(f"l'installazione di fail2ban non è riuscita ({ultima_riga(errore, uscita)})")
+    ok("fail2ban installato")
+
+
+# --------------------------------------------------------------------------------------------------------------------
 # I comandi
 
 def stato() -> int:
-    imp = impostazione()
+    global CREA_SEPARAZIONE
+    CREA_SEPARAZIONE = False
+    try:
+        imp = impostazione()
+    except Errore as e:
+        if not os.path.isdir(SEPARAZIONE):
+            # dopo un'accensione del server ssh parte al primo collegamento: fino ad allora non si sa, e non e' un guasto
+            print("ssh non è ancora partito dopo l'accensione del server: lo dirà al primo collegamento")
+            return 0
+        raise e
     chiavi = leggi_le_chiavi(file_delle_chiavi(imp))
     quante = "nessuna chiave" if not chiavi else "1 chiave" if len(chiavi) == 1 else f"{len(chiavi)} chiavi"
     if con_la_password(imp):
-        print(f"si entra anche con la password ({quante})")
+        b = blocco_adesso()
+        con = "con il blocco dei tentativi" if b and b.get("attivo") else "senza blocco dei tentativi"
+        print(f"si entra anche con la password, {con} ({quante})")
         return 0
     if not chiavi:
         print("dal terminale non entra nessuno: la password è spenta e non c'è nessuna chiave")
@@ -475,9 +624,12 @@ def mostra() -> int:
     imp = impostazione()
     chiavi = leggi_le_chiavi(file_delle_chiavi(imp))
     password = con_la_password(imp)
+    b = blocco_adesso()
     if password:
-        avviso("si entra anche con la password" + (", anche come amministratore (root)" if root_con_la_password(imp) else
-                                                    ", ma non come amministratore (root)"))
+        # con il blocco dei tentativi acceso e' una scelta (Andrea, 21/11), non una cosa da fare: si dice e basta
+        (nota if b and b["attivo"] else avviso)(
+            "si entra anche con la password" + (", anche come amministratore (root)" if root_con_la_password(imp) else
+                                                ", ma non come amministratore (root)") + ("." if b and b["attivo"] else ""))
     else:
         ok("con la password non si entra")
     adesso = offerti(imp)
@@ -491,6 +643,19 @@ def mostra() -> int:
     sbagliate = password_sbagliate() if password else None
     if sbagliate:
         nota(f"Password sbagliate nelle ultime 24 ore: {sbagliate}. Sono tentativi di indovinarla da internet.")
+
+    passo("Blocco dei tentativi")
+    if b is None:
+        (avviso if password else nota)("spento: fail2ban non è installato" + (". Chi prova a indovinare la password può "
+                                        "provare senza fine: \"Attiva il blocco dei tentativi\"" if password else ""))
+    elif not b["attivo"]:
+        (avviso if password else nota)(f"spento ({b['perche']})" + (": \"Attiva il blocco dei tentativi\"" if password else ""))
+    else:
+        ok("acceso: " + (come_blocca() if blocco_della_console() else "con l'impostazione di fabbrica di fail2ban"))
+        elenco = ", ".join(b["elenco"][:10]) + (", …" if len(b["elenco"]) > 10 else "")
+        nota(f"Indirizzi bloccati adesso: {b['bloccati_ora']}" + (f" ({elenco})" if elenco else "") +
+             f". Da quando è acceso: {quanti(b['bloccati'], 'blocco', 'blocchi')}, "
+             f"{quanti(b['falliti'], 'tentativo sbagliato contato', 'tentativi sbagliati contati')}.")
 
     passo("Chiavi")
     visti = ingressi()
@@ -518,10 +683,11 @@ def mostra() -> int:
             nota(f"{quando(x['quando'])}: {x['utente']}, {come_e_entrato(x, per_impronta)}, da {x['da']}")
 
     quante = "Nessuna chiave" if not chiavi else "1 chiave" if len(chiavi) == 1 else f"{len(chiavi)} chiavi"
-    if password:
-        prossimo = ("Per spegnerla: entra una volta con una chiave, poi \"Spegni l'accesso con la password\"." if chiavi else
-                    "Per spegnerla: prima \"Crea una chiave per entrare nel server\" ed entra una volta con quella.")
-        in_breve(f"{quante}. Nel server si entra ancora con la password. {prossimo}")
+    if password and b and b["attivo"]:
+        in_breve(f"✔ Nel server si entra con la password, protetta dal blocco dei tentativi. {quante}.")
+    elif password:
+        in_breve(f"Nel server si entra con la password, senza blocco dei tentativi: \"Attiva il blocco dei tentativi\". "
+                 f"{quante}.")
     else:
         in_breve(f"✔ {quante}. Nel server si entra solo con una chiave.")
     return 0
@@ -714,7 +880,7 @@ def spegni() -> int:
                      "Ho rimesso com'era")
     if adesso is None:
         ok("spento nell'impostazione, e il programma ssh l'ha riletta")
-        avviso("non sono riuscito a fare la prova di collegamento da 127.0.0.1: \"Mostra le chiavi\" la rifà")
+        avviso("non sono riuscito a fare la prova di collegamento da 127.0.0.1: \"Mostra come si entra\" la rifà")
     else:
         ok(f"spento: il programma in funzione offre solo: {detti(adesso)}")
     in_breve("✔ Da adesso nel server si entra solo con una chiave. Chi è già collegato resta collegato.",
@@ -760,9 +926,74 @@ def riaccendi() -> int:
     return 0
 
 
+def blocco() -> int:
+    passo("Blocco dei tentativi")
+    if not fail2ban_presente():
+        installa_fail2ban()
+    porta = "ssh"
+    try:
+        porta = (impostazione().get("port") or "ssh").split()[0]
+    except Errore as e:
+        avviso(f"{e}: blocco la porta di ssh di fabbrica (22)")
+    prima = _scrivi_blocco(BLOCCO.format(porta=porta))
+    perche = _riparti_fail2ban()
+    if perche:
+        _rimetti_blocco(prima)
+        _riparti_fail2ban()
+        raise Errore(f"{perche}. Ho rimesso l'impostazione di prima")
+    b = _aspetta_il_blocco(True)
+    if not b or not b.get("attivo"):
+        _rimetti_blocco(prima)
+        _riparti_fail2ban()
+        raise Errore("fail2ban è ripartito, ma il blocco per ssh non risulta acceso"
+                     + (f" ({b['perche']})" if b and b.get("perche") else "") + ". Ho rimesso l'impostazione di prima")
+    ok(f"acceso: {come_blocca()}")
+    nota(f"Blocca solo la porta di ssh ({porta}): la console resta raggiungibile. Riparte da solo con il server.")
+    nota(f"Indirizzi bloccati adesso: {b['bloccati_ora']}. Tentativi sbagliati già contati: {b['falliti']}.")
+    in_breve(f"✔ Blocco dei tentativi acceso: {come_blocca()}.",
+             "  Se blocca te, perché hai sbagliato la password più volte: da questa pagina \"Togli tutti i blocchi\".")
+    return 0
+
+
+def sblocca() -> int:
+    passo("Blocco dei tentativi")
+    b = blocco_adesso()
+    if not b or not b.get("attivo"):
+        raise Errore("il blocco dei tentativi non è acceso: non c'è niente da sbloccare")
+    codice, uscita, errore = lancia([FAIL2BAN, "unban", "--all"], attesa=60)
+    if codice != 0:
+        raise Errore(f"fail2ban non è riuscito a togliere i blocchi ({ultima_riga(errore, uscita)})")
+    tolti = uscita.strip() if uscita.strip().isdigit() else str(b["bloccati_ora"])
+    ok(f"tolti tutti i blocchi ({tolti}): chiunque può riprovare a entrare. Il blocco resta acceso per i prossimi errori")
+    in_breve(f"✔ Tolti tutti i blocchi ({tolti}).")
+    return 0
+
+
+def spegni_blocco() -> int:
+    passo("Blocco dei tentativi")
+    b = blocco_adesso()
+    if not b or not b.get("attivo"):
+        ok("è già spento")
+        in_breve("✔ Il blocco dei tentativi è spento. Non ho cambiato niente.")
+        return 0
+    prima = _scrivi_blocco(BLOCCO_SPENTO)
+    perche = _riparti_fail2ban()
+    if perche:
+        _rimetti_blocco(prima)
+        _riparti_fail2ban()
+        raise Errore(f"{perche}. Ho rimesso l'impostazione di prima")
+    b = _aspetta_il_blocco(False)
+    if b and b.get("attivo"):
+        raise Errore("ho scritto di spegnerlo, ma fail2ban lo tiene acceso: un'altra impostazione di fail2ban lo accende")
+    ok("spento: chi sbaglia la password può riprovare senza limiti. fail2ban resta installato")
+    in_breve("✔ Blocco dei tentativi spento. Si riaccende da qui, \"Attiva il blocco dei tentativi\".")
+    return 0
+
+
 def main(argomenti=None) -> int:
     ap = argparse.ArgumentParser(description="Accesso al server dal terminale: chiavi al posto della password.")
-    ap.add_argument("comando", choices=("stato", "mostra", "crea", "togli", "spegni", "riaccendi"))
+    ap.add_argument("comando", choices=("stato", "mostra", "crea", "togli", "spegni", "riaccendi", "blocco", "sblocca",
+                                        "spegni-blocco"))
     a = ap.parse_args(argomenti)
     righe = sys.stdin.read().split("\n") if a.comando in ("crea", "togli") else []
     if a.comando != "stato":
@@ -778,6 +1009,12 @@ def main(argomenti=None) -> int:
             return togli(righe)
         if a.comando == "spegni":
             return spegni()
+        if a.comando == "blocco":
+            return blocco()
+        if a.comando == "sblocca":
+            return sblocca()
+        if a.comando == "spegni-blocco":
+            return spegni_blocco()
         return riaccendi()
     except Errore as e:
         if a.comando == "stato":

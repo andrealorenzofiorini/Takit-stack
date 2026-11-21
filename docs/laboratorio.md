@@ -912,12 +912,29 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
-**La alfa.31 in laboratorio: entrare nel server con una chiave (dal 21/11 sera).** Dopo i passi della alfa.30. Serve il
-computer (o il telefono) da cui si entra nel server.
+**La alfa.32 in laboratorio: il blocco dei tentativi (dal 21/11 sera).** Andrea resta con la password (decisioni, 21/11).
+Dopo i passi della alfa.30.
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.32`. Nel menu, gruppo Sistema, "Accesso al server".
+2. "Mostra come si entra". Atteso: "si entra anche con la password", "Password sbagliate nelle ultime 24 ore: ..." (il
+   numero dice quanto il laboratorio è preso di mira), "spento: fail2ban non è installato".
+3. "Attiva il blocco dei tentativi". Qualche minuto la prima volta (installa fail2ban). Atteso: "fail2ban installato",
+   "acceso: chi sbaglia la password 5 volte in 10 minuti...", "Blocca solo la porta di ssh (22)". Se dà errore,
+   incollare le righe: è la prima prova con fail2ban vero.
+4. Dopo qualche minuto, "Mostra come si entra": nel blocco dei tentativi "Indirizzi bloccati adesso" e i tentativi
+   contati devono crescere. Se restano a zero mentre le password sbagliate crescono, fail2ban non legge il registro:
+   incollare le righe.
+5. Al giro dopo della sorveglianza (cinque minuti) "Ingresso nel server dal terminale" esce da "Da fare" e in
+   Sorveglianza, Sicurezza del server, è verde con la scelta scritta.
+6. Facoltativo, per provare la via d'uscita: da un'altra rete (per esempio il telefono senza Wi-Fi) sbagliare la password
+   di ssh cinque volte; al sesto tentativo il collegamento viene rifiutato. Poi "Togli tutti i blocchi" e si riprova.
+
+**La alfa.31 in laboratorio: entrare nel server con una chiave (dal 21/11 sera, facoltativo: Andrea resta con la
+password).** Dopo i passi della alfa.30. Serve il computer (o il telefono) da cui si entra nel server.
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.31`. Nel menu, gruppo Sistema, compare "Accesso al
    server". Il controllo "Ingresso nel server dal terminale" in "Da fare", con "Apri", porta lì.
-2. "Mostra le chiavi". Atteso: "si entra anche con la password, anche come amministratore (root)", "Il programma in
+2. "Mostra come si entra". Atteso: "si entra anche con la password, anche come amministratore (root)", "Il programma in
    funzione offre: chiave, password", le chiavi che ci sono già (quelle messe da Hetzner come "messa fuori dalla
    console"), gli ultimi ingressi con la password. Se dice che il registro non si legge, incollare le righe.
 3. "Crea una chiave per entrare nel server": nome `pc-andrea` (o del dispositivo), una password nuova. Atteso: "chiave
@@ -926,7 +943,7 @@ computer (o il telefono) da cui si entra nel server.
    scelta", incollare le righe (il server non è cambiato).
 4. Dal computer: `ssh -i FILE root@lab.takit.org` (su macOS prima `chmod 600 FILE`). Deve chiedere la password della
    chiave, non quella del server, e mostrare una delle impronte del passo 3.
-5. "Mostra le chiavi": la chiave deve avere "Ultimo ingresso il ...".
+5. "Mostra come si entra": la chiave deve avere "Ultimo ingresso il ...".
 6. "Azioni delicate", "Spegni l'accesso con la password". Atteso: "la chiave pc-andrea ha funzionato", "spento: il
    programma in funzione offre solo: chiave". Poi, da un'altra finestra del terminale, `ssh root@lab.takit.org`
    senza chiave: deve rispondere "Permission denied (publickey)". La sessione già aperta resta aperta.
