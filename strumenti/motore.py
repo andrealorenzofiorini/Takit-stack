@@ -17,11 +17,14 @@ che mancano (mai quelli che ci sono gia') e scrive nella cartella indicata.
 Solo libreria standard di Python, piu' Docker con Compose sul server.
 """
 import argparse
+import datetime
+import glob
 import hashlib
 import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import time
@@ -660,7 +663,186 @@ def lancia(comando: List[str], a_secco: bool) -> int:
         return 127
 
 
-COSE_SU_UN_MODULO = ("installa", "spegni", "riavvia", "registro", "aggiorna", "disinstalla")
+COSE_SU_UN_MODULO = ("installa", "spegni", "riavvia", "registro", "aggiorna", "disinstalla", "errori", "cancella-dati")
+
+# ---- "Mostra solo gli errori" (alfa.33): le righe di errore delle ultime 24 ore, da tutto quello che il modulo scrive
+ORE_DEGLI_ERRORI = 24
+ERRORI_MOSTRATI = 40
+CODA_DEI_FILE = 8 << 20           # di un file di registro si leggono gli ultimi 8 MB: bastano per un giorno
+ATTESA_DEI_REGISTRI = 120
+RE_ERRORE = re.compile(r"\b(?:error|errore|errori|fatal|panic|critical|severe|emerg)\b|exception\b|traceback|\[error\]|"
+                       r"\"level\":\s*\"(?:error|fatal|critical|panic)\"|\blevel=(?:error|fatal|crit)", re.I)
+# quello che dice "nessun errore" ("error": null, error=None) e le righe di una pila di chiamate di Java, che
+# ripetono il nome dell'eccezione gia' detta nella riga sopra
+RE_NON_ERRORE = re.compile(r"(?i)\"?\berror\"?\s*[:=]\s*(?:null|none|\"\"|0|false|nil)\b|^\s*(?:at |\.\.\. \d+ more)")
+RE_ORA = re.compile(r"(\d{4})-(\d{2})-(\d{2})[T -](\d{2}):(\d{2}):(\d{2})(?:[.,]\d+)?\s?(Z|[+-]\d{2}:?\d{2})?")
+RE_PREFISSO_DOCKER = re.compile(r"^(\S+)\s+\|\s?")
+
+
+def ora_della_riga(riga: str) -> Optional[float]:
+    """L'ora scritta all'inizio di una riga di registro, in secondi. Senza fuso orario vale UTC: e' quello dei
+    contenitori (il TAK Server scrive 2026-11-20-22:05:51.520, come il 20/11 in laboratorio)."""
+    m = RE_ORA.search(riga[:140])
+    if not m:
+        return None
+    try:
+        quando = datetime.datetime(*map(int, m.groups()[:6]), tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return None
+    fuso = m.group(7)
+    if fuso and fuso != "Z":
+        segno = 1 if fuso[0] == "+" else -1
+        quando -= segno * datetime.timedelta(hours=int(fuso[1:3]), minutes=int(fuso[-2:]))
+    return quando.timestamp()
+
+
+def righe_di_errore(fonte: str, righe, da: float, trovati: dict) -> int:
+    """Mette in "trovati" le righe di errore scritte dopo "da": una voce per errore, con quante volte si e' ripetuto
+    (stesso testo, a parte numeri e ore). Una riga senza ora prende quella della riga prima. Restituisce quante."""
+    ora, quante = None, 0
+    for riga in righe:
+        riga = riga.rstrip("\n")
+        chi, testo = fonte, riga
+        p = RE_PREFISSO_DOCKER.match(riga)
+        if p:                                    # docker compose logs: "contenitore  | riga"
+            chi, testo = p.group(1), riga[p.end():]
+        letta = ora_della_riga(testo)
+        if letta is not None:
+            ora = letta
+        if ora is None or ora < da or not RE_ERRORE.search(testo) or RE_NON_ERRORE.search(testo):
+            continue
+        quante += 1
+        chiave = (chi, re.sub(r"\d+", "#", RE_ORA.sub("", testo)).strip()[:240])
+        voce = trovati.setdefault(chiave, {"chi": chi, "volte": 0, "ora": ora, "testo": ""})
+        voce["volte"] += 1
+        if ora >= voce["ora"]:
+            voce["ora"], voce["testo"] = ora, RE_ORA.sub("", testo, count=1).strip()
+    return quante
+
+
+def mostra_gli_errori(imp: Impianto, m: dict, mid: str, sistema: bool, unita: List[str], base: List[str],
+                      ambiente_di_docker: Dict[str, str]) -> int:
+    """Le righe di errore delle ultime ORE_DEGLI_ERRORI ore: dall'uscita dei contenitori (o dal registro di systemd)
+    e dai file di registro che la scheda nomina (formato 12, "servizi.registri"). Non cambia nulla."""
+    adesso = time.time()
+    da, trovati, quante, letti, saltati = adesso - ORE_DEGLI_ERRORI * 3600, {}, 0, [], []
+    print(f"== Errori di {m['nome']} nelle ultime {ORE_DEGLI_ERRORI} ore", flush=True)
+    if sistema:
+        comando = [JOURNALCTL, "--no-pager", "-q", "-o", "short-iso", "--since",
+                   time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(da))] + [x for u in unita for x in ("-u", u)]
+        ambiente, fonte = None, "registro di sistema"
+    else:
+        comando = base + ["logs", "--since", f"{ORE_DEGLI_ERRORI}h", "--no-color", "--timestamps"]
+        ambiente, fonte = ambiente_di_docker, "uscita dei contenitori"
+    try:
+        p = subprocess.Popen(comando, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+                             env=ambiente)
+        try:
+            quante += righe_di_errore(fonte, p.stdout, da, trovati)
+        finally:
+            try:
+                p.wait(timeout=ATTESA_DEI_REGISTRI)
+            except subprocess.TimeoutExpired:
+                p.kill()
+        letti.append(fonte)
+    except OSError as e:
+        saltati.append(f"{fonte} ({e.strerror})")
+    cartella = os.path.realpath(os.path.join(imp.dati, mid))
+    for modello in (m["servizi"].get("registri") or []) if almeno(m, 12) else []:
+        for percorso in sorted(glob.glob(os.path.join(cartella, modello))):
+            vero = os.path.realpath(percorso)
+            if not vero.startswith(cartella + os.sep) or not os.path.isfile(vero):
+                continue                    # un collegamento che porta fuori dai dati del modulo non si legge
+            try:
+                with open(vero, "rb") as f:
+                    f.seek(max(0, os.path.getsize(vero) - CODA_DEI_FILE))
+                    righe = f.read().decode("utf-8", "replace").splitlines()
+            except OSError as e:
+                saltati.append(f"{os.path.basename(percorso)} ({e.strerror})")
+                continue
+            quante += righe_di_errore(os.path.basename(percorso), righe, da, trovati)
+            letti.append(os.path.basename(percorso))
+    print("  Letti: " + (", ".join(letti) or "niente") + "." + (" Non letti: " + ", ".join(saltati) + "." if saltati else ""))
+    voci = sorted(trovati.values(), key=lambda v: v["ora"])[-ERRORI_MOSTRATI:]
+    for v in voci:
+        volte = f" (×{v['volte']})" if v["volte"] > 1 else ""
+        print(f"  {time.strftime('%d/%m %H:%M', time.localtime(v['ora']))}  {v['chi']}{volte}: {v['testo'][:300]}")
+    print("\n== In breve")
+    if not letti:
+        print("ERRORE: non sono riuscito a leggere nessun registro di " + m["nome"] + ".")
+        return 1
+    if not trovati:
+        print(f"✔ Nessun errore nelle ultime {ORE_DEGLI_ERRORI} ore.")
+        return 0
+    altri = len(trovati) - len(voci)
+    print(f"{quante} righe di errore in {ORE_DEGLI_ERRORI} ore, {len(trovati)} diverse" +
+          (f" (qui le {len(voci)} più recenti)" if altri > 0 else "") + ". Le più recenti sono in fondo.")
+    return 0
+
+
+def misura_cartella(cartella: str, massimo: int = 50000) -> Tuple[int, int]:
+    """(byte, file) di una cartella, senza seguire i collegamenti. Si ferma dopo "massimo" file."""
+    byte, quanti = 0, 0
+    for dentro, cartelle, file in os.walk(cartella):
+        for f in file:
+            try:
+                byte += os.lstat(os.path.join(dentro, f)).st_size
+            except OSError:
+                pass
+            quanti += 1
+            if quanti >= massimo:
+                return byte, quanti
+    return byte, quanti
+
+
+def megabyte(byte: int) -> str:
+    return f"{byte / (1 << 20):.1f} MB" if byte >= 1 << 20 else f"{max(1, byte // 1024)} KB" if byte else "0 KB"
+
+
+def cancella_i_dati(imp: Impianto, s, m: dict, mid: str, installati: dict, base: List[str],
+                    ambiente_di_docker: Dict[str, str], sistema: bool) -> int:
+    """Toglie dal server la cartella dei dati di un modulo aggiuntivo gia' disinstallato (<dati>/<modulo>).
+    "Disinstalla" la lascia apposta: se lo si reinstalla ritrova tutto. Questa non si disfa."""
+    print(f"== Dati rimasti di {m['nome']}", flush=True)
+    if mid not in moduli_aggiuntivi(s, imp):
+        print(f"ERRORE: {m['nome']} è un modulo necessario: i suoi dati non si cancellano.")
+        return 2
+    if mid in installati:
+        print(f"ERRORE: {m['nome']} è installato: prima va disinstallato.")
+        return 2
+    cartella, radice = os.path.join(imp.dati, mid), os.path.realpath(imp.dati)
+    if os.path.islink(cartella) or not os.path.realpath(cartella).startswith(radice + os.sep):
+        print(f"ERRORE: {cartella} non è una cartella dei dati dello stack: non la tocco.")
+        return 2
+    if not os.path.isdir(cartella):
+        print("\n== In breve\n✔ Non c'è niente da cancellare: non sono rimasti dati.")
+        return 0
+    if not sistema:
+        try:
+            r = subprocess.run(base + ["ps", "-a", "-q"], capture_output=True, text=True, env=ambiente_di_docker, timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print(f"ERRORE: non riesco a chiedere a Docker se i suoi contenitori ci sono ancora ({e}).")
+            return 1
+        if r.returncode != 0 or r.stdout.strip():
+            print(f"ERRORE: i contenitori di {m['nome']} ci sono ancora (o Docker non risponde): prima va disinstallato.")
+            return 1
+    byte, quanti = misura_cartella(cartella)
+    rimasti: List[str] = []
+
+    def segna(funzione, percorso, errore) -> None:
+        rimasti.append(str(percorso))
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(cartella, onexc=segna)       # "onerror" dalla 3.12 e' deprecato
+    else:
+        shutil.rmtree(cartella, onerror=segna)
+    if rimasti or os.path.exists(cartella):
+        print(f"ERRORE: non sono riuscito a cancellare tutto: restano {len(rimasti)} file, per esempio {rimasti[:1]}.")
+        return 1
+    print(f"  ✔ cancellata {cartella}: {quanti} file, {megabyte(byte)}")
+    print("\n== In breve")
+    print(f"✔ Dati di {m['nome']} cancellati ({megabyte(byte)}). Restano i suoi segreti e i dati scritti all'installazione: "
+          "se lo reinstalli li riusa, e parte da vuoto.")
+    return 0
 
 
 def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
@@ -765,6 +947,10 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             file = os.path.join(s.cartella_di[ingresso], s.moduli[ingresso]["servizi"]["file"])
             subprocess.run(base[:-1] + [file, "restart"], capture_output=True, env=ambiente_di_docker)
 
+    if fai == "errori":
+        return mostra_gli_errori(imp, m, mid, sistema, unita, base, ambiente_di_docker)
+    if fai == "cancella-dati":
+        return cancella_i_dati(imp, s, m, mid, installati, base, ambiente_di_docker, sistema)
     if fai == "registro":
         print(f"== Registro di {m['nome']}", flush=True)
         if sistema:

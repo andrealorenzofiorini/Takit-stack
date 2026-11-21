@@ -806,12 +806,24 @@ vero la consigliava. Proposta: fail2ban dalla console e, con il blocco acceso, l
   solo i pulsanti).
 - Le chiavi restano nella pagina, per quando serviranno (server vero).
 
+**Le piccole cose della console (alfa.33).** Punto 6 dell'ordine del 20/11 (Andrea, 21/11 alle 21:15: "ok procedi col
+prossimo passo"). Scelte di Claude:
+- **"Mostra solo gli errori"** è un pulsante di Manutenzione su ogni modulo con i servizi, accanto a "Mostra il
+  registro": le ultime 24 ore, righe uguali raccolte con il conto. Legge anche i file di registro (formato 12), perché
+  il TAK Server i suoi errori li scrive lì: senza, il pulsante avrebbe detto "nessun errore" proprio la sera della
+  parte web ferma (regola del 20/11: una prova non deve poter dire il falso).
+- **"Cancella i dati rimasti"** solo per un aggiuntivo già disinstallato, separato da "Disinstalla" (che i dati li
+  lascia apposta: reinstallando si ritrova tutto). Toglie la cartella dei dati e basta; segreti e risposte restano,
+  perché servono a reinstallarlo e non pesano. Era una domanda aperta ("se Disinstalla deve offrire anche di
+  cancellare i dati"): risolta tenendole separate.
+- **"Che cosa è cambiato"** nel rapporto: oltre alle operazioni della console (che c'erano), quello che cambia il server
+  senza passare dalla console: aggiornamenti automatici del sistema, accensioni, contenitori rifatti, file cambiati.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede
   tutto all'inizio e installa in fila, oppure lasciare la strada guidata di oggi. In sospeso per volontà di
   Andrea (19/11). Insieme a quella: se "Installa" debba cercare da sé l'ultima versione uscita.
-- Se "Disinstalla" deve offrire anche di cancellare i dati del modulo, o se resta un'azione a parte.
 
 - Se far ripartire l'elenco ogni notte, per dare un limite (un giorno) a password cambiate e chiavi di
   arruolamento scadute che l'elenco ricorda. Contro: per qualche secondo, di notte, il TAK Server non

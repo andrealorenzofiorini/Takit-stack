@@ -65,8 +65,11 @@ from impianto import (ATTESA_SCRIPT, RE_EMAIL, RISPOSTE, Impianto, ambiente_azio
 AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni", "sistema-riavvia": "Riavvia",
                      "sistema-registro": "Mostra il registro", "sistema-aggiorna": "Aggiorna alla versione nuova",
                      "sistema-risposte": "Scrivi i dati chiesti all'installazione",
+                     "sistema-errori": "Mostra solo gli errori",
                      # solo per i moduli aggiuntivi: quelli necessari si spengono, non si tolgono
-                     "sistema-disinstalla": "Disinstalla"}
+                     "sistema-disinstalla": "Disinstalla",
+                     # solo per i moduli aggiuntivi gia' disinstallati: "Disinstalla" i dati li lascia apposta
+                     "sistema-cancella-dati": "Cancella i dati rimasti"}
 # Il modulo "sistema" fino al 19/11/2026 si chiamava "console": i risultati salvati con quel nome sono suoi
 MODULI_DI_PRIMA = {"console": "sistema"}
 # Che cosa si perde quando un pezzo dello stack di cui si puo' fare a meno non e' in uso. Il Riepilogo lo dice,
@@ -80,7 +83,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.32"
+VERSIONE = "2.0.0-alfa.33"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -481,7 +484,13 @@ def genera_stato(imp: Impianto) -> dict:
         # finche' non si rifa' l'installazione il modulo gira come prima. Per un modulo spento no: "Riaccendi" la rifa'
         cambiati = (servizi_cambiati(voce.get("servizi"), impronte_dei_servizi(s.cartella_di[mid]))
                     if voce.get("acceso") else [])
+        # i dati che un modulo aggiuntivo disinstallato ha lasciato (alfa.33): si possono cancellare dalla sua pagina
+        rimasti, cartella = 0, os.path.join(imp.dati, mid)
+        if not voce and classe_del_modulo(s, imp, mid) == "aggiuntivo" and os.path.isdir(cartella) and not os.path.islink(cartella):
+            byte, quanti = misura_della_cartella(cartella)
+            rimasti = max(1, byte) if quanti else 0          # una cartella vuota non e' un dato rimasto
         return {"installato": bool(voce), "acceso": bool(voce.get("acceso")), "quando": int(voce.get("quando") or 0),
+                "dati_rimasti": rimasti,
                 "da_rifare": cambiati[:12], "da_rifare_quanti": len(cambiati),
                 "domande": domande, "senza_risposta": any(not d["risposta"] for d in domande),
                 "mancano": [s.moduli[x]["nome"] for x in m["richiede"]
@@ -809,6 +818,10 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         esito["nome"] = f"{m['nome']}: {AZIONI_DI_SISTEMA[aid]}"
         if aid == "sistema-disinstalla" and classe_del_modulo(s, imp, mid) != "aggiuntivo":
             return chiudi(2, f"ERRORE: {m['nome']} è un modulo necessario: si può spegnere, non disinstallare.")
+        if aid == "sistema-cancella-dati" and (classe_del_modulo(s, imp, mid) != "aggiuntivo"
+                                               or e_installato(m, mid, leggi_installati(imp))):
+            return chiudi(2, f"ERRORE: si cancellano solo i dati rimasti di un modulo aggiuntivo disinstallato: "
+                             f"{m['nome']} non lo è.")
         # le risposte alle domande dell'installazione: si ricontrollano qui e si mettono da parte, per il motore
         domande, campi = (domande_di(m) if aid in CON_RISPOSTE else []), lavoro.get("campi") or {}
         if campi or aid == "sistema-risposte":
@@ -923,6 +936,22 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         if scelta:
             togli(scelta)
     return chiudi(codice, uscita)
+
+
+def misura_della_cartella(cartella: str, massimo: int = 20000) -> Tuple[int, int]:
+    """(byte, file) di una cartella, senza seguire i collegamenti; dopo "massimo" file si ferma (e' una stima per la
+    pagina: lo stato si rifa' spesso)."""
+    byte, quanti = 0, 0
+    for dentro, _, file in os.walk(cartella):
+        for f in file:
+            try:
+                byte += os.lstat(os.path.join(dentro, f)).st_size
+            except OSError:
+                pass
+            quanti += 1
+            if quanti >= massimo:
+                return byte, quanti
+    return byte, quanti
 
 
 def leggi_poco(percorso: str, quanto: int = 300) -> str:
@@ -1403,6 +1432,9 @@ class Servizio:
             return 400, {"errore": "questo pulsante lavora su un file: sceglilo dalla pagina"}
         if aid == "sistema-disinstalla" and not (m.get("classe") == "aggiuntivo" and m["sistema"].get("installato")):
             return 409, {"errore": "si disinstallano solo i moduli aggiuntivi installati: gli altri si possono spegnere"}
+        if aid == "sistema-cancella-dati" and not (m.get("classe") == "aggiuntivo" and not m["sistema"].get("installato")
+                                                   and m["sistema"].get("dati_rimasti")):
+            return 409, {"errore": "si cancellano solo i dati rimasti di un modulo aggiuntivo disinstallato"}
         # i campi scritti dall'amministratore: qui un primo controllo, per dirgli subito che cosa non va
         campi = dati.get("campi")
         if di_sistema:

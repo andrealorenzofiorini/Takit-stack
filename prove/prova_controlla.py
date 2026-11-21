@@ -98,6 +98,24 @@ class ConRepositoryFinto(unittest.TestCase):
         st, grezzi = self.con_servizi_di_sistema(formato=7)
         self.assert_un_errore_con(self.errori(st, grezzi=grezzi), "copie", "dal formato 8")
 
+    def test_formato_12_registri(self):
+        """I file di registro di un modulo, dentro la cartella dei suoi dati: li legge "Mostra solo gli errori"."""
+        st, grezzi = self.con_servizi_di_sistema(formato=12, registri=["logs/*.log", "programma/registro-?.txt"])
+        self.assertEqual(self.errori(st, grezzi=grezzi), [])
+        for sbagliati in (["/var/log/syslog"], ["../fuori.log"], ["logs/../../x.log"], [], ["a.log", "a.log"], "logs/*.log",
+                          ["x.log"] * 11):
+            st, grezzi = self.con_servizi_di_sistema(formato=12, registri=sbagliati)
+            self.assert_un_errore_con(self.errori(st, grezzi=grezzi), "copie", "'servizi.registri' (dal formato 12)")
+        st, grezzi = self.con_servizi_di_sistema(formato=11, registri=["logs/*.log"])
+        self.assert_un_errore_con(self.errori(st, grezzi=grezzi), "copie", "'servizi' con 'sistema'")
+        # anche nei servizi di Docker, e solo dal formato 12
+        st = stack_buono()
+        st["moduli"]["copie"].update(formato=11, servizi={"file": "servizi/compose.yaml", "registri": ["logs/*.log"]})
+        self.assert_un_errore_con(self.errori(st, grezzi={"moduli/copie/servizi/compose.yaml": "services: {}\n"}), "copie",
+                                  "('registri' c'e' dal formato 12)")
+        st["moduli"]["copie"]["formato"] = 12
+        self.assertEqual(self.errori(st, grezzi={"moduli/copie/servizi/compose.yaml": "services: {}\n"}), [])
+
     def con_un_elenco(self, formato=8, **voce):
         """Formato 8: un sottodominio per ogni voce di un elenco che il modulo installato tiene aggiornato."""
         st, grezzi = self.con_servizi_di_sistema(formato=formato)

@@ -1197,6 +1197,8 @@ function filaAzione(contenitore,m,a,classe){
   if(a.riceve&&carico&&carico.modulo===m.id&&carico.azione===a.id)zonaFile(zona,m,a,b,false);
 }
 function grande(n){return n>=1073741824?(n/1073741824).toFixed(1).replace(".",",")+" GB":n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" KB";}
+/* lo stesso, con un nome che la pagina di un modulo non usa gia' (li' "grande" e' un'altra cosa) */
+const peso=n=>grande(n);
 const megabyte=mb=>mb>=1024?String(Math.round(mb/102.4)/10).replace(".",",")+" GB":mb+" MB";
 /* manda un file al server cosi' com'e', mostrando a che punto e'; il controllo vero lo fa il server dopo. E' il
    pacchetto che un modulo aspetta, oppure (formato 11, con "a") il file di un pulsante che ne riceve uno */
@@ -1467,13 +1469,16 @@ function pannelloModulo(p,m){
     const sm=el("summary",null,"Manutenzione");sm.prepend(glifo("attrezzi"));x.append(sm);
     if(sis.acceso)riga(x,"Riavvia","Spegne e riaccende i suoi servizi. Dura qualche secondo.","riavvia","riavvia");
     riga(x,"Mostra il registro","Le ultime righe scritte dai suoi servizi.","registro","elenco");
+    riga(x,"Mostra solo gli errori","Le righe di errore delle ultime 24 ore, con quante volte si sono ripetute.","errori","attenzione");
     riga(x,"Aggiorna l'installazione","Rilegge la scheda e riaccende quello che è cambiato.","installa","aggiorna");
     if(sis.domande.length&&!sis.senza_risposta)rivedi(x,"Cambia i dati scritti all'installazione","Li salva e basta: quello che è già stato creato non cambia da solo.");
     k.append(x);
   }
   /* si toglie solo un modulo aggiuntivo: senza uno necessario il sistema non funziona, e quello si spegne e basta */
   const siToglie=!!(sis&&sis.installato&&classe(m)==="aggiuntivo");
-  if(delicate.length||(sis&&sis.installato&&sis.acceso)||siToglie){const x=el("details","delicate");x.style.marginTop="8px";
+  /* un modulo aggiuntivo disinstallato lascia i suoi dati: si possono cancellare, e non si torna indietro */
+  const siCancella=!!(sis&&!sis.installato&&classe(m)==="aggiuntivo"&&sis.dati_rimasti>0);
+  if(delicate.length||(sis&&sis.installato&&sis.acceso)||siToglie||siCancella){const x=el("details","delicate");x.style.marginTop="8px";
     const sd=el("summary",null,"Azioni delicate");sd.prepend(glifo("attenzione"));x.append(sd);
     for(const a of delicate)filaAzione(x,m,a,"pericolo");
     if(sis&&sis.installato&&sis.acceso)filaAzione(x,m,{id:"sistema-spegni",nome:"Spegni",descrizione:"Ferma i suoi servizi. I dati restano.",
@@ -1481,6 +1486,9 @@ function pannelloModulo(p,m){
     if(siToglie)filaAzione(x,m,{id:"sistema-disinstalla",nome:"Disinstalla",descrizione:"Toglie i suoi servizi da questo server. I suoi dati restano: se lo reinstalli li ritrova.",
       conferma:"Disinstallare "+m.nome+"? I suoi servizi vengono fermati e tolti"+(m.indirizzi.length?" e il suo indirizzo smette di rispondere":"")+
         ". I dati restano sul server. Per riaverlo basta premere di nuovo Installa."},"pericolo");
+    if(siCancella)filaAzione(x,m,{id:"sistema-cancella-dati",nome:"Cancella i dati rimasti",
+      descrizione:"Toglie dal server quello che "+m.nome+" ha lasciato quando è stato disinstallato ("+peso(sis.dati_rimasti)+"). Se lo reinstalli, parte da vuoto.",
+      conferma:"Cancellare i dati rimasti di "+m.nome+" ("+peso(sis.dati_rimasti)+")? Non si possono recuperare, se non da un backup fatto quando era installato."},"pericolo");
     k.append(x);}
   if(!m.azioni.length&&!m.apri&&!sis)k.append(el("p","tenue",m.pacchetto?"Per ora qui c'è solo il file da caricare. Il resto arriva quando il modulo avrà i suoi servizi."
     :"Questo modulo non ha ancora pulsanti: per ora si può solo guardare la sua scheda."));

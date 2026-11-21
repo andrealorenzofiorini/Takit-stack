@@ -25,8 +25,12 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 11               # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 12               # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)  # i formati che si leggono: le schede dei formati vecchi restano valide
+# dal formato 12 (21/11/2026) i servizi di un modulo possono dire in quali file scrivono i loro registri, oltre a quello
+# che mostrano Docker o systemd ("servizi.registri": file dentro la cartella dei dati del modulo, anche con * e ?). Li
+# legge "Mostra solo gli errori": il TAK Server scrive i suoi errori nei file, non nell'uscita del contenitore, e senza
+# di loro quel pulsante direbbe "nessun errore" proprio quando non e' vero (come la parte web ferma del 20/11)
 # dal formato 11 (20/11/2026, per scaricare e caricare i backup dalla console) un pulsante puo' ricevere un file dal
 # computer di chi amministra ("riceve": il file arriva al file del pulsante in TAKIT_FILE), e il file che consegna puo'
 # essere grande ("consegna.massimo_mb", fino a 20 GB: la console lo da' a pezzi) e avere una parte del nome scelta dal
@@ -233,7 +237,7 @@ def _controlla_servizi_di_sistema(dove: str, m: dict, cartella_sul_disco) -> Lis
     """Formato 8: i servizi del modulo sono unita' di systemd, che il suo file "prepara" installa e accende e il suo
     file "togli" toglie. Niente Docker: lo stack le accende, le spegne, le riavvia e ne legge il registro con systemd."""
     servizi, errori = m["servizi"], []
-    note = {"sistema", "prepara", "togli", "dopo"} | ({"chiede"} if almeno(m, 4) else set())
+    note = {"sistema", "prepara", "togli", "dopo"} | ({"chiede"} if almeno(m, 4) else set()) | ({"registri"} if almeno(m, 12) else set())
     if set(servizi) - note:
         altre = ", ".join(sorted(set(servizi) - note))
         errori.append(f"{dove}: 'servizi' con 'sistema' non ha ne' 'file' ne' 'accesso_protetto' ({altre}): i servizi "
@@ -253,7 +257,22 @@ def _controlla_servizi_di_sistema(dove: str, m: dict, cartella_sul_disco) -> Lis
             errori += _file_del_modulo(dove, f"'servizi.{gancio}'", servizi[gancio], RE_FILE_AZIONE, cartella_sul_disco)
     if "chiede" in servizi and almeno(m, 4):
         errori += _controlla_chiede(f"{dove}: 'servizi'", servizi["chiede"], TIPI_CAMPO_DA_CONSERVARE)
+    if "registri" in servizi and almeno(m, 12):
+        errori += _controlla_registri(dove, servizi)
     return errori
+
+
+RE_REGISTRO = re.compile(r"^[A-Za-z0-9*?][A-Za-z0-9._*?-]{0,60}(/[A-Za-z0-9*?][A-Za-z0-9._*?-]{0,60}){0,5}$")
+MASSIMO_REGISTRI = 10
+
+
+def _controlla_registri(dove: str, servizi: dict) -> List[str]:
+    r = servizi["registri"]
+    if (not isinstance(r, list) or not 1 <= len(r) <= MASSIMO_REGISTRI or len(set(map(str, r))) != len(r)
+            or not all(isinstance(x, str) and RE_REGISTRO.match(x) for x in r)):
+        return [f"{dove}: 'servizi.registri' (dal formato 12) e' l'elenco, da 1 a {MASSIMO_REGISTRI}, dei file di registro "
+                "dentro la cartella dei dati del modulo, anche con * e ? (per esempio \"programma/logs/*.log\"), senza doppioni"]
+    return []
 
 
 def almeno(m: dict, formato: int) -> bool:
@@ -674,11 +693,13 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
         errori += _controlla_servizi_di_sistema(dove, m, cartella_sul_disco)
     elif "servizi" in m:
         servizi = m["servizi"]
-        note = {"file", "accesso_protetto", "prepara", "dopo"} | ({"chiede"} if almeno(m, 4) else set())
+        note = ({"file", "accesso_protetto", "prepara", "dopo"} | ({"chiede"} if almeno(m, 4) else set())
+                | ({"registri"} if almeno(m, 12) else set()))
         if not isinstance(servizi, dict) or set(servizi) - note:
             dal_8 = isinstance(servizi, dict) and bool({"sistema", "togli"} & set(servizi))
             errori.append(f"{dove}: 'servizi' deve avere la voce 'file' e niente altro di sconosciuto"
                           + (" ('chiede' c'e' dal formato 4)" if isinstance(servizi, dict) and "chiede" in servizi else "")
+                          + (" ('registri' c'e' dal formato 12)" if isinstance(servizi, dict) and "registri" in servizi else "")
                           + (" ('sistema' e 'togli' ci sono dal formato 8, e vanno insieme)" if dal_8 else ""))
         else:
             if "chiede" in servizi:     # le domande fatte all'installazione: le risposte restano, quindi niente password
@@ -687,6 +708,8 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
             for gancio in ("prepara", "dopo"):      # file lanciati dal motore prima e dopo l'accensione
                 if gancio in servizi:
                     errori += _file_del_modulo(dove, f"'servizi.{gancio}'", servizi[gancio], RE_FILE_AZIONE, cartella_sul_disco)
+            if "registri" in servizi:
+                errori += _controlla_registri(dove, servizi)
             if "accesso_protetto" in servizi and not porta_buona(servizi["accesso_protetto"]):
                 errori.append(f"{dove}: 'servizi.accesso_protetto' e' la porta locale a cui l'ingresso chiede se uno e' entrato")
     if "pacchetto" in m:

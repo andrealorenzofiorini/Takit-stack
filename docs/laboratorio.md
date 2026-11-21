@@ -912,6 +912,19 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
+**La alfa.33 in laboratorio: solo gli errori, dati rimasti, che cosa è cambiato (dal 21/11 sera).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.33`.
+2. TAK Server, Manutenzione, "Mostra solo gli errori". Atteso: "Letti: uscita dei contenitori, takserver-api.log,
+   takserver-config.log, takserver-messaging.log" (o quelli che ci sono), poi gli errori delle ultime 24 ore con quante
+   volte si sono ripetuti, oppure "✔ Nessun errore". Se la parte web del 20/11 non è ancora stata rimessa in piedi
+   deve comparire "the trustAnchors parameter must be non-empty".
+3. Lo stesso pulsante su Login e Portale: lì legge solo l'uscita dei contenitori.
+4. Sistema, "Prepara un rapporto per l'assistenza": in testa, "che cosa è cambiato sul server negli ultimi 7 giorni"
+   con gli aggiornamenti dello stack del 20 e del 21/11, l'installazione di fail2ban (se fatta), le ultime accensioni.
+5. "Cancella i dati rimasti" compare solo nella pagina di un modulo aggiuntivo disinstallato che ha lasciato dei file:
+   in laboratorio nessuno lo è ancora. Da provare solo se si toglie un aggiuntivo che non serve (per esempio Flussi).
+
 **La alfa.32 in laboratorio: il blocco dei tentativi (dal 21/11 sera).** Andrea resta con la password (decisioni, 21/11).
 Dopo i passi della alfa.30.
 

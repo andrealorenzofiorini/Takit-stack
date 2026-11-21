@@ -63,6 +63,99 @@ if not nomi:
     print("(nessuna operazione da mostrare)")
 ' "${TAKIT_IMPIANTO:-}"
 
+# Che cosa e' cambiato sul server, non solo dalla console (alfa.33; l'idea di infra-TAK): aggiornamenti dello stack e
+# del sistema, moduli installati, contenitori rifatti o ripartiti, accensioni del server, file di impostazione cambiati.
+# Il 20/11 "dopo l'ultimo aggiornamento succede questo" si e' capito mettendo in fila proprio queste cose.
+prova "che cosa e' cambiato sul server negli ultimi 7 giorni, dal piu' recente" 90 python3 -I -c '
+import calendar, glob, gzip, json, os, re, subprocess, sys, time
+impianto, docker = sys.argv[1], sys.argv[2]
+try:
+    imp = json.load(open(impianto, encoding="utf-8"))
+except (OSError, ValueError):
+    imp = {}
+da, fatti = time.time() - 7 * 86400, []
+def fatto(quando, testo):
+    if quando and quando >= da:
+        fatti.append((quando, testo[:200]))
+def chiedi(*comando):
+    try:
+        return subprocess.run(comando, capture_output=True, text=True, errors="replace", timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+def ora(testo, utc=False):
+    """Il primo orario scritto in una riga (AAAA-MM-GG HH:MM:SS, con T o spazio): in UTC, o nell ora del server."""
+    m = re.search(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})", testo or "")
+    if not m:
+        return 0
+    t = time.strptime(m.group(1) + " " + m.group(2), "%Y-%m-%d %H:%M:%S")
+    return calendar.timegm(t) if utc else time.mktime(t)
+# lo stack: ogni "git pull" lascia nel registro dei movimenti dove e quando è arrivato
+for riga in chiedi("git", "-C", imp.get("radice") or "/opt/takit-stack", "log", "-g", "--date=unix",
+                   "--format=%gd%x09%h%x09%gs%x09%s", "HEAD").splitlines()[:200]:
+    pezzi = riga.split("\t")
+    m = re.search(r"\{(\d+)\}", pezzi[0])
+    if m and len(pezzi) >= 4:
+        fatto(int(m.group(1)), "stack: %s - %s (%s)" % (pezzi[1], pezzi[3][:110], pezzi[2].split(":")[0][:20]))
+# i moduli installati o aggiornati dalla console
+try:
+    installati = json.load(open(os.path.join(imp.get("lavoro") or "", "installati.json"), encoding="utf-8"))
+except (OSError, ValueError):
+    installati = {}
+for modulo, voce in (installati.items() if isinstance(installati, dict) else []):
+    if isinstance(voce, dict):
+        fatto(int(voce.get("quando") or 0), "modulo %s: installato o aggiornato%s" % (modulo, "" if voce.get("acceso", True) else ", poi spento"))
+# i contenitori: quando sono stati rifatti e quando sono ripartiti
+nomi = chiedi(docker, "ps", "-a", "--format", "{{.Names}}").split()
+if nomi:
+    for riga in chiedi(docker, "inspect", "-f", "{{.Name}} {{.Created}} {{.State.StartedAt}}", *nomi[:60]).splitlines():
+        pezzi = riga.split()
+        if len(pezzi) == 3:
+            nome, creato, partito = pezzi[0].lstrip("/"), ora(pezzi[1], True), ora(pezzi[2], True)
+            fatto(creato, "contenitore %s: rifatto" % nome)
+            if partito - creato > 60:
+                fatto(partito, "contenitore %s: ripartito" % nome)
+# i pacchetti del sistema (anche quelli che Ubuntu installa da solo di notte)
+for nome in ("/var/log/apt/history.log.1.gz", "/var/log/apt/history.log"):
+    try:
+        testo = (gzip.open(nome, "rt", errors="replace") if nome.endswith(".gz") else open(nome, errors="replace")).read()
+    except OSError:
+        continue
+    for blocco in testo.split("\n\n"):
+        inizio = re.search(r"Start-Date: (\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})", blocco)
+        if not inizio:
+            continue
+        quando = ora(inizio.group(1) + " " + inizio.group(2))     # history.log scrive l’ora del server
+        for voce in ("Install", "Upgrade", "Remove", "Purge"):
+            m = re.search(r"^" + voce + r": (.*)$", blocco, re.M)
+            if m:
+                pacchetti = [p.split(":")[0] for p in re.split(r"\),\s*", m.group(1)) if p.strip()]
+                fatto(quando, "sistema, %s: %d pacchetti (%s%s)" % ({"Install": "installati", "Upgrade": "aggiornati", "Remove": "tolti", "Purge": "tolti"}[voce],
+                      len(pacchetti), ", ".join(pacchetti[:6]), ", ..." if len(pacchetti) > 6 else ""))
+# le accensioni del server (journalctl scrive l’ora del server)
+for riga in chiedi("journalctl", "--list-boots", "--no-pager").splitlines():
+    quando = ora(riga)
+    if quando:
+        fatto(quando, "server acceso")
+# i file di impostazione cambiati (solo quando: mai il contenuto)
+tak = os.path.join(imp.get("dati") or "", "nucleo-tak", "pacchetto-aperto", "tak")
+file = [(impianto, "file dell’impianto"), (imp.get("segreti") or "", "file dei segreti (solo la data)"),
+        (os.path.join(imp.get("motore") or "", "Caddyfile"), "impostazione dell’ingresso (Caddyfile)"),
+        (os.path.join(tak, "CoreConfig.xml"), "impostazione del TAK Server (CoreConfig.xml)"),
+        (os.path.join(tak, "certs", "files", "fed-truststore.jks"), "autorità della federazione (fed-truststore.jks)"),
+        ("/etc/ssh/sshd_config", "impostazione di ssh"), ("/root/.ssh/authorized_keys", "chiavi per entrare nel server")]
+file += [(f, "impostazione di ssh (" + os.path.basename(f) + ")") for f in glob.glob("/etc/ssh/sshd_config.d/*.conf")]
+file += [(f, "blocco dei tentativi (" + os.path.basename(f) + ")") for f in glob.glob("/etc/fail2ban/jail.d/*")]
+for percorso, nome in file:
+    try:
+        fatto(os.stat(percorso).st_mtime, "file cambiato: " + nome)
+    except OSError:
+        pass
+for quando, testo in sorted(fatti, reverse=True)[:80]:
+    print(time.strftime("%d/%m %H:%M %Z", time.localtime(quando)) + "  " + testo)
+if not fatti:
+    print("(niente negli ultimi 7 giorni)")
+' "${TAKIT_IMPIANTO:-}" "$D"
+
 sezione "Memoria e disco"
 prova "memoria (MB)" 5 free -m
 prova "i processi che ne usano di piu' (KB)" 10 bash -c 'ps -eo rss,pid,etime,comm --sort=-rss | head -n 16'

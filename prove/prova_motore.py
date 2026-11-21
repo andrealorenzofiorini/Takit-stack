@@ -77,7 +77,9 @@ class Banco(unittest.TestCase):
         finti = finto.cartella_temporanea(self)
         self.registro, self.guasto = os.path.join(finti, "chiamate.txt"), os.path.join(finti, "guasto")
         with open(os.path.join(finti, "docker"), "w") as f:
-            f.write(f'#!/bin/sh\necho "$@" >> {self.registro}\n[ -f {self.guasto} ] && exit 1\necho riga del registro\nexit 0\n')
+            f.write(f'#!/bin/sh\necho "$@" >> {self.registro}\n[ -f {self.guasto} ] && exit 1\n'
+                    f'case "$*" in *"ps -a -q"*) [ -f {self.guasto}-contenitori ] && echo abc123; exit 0 ;; esac\n'
+                    'echo riga del registro\nexit 0\n')
         os.chmod(os.path.join(finti, "docker"), 0o755)
         self.in_piu = {"docker": os.path.join(finti, "docker")}
 
@@ -794,6 +796,72 @@ class ModuliAggiuntivi(Banco):
         self.assertIn("meteo", lib.leggi_installati(self.imp))
         self.assertIn("meteo.esempio.org", self.leggi("Caddyfile"))
 
+    def test_i_dati_rimasti_di_un_aggiuntivo_tolto_si_cancellano(self):
+        dati = os.path.join(self.imp.dati, "meteo")
+        # un modulo necessario no; uno aggiuntivo installato nemmeno: prima si disinstalla
+        codice, testo = self.fai("identita", "cancella-dati")
+        self.assertEqual(codice, 2)
+        self.assertIn("è un modulo necessario: i suoi dati non si cancellano", testo)
+        self.assertEqual(self.fai("meteo", "installa")[0], 0)
+        os.makedirs(os.path.join(dati, "dentro"), exist_ok=True)
+        with open(os.path.join(dati, "dentro", "quaderno.txt"), "w") as f:
+            f.write("x" * 3000)
+        codice, testo = self.fai("meteo", "cancella-dati")
+        self.assertEqual(codice, 2)
+        self.assertIn("Meteo è installato: prima va disinstallato", testo)
+        self.assertEqual(self.fai("meteo", "disinstalla")[0], 0)
+        # se Docker vede ancora i suoi contenitori non si tocca niente
+        open(self.guasto + "-contenitori", "w").close()
+        codice, testo = self.fai("meteo", "cancella-dati")
+        self.assertEqual(codice, 1)
+        self.assertIn("i contenitori di Meteo ci sono ancora", testo)
+        self.assertTrue(os.path.isfile(os.path.join(dati, "dentro", "quaderno.txt")))
+        os.unlink(self.guasto + "-contenitori")
+        codice, testo = self.fai("meteo", "cancella-dati")
+        self.assertEqual(codice, 0, testo)
+        self.assertFalse(os.path.exists(dati))
+        self.assertIn("✔ Dati di Meteo cancellati (2 KB)", testo)
+        self.assertIn("Restano i suoi segreti e i dati scritti all'installazione", testo)
+        codice, testo = self.fai("meteo", "cancella-dati")
+        self.assertEqual(codice, 0)
+        self.assertIn("Non c'è niente da cancellare", testo)
+        # una cartella che e' un collegamento verso fuori dai dati non si segue
+        fuori = finto.cartella_temporanea(self)
+        with open(os.path.join(fuori, "importante.txt"), "w") as f:
+            f.write("non toccare")
+        os.symlink(fuori, dati)
+        codice, testo = self.fai("meteo", "cancella-dati")
+        self.assertEqual(codice, 2)
+        self.assertIn("non è una cartella dei dati dello stack: non la tocco", testo)
+        self.assertTrue(os.path.isfile(os.path.join(fuori, "importante.txt")))
+
+    def test_dalla_console_si_cancellano_solo_i_dati_rimasti_di_un_aggiuntivo_tolto(self):
+        sys.path.insert(0, os.path.join(RADICE, "console"))
+        import takit_console as c
+        for d in (c.LAVORI, c.TMP, c.ESITI):
+            os.makedirs(self.imp.p(*d), exist_ok=True)
+        dati = os.path.join(self.imp.dati, "meteo")
+        os.makedirs(dati, exist_ok=True)
+        with open(os.path.join(dati, "quaderno.txt"), "w") as f:
+            f.write("y" * 5000)
+        c.cmd_lavora(self.imp)
+        per_id = {m["id"]: m for m in c.leggi_json(self.imp.p(*c.STATO))["moduli"]}
+        self.assertEqual(per_id["meteo"]["sistema"]["dati_rimasti"], 5000)
+        self.assertEqual(per_id["sopra"]["sistema"]["dati_rimasti"], 0)        # non ha lasciato niente
+        self.assertEqual(per_id["identita"]["sistema"]["dati_rimasti"], 0)     # installato, e necessario
+        servizio = c.Servizio(self.imp)
+        for mid in ("identita", "sopra"):
+            codice, risposta = servizio.azione({"modulo": mid, "azione": "sistema-cancella-dati"}, "anna")
+            self.assertEqual(codice, 409, risposta)
+        codice, risposta = servizio.azione({"modulo": "meteo", "azione": "sistema-cancella-dati"}, "anna")
+        self.assertEqual(codice, 200, risposta)
+        c.cmd_lavora(self.imp)
+        esito = servizio.esito(risposta["id"])[1]
+        self.assertEqual((esito["codice"], esito["nome"]), (0, "Meteo: Cancella i dati rimasti"), esito["uscita"])
+        self.assertFalse(os.path.exists(dati))
+        per_id = {m["id"]: m for m in c.leggi_json(self.imp.p(*c.STATO))["moduli"]}
+        self.assertEqual(per_id["meteo"]["sistema"]["dati_rimasti"], 0)
+
     def test_le_righe_che_tolgono_una_pagina_ci_sono_solo_per_gli_aggiuntivi(self):
         """Un modulo necessario non ancora installato non e' un modulo tolto: nel file del login non compare."""
         login = self.leggi("login/takit-pagine-protette.yaml")
@@ -872,6 +940,79 @@ def autorita_finta(cartella, radice, intermedia, server=NOME_SERVER):
 
 
 @unittest.skipUnless(shutil.which("openssl"), "serve openssl")
+class SoloGliErrori(Banco):
+    """"Mostra solo gli errori" (alfa.33): le righe di errore delle ultime 24 ore, dall'uscita dei contenitori e dai file
+    di registro che la scheda nomina (formato 12)."""
+
+    def setUp(self):
+        finti = finto.cartella_temporanea(self)
+        self.uscita, self.chiamate_docker = os.path.join(finti, "uscita.txt"), os.path.join(finti, "chiamate.txt")
+        with open(os.path.join(finti, "docker"), "w") as f:
+            f.write(f'#!/bin/sh\necho "$@" >> {self.chiamate_docker}\ncase "$*" in *" logs "*) cat {self.uscita} 2>/dev/null ;; esac\nexit 0\n')
+        os.chmod(os.path.join(finti, "docker"), 0o755)
+        self.in_piu = {"docker": os.path.join(finti, "docker")}
+        self.prepara(moduli_in_piu={"tak": finto.modulo("tak", formato=12, stato="pronto", segreti=["TAK_UNO"],
+                                                        servizi={"file": "servizi/compose.yaml", "registri": ["logs/server-*.log"]})},
+                     grezzi_in_piu={"moduli/tak/servizi/compose.yaml": COMPOSE.format(nome="tak", segreto="TAK_UNO")})
+        self.registri = os.path.join(self.imp.dati, "tak", "logs")
+        os.makedirs(self.registri)
+
+    @staticmethod
+    def ora(ore_fa, formato="%Y-%m-%dT%H:%M:%S.123456789Z"):
+        import time
+        return time.strftime(formato, time.gmtime(time.time() - ore_fa * 3600))
+
+    def test_errori_dei_contenitori_e_dei_file_raccolti_e_contati(self):
+        with open(self.uscita, "w") as f:
+            f.write(f"takit-tak-server-1  | {self.ora(2)} INFO partito\n"
+                    f"takit-tak-server-1  | {self.ora(2)} ERROR collegamento al database perso dopo 120 ms\n"
+                    f"takit-tak-server-1  | {self.ora(1)} ERROR collegamento al database perso dopo 340 ms\n"
+                    f"takit-tak-db-1  | {self.ora(30)} FATAL troppo vecchio: ieri l'altro\n"
+                    f'takit-tak-db-1  | {self.ora(1)} {{"level": "info", "error": null, "msg": "tutto bene"}}\n')
+        tak = self.ora(0.5, "%Y-%m-%d-%H:%M:%S.520")
+        with open(os.path.join(self.registri, "server-api.log"), "w") as f:
+            f.write(f"{self.ora(3, '%Y-%m-%d-%H:%M:%S.100')} [main] INFO avviato\n"
+                    f"{tak} [main] ERROR o.s.b.d.LoggingFailureAnalysisReporter -\n"
+                    "APPLICATION FAILED TO START\n"
+                    "Caused by: java.security.InvalidAlgorithmParameterException: the trustAnchors parameter must be non-empty\n"
+                    "\tat java.base/sun.security.validator.PKIXValidator.<init>(PKIXValidator.java:104)\n")
+        # un collegamento che porta fuori dai dati del modulo non si legge
+        fuori = os.path.join(finto.cartella_temporanea(self), "server-altro.log")
+        with open(fuori, "w") as f:
+            f.write(f"{tak} [main] ERROR segreto fuori\n")
+        os.symlink(fuori, os.path.join(self.registri, "server-link.log"))
+        codice, testo = self.fai("tak", "errori")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("== Errori di Tak nelle ultime 24 ore", testo)
+        self.assertIn("Letti: uscita dei contenitori, server-api.log.", testo)
+        self.assertIn("takit-tak-server-1 (×2): ERROR collegamento al database perso dopo 340 ms", testo)
+        self.assertIn("server-api.log: [main] ERROR o.s.b.d.LoggingFailureAnalysisReporter -", testo)
+        self.assertIn("server-api.log: Caused by: java.security.InvalidAlgorithmParameterException: the trustAnchors", testo)
+        for non in ("troppo vecchio", "tutto bene", "PKIXValidator", "partito", "avviato", "segreto fuori"):
+            self.assertNotIn(non, testo)
+        self.assertIn("4 righe di errore in 24 ore, 3 diverse. Le più recenti sono in fondo.", testo)
+        # nell'ordine: le piu' recenti in fondo
+        self.assertLess(testo.index("perso dopo 340 ms"), testo.index("Caused by"))
+        with open(self.chiamate_docker) as f:
+            self.assertIn("logs --since 24h --no-color --timestamps", f.read())
+
+    def test_senza_errori_lo_dice(self):
+        with open(self.uscita, "w") as f:
+            f.write(f"takit-tak-server-1  | {self.ora(1)} INFO tutto a posto\n")
+        codice, testo = self.fai("tak", "errori")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("✔ Nessun errore nelle ultime 24 ore.", testo)
+
+    def test_la_console_ha_il_pulsante_per_ogni_modulo_con_i_servizi(self):
+        sys.path.insert(0, os.path.join(RADICE, "console"))
+        import takit_console as c
+        self.assertEqual(c.AZIONI_DI_SISTEMA["sistema-errori"], "Mostra solo gli errori")
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        self.assertIn('riga(x,"Mostra solo gli errori","Le righe di errore delle ultime 24 ore, con quante volte si sono ripetute.","errori","attenzione");', pagina)
+        self.assertIn('if(siCancella)filaAzione(x,m,{id:"sistema-cancella-dati",nome:"Cancella i dati rimasti",', pagina)
+
+
 class PreparazioneDelTakServer(unittest.TestCase):
     """I file che preparano il TAK Server, con un Docker finto e un pacchetto finto fatto come quello vero.
     Gli script veri del pacchetto qui non ci sono: il Docker finto lascia i certificati che loro lascerebbero."""

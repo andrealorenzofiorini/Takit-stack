@@ -61,7 +61,12 @@ exit 0
         os.makedirs(esiti, exist_ok=True)
         impianto = os.path.join(self.base, "impianto.json")
         with open(impianto, "w") as f:
-            json.dump({"lavoro": os.path.join(self.base, "lavoro")}, f)
+            json.dump({"lavoro": os.path.join(self.base, "lavoro"), "dati": os.path.join(self.base, "dati")}, f)
+        # un modulo installato un'ora fa, uno un mese fa: nel "che cosa e' cambiato" va solo il primo
+        import time
+        with open(os.path.join(self.base, "lavoro", "installati.json"), "w") as f:
+            json.dump({"nucleo-tak": {"quando": int(time.time()) - 3600, "acceso": True},
+                       "identita": {"quando": int(time.time()) - 30 * 86400, "acceso": True}}, f)
         for nome, e in (("000000000000001-aa.json", {"nome": "identita: controlla-elenco", "utente": "andrea", "inizio": 1000, "fine": 1003, "codice": 0,
                                                      "uscita": "== Dettagli\nmolte righe\n== In breve\n✔ L'elenco di utenti e gruppi risponde: 6 utenti.\n"}),
                         ("000000000000002-bb.json", {"nome": "identita: riavvia-elenco", "utente": "takit-di-guardia", "inizio": 2000, "fine": 2040, "codice": 1,
@@ -89,6 +94,13 @@ exit 0
         self.assertRegex(testo, r"riuscita  identita: controlla-elenco  \(andrea, 3 secondi\)\n      ✔ L'elenco di utenti e gruppi risponde: 6 utenti\.")
         self.assertLess(testo.index("identita: riavvia-elenco"), testo.index("identita: controlla-elenco"))
         self.assertNotIn("molte righe", testo)
+        # che cosa e' cambiato sul server, dal piu' recente: moduli, file di impostazione (solo quando, mai il contenuto)
+        cambiato = testo.split("--- che cosa e' cambiato sul server negli ultimi 7 giorni, dal piu' recente\n")[1].split("\n---")[0]
+        self.assertIn("modulo nucleo-tak: installato o aggiornato", cambiato)
+        self.assertNotIn("modulo identita", cambiato)
+        self.assertIn("file cambiato: impostazione del TAK Server (CoreConfig.xml)", cambiato)
+        self.assertIn("file cambiato: file dell’impianto", cambiato)
+        self.assertNotIn("takit-elenco", cambiato)                       # il contenuto dei file non c'e'
         for titolo in ("Memoria e disco", "Contenitori", "Login (Authentik)", "TAK Server, chiamato da dentro il contenitore del portale",
                        "TAK Server: che cosa sta facendo", "Portale e ingresso"):
             self.assertIn("======== " + titolo, testo)

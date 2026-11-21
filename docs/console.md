@@ -281,8 +281,18 @@ grigio se la sua scheda non dice come misurarlo. La misura è la stessa della so
 Ogni modulo che ha i suoi servizi si installa dalla sua pagina, con il pulsante "Installa". La console non
 lo lascia premere finché non sono installati i moduli da cui dipende, o finché mancano i segreti che deve
 dare l'amministratore, e dice che cosa manca. Dopo l'installazione compaiono, sotto "Manutenzione",
-"Riavvia", "Mostra il registro" e "Aggiorna l'installazione" e, tra le azioni delicate, "Spegni". Ogni
-operazione tocca solo quel modulo.
+"Riavvia", "Mostra il registro", "Mostra solo gli errori" e "Aggiorna l'installazione" e, tra le azioni delicate,
+"Spegni". Ogni operazione tocca solo quel modulo.
+
+**"Mostra solo gli errori"** (dalla `alfa.33`, `motore.py modulo --fai errori`): le righe di errore delle ultime 24
+ore, da tutto quello che il modulo scrive: l'uscita dei suoi contenitori (`docker compose logs --since 24h
+--timestamps`) o il registro di systemd, e i file di registro che la scheda nomina (`servizi.registri`, formato 12: il
+TAK Server scrive i suoi errori in `takserver-*.log`, non nell'uscita del contenitore; di ogni file si leggono gli
+ultimi 8 MB, e un collegamento che porta fuori dai dati del modulo non si segue). Un errore è una riga con un livello
+o una parola di errore (`ERROR`, `FATAL`, `PANIC`, `CRITICAL`, `SEVERE`, eccezioni, `"level": "error"`), non le righe
+che dicono "error: null" né le righe di una pila di Java (`at ...`). Le righe uguali, a parte numeri e ore, diventano
+una con quante volte si è ripetuta; si vedono le 40 più recenti, le ultime in fondo. Un'ora senza fuso vale UTC
+(quella dei contenitori). Non cambia nulla.
 
 Questi pulsanti non stanno nelle schede: la console li mette da sola su ogni modulo che ha la voce `servizi`,
 quindi anche su un modulo aggiunto con un'estensione. Un modulo non installato, spento apposta o non ancora
@@ -307,6 +317,13 @@ Si rifiuta se il modulo è necessario, o se serve a un altro modulo installato (
 login la pagina di un modulo aggiuntivo non installato è scritta con `state: absent`: Authentik la toglie se
 c'è, altrimenti non fa nulla (letto sul sorgente di Authentik 2026.8.3; **non ancora provato con un Authentik
 vero**, perché oggi nessun modulo aggiuntivo ha una pagina protetta e quelle righe non vengono scritte).
+
+**"Cancella i dati rimasti"** (dalla `alfa.33`, `motore.py modulo --fai cancella-dati`), tra le azioni delicate di
+un modulo aggiuntivo **disinstallato** che ha lasciato dei file in `<dati>/<modulo>` (la pagina dice quanto pesano;
+una cartella vuota non conta). Toglie quella cartella, e niente altro: restano i segreti del modulo e le risposte
+date all'installazione, che una nuova installazione riusa partendo da dati vuoti. Si rifiuta per un modulo
+necessario, per uno installato, se Docker vede ancora i suoi contenitori, e se la cartella è un collegamento che
+porta fuori dai dati dello stack. Non si torna indietro, se non da un backup fatto quando era installato.
 
 Un modulo necessario dipende solo da moduli necessari: lo controlla `controlla.py`, perché un modulo
 aggiuntivo su un server può non esserci.
@@ -1155,3 +1172,11 @@ pezzo ha un tempo massimo, quindi il rapporto esce anche se qualcosa non rispond
 minuto). Dal file vengono tolti tutti i valori del file dei segreti e tutto quello che somiglia a una
 password o a una chiave; restano nomi di utenti, indirizzi e righe dei registri: va mandato solo a chi cura
 lo stack. Il file si scarica una volta sola, entro mezz'ora.
+
+Dalla `alfa.33` in testa c'è anche **"che cosa è cambiato sul server negli ultimi 7 giorni"**, dal più recente:
+aggiornamenti dello stack (dal registro dei movimenti di git), moduli installati o aggiornati, contenitori rifatti
+o ripartiti, pacchetti del sistema installati o aggiornati (anche quelli che Ubuntu installa da solo di notte,
+`/var/log/apt/history.log`), accensioni del server (`journalctl --list-boots`), file di impostazione cambiati
+(impianto, segreti, Caddyfile, `CoreConfig.xml`, `fed-truststore.jks`, ssh, chiavi, fail2ban): dei file solo
+quando, mai il contenuto. Il 20/11 "dopo l'ultimo aggiornamento succede questo" si è capito mettendo in fila proprio
+queste cose.
