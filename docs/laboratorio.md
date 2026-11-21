@@ -912,6 +912,26 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
+**La alfa.31 in laboratorio: entrare nel server con una chiave (dal 21/11 sera).** Dopo i passi della alfa.30. Serve il
+computer (o il telefono) da cui si entra nel server.
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.31`. Nel menu, gruppo Sistema, compare "Accesso al
+   server". Il controllo "Ingresso nel server dal terminale" in "Da fare", con "Apri", porta lì.
+2. "Mostra le chiavi". Atteso: "si entra anche con la password, anche come amministratore (root)", "Il programma in
+   funzione offre: chiave, password", le chiavi che ci sono già (quelle messe da Hetzner come "messa fuori dalla
+   console"), gli ultimi ingressi con la password. Se dice che il registro non si legge, incollare le righe.
+3. "Crea una chiave per entrare nel server": nome `pc-andrea` (o del dispositivo), una password nuova. Atteso: "chiave
+   pc-andrea creata", il file `chiave-pc-andrea` da scaricare, le impronte del server. È la prima prova di
+   `SSH_ASKPASS_REQUIRE` con OpenSSH vero: se dice "si apre anche senza password" o "non si riapre con la password
+   scelta", incollare le righe (il server non è cambiato).
+4. Dal computer: `ssh -i FILE root@lab.takit.org` (su macOS prima `chmod 600 FILE`). Deve chiedere la password della
+   chiave, non quella del server, e mostrare una delle impronte del passo 3.
+5. "Mostra le chiavi": la chiave deve avere "Ultimo ingresso il ...".
+6. "Azioni delicate", "Spegni l'accesso con la password". Atteso: "la chiave pc-andrea ha funzionato", "spento: il
+   programma in funzione offre solo: chiave". Poi, da un'altra finestra del terminale, `ssh root@lab.takit.org`
+   senza chiave: deve rispondere "Permission denied (publickey)". La sessione già aperta resta aperta.
+7. Al giro dopo della sorveglianza, "Ingresso nel server dal terminale" diventa verde.
+
 **La alfa.30 in laboratorio: rimettere in piedi la parte web del TAK Server (dal 20/11, 23:30, da fare subito).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": versione `2.0.0-alfa.30` o successiva.

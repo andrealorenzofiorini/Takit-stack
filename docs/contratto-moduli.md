@@ -179,7 +179,8 @@ La pagina propria del modulo: nella console diventa il collegamento "Apri".
 ### `icona` (formato 2, facoltativa)
 
 Il disegno del modulo nella console. È uno di questi nomi: `porta`, `chiave`, `server`, `persone`, `busta`,
-`schermo`, `archivio`, `occhio`, `antenna`, `telefono`, `flusso`, `mappa`, `video`, `nodi`, `nuvola`, `cubo`.
+`schermo`, `archivio`, `occhio`, `antenna`, `telefono`, `flusso`, `mappa`, `video`, `nodi`, `nuvola`, `cubo`,
+`lucchetto`.
 Senza questa voce il modulo ha il disegno generico (`cubo`).
 
 ### Voci per la macchina (formato 3, tutte facoltative)

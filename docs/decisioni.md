@@ -767,6 +767,28 @@ aprivano soltanto le porte**, e una porta pubblicata da Docker si apre anche qua
 Così l'installazione del TAK Server ha detto "✔ installato e acceso" con la parte web morta, e la sorveglianza non se ne
 sarebbe accorta. Regola da qui: una porta conta se chi c'è dietro tiene il collegamento (o comincia quello cifrato).
 
+**Le chiavi per entrare nel server dalla console (alfa.31).** (Andrea, 21/11 alle 19:12: "Procedi con i prossimi passi";
+è il punto 5 dell'ordine del 20/11.) Pagina "Accesso al server", modulo `accesso-server` del gruppo Sistema. Scelte di
+Claude:
+- **La chiave la crea il server e si scarica una volta sola**, protetta da una password scelta nella console, come il
+  certificato dell'amministratore del TAK Server. Più sicuro sarebbe crearla sul proprio computer e incollare la parte
+  pubblica, ma chiede il terminale proprio a chi non lo usa; si può aggiungere un pulsante per incollarla (serve un
+  tipo di campo nuovo, quindi un formato nuovo delle schede).
+- **Una chiave per ogni dispositivo**, con un nome: se un telefono si perde si toglie solo la sua.
+- **La password si spegne solo dopo un ingresso riuscito con una chiave**, visto nel registro di sistema negli ultimi 30
+  giorni. È la prova che la chiave funziona davvero dal dispositivo di chi preme. Prima di cambiare, `sshd -t`; dopo,
+  `sshd -T` e un collegamento di prova da 127.0.0.1 che chiede al programma in funzione con che cosa si può entrare
+  (la regola del 20/11: si guarda quello che fa il programma, non solo i file); se qualcosa non torna si rimette com'era.
+- **L'amministratore resta root**, con `PermitRootLogin prohibit-password` (solo chiavi), come fa Hetzner quando un server
+  nasce con una chiave. Un utente in più con sudo vorrebbe dire un'altra password da ricordare per ogni comando.
+- **La sorveglianza continua a non cambiare niente da sola** (decisione del 19/11): avvisa, e la cosa da fare porta alla
+  pagina. I cambi li fa chi amministra.
+- **Rete di sicurezza**: "Riaccendi l'accesso con la password" dalla console, che non passa da ssh; e la console del
+  fornitore, che fa entrare con la password di root anche con ssh chiuso.
+- Mai provato con OpenSSH vero: nella sessione di lavoro non c'è. Le prove usano programmi finti che si comportano come
+  quelli veri nelle cose che contano (ordine dei file di `sshd_config.d`, programma in funzione che cambia solo dopo il
+  ricarico, `SSH_ASKPASS_REQUIRE`). La prima prova vera è in laboratorio (`docs/laboratorio.md`).
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

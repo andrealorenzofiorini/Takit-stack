@@ -198,7 +198,7 @@ server è il modo più rapido per restarne chiusi fuori.
 
 | Controllo | Quando avvisa |
 |---|---|
-| Ingresso nel server dal terminale | se si entra ancora con una password invece che con una chiave |
+| Ingresso nel server dal terminale | se si entra ancora con una password invece che con una chiave (dalla `alfa.31` conta anche la "tastiera" di PAM, che chiede una password; la cosa da fare porta alla pagina "Accesso al server") |
 | Aggiornamenti di sicurezza del sistema | se il sistema non li installa da solo, o se aspettano da più di tre giorni |
 | File con i segreti | se il file dei segreti o quello dell'impianto si possono leggere da qualunque utente (errore) |
 | Porte aperte verso internet | se il server ascolta da qualunque indirizzo su porte che le schede dei moduli accesi non prevedono |
@@ -210,6 +210,43 @@ server è il modo più rapido per restarne chiusi fuori.
 lavoro che ferma dei moduli apposta. La sorveglianza continua a misurare e a riparare; trattiene solo la
 posta. Alla fine, se qualcosa non va ancora, arriva una email sola. Si chiude prima con "Riaccendi gli
 avvisi". Al massimo quattro ore.
+
+### L'accesso al server dal terminale (dalla `alfa.31`)
+
+Pagina **"Accesso al server"** (gruppo Sistema, modulo `accesso-server`, `moduli/accesso-server/azioni/accesso.py`). Le
+chiavi dell'amministratore (root) al posto della password, senza terminale. Cambia solo due cose: il file delle chiavi
+di root (`AuthorizedKeysFile`, di solito `/root/.ssh/authorized_keys`) e un file suo,
+`/etc/ssh/sshd_config.d/00-takit-accesso.conf`.
+
+- **"Crea una chiave per entrare nel server"** (nome, password della chiave). `ssh-keygen` crea una chiave ED25519 nella
+  cartella di preparazione della console; la password gli arriva dall'ambiente attraverso `azioni/frase.sh`
+  (`SSH_ASKPASS` con `SSH_ASKPASS_REQUIRE=force`, OpenSSH 8.4 o più recente), mai dalla riga di comando. Prima di
+  consegnarla la riapre: con la password deve ridare la stessa chiave, senza no (un `ssh-keygen` che non ha preso la
+  password viene scoperto qui, e non si consegna niente). La parte pubblica entra in fondo al file delle chiavi con il
+  commento `takit:<nome>:<AAAA-MM-GG>`; le righe che c'erano restano, e quella di prima resta accanto
+  (`authorized_keys.takit-prima`). La privata si scarica una volta sola (`chiave-<nome>`, 15 minuti). Il risultato dice
+  come si usa dal computer (`ssh -i FILE root@<dominio>`) e dal telefono, e le impronte con cui il server si presenta.
+- **"Mostra le chiavi"**: le chiavi (quelle create qui con nome e giorno, le altre come "messa fuori dalla console"),
+  l'ultimo ingresso con ognuna, gli ultimi cinque ingressi, le password sbagliate nelle ultime 24 ore. Il registro è
+  quello di sistema (`journalctl -t sshd -t sshd-session`, righe `Accepted ...`).
+- **"Togli una chiave"**: solo una creata qui. Non toglie l'ultima se la password è spenta.
+- **"Spegni l'accesso con la password"** (azione delicata). Lo fa solo se nel registro c'è, negli ultimi 30 giorni, un
+  ingresso come root con una delle chiavi che ci sono adesso: chi preme ha già provato che la chiave funziona. Scrive
+  `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin prohibit-password` nel file `00-`,
+  che sshd legge prima di `50-cloud-init.conf` (sui server nati con una password è lui che la accende; in sshd vale il
+  primo valore). Poi: `sshd -t`; `sshd -T -C user=root,...` per vedere che la password è davvero spenta (un'altra
+  impostazione che la tiene accesa non si scavalca); `systemctl try-reload-or-restart ssh.service`; un collegamento
+  di prova da 127.0.0.1 che non prova nessuna chiave né password e si fa dire con che cosa potrebbe continuare. Se a
+  un passo qualcosa non torna, rimette com'era. Chi è già collegato resta collegato.
+- **"Riaccendi l'accesso con la password"** (azione delicata): toglie il file della console e fa rileggere. Una
+  password spenta da un'altra impostazione non la tocca.
+- Il controllo del modulo, ogni cinque minuti, dice in una riga come si entra; è un errore se la password è spenta e non
+  c'è nessuna chiave (dal terminale non entrerebbe nessuno). Se `/run/sshd` manca (Ubuntu accende ssh dal socket al
+  primo collegamento) la si crea, come fa il suo servizio, perché `sshd -T` risponda.
+
+Se si perdono tutte le chiavi: questa pagina, "Riaccendi l'accesso con la password"; se anche la console non si apre,
+la console del fornitore (Hetzner: "Console" nel pannello del server) fa entrare con la password di root, che sshd
+non riguarda. La sorveglianza continua solo a guardare: i cambi li fa chi amministra, con questi pulsanti.
 
 ### Le misure del server
 

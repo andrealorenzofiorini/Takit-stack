@@ -1,0 +1,792 @@
+#!/usr/bin/env python3
+"""Accesso al server dal terminale (SSH): le chiavi al posto della password. Dalla console 2.0.0-alfa.31.
+
+Comandi (li lanciano i file .sh dei pulsanti; i campi scritti nella console arrivano sull'ingresso, uno per riga):
+  stato      una riga: come si entra adesso. E' il controllo del modulo, ogni cinque minuti
+  mostra     le chiavi dell'amministratore, l'ultimo ingresso con ognuna, gli ultimi ingressi, come si entra adesso
+  crea       una chiave nuova (nome, password della chiave): la parte pubblica entra nel server, quella privata va a
+             chi l'ha chiesta, protetta dalla password, da scaricare una volta sola
+  togli      toglie una chiave creata qui (nome)
+  spegni     spegne l'accesso con la password: solo dopo aver visto nel registro di sistema un ingresso riuscito, negli
+             ultimi GIORNI_PER_SPEGNERE giorni, con una delle chiavi che ci sono adesso
+  riaccendi  riaccende l'accesso con la password (toglie il file della console)
+
+Tocca soltanto le chiavi dell'amministratore (root) e un file suo, /etc/ssh/sshd_config.d/00-takit-accesso.conf. Non si
+fida dei file: "sshd -T" dice come e' impostato il programma, e dopo ogni cambio un collegamento di prova da 127.0.0.1 dice
+che cosa offre davvero il programma in funzione (la lezione del 20/11: una prova che guarda solo una porta, o solo un
+file, puo' dire il falso).
+
+La password di una chiave nuova arriva a ssh-keygen dall'ambiente, attraverso frase.sh (SSH_ASKPASS, con
+SSH_ASKPASS_REQUIRE=force: OpenSSH 8.4 o piu' recente), mai dalla riga di comando, che sul server vedono tutti.
+
+Le variabili TAKIT_PROVA_* servono solo alle prove (prove/prova_accesso_al_server.py): la console non le passa."""
+import argparse
+import base64
+import hashlib
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Dict, List, Optional, Tuple
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+FRASE = os.path.join(QUI, "frase.sh")      # da' a ssh-keygen la password della chiave, presa dall'ambiente
+
+
+def _programma(variabile: str, nome: str, *posti: str) -> str:
+    scelto = os.environ.get(variabile)
+    if scelto:
+        return scelto
+    trovato = shutil.which(nome)
+    if trovato:
+        return trovato
+    for p in posti:
+        if os.path.exists(p):
+            return p
+    return nome
+
+
+def _casa_di_root() -> str:
+    if os.environ.get("TAKIT_PROVA_CASA_ROOT"):
+        return os.environ["TAKIT_PROVA_CASA_ROOT"]
+    try:
+        return pwd.getpwnam("root").pw_dir or "/root"
+    except KeyError:
+        return "/root"
+
+
+SSHD = _programma("TAKIT_PROVA_SSHD", "sshd", "/usr/sbin/sshd")
+SSH = _programma("TAKIT_PROVA_SSH", "ssh", "/usr/bin/ssh")
+KEYGEN = _programma("TAKIT_PROVA_SSH_KEYGEN", "ssh-keygen", "/usr/bin/ssh-keygen")
+SYSTEMCTL = _programma("TAKIT_PROVA_SYSTEMCTL", "systemctl", "/usr/bin/systemctl", "/bin/systemctl")
+JOURNALCTL = _programma("TAKIT_PROVA_JOURNALCTL", "journalctl", "/usr/bin/journalctl", "/bin/journalctl")
+CARTELLA_SSHD = os.environ.get("TAKIT_PROVA_SSHD_CONFIG_D") or "/etc/ssh/sshd_config.d"
+CHIAVI_DEL_SERVER = os.environ.get("TAKIT_PROVA_CHIAVI_DEL_SERVER") or "/etc/ssh"
+SEPARAZIONE = os.environ.get("TAKIT_PROVA_RUN_SSHD") or "/run/sshd"
+PAUSA_PROVA = float(os.environ.get("TAKIT_PROVA_PAUSA_SSH") or 1.5)
+CASA = _casa_di_root()
+
+# Il file della console. sshd legge i file di sshd_config.d in ordine alfabetico, prima di sshd_config, e tiene il
+# primo valore che trova: "00-" viene prima di "50-cloud-init.conf", che sui server nati con una password la accende.
+NOME_FILE = "00-takit-accesso.conf"
+IMPOSTAZIONE = (
+    "# Scritto dalla console takit, pagina \"Accesso al server\": nel server si entra solo con una chiave.\n"
+    "# Per tornare alla password: pulsante \"Riaccendi l'accesso con la password\", oppure togliere questo file\n"
+    "# e poi \"systemctl reload ssh\".\n"
+    "PasswordAuthentication no\n"
+    "KbdInteractiveAuthentication no\n"
+    "PermitRootLogin prohibit-password\n")
+MARCA = "takit:"                # nel commento delle chiavi create qui: takit:<nome>:<AAAA-MM-GG>
+RE_NOME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{4,39}$")      # come il campo "nome" della console
+TIPI_DI_CHIAVE = {"ssh-ed25519": "ED25519", "ssh-rsa": "RSA", "ecdsa-sha2-nistp256": "ECDSA", "ecdsa-sha2-nistp384": "ECDSA",
+                  "ecdsa-sha2-nistp521": "ECDSA", "sk-ssh-ed25519@openssh.com": "ED25519-SK",
+                  "sk-ecdsa-sha2-nistp256@openssh.com": "ECDSA-SK", "ssh-dss": "DSA"}
+RE_CHIAVE = re.compile(r"(?:^|\s)(%s)\s+([A-Za-z0-9+/]{16,}={0,3})(?:\s+(.*))?$" % "|".join(map(re.escape, TIPI_DI_CHIAVE)))
+# un collegamento qualunque da internet, come amministratore: le sezioni "Match" che lo riguardano valgono
+CONNESSIONE = "user=root,host=prova.takit.invalid,addr=192.0.2.10"
+# 1732212345.123456 lab sshd[4242]: Accepted publickey for root from 203.0.113.7 port 50122 ssh2: ED25519 SHA256:...
+RE_INGRESSO = re.compile(r"^(\d+)(?:\.\d+)?\s+\S+\s+[^:\s]+:\s+Accepted (\S+) for (\S+) from (\S+) port \d+ [^\s:]+"
+                         r"(?::\s+(\S+)\s+(SHA256:[A-Za-z0-9+/]+))?")
+RE_RIFIUTO = re.compile(r"Permission denied \(([^)]*)\)")
+ORDINE = ("publickey", "password", "keyboard-interactive")    # come si dicono i modi di entrare
+GIORNI_DEL_REGISTRO = 400       # quanto indietro si cerca nel registro (di solito ne resta molto meno)
+GIORNI_PER_SPEGNERE = 30        # l'ingresso con una chiave che permette di spegnere la password deve essere recente
+QUANTI_INGRESSI = 5
+AVVISI: List[str] = []
+
+
+class Errore(Exception):
+    pass
+
+
+def ok(testo: str) -> None:
+    print(f"  ✔ {testo}", flush=True)
+
+
+def nota(testo: str) -> None:
+    print(f"  {testo}", flush=True)
+
+
+def avviso(testo: str) -> None:
+    print(f"  ! {testo}", flush=True)
+    AVVISI.append(testo)
+
+
+def passo(testo: str) -> None:
+    print(f"\n== {testo}", flush=True)
+
+
+def maiuscola(testo: str) -> str:
+    return testo[:1].upper() + testo[1:]
+
+
+def in_breve(*righe: str) -> None:
+    print("\n== In breve")
+    for r in righe:
+        if r:
+            print(r)
+    for a in AVVISI:
+        print(f"! {maiuscola(a)}")
+
+
+def lancia(argomenti: List[str], ingresso: Optional[str] = None, ambiente: Optional[Dict[str, str]] = None,
+           attesa: int = 30) -> Tuple[int, str, str]:
+    """(codice, uscita, errori) di un programma: 127 se non parte, 124 se non finisce in tempo."""
+    try:
+        r = subprocess.run(argomenti, input=ingresso, stdin=None if ingresso is not None else subprocess.DEVNULL,
+                           capture_output=True, text=True, errors="replace", timeout=attesa, env=ambiente)
+    except FileNotFoundError:
+        return 127, "", f"{os.path.basename(argomenti[0])} non c'è su questo server"
+    except OSError as e:
+        return 127, "", f"{os.path.basename(argomenti[0])} non parte ({e.strerror})"
+    except subprocess.TimeoutExpired:
+        return 124, "", f"{os.path.basename(argomenti[0])} non ha risposto in {attesa} secondi"
+    return r.returncode, r.stdout, r.stderr
+
+
+def ultima_riga(*testi: str) -> str:
+    for t in testi:
+        righe = [r.strip() for r in (t or "").splitlines() if r.strip()]
+        if righe:
+            return righe[-1][:200]
+    return "nessuna risposta"
+
+
+def quando(secondi: float) -> str:
+    return time.strftime("%-d/%-m/%Y alle %H:%M %Z", time.localtime(secondi))
+
+
+def giorno(aaaammgg: str) -> str:
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", aaaammgg or "")
+    return f"{int(m.group(3))}/{int(m.group(2))}/{m.group(1)}" if m else ""
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Come e' impostato sshd, e che cosa offre davvero
+
+def _sshd(*argomenti: str) -> Tuple[int, str, str]:
+    """sshd. Se manca la sua cartella di lavoro (su Ubuntu acceso dal socket, finche' nessuno e' entrato dopo
+    l'accensione del server) la si crea, come fa il suo servizio, e si riprova."""
+    codice, uscita, errore = lancia([SSHD, *argomenti])
+    if codice != 0 and "privilege separation directory" in errore.lower():
+        try:
+            os.makedirs(SEPARAZIONE, mode=0o755, exist_ok=True)
+        except OSError:
+            return codice, uscita, errore
+        codice, uscita, errore = lancia([SSHD, *argomenti])
+    return codice, uscita, errore
+
+
+def impostazione() -> Dict[str, str]:
+    """Come e' impostato l'ingresso dal terminale per un collegamento da internet come amministratore (sshd -T)."""
+    codice, uscita, errore = _sshd("-T", "-C", CONNESSIONE)
+    if codice != 0:
+        raise Errore("non riesco a leggere come è impostato l'ingresso dal terminale (sshd -T: "
+                     f"{ultima_riga(errore, uscita)})")
+    voci: Dict[str, str] = {}
+    for riga in uscita.splitlines():
+        if " " in riga.strip():
+            k, v = riga.strip().split(" ", 1)
+            voci.setdefault(k.lower(), v.strip())
+    return voci
+
+
+def _si(imp: Dict[str, str], *voci: str) -> bool:
+    for v in voci:
+        if v in imp:
+            return imp[v].lower() == "yes"
+    return False
+
+
+def con_la_password(imp: Dict[str, str]) -> bool:
+    """Se qualcuno puo' entrare con una password: anche con la "tastiera" (keyboard-interactive), che con PAM la chiede."""
+    return _si(imp, "passwordauthentication") or (_si(imp, "kbdinteractiveauthentication", "challengeresponseauthentication")
+                                                  and _si(imp, "usepam"))
+
+
+def root_con_la_password(imp: Dict[str, str]) -> bool:
+    return con_la_password(imp) and imp.get("permitrootlogin", "").lower() == "yes"
+
+
+def offerti(imp: Dict[str, str]) -> Optional[List[str]]:
+    """Con che cosa si puo' entrare adesso come amministratore, secondo il programma ssh in funzione: un collegamento di
+    prova da questo server che non prova nessuna chiave e nessuna password, e si fa dire con che cosa potrebbe
+    continuare. None se la prova non si riesce a fare."""
+    porta = (imp.get("port") or "22").split()[0]
+    comando = [SSH, "-F", "/dev/null", "-o", "BatchMode=yes", "-o", "PubkeyAuthentication=no",
+               "-o", "PreferredAuthentications=keyboard-interactive,password", "-o", "StrictHostKeyChecking=no",
+               "-o", "UserKnownHostsFile=/dev/null", "-o", "GlobalKnownHostsFile=/dev/null", "-o", "ConnectTimeout=8",
+               "-o", "LogLevel=ERROR", "-p", porta, "-l", "root", "127.0.0.1", "true"]
+    for prova in range(4):
+        _, _, errore = lancia(comando, attesa=30)
+        m = RE_RIFIUTO.search(errore)
+        if m:
+            metodi = {x.strip() for x in m.group(1).split(",") if x.strip()}
+            return sorted(metodi, key=lambda x: (ORDINE.index(x) if x in ORDINE else len(ORDINE), x))
+        if prova < 3:
+            time.sleep(PAUSA_PROVA)     # sshd che rilegge l'impostazione: per un attimo puo' non rispondere
+    return None
+
+
+def con_la_password_offerta(metodi: List[str]) -> bool:
+    return "password" in metodi or "keyboard-interactive" in metodi
+
+
+def detti(metodi: List[str]) -> str:
+    nomi = {"publickey": "chiave", "password": "password", "keyboard-interactive": "password dalla tastiera"}
+    return ", ".join(nomi.get(m, m) for m in metodi) or "niente"
+
+
+def unita_ssh() -> str:
+    for unita in ("ssh.service", "sshd.service"):
+        codice, uscita, _ = lancia([SYSTEMCTL, "show", "-p", "LoadState", "--value", unita])
+        if codice == 0 and uscita.strip() == "loaded":
+            return unita
+    return ""
+
+
+def ricarica() -> str:
+    """Fa rileggere l'impostazione al programma ssh in funzione. "" se e' andata, altrimenti perche' no. Chi e' gia'
+    collegato resta collegato. Spento (Ubuntu lo accende dal socket al primo collegamento) non serve: il prossimo che
+    entra lo accende con l'impostazione nuova."""
+    unita = unita_ssh()
+    if not unita:
+        return "non trovo il servizio di sistema di ssh (né ssh.service né sshd.service)"
+    codice, uscita, errore = lancia([SYSTEMCTL, "try-reload-or-restart", unita], attesa=60)
+    if codice != 0:
+        return f"non riesco a far rileggere l'impostazione a {unita} (systemctl: {ultima_riga(errore, uscita)})"
+    return ""
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Le chiavi dell'amministratore
+
+def file_delle_chiavi(imp: Dict[str, str]) -> List[str]:
+    """I file da cui sshd legge le chiavi dell'amministratore (AuthorizedKeysFile): il primo e' quello in cui si scrive."""
+    voce = (imp.get("authorizedkeysfile") or ".ssh/authorized_keys .ssh/authorized_keys2").strip()
+    if voce.lower() == "none":
+        return []
+    fuori = []
+    for pezzo in voce.split():
+        p = pezzo.replace("%%", "\0").replace("%h", CASA).replace("%u", "root").replace("%U", "0").replace("\0", "%")
+        fuori.append(p if p.startswith("/") else os.path.join(CASA, p))
+    return fuori
+
+
+def impronta(dati: str) -> str:
+    """L'impronta di una chiave come la scrivono ssh-keygen -l e il registro di sshd: SHA256:... senza "=" in fondo."""
+    try:
+        grezzo = base64.b64decode(dati + "=" * (-len(dati) % 4), validate=True)
+    except (ValueError, TypeError):
+        return ""
+    return "SHA256:" + base64.b64encode(hashlib.sha256(grezzo).digest()).decode().rstrip("=")
+
+
+def _nome_e_data(commento: str) -> Tuple[str, str]:
+    if not commento.startswith(MARCA):
+        return "", ""
+    pezzi = commento[len(MARCA):].split(":")
+    return (pezzi[0], pezzi[1] if len(pezzi) > 1 else "") if RE_NOME.match(pezzi[0]) else ("", "")
+
+
+def leggi_le_chiavi(percorsi: List[str]) -> List[dict]:
+    chiavi, viste = [], set()
+    for p in percorsi:
+        try:
+            with open(p, encoding="utf-8", errors="replace") as f:
+                righe = f.read().splitlines()
+        except FileNotFoundError:
+            continue
+        except OSError as e:
+            avviso(f"non riesco a leggere {p} ({e.strerror})")
+            continue
+        for riga in righe:
+            s = riga.strip()
+            m = RE_CHIAVE.search(s) if s and not s.startswith("#") else None
+            if not m:
+                continue
+            fp = impronta(m.group(2))
+            if not fp or fp in viste:
+                continue
+            viste.add(fp)
+            commento = (m.group(3) or "").strip()
+            nome, creata = _nome_e_data(commento)
+            chiavi.append({"file": p, "tipo": TIPI_DI_CHIAVE[m.group(1)], "commento": commento, "impronta": fp,
+                           "nome": nome, "creata": creata})
+    return chiavi
+
+
+def etichetta(c: dict) -> str:
+    if c["nome"]:
+        return c["nome"]
+    return f"\"{c['commento']}\" (messa fuori dalla console)" if c["commento"] else "senza nome (messa fuori dalla console)"
+
+
+def leggi_byte(percorso: str) -> Optional[bytes]:
+    try:
+        with open(percorso, "rb") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def scrivi_sicuro(percorso: str, contenuto: bytes, permessi: int) -> None:
+    """Scrive un file per intero o per niente: prima accanto, poi al suo posto."""
+    fd, provvisorio = tempfile.mkstemp(dir=os.path.dirname(percorso), prefix=".takit-")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(contenuto)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(provvisorio, permessi)
+        os.replace(provvisorio, percorso)
+    except BaseException:
+        try:
+            os.unlink(provvisorio)
+        except OSError:
+            pass
+        raise
+
+
+def _cartella_ssh(percorso: str) -> None:
+    """La cartella delle chiavi: se manca la si crea, e se altri potevano scriverci (sshd allora rifiuta le chiavi) no."""
+    cartella = os.path.dirname(percorso)
+    if not os.path.isdir(cartella):
+        os.makedirs(cartella, mode=0o700)
+    st = os.stat(cartella)
+    if st.st_mode & 0o022:
+        os.chmod(cartella, st.st_mode & 0o7755)
+
+
+def aggiungi_la_chiave(percorso: str, riga: str) -> None:
+    _cartella_ssh(percorso)
+    prima = leggi_byte(percorso)
+    testo = prima or b""
+    if testo and not testo.endswith(b"\n"):
+        testo += b"\n"
+    if prima is not None:
+        scrivi_sicuro(percorso + ".takit-prima", prima, 0o600)     # com'era, per chi deve rimediare a mano
+    scrivi_sicuro(percorso, testo + riga.strip().encode() + b"\n", 0o600)
+
+
+def togli_la_chiave(percorso: str, nome: str) -> int:
+    prima = leggi_byte(percorso)
+    if prima is None:
+        return 0
+    tenute, tolte = [], 0
+    for riga in prima.splitlines(keepends=True):
+        m = RE_CHIAVE.search(riga.decode("utf-8", "replace").strip())
+        if m and _nome_e_data((m.group(3) or "").strip())[0] == nome:
+            tolte += 1
+        else:
+            tenute.append(riga)
+    if tolte:
+        scrivi_sicuro(percorso + ".takit-prima", prima, 0o600)
+        scrivi_sicuro(percorso, b"".join(tenute), 0o600)
+    return tolte
+
+
+def impronte_del_server() -> List[Tuple[str, str]]:
+    """Le impronte con cui il server si presenta: chi entra la prima volta le puo' confrontare."""
+    fuori = []
+    for nome in ("ssh_host_ed25519_key.pub", "ssh_host_ecdsa_key.pub", "ssh_host_rsa_key.pub"):
+        try:
+            with open(os.path.join(CHIAVI_DEL_SERVER, nome), encoding="utf-8") as f:
+                m = RE_CHIAVE.search(f.read().strip())
+        except OSError:
+            continue
+        if m:
+            fuori.append((TIPI_DI_CHIAVE[m.group(1)], impronta(m.group(2))))
+    return fuori
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Il registro di sistema: chi e' entrato
+
+def _registro(giorni: float, ricerca: str, formato: str) -> Optional[str]:
+    da = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - giorni * 86400))
+    base = [JOURNALCTL, "-q", "--no-pager", "-o", formato, "--since", da, "-t", "sshd", "-t", "sshd-session"]
+    codice, uscita, errore = lancia(base + ["-g", ricerca], attesa=90)
+    if codice != 0 and errore.strip():
+        # un journalctl senza la ricerca nei messaggi: si cerca qui, ma solo nell'ultimo mese
+        da = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - min(giorni, 31) * 86400))
+        codice, uscita, errore = lancia(base[:6] + [da] + base[7:], attesa=90)
+        if codice != 0 and errore.strip():
+            return None
+    return uscita
+
+
+def ingressi() -> Optional[List[dict]]:
+    """Gli ingressi riusciti dal terminale, dal registro di sistema (il piu' vecchio prima); None se non si legge."""
+    uscita = _registro(GIORNI_DEL_REGISTRO, "^Accepted ", "short-unix")
+    if uscita is None:
+        return None
+    trovati = []
+    for riga in uscita.splitlines():
+        m = RE_INGRESSO.match(riga.strip())
+        if m:
+            trovati.append({"quando": int(m.group(1)), "metodo": m.group(2), "utente": m.group(3), "da": m.group(4),
+                            "tipo": m.group(5) or "", "impronta": m.group(6) or ""})
+    return sorted(trovati, key=lambda x: x["quando"])
+
+
+def password_sbagliate() -> Optional[int]:
+    """Quante password sbagliate nelle ultime 24 ore: i tentativi di indovinarla da internet."""
+    uscita = _registro(1, "^Failed password ", "cat")
+    if uscita is None:
+        return None
+    return sum(1 for r in uscita.splitlines() if "Failed password " in r)
+
+
+def come_e_entrato(x: dict, per_impronta: Dict[str, dict]) -> str:
+    if x["metodo"] == "publickey":
+        c = per_impronta.get(x["impronta"])
+        return f"con la chiave {etichetta(c)}" if c else f"con una chiave che non c'è più ({x['impronta'][:19]}…)"
+    if x["metodo"] == "password":
+        return "con la password"
+    if x["metodo"].startswith("keyboard-interactive"):
+        return "con la password, dalla tastiera"
+    return f"con {x['metodo']}"
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# I comandi
+
+def stato() -> int:
+    imp = impostazione()
+    chiavi = leggi_le_chiavi(file_delle_chiavi(imp))
+    quante = "nessuna chiave" if not chiavi else "1 chiave" if len(chiavi) == 1 else f"{len(chiavi)} chiavi"
+    if con_la_password(imp):
+        print(f"si entra anche con la password ({quante})")
+        return 0
+    if not chiavi:
+        print("dal terminale non entra nessuno: la password è spenta e non c'è nessuna chiave")
+        return 1
+    print(f"si entra solo con una chiave ({quante})")
+    return 0
+
+
+def mostra() -> int:
+    passo("Come si entra adesso")
+    imp = impostazione()
+    chiavi = leggi_le_chiavi(file_delle_chiavi(imp))
+    password = con_la_password(imp)
+    if password:
+        avviso("si entra anche con la password" + (", anche come amministratore (root)" if root_con_la_password(imp) else
+                                                    ", ma non come amministratore (root)"))
+    else:
+        ok("con la password non si entra")
+    adesso = offerti(imp)
+    if adesso is None:
+        nota("Non sono riuscito a chiedere al programma in funzione che cosa offre (collegamento di prova da 127.0.0.1).")
+    elif con_la_password_offerta(adesso) != password:
+        avviso(f"il programma in funzione offre: {detti(adesso)}. Non è quello che dice la sua impostazione: va fatto "
+               "ripartire (lo fanno i pulsanti che spengono e riaccendono la password)")
+    else:
+        nota(f"Il programma in funzione offre: {detti(adesso)}.")
+    sbagliate = password_sbagliate() if password else None
+    if sbagliate:
+        nota(f"Password sbagliate nelle ultime 24 ore: {sbagliate}. Sono tentativi di indovinarla da internet.")
+
+    passo("Chiavi")
+    visti = ingressi()
+    per_impronta = {c["impronta"]: c for c in chiavi}
+    ultimo = {}
+    for x in visti or []:
+        if x["metodo"] == "publickey" and x["utente"] == "root":
+            ultimo[x["impronta"]] = x
+    if not chiavi:
+        nota("Nessuna chiave: per crearne una, \"Crea una chiave per entrare nel server\".")
+    for c in chiavi:
+        parti = [etichetta(c) + (f", creata qui il {giorno(c['creata'])}" if c["nome"] and giorno(c["creata"]) else ""),
+                 f"{c['tipo']} {c['impronta']}"]
+        x = ultimo.get(c["impronta"])
+        if x:
+            parti.append(f"ultimo ingresso il {quando(x['quando'])}, da {x['da']}")
+        elif visti is not None:
+            parti.append("nel registro non risulta mai usata")
+        (ok if x else nota)(". ".join([parti[0]] + [maiuscola(p) for p in parti[1:]]) + ".")
+    if visti is None:
+        avviso("il registro di sistema non si legge: non so dire quando è stata usata ogni chiave")
+    elif visti:
+        passo("Ultimi ingressi")
+        for x in visti[-QUANTI_INGRESSI:][::-1]:
+            nota(f"{quando(x['quando'])}: {x['utente']}, {come_e_entrato(x, per_impronta)}, da {x['da']}")
+
+    quante = "Nessuna chiave" if not chiavi else "1 chiave" if len(chiavi) == 1 else f"{len(chiavi)} chiavi"
+    if password:
+        prossimo = ("Per spegnerla: entra una volta con una chiave, poi \"Spegni l'accesso con la password\"." if chiavi else
+                    "Per spegnerla: prima \"Crea una chiave per entrare nel server\" ed entra una volta con quella.")
+        in_breve(f"{quante}. Nel server si entra ancora con la password. {prossimo}")
+    else:
+        in_breve(f"✔ {quante}. Nel server si entra solo con una chiave.")
+    return 0
+
+
+def crea(righe: List[str]) -> int:
+    nome = (righe[0] if righe else "").strip()
+    frase = righe[1] if len(righe) > 1 else ""
+    if not RE_NOME.match(nome):
+        raise Errore("il nome della chiave deve essere senza spazi, da 5 a 40 caratteri: lettere senza accento, cifre e trattini")
+    if not frase:
+        raise Errore("non è arrivata la password della chiave")
+    consegna, scelta = os.environ.get("TAKIT_CONSEGNA", ""), os.environ.get("TAKIT_CONSEGNA_NOME", "")
+    if not consegna:
+        raise Errore("questo pulsante va premuto dalla console: manca dove lasciare il file da scaricare")
+    passo("Chiave nuova")
+    imp = impostazione()
+    if imp.get("pubkeyauthentication", "yes").lower() != "yes":
+        raise Errore("questo server non accetta chiavi (PubkeyAuthentication no): va guardato dal terminale con chi cura lo stack")
+    percorsi = file_delle_chiavi(imp)
+    if not percorsi:
+        raise Errore("questo server non legge le chiavi da nessun file (AuthorizedKeysFile none): va guardato dal "
+                     "terminale con chi cura lo stack")
+    chiavi = leggi_le_chiavi(percorsi)
+    if any(c["nome"] == nome for c in chiavi):
+        raise Errore(f"c'è già una chiave che si chiama {nome}: scegli un altro nome, oppure prima toglila con \"Togli una chiave\"")
+    if not os.access(FRASE, os.X_OK):
+        try:
+            os.chmod(FRASE, 0o755)
+        except OSError:
+            raise Errore(f"{FRASE} non si può eseguire: senza, la password della chiave non arriva a ssh-keygen")
+    commento = f"{MARCA}{nome}:{time.strftime('%Y-%m-%d')}"
+    with tempfile.TemporaryDirectory(prefix=".takit-chiave-", dir=os.path.dirname(consegna) or None) as cartella:
+        privata = os.path.join(cartella, "chiave")
+        con_la_frase = dict(os.environ, SSH_ASKPASS=FRASE, SSH_ASKPASS_REQUIRE="force", TAKIT_FRASE_DELLA_CHIAVE=frase)
+        codice, uscita, errore = lancia([KEYGEN, "-q", "-t", "ed25519", "-a", "64", "-C", commento, "-f", privata],
+                                        ambiente=con_la_frase, attesa=120)
+        if codice != 0 or not os.path.exists(privata) or not os.path.exists(privata + ".pub"):
+            raise Errore(f"ssh-keygen non è riuscito a creare la chiave ({ultima_riga(errore, uscita)})")
+        with open(privata + ".pub", encoding="utf-8") as f:
+            pubblica = f.read().strip()
+        m = RE_CHIAVE.search(pubblica)
+        if not m or m.group(1) != "ssh-ed25519":
+            raise Errore("ssh-keygen ha creato una chiave che non riconosco")
+        # la prova, prima di consegnarla: con la password scelta si riapre ed e' la stessa; senza password no. La
+        # parte pubblica si toglie prima, perche' la prova possa riuscire solo aprendo davvero quella privata
+        os.unlink(privata + ".pub")
+        codice, uscita, _ = lancia([KEYGEN, "-y", "-f", privata], ambiente=con_la_frase, attesa=60)
+        if codice != 0 or uscita.split()[:2] != pubblica.split()[:2]:
+            raise Errore("la chiave creata non si riapre con la password scelta: non te la consegno, riprova")
+        senza = {k: v for k, v in os.environ.items() if not k.startswith("SSH_ASKPASS")}
+        codice, _, _ = lancia([KEYGEN, "-y", "-P", "", "-f", privata], ambiente=dict(senza, SSH_ASKPASS_REQUIRE="never"),
+                              attesa=60)
+        if codice == 0:
+            raise Errore("la chiave creata si apre anche senza password: questo ssh-keygen non ha preso la password scelta "
+                         "(serve OpenSSH 8.4 o più recente). Non te la consegno")
+        with open(privata, "rb") as f:
+            dati = f.read()
+        fd = os.open(consegna, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)     # mai leggibile da altri, nemmeno un attimo
+        with os.fdopen(fd, "wb") as f:
+            f.write(dati)
+        os.chmod(consegna, 0o600)
+    if scelta:
+        with open(scelta, "w", encoding="utf-8") as f:
+            f.write(f"chiave-{nome}")
+    try:
+        aggiungi_la_chiave(percorsi[0], pubblica)
+    except OSError as e:
+        try:
+            os.unlink(consegna)
+        except OSError:
+            pass
+        raise Errore(f"non riesco a scrivere la chiave nel server ({percorsi[0]}: {e.strerror})")
+    fp = impronta(m.group(2))
+    ok(f"chiave {nome} creata: il server la accetta da adesso (ED25519 {fp})")
+    dominio = os.environ.get("TAKIT_DOMINIO") or "INDIRIZZO-DEL-SERVER"
+    server = impronte_del_server()
+    passo("Come si usa")
+    nota("1. Scarica il file qui sotto (si scarica una volta sola). Tienilo solo su quel computer o telefono: è protetto")
+    nota("   dalla password che hai scelto, e senza quella non serve a nessuno.")
+    nota("2. Dal computer: apri il Terminale (su Windows, PowerShell) e scrivi")
+    nota(f"     ssh -i PERCORSO-DEL-FILE root@{dominio}")
+    nota("   al posto di PERCORSO-DEL-FILE, il file scaricato (si può trascinare nella finestra). Su macOS e Linux, la")
+    nota("   prima volta, prima: chmod 600 PERCORSO-DEL-FILE")
+    nota("   Ti chiede la password della chiave, non quella del server.")
+    nota(f"3. Dal telefono: un'app come Termius. Tra le chiavi, importa questo file; poi un server {dominio}, utente root,")
+    nota("   con questa chiave.")
+    if server:
+        nota("4. La prima volta il programma chiede se fidarsi del server. Rispondi sì solo se mostra una di queste impronte:")
+        for tipo, fp_server in server:
+            nota(f"     {fp_server} ({tipo})")
+    nota(f"{5 if server else 4}. Quando sei entrato una volta con la chiave, torna qui: \"Spegni l'accesso con la password\".")
+    in_breve(f"✔ Chiave {nome} creata e già accettata dal server. Il file da scaricare è qui sotto.")
+    return 0
+
+
+def togli(righe: List[str]) -> int:
+    nome = (righe[0] if righe else "").strip()
+    if not RE_NOME.match(nome):
+        raise Errore("il nome della chiave deve essere senza spazi, da 5 a 40 caratteri: lettere senza accento, cifre e trattini")
+    passo("Togli una chiave")
+    imp = impostazione()
+    chiavi = leggi_le_chiavi(file_delle_chiavi(imp))
+    sue = [c for c in chiavi if c["nome"] == nome]
+    if not sue:
+        nomi = sorted({c["nome"] for c in chiavi if c["nome"]})
+        raise Errore(f"non c'è una chiave creata qui che si chiama {nome}"
+                     + (f". Quelle create qui: {', '.join(nomi)}" if nomi else ": dalla console non ne è stata creata nessuna"))
+    if not con_la_password(imp) and len(chiavi) == len(sue):
+        raise Errore("è l'ultima chiave e l'accesso con la password è spento: senza, dal terminale non entrerebbe più nessuno. "
+                     "Prima crea un'altra chiave, oppure riaccendi l'accesso con la password")
+    tolte = 0
+    for p in sorted({c["file"] for c in sue}):
+        tolte += togli_la_chiave(p, nome)
+    if not tolte:
+        raise Errore(f"la chiave {nome} non si è lasciata togliere")
+    ok(f"tolta la chiave {nome}: da adesso il server la rifiuta. Chi è già entrato con lei resta collegato finché non esce")
+    in_breve(f"✔ Chiave {nome} tolta.")
+    return 0
+
+
+def _rimetti(prima: Optional[bytes]) -> None:
+    p = os.path.join(CARTELLA_SSHD, NOME_FILE)
+    if prima is None:
+        try:
+            os.unlink(p)
+        except FileNotFoundError:
+            pass
+    else:
+        scrivi_sicuro(p, prima, 0o644)
+
+
+def spegni() -> int:
+    passo("Accesso con la password")
+    imp = impostazione()
+    if not con_la_password(imp):
+        ok("è già spento: si entra solo con una chiave")
+        in_breve("✔ Nel server si entra solo con una chiave. Non ho cambiato niente.")
+        return 0
+    chiavi = leggi_le_chiavi(file_delle_chiavi(imp))
+    if not chiavi:
+        raise Errore("nel server non c'è nessuna chiave: spenta la password, dal terminale non entrerebbe più nessuno. Prima "
+                     "\"Crea una chiave per entrare nel server\" ed entra una volta con quella")
+    visti = ingressi()
+    if visti is None:
+        raise Errore("non riesco a leggere nel registro di sistema chi è entrato: senza vedere un tuo ingresso riuscito con "
+                     "una chiave non spengo la password")
+    per_impronta = {c["impronta"]: c for c in chiavi}
+    da = time.time() - GIORNI_PER_SPEGNERE * 86400
+    buoni = [x for x in visti if x["metodo"] == "publickey" and x["utente"] == "root" and x["impronta"] in per_impronta
+             and x["quando"] >= da]
+    if not buoni:
+        raise Errore(f"nel registro non vedo, negli ultimi {GIORNI_PER_SPEGNERE} giorni, nessun ingresso come "
+                     "amministratore con una delle chiavi che ci sono. Prima entra con la chiave (come spiega \"Crea una "
+                     "chiave per entrare nel server\"), poi premi di nuovo questo pulsante")
+    ultimo = buoni[-1]
+    ok(f"la chiave {etichetta(per_impronta[ultimo['impronta']])} ha funzionato: ingresso del {quando(ultimo['quando'])}, "
+       f"da {ultimo['da']}")
+    if not os.path.isdir(CARTELLA_SSHD):
+        raise Errore(f"manca la cartella {CARTELLA_SSHD}: questo server non legge l'impostazione di ssh a pezzi, e da qui "
+                     "non la cambio")
+    p = os.path.join(CARTELLA_SSHD, NOME_FILE)
+    prima = leggi_byte(p)
+    scrivi_sicuro(p, IMPOSTAZIONE.encode(), 0o644)
+    codice, uscita, errore = _sshd("-t")
+    if codice != 0:
+        _rimetti(prima)
+        raise Errore(f"il programma sshd rifiuta l'impostazione nuova ({ultima_riga(errore, uscita)}): l'ho tolta, non è "
+                     "cambiato niente")
+    try:
+        dopo = impostazione()
+    except Errore:
+        _rimetti(prima)
+        raise
+    if con_la_password(dopo) or dopo.get("permitrootlogin", "").lower() == "yes":
+        _rimetti(prima)
+        raise Errore(f"un'altra impostazione del server tiene accesa la password: un file in {CARTELLA_SSHD} che viene prima "
+                     f"di {NOME_FILE}, una sezione Match in /etc/ssh/sshd_config, oppure /etc/ssh/sshd_config che non legge "
+                     "quella cartella (manca la riga Include). Ho lasciato tutto com'era: va guardato dal terminale con chi "
+                     "cura lo stack")
+    perche = ricarica()
+    if perche:
+        _rimetti(prima)
+        raise Errore(f"{perche}: ho tolto l'impostazione nuova, non è cambiato niente")
+    adesso = offerti(dopo)
+    if adesso is not None and con_la_password_offerta(adesso):
+        _rimetti(prima)
+        ricarica()
+        raise Errore(f"dopo averle fatto rileggere l'impostazione, il programma in funzione offre ancora: {detti(adesso)}. "
+                     "Ho rimesso com'era")
+    if adesso is None:
+        ok("spento nell'impostazione, e il programma ssh l'ha riletta")
+        avviso("non sono riuscito a fare la prova di collegamento da 127.0.0.1: \"Mostra le chiavi\" la rifà")
+    else:
+        ok(f"spento: il programma in funzione offre solo: {detti(adesso)}")
+    in_breve("✔ Da adesso nel server si entra solo con una chiave. Chi è già collegato resta collegato.",
+             "  Se perdi le chiavi: da questa pagina, \"Riaccendi l'accesso con la password\".")
+    return 0
+
+
+def riaccendi() -> int:
+    passo("Accesso con la password")
+    p = os.path.join(CARTELLA_SSHD, NOME_FILE)
+    prima = leggi_byte(p)
+    if prima is None:
+        imp = impostazione()
+        if con_la_password(imp):
+            ok("è già acceso")
+            in_breve("✔ Nel server si entra anche con la password. Non ho cambiato niente.")
+            return 0
+        raise Errore("la password non l'ha spenta la console: la tiene spenta un'altra impostazione del server. Da qui non la "
+                     "cambio: va guardato dal terminale con chi cura lo stack")
+    os.unlink(p)
+    codice, uscita, errore = _sshd("-t")
+    if codice != 0:
+        _rimetti(prima)
+        raise Errore(f"senza il file della console il programma sshd rifiuta l'impostazione ({ultima_riga(errore, uscita)}): "
+                     "l'ho rimesso")
+    perche = ricarica()
+    if perche:
+        _rimetti(prima)
+        raise Errore(f"{perche}: ho rimesso com'era")
+    imp = impostazione()
+    adesso = offerti(imp)
+    if not con_la_password(imp):
+        avviso("ho tolto l'impostazione della console, ma la password resta spenta per un'altra impostazione del server")
+        in_breve("Nel server si entra ancora solo con una chiave.")
+        return 1
+    if root_con_la_password(imp):
+        ok("riacceso: si entra di nuovo anche con la password, anche come amministratore (root)")
+    else:
+        ok("riacceso, ma non per l'amministratore (root): per lui l'impostazione del server lascia solo le chiavi")
+    if adesso is not None and not con_la_password_offerta(adesso):
+        avviso(f"il programma in funzione offre ancora solo: {detti(adesso)}")
+    in_breve("✔ Nel server si entra di nuovo anche con la password. Quando hai una chiave nuova, rispegnilo da qui.")
+    return 0
+
+
+def main(argomenti=None) -> int:
+    ap = argparse.ArgumentParser(description="Accesso al server dal terminale: chiavi al posto della password.")
+    ap.add_argument("comando", choices=("stato", "mostra", "crea", "togli", "spegni", "riaccendi"))
+    a = ap.parse_args(argomenti)
+    righe = sys.stdin.read().split("\n") if a.comando in ("crea", "togli") else []
+    if a.comando != "stato":
+        print("== Accesso al server", flush=True)
+    try:
+        if a.comando == "stato":
+            return stato()
+        if a.comando == "mostra":
+            return mostra()
+        if a.comando == "crea":
+            return crea(righe)
+        if a.comando == "togli":
+            return togli(righe)
+        if a.comando == "spegni":
+            return spegni()
+        return riaccendi()
+    except Errore as e:
+        if a.comando == "stato":
+            print(str(e)[:200])
+            return 1
+        AVVISI.clear()
+        print(f"\n== In breve\nERRORE: {maiuscola(str(e))}.")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

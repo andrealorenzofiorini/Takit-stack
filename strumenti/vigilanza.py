@@ -172,6 +172,14 @@ class Sonde:
     def accesso_ssh(self) -> Optional[Dict[str, str]]:
         """Come e' impostato davvero l'ingresso nel server dal terminale (quello che dice il programma, non il file)."""
         uscita = self._chiedi(["sshd", "-T"], 10)
+        if uscita is None and not os.path.isdir("/run/sshd"):
+            # su Ubuntu ssh si accende dal socket al primo collegamento: fino ad allora manca la sua cartella di
+            # lavoro, e sshd -T si rifiuta di rispondere. La si crea come fa il suo servizio, e si riprova
+            try:
+                os.makedirs("/run/sshd", mode=0o755, exist_ok=True)
+            except OSError:
+                return None
+            uscita = self._chiedi(["sshd", "-T"], 10)
         if uscita is None:
             return None
         return {r.split(" ", 1)[0].lower(): r.split(" ", 1)[1].strip().lower() for r in uscita.splitlines() if " " in r}
@@ -433,8 +441,8 @@ GIORNI_DI_ATTESA = 3           # un aggiornamento di sicurezza che aspetta da pi
 PORTE_DI_SEMPRE = (22, 80, 443)
 
 
-def _sicuro(cid: str, nome: str, tipo: str, testo: str) -> dict:
-    return dict(_uno(cid, nome, tipo, testo), gruppo="sicurezza")
+def _sicuro(cid: str, nome: str, tipo: str, testo: str, **altro) -> dict:
+    return dict(_uno(cid, nome, tipo, testo, **altro), gruppo="sicurezza")
 
 
 def _accesso(sonde: Sonde) -> dict:
@@ -442,11 +450,13 @@ def _accesso(sonde: Sonde) -> dict:
     s = sonde.accesso_ssh()
     if not s:
         return _sicuro("accesso", nome, "ignoto", "non si riesce a leggere come è impostato (il programma sshd non risponde)")
-    if s.get("passwordauthentication") == "yes":
+    # anche la "tastiera" (keyboard-interactive) fa entrare con una password, quando passa da PAM
+    tastiera = (s.get("kbdinteractiveauthentication") or s.get("challengeresponseauthentication")) == "yes" and s.get("usepam") == "yes"
+    if s.get("passwordauthentication") == "yes" or tastiera:
         chi = ", anche come amministratore (root)" if s.get("permitrootlogin") == "yes" else ""
         return _sicuro("accesso", nome, "avviso", f"Nel server si entra ancora con una password{chi}. Su internet i tentativi di "
-                       "indovinarla sono continui, giorno e notte. Va sostituita con una chiave: si fa dal terminale, una volta, "
-                       "con chi cura lo stack. Finché resta così, la password deve essere lunga e usata solo qui.")
+                       "indovinarla sono continui, giorno e notte. Va sostituita con una chiave: si fa dalla pagina \"Accesso al "
+                       "server\". Finché resta così, la password deve essere lunga e usata solo qui.", pagina="accesso-server")
     return _sicuro("accesso", nome, "ok", "Si entra solo con una chiave: le password sono rifiutate.")
 
 

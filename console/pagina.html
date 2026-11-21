@@ -184,6 +184,9 @@ details.riga-storia>summary span.meta{font-weight:400;color:var(--tenue);font-si
 .cartello strong{display:block;font-size:1.02rem;line-height:1.35}
 .sotto-cartello{margin:12px 0 0 42px}
 .elenco{display:grid;gap:9px;margin-top:12px}
+.come-si-fa{margin-top:14px;color:var(--testo2)}
+.come-si-fa ol{margin:.4em 0 0;padding-left:1.4em}
+.come-si-fa li{margin:.3em 0}
 .el{display:flex;gap:10px;align-items:flex-start}.el .t{overflow-wrap:anywhere;min-width:0}
 .el.voce2{display:grid;grid-template-columns:minmax(120px,34%) 1fr;gap:12px;font-size:.94rem;padding-bottom:9px;border-bottom:1px solid var(--bordo)}
 .el.voce2:last-child{border-bottom:0;padding-bottom:0}
@@ -583,7 +586,8 @@ const ICONE={
  video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5l5-3v9l-5-3"/>',
  nodi:'<circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M11 7l-5 9M13 7l5 9M7.2 18h9.6"/>',
  nuvola:'<path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9.5a4.3 4.3 0 0 1-.5 8.5H7z"/>',
- cubo:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9"/>'};
+ cubo:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
+ lucchetto:'<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5"/>'};
 /* i segni dei pulsanti: il genere di cosa che fanno, dal nome (in italiano comincia con il verbo) e da quello che
    chiedono o danno. Un pulsante che non si riconosce ha il segno generico. */
 const GLIFI={
@@ -799,7 +803,7 @@ function pannelloAiuto(p){
     "Lo stack si aggiorna anche dalla pagina Sistema, \"Aggiorna lo stack all'ultima versione\". Alla fine dice che cosa è cambiato.",
     "Se l'aggiornamento dice che è cambiata l'installazione di un modulo: nella pagina di quel modulo, \"Aggiorna l'installazione\"."],false);
   k=carta("Come sono divise le sezioni");
-  elenco(k,["Sistema: quello che fa parte dello stack e c'è sempre. La pagina Sistema riguarda il server e lo stack interi; la sorveglianza ha la sua.",
+  elenco(k,["Sistema: quello che fa parte dello stack e c'è sempre. La pagina Sistema riguarda il server e lo stack interi; la sorveglianza e l'accesso al server dal terminale hanno la loro.",
     "Moduli: quelli necessari perché il sistema funzioni. Si installano con la prima installazione; si possono spegnere, non togliere.",
     "Moduli aggiuntivi: funzioni in più, posta e backup compresi. Si aggiungono solo se servono, dal \"Catalogo dei moduli\", e si possono togliere: i dati restano sul server."],false);
   k=carta("Server nuovo: in che ordine installare");
@@ -924,7 +928,8 @@ function pannelloRiepilogo(p){
   /* i controlli del server fatti dalla sorveglianza: disco, memoria, rete, contenitori, riavvii, orologio */
   for(const x of daGuardare()){const a=x.rimedio&&delSistema(x.rimedio);
     cose.push({tipo:x.tipo,titolo:x.nome,dettaglio:x.testo,
-      azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sorveglianza"}});}
+      azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:
+        {nome:"Apri",vai:x.pagina&&stato.moduli.some(m=>m.id===x.pagina)?x.pagina:"sorveglianza"}});}
   if(stato.pausa_avvisi)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",
     dettaglio:"Riprendono da soli "+alle(stato.pausa_avvisi)+". La sorveglianza continua a misurare e a riparare.",
     azione:{nome:"Riaccendi gli avvisi",fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")}});
@@ -1041,8 +1046,8 @@ function elencoChiuso(titolo,quanti,chiave){
 const alle=s=>"alle "+new Date(s*1000).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
 const daGuardare=()=>(stato.controlli||[]).filter(x=>x.tipo==="errore"||x.tipo==="avviso");
 /* ---- i controlli del server (pagina Sorveglianza): in vista quelli che chiedono qualcosa, il resto in un elenco chiuso ---- */
-function cartaControlli(gruppo,titolo){
-  const k=el("section","carta"), tutti=(stato.controlli||[]).filter(x=>(x.gruppo||"")===gruppo);
+function cartaControlli(gruppo,titolo,solo){
+  const k=el("section","carta"), tutti=(stato.controlli||[]).filter(x=>(x.gruppo||"")===gruppo&&(!solo||x.id===solo));
   const guai=tutti.filter(x=>x.tipo==="errore"||x.tipo==="avviso"), resto=tutti.filter(x=>!guai.includes(x));
   k.append(el("h2",null,titolo));
   if(!tutti.length){k.append(el("p","tenue","Ancora nessun controllo: il primo arriva con il prossimo giro di sorveglianza, entro cinque minuti."));return k;}
@@ -1366,6 +1371,15 @@ function pannelloModulo(p,m){
     else p.append(c);}
   if(m.id==="sorveglianza"){p.append(cartaControlli("","Controlli del server"));p.append(cartaControlli("sicurezza","Sicurezza del server"));}
   if(m.id==="ingresso")p.append(cartaIndirizzi());
+  if(m.id==="accesso-server"){const c=cartaControlli("sicurezza","Come si entra adesso","accesso");
+    /* finche' si entra con la password, i tre passi per sostituirla: l'ordine conta */
+    if((stato.controlli||[]).some(x=>x.id==="accesso"&&x.tipo==="avviso")){const d=el("div","come-si-fa");
+      d.append(el("p",null,"Per sostituire la password con una chiave:"));const o=el("ol");
+      for(const t of ["\"Crea una chiave per entrare nel server\" e scarica il file.",
+        "Entra una volta nel server con quella chiave: il risultato del pulsante spiega come, dal computer o dal telefono.",
+        "Torna qui: in \"Azioni delicate\", \"Spegni l'accesso con la password\". Lo fa solo se ha visto il tuo ingresso con la chiave."])o.append(el("li",null,t));
+      d.append(o);c.append(d);}
+    p.append(c);}
   const due=el("div","due");
   const k=el("section","carta");k.append(el("h2",null,"Cosa puoi fare"));
   const sis=m.sistema, di=(a,nome)=>()=>lancia({modulo:m.id,azione:"sistema-"+a},null,nome);

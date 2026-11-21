@@ -1,0 +1,48 @@
+{
+  "formato": 11,
+  "id": "accesso-server",
+  "nome": "Accesso al server",
+  "icona": "lucchetto",
+  "descrizione": "Come si entra nel server dal terminale (SSH), per i lavori che la console non fa. Qui si creano le chiavi che prendono il posto della password, una per ogni computer o telefono, e la password si spegne solo dopo che una chiave ha funzionato davvero. Riguarda l'amministratore del server (root).",
+  "tipo": "strumento",
+  "stato": "in-lavorazione",
+  "oggi": {"fornitore": "nessuno", "nota": "Sul server in funzione l'accesso dal terminale si imposta a mano."},
+  "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno", "nota": "Usa i programmi di OpenSSH del server (sshd, ssh, ssh-keygen). Tocca solo le chiavi dell'amministratore e un file suo, /etc/ssh/sshd_config.d/00-takit-accesso.conf."},
+  "richiede": [],
+  "offre": [],
+  "usa": [],
+  "usa_se_presente": [],
+  "indirizzi": [],
+  "segreti": [],
+  "dati": [],
+  "controllo": {"tipo": "stato", "bersaglio": "come si entra nel server dal terminale", "file": "controllo/stato.sh"},
+  "azioni": [
+    {"id": "chiavi", "nome": "Mostra le chiavi",
+     "descrizione": "Dice con quali chiavi si entra nel server, quando è stata usata l'ultima volta ognuna, chi è entrato di recente, e se si entra ancora con la password. Non cambia niente.",
+     "file": "azioni/chiavi.sh", "argomenti": [], "evidenza": true},
+    {"id": "crea-chiave", "nome": "Crea una chiave per entrare nel server",
+     "descrizione": "Crea una chiave nuova: il server la accetta subito, e tu scarichi il file da tenere sul tuo computer o telefono, protetto dalla password che scegli adesso. Una chiave per ogni dispositivo: se ne perdi uno, togli solo la sua.",
+     "file": "azioni/crea-chiave.sh", "argomenti": [],
+     "chiede": [
+       {"id": "nome", "nome": "Nome della chiave", "tipo": "nome", "esempio": "pc-andrea",
+        "descrizione": "Per riconoscerla: di chi è e da dove si usa."},
+       {"id": "password", "nome": "Password della chiave", "tipo": "password-nuova",
+        "descrizione": "Protegge il file: te la chiede quando entri. Non è la password del server."}
+     ],
+     "consegna": {"nome": "chiave-*", "descrizione": "La chiave per entrare nel server, protetta dalla password che hai scelto.", "minuti": 15}},
+    {"id": "togli-chiave", "nome": "Togli una chiave",
+     "descrizione": "Per una chiave creata qui: da adesso il server la rifiuta. Da usare se un computer o un telefono si perde. Se non ricordi il nome, scrivine uno qualunque: il risultato elenca quelle che ci sono.",
+     "file": "azioni/togli-chiave.sh", "argomenti": [],
+     "chiede": [
+       {"id": "nome", "nome": "Nome della chiave", "tipo": "nome", "descrizione": "Come è stato scritto quando è stata creata."}
+     ]},
+    {"id": "spegni-password", "nome": "Spegni l'accesso con la password",
+     "descrizione": "Da adesso nel server si entra solo con una chiave. Lo fa soltanto dopo aver visto nel registro del server un tuo ingresso riuscito con una delle chiavi, negli ultimi 30 giorni: così non resti chiuso fuori.",
+     "file": "azioni/spegni-password.sh", "argomenti": [],
+     "conferma": "Spegnere l'accesso con la password? Da adesso nel server si entra solo con una chiave. Chi è già collegato resta collegato. Se perdi tutte le chiavi, la password si riaccende da questa pagina."},
+    {"id": "riaccendi-password", "nome": "Riaccendi l'accesso con la password",
+     "descrizione": "Per quando le chiavi non ci sono più: nel server si torna a entrare anche con la password, com'era prima.",
+     "file": "azioni/riaccendi-password.sh", "argomenti": [],
+     "conferma": "Riaccendere l'accesso con la password? Su internet i tentativi di indovinarla sono continui: tienilo acceso solo il tempo che serve a creare una chiave nuova."}
+  ]
+}

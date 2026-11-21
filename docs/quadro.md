@@ -6,6 +6,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 
 | Modulo | Cosa fa | Oggi lo fornisce | Viene da | Stato nello stack |
 |---|---|---|---|---|
+| Accesso al server (`accesso-server`) | Come si entra nel server dal terminale (SSH), per i lavori che la console non fa. Qui si creano le chiavi che prendono il posto della password, una per ogni computer o telefono, e la password si spegne solo dopo che una chiave ha funzionato davvero. Riguarda l'amministratore del server (root). | nessuno | takit-stack | in-lavorazione |
 | Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | nessuno | takit-stack | previsto |
 | Backup (`copie`) | Ogni notte copia i dati di tutti i moduli (utenti, certificati, database), li cifra e li mette al sicuro, anche fuori dal server. Se a una copia manca qualcosa lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit | takit-stack | in-lavorazione |
 | Federazione (`federazione`) | Collega questo TAK Server ad altri server TAK (un nodo da campo, un'altra stazione, un altro ente): i canali scelti passano da un server all'altro, nelle due direzioni o in una sola. È la federazione del TAK Server, versione 2, sulla porta 9001. | nessuno | takit-stack | in-lavorazione |
@@ -48,7 +49,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 
 Una valigetta con un piccolo computer: TAK completo attorno al posto di comando anche senza internet, radio LoRa per chi è lontano, carte offline. Quando c'è un'uscita su internet si riallinea con il server centrale.
 
-Moduli: ingresso, identita, nucleo-tak, sistema, rete-radio, carte-offline, federazione.
+Moduli: ingresso, identita, nucleo-tak, sistema, accesso-server, rete-radio, carte-offline, federazione.
 
 Domande aperte:
 
@@ -62,7 +63,7 @@ Domande aperte:
 
 Lo stack completo su un server sempre collegato a internet. Corrisponde a quello che oggi fa il server takit con infra-TAK e i programmi di takit.
 
-Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, sorveglianza.
+Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, sorveglianza, accesso-server.
 
 Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, icaro, flussi, federazione.
 

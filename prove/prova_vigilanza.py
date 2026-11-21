@@ -304,9 +304,10 @@ class GiroConIlServer(Banco):
         self.assertIn("giro", scritto["vigilanza"])
         self.s.pieno = 92
         self.assertIn("ERRORE: Spazio sul disco", self.giro())
-        # (nel banco di prova la console non e' accesa: nella stessa email puo' esserci anche il modulo Sistema)
+        # (nel banco di prova la console non e' accesa e sshd non c'e': nella stessa email possono esserci anche i moduli
+        # Sistema e Accesso al server)
         self.assertEqual(len(self.mandate), 1)
-        self.assertRegex(self.mandate[0][0], r"^takit esempio\.it: da guardare (Sistema, )?Spazio sul disco$")
+        self.assertRegex(self.mandate[0][0], r"^takit esempio\.it: da guardare (Sistema, )?(Accesso al server, )?Spazio sul disco$")
         self.assertIn("ERRORE: Spazio sul disco. Disco del server pieno al 92%", self.mandate[0][1])
         self.giro()
         self.giro()
@@ -651,7 +652,9 @@ class Pagina(unittest.TestCase):
 
     def test_i_controlli_del_server_stanno_nel_riepilogo_con_il_loro_pulsante(self):
         self.assertIn('for(const x of daGuardare()){const a=x.rimedio&&delSistema(x.rimedio);', self.t)
-        self.assertIn('azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sorveglianza"}});}', self.t)
+        self.assertIn('azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:', self.t)
+        # un controllo con una pagina sua (l'accesso con la password) porta li', se quel modulo c'e'
+        self.assertIn('{nome:"Apri",vai:x.pagina&&stato.moduli.some(m=>m.id===x.pagina)?x.pagina:"sorveglianza"}});}', self.t)
         self.assertIn('if(stato.pausa_avvisi)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",', self.t)
         self.assertIn('fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")', self.t)
 
@@ -664,8 +667,8 @@ class Pagina(unittest.TestCase):
 
     def test_nella_sorveglianza_si_vede_quello_che_chiede_qualcosa_e_il_resto_e_chiuso(self):
         self.assertIn('p.append(cartaControlli("","Controlli del server"));p.append(cartaControlli("sicurezza","Sicurezza del server"));', self.t)
-        carta = self.t.split("function cartaControlli(gruppo,titolo){")[1].split("\n}\n")[0]
-        self.assertIn('tutti=(stato.controlli||[]).filter(x=>(x.gruppo||"")===gruppo);', carta)
+        carta = self.t.split("function cartaControlli(gruppo,titolo,solo){")[1].split("\n}\n")[0]
+        self.assertIn('tutti=(stato.controlli||[]).filter(x=>(x.gruppo||"")===gruppo&&(!solo||x.id===solo));', carta)
         self.assertIn('elencoChiuso(guai.length?"Gli altri controlli":"Che cosa viene controllato",resto.length,"controlli"+gruppo);', carta)
         # dei pulsanti che vanno a coppie (pausa, rimedi) si vede quello che serve adesso
         self.assertIn('(a.id!==(stato.pausa_avvisi?"pausa":"riprendi")&&a.id!==(stato.rimedi_fermi?"ferma-rimedi":"riaccendi-rimedi"))', self.t)

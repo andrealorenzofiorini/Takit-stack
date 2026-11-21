@@ -88,7 +88,7 @@ SI_PUO_FARE_SENZA = ("posta", "copie", "icaro", "federazione")
 CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina", "icona")   # facoltative, dal formato 2
 # i disegni che la console sa fare: la scheda ne sceglie uno per nome
 ICONE = ("porta", "chiave", "server", "persone", "busta", "schermo", "archivio", "occhio", "antenna", "telefono",
-         "flusso", "mappa", "video", "nodi", "nuvola", "cubo")
+         "flusso", "mappa", "video", "nodi", "nuvola", "cubo", "lucchetto")
 CHIAVI_MODULO_FORMATO_3 = ("servizi", "segreti_forniti", "versione", "pacchetto")   # facoltative, dal formato 3
 RE_PEZZO_DI_NOME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$")
 RE_DENTRO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}(/[A-Za-z0-9][A-Za-z0-9._-]{0,60}){0,4}/?$")
