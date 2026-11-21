@@ -40,11 +40,15 @@
     {
       "id": "tak-arruolamento",
       "nome": "Arruolamento dei dispositivi",
-      "descrizione": "Un dispositivo ottiene il proprio certificato con nome utente e password (porta 8446).", "usata_da_fuori": true},
+      "descrizione": "Un dispositivo ottiene il proprio certificato con nome utente e password (porta 8446).",
+      "usata_da_fuori": true
+    },
     {
       "id": "tak-federazione",
       "nome": "Federazione tra server TAK",
-      "descrizione": "Due server TAK si scambiano i dati dei canali scelti quando sono collegati tra loro: federazione versione 2 del TAK Server, porta 9001, con certificato da tutte e due le parti. Ognuno si fida delle autorita' dell'altro in un deposito suo (fed-truststore.jks); uno solo dei due si collega all'altro, con il nome scritto nel suo certificato.", "usata_da_fuori": true},
+      "descrizione": "Due server TAK si scambiano i dati dei canali scelti quando sono collegati tra loro: federazione versione 2 del TAK Server, porta 9001, con certificato da tutte e due le parti. Ognuno si fida delle autorita' dell'altro in un deposito suo (fed-truststore.jks); uno solo dei due si collega all'altro, con il nome scritto nel suo certificato.",
+      "usata_da_fuori": true
+    },
     {
       "id": "arruolamento-utenti",
       "nome": "Portale di arruolamento",

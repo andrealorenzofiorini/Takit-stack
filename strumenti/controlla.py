@@ -1101,7 +1101,8 @@ def quadro(s: Stack) -> str:
         usa = sorted(mid for mid, m in s.moduli.items() if iid in m["usa"])
         forse = sorted(mid for mid, m in s.moduli.items() if iid in m["usa_se_presente"])
         chi_offre = "servizio esterno" if voce.get("esterna") else (", ".join(offre) or "nessuno")
-        chi_usa = ", ".join(usa + [f"{mid} (se c'è)" for mid in forse]) or "nessuno"
+        da_fuori = ["fuori dallo stack"] if voce.get("usata_da_fuori") else []
+        chi_usa = ", ".join(usa + [f"{mid} (se c'è)" for mid in forse] + da_fuori) or "nessuno"
         righe.append(f"| {_cella(voce['nome'])} (`{iid}`) | {_cella(voce['descrizione'])} | {chi_offre} | {chi_usa} |")
     righe += ["", "## Profili", ""]
     for pid in sorted(s.profili):

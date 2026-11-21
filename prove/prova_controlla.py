@@ -283,6 +283,7 @@ class ConRepositoryFinto(unittest.TestCase):
         self.assertEqual(s.errori, [])
         self.assertNotIn("interfaccia 'federa': nessun modulo la usa ancora", s.avvisi)
         self.assertIn("interfaccia 'video': nessun modulo la usa ancora", s.avvisi)
+        self.assertIn("| Federazione (`federa`) | Con altri server. | identita | fuori dallo stack |", controlla.quadro(s))
         interfacce["interfacce"][-2]["usata_da_fuori"] = "si"
         self.assertIn("nell'interfaccia 'federa' 'usata_da_fuori' deve essere true o false",
                       " ".join(controlla.carica(self.scrivi(st, interfacce=interfacce)).errori))
