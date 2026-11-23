@@ -122,7 +122,8 @@ def compatibilita(imp: Impianto, mid: str, m: dict, versione: str, cartella_modu
       compatibilita' (o la prova su una copia) e' passato con i file del modulo di adesso;
     - "non-compatibile": il controllo non e' passato, e "perche" dice dove;
     - "da-verificare": il controllo leggero non basta a dirlo (per esempio una versione principale nuova di Authentik):
-      serve la prova su una copia, a mano, o chi cura lo stack;
+      serve la prova su una copia, che il server fa da solo di notte (se la scheda lo dice) o a mano. "rimandata" dice
+      quante notti la prova si e' rimandata perche' il server non era libero, e "rimandata_perche" l'ultimo motivo;
     - "da-provare": il controllo non c'e' ancora stato, o non si e' potuto fare ("perche" dice perche'), o i file del
       modulo sono cambiati dopo. Si installano solo le versioni compatibili."""
     provata = str((m.get("versione") or {}).get("provata") or "")
@@ -132,7 +133,10 @@ def compatibilita(imp: Impianto, mid: str, m: dict, versione: str, cartella_modu
     voce = voce if isinstance(voce, dict) and voce.get("versione") == versione else {}
     quando = int(voce.get("quando") or 0) if isinstance(voce.get("quando"), (int, float)) else 0
     if voce.get("esito") in ("compatibile", "non-compatibile", "da-verificare") and voce.get("impronta") == impronta_del_modulo(cartella_modulo):
-        return {"esito": voce["esito"], "perche": str(voce.get("perche") or "")[:300], "quando": quando}
+        c = {"esito": voce["esito"], "perche": str(voce.get("perche") or "")[:300], "quando": quando}
+        if voce["esito"] == "da-verificare" and isinstance(voce.get("rimandata"), int) and voce["rimandata"] > 0:
+            c.update(rimandata=voce["rimandata"], rimandata_perche=str(voce.get("rimandata_perche") or "")[:200])
+        return c
     return {"esito": "da-provare", "perche": str(voce.get("perche") or "")[:300] if voce.get("esito") == "da-provare" else "",
             "quando": quando if voce.get("esito") == "da-provare" else 0}
 
@@ -146,6 +150,20 @@ def scrivi_la_prova(imp: Impianto, mid: str, versione: str, esito: str, perche: 
                   "impronta": impronta_del_modulo(cartella_modulo)}
     scrivi_json(imp.p(*COMPATIBILITA), tutte, 0o644)
     return prima
+
+
+def rimanda_la_prova(imp: Impianto, mid: str, versione: str, motivo: str) -> int:
+    """La prova su una copia della versione "da verificare" non e' partita stanotte (server non libero): lo annota
+    accanto al verdetto, senza cambiarlo. Restituisce quante notti e' stata rimandata finora."""
+    tutte = leggi_json(imp.p(*COMPATIBILITA))
+    tutte = tutte if isinstance(tutte, dict) else {}
+    voce = tutte.get(mid) if isinstance(tutte.get(mid), dict) else {}
+    if voce.get("versione") != versione or voce.get("esito") != "da-verificare":
+        return 0
+    voce["rimandata"] = (voce.get("rimandata") if isinstance(voce.get("rimandata"), int) else 0) + 1
+    voce["rimandata_perche"], voce["rimandata_quando"] = motivo[:200], int(time.time())
+    scrivi_json(imp.p(*COMPATIBILITA), dict(tutte, **{mid: voce}), 0o644)
+    return voce["rimandata"]
 
 
 def annuncia(imp: Impianto, oggetto: str, riga: str) -> None:
@@ -164,7 +182,7 @@ def come_si_dice(nome: str, versione: str, c: dict, si_prova: bool) -> str:
     if c["esito"] == "non-compatibile":
         return f"{nome}: nuova versione {versione} disponibile, ma non compatibile ({c['perche']})"
     if c["esito"] == "da-verificare":
-        return f"{nome}: nuova versione {versione} disponibile, da verificare prima di installarla ({c['perche']})"
+        return f"{nome}: nuova versione {versione} disponibile, da provare su una copia prima di installarla ({c['perche']})"
     if si_prova:
         return (f"{nome}: è uscita la {versione}: il controllo di compatibilità con lo stack non si è ancora potuto fare"
                 + (f" ({c['perche']})" if c.get("perche") else "") + ": si riprova stanotte")

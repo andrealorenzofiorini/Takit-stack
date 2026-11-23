@@ -596,10 +596,10 @@ mai nulla da solo.** Se trova una versione nuova:
   ma non compatibile", con il motivo in una riga. Il pulsante che la installa non c'è, e il motore la rifiuta anche
   se lo si chiama a mano. "Ricontrolla" rifà il controllo; se un aggiornamento dello stack cambia i file del modulo,
   il controllo si rifà da solo;
-- se il controllo leggero **non basta a dirlo** (per ora: una versione principale nuova di Authentik), compare
-  "nuova versione X disponibile, da verificare". Non si installa. Nella pagina del modulo c'è "Prova su una copia"
-  (vedi sotto), da premere a mano, meglio sul server di prova; altrimenti la verifica chi cura lo stack, e con
-  l'aggiornamento dello stack diventa installabile;
+- se il controllo leggero **non basta a dirlo** (una versione principale nuova di Authentik o di Node-RED), dalla
+  `alfa.38` il server la **prova da solo su una copia**, di notte e solo se è libero (vedi "La prova su una copia",
+  qui sotto): nel Riepilogo "si prova su una copia", con quante notti è stata rimandata e perché. Non si installa
+  finché la prova non è passata. "Prova su una copia" nella pagina del modulo la fa subito;
 - se il controllo **non si è potuto fare** (GitHub non risponde, l'immagine non è ancora pubblicata), la versione
   resta "da controllare": si riprova la notte dopo, o subito con "Controlla adesso";
 - se l'aggiornamento non riesce, rimette la versione di prima e lo dice.
@@ -614,20 +614,33 @@ mai nulla da solo.** Se trova una versione nuova:
   sposta quel nome su un altro codice, l'aggiornamento se ne accorge e si ferma.
 - **Login (Authentik)**: le regole di Authentik. Le correzioni della versione principale in uso (2026.8.6, 2026.8.7…),
   o di una che chi cura lo stack ha già verificato, sono compatibili: contengono solo riparazioni. Saltare una
-  versione principale non è compatibile (si sale una alla volta). Una versione principale nuova (2026.11) è "da
-  verificare". Quali principali sono uscite lo dice l'elenco dei rilasci su GitHub.
+  versione principale non è compatibile (si sale una alla volta). Una versione principale nuova (2026.11) si prova su
+  una copia. Quali principali sono uscite lo dice l'elenco dei rilasci su GitHub.
+- **Flussi (Node-RED)**: l'immagine che lo stack userebbe è pubblicata (se ne legge solo la descrizione); dentro la
+  stessa versione principale (5.x) è compatibile; una principale nuova (6.0) si prova su una copia.
+- **Rete radio (mesh2tak)**: dalla release scarica solo `rete-meshtastic.sh` e `SHA256SUMS` (meno di un MB) e non
+  lancia nulla: il file è quello della release, dentro c'è scritta quella versione, sa ancora fare quello che lo stack
+  gli chiede (le opzioni del comando `installa`). Se è compatibile ne annota l'impronta: l'aggiornamento pretenderà
+  lo stesso file.
 
-**La prova su una copia** (solo Login, solo a mano). Accende la versione nuova con una copia del database del login,
-con un nome di progetto suo (`takit-prova-identita`), su una rete chiusa (nessuna porta sul server, niente internet), e
-le fa le domande dello stack: parte, applica i file dello stack, la chiave della gestione è ancora di un
-amministratore, nelle impostazioni c'è l'indirizzo pubblico, l'elenco LDAP risponde all'utente di servizio come al TAK
-Server. Fino a 45 minuti e circa 1,6 GB di memoria: parte solo se la memoria c'è e ci sono almeno 2 GB liberi sul
-disco. Alla fine toglie contenitori, reti, volumi e la cartella della copia, comunque sia andata. Di notte non parte
-mai.
+**La prova su una copia** (Login e Node-RED). Accende la versione nuova con una copia dei dati del modulo (il
+database del login, la cartella dei flussi), con un nome di progetto suo (`takit-prova-<modulo>`), senza porte sul
+server e senza internet. Al login fa le domande dello stack: parte, applica i file dello stack, la chiave della
+gestione è ancora di un amministratore, nelle impostazioni c'è l'indirizzo pubblico, l'elenco LDAP risponde
+all'utente di servizio come al TAK Server (fino a 45 minuti, circa 1,6 GB). A Node-RED chiede di caricare tutti i
+nodi e far partire i flussi (qualche minuto, circa 600 MB). Alla fine toglie contenitori, reti, volumi e la cartella
+della copia, comunque sia andata.
 
-Il controllo non trova un difetto interno di una versione nuova: quello si vede solo installandola. Rete radio e
-Node-RED non hanno ancora il controllo: le loro versioni nuove restano "da controllare" e non si installano finché chi
-cura lo stack non le prova (con un aggiornamento dello stack che le segna come provate).
+Dalla `alfa.38` (23/11/2026, Andrea: "Il server deve essere autonomo") il giro di notte la fa **da solo** per le
+versioni "da verificare", ma solo con il server libero: memoria libera **senza contare quella di scambio** almeno
+quella che serve più 1 GB, carico basso (sotto 0,7 per processore negli ultimi 5 minuti), 2 GB liberi sul disco.
+Altrimenti la rimanda alla notte dopo; dopo 14 notti rimandate manda un'email. A mano ("Prova su una copia") conta
+anche la memoria di scambio.
+
+Il controllo non trova un difetto interno di una versione nuova: quello si vede solo installandola. E non sa
+adattare lo stack a cambiamenti che nessuno ha previsto (un programma in più, un database di un'altra versione
+principale): allora dice "non compatibile", il server resta sulla versione che funziona, e serve un aggiornamento
+dello stack.
 
 Il TAK Server non si può controllare da soli: tak.gov non dice in modo automatico quale sia l'ultima versione.
 Lì l'aggiornamento resta legato al file che l'amministratore carica (vedi "Il TAK Server: passare a un pacchetto

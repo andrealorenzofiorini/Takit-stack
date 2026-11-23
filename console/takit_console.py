@@ -87,7 +87,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.37"
+VERSIONE = "2.0.0-alfa.38"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -861,7 +861,9 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         # il motore e' quello che sta accanto a questa console, non uno preso dalla cartella delle schede
         comando = [sys.executable, os.path.join(RADICE_STACK, "strumenti", "motore.py"), "modulo", "--fai", aid[8:],
                    "--modulo", mid, "--impianto", imp.file]
-        codice, uscita = lancia_e_segui(comando, RADICE_STACK, ambiente_azione(imp, mid, s.cartella_di[mid], utente),
+        # di notte il motore lo sa: la prova su una copia, da sola, parte solo con il server libero
+        notte = {"TAKIT_DI_NOTTE": "1"} if lavoro.get("di_notte") is True else None
+        codice, uscita = lancia_e_segui(comando, RADICE_STACK, ambiente_azione(imp, mid, s.cartella_di[mid], utente, notte),
                                         imp.p(*IN_CORSO_TESTO), ATTESA_SISTEMA, nascosti=leggi_segreti(imp))
         return chiudi(codice, nascondi_segreti(uscita, leggi_segreti(imp)))
     a = next((x for x in controlla.azioni_di(m) if x["id"] == aid), None)
@@ -1166,7 +1168,8 @@ def cmd_chiedi(imp: Impianto, modulo: str, azione: str, utente: str) -> int:
 def a_fondo_di(m: dict) -> Optional[dict]:
     """La prova su una copia di una versione nuova, se il modulo la sa fare: {"memoria_mb", "minuti"}, altrimenti None."""
     f = ((m.get("versione") or {}).get("prova") or {}).get("a_fondo")
-    return {"memoria_mb": int(f.get("memoria_mb", 0)), "minuti": int(f.get("minuti", 30))} if isinstance(f, dict) else None
+    return ({"memoria_mb": int(f.get("memoria_mb", 0)), "minuti": int(f.get("minuti", 30)), "di_notte": f.get("di_notte") is True}
+            if isinstance(f, dict) else None)
 
 
 def cmd_notte(imp: Impianto) -> int:
@@ -1191,7 +1194,9 @@ def cmd_notte(imp: Impianto) -> int:
                 print(f"  in coda: {m['nome']}, {a['nome']}")
                 quanti += 1
     # (23/11/2026) le versioni nuove il cui controllo di compatibilita' non si e' potuto fare (di solito si fa subito,
-    # dopo il controllo degli aggiornamenti): si riprova di notte. La prova su una copia di notte non parte mai.
+    # dopo il controllo degli aggiornamenti): si riprova di notte. E (23/11, Andrea: "Il server deve essere autonomo")
+    # la prova su una copia delle versioni che il controllo leggero lascia "da verificare", se la scheda dice che il
+    # server la fa da solo: il motore la fa partire solo se il server e' libero, altrimenti la rimanda.
     trovati = leggi_json(imp.p(*aggiornamenti.FILE)) or {}
     for mid in moduli_in_uso(s, imp):
         m = s.moduli[mid]
@@ -1200,11 +1205,16 @@ def cmd_notte(imp: Impianto) -> int:
         ultima = str(((trovati.get("moduli") or {}).get(mid) or {}).get("ultima") or "")
         if not (ultima and aggiornamenti.piu_nuova(ultima, aggiornamenti.installata(imp, mid, m))):
             continue
-        if aggiornamenti.compatibilita(imp, mid, m, ultima, s.cartella_di[mid])["esito"] != "da-provare":
+        esito = aggiornamenti.compatibilita(imp, mid, m, ultima, s.cartella_di[mid])["esito"]
+        if esito == "da-provare":
+            azione, cosa = "sistema-prova-versione", "controllo di compatibilità"
+        elif esito == "da-verificare" and (a_fondo_di(m) or {}).get("di_notte"):
+            azione, cosa = "sistema-prova-a-fondo", "prova su una copia"
+        else:
             continue
         metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DI_NOTTE,
-                            "modulo": mid, "azione": "sistema-prova-versione", "di_notte": True})
-        print(f"  in coda: {m['nome']}, controllo di compatibilità della {ultima}")
+                            "modulo": mid, "azione": azione, "di_notte": True})
+        print(f"  in coda: {m['nome']}, {cosa} della {ultima}")
         quanti += 1
     print(f"Giro di notte: {quanti} " + ("pulsante" if quanti == 1 else "pulsanti") + " da premere.")
     return 0

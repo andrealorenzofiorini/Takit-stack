@@ -912,6 +912,19 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
+**La alfa.38 in laboratorio: il server decide da solo (dal 23/11).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.38`. Se la alfa.37 non era ancora stata messa,
+   valgono anche i suoi passi qui sotto (il portale chiede "Aggiorna l'installazione").
+2. Sistema, "Controlla gli aggiornamenti". Ora anche Node-RED e rete radio hanno il controllo: se escono versioni
+   nuove, nel risultato c'è "controllo la compatibilità di ... con lo stack..." e il verdetto.
+3. Quando uscirà Authentik 2026.11: nel Riepilogo "Login: è uscita la versione 2026.11.0, si prova su una copia".
+   La notte dopo, alle 4:30, il server la prova da solo; la mattina nel Riepilogo c'è "Aggiorna" oppure l'avviso
+   "non compatibile" con il motivo, e arriva un'email. Se il server non era libero, la riga dice "rimandata" e perché.
+4. Da guardare la mattina dopo una prova: nel rapporto per l'assistenza nessun contenitore `takit-prova-` rimasto, e
+   che il TAK Server sia rimasto raggiungibile durante la notte.
+5. Se qualcosa non va: Sistema, "Prepara un rapporto per l'assistenza".
+
 **La alfa.37 in laboratorio: il controllo di compatibilità delle versioni nuove (dal 23/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.37`.

@@ -877,6 +877,28 @@ Limiti, detti ad Andrea: un controllo così non trova un difetto interno della v
 installandola); rete radio e Node-RED non hanno ancora il controllo, e le loro versioni nuove restano ferme finché chi
 cura lo stack non le prova.
 
+**Il server decide da solo (alfa.38).** Andrea, 23/11 alle 17:20, dopo la alfa.37 ("la verifico io" per una
+principale nuova di Authentik, rete radio e Node-RED senza controllo): "Il server deve essere autonomo, una volte
+installato lo stack non deve dipendere da te per i controlli e gli aggiustamenti da fare per installare un
+aggiornamento". Fatto così:
+
+- ogni modulo con una versione da seguire ha il suo controllo: anche Node-RED (immagine pubblicata; stessa versione
+  principale = compatibile; principale nuova = prova su una copia dei flussi) e la rete radio (release integra,
+  versione scritta dentro, opzioni del comando `installa` che lo stack usa; impronta annotata);
+- quello che il controllo leggero non sa dire (una principale nuova di Authentik o di Node-RED) il server lo prova da
+  solo su una copia, di notte (`versione.prova.a_fondo.di_notte`), ma solo se è libero: memoria libera senza la
+  memoria di scambio più 1 GB, carico sotto 0,7 per processore, 2 GB di disco. Altrimenti rimanda; dopo 14 notti
+  un'email. Questo riprende in parte la prima forma che Andrea aveva fermato alle 13:15 ("senza consumare un sacco
+  di risorse"): qui la copia parte solo per le principali nuove (4 l'anno per Authentik) e solo con risorse libere;
+  detto ad Andrea;
+- gli aggiustamenti già previsti li fa lo stack quando installa (per esempio l'indirizzo pubblico del login per la
+  2026.11, dalla alfa.36).
+
+Il limite, detto ad Andrea subito dopo: nessun programma può inventarsi l'aggiustamento per un cambiamento che nessuno
+ha previsto (un programma in più, un database di un'altra versione principale: è successo a TAK Portal il 4/9/2026,
+"implement 3 container logic", "updated postgres version"). Allora il server dice "non compatibile", resta sulla
+versione che funziona e avvisa; serve un aggiornamento dello stack, scritto da chi lo cura (non per forza Claude).
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

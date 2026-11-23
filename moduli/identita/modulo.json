@@ -31,5 +31,5 @@
      "file": "azioni/riavvia-elenco.sh", "argomenti": []}
   ],
   "versione": {"variabile": "IDENTITA_VERSIONE", "provata": "2026.8.6", "novita": {"github": "goauthentik/authentik", "togli": "version/"},
-               "prova": {"file": "prova/prova-versione.sh", "minuti": 2, "a_fondo": {"memoria_mb": 1600, "minuti": 45}}}
+               "prova": {"file": "prova/prova-versione.sh", "minuti": 2, "a_fondo": {"memoria_mb": 1600, "minuti": 45, "di_notte": true}}}
 }

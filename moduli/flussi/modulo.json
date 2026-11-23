@@ -1,5 +1,5 @@
 {
-  "formato": 8,
+  "formato": 13,
   "id": "flussi",
   "nome": "Flussi di dati (Node-RED)",
   "icona": "flusso",
@@ -22,7 +22,7 @@
     {"nome": "certificati", "tipo": "cartella", "percorso": "certificati", "nota": "I certificati che i flussi usano per il TAK Server. Si possono rifare con il pulsante."}
   ],
   "controllo": {"tipo": "http", "bersaglio": "editor di Node-RED", "porta": 19480, "percorso": "/"},
-  "versione": {"variabile": "FLUSSI_VERSIONE", "provata": "5.0.10", "novita": {"github": "node-red/node-red"}},
+  "versione": {"variabile": "FLUSSI_VERSIONE", "provata": "5.0.10", "novita": {"github": "node-red/node-red"}, "prova": {"file": "prova/prova-versione.sh", "minuti": 3, "a_fondo": {"memoria_mb": 600, "minuti": 10, "di_notte": true}}},
   "servizi": {"file": "servizi/compose.yaml", "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh"},
   "azioni": [
     {

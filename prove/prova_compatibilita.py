@@ -20,7 +20,8 @@ import finto  # noqa: E402
 
 SEGRETI = ("IDENTITA_CHIAVE_SEGRETA=chiave-segreta-del-login\nIDENTITA_DB_PASSWORD=password-del-database\n"
            "IDENTITA_TOKEN_LDAP=chiave-dell-avamposto\nIDENTITA_TOKEN_GESTIONE=chiave-della-gestione\n"
-           "LDAP_SERVIZIO_PASSWORD=password-dell-elenco\nPORTALE_DB_PASSWORD=password-del-portale\n")
+           "LDAP_SERVIZIO_PASSWORD=password-dell-elenco\nPORTALE_DB_PASSWORD=password-del-portale\n"
+           "FLUSSI_CHIAVE_CREDENZIALI=chiave-dei-flussi\n")
 
 DOCKER = """#!/bin/bash
 B={base}
@@ -31,6 +32,7 @@ case "$1" in
     if [[ " $* " == *" up "* ]]; then [ -f $B/accensione-fallisce ] && exit 1; exit 0; fi
     exit 0 ;;
   pull) [ -f $B/scarico-fallisce ] && exit 1; exit 0 ;;
+  manifest) [ -f $B/manifest-manca ] && exit 1; exit 0 ;;
   run) cat $B/uscita 2>/dev/null; exit "$(cat $B/codice 2>/dev/null || echo 0)" ;;
   inspect) cat $B/acceso 2>/dev/null || echo true ;;
   logs) cat $B/registro-della-copia 2>/dev/null ;;
@@ -54,10 +56,18 @@ exit 0
 class GitHubFinto(http.server.BaseHTTPRequestHandler):
     rilasci: list = []
     chieste: list = []
+    file: dict = {}            # i file delle release: percorso -> contenuto
 
     def do_GET(self):  # noqa: N802
         GitHubFinto.chieste.append(self.path)
-        corpo = json.dumps(GitHubFinto.rilasci).encode()
+        if self.path.startswith("/andrealorenzofiorini/"):
+            if self.path not in GitHubFinto.file:
+                self.send_response(404)
+                self.end_headers()
+                return
+            corpo = GitHubFinto.file[self.path]
+        else:
+            corpo = json.dumps(GitHubFinto.rilasci).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(corpo)))
@@ -72,7 +82,7 @@ class Banco(unittest.TestCase):
     MODULO = ""
 
     def setUp(self):
-        GitHubFinto.rilasci, GitHubFinto.chieste = [], []
+        GitHubFinto.rilasci, GitHubFinto.chieste, GitHubFinto.file = [], [], {}
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), GitHubFinto)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
@@ -113,6 +123,7 @@ class Banco(unittest.TestCase):
                     "TAKIT_PROVA": self.prova, "TAKIT_PROVA_PROGETTO": f"takit-prova-{self.MODULO}",
                     "TAKIT_SEGRETI": self.segreti, "TAKIT_DOMINIO": "lab.esempio.it", "TAKIT_MOTORE": self.motore,
                     "TAKIT_DATI": os.path.join(self.base, "dati"), "TAKIT_DOCKER": self.docker, "TAKIT_GITHUB": self.github,
+                    "TAKIT_PROVA_GITHUB": self.github,
                     "TAKIT_PROVA_ATTESA_AVVIO": "2", "TAKIT_PROVA_ATTESA_FILE": "2", "TAKIT_PROVA_ATTESA_ELENCO": "1",
                     "TAKIT_PROVA_PAUSA": "0"}
         ambiente.update(in_piu)
@@ -124,7 +135,7 @@ class Banco(unittest.TestCase):
         except OSError:
             esito = ""
         for segreto in ("chiave-segreta-del-login", "password-del-database", "chiave-della-gestione", "password-dell-elenco",
-                        "password-del-portale"):
+                        "password-del-portale", "chiave-dei-flussi"):
             self.assertNotIn(segreto, r.stdout + r.stderr + esito + self.registro())
         return r.returncode, esito, r.stdout
 
@@ -180,8 +191,7 @@ class Login(Banco):
     def test_una_versione_principale_nuova_e_da_verificare(self):
         codice, esito, _ = self.regola("2026.11.0", "2026.8.6")
         self.assertEqual(codice, 4)
-        self.assertEqual(esito, "è una versione principale nuova: può cambiare quello che lo stack usa. Va provata su una copia "
-                                "(meglio sul server di prova) o verificata da chi cura lo stack")
+        self.assertEqual(esito, "è una versione principale nuova: può cambiare quello che lo stack usa")
         self.assertEqual(self.registro(), "")
         self.assertEqual(GitHubFinto.chieste, ["/repos/goauthentik/authentik/releases?per_page=100"])
         # gia' verificata da chi cura lo stack: le sue correzioni sono compatibili
@@ -375,9 +385,126 @@ class Portale(Banco):
                                                            "forse non è ancora pubblicata"))
 
 
+class Flussi(Banco):
+    MODULO = "flussi"
+
+    def setUp(self):
+        super().setUp()
+        dati = os.path.join(self.base, "dati", "flussi", "dati")
+        os.makedirs(os.path.join(dati, "node_modules", "node-red-contrib-esempio"))
+        with open(os.path.join(dati, "flows.json"), "w") as f:
+            f.write("[]")
+
+    def controlla(self, versione, in_uso="5.0.10", **in_piu):
+        return self.lancia(versione, in_uso, TAKIT_VERSIONE_PROVATA="5.0.10", **in_piu)
+
+    def test_dentro_la_stessa_versione_principale_e_compatibile(self):
+        codice, esito, _ = self.controlla("5.1.0")
+        self.assertEqual((codice, esito), (0, "Node-RED 5.1.0 resta nella versione principale 5 in uso: impostazioni, dati e "
+                                              "flussi restano quelli che lo stack conosce"))
+        self.assertEqual(self.registro(), "manifest inspect docker.io/nodered/node-red:5.1.0-24\n")   # solo la descrizione
+        self.scrivi("manifest-manca")
+        self.assertEqual(self.controlla("5.1.1")[:2], (3, "l'immagine docker.io/nodered/node-red:5.1.1-24 non si trova: "
+                                                         "forse non è ancora pubblicata"))
+
+    def test_una_versione_principale_nuova_si_prova_su_una_copia_dei_flussi(self):
+        codice, esito, _ = self.controlla("6.0.0")
+        self.assertEqual((codice, esito), (4, "è una versione principale nuova di Node-RED: può cambiare le impostazioni o i "
+                                              "nodi dei flussi"))
+        self.assertNotIn("run", self.registro())
+        self.scrivi("registro-della-copia", "23 Nov 04:31:02 - [info] Starting flows\n23 Nov 04:31:02 - [info] Started flows\n")
+        codice, esito, uscita = self.controlla("6.0.0", TAKIT_PROVA_A_FONDO="1")
+        self.assertEqual(codice, 0, uscita)
+        self.assertEqual(esito, "Node-RED 6.0.0 parte con una copia dei flussi di questo server, carica tutti i nodi e fa "
+                                "partire i flussi")
+        run = next(r for r in self.registro().split("\n") if r.startswith("run "))
+        for voce in ("--name takit-prova-flussi-flussi", "--label com.docker.compose.project=takit-prova-flussi",
+                     "--network none", "--user 1000:1000", "--cap-drop ALL", "-e NODE_RED_CREDENTIAL_SECRET ",
+                     f"-v {self.prova}/dati:/data docker.io/nodered/node-red:6.0.0-24"):
+            self.assertIn(voce, run)
+        # la copia: i flussi di questo server e le impostazioni che lo stack scriverebbe
+        self.assertTrue(os.path.isdir(os.path.join(self.prova, "dati", "node_modules", "node-red-contrib-esempio")))
+        with open(os.path.join(self.prova, "dati", "settings.js")) as f, \
+                open(os.path.join(RADICE, "moduli", "flussi", "servizi", "settings.js")) as g:
+            self.assertEqual(f.read(), g.read())
+
+    def test_i_nodi_che_la_versione_nuova_non_carica_la_rendono_non_compatibile(self):
+        self.scrivi("registro-della-copia", "23 Nov 04:31:02 - [warn] Waiting for missing types to be registered:\n"
+                                            "23 Nov 04:31:02 - [warn]  - tak-ingest\n23 Nov 04:31:02 - [warn]  - esempio-nodo\n")
+        codice, esito, _ = self.controlla("6.0.0", TAKIT_PROVA_A_FONDO="1")
+        self.assertEqual((codice, esito), (1, "Node-RED 6.0.0 non carica alcuni nodi dei flussi di questo server: tak-ingest, "
+                                              "esempio-nodo"))
+        self.scrivi("registro-della-copia", "23 Nov 04:31:02 - [error] Error loading settings file: /data/settings.js\n")
+        self.scrivi("acceso", "false")
+        codice, esito, _ = self.controlla("6.0.0", TAKIT_PROVA_A_FONDO="1")
+        self.assertEqual((codice, esito), (1, "Node-RED 6.0.0 non parte con i flussi e le impostazioni di questo server: "
+                                              "23 Nov 04:31:02 - [error] Error loading settings file: /data/settings.js"))
+        os.unlink(os.path.join(self.base, "acceso"))
+        self.scrivi("registro-della-copia", "23 Nov 04:31:02 - [info] Node-RED version: v6.0.0\n")
+        self.assertEqual(self.controlla("6.0.0", TAKIT_PROVA_A_FONDO="1", TAKIT_PROVA_ATTESA_AVVIO="0")[:2],
+                         (3, "la copia di Node-RED 6.0.0 non ha fatto partire i flussi entro 0 minuti"))
+
+
+class ReteRadio(Banco):
+    MODULO = "rete-radio"
+    OPZIONI = "installa --takit-stack --dominio --takit-radice --takit-impianto --takit-pagine --takit-icone"
+
+    def pubblica(self, versione, script=None, somme=None):
+        if script is None:
+            script = (f"#!/usr/bin/env python3\n#  Rete Meshtastic sul server infra-TAK  (mesh2tak {versione})\n"
+                      f'VERSIONE = "{versione}"\n# {self.OPZIONI}\n').encode()
+        import hashlib
+        base = f"/andrealorenzofiorini/mesh2tak/releases/download/v{versione}"
+        GitHubFinto.file[f"{base}/rete-meshtastic.sh"] = script
+        GitHubFinto.file[f"{base}/SHA256SUMS"] = (somme if somme is not None else
+                                                  f"{hashlib.sha256(script).hexdigest()}  rete-meshtastic.sh\n").encode()
+        return hashlib.sha256(script).hexdigest()
+
+    def viste(self):
+        try:
+            with open(os.path.join(self.base, "dati", "rete-radio", "versioni-viste.txt")) as f:
+                return f.read()
+        except OSError:
+            return ""
+
+    def test_una_release_integra_che_parla_con_lo_stack_e_compatibile_e_si_annota(self):
+        impronta = self.pubblica("1.23.0")
+        codice, esito, uscita = self.lancia("1.23.0", "1.22.0")
+        self.assertEqual(codice, 0, uscita)
+        self.assertEqual(esito, "mesh2tak 1.23.0 è quello della sua release e sa fare quello che lo stack gli chiede")
+        self.assertEqual(self.viste(), f"1.23.0 {impronta}\n")          # l'aggiornamento pretendera' questo file
+        self.assertEqual(self.registro(), "")                             # nessun programma lanciato
+        # se poi qualcuno cambia la release, non e' piu' quella annotata
+        self.pubblica("1.23.0", script=b"#!/usr/bin/env python3\n# (mesh2tak 1.23.0)\nVERSIONE = \"1.23.0\"\n# " + self.OPZIONI.encode() + b" cambiato\n")
+        codice, esito, _ = self.lancia("1.23.0", "1.22.0")
+        self.assertEqual((codice, esito), (1, "rete-meshtastic.sh 1.23.0 e' diverso da quello scaricato la prima volta: non lo installo"))
+
+    def test_quello_che_non_torna_non_e_compatibile(self):
+        self.pubblica("1.23.0", script=b"#!/usr/bin/env python3\n# (mesh2tak 1.23.0)\nVERSIONE = \"1.23.0\"\n# installa --takit-stack --dominio\n")
+        self.assertEqual(self.lancia("1.23.0", "1.22.0")[:2],
+                         (1, "mesh2tak 1.23.0 non sa più fare quello che lo stack gli chiede (manca --takit-radice, "
+                             "--takit-impianto, --takit-pagine, --takit-icone)"))
+        self.assertEqual(self.viste(), "")
+        self.pubblica("1.24.0", somme="0" * 64 + "  rete-meshtastic.sh\n")
+        self.assertEqual(self.lancia("1.24.0", "1.22.0")[:2],
+                         (1, "rete-meshtastic.sh non e' quello della release (impronta diversa da SHA256SUMS): scaricato male o cambiato"))
+        self.pubblica("1.25.0", somme="")
+        self.assertEqual(self.lancia("1.25.0", "1.22.0")[:2],
+                         (1, "nella release 1.25.0 di mesh2tak manca l'impronta di rete-meshtastic.sh (SHA256SUMS)"))
+        self.pubblica("1.26.0", script=b"#!/usr/bin/env python3\n# (mesh2tak 1.25.0)\n" + self.OPZIONI.encode() + b"\n")
+        self.assertEqual(self.lancia("1.26.0", "1.22.0")[:2],
+                         (1, "dentro rete-meshtastic.sh non c'e' scritta la versione 1.26.0: non e' quello giusto"))
+
+    def test_una_release_che_non_si_legge_non_si_giudica(self):
+        codice, esito, _ = self.lancia("1.27.0", "1.22.0")
+        self.assertEqual(codice, 3)
+        self.assertTrue(esito.startswith("la release 1.27.0 di mesh2tak non si legge: GitHub risponde 404 per SHA256SUMS"), esito)
+
+
 class Schede(unittest.TestCase):
     def test_ingresso_login_e_portale_dicono_come_si_controllano(self):
-        for mid, a_fondo in (("ingresso", None), ("identita", {"memoria_mb": 1600, "minuti": 45}), ("portale", None)):
+        for mid, a_fondo in (("ingresso", None), ("identita", {"memoria_mb": 1600, "minuti": 45, "di_notte": True}), ("portale", None),
+                             ("flussi", {"memoria_mb": 600, "minuti": 10, "di_notte": True}), ("rete-radio", None)):
             with open(os.path.join(RADICE, "moduli", mid, "modulo.json")) as f:
                 scheda = json.load(f)
             self.assertEqual(scheda["formato"], 13)

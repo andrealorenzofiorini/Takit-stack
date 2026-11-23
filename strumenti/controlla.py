@@ -748,12 +748,14 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
             fondo = p.get("a_fondo", {}) if isinstance(p, dict) else None
             if not (isinstance(p, dict) and set(p) <= {"file", "minuti", "a_fondo"} and "file" in p
                     and numero(p.get("minuti", 10), 1, 30)
-                    and isinstance(fondo, dict) and set(fondo) <= {"memoria_mb", "minuti"}
-                    and numero(fondo.get("memoria_mb", 0), 0, 16384) and numero(fondo.get("minuti", 30), 1, 120)):
+                    and isinstance(fondo, dict) and set(fondo) <= {"memoria_mb", "minuti", "di_notte"}
+                    and numero(fondo.get("memoria_mb", 0), 0, 16384) and numero(fondo.get("minuti", 30), 1, 120)
+                    and fondo.get("di_notte", False) in (True, False)):
                 errori.append(f"{dove}: 'versione.prova' dice il file che controlla se una versione nuova e' compatibile "
                               "('file') e per quanto puo' lavorare ('minuti', da 1 a 30); 'a_fondo', se c'e', dice che lo "
                               "stesso file sa provarla anche su una copia del modulo, con quanta memoria libera "
-                              "('memoria_mb', fino a 16384) e per quanto ('minuti', da 1 a 120)")
+                              "('memoria_mb', fino a 16384), per quanto ('minuti', da 1 a 120) e se il server la fa da "
+                              "solo di notte ('di_notte': true o false)")
             else:
                 errori += _file_del_modulo(dove, "'versione.prova.file'", p["file"], RE_FILE_AZIONE, cartella_sul_disco)
     if "segreti_forniti" in m:

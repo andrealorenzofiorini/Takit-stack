@@ -853,12 +853,20 @@ def cancella_i_dati(imp: Impianto, s, m: dict, mid: str, installati: dict, base:
 # La prova la fa un file del modulo (voce "versione.prova" della scheda, formato 13) su una copia separata da quello in
 # uso; qui si decide se farla (memoria, disco), la si ferma se non finisce, si toglie la copia e si annota l'esito.
 MEMINFO = "/proc/meminfo"
+LOADAVG = "/proc/loadavg"
+# (23/11/2026, Andrea: "Il server deve essere autonomo") la prova su una copia di una versione "da verificare" il server
+# la fa da solo di notte, ma solo se e' libero: memoria libera senza contare quella di scambio (un TAK Server che finisce
+# nello scambio rallenta per tutti) piu' un margine, e carico basso. Altrimenti si rimanda alla notte dopo.
+MARGINE_DI_NOTTE_MB = 1024
+CARICO_PER_LA_COPIA = 0.7          # carico medio degli ultimi 5 minuti, per processore
+NOTTI_PRIMA_DI_AVVISARE = 14
 SPAZIO_PER_LA_PROVA_MB = 2048
 SECONDI_PER_MINUTO = 60         # le prove automatiche lo abbassano, per non aspettare minuti veri
 
 
-def memoria_libera_mb() -> int:
-    """La memoria che si puo' ancora usare (disponibile piu' quella di scambio libera), in MB; -1 se non si sa."""
+def memoria_libera_mb(con_lo_scambio: bool = True) -> int:
+    """La memoria che si puo' ancora usare (disponibile, piu' quella di scambio libera se si conta), in MB; -1 se non si
+    sa."""
     valori = {}
     try:
         with open(os.environ.get("TAKIT_PROVA_MEMINFO") or MEMINFO, encoding="utf-8") as f:
@@ -868,7 +876,19 @@ def memoria_libera_mb() -> int:
                     valori[chiave] = int(resto.split()[0])
     except (OSError, ValueError, IndexError):
         return -1
-    return (valori.get("MemAvailable", 0) + valori.get("SwapFree", 0)) // 1024 if valori else -1
+    if "MemAvailable" not in valori:
+        return -1
+    return (valori["MemAvailable"] + (valori.get("SwapFree", 0) if con_lo_scambio else 0)) // 1024
+
+
+def carico_per_processore() -> float:
+    """Il carico medio degli ultimi 5 minuti diviso per i processori; -1 se non si sa."""
+    try:
+        with open(os.environ.get("TAKIT_PROVA_LOADAVG") or LOADAVG, encoding="utf-8") as f:
+            carico = float(f.read().split()[1])
+    except (OSError, ValueError, IndexError):
+        return -1.0
+    return carico / max(1, os.cpu_count() or 1)
 
 
 def togli_la_copia(imp: Impianto, progetto: str) -> None:
@@ -955,7 +975,26 @@ def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool
                 spazio = shutil.disk_usage(imp.dati).free // (1 << 20)
             except OSError:
                 spazio = 0
-            if serve and 0 <= libera < serve:
+            if os.environ.get("TAKIT_DI_NOTTE") == "1":
+                # da sola, di notte: solo con il server libero, altrimenti la notte dopo
+                libera, carico, motivo = memoria_libera_mb(con_lo_scambio=False), carico_per_processore(), ""
+                if serve and 0 <= libera < serve + MARGINE_DI_NOTTE_MB:
+                    motivo = (f"memoria libera {libera} MB, ne servono {serve + MARGINE_DI_NOTTE_MB} senza toccare "
+                              "quella di scambio")
+                elif carico > CARICO_PER_LA_COPIA:
+                    motivo = f"server occupato, carico {carico:.1f} per processore".replace(".", ",")
+                elif spazio < SPAZIO_PER_LA_PROVA_MB:
+                    motivo = f"spazio libero sul disco {spazio} MB, ne servono {SPAZIO_PER_LA_PROVA_MB}"
+                if motivo:
+                    volte = aggiornamenti.rimanda_la_prova(imp, mid, versione, motivo)
+                    print(f"\n== In breve\n! {m['nome']} {versione}: la prova su una copia si rimanda alla notte dopo ({motivo}).")
+                    if volte == NOTTI_PRIMA_DI_AVVISARE:
+                        aggiornamenti.annuncia(imp, f"{m['nome']} {versione}: la prova su una copia non trova una notte libera",
+                                               f"{m['nome']} {versione}: da {volte} notti la prova su una copia si rimanda "
+                                               f"(l'ultima volta: {motivo}). Si può lanciare a mano dalla pagina del modulo, "
+                                               "\"Prova su una copia\", in un momento tranquillo")
+                    return 0
+            elif serve and 0 <= libera < serve:
                 print(f"ERRORE: memoria libera {libera} MB, ne servono {serve}: la copia non parte. "
                       "Riprova quando il server è meno occupato.")
                 return 2
@@ -966,6 +1005,8 @@ def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool
         esito, perche = prova_sulla_copia(imp, m, mid, versione, gancio, a_fondo)
         if a_fondo and esito == "da-provare":
             # una prova a fondo che non si e' potuta fare non cancella quello che aveva detto il controllo leggero
+            if os.environ.get("TAKIT_DI_NOTTE") == "1":
+                aggiornamenti.rimanda_la_prova(imp, mid, versione, perche)
             print(f"\n== In breve\n! {m['nome']} {versione}: la prova su una copia non si è potuta fare ({perche}).")
             return 1
     prima = aggiornamenti.scrivi_la_prova(imp, mid, versione, esito, perche, cartella_modulo)

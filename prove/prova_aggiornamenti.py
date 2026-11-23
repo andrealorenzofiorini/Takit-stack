@@ -251,11 +251,11 @@ exit {codice}
         self.con_la_prova(codice=4, motivo="è una versione principale nuova", a_fondo={"memoria_mb": 100, "minuti": 1})
         self.motore("installa")
         codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
-        self.assertIn("Login: nuova versione 1.3.0 disponibile, da verificare prima di installarla (è una versione principale "
-                      "nuova) (installata 1.2.0)", testo)
+        self.assertIn("Login: nuova versione 1.3.0 disponibile, da provare su una copia prima di installarla (è una versione "
+                      "principale nuova) (installata 1.2.0)", testo)
         self.assertNotIn("a_fondo=1", self.chiamato())                    # da sola, la copia non parte mai
         v = self.stato_della_versione()
-        self.assertEqual((v["compatibilita"]["esito"], v["a_fondo"]), ("da-verificare", {"memoria_mb": 100, "minuti": 1}))
+        self.assertEqual((v["compatibilita"]["esito"], v["a_fondo"]), ("da-verificare", {"memoria_mb": 100, "minuti": 1, "di_notte": False}))
         codice, testo = self.motore("aggiorna")
         self.assertEqual(codice, 2)
         self.assertIn("è da verificare prima di installarla (è una versione principale nuova): non la installo", testo)
@@ -284,6 +284,64 @@ exit {codice}
         self.assertIn("✔ Login: è uscita la 1.3.0, compatibile con lo stack: si può installare.", testo)
         self.assertIn("Login 1.3.0 compatibile", self.posta_arrivata()[-1])
         self.assertEqual(self.motore("aggiorna")[0], 0)
+
+    def test_di_notte_il_server_prova_da_solo_su_una_copia_ma_solo_se_e_libero(self):
+        # Andrea, 17:20: "Il server deve essere autonomo, una volta installato lo stack non deve dipendere da te per i
+        # controlli e gli aggiustamenti da fare per installare un aggiornamento"
+        self.con_la_prova(codice=4, motivo="è una versione principale nuova",
+                          a_fondo={"memoria_mb": 100, "minuti": 1, "di_notte": True})
+        self.motore("installa")
+        self.zitto(aggiornamenti.controlla, self.imp)
+        v = self.stato_della_versione()
+        self.assertEqual((v["compatibilita"]["esito"], v["a_fondo"]), ("da-verificare", {"memoria_mb": 100, "minuti": 1, "di_notte": True}))
+        self.assertNotIn("a_fondo=1", self.chiamato())                    # di giorno, con il controllo, non parte
+        lavori = self.imp.p(*c.LAVORI)
+        codice, testo = self.zitto(c.cmd_notte, self.imp)
+        self.assertIn("in coda: Login, prova su una copia della 1.3.0", testo)
+        with open(os.path.join(lavori, os.listdir(lavori)[0])) as f:
+            lavoro = json.load(f)
+        self.assertEqual((lavoro["azione"], lavoro["utente"], lavoro["di_notte"]), ("sistema-prova-a-fondo", c.UTENTE_DI_NOTTE, True))
+        # la console dice al motore che e' notte
+        os.environ["TAKIT_DI_NOTTE"] = "1"
+        self.addCleanup(os.environ.pop, "TAKIT_DI_NOTTE", None)
+        carico = os.path.join(self.dati["lavoro"], "..", "loadavg")
+        os.environ["TAKIT_PROVA_LOADAVG"] = carico
+        self.addCleanup(os.environ.pop, "TAKIT_PROVA_LOADAVG", None)
+        with open(carico, "w") as f:
+            f.write("0.10 0.10 0.10 1/100 1234\n")
+        # di notte la memoria di scambio non conta, e serve un margine: 1024 MB liberi non bastano per 100
+        os.unlink(self.chiamate)
+        codice, testo = self.motore("prova-a-fondo")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("la prova su una copia si rimanda alla notte dopo (memoria libera 1024 MB, ne servono 1124 senza "
+                      "toccare quella di scambio)", testo)
+        self.assertNotIn("a_fondo=1", self.chiamato())
+        c1 = self.stato_della_versione()["compatibilita"]
+        self.assertEqual((c1["esito"], c1["rimandata"]), ("da-verificare", 1))
+        # server occupato: si rimanda; dopo 14 notti, un'email (una sola)
+        with open(os.environ["TAKIT_PROVA_MEMINFO"], "w") as f:
+            f.write("MemAvailable: 4194304 kB\nSwapFree: 0 kB\n")
+        with open(carico, "w") as f:
+            f.write(f"{9 * (os.cpu_count() or 1)}.00 {9 * (os.cpu_count() or 1)}.00 1.00 1/100 1234\n")
+        email = len(self.posta.arrivate)
+        for _ in range(14):
+            codice, testo = self.motore("prova-a-fondo")
+        self.assertIn("la prova su una copia si rimanda alla notte dopo (server occupato, carico 9,0 per processore)", testo)
+        self.assertEqual(self.stato_della_versione()["compatibilita"]["rimandata"], 15)
+        self.assertEqual(len(self.posta.arrivate), email + 1)
+        self.assertIn("da 14 notti la prova su una copia si rimanda", self.posta_arrivata()[-1])
+        # libero: la prova parte, e il suo verdetto vale
+        with open(carico, "w") as f:
+            f.write("0.10 0.10 0.10 1/100 1234\n")
+        codice, testo = self.motore("prova-a-fondo")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("a_fondo=1", self.chiamato())
+        self.assertIn("✔ Login: è uscita la 1.3.0, compatibile con lo stack: si può installare.", testo)
+        self.assertNotIn("rimandata", self.stato_della_versione()["compatibilita"])
+        for x in os.listdir(lavori):
+            os.unlink(os.path.join(lavori, x))
+        self.zitto(c.cmd_notte, self.imp)
+        self.assertEqual(os.listdir(lavori), [])                          # la notte dopo non c'e' piu' niente da provare
 
     def test_un_controllo_che_non_si_puo_fare_si_riprova_di_notte(self):
         self.con_la_prova(codice=3, motivo="l'immagine non si scarica")

@@ -8,9 +8,10 @@
 #   - Si sale una versione principale alla volta (2026.8 -> 2026.11 -> 2027.2): saltarne una non e' compatibile.
 #     Quali principali sono uscite lo dice l'elenco dei rilasci su GitHub, non un calendario.
 #   - Una versione principale nuova puo' cambiare quello che lo stack usa: le regole non bastano. Esce con 4, "da
-#     verificare": la verifica chi cura lo stack, oppure "Prova su una copia".
+#     verificare": il server la prova da solo su una copia, di notte e solo se e' libero (o a mano, "Prova su una
+#     copia"). Cosi' non dipende da nessuno (Andrea, 23/11: "Il server deve essere autonomo").
 #
-# A fondo (TAKIT_PROVA_A_FONDO=1, solo a mano: "Prova su una copia"). Il login in uso non viene toccato: si accende la
+# A fondo (TAKIT_PROVA_A_FONDO=1: di notte da solo, o a mano). Il login in uso non viene toccato: si accende la
 # versione nuova con una COPIA del suo database, su una rete chiusa (compose.yaml, qui accanto), e le si fanno le
 # domande che lo stack fa al login:
 #   - parte, anche dopo aver aggiornato la copia del database alla sua forma;
@@ -18,7 +19,7 @@
 #   - la chiave della gestione e' ancora di un amministratore (e' quella del portale);
 #   - nelle impostazioni c'e' l'indirizzo pubblico del login (dalla 2026.11 senza non parte);
 #   - l'elenco LDAP lavora dalla sua memoria e risponde all'utente di servizio come al TAK Server.
-# Usa circa 1,6 GB di memoria per qualche decina di minuti: meglio sul server di prova.
+# Usa circa 1,6 GB di memoria per qualche decina di minuti: per questo di notte parte solo con il server libero.
 #
 # Esce con 0 se la versione e' compatibile, 1 se non lo e', 4 se e' da verificare, 3 se il controllo non si e' potuto
 # fare. Il motivo, in una riga, in $TAKIT_PROVA/esito.txt. La copia la spegne e la cancella il motore, comunque vada.
@@ -86,7 +87,7 @@ case "$regola" in
   VERIFICATA\ *)
     [ "$A_FONDO" = 1 ] || esito 0 "la versione principale ${regola#VERIFICATA } è già verificata da chi cura lo stack e questa è una sua correzione" ;;
   NUOVA\ *)
-    [ "$A_FONDO" = 1 ] || esito 4 "è una versione principale nuova: può cambiare quello che lo stack usa. Va provata su una copia (meglio sul server di prova) o verificata da chi cura lo stack" ;;
+    [ "$A_FONDO" = 1 ] || esito 4 "è una versione principale nuova: può cambiare quello che lo stack usa" ;;
   *) esito 3 "${regola#NONSO }" ;;
 esac
 
