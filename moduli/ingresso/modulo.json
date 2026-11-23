@@ -31,5 +31,5 @@
      ]}
   ],
   "servizi": {"file": "servizi/compose.yaml"},
-  "versione": {"variabile": "INGRESSO_VERSIONE", "provata": "2.11.7", "novita": {"github": "caddyserver/caddy"}}
+  "versione": {"variabile": "INGRESSO_VERSIONE", "provata": "2.11.9", "novita": {"github": "caddyserver/caddy"}}
 }

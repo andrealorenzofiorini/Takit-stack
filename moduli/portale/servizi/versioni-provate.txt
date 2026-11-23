@@ -8,3 +8,7 @@
 # 2.0.37 (uscita il 18/11/2026): letta sul sorgente il 19/11, installata sul laboratorio dalla console lo stesso
 # giorno. Dal 19/11 e' la versione da cui parte un server nuovo. Il file dei servizi ufficiale e' identico.
 2.0.37 0b9d5781d430c97e9718c8e03b89009c1f780fec
+# 2.0.40 (uscita il 22/11/2026): lette sul sorgente il 23/11 la 2.0.38, la 2.0.39 e la 2.0.40. Per lo stack: limite
+# delle richieste per indirizzo (si fida di X-Forwarded-For solo da indirizzi privati: Caddy lo e'), voce nuova
+# "TAK Server type" (resta Standard: serve solo con SSH, che lo stack non usa). File dei servizi identico.
+2.0.40 f2a784f8aefd8d27e46fae0c9b18142f1f0fa1c0

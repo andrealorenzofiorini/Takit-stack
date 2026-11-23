@@ -15,7 +15,7 @@ services:
     logging: *registro
     # una versione precisa, come gli altri moduli: cambia solo con "Aggiorna alla ...", premuto da chi amministra
     # (fino al 19/11/2026 era "caddy:2", cioe' quella che c'era il giorno dell'installazione)
-    image: docker.io/library/caddy:${INGRESSO_VERSIONE:-2.11.7}
+    image: docker.io/library/caddy:${INGRESSO_VERSIONE:-2.11.9}
     restart: unless-stopped
     network_mode: host
     volumes:

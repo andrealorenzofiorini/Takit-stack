@@ -401,7 +401,8 @@ che c'è dentro": non si sposta niente. Per la pagina unica della prima installa
 
 **Un server nuovo parte dalle versioni più recenti dei componenti.** (Andrea, 19/11 alle 13:37)
 Fatto così: la versione provata scritta nella scheda di un modulo è quella da cui parte un server nuovo, e la
-si tiene all'ultima uscita (Authentik 2026.8.5, TAK Portal 2.0.37). Perché questo non cambi di nascosto i
+si tiene all'ultima uscita (Authentik 2026.8.5, TAK Portal 2.0.37; dal 23/11 Authentik 2026.8.6, TAK Portal
+2.0.40, Caddy 2.11.9). Perché questo non cambi di nascosto i
 server già installati, ogni server annota la versione che ha installato. Osservazione di Claude, detta ad
 Andrea: **non** "l'ultima che c'è su GitHub nel momento in cui si preme Installa". Una versione uscita ieri può
 rompere l'installazione proprio quando si mette in piedi un server; quella della scheda è stata almeno letta.

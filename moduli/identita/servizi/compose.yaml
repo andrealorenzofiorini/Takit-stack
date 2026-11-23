@@ -42,7 +42,7 @@ services:
       - ${TAKIT_DATI:?}/identita/database:/var/lib/postgresql/data
   identita-server:
     logging: *registro
-    image: ghcr.io/goauthentik/server:${IDENTITA_VERSIONE:-2026.8.5}
+    image: ghcr.io/goauthentik/server:${IDENTITA_VERSIONE:-2026.8.6}
     restart: unless-stopped
     command: server
     shm_size: 512mb
@@ -68,7 +68,7 @@ services:
         condition: service_healthy
   identita-worker:
     logging: *registro
-    image: ghcr.io/goauthentik/server:${IDENTITA_VERSIONE:-2026.8.5}
+    image: ghcr.io/goauthentik/server:${IDENTITA_VERSIONE:-2026.8.6}
     restart: unless-stopped
     command: worker
     shm_size: 512mb
@@ -93,7 +93,7 @@ services:
         condition: service_healthy
   identita-ldap:
     logging: *registro
-    image: ghcr.io/goauthentik/ldap:${IDENTITA_VERSIONE:-2026.8.5}
+    image: ghcr.io/goauthentik/ldap:${IDENTITA_VERSIONE:-2026.8.6}
     restart: unless-stopped
     environment:
       AUTHENTIK_HOST: http://identita-server:9000

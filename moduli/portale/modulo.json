@@ -29,5 +29,5 @@
      "descrizione": "Dice se il portale è in salute e se riesce a parlare con il login (utenti e gruppi) e con il TAK Server (certificati e canali). Non cambia nulla.",
      "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true}
   ],
-  "versione": {"variabile": "PORTALE_VERSIONE", "provata": "2.0.37", "novita": {"github": "ValleyTacticalSolutions/TAK-Portal"}}
+  "versione": {"variabile": "PORTALE_VERSIONE", "provata": "2.0.40", "novita": {"github": "ValleyTacticalSolutions/TAK-Portal"}}
 }

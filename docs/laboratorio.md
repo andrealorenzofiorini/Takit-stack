@@ -912,6 +912,31 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
+**La alfa.35 in laboratorio: le versioni nuove di login, portale e ingresso (dal 23/11).** Cambiano solo le versioni
+da cui parte un server nuovo (`versione.provata`); il laboratorio non cambia finché non si preme un pulsante.
+
+- **Authentik 2026.8.6** (uscita il 20/11, codice `98ec4a7684fc`). Dalla 2026.8.5 solo correzioni e librerie
+  aggiornate (Django 5.2.19, oauthlib 4.0.1); per gli avamposti "refresh channel groups on hello". Nessuna voce
+  tocca LDAP, blueprint, forward auth, OIDC o password d'applicazione; nessuna nota di aggiornamento per le 2026.8.x.
+  Avamposto LDAP e server restano alla stessa versione (una sola variabile).
+- **TAK Portal 2.0.40** (uscita il 22/11, codice `f2a784f8aefd`), lette anche la 2.0.38 e la 2.0.39. Per lo stack:
+  limite di 1200 richieste al minuto per indirizzo, con `X-Forwarded-For` creduto solo da indirizzi locali o
+  privati (Caddy arriva da un indirizzo privato e scrive l'indirizzo vero); voce nuova "TAK Server type" (resta
+  Standard: Docker serve solo alle funzioni via SSH, che lo stack non usa); TAK Beacon nella guida. File dei servizi
+  identico (stessa impronta), Dockerfile identico, una libreria in più (`express-rate-limit`).
+- **Caddy 2.11.9** (uscita il 4/11; la 2.11.8 il 3/11; codice `0d98caea58f7`). Correzioni (fastcgi, fileserver,
+  rewrite, nomi non validi rifiutati, unione delle regole TLS). Nell'immagine ufficiale di Docker `caddy:2.11.9` c'è
+  (elenco `library/caddy` di docker-library, 20/11).
+- **Da sapere prima di Authentik 2026.11**: dalla 2026.11 sarà obbligatorio l'indirizzo pubblico del login
+  (`AUTHENTIK_WEB__BASE_URL`, solo schema e nome). Lo stack oggi non lo scrive: va aggiunto prima di proporre la
+  2026.11. Fino ad allora quella versione non va installata.
+
+Passi, dopo le prove delle alfa.30-34 ancora da fare:
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.35`. Nessun servizio riparte.
+2. Gli aggiornamenti proposti nel Riepilogo, uno alla volta, guardando dopo ognuno che il Riepilogo torni verde:
+   Ingresso (pochi secondi senza pagine), Login (un minuto circa senza login), Portale (qualche minuto: il codice si
+   scarica e l'immagine si costruisce sul server). Dopo il Portale, "Controlla i collegamenti del portale".
+
 **La alfa.34 in laboratorio: le note sulle schede (dal 21/11 sera).** Cambiano solo le schede, non i servizi.
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.34`. Nessun servizio riparte.

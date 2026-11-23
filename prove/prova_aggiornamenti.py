@@ -247,26 +247,28 @@ class Aggiornamenti(unittest.TestCase):
         def scheda(mid):
             with open(os.path.join(RADICE, "moduli", mid, "modulo.json"), encoding="utf-8") as f:
                 return json.load(f)
-        self.assertEqual(scheda("identita")["versione"]["provata"], "2026.8.5")
-        self.assertEqual(scheda("portale")["versione"]["provata"], "2.0.37")
+        self.assertEqual(scheda("identita")["versione"]["provata"], "2026.8.6")
+        self.assertEqual(scheda("portale")["versione"]["provata"], "2.0.40")
         self.assertEqual(aggiornamenti.PROVATE_PRIMA, {"identita": "2026.8.3", "portale": "2.0.36", "ingresso": "2.11.7"})
-        for mid in ("identita", "portale"):
+        for mid in ("identita", "portale", "ingresso"):
             self.assertTrue(aggiornamenti.piu_nuova(scheda(mid)["versione"]["provata"], aggiornamenti.PROVATE_PRIMA[mid]), mid)
-        # l'ingresso: da "caddy:2" a una versione precisa, che sul laboratorio e' la stessa che c'era
-        self.assertEqual(scheda("ingresso")["versione"], {"variabile": "INGRESSO_VERSIONE", "provata": "2.11.7",
+        # l'ingresso: da "caddy:2" a una versione precisa (sul laboratorio la 2.11.7; dal 23/11 si parte dalla 2.11.9)
+        self.assertEqual(scheda("ingresso")["versione"], {"variabile": "INGRESSO_VERSIONE", "provata": "2.11.9",
                                                           "novita": {"github": "caddyserver/caddy"}})
         with open(os.path.join(RADICE, "moduli", "ingresso", "servizi", "compose.yaml"), encoding="utf-8") as f:
             testo = f.read()
-        self.assertIn("image: docker.io/library/caddy:${INGRESSO_VERSIONE:-2.11.7}", testo)
+        self.assertIn("image: docker.io/library/caddy:${INGRESSO_VERSIONE:-2.11.9}", testo)
         self.assertNotIn("caddy:2\n", testo)
         with open(os.path.join(RADICE, "moduli", "portale", "servizi", "versioni-provate.txt"), encoding="utf-8") as f:
             codici = dict(r.split() for r in f.read().split("\n") if r and not r.startswith("#"))
-        self.assertEqual(sorted(codici), ["2.0.36", "2.0.37"])
+        self.assertEqual(sorted(codici), ["2.0.36", "2.0.37", "2.0.40"])
         self.assertEqual(codici["2.0.37"], "0b9d5781d430c97e9718c8e03b89009c1f780fec")
+        self.assertEqual(codici["2.0.40"], "f2a784f8aefd8d27e46fae0c9b18142f1f0fa1c0")
         with open(os.path.join(RADICE, "moduli", "identita", "servizi", "compose.yaml"), encoding="utf-8") as f:
             testo = f.read()
-        self.assertEqual(testo.count("${IDENTITA_VERSIONE:-2026.8.5}"), 3)
+        self.assertEqual(testo.count("${IDENTITA_VERSIONE:-2026.8.6}"), 3)
         self.assertNotIn("${IDENTITA_VERSIONE:-2026.8.3}", testo)
+        self.assertNotIn("${IDENTITA_VERSIONE:-2026.8.5}", testo)
 
     def test_se_l_aggiornamento_non_riesce_si_torna_alla_versione_di_prima(self):
         self.motore("installa")
