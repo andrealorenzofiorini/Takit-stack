@@ -30,8 +30,8 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
     i soli conti che dicono qualcosa;
   - **"Da fare"**: un elenco, una riga per ogni cosa che aspetta chi amministra, dalla più urgente, ognuna con
     il pulsante che la risolve lì dove si legge. Un modulo che non risponde ("Apri"); una versione nuova dello
-    stack ("Aggiorna", parte subito); una versione nuova di un modulo ("Aggiorna", chiede conferma sotto la
-    riga); il server da riavviare ("Riavvia", con la conferma scritta nella scheda); backup spenti ("Attiva i
+    stack ("Aggiorna", parte subito); una versione nuova di un modulo, se chi cura lo stack l'ha già controllata
+    ("Aggiorna", chiede conferma sotto la riga; dalla `alfa.36` le altre restano nella pagina del modulo); il server da riavviare ("Riavvia", con la conferma scritta nella scheda); backup spenti ("Attiva i
     backup"); posta non in uso ("Apri Posta di servizio": chiede sei dati, quindi porta alla sua pagina); il
     secondo accesso ancora aperto ("Chiudi"); dalla `alfa.29` un modulo di cui un aggiornamento dello stack ha cambiato
     i file con cui si installa ("Aggiorna l'installazione", vedi "Gli aggiornamenti"). Se non c'è niente da fare
@@ -585,8 +585,13 @@ uscita una versione nuova di ogni modulo che dice dove guardare (voce `versione`
 mai nulla da solo.** Se trova una versione nuova:
 
 - manda un'email, una volta sola per ogni versione;
-- la mostra nel Riepilogo, tra le cose da fare, e in cima alla pagina del modulo: in tutti e due i posti c'è il
-  pulsante che la installa, e chiede conferma;
+- se è già stata controllata (la versione provata della scheda è almeno quella), la mostra nel Riepilogo, tra le
+  cose da fare, e in cima alla pagina del modulo: in tutti e due i posti c'è il pulsante che la installa, e chiede
+  conferma;
+- se non è ancora stata controllata (dalla `alfa.36`, 23/11/2026), la mostra solo nella pagina del modulo, "non
+  ancora controllata", con "Aggiorna lo stesso" e una conferma che dice il rischio; email e risultato del controllo
+  dicono "per ora non installarla". Quando chi cura lo stack l'ha letta, la segna come provata nella scheda: con
+  l'aggiornamento dello stack arriva tra le cose da fare;
 - se l'aggiornamento non riesce, rimette la versione di prima e lo dice.
 
 Il TAK Server non si può controllare da soli: tak.gov non dice in modo automatico quale sia l'ultima versione.

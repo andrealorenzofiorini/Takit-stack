@@ -9,6 +9,7 @@ Usano solo la libreria standard di Python.
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import re
 import stat
@@ -22,6 +23,9 @@ RADICE = os.path.dirname(QUI)
 sys.path.insert(0, QUI)
 
 import finto  # noqa: E402
+
+sys.path.insert(0, os.path.join(RADICE, "strumenti"))
+import impianto  # noqa: E402
 
 LOGIN = os.path.join(RADICE, "moduli", "identita")
 TAK = os.path.join(RADICE, "moduli", "nucleo-tak")
@@ -290,14 +294,34 @@ esac
         with open(self.registro) as f:
             return f.read()
 
-    def login_finto(self, modi):
-        """Un login che dice in che modo lavora l'elenco. "modi" e' (bind, search), oppure None se non lo conosce."""
+    def login_finto(self, modi, base_url=""):
+        """Un login che dice in che modo lavora l'elenco. "modi" e' (bind, search), oppure None se non lo conosce.
+        "base_url" e' l'indirizzo pubblico nelle sue impostazioni; None per un Authentik che non ha l'impostazione."""
         import http.server
         import json
         import threading
+        impostazioni = self.impostazioni = {"base_url": base_url, "scritte": []}
 
         class Login(http.server.BaseHTTPRequestHandler):
+            def rispondi(self, codice, dati=None):
+                self.send_response(codice)
+                self.end_headers()
+                if dati is not None:
+                    self.wfile.write(json.dumps(dati).encode())
+
+            def do_PATCH(self):  # noqa: N802
+                if self.headers.get("Authorization") != "Bearer chiave-della-gestione" or self.path != "/api/v3/admin/settings/":
+                    return self.rispondi(403)
+                corpo = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                impostazioni["scritte"].append(corpo)
+                if impostazioni["base_url"] is not None:
+                    impostazioni["base_url"] = str(corpo.get("base_url", impostazioni["base_url"])).rstrip("/")
+                self.rispondi(200, {} if impostazioni["base_url"] is None else {"base_url": impostazioni["base_url"]})
+
             def do_GET(self):  # noqa: N802
+                if self.path == "/api/v3/admin/settings/" and self.headers.get("Authorization") == "Bearer chiave-della-gestione":
+                    return self.rispondi(200, {"avatars": "gravatar"} if impostazioni["base_url"] is None
+                                         else {"avatars": "gravatar", "base_url": impostazioni["base_url"]})
                 if self.headers.get("Authorization") != "Bearer chiave-della-gestione" or not self.path.startswith(
                         ("/api/v3/providers/ldap/", "/api/v3/managed/blueprints/")):
                     self.send_response(403)
@@ -378,6 +402,47 @@ esac
         # prima riparte (solo lui, non Authentik), poi gli si fa la prima domanda con l'utente di servizio
         righe = [x.strip() for x in self.chiamate().split("\n") if x.startswith(("restart", "exec"))]
         self.assertEqual(righe, ["restart takit-identita-ldap-1", "exec -i -e P takit-identita-server-1 sh -c"])
+
+    def test_dopo_l_installazione_nelle_impostazioni_c_e_l_indirizzo_pubblico_del_login(self):
+        """(23/11/2026) Dalla 2026.11 Authentik non parte senza l'indirizzo pubblico nelle sue impostazioni ("Base URL")."""
+        self.risponde("PRONTO 3 tak_Varese")
+        dominio = {"TAKIT_DOMINIO": "lab.esempio.it"}
+        atteso = "https://authentik.lab.esempio.it"
+        # vuoto: lo scrive, e il login resta installato bene
+        r = self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached"), base_url=""), **dominio)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.impostazioni["scritte"], [{"base_url": atteso}])
+        self.assertIn(f"✔ Ho scritto nelle impostazioni di Authentik l'indirizzo pubblico del login, {atteso} (prima: -).", r.stdout)
+        self.assertIn("Dalla versione 2026.11 Authentik non parte senza.", r.stdout)
+        # gia' giusto (anche con la barra in fondo, come lo scrive chi lo mette a mano): non lo tocca
+        r = self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached"), base_url=atteso + "/"), **dominio)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.impostazioni["scritte"], [])
+        self.assertIn(f"✔ Nelle impostazioni di Authentik c'e' l'indirizzo pubblico giusto del login: {atteso}.", r.stdout)
+        # diverso: lo corregge e dice che cosa c'era
+        r = self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached"), base_url="https://vecchio.esempio.it"), **dominio)
+        self.assertEqual(self.impostazioni["scritte"], [{"base_url": atteso}])
+        self.assertIn("(prima: https://vecchio.esempio.it)", r.stdout)
+        # un Authentik che l'impostazione non ce l'ha: niente da fare, niente scritto
+        r = self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached"), base_url=None), **dominio)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.impostazioni["scritte"], [])
+        self.assertIn("non ha ancora l'impostazione dell'indirizzo pubblico", r.stdout)
+        # un login che non risponde: lo dice, ma l'installazione non fallisce per questo (Authentik lo prende anche da solo)
+        r = self.lancia("servizi", "dopo.sh", **dominio)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("! Non sono riuscito a controllare l'indirizzo pubblico del login", r.stdout)
+        self.assertNotIn("chiave-della-gestione", r.stdout + r.stderr)
+
+    def test_server_e_worker_sanno_l_indirizzo_pubblico_del_login(self):
+        with open(os.path.join(LOGIN, "servizi", "compose.yaml"), encoding="utf-8") as f:
+            testo = f.read()
+        self.assertEqual(testo.count("AUTHENTIK_WEB__BASE_URL: https://authentik.${TAKIT_DOMINIO:?}"), 2)
+        # e' lo stesso nome della scheda, e il login non si puo' rinominare: altrimenti i due nomi andrebbero insieme
+        with open(os.path.join(LOGIN, "modulo.json"), encoding="utf-8") as f:
+            scheda = json.load(f)
+        self.assertIn(("sottodominio", "authentik", "pubblico"), [(i["tipo"], i["valore"], i["accesso"]) for i in scheda["indirizzi"]])
+        self.assertNotIn("identita", [c.split("/")[0] for c in impianto.NOMI_CHE_SI_CAMBIANO])
 
     def test_dopo_la_ripartenza_un_rifiuto_non_si_aspetta_si_fa_ripartire_di_nuovo(self):
         # l'elenco tiene in memoria anche i rifiuti: aspettare non cambia nulla. Due ripartenze in piu', poi lo dice come errore

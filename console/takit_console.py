@@ -83,7 +83,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.35"
+VERSIONE = "2.0.0-alfa.36"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -470,7 +470,12 @@ def genera_stato(imp: Impianto) -> dict:
             return None
         attuale, voce = aggiornamenti.installata(imp, mid, m), (trovati.get("moduli") or {}).get(mid) or {}
         ultima = voce.get("ultima") if isinstance(voce.get("ultima"), str) else ""
-        return {"installata": attuale, "ultima": ultima, "nuova": bool(ultima) and aggiornamenti.piu_nuova(ultima, attuale),
+        nuova = bool(ultima) and aggiornamenti.piu_nuova(ultima, attuale)
+        return {"installata": attuale, "ultima": ultima, "nuova": nuova,
+                # (23/11/2026) controllata: chi cura lo stack l'ha letta e la scheda la da' come provata. Le altre la
+                # console le mostra ma non le propone: arrivano tra le cose da fare con l'aggiornamento dello stack.
+                "provata": str(m["versione"].get("provata") or ""),
+                "controllata": not (nuova and aggiornamenti.piu_nuova(ultima, str(m["versione"].get("provata") or ""))),
                 "controllato": int(trovati.get("quando") or 0), "errore": str(voce.get("errore") or "")}
 
     def sistema(mid: str, m: dict) -> Optional[dict]:

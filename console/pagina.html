@@ -799,7 +799,7 @@ function pannelloAiuto(p){
   else{k.append(el("p",null,"Adesso è chiuso. Per riaprirlo serve questo comando nel terminale del server:"));
     comando(k,"python3 "+radice+"/console/takit_console.py apri-accesso --impianto "+(stato.impianto||"/etc/takit-stack/impianto.json"));}
   k=carta("Aggiornare");
-  elenco(k,["Quando esce una versione nuova, dello stack o di un programma (per esempio TAK Portal), compare nel Riepilogo tra le cose da fare, con il pulsante \"Aggiorna\". Non si installa niente da solo.",
+  elenco(k,["Quando esce una versione nuova dello stack, compare nel Riepilogo tra le cose da fare, con il pulsante \"Aggiorna\". Quella di un programma (per esempio TAK Portal) ci compare solo dopo che chi cura lo stack l'ha controllata: arriva con un aggiornamento dello stack. Prima la vedi nella pagina del modulo, come \"non ancora controllata\". Non si installa niente da solo.",
     "Lo stack si aggiorna anche dalla pagina Sistema, \"Aggiorna lo stack all'ultima versione\". Alla fine dice che cosa è cambiato.",
     "Se l'aggiornamento dice che è cambiata l'installazione di un modulo: nella pagina di quel modulo, \"Aggiorna l'installazione\"."],false);
   k=carta("Come sono divise le sezioni");
@@ -953,7 +953,8 @@ function pannelloRiepilogo(p){
       azione:a?{nome:"Aggiorna",classe:"deciso",fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sistema"}});}
   for(const m of stato.moduli.filter(daRifare))cose.push({tipo:"avviso",titolo:m.nome+": va aggiornata l'installazione",
     dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});
-  for(const m of stato.moduli.filter(x=>x.versione&&x.versione.nuova&&eInstallato(x))){const ver=m.versione;
+  /* solo le versioni controllate: le altre restano nella pagina del modulo, come "non ancora controllate" (23/11/2026) */
+  for(const m of stato.moduli.filter(x=>x.versione&&x.versione.nuova&&x.versione.controllata!==false&&eInstallato(x))){const ver=m.versione;
     cose.push({tipo:"avviso",titolo:m.nome+": è uscita la versione "+ver.ultima,dettaglio:"Installata la "+ver.installata+".",
       azione:{nome:"Aggiorna",classe:"deciso",si:"Sì, aggiorna",conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Fallo quando nessuno lo sta usando.",
         fai:()=>lancia({modulo:m.id,azione:"sistema-aggiorna"},null,"Aggiorna alla "+ver.ultima)}});}
@@ -995,7 +996,8 @@ function pannelloRiepilogo(p){
     const s=el("span","stato");s.append(el("span","spia "+x.st.tipo));s.append(x.st.testo);
     const ver=x.m.versione;
     if(ver&&inUso(x)){const n=el("span","versione"+(ver.nuova?" nuova":""),ver.nuova?ver.installata+" → "+ver.ultima:ver.installata);
-      n.title=ver.nuova?"È uscita la versione "+ver.ultima+": si installa dalla pagina del modulo":"Versione installata";s.append(n);}
+      n.title=!ver.nuova?"Versione installata":ver.controllata===false?"È uscita la versione "+ver.ultima+", non ancora controllata: per ora non installarla"
+        :"È uscita la versione "+ver.ultima+": si installa dalla pagina del modulo";s.append(n);}
     b.append(s);b.addEventListener("click",()=>vai(x.m.id,true));return b;
   };
   const gruppo=(titolo,lista)=>{const z=el("section");z.append(el("h2",null,titolo));const g=el("div","griglia");
@@ -1431,7 +1433,14 @@ function pannelloModulo(p,m){
   const ver=m.versione;
   if(fuori)cosaDaFare(k,{tipo:"avviso",titolo:"Non è in uso su questo server.",dettaglio:"È un modulo aggiuntivo: il sistema si usa anche senza. "+(m.senza?m.senza.testo:"")});
   if(daRifare(m))cosaDaFare(k,{tipo:"avviso",titolo:"Va aggiornata l'installazione.",dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});
-  if(ver&&ver.nuova&&sis&&sis.installato){
+  if(ver&&ver.nuova&&sis&&sis.installato&&ver.controllata===false){
+    /* (23/11/2026) uscita ma non ancora letta da chi cura lo stack: si vede, non si propone. Chi vuole puo' installarla lo
+       stesso, con una conferma che dice il rischio */
+    cosaDaFare(k,{tipo:"neutro",titolo:"È uscita la versione "+ver.ultima+", non ancora controllata.",
+      dettaglio:"Installata la "+ver.installata+", provata con lo stack la "+ver.provata+". Aspetta: quando chi cura lo stack l'avrà controllata, arriverà tra le cose da fare con un aggiornamento dello stack.",
+      azione:{nome:"Aggiorna lo stesso",si:"Sì, aggiorna lo stesso",
+        conferma:"La "+ver.ultima+" non è ancora stata controllata con lo stack: può chiedere cose che lo stack non sa ancora dare, e tornare indietro può non riuscire. Aggiornare "+m.nome+" lo stesso?",fai:di("aggiorna","Aggiorna alla "+ver.ultima)}});
+  }else if(ver&&ver.nuova&&sis&&sis.installato){
     /* la console avvisa, non installa: decide l'amministratore quando. Il pulsante e' qui in cima, e nel Riepilogo */
     cosaDaFare(k,{tipo:"avviso",titolo:"È uscita la versione "+ver.ultima+".",dettaglio:"Installata la "+ver.installata+".",
       azione:{nome:"Aggiorna alla "+ver.ultima,classe:"deciso",si:"Sì, aggiorna",
@@ -1499,7 +1508,7 @@ function pannelloModulo(p,m){
   const voce=dove=>(a,b,mono)=>{const e=el("div","el voce2");e.append(el("span",null,a));e.append(el("span",mono?"mono":null,b));dove.append(e);};
   const v=voce(l), vt=voce(tecnici);
   for(const i of m.indirizzi)v(ACCESSI[i.accesso]?"Indirizzo, "+ACCESSI[i.accesso]:"Indirizzo",i.mostra,true);
-  if(ver)v("Versione",ver.installata+(ver.nuova?" (è uscita la "+ver.ultima+")":ver.ultima?", è l'ultima":""),true);
+  if(ver)v("Versione",ver.installata+(ver.nuova?" (è uscita la "+ver.ultima+(ver.controllata===false?", non ancora controllata":"")+")":ver.ultima?", è l'ultima":""),true);
   if(m.classe&&FAMIGLIE[m.classe])v("Famiglia",FAMIGLIE[m.classe]);
   /* i dati scritti all'installazione si danno una volta: stanno tra i dettagli, e si cambiano dalla Manutenzione */
   if(sis)for(const d of sis.domande)if(d.risposta)vt(d.nome,d.risposta);

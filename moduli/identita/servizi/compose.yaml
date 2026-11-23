@@ -52,6 +52,9 @@ services:
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_POSTGRESQL__USER: authentik
       AUTHENTIK_POSTGRESQL__PASSWORD: ${IDENTITA_DB_PASSWORD:?}
+      # l'indirizzo pubblico del login ("Base URL" nelle impostazioni di Authentik): dalla 2026.11 Authentik non parte
+      # senza. Lo usa solo se nelle impostazioni manca; dopo.sh controlla che ci sia quello giusto (23/11/2026).
+      AUTHENTIK_WEB__BASE_URL: https://authentik.${TAKIT_DOMINIO:?}
       # per il file dell'elenco (LDAP): la password dell'utente di servizio e la chiave dell'avamposto
       TAKIT_ELENCO_PASSWORD: ${LDAP_SERVIZIO_PASSWORD:?}
       TAKIT_ELENCO_CHIAVE: ${IDENTITA_TOKEN_LDAP:?}
@@ -78,6 +81,9 @@ services:
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_POSTGRESQL__USER: authentik
       AUTHENTIK_POSTGRESQL__PASSWORD: ${IDENTITA_DB_PASSWORD:?}
+      # l'indirizzo pubblico del login ("Base URL" nelle impostazioni di Authentik): dalla 2026.11 Authentik non parte
+      # senza. Lo usa solo se nelle impostazioni manca; dopo.sh controlla che ci sia quello giusto (23/11/2026).
+      AUTHENTIK_WEB__BASE_URL: https://authentik.${TAKIT_DOMINIO:?}
       # per il file dell'elenco (LDAP): la password dell'utente di servizio e la chiave dell'avamposto
       TAKIT_ELENCO_PASSWORD: ${LDAP_SERVIZIO_PASSWORD:?}
       TAKIT_ELENCO_CHIAVE: ${IDENTITA_TOKEN_LDAP:?}

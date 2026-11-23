@@ -77,6 +77,62 @@ with urllib.request.urlopen(domanda, timeout=20) as risposta:
 ' 2>/dev/null || true
 }
 
+# L'indirizzo pubblico del login nelle impostazioni di Authentik ("Base URL"). Dalla 2026.11 Authentik non parte se
+# manca; dalla 2026.8 lo riempie da solo, quando e' vuoto, da AUTHENTIK_WEB__BASE_URL o dall'avamposto incorporato.
+# Qui lo si legge con la chiave della gestione e, se manca o e' diverso, lo si scrive. Lascia in INDIRIZZO_ESITO:
+#   GIUSTO            c'e' quello giusto
+#   SCRITTO <prima>   l'ha scritto lo stack adesso (<prima> e' quello che c'era, "-" se era vuoto)
+#   ASSENTE           questa versione di Authentik non ha l'impostazione (e' piu' vecchia della 2026.8)
+#   NON-SO <perche>   non si e' riusciti a leggerlo o a scriverlo
+# Restituisce 0 per le prime tre.
+indirizzo_del_login() {
+  if [ -z "${TAKIT_DOMINIO:-}" ]; then INDIRIZZO_ESITO="NON-SO manca il dominio"; return 1; fi
+  INDIRIZZO_ESITO=$(CHIAVE=$(sed -n 's/^IDENTITA_TOKEN_GESTIONE=//p' "$TAKIT_SEGRETI" 2>/dev/null | head -n 1) \
+                    ATTESO="https://authentik.$TAKIT_DOMINIO" LOGIN_QUI="${TAKIT_LOGIN_QUI:-http://127.0.0.1:9000}" python3 -I -c '
+import json, os, urllib.error, urllib.request
+qui, atteso = os.environ["LOGIN_QUI"] + "/api/v3/admin/settings/", os.environ["ATTESO"]
+def chiedi(metodo, corpo=None):
+    testa = {"Authorization": "Bearer " + os.environ["CHIAVE"], "Accept": "application/json"}
+    dati = None if corpo is None else json.dumps(corpo).encode()
+    if dati:
+        testa["Content-Type"] = "application/json"
+    with urllib.request.urlopen(urllib.request.Request(qui, data=dati, method=metodo, headers=testa), timeout=20) as r:
+        return json.loads(r.read(1000000).decode())
+try:
+    adesso = chiedi("GET")
+    prima = str(adesso.get("base_url") or "").strip()
+    if "base_url" not in adesso:
+        print("ASSENTE")
+    elif prima.rstrip("/") == atteso:
+        print("GIUSTO")
+    elif str(chiedi("PATCH", {"base_url": atteso}).get("base_url") or "").rstrip("/") == atteso:
+        print("SCRITTO " + (prima[:120] or "-"))
+    else:
+        print("NON-SO il login non ha preso l\x27indirizzo")
+except urllib.error.HTTPError as e:
+    print("NON-SO il login ha risposto %d" % e.code)
+except Exception:
+    print("NON-SO il login non risponde")
+' 2>/dev/null) || INDIRIZZO_ESITO="NON-SO il controllo non e' partito"
+  [ -n "$INDIRIZZO_ESITO" ] || INDIRIZZO_ESITO="NON-SO il controllo non ha risposto"
+  case "$INDIRIZZO_ESITO" in GIUSTO|SCRITTO\ *|ASSENTE) return 0 ;; *) return 1 ;; esac
+}
+
+# Dice in parole com'e' l'indirizzo pubblico del login. Non e' mai un errore: Authentik lo prende anche da solo.
+racconta_l_indirizzo() {
+  local atteso="https://authentik.${TAKIT_DOMINIO:-}"
+  case "${INDIRIZZO_ESITO%% *}" in
+    GIUSTO) echo "✔ Nelle impostazioni di Authentik c'e' l'indirizzo pubblico giusto del login: $atteso." ;;
+    SCRITTO)
+      echo "✔ Ho scritto nelle impostazioni di Authentik l'indirizzo pubblico del login, $atteso (prima: ${INDIRIZZO_ESITO#SCRITTO })."
+      echo "  Dalla versione 2026.11 Authentik non parte senza." ;;
+    ASSENTE) echo "  Questa versione di Authentik non ha ancora l'impostazione dell'indirizzo pubblico: niente da fare." ;;
+    *)
+      echo "! Non sono riuscito a controllare l'indirizzo pubblico del login nelle impostazioni di Authentik (${INDIRIZZO_ESITO#NON-SO })."
+      echo "  Authentik lo prende anche da solo all'avvio; si ricontrolla al prossimo \"Aggiorna l'installazione\" del login." ;;
+  esac
+}
+
 # In che modo lavora l'elenco: lo dice il login a chi glielo chiede con la chiave della gestione. Lascia in
 # MODO_ELENCO una parola e restituisce 0 solo per la prima:
 #   MEMORIA   risponde dalla sua memoria ("cached"), per i controlli di nome e password e per le ricerche

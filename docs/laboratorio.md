@@ -912,6 +912,18 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
+**La alfa.36 in laboratorio: login pronto per la 2026.11, versioni non controllate (dal 23/11).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.36`.
+2. Nel Riepilogo il login chiede "Aggiorna alla 2026.8.6" e "va aggiornata l'installazione" (i suoi servizi sono
+   cambiati): basta il primo, che rifà anche l'installazione. Il login si ferma per circa un minuto.
+3. Nel risultato, sotto "Elenco di utenti e gruppi", una delle due righe: "✔ Nelle impostazioni di Authentik c'e'
+   l'indirizzo pubblico giusto del login: https://authentik.lab.takit.org." (Authentik l'aveva già preso
+   dall'avamposto incorporato) oppure "✔ Ho scritto nelle impostazioni di Authentik l'indirizzo pubblico del login".
+   Si può guardare anche nel login: Admin interface → System → Settings → Base URL.
+4. Quando uscirà Authentik 2026.11, nel Riepilogo non comparirà: la pagina del login la mostrerà come "non ancora
+   controllata". Va installata solo dopo un aggiornamento dello stack che la segna come provata.
+
 **La alfa.35 in laboratorio: le versioni nuove di login, portale e ingresso (dal 23/11).** Cambiano solo le versioni
 da cui parte un server nuovo (`versione.provata`); il laboratorio non cambia finché non si preme un pulsante.
 

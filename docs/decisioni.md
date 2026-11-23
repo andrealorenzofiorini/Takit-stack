@@ -828,6 +828,21 @@ portale usa `tak-arruolamento`; in `interfacce.json` la voce nuova `usata_da_fuo
 nota per le interfacce che per natura servono a chi sta fuori. Restano le note vere: licenze da scrivere, moduli fuori
 dai profili (CloudTAK scartato, video in attesa), carte offline e video che nessuno usa ancora.
 
+**Uno stack pronto per le versioni che verranno (alfa.36).** Andrea, 23/11 alle 11:25: "Non possiamo già preparare lo
+stack per Authentik 26.11? Così quando esce l'aggiornamento siamo già pronti anche per i successivi. L'ideale sarebbe
+un sistema che si autoregola su questo." Letta la bozza delle note della 2026.11 (ramo `main` di Authentik, 20/11).
+Per lo stack conta una cosa sola: l'indirizzo pubblico del login ("Base URL") diventa obbligatorio, e senza
+Authentik non parte. Lo stack ora lo dà in due modi: `AUTHENTIK_WEB__BASE_URL` a server e worker, e `dopo.sh` del
+login che lo legge nelle impostazioni e, se manca o è diverso, lo scrive. Le altre voci della bozza non toccano lo
+stack: multi-tenancy mai accesa, password ancora scrivibili dai blueprint e da `set_password`, la mappa di ICARO
+restituisce sempre un dizionario, nessuna chiamata a `/core/applications/` con i parametri tolti, l'avamposto LDAP e
+i suoi backend restano. Detto ad Andrea, come scelta di Claude: un sistema non si adatta da solo a un cambiamento
+che non ha mai visto; si può fare in modo che **non proponga** quello che nessuno ha controllato. Da qui la regola:
+il Riepilogo propone solo le versioni già controllate (versione provata della scheda); le altre si vedono nella
+pagina del modulo, "non ancora controllate", e si installano solo con "Aggiorna lo stesso". Il passo dopo,
+proposto e non ancora fatto: prima di ogni aggiornamento una copia dei dati del modulo, e se la versione nuova non
+parte lo stack rimette da solo dati e versione di prima.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

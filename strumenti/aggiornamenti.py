@@ -164,7 +164,10 @@ def controlla(imp: Impianto) -> int:
         else:
             voce["errore"] = "non c'è un posto dove controllare da soli: va guardato a mano"
         if voce["nuova"]:
-            print(f"  ! {m['nome']}: installata {attuale}, è uscita la {voce['ultima']}")
+            # (23/11/2026) una versione piu' nuova di quella provata non e' ancora stata letta da chi cura lo stack
+            voce["controllata"] = not piu_nuova(voce["ultima"], str(m["versione"].get("provata") or ""))
+            print(f"  ! {m['nome']}: installata {attuale}, è uscita la {voce['ultima']}"
+                  + ("" if voce["controllata"] else " (non ancora controllata con lo stack: per ora non installarla)"))
             if (prima.get(mid) or {}).get("ultima") != voce["ultima"]:
                 scoperte.append(voce)
         elif voce["errore"]:
@@ -186,7 +189,9 @@ def controlla(imp: Impianto) -> int:
                                "stack": {"nuove": quante, "errore": perche,
                                          "versione": misure.versione_dello_stack(imp.radice)}}, 0o644)
     if scoperte and imp.posta:
-        righe = [f"{v['nome']}: installata {v['installata']}, è uscita la {v['ultima']}" for v in scoperte]
+        righe = [f"{v['nome']}: installata {v['installata']}, è uscita la {v['ultima']}"
+                 + ("" if v.get("controllata", True) else " (non ancora controllata con lo stack: per ora non installarla)")
+                 for v in scoperte]
         testo = ("\n".join(righe) + "\n\nNon è stato installato nulla. Quando vuoi, aggiorna dalla pagina del modulo nella console"
                  + (f": {indirizzo_della_console(imp)}\n" if imp.dominio else ".\n"))
         riuscito, esito = posta.manda(imp, f"takit {imp.dominio or ''}: ci sono aggiornamenti".replace("  ", " "), testo)

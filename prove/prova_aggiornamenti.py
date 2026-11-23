@@ -145,6 +145,31 @@ class Aggiornamenti(unittest.TestCase):
                          {"installata": "1.2.0", "ultima": "1.3.0", "nuova": True})
         self.assertIsNone(per_id["altro"]["versione"])
 
+    def test_una_versione_non_ancora_controllata_si_vede_ma_non_si_propone(self):
+        """(23/11/2026) Andrea: "l'ideale sarebbe un sistema che si autoregola". La console propone tra le cose da fare
+        solo le versioni che chi cura lo stack ha controllato (la scheda le da' come provate); le altre si vedono."""
+        self.motore("installa")
+        codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("è uscita la 1.3.0 (non ancora controllata con lo stack: per ora non installarla)", testo)
+        import quopri
+        self.assertIn("non ancora controllata con lo stack", quopri.decodestring(self.posta.arrivate[0].encode()).decode())
+        versione = {m["id"]: m for m in c.genera_stato(self.imp)["moduli"]}["login"]["versione"]
+        self.assertEqual({k: versione[k] for k in ("nuova", "provata", "controllata")},
+                         {"nuova": True, "provata": "1.2.0", "controllata": False})
+        # chi cura lo stack la legge e aggiorna la scheda: con l'aggiornamento dello stack diventa una cosa da fare
+        self.cambia_la_versione_provata("1.3.0")
+        versione = {m["id"]: m for m in c.genera_stato(self.imp)["moduli"]}["login"]["versione"]
+        self.assertEqual((versione["nuova"], versione["controllata"]), (True, True))
+        codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertNotIn("non ancora controllata", testo)
+        # e nella pagina: nel Riepilogo solo le controllate; nella pagina del modulo l'altra si vede, con una conferma che dice il rischio
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        self.assertIn("x.versione.nuova&&x.versione.controllata!==false&&eInstallato(x)", pagina)
+        self.assertIn('", non ancora controllata."', pagina)
+        self.assertIn("tornare indietro può non riuscire", pagina)
+
     def test_si_aggiorna_solo_con_il_pulsante_e_solo_se_c_e_una_versione_nuova(self):
         self.assertEqual(self.motore("aggiorna")[0], 2)                  # non e' installato
         self.assertEqual(self.motore("installa")[0], 0)

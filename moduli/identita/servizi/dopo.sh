@@ -16,6 +16,9 @@ for _ in $(seq 1 "${TAKIT_ATTESA_ELENCO:-36}"); do
   if modo_dell_elenco; then break; fi
   sleep "${TAKIT_PAUSA_ELENCO:-10}"
 done
+# ora che il login risponde: il suo indirizzo pubblico nelle impostazioni (dalla 2026.11 Authentik non parte senza)
+indirizzo_del_login || true
+racconta_l_indirizzo | sed 's/^/  /'
 
 case "${MODO_ELENCO:-NON-SO}" in
   MEMORIA)
