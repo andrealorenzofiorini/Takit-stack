@@ -912,7 +912,27 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
-**La alfa.36 in laboratorio: login pronto per la 2026.11, versioni non controllate (dal 23/11).**
+**La alfa.37 in laboratorio: il controllo di compatibilità delle versioni nuove (dal 23/11).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.37`.
+2. Nel Riepilogo il portale chiede "Aggiorna l'installazione" (è cambiata una riga di un suo file): premerlo. Il
+   portale si ferma per poco.
+3. Sistema, "Controlla gli aggiornamenti". Oggi le versioni uscite sono quelle già provate da chi cura lo stack
+   (Authentik 2026.8.6, TAK Portal 2.0.40, Caddy 2.11.9): se il laboratorio è indietro, nel risultato e nel
+   Riepilogo compaiono come "compatibile con lo stack: si può installare". Nessun controllo parte.
+4. Alla prima versione nuova vera (TAK Portal ne fa uscire spesso): il controllo del mattino la trova, e nello stesso
+   risultato c'è "controllo la compatibilità di ... con lo stack..." e il verdetto. L'email dice già "compatibile"
+   oppure "nuova versione ... disponibile, ma non compatibile (il motivo)". Deve durare pochi secondi.
+5. Compatibile: nel Riepilogo "Aggiorna". Non compatibile: l'avviso con il motivo, nessun pulsante che la installa,
+   "Ricontrolla" nella pagina del modulo.
+6. Quando uscirà Authentik 2026.11: "nuova versione 2026.11.0 disponibile, da verificare". Nella pagina del login,
+   "Prova su una copia": in laboratorio va provata (fino a 45 minuti, circa 1,6 GB di memoria). Atteso alla fine
+   "✔ ... compatibile con lo stack: si può installare." oppure il motivo per cui non lo è. Poi dirmelo: la verifico e
+   aggiorno lo stack, così anche il server vero la vede compatibile.
+7. Se qualcosa non va: Sistema, "Prepara un rapporto per l'assistenza".
+
+**La alfa.36 in laboratorio: login pronto per la 2026.11, versioni non controllate (dal 23/11).** (Il punto 4 è
+superato dalla alfa.37: le versioni nuove ora passano dal controllo di compatibilità.)
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.36`.
 2. Nel Riepilogo il login chiede "Aggiorna alla 2026.8.6" e "va aggiornata l'installazione" (i suoi servizi sono

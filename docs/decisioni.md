@@ -841,7 +841,41 @@ che non ha mai visto; si può fare in modo che **non proponga** quello che nessu
 il Riepilogo propone solo le versioni già controllate (versione provata della scheda); le altre si vedono nella
 pagina del modulo, "non ancora controllate", e si installano solo con "Aggiorna lo stesso". Il passo dopo,
 proposto e non ancora fatto: prima di ogni aggiornamento una copia dei dati del modulo, e se la versione nuova non
-parte lo stack rimette da solo dati e versione di prima.
+parte lo stack rimette da solo dati e versione di prima. (Superata dalla alfa.37, qui sotto.)
+
+**Il controllo di compatibilità delle versioni nuove (alfa.37).** Andrea, 23/11 alle 12:42, alla proposta di
+rimettere da solo dati e versione di prima: "No, impostiamo il sistema in modo che le nuove versioni che vengono
+pubblicate passino attraverso un controllo di compatibilità con lo stack e se sono compatibili si può procedere
+all'installazione. Se non sono compatibili compare un messaggio di avviso che dice nuova versione disponibile ma non
+compatibile." La prima forma (una copia del modulo accesa di notte con la versione nuova: per il login fino a 1,6 GB
+e 45 minuti, per il portale anche la costruzione dell'immagine) l'ha fermata lui, alle 13:15: "Non si può trovare un
+modo in cui non vengono consumate un sacco di risorse da parte del server e fa solo un controllo di compatibilità
+senza prove particolari?" Giusto: il server lavora anche di notte (gli interventi non hanno orario) e il portale esce
+spesso. Fatto così:
+
+- la scheda di un modulo con una versione da seguire dice (formato 13, `versione.prova`) come si **controlla** una
+  versione nuova: un file del modulo che non accende nulla. Esce con 0 (compatibile), 1 (non compatibile), 4 (il
+  controllo leggero non basta: "da verificare") o altro (non si è potuto fare: si riprova la notte dopo), e scrive il
+  motivo in una riga;
+- il controllo parte da solo subito dopo quello degli aggiornamenti, e l'email dice già il verdetto. Il risultato resta
+  in `compatibilita.json` con l'impronta dei file del modulo (`servizi/` e `prova/`): se un aggiornamento dello stack
+  li cambia, il controllo si rifà;
+- si installa solo una versione compatibile: "Aggiorna" c'è solo per quelle, e il motore rifiuta le altre anche se lo
+  si chiama a mano. Una versione già provata da chi cura lo stack (`versione.provata`) è compatibile senza controllo.
+  "Aggiorna lo stesso" della alfa.36 non c'è più;
+- i controlli: **Ingresso**, il Caddy nuovo legge il Caddyfile dello stack senza rete (`caddy validate`, pochi
+  secondi). **Portale**, dal progetto ufficiale si leggono solo `docker-compose.yml` e `package.json` della versione
+  nuova (circa 300 KB, un secondo, provato sul progetto vero): se il modo di accendersi è uno di quelli che lo stack
+  conosce è compatibile, e il codice della versione si annota (se poi qualcuno sposta il nome, l'aggiornamento si
+  ferma). **Login**, le regole di Authentik: le correzioni della principale in uso (o di una già verificata) sono
+  compatibili; saltare una principale no, e quali principali sono uscite lo dice l'elenco dei rilasci, non un
+  calendario (nel 2025 una ogni due mesi, nel 2026 una ogni tre); una principale nuova è "da verificare";
+- per quello che il controllo leggero non sa dire resta la **prova su una copia** del Login, **solo a mano** ("Prova su
+  una copia", meglio sul server di prova): mai di notte, mai da sola. Altrimenti la verifica chi cura lo stack.
+
+Limiti, detti ad Andrea: un controllo così non trova un difetto interno della versione nuova (lo si vede solo
+installandola); rete radio e Node-RED non hanno ancora il controllo, e le loro versioni nuove restano ferme finché chi
+cura lo stack non le prova.
 
 ## Ancora da decidere
 

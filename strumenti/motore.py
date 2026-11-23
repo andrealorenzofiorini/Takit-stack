@@ -25,6 +25,7 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -663,7 +664,8 @@ def lancia(comando: List[str], a_secco: bool) -> int:
         return 127
 
 
-COSE_SU_UN_MODULO = ("installa", "spegni", "riavvia", "registro", "aggiorna", "disinstalla", "errori", "cancella-dati")
+COSE_SU_UN_MODULO = ("installa", "spegni", "riavvia", "registro", "aggiorna", "disinstalla", "errori", "cancella-dati",
+                     "prova-versione", "prova-a-fondo")
 
 # ---- "Mostra solo gli errori" (alfa.33): le righe di errore delle ultime 24 ore, da tutto quello che il modulo scrive
 ORE_DEGLI_ERRORI = 24
@@ -845,6 +847,143 @@ def cancella_i_dati(imp: Impianto, s, m: dict, mid: str, installati: dict, base:
     return 0
 
 
+# ---- la prova di compatibilita' di una versione nuova (23/11/2026) -----------------------------------------------------
+# Andrea: "le nuove versioni che vengono pubblicate passino attraverso un controllo di compatibilita' con lo stack e se sono
+# compatibili si puo' procedere all'installazione. Se non sono compatibili compare un messaggio di avviso".
+# La prova la fa un file del modulo (voce "versione.prova" della scheda, formato 13) su una copia separata da quello in
+# uso; qui si decide se farla (memoria, disco), la si ferma se non finisce, si toglie la copia e si annota l'esito.
+MEMINFO = "/proc/meminfo"
+SPAZIO_PER_LA_PROVA_MB = 2048
+SECONDI_PER_MINUTO = 60         # le prove automatiche lo abbassano, per non aspettare minuti veri
+
+
+def memoria_libera_mb() -> int:
+    """La memoria che si puo' ancora usare (disponibile piu' quella di scambio libera), in MB; -1 se non si sa."""
+    valori = {}
+    try:
+        with open(os.environ.get("TAKIT_PROVA_MEMINFO") or MEMINFO, encoding="utf-8") as f:
+            for riga in f:
+                chiave, _, resto = riga.partition(":")
+                if chiave in ("MemAvailable", "SwapFree"):
+                    valori[chiave] = int(resto.split()[0])
+    except (OSError, ValueError, IndexError):
+        return -1
+    return (valori.get("MemAvailable", 0) + valori.get("SwapFree", 0)) // 1024 if valori else -1
+
+
+def togli_la_copia(imp: Impianto, progetto: str) -> None:
+    """Spegne e toglie contenitori, reti e volumi del progetto Docker della copia di prova, comunque sia andata."""
+    for elenca, togli in ((["ps", "-aq"], ["rm", "-f"]), (["network", "ls", "-q"], ["network", "rm"]),
+                          (["volume", "ls", "-q"], ["volume", "rm", "-f"])):
+        try:
+            r = subprocess.run([imp.docker, *elenca, "--filter", f"label=com.docker.compose.project={progetto}"],
+                               capture_output=True, text=True, timeout=120)
+            quali = r.stdout.split()
+            if quali:
+                subprocess.run([imp.docker, *togli, *quali], capture_output=True, timeout=300)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+
+def prova_sulla_copia(imp: Impianto, m: dict, mid: str, versione: str, gancio, a_fondo: bool = False) -> Tuple[str, str]:
+    """Lancia il file di controllo del modulo con una cartella solo sua (e, per la prova a fondo, un progetto Docker solo
+    suo per la copia). Restituisce (esito, perche)."""
+    prova = m["versione"]["prova"]
+    cartella, progetto = os.path.join(imp.dati, ".prova-versione", mid), f"takit-prova-{mid}"
+    togli_la_copia(imp, progetto)                      # i resti di una prova interrotta, se ci sono
+    shutil.rmtree(cartella, ignore_errors=True)
+    os.makedirs(cartella, mode=0o700)
+    minuti = int((prova.get("a_fondo") or {}).get("minuti", 30)) if a_fondo else int(prova.get("minuti", 10))
+    in_piu = {"TAKIT_VERSIONE_DA_PROVARE": versione, "TAKIT_PROVA": cartella,
+              "TAKIT_VERSIONE_IN_USO": aggiornamenti.installata(imp, mid, m),
+              "TAKIT_VERSIONE_PROVATA": str(m["versione"].get("provata") or ""),
+              "TAKIT_GITHUB": imp.github,
+              "TAKIT_PROVA_PROGETTO": progetto, m["versione"]["variabile"]: versione}
+    if a_fondo:
+        in_piu["TAKIT_PROVA_A_FONDO"] = "1"
+    detto = ""
+    try:
+        codice = gancio("prova", file=prova["file"], limite=minuti * SECONDI_PER_MINUTO, in_piu=in_piu)
+        try:
+            with open(os.path.join(cartella, "esito.txt"), encoding="utf-8", errors="replace") as f:
+                detto = (f.read(2000).strip().splitlines() or [""])[0].strip()[:300]
+        except OSError:
+            pass
+    finally:
+        if a_fondo:
+            print("  tolgo la copia di prova...", flush=True)
+        togli_la_copia(imp, progetto)
+        shutil.rmtree(cartella, ignore_errors=True)
+    if codice == 0:
+        return "compatibile", detto or "il controllo è passato"
+    if codice == 1:
+        return "non-compatibile", detto or "il controllo non è passato"
+    if codice == 4:
+        return "da-verificare", detto or "il controllo leggero non basta a dirlo"
+    if codice == 124:
+        return "da-provare", "non ha finito in tempo"
+    return "da-provare", detto or f"si è fermato (codice {codice})"
+
+
+def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool = False) -> int:
+    """"Controlla la compatibilita' della versione nuova" (leggero: parte da solo dopo il controllo degli aggiornamenti)
+    e "Prova la versione nuova su una copia" (a_fondo: solo a mano, per quello che il controllo leggero non sa dire)."""
+    if not aggiornamenti.con_versione(m):
+        print(f"ERRORE: {m['nome']} non ha una versione da controllare.")
+        return 2
+    attuale = aggiornamenti.installata(imp, mid, m)
+    versione = str(((leggi_json(imp.p(*aggiornamenti.FILE)) or {}).get("moduli", {}).get(mid) or {}).get("ultima") or "")
+    if not (versione and aggiornamenti.RE_VERSIONE.match(versione) and aggiornamenti.piu_nuova(versione, attuale)):
+        print(f"ERRORE: per {m['nome']} non risulta una versione nuova da controllare. Lancia prima il controllo degli aggiornamenti.")
+        return 2
+    prova, cartella_modulo = m["versione"].get("prova"), s.cartella_di[mid]
+    if a_fondo and not (prova or {}).get("a_fondo"):
+        print(f"ERRORE: per {m['nome']} la prova su una copia non c'è.")
+        return 2
+    print(f"== {'Prova su una copia' if a_fondo else 'Controllo di compatibilità'}: {m['nome']} {versione} "
+          f"(in uso la {attuale})", flush=True)
+    gia = aggiornamenti.compatibilita(imp, mid, m, versione, cartella_modulo)
+    if gia["esito"] == "compatibile" and not gia["quando"]:
+        esito, perche = "compatibile", gia["perche"]            # provata da chi cura lo stack: non serve altro
+    elif not prova:
+        esito, perche = "da-provare", "per questo modulo il controllo automatico non c'è"
+    else:
+        esito = ""
+        if a_fondo:                                             # la copia usa memoria e disco del server
+            serve, libera = int(prova["a_fondo"].get("memoria_mb", 0)), memoria_libera_mb()
+            try:
+                spazio = shutil.disk_usage(imp.dati).free // (1 << 20)
+            except OSError:
+                spazio = 0
+            if serve and 0 <= libera < serve:
+                print(f"ERRORE: memoria libera {libera} MB, ne servono {serve}: la copia non parte. "
+                      "Riprova quando il server è meno occupato.")
+                return 2
+            if spazio < SPAZIO_PER_LA_PROVA_MB:
+                print(f"ERRORE: spazio libero sul disco {spazio} MB, ne servono {SPAZIO_PER_LA_PROVA_MB}: la copia non parte. "
+                      "Prima \"Libera spazio sul disco\" nella pagina Sistema.")
+                return 2
+        esito, perche = prova_sulla_copia(imp, m, mid, versione, gancio, a_fondo)
+        if a_fondo and esito == "da-provare":
+            # una prova a fondo che non si e' potuta fare non cancella quello che aveva detto il controllo leggero
+            print(f"\n== In breve\n! {m['nome']} {versione}: la prova su una copia non si è potuta fare ({perche}).")
+            return 1
+    prima = aggiornamenti.scrivi_la_prova(imp, mid, versione, esito, perche, cartella_modulo)
+    riga = aggiornamenti.come_si_dice(m["nome"], versione, {"esito": esito, "perche": perche}, bool(prova))
+    if (esito in ("compatibile", "non-compatibile", "da-verificare") and os.environ.get("TAKIT_PROVA_SENZA_POSTA") != "1"
+            and (prima.get("versione"), prima.get("esito")) != (versione, esito)):
+        aggiornamenti.annuncia(imp, f"{m['nome']} {versione} " + {"compatibile": "compatibile", "non-compatibile": "non compatibile",
+                                                                   "da-verificare": "da verificare"}[esito], riga)
+    print("\n== In breve")
+    if esito == "compatibile":
+        print(f"✔ {riga}.")
+    elif esito in ("non-compatibile", "da-verificare"):
+        print(f"! {riga}. Resta la {attuale}.")
+    else:
+        print(f"! {m['nome']} {versione}: il controllo di compatibilità non si è potuto fare ({perche}): si riprova stanotte.")
+    return 0
+
+
 def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     """Installa, spegne, riavvia, disinstalla un solo modulo, o ne mostra il registro. Gli altri moduli non
     vengono toccati."""
@@ -907,10 +1046,12 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             return 1
         return 0
 
-    def gancio(quale: str) -> int:
+    def gancio(quale: str, file: Optional[str] = None, in_piu: Optional[Dict[str, str]] = None, limite: int = 0) -> int:
         """Lancia, se la scheda lo prevede, il file del modulo da eseguire prima ("prepara") o dopo ("dopo")
-        l'accensione: e' li' che un modulo fa quello che Docker Compose da solo non sa fare."""
-        file = m["servizi"].get(quale)
+        l'accensione: e' li' che un modulo fa quello che Docker Compose da solo non sa fare. Con "file" lancia quel file
+        (la prova di compatibilita'), con "in_piu" gli da' qualcosa in piu' nell'ambiente, con "limite" (secondi) lo
+        ferma, con tutto quello che ha lanciato, se non finisce in tempo."""
+        file = file or m["servizi"].get(quale)
         if not file:
             return 0
         percorso, perche = file_sicuro(s.cartella_di[mid], file)
@@ -933,9 +1074,25 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         caricato = (leggi_json(imp.p("pacchetti.json")) or {}).get(mid)
         if isinstance(caricato, dict) and isinstance(caricato.get("nome"), str):
             ambiente["TAKIT_PACCHETTO"] = os.path.join(imp.dati, mid, "pacchetto", caricato["nome"])
+        ambiente.update(in_piu or {})
         sys.stdout.flush()
         try:
-            return subprocess.run(["/bin/bash", percorso], cwd=s.cartella_di[mid], env=ambiente).returncode
+            if not limite:
+                return subprocess.run(["/bin/bash", percorso], cwd=s.cartella_di[mid], env=ambiente).returncode
+            # un gruppo di processi suo: allo scadere si ferma anche quello che ha lanciato (Docker compreso)
+            p = subprocess.Popen(["/bin/bash", percorso], cwd=s.cartella_di[mid], env=ambiente, start_new_session=True)
+            try:
+                return p.wait(timeout=limite)
+            except subprocess.TimeoutExpired:
+                for segnale in (signal.SIGTERM, signal.SIGKILL):
+                    try:
+                        os.killpg(p.pid, segnale)
+                        p.wait(timeout=10)
+                        break
+                    except (OSError, subprocess.TimeoutExpired):
+                        continue
+                print(f"ERRORE: {file} non ha finito in tempo: l'ho fermato.")
+                return 124
         except OSError as e:
             print(f"ERRORE: non riesco a lanciare {file}: {e.strerror}")
             return 127
@@ -966,6 +1123,8 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     if fai != "installa" and mid not in installati:
         print(f"ERRORE: {m['nome']} non è installato.")
         return 2
+    if fai in ("prova-versione", "prova-a-fondo"):
+        return prova_la_versione(imp, s, m, mid, gancio, a_fondo=fai == "prova-a-fondo")
     if fai == "disinstalla":
         # Solo i moduli aggiuntivi: senza uno necessario il sistema non funziona, quindi quelli si spengono e basta.
         if mid not in moduli_aggiuntivi(s, imp):
@@ -1017,6 +1176,16 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         nuova, vecchia = trovata.get("ultima", ""), aggiornamenti.installata(imp, mid, m) if aggiornamenti.con_versione(m) else ""
         if not (vecchia and nuova and aggiornamenti.RE_VERSIONE.match(nuova) and aggiornamenti.piu_nuova(nuova, vecchia)):
             print(f"ERRORE: per {m['nome']} non risulta una versione nuova. Lancia prima il controllo degli aggiornamenti.")
+            return 2
+        # (23/11/2026) si installa solo una versione compatibile: provata con lo stack, o passato il controllo di
+        # compatibilita' (o la prova su una copia)
+        c = aggiornamenti.compatibilita(imp, mid, m, nuova, s.cartella_di[mid])
+        if c["esito"] != "compatibile":
+            print(f"ERRORE: la {nuova} di {m['nome']} "
+                  + {"non-compatibile": f"non è compatibile con lo stack ({c['perche']})",
+                     "da-verificare": f"è da verificare prima di installarla ({c['perche']})"}.get(
+                         c["esito"], "non ha ancora passato il controllo di compatibilità con lo stack")
+                  + f": non la installo. Resta la {vecchia}.")
             return 2
         print(f"== Aggiornamento di {m['nome']}: dalla {vecchia} alla {nuova}", flush=True)
         scelte = leggi_json(imp.p(*aggiornamenti.VERSIONI))

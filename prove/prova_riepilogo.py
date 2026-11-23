@@ -51,7 +51,7 @@ class CoseDaFare(unittest.TestCase):
         ordine = [r.index("v.append(conti);p.append(v);"), r.index('z.id="da-fare"'), r.index('srv.id="server"'), r.index('gruppo("Sistema"')]
         self.assertEqual(ordine, sorted(ordine))
         # dalla piu' urgente: moduli fermi, versioni nuove, riavvio, pezzi non in uso, secondo accesso
-        cose = [r.index(x) for x in ("for(const x of giu)cose.push(", "stato.stack.nuove>0){const a=delSistema", "x.versione.nuova&&x.versione.controllata!==false&&eInstallato(x)",
+        cose = [r.index(x) for x in ("for(const x of giu)cose.push(", "stato.stack.nuove>0){const a=delSistema", "stato.moduli.filter(x=>x.versione&&x.versione.nuova&&eInstallato(x))",
                                      "stato.server.riavvio){const a=delSistema", "filter(x=>x.senza)", "if(acc&&acc.aperto)cose.push(")]
         self.assertEqual(cose, sorted(cose))
 

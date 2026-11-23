@@ -16,6 +16,7 @@ RADICE = os.path.dirname(QUI)
 sys.path.insert(0, os.path.join(RADICE, "strumenti"))
 sys.path.insert(0, QUI)
 
+import aggiornamenti  # noqa: E402
 import finto  # noqa: E402
 import impianto as lib  # noqa: E402
 import motore  # noqa: E402
@@ -1858,6 +1859,9 @@ class ServiziDiSistema(Banco):
 
     def trovata(self, versione):
         lib.scrivi_json(self.imp.p("aggiornamenti.json"), {"moduli": {"radio": {"ultima": versione, "nuova": True}}}, 0o644)
+        # (23/11/2026) si installano solo le versioni compatibili: qui come se la prova sulla copia fosse passata
+        aggiornamenti.scrivi_la_prova(self.imp, "radio", versione, "compatibile", "prova finta",
+                                      lib.carica_stack(self.imp).cartella_di["radio"])
 
     def test_aggiorna_e_se_non_riesce_rimette_quella_di_prima(self):
         self.assertEqual(self.fai("radio", "installa")[0], 0)

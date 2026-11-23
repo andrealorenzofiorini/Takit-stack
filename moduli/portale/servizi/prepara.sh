@@ -59,7 +59,10 @@ else
     echo "  ✔ versione $V scaricata: e' il codice provato con lo stack"
   else
     echo "  ✔ versione $V scaricata (codice ${codice:0:12})"
-    echo "  ! Questa versione non e' tra quelle provate con lo stack: l'hai autorizzata tu dalla console."
+    # (23/11/2026) una versione che chi cura lo stack non ha ancora provato si installa solo se ha passato il
+    # controllo di compatibilita' su questo server (prova/prova-versione.sh)
+    echo "  ! Questa versione non e' tra quelle provate da chi cura lo stack: si installa perche' ha passato il"
+    echo "    controllo di compatibilita' su questo server."
   fi
 fi
 # Il file dei servizi di questo modulo ricalca quello ufficiale. Se questa versione ne porta uno diverso,

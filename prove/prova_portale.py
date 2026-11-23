@@ -107,7 +107,7 @@ class PercorsiAperti(unittest.TestCase):
                 self.assertTrue(self.errori(aperti=cattivi))
 
     def test_il_formato_5_resta_valido_anche_ora_che_le_schede_nuove_nascono_nel_6(self):
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI), (12, (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)))
+        self.assertEqual((controlla.FORMATO, controlla.FORMATI), (13, (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)))
         self.assertIn("sorgente-ufficiale", controlla.USI)
 
 
@@ -358,7 +358,8 @@ exit 0
         self.versione_voluta = "9.9.2"
         r = self.prepara()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("non e' tra quelle provate con lo stack", r.stdout)
+        # (23/11/2026) si installa perche' la prova di compatibilita' su questo server e' passata
+        self.assertIn("non e' tra quelle provate da chi cura lo stack: si installa perche' ha passato il", r.stdout)
         self.assertIn(nuovo[:12], r.stdout)
         with open(self.portale("sorgente", "9.9.2.commit")) as f:
             self.assertEqual(f.read().strip(), nuovo)

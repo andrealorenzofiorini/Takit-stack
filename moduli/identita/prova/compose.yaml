@@ -1,0 +1,72 @@
+# La copia di prova del login, per la prova di compatibilita' di una versione nuova di Authentik (23/11/2026).
+# La accende prova-versione.sh, con un nome di progetto suo (TAKIT_PROVA_PROGETTO); la spegne e la toglie il motore.
+# Una rete chiusa: nessuna porta sul server, niente internet, nessun contatto con il login in uso. Il database e' una
+# copia di quello vero, in una cartella che il motore cancella alla fine. Ricalca servizi/compose.yaml: se cambia
+# quello, va cambiato anche questo.
+x-ambiente: &ambiente
+  AUTHENTIK_SECRET_KEY: ${IDENTITA_CHIAVE_SEGRETA:?}
+  AUTHENTIK_POSTGRESQL__HOST: identita-db
+  AUTHENTIK_POSTGRESQL__NAME: authentik
+  AUTHENTIK_POSTGRESQL__USER: authentik
+  AUTHENTIK_POSTGRESQL__PASSWORD: ${IDENTITA_DB_PASSWORD:?}
+  AUTHENTIK_WEB__BASE_URL: https://authentik.${TAKIT_DOMINIO:?}
+  TAKIT_ELENCO_PASSWORD: ${LDAP_SERVIZIO_PASSWORD:?}
+  TAKIT_ELENCO_CHIAVE: ${IDENTITA_TOKEN_LDAP:?}
+  TAKIT_GESTIONE_CHIAVE: ${IDENTITA_TOKEN_GESTIONE:?}
+
+services:
+  identita-db:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${IDENTITA_DB_PASSWORD:?}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d authentik -U authentik"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    volumes:
+      - ${TAKIT_PROVA:?}/database:/var/lib/postgresql/data
+    networks: [prova]
+  identita-server:
+    image: ghcr.io/goauthentik/server:${IDENTITA_VERSIONE:?}
+    command: server
+    shm_size: 512mb
+    environment: *ambiente
+    volumes:
+      - ${TAKIT_PROVA:?}/media:/media
+      - ${TAKIT_MOTORE:?}/login:/blueprints/takit:ro
+    depends_on:
+      identita-db:
+        condition: service_healthy
+    networks: [prova]
+  identita-worker:
+    image: ghcr.io/goauthentik/server:${IDENTITA_VERSIONE:?}
+    command: worker
+    shm_size: 512mb
+    environment: *ambiente
+    volumes:
+      - ${TAKIT_PROVA:?}/media:/media
+      - ${TAKIT_PROVA:?}/certs:/certs
+      - ${TAKIT_MOTORE:?}/login:/blueprints/takit:ro
+    depends_on:
+      identita-db:
+        condition: service_healthy
+    networks: [prova]
+  identita-ldap:
+    image: ghcr.io/goauthentik/ldap:${IDENTITA_VERSIONE:?}
+    environment:
+      AUTHENTIK_HOST: http://identita-server:9000
+      AUTHENTIK_INSECURE: "true"
+      AUTHENTIK_TOKEN: ${IDENTITA_TOKEN_LDAP:?}
+    networks:
+      prova:
+        aliases:
+          - takit-elenco        # come nel login vero: la prova dell'elenco lo cerca con questo nome
+    depends_on:
+      - identita-server
+
+networks:
+  prova:
+    internal: true

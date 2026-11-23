@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# Controllo di compatibilita' di una versione nuova di Authentik con lo stack (23/11/2026).
+#
+# Leggero (parte da solo dopo il controllo degli aggiornamenti): non scarica e non accende nulla, applica le regole di
+# Authentik.
+#   - Le correzioni di una versione principale (2026.8.6, 2026.8.7...) contengono solo riparazioni: quelle della
+#     principale in uso, o di una che chi cura lo stack ha gia' verificato, sono compatibili.
+#   - Si sale una versione principale alla volta (2026.8 -> 2026.11 -> 2027.2): saltarne una non e' compatibile.
+#     Quali principali sono uscite lo dice l'elenco dei rilasci su GitHub, non un calendario.
+#   - Una versione principale nuova puo' cambiare quello che lo stack usa: le regole non bastano. Esce con 4, "da
+#     verificare": la verifica chi cura lo stack, oppure "Prova su una copia".
+#
+# A fondo (TAKIT_PROVA_A_FONDO=1, solo a mano: "Prova su una copia"). Il login in uso non viene toccato: si accende la
+# versione nuova con una COPIA del suo database, su una rete chiusa (compose.yaml, qui accanto), e le si fanno le
+# domande che lo stack fa al login:
+#   - parte, anche dopo aver aggiornato la copia del database alla sua forma;
+#   - applica i file che lo stack le scrive (le pagine protette, l'elenco LDAP, la chiave della gestione);
+#   - la chiave della gestione e' ancora di un amministratore (e' quella del portale);
+#   - nelle impostazioni c'e' l'indirizzo pubblico del login (dalla 2026.11 senza non parte);
+#   - l'elenco LDAP lavora dalla sua memoria e risponde all'utente di servizio come al TAK Server.
+# Usa circa 1,6 GB di memoria per qualche decina di minuti: meglio sul server di prova.
+#
+# Esce con 0 se la versione e' compatibile, 1 se non lo e', 4 se e' da verificare, 3 se il controllo non si e' potuto
+# fare. Il motivo, in una riga, in $TAKIT_PROVA/esito.txt. La copia la spegne e la cancella il motore, comunque vada.
+set -uo pipefail
+: "${TAKIT_VERSIONE_DA_PROVARE:?questo file lo lancia il motore}" "${TAKIT_PROVA:?}"
+QUI=$(cd "$(dirname "$0")" && pwd)
+D=${TAKIT_DOCKER:-docker}
+V=$TAKIT_VERSIONE_DA_PROVARE
+IN_USO=${TAKIT_VERSIONE_IN_USO:-}
+A_FONDO=${TAKIT_PROVA_A_FONDO:-}
+
+esito() {   # codice, motivo
+  printf '%s\n' "$2" > "$TAKIT_PROVA/esito.txt"
+  if [ "$1" = 0 ]; then echo "  ✔ $2"; else echo "  ! $2"; fi
+  exit "$1"
+}
+
+echo "== Authentik $V con lo stack (in uso la ${IN_USO:-?})"
+
+# --- le regole: STESSA (correzione della principale in uso), VERIFICATA (correzione di una principale gia' verificata),
+# SALTO <principale> (ne salta una uscita nel frattempo), NUOVA (la principale dopo quella in uso), NONSO <perche'>
+regola=$(TAKIT_GITHUB="${TAKIT_GITHUB:-https://api.github.com}" python3 -I - "$IN_USO" "${TAKIT_VERSIONE_PROVATA:-}" "$V" <<'PY'
+import json, os, re, sys, urllib.request
+def principale(v):
+    p = v.split(".")
+    return int(p[0]), int(p[1])
+try:
+    in_uso, nuova = principale(sys.argv[1]), principale(sys.argv[3])
+except (ValueError, IndexError):
+    print("NONSO non capisco i numeri di versione"); raise SystemExit
+try:
+    provata = principale(sys.argv[2])
+except (ValueError, IndexError):
+    provata = None
+if nuova == in_uso:
+    print("STESSA %d.%d" % nuova); raise SystemExit
+# le principali uscite tra quella in uso e quella nuova: dall'elenco dei rilasci, non da un calendario (Authentik e'
+# passato da una ogni due mesi a una ogni tre)
+try:
+    richiesta = urllib.request.Request(os.environ["TAKIT_GITHUB"] + "/repos/goauthentik/authentik/releases?per_page=100",
+                                       headers={"User-Agent": "takit-stack", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(richiesta, timeout=20) as r:
+        rilasci = json.loads(r.read(16 << 20).decode("utf-8"))
+except Exception as e:  # noqa: BLE001
+    print("NONSO l'elenco dei rilasci di Authentik non si legge (%s)" % type(e).__name__); raise SystemExit
+uscite = set()
+for x in rilasci if isinstance(rilasci, list) else []:
+    m = re.match(r"^version/(\d+)\.(\d+)\.\d+$", str((x or {}).get("tag_name", "")))
+    if m and not x.get("draft") and not x.get("prerelease"):
+        uscite.add((int(m.group(1)), int(m.group(2))))
+in_mezzo = sorted(p for p in uscite if in_uso < p < nuova)
+if in_mezzo:
+    print("SALTO %d.%d" % in_mezzo[0])
+elif provata == nuova:
+    print("VERIFICATA %d.%d" % nuova)
+else:
+    print("NUOVA %d.%d" % nuova)
+PY
+) || regola="NONSO le regole non si sono potute applicare"
+case "$regola" in
+  SALTO\ *)
+    esito 1 "dalla $IN_USO alla $V si salta la ${regola#SALTO }: Authentik si aggiorna una versione principale alla volta" ;;
+  STESSA\ *)
+    [ "$A_FONDO" = 1 ] || esito 0 "correzione della ${regola#STESSA } in uso: nelle correzioni Authentik mette solo riparazioni" ;;
+  VERIFICATA\ *)
+    [ "$A_FONDO" = 1 ] || esito 0 "la versione principale ${regola#VERIFICATA } è già verificata da chi cura lo stack e questa è una sua correzione" ;;
+  NUOVA\ *)
+    [ "$A_FONDO" = 1 ] || esito 4 "è una versione principale nuova: può cambiare quello che lo stack usa. Va provata su una copia (meglio sul server di prova) o verificata da chi cura lo stack" ;;
+  *) esito 3 "${regola#NONSO }" ;;
+esac
+
+# --- a fondo: la versione nuova su una copia del login
+: "${TAKIT_PROVA_PROGETTO:?}" "${TAKIT_SEGRETI:?}" "${TAKIT_DOMINIO:?}" "${TAKIT_MOTORE:?}"
+export IDENTITA_VERSIONE="$V" TAKIT_PROVA TAKIT_DOMINIO TAKIT_MOTORE
+DB_VERO=takit-identita-db-1
+DB="$TAKIT_PROVA_PROGETTO-identita-db-1"
+SERVER="$TAKIT_PROVA_PROGETTO-identita-server-1"
+ATTESA_AVVIO=${TAKIT_PROVA_ATTESA_AVVIO:-1200}      # la prima partenza aggiorna la copia del database: puo' volerci
+ATTESA_FILE=${TAKIT_PROVA_ATTESA_FILE:-600}
+ATTESA_ELENCO=${TAKIT_PROVA_ATTESA_ELENCO:-300}
+PAUSA=${TAKIT_PROVA_PAUSA:-10}
+
+copia() { "$D" compose --project-name "$TAKIT_PROVA_PROGETTO" --project-directory "$QUI" --env-file "$TAKIT_SEGRETI" \
+            -f "$QUI/compose.yaml" "$@"; }
+segreto() { sed -n "s/^$1=//p" "$TAKIT_SEGRETI" | head -n 1; }
+# un programma Python dentro la copia (quello di Authentik), letto da stdin
+python_nella_copia() {
+  "$D" exec -i "$@" "$SERVER" sh -c 'for p in /ak-root/.venv/bin/python /ak-root/venv/bin/python python3 python; do
+      if command -v "$p" >/dev/null 2>&1; then exec "$p" -; fi
+    done
+    echo "ASPETTA nel contenitore di Authentik non trovo python"; exit 3'
+}
+ultima_riga_di_errore() {
+  "$D" logs --tail 60 "$SERVER" 2>&1 | grep -iE "error|exception|fatal|required" | tail -n 1 | cut -c1-180
+}
+
+echo "== Authentik $V su una copia del login di questo server"
+
+# --- le immagini
+echo "  scarico le immagini della $V..."
+copia pull -q identita-server identita-ldap > "$TAKIT_PROVA/scarico.log" 2>&1 \
+  || esito 3 "le immagini di Authentik $V non si scaricano: forse non sono ancora pubblicate"
+
+# --- la copia del database
+echo "  copio il database del login..."
+mkdir -p "$TAKIT_PROVA/database" "$TAKIT_PROVA/media" "$TAKIT_PROVA/certs"
+"$D" exec "$DB_VERO" pg_dump -U authentik authentik > "$TAKIT_PROVA/authentik.sql" 2>/dev/null && [ -s "$TAKIT_PROVA/authentik.sql" ] \
+  || esito 3 "il database del login in uso non si copia (risponde?)"
+copia up -d identita-db > "$TAKIT_PROVA/avvio.log" 2>&1 || esito 3 "la copia del database non si accende"
+pronto=""
+for _ in $(seq 1 60); do
+  if "$D" exec "$DB" pg_isready -q -U authentik -d authentik >/dev/null 2>&1; then pronto=1; break; fi
+  sleep 2
+done
+[ -n "$pronto" ] || esito 3 "la copia del database non risponde"
+"$D" exec -i "$DB" psql -q -v ON_ERROR_STOP=1 -U authentik -d authentik < "$TAKIT_PROVA/authentik.sql" > "$TAKIT_PROVA/carico.log" 2>&1 \
+  || esito 3 "la copia del database non si carica"
+rm -f "$TAKIT_PROVA/authentik.sql"
+
+# --- la versione nuova, sulla copia
+echo "  accendo Authentik $V sulla copia (la prima partenza aggiorna il database: qualche minuto)..."
+copia up -d identita-server identita-worker identita-ldap >> "$TAKIT_PROVA/avvio.log" 2>&1 \
+  || esito 3 "Docker non riesce ad accendere la copia di Authentik $V"
+inizio=$SECONDS
+while :; do
+  if [ "$("$D" inspect -f '{{.State.Running}}' "$SERVER" 2>/dev/null)" != "true" ]; then
+    riga=$(ultima_riga_di_errore)
+    esito 1 "Authentik $V non parte con i dati di questo server${riga:+: $riga}"
+  fi
+  if python_nella_copia >/dev/null 2>&1 <<'PY'
+import urllib.request
+urllib.request.urlopen("http://localhost:9000/-/health/ready/", timeout=5)
+PY
+  then break; fi
+  if [ $((SECONDS - inizio)) -ge "$ATTESA_AVVIO" ]; then
+    riga=$(ultima_riga_di_errore)
+    esito 1 "Authentik $V non è pronto dopo $((ATTESA_AVVIO / 60)) minuti${riga:+: $riga}"
+  fi
+  sleep "$PAUSA"
+done
+echo "  ✔ Authentik $V è partito sulla copia"
+
+# --- le domande dello stack
+riga=$(CHIAVE="$(segreto IDENTITA_TOKEN_GESTIONE)" ATTESO="https://authentik.$TAKIT_DOMINIO" ATTESA="$ATTESA_FILE" \
+         python_nella_copia -e CHIAVE -e ATTESO -e ATTESA < "$QUI/controlla.py" 2>/dev/null | tail -n 1)
+case "$riga" in
+  OK) echo "  ✔ applica i file dello stack; chiave della gestione, indirizzo pubblico ed elenco a posto" ;;
+  NO\ *) esito 1 "Authentik $V: ${riga#NO }" ;;
+  *) motivo=${riga#ASPETTA }
+     esito 3 "la copia di Authentik $V non ha risposto alle domande dello stack (${motivo:-nessuna risposta})" ;;
+esac
+
+# --- l'elenco, con l'utente di servizio, come il TAK Server
+echo "  provo l'elenco LDAP della $V con l'utente di servizio..."
+inizio=$SECONDS
+while :; do
+  elenco=$(P="$(segreto LDAP_SERVIZIO_PASSWORD)" python_nella_copia -e P < "$QUI/../servizi/elenco/prova.py" 2>/dev/null | tail -n 1)
+  case "$elenco" in PRONTO\ *) break ;; esac
+  if [ $((SECONDS - inizio)) -ge "$ATTESA_ELENCO" ]; then
+    esito 1 "l'elenco LDAP di Authentik $V non risponde all'utente di servizio come al TAK Server (${elenco:-nessuna risposta})"
+  fi
+  sleep "$PAUSA"
+done
+echo "  ✔ l'elenco risponde: ${elenco#PRONTO }"
+esito 0 "Authentik $V parte con una copia dei dati di questo server e fa tutto quello che lo stack gli chiede"

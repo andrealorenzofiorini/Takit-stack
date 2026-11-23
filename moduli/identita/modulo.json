@@ -1,5 +1,5 @@
 {
-  "formato": 9,
+  "formato": 13,
   "id": "identita",
   "nome": "Login unico (Authentik)",
   "icona": "chiave",
@@ -30,5 +30,6 @@
      "descrizione": "È il rimedio quando l'elenco non accetta più il TAK Server: lo fa ripartire e lo ricontrolla. Per qualche secondo il TAK Server non legge utenti e gruppi. Lo stack lo preme anche da solo, se l'elenco non va da dieci minuti.",
      "file": "azioni/riavvia-elenco.sh", "argomenti": []}
   ],
-  "versione": {"variabile": "IDENTITA_VERSIONE", "provata": "2026.8.6", "novita": {"github": "goauthentik/authentik", "togli": "version/"}}
+  "versione": {"variabile": "IDENTITA_VERSIONE", "provata": "2026.8.6", "novita": {"github": "goauthentik/authentik", "togli": "version/"},
+               "prova": {"file": "prova/prova-versione.sh", "minuti": 2, "a_fondo": {"memoria_mb": 1600, "minuti": 45}}}
 }

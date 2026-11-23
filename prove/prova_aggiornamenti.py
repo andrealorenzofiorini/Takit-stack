@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import threading
+import time
 import unittest
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -145,30 +146,221 @@ class Aggiornamenti(unittest.TestCase):
                          {"installata": "1.2.0", "ultima": "1.3.0", "nuova": True})
         self.assertIsNone(per_id["altro"]["versione"])
 
-    def test_una_versione_non_ancora_controllata_si_vede_ma_non_si_propone(self):
-        """(23/11/2026) Andrea: "l'ideale sarebbe un sistema che si autoregola". La console propone tra le cose da fare
-        solo le versioni che chi cura lo stack ha controllato (la scheda le da' come provate); le altre si vedono."""
+    # ---- il controllo di compatibilita' di una versione nuova (23/11/2026) -------------------------------------------
+    # Andrea, 12:42: "le nuove versioni che vengono pubblicate passino attraverso un controllo di compatibilita' con lo
+    # stack e se sono compatibili si puo' procedere all'installazione. Se non sono compatibili compare un messaggio di
+    # avviso che dice nuova versione disponibile ma non compatibile." E alle 13:15: "un modo in cui non vengono consumate
+    # un sacco di risorse da parte del server e fa solo un controllo di compatibilita' senza prove particolari".
+
+    def con_la_prova(self, codice=0, motivo="la versione nuova e' compatibile", attesa=0, a_fondo=None, codice_a_fondo=0):
+        """La scheda del modulo dice come si controlla una versione nuova; il file di controllo annota l'ambiente che vede.
+        Con TAKIT_PROVA_A_FONDO=1 (la prova su una copia, solo a mano) esce con codice_a_fondo."""
+        cartella = os.path.join(self.imp.radice, "moduli", "login")
+        with open(os.path.join(cartella, "modulo.json")) as f:
+            scheda = json.load(f)
+        scheda["formato"] = 13
+        scheda["versione"]["prova"] = {"file": "prova/prova.sh", "minuti": 1}
+        if a_fondo:
+            scheda["versione"]["prova"]["a_fondo"] = a_fondo
+        with open(os.path.join(cartella, "modulo.json"), "w") as f:
+            json.dump(scheda, f)
+        os.makedirs(os.path.join(cartella, "prova"), exist_ok=True)
+        with open(os.path.join(cartella, "prova", "prova.sh"), "w") as f:
+            f.write(f"""echo "prova $TAKIT_VERSIONE_DA_PROVARE $LOGIN_VERSIONE $TAKIT_VERSIONE_IN_USO $TAKIT_VERSIONE_PROVATA a_fondo=${{TAKIT_PROVA_A_FONDO:-no}} $TAKIT_PROVA" >> {self.chiamate}
+echo "github $TAKIT_GITHUB" >> {self.chiamate}
+[ -d "$TAKIT_PROVA" ] && [ -z "$(ls -A "$TAKIT_PROVA")" ] || exit 9
+if [ "${{TAKIT_PROVA_A_FONDO:-}}" = 1 ]; then echo "la copia risponde" > "$TAKIT_PROVA/esito.txt"; exit {codice_a_fondo}; fi
+sleep {attesa}
+echo "{motivo}" > "$TAKIT_PROVA/esito.txt"
+exit {codice}
+""")
+        with open(os.path.join(self.dati["lavoro"], "..", "meminfo"), "w") as f:
+            f.write("MemTotal: 8000000 kB\nMemAvailable: 1048576 kB\nSwapFree: 1048576 kB\n")
+        os.environ["TAKIT_PROVA_MEMINFO"] = os.path.join(self.dati["lavoro"], "..", "meminfo")
+        self.addCleanup(os.environ.pop, "TAKIT_PROVA_MEMINFO", None)
+
+    def chiamato(self):
+        """Quello che Docker e il file di controllo hanno annotato; niente se nessuno e' stato chiamato."""
+        if not os.path.exists(self.chiamate):
+            return ""
+        with open(self.chiamate) as f:
+            return f.read()
+
+    def stato_della_versione(self):
+        return {m["id"]: m for m in c.genera_stato(self.imp)["moduli"]}["login"]["versione"]
+
+    def posta_arrivata(self):
+        import quopri
+        return [quopri.decodestring(x.encode()).decode() for x in self.posta.arrivate]
+
+    def test_il_controllo_si_fa_subito_e_solo_le_versioni_compatibili_si_installano(self):
+        self.con_la_prova(motivo="si accende come lo stack si aspetta")
+        self.motore("installa")
+        self.assertEqual(self.motore("aggiorna")[0], 2)                   # non c'e' ancora nessuna versione nuova
+        os.unlink(self.chiamate)
+        codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
+        # il controllo e' leggero: si fa subito, dopo quello degli aggiornamenti, e il verdetto sta gia' nel risultato
+        self.assertIn("controllo la compatibilità di Login 1.3.0 con lo stack...", testo)
+        self.assertIn("Login: è uscita la 1.3.0, compatibile con lo stack: si può installare (installata 1.2.0)", testo)
+        cartella = os.path.join(self.dati["dati"], ".prova-versione", "login")
+        chiamate = self.chiamato().split("\n")
+        self.assertIn(f"prova 1.3.0 1.3.0 1.2.0 1.2.0 a_fondo=no {cartella}", chiamate)
+        self.assertIn(f"github {self.imp.github}", chiamate)
+        self.assertFalse(os.path.exists(cartella))                         # la cartella del controllo non resta
+        # una sola email, con il verdetto
+        arrivate = self.posta_arrivata()
+        self.assertEqual(len(arrivate), 1)
+        self.assertIn("Login: è uscita la 1.3.0, compatibile con lo stack: si può installare (installata 1.2.0)", arrivate[0])
+        v = self.stato_della_versione()
+        self.assertEqual((v["nuova"], v["si_prova"], v["a_fondo"], v["compatibilita"]["esito"]), (True, True, None, "compatibile"))
+        self.assertEqual(v["compatibilita"]["perche"], "si accende come lo stack si aspetta")
+        # il giorno dopo non si rifa' e non si riscrive
+        os.unlink(self.chiamate)
+        codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertNotIn("prova 1.3.0", self.chiamato())
+        self.assertEqual(len(self.posta.arrivate), 1)
+        codice, testo = self.motore("aggiorna")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("dalla 1.2.0 alla 1.3.0", testo)
+
+    def test_una_versione_non_compatibile_si_annuncia_e_non_si_installa(self):
+        self.con_la_prova(codice=1, motivo="si accende in un modo diverso da quello che lo stack conosce")
         self.motore("installa")
         codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
-        self.assertEqual(codice, 0, testo)
-        self.assertIn("è uscita la 1.3.0 (non ancora controllata con lo stack: per ora non installarla)", testo)
-        import quopri
-        self.assertIn("non ancora controllata con lo stack", quopri.decodestring(self.posta.arrivate[0].encode()).decode())
-        versione = {m["id"]: m for m in c.genera_stato(self.imp)["moduli"]}["login"]["versione"]
-        self.assertEqual({k: versione[k] for k in ("nuova", "provata", "controllata")},
-                         {"nuova": True, "provata": "1.2.0", "controllata": False})
-        # chi cura lo stack la legge e aggiorna la scheda: con l'aggiornamento dello stack diventa una cosa da fare
-        self.cambia_la_versione_provata("1.3.0")
-        versione = {m["id"]: m for m in c.genera_stato(self.imp)["moduli"]}["login"]["versione"]
-        self.assertEqual((versione["nuova"], versione["controllata"]), (True, True))
+        self.assertIn("Login: nuova versione 1.3.0 disponibile, ma non compatibile (si accende in un modo diverso da quello "
+                      "che lo stack conosce) (installata 1.2.0)", testo)
+        self.assertIn("ma non compatibile", self.posta_arrivata()[-1])
+        v = self.stato_della_versione()
+        self.assertEqual((v["compatibilita"]["esito"], v["compatibilita"]["perche"]),
+                         ("non-compatibile", "si accende in un modo diverso da quello che lo stack conosce"))
+        codice, testo = self.motore("aggiorna")
+        self.assertEqual(codice, 2)
+        self.assertIn("non è compatibile con lo stack (si accende in un modo diverso", testo)
+        self.assertIn("Resta la 1.2.0.", testo)
+        # "Ricontrolla" dalla console: stesso verdetto, nessuna email in piu'
+        codice, testo = self.motore("prova-versione")
+        self.assertIn("! Login: nuova versione 1.3.0 disponibile, ma non compatibile (si accende in un modo diverso da quello "
+                      "che lo stack conosce). Resta la 1.2.0.", testo)
+        self.assertEqual(len(self.posta.arrivate), 1)
+        # se un aggiornamento dello stack cambia i file del modulo, il controllo vale piu': si rifa'
+        with open(os.path.join(self.imp.radice, "moduli", "login", "servizi", "compose.yaml"), "a") as f:
+            f.write("# preparato per la 1.3.0\n")
+        self.assertEqual(self.stato_della_versione()["compatibilita"]["esito"], "da-provare")
+
+    def test_quello_che_il_controllo_leggero_non_sa_dire_si_prova_su_una_copia_solo_a_mano(self):
+        self.con_la_prova(codice=4, motivo="è una versione principale nuova", a_fondo={"memoria_mb": 100, "minuti": 1})
+        self.motore("installa")
         codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
-        self.assertNotIn("non ancora controllata", testo)
-        # e nella pagina: nel Riepilogo solo le controllate; nella pagina del modulo l'altra si vede, con una conferma che dice il rischio
+        self.assertIn("Login: nuova versione 1.3.0 disponibile, da verificare prima di installarla (è una versione principale "
+                      "nuova) (installata 1.2.0)", testo)
+        self.assertNotIn("a_fondo=1", self.chiamato())                    # da sola, la copia non parte mai
+        v = self.stato_della_versione()
+        self.assertEqual((v["compatibilita"]["esito"], v["a_fondo"]), ("da-verificare", {"memoria_mb": 100, "minuti": 1}))
+        codice, testo = self.motore("aggiorna")
+        self.assertEqual(codice, 2)
+        self.assertIn("è da verificare prima di installarla (è una versione principale nuova): non la installo", testo)
+        # nemmeno di notte
+        lavori = self.imp.p(*c.LAVORI)
+        self.zitto(c.cmd_notte, self.imp)
+        self.assertEqual(os.listdir(lavori) if os.path.isdir(lavori) else [], [])
+        # poca memoria: la copia non parte, e il verdetto di prima resta
+        with open(os.environ["TAKIT_PROVA_MEMINFO"], "w") as f:
+            f.write("MemAvailable: 40960 kB\nSwapFree: 10240 kB\n")
+        os.unlink(self.chiamate)
+        codice, testo = self.motore("prova-a-fondo")
+        self.assertEqual(codice, 2)
+        self.assertIn("memoria libera 50 MB, ne servono 100: la copia non parte", testo)
+        self.assertNotIn("a_fondo=1", self.chiamato())
+        self.assertEqual(self.stato_della_versione()["compatibilita"]["esito"], "da-verificare")
+        # con la memoria: la prova su una copia, e il suo verdetto
+        with open(os.environ["TAKIT_PROVA_MEMINFO"], "w") as f:
+            f.write("MemAvailable: 2097152 kB\nSwapFree: 0 kB\n")
+        codice, testo = self.motore("prova-a-fondo")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("== Prova su una copia: Login 1.3.0", testo)
+        self.assertIn("a_fondo=1", self.chiamato())
+        self.assertIn("ps -aq --filter label=com.docker.compose.project=takit-prova-login", self.chiamato())
+        self.assertIn("volume ls -q --filter label=com.docker.compose.project=takit-prova-login", self.chiamato())
+        self.assertIn("✔ Login: è uscita la 1.3.0, compatibile con lo stack: si può installare.", testo)
+        self.assertIn("Login 1.3.0 compatibile", self.posta_arrivata()[-1])
+        self.assertEqual(self.motore("aggiorna")[0], 0)
+
+    def test_un_controllo_che_non_si_puo_fare_si_riprova_di_notte(self):
+        self.con_la_prova(codice=3, motivo="l'immagine non si scarica")
+        self.motore("installa")
+        codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertIn("Login: è uscita la 1.3.0: il controllo di compatibilità con lo stack non si è ancora potuto fare "
+                      "(l'immagine non si scarica): si riprova stanotte (installata 1.2.0)", testo)
+        v = self.stato_della_versione()["compatibilita"]
+        self.assertEqual((v["esito"], v["perche"]), ("da-provare", "l'immagine non si scarica"))
+        self.assertEqual(self.motore("aggiorna")[0], 2)
+        lavori = self.imp.p(*c.LAVORI)
+        codice, testo = self.zitto(c.cmd_notte, self.imp)
+        self.assertIn("in coda: Login, controllo di compatibilità della 1.3.0", testo)
+        with open(os.path.join(lavori, os.listdir(lavori)[0])) as f:
+            lavoro = json.load(f)
+        self.assertEqual((lavoro["modulo"], lavoro["azione"], lavoro["utente"]), ("login", "sistema-prova-versione", c.UTENTE_DI_NOTTE))
+        for x in os.listdir(lavori):
+            os.unlink(os.path.join(lavori, x))
+        # un controllo che non finisce si ferma, e la sua cartella si toglie lo stesso
+        self.con_la_prova(attesa=30)
+        vero = motore.SECONDI_PER_MINUTO
+        self.addCleanup(setattr, motore, "SECONDI_PER_MINUTO", vero)
+        motore.SECONDI_PER_MINUTO = 1
+        inizio = time.time()
+        codice, testo = self.motore("prova-versione")
+        self.assertLess(time.time() - inizio, 25)
+        self.assertIn("il controllo di compatibilità non si è potuto fare (non ha finito in tempo): si riprova stanotte", testo)
+        self.assertFalse(os.path.exists(os.path.join(self.dati["dati"], ".prova-versione", "login")))
+        # quando poi riesce, la notte dopo non c'e' piu' niente da fare
+        motore.SECONDI_PER_MINUTO = vero
+        self.con_la_prova()
+        self.assertEqual(self.motore("prova-versione")[0], 0)
+        self.zitto(c.cmd_notte, self.imp)
+        self.assertEqual(os.listdir(lavori), [])
+
+    def test_una_versione_gia_provata_da_chi_cura_lo_stack_non_ha_bisogno_del_controllo(self):
+        self.con_la_prova(codice=1)
+        self.motore("installa")
+        self.cambia_la_versione_provata("1.3.0")
+        os.unlink(self.chiamate)
+        codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertIn("Login: è uscita la 1.3.0, compatibile con lo stack: si può installare", testo)
+        self.assertNotIn("prova 1.3.0", self.chiamato())
+        self.assertEqual(self.stato_della_versione()["compatibilita"]["esito"], "compatibile")
+        # senza un file di controllo, e mai provata da chi cura lo stack: resta da controllare, e non si installa
+        self.cambia_la_versione_provata("1.2.0")
+        cartella = os.path.join(self.imp.radice, "moduli", "login")
+        with open(os.path.join(cartella, "modulo.json")) as f:
+            scheda = json.load(f)
+        del scheda["versione"]["prova"]
+        with open(os.path.join(cartella, "modulo.json"), "w") as f:
+            json.dump(scheda, f)
+        lib.scrivi_json(self.imp.p(*aggiornamenti.COMPATIBILITA), {}, 0o644)
+        codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertIn("per questo modulo il controllo automatico non c'è, si potrà installare quando chi cura lo stack l'avrà provata", testo)
+        v = self.stato_della_versione()
+        self.assertEqual((v["si_prova"], v["compatibilita"]["esito"]), (False, "da-provare"))
+        self.assertEqual(self.motore("aggiorna")[0], 2)
+        self.assertEqual(self.motore("prova-a-fondo")[0], 2)
+
+    def test_la_pagina_propone_solo_le_versioni_compatibili(self):
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             pagina = f.read()
-        self.assertIn("x.versione.nuova&&x.versione.controllata!==false&&eInstallato(x)", pagina)
-        self.assertIn('", non ancora controllata."', pagina)
-        self.assertIn("tornare indietro può non riuscire", pagina)
+        self.assertIn('const esitoDi=ver=>(ver&&ver.compatibilita&&ver.compatibilita.esito)||"compatibile";', pagina)
+        self.assertIn('titolo:m.nome+": nuova versione "+ver.ultima+" disponibile, ma non compatibile"', pagina)
+        self.assertIn('titolo:"Nuova versione "+ver.ultima+" disponibile, ma non compatibile."', pagina)
+        self.assertIn('titolo:m.nome+": nuova versione "+ver.ultima+" disponibile, da verificare"', pagina)
+        self.assertIn('lancia({modulo:m.id,azione:"sistema-prova-versione"},null,"Controlla la "+ver.ultima)', pagina)
+        self.assertIn('azione:ver.a_fondo?provaSuUnaCopia(m,ver,di("prova-a-fondo","Prova la "+ver.ultima+" su una copia")):null', pagina)
+        # il pulsante che installa c'e' solo per quelle compatibili; quello della copia solo nella pagina del modulo
+        riepilogo = pagina[pagina.index("una versione nuova si installa solo se e' compatibile"):]
+        riepilogo = riepilogo[:riepilogo.index("if(stato.server&&stato.server.riavvio)")]
+        self.assertEqual(riepilogo.count('azione:"sistema-aggiorna"'), 1)
+        self.assertLess(riepilogo.index('if(e==="compatibile")'), riepilogo.index('azione:"sistema-aggiorna"'))
+        self.assertLess(riepilogo.index('azione:"sistema-aggiorna"'), riepilogo.index('else if(e==="non-compatibile")'))
+        self.assertNotIn("prova-a-fondo", riepilogo)
+        self.assertIn("sistema-prova-a-fondo", c.AZIONI_DI_SISTEMA)
 
     def test_si_aggiorna_solo_con_il_pulsante_e_solo_se_c_e_una_versione_nuova(self):
         self.assertEqual(self.motore("aggiorna")[0], 2)                  # non e' installato
@@ -177,6 +369,11 @@ class Aggiornamenti(unittest.TestCase):
         codice, testo = self.motore("aggiorna")
         self.assertEqual(codice, 2)                                       # nessun controllo fatto: nessuna versione nuova
         self.zitto(aggiornamenti.controlla, self.imp)
+        codice, testo = self.motore("aggiorna")                         # (23/11) non ancora provata: non si installa
+        self.assertEqual(codice, 2)
+        self.assertIn("la 1.3.0 di Login non ha ancora passato il controllo di compatibilità con lo stack: non la installo. "
+                      "Resta la 1.2.0.", testo)
+        self.segna_compatibile()
         codice, testo = self.motore("aggiorna")
         self.assertEqual(codice, 0, testo)
         self.assertIn("dalla 1.2.0 alla 1.3.0", testo)
@@ -188,6 +385,11 @@ class Aggiornamenti(unittest.TestCase):
         self.assertEqual(self.motore("aggiorna")[0], 2)                  # adesso e' l'ultima
 
     # ---- un server nuovo parte dalle versioni piu' recenti; uno gia' installato resta alla sua (19/11/2026)
+
+    def segna_compatibile(self, versione="1.3.0"):
+        """Come se la prova di compatibilita' su una copia del modulo fosse passata."""
+        aggiornamenti.scrivi_la_prova(self.imp, "login", versione, "compatibile", "prova finta",
+                                      os.path.join(self.imp.radice, "moduli", "login"))
 
     def cambia_la_versione_provata(self, nuova):
         """Lo stack viene aggiornato e la scheda del modulo passa a una versione provata piu' recente."""
@@ -279,7 +481,8 @@ class Aggiornamenti(unittest.TestCase):
             self.assertTrue(aggiornamenti.piu_nuova(scheda(mid)["versione"]["provata"], aggiornamenti.PROVATE_PRIMA[mid]), mid)
         # l'ingresso: da "caddy:2" a una versione precisa (sul laboratorio la 2.11.7; dal 23/11 si parte dalla 2.11.9)
         self.assertEqual(scheda("ingresso")["versione"], {"variabile": "INGRESSO_VERSIONE", "provata": "2.11.9",
-                                                          "novita": {"github": "caddyserver/caddy"}})
+                                                          "novita": {"github": "caddyserver/caddy"},
+                                                          "prova": {"file": "prova/prova-versione.sh", "minuti": 5}})
         with open(os.path.join(RADICE, "moduli", "ingresso", "servizi", "compose.yaml"), encoding="utf-8") as f:
             testo = f.read()
         self.assertIn("image: docker.io/library/caddy:${INGRESSO_VERSIONE:-2.11.9}", testo)
@@ -298,6 +501,7 @@ class Aggiornamenti(unittest.TestCase):
     def test_se_l_aggiornamento_non_riesce_si_torna_alla_versione_di_prima(self):
         self.motore("installa")
         self.zitto(aggiornamenti.controlla, self.imp)
+        self.segna_compatibile()
         open(self.guasto, "w").close()
         codice, testo = self.motore("aggiorna")
         self.assertEqual(codice, 1)
@@ -326,6 +530,7 @@ class Aggiornamenti(unittest.TestCase):
         self.assertEqual(self.motore("installa")[0], 0)
         self.assertEqual(self.passi()[:1] + self.passi()[-1:], ["passo prepara 1.2.0", "passo dopo 1.2.0"])
         self.zitto(aggiornamenti.controlla, self.imp)
+        self.segna_compatibile()
         os.unlink(self.chiamate)
         codice, testo = self.motore("aggiorna")
         self.assertEqual(codice, 0, testo)
@@ -336,6 +541,7 @@ class Aggiornamenti(unittest.TestCase):
         self.con_i_passi()
         self.motore("installa")
         self.zitto(aggiornamenti.controlla, self.imp)
+        self.segna_compatibile()
         os.unlink(self.chiamate)
         open(self.guasto + "-prepara", "w").close()
         codice, testo = self.motore("aggiorna")
@@ -349,6 +555,7 @@ class Aggiornamenti(unittest.TestCase):
         self.con_i_passi()
         self.motore("installa")
         self.zitto(aggiornamenti.controlla, self.imp)
+        self.segna_compatibile()
         open(self.guasto + "-dopo", "w").close()
         codice, testo = self.motore("aggiorna")
         self.assertEqual(codice, 1)

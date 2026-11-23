@@ -353,10 +353,10 @@ def da_contare_nei_servizi(relativo: str) -> bool:
     return not (relativo.endswith(".pyc") or "__pycache__" in pezzi or any(x.startswith(".") for x in pezzi))
 
 
-def impronte_dei_servizi(cartella_modulo: str) -> Dict[str, str]:
-    """{file: sha256 del contenuto} per i file della cartella servizi/ di un modulo, con il percorso relativo a lei.
-    Un collegamento simbolico conta per dove punta. Vuoto se la cartella non c'e'."""
-    base = os.path.join(cartella_modulo, "servizi")
+def impronte_dei_servizi(cartella_modulo: str, sottocartella: str = "servizi") -> Dict[str, str]:
+    """{file: sha256 del contenuto} per i file della cartella servizi/ di un modulo (o di un'altra sua cartella), con il
+    percorso relativo a lei. Un collegamento simbolico conta per dove punta. Vuoto se la cartella non c'e'."""
+    base = os.path.join(cartella_modulo, sottocartella)
     impronte: Dict[str, str] = {}
     for qui, cartelle, file in os.walk(base):
         cartelle.sort()

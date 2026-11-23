@@ -66,6 +66,10 @@ AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni",
                      "sistema-registro": "Mostra il registro", "sistema-aggiorna": "Aggiorna alla versione nuova",
                      "sistema-risposte": "Scrivi i dati chiesti all'installazione",
                      "sistema-errori": "Mostra solo gli errori",
+                     # (23/11/2026) la versione nuova trovata dal controllo: il controllo di compatibilita' (leggero,
+                     # parte anche da solo) e, per quello che non sa dire, la prova su una copia (solo a mano)
+                     "sistema-prova-versione": "Controlla la compatibilità della versione nuova",
+                     "sistema-prova-a-fondo": "Prova la versione nuova su una copia",
                      # solo per i moduli aggiuntivi: quelli necessari si spengono, non si tolgono
                      "sistema-disinstalla": "Disinstalla",
                      # solo per i moduli aggiuntivi gia' disinstallati: "Disinstalla" i dati li lascia apposta
@@ -83,7 +87,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.36"
+VERSIONE = "2.0.0-alfa.37"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -472,10 +476,13 @@ def genera_stato(imp: Impianto) -> dict:
         ultima = voce.get("ultima") if isinstance(voce.get("ultima"), str) else ""
         nuova = bool(ultima) and aggiornamenti.piu_nuova(ultima, attuale)
         return {"installata": attuale, "ultima": ultima, "nuova": nuova,
-                # (23/11/2026) controllata: chi cura lo stack l'ha letta e la scheda la da' come provata. Le altre la
-                # console le mostra ma non le propone: arrivano tra le cose da fare con l'aggiornamento dello stack.
                 "provata": str(m["versione"].get("provata") or ""),
-                "controllata": not (nuova and aggiornamenti.piu_nuova(ultima, str(m["versione"].get("provata") or ""))),
+                # (23/11/2026) se la versione nuova si puo' installare: il controllo di compatibilita' (o la prova su
+                # una copia), o la scheda che la da' gia' come provata. Si installano solo quelle compatibili.
+                "compatibilita": aggiornamenti.compatibilita(imp, mid, m, ultima, s.cartella_di[mid]) if nuova else None,
+                "si_prova": bool(m["versione"].get("prova")),
+                # la prova su una copia (solo a mano): quanta memoria e quanto tempo, per dirlo prima di premere
+                "a_fondo": a_fondo_di(m),
                 "controllato": int(trovati.get("quando") or 0), "errore": str(voce.get("errore") or "")}
 
     def sistema(mid: str, m: dict) -> Optional[dict]:
@@ -823,6 +830,11 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         esito["nome"] = f"{m['nome']}: {AZIONI_DI_SISTEMA[aid]}"
         if aid == "sistema-disinstalla" and classe_del_modulo(s, imp, mid) != "aggiuntivo":
             return chiudi(2, f"ERRORE: {m['nome']} è un modulo necessario: si può spegnere, non disinstallare.")
+        if aid in ("sistema-prova-versione", "sistema-prova-a-fondo") and not (
+                aggiornamenti.con_versione(m) and m["versione"].get("prova") and e_installato(m, mid, leggi_installati(imp))
+                and (aid == "sistema-prova-versione" or m["versione"]["prova"].get("a_fondo"))):
+            return chiudi(2, f"ERRORE: per {m['nome']} " + ("il controllo di compatibilità" if aid == "sistema-prova-versione"
+                                                              else "la prova su una copia") + " non c'è, o il modulo non è installato.")
         if aid == "sistema-cancella-dati" and (classe_del_modulo(s, imp, mid) != "aggiuntivo"
                                                or e_installato(m, mid, leggi_installati(imp))):
             return chiudi(2, f"ERRORE: si cancellano solo i dati rimasti di un modulo aggiuntivo disinstallato: "
@@ -1151,6 +1163,12 @@ def cmd_chiedi(imp: Impianto, modulo: str, azione: str, utente: str) -> int:
     return 0
 
 
+def a_fondo_di(m: dict) -> Optional[dict]:
+    """La prova su una copia di una versione nuova, se il modulo la sa fare: {"memoria_mb", "minuti"}, altrimenti None."""
+    f = ((m.get("versione") or {}).get("prova") or {}).get("a_fondo")
+    return {"memoria_mb": int(f.get("memoria_mb", 0)), "minuti": int(f.get("minuti", 30))} if isinstance(f, dict) else None
+
+
 def cmd_notte(imp: Impianto) -> int:
     """Il giro di ogni notte: mette in coda i pulsanti che le schede dei moduli installati segnano con
     "ogni_notte". Li esegue chi lavora, come ogni altra richiesta e dopo quelle gia' in coda; nella console
@@ -1172,6 +1190,22 @@ def cmd_notte(imp: Impianto) -> int:
                                     "modulo": mid, "azione": a["id"], "di_notte": True})
                 print(f"  in coda: {m['nome']}, {a['nome']}")
                 quanti += 1
+    # (23/11/2026) le versioni nuove il cui controllo di compatibilita' non si e' potuto fare (di solito si fa subito,
+    # dopo il controllo degli aggiornamenti): si riprova di notte. La prova su una copia di notte non parte mai.
+    trovati = leggi_json(imp.p(*aggiornamenti.FILE)) or {}
+    for mid in moduli_in_uso(s, imp):
+        m = s.moduli[mid]
+        if not (e_installato(m, mid, installati) and aggiornamenti.con_versione(m) and m["versione"].get("prova")):
+            continue
+        ultima = str(((trovati.get("moduli") or {}).get(mid) or {}).get("ultima") or "")
+        if not (ultima and aggiornamenti.piu_nuova(ultima, aggiornamenti.installata(imp, mid, m))):
+            continue
+        if aggiornamenti.compatibilita(imp, mid, m, ultima, s.cartella_di[mid])["esito"] != "da-provare":
+            continue
+        metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DI_NOTTE,
+                            "modulo": mid, "azione": "sistema-prova-versione", "di_notte": True})
+        print(f"  in coda: {m['nome']}, controllo di compatibilità della {ultima}")
+        quanti += 1
     print(f"Giro di notte: {quanti} " + ("pulsante" if quanti == 1 else "pulsanti") + " da premere.")
     return 0
 
@@ -1437,6 +1471,12 @@ class Servizio:
             return 400, {"errore": "questo pulsante lavora su un file: sceglilo dalla pagina"}
         if aid == "sistema-disinstalla" and not (m.get("classe") == "aggiuntivo" and m["sistema"].get("installato")):
             return 409, {"errore": "si disinstallano solo i moduli aggiuntivi installati: gli altri si possono spegnere"}
+        if aid == "sistema-prova-versione" and not (m["sistema"].get("installato") and (m.get("versione") or {}).get("nuova")
+                                                     and (m.get("versione") or {}).get("si_prova")):
+            return 409, {"errore": "per questo modulo non c'è una versione nuova da controllare"}
+        if aid == "sistema-prova-a-fondo" and not (m["sistema"].get("installato") and (m.get("versione") or {}).get("nuova")
+                                                    and (m.get("versione") or {}).get("a_fondo")):
+            return 409, {"errore": "per questo modulo non c'è una versione nuova da provare su una copia"}
         if aid == "sistema-cancella-dati" and not (m.get("classe") == "aggiuntivo" and not m["sistema"].get("installato")
                                                    and m["sistema"].get("dati_rimasti")):
             return 409, {"errore": "si cancellano solo i dati rimasti di un modulo aggiuntivo disinstallato"}

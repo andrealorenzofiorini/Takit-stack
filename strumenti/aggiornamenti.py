@@ -12,6 +12,7 @@ Uso
 Solo libreria standard di Python.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -24,11 +25,18 @@ from typing import Dict, Tuple
 
 import misure
 import posta
-from impianto import (Impianto, almeno, carica_stack, indirizzo_della_console, leggi_impianto, leggi_json, moduli_in_uso,
-                      scrivi_json)
+from impianto import (Impianto, almeno, carica_stack, e_installato, impronte_dei_servizi, indirizzo_della_console,
+                      leggi_impianto, leggi_installati, leggi_json, moduli_in_uso, scrivi_json)
 
 FILE = ("aggiornamenti.json",)
 VERSIONI = ("versioni.json",)
+# (23/11/2026) l'esito dell'ultima prova di compatibilita' di ogni modulo: {modulo: {versione, esito, perche, quando, impronta}}
+COMPATIBILITA = ("compatibilita.json",)
+ESITI = ("compatibile", "non-compatibile", "da-verificare", "da-provare")
+QUI = os.path.dirname(os.path.abspath(__file__))
+# secondi, solo per sicurezza: il motore ferma da se' il controllo di un modulo dopo i minuti della sua scheda (pochi:
+# il pulsante "Controlla gli aggiornamenti" ha 15 minuti per tutto)
+CONTROLLO_MASSIMO = 11 * 60
 RE_VERSIONE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]{0,40}$")
 GIT = "git"
 GITHUB_VERO = "https://api.github.com"
@@ -100,6 +108,69 @@ def piu_nuova(candidata: str, attuale: str) -> bool:
     return bool(a) and bool(b) and a > b
 
 
+def impronta_del_modulo(cartella_modulo: str) -> str:
+    """Un'impronta corta dei file servizi/ di un modulo: una prova di compatibilita' vale per i file con cui e' stata
+    fatta. Se un aggiornamento dello stack li cambia (per esempio per preparare il modulo a una versione nuova), la
+    prova si rifa'."""
+    tutte = {"servizi": impronte_dei_servizi(cartella_modulo), "prova": impronte_dei_servizi(cartella_modulo, "prova")}
+    return hashlib.sha256(json.dumps(tutte, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def compatibilita(imp: Impianto, mid: str, m: dict, versione: str, cartella_modulo: str) -> dict:
+    """Se una versione nuova di un modulo si puo' installare. {"esito", "perche", "quando"}:
+    - "compatibile": chi cura lo stack l'ha gia' provata (la scheda la da' come provata), oppure il controllo di
+      compatibilita' (o la prova su una copia) e' passato con i file del modulo di adesso;
+    - "non-compatibile": il controllo non e' passato, e "perche" dice dove;
+    - "da-verificare": il controllo leggero non basta a dirlo (per esempio una versione principale nuova di Authentik):
+      serve la prova su una copia, a mano, o chi cura lo stack;
+    - "da-provare": il controllo non c'e' ancora stato, o non si e' potuto fare ("perche" dice perche'), o i file del
+      modulo sono cambiati dopo. Si installano solo le versioni compatibili."""
+    provata = str((m.get("versione") or {}).get("provata") or "")
+    if versione and provata and not piu_nuova(versione, provata):
+        return {"esito": "compatibile", "perche": f"la {versione} è già provata con lo stack", "quando": 0}
+    voce = (leggi_json(imp.p(*COMPATIBILITA)) or {}).get(mid)
+    voce = voce if isinstance(voce, dict) and voce.get("versione") == versione else {}
+    quando = int(voce.get("quando") or 0) if isinstance(voce.get("quando"), (int, float)) else 0
+    if voce.get("esito") in ("compatibile", "non-compatibile", "da-verificare") and voce.get("impronta") == impronta_del_modulo(cartella_modulo):
+        return {"esito": voce["esito"], "perche": str(voce.get("perche") or "")[:300], "quando": quando}
+    return {"esito": "da-provare", "perche": str(voce.get("perche") or "")[:300] if voce.get("esito") == "da-provare" else "",
+            "quando": quando if voce.get("esito") == "da-provare" else 0}
+
+
+def scrivi_la_prova(imp: Impianto, mid: str, versione: str, esito: str, perche: str, cartella_modulo: str) -> dict:
+    """Annota l'esito di un controllo di compatibilita' e restituisce quello che c'era prima per lo stesso modulo."""
+    tutte = leggi_json(imp.p(*COMPATIBILITA))
+    tutte = tutte if isinstance(tutte, dict) else {}
+    prima = tutte.get(mid) if isinstance(tutte.get(mid), dict) else {}
+    tutte[mid] = {"versione": versione, "esito": esito, "perche": perche[:300], "quando": int(time.time()),
+                  "impronta": impronta_del_modulo(cartella_modulo)}
+    scrivi_json(imp.p(*COMPATIBILITA), tutte, 0o644)
+    return prima
+
+
+def annuncia(imp: Impianto, oggetto: str, riga: str) -> None:
+    """L'esito di un controllo di compatibilita', per email, a chi riceve gli avvisi (se la posta e' in uso)."""
+    if not imp.posta:
+        return
+    testo = (riga + ".\n\nNon è stato installato nulla." + (f" La console: {indirizzo_della_console(imp)}\n" if imp.dominio else "\n"))
+    riuscito, esito = posta.manda(imp, f"takit {imp.dominio or ''}: {oggetto}".replace("  ", " "), testo)
+    print(("✔ avviso mandato: " if riuscito else "! avviso non mandato: ") + esito)
+
+
+def come_si_dice(nome: str, versione: str, c: dict, si_prova: bool) -> str:
+    """In una riga, per il controllo del mattino e per le email: che cosa vuol dire questa versione nuova."""
+    if c["esito"] == "compatibile":
+        return f"{nome}: è uscita la {versione}, compatibile con lo stack: si può installare"
+    if c["esito"] == "non-compatibile":
+        return f"{nome}: nuova versione {versione} disponibile, ma non compatibile ({c['perche']})"
+    if c["esito"] == "da-verificare":
+        return f"{nome}: nuova versione {versione} disponibile, da verificare prima di installarla ({c['perche']})"
+    if si_prova:
+        return (f"{nome}: è uscita la {versione}: il controllo di compatibilità con lo stack non si è ancora potuto fare"
+                + (f" ({c['perche']})" if c.get("perche") else "") + ": si riprova stanotte")
+    return f"{nome}: è uscita la {versione}: per questo modulo il controllo automatico non c'è, si potrà installare quando chi cura lo stack l'avrà provata"
+
+
 RILASCI_GUARDATI = 30
 RE_PROVA = re.compile(r"(alpha|beta|rc|dev|pre|next)", re.I)
 
@@ -150,6 +221,7 @@ def controlla(imp: Impianto) -> int:
         print("ERRORE: le schede hanno errori: " + s.errori[0])
         return 2
     prima = (leggi_json(imp.p(*FILE)) or {}).get("moduli", {})
+    installati = leggi_installati(imp)
     dopo: Dict[str, dict] = {}
     scoperte = []
     for mid in moduli_in_uso(s, imp):
@@ -164,10 +236,14 @@ def controlla(imp: Impianto) -> int:
         else:
             voce["errore"] = "non c'è un posto dove controllare da soli: va guardato a mano"
         if voce["nuova"]:
-            # (23/11/2026) una versione piu' nuova di quella provata non e' ancora stata letta da chi cura lo stack
-            voce["controllata"] = not piu_nuova(voce["ultima"], str(m["versione"].get("provata") or ""))
-            print(f"  ! {m['nome']}: installata {attuale}, è uscita la {voce['ultima']}"
-                  + ("" if voce["controllata"] else " (non ancora controllata con lo stack: per ora non installarla)"))
+            # (23/11/2026) e se si puo' installare: lo dice il controllo di compatibilita', che e' leggero (non accende
+            # nulla) e quindi si fa subito, qui; oppure la scheda, se chi cura lo stack l'ha gia' provata
+            c = compatibilita(imp, mid, m, voce["ultima"], s.cartella_di[mid])
+            if c["esito"] == "da-provare" and m["versione"].get("prova") and e_installato(m, mid, installati) and imp.file:
+                controlla_adesso(imp, mid, m, voce["ultima"], prima.get(mid) or {})
+                c = compatibilita(imp, mid, m, voce["ultima"], s.cartella_di[mid])
+            voce["riga"] = come_si_dice(m["nome"], voce["ultima"], c, bool(m["versione"].get("prova")))
+            print(f"  ! {voce['riga']} (installata {attuale})")
             if (prima.get(mid) or {}).get("ultima") != voce["ultima"]:
                 scoperte.append(voce)
         elif voce["errore"]:
@@ -189,9 +265,7 @@ def controlla(imp: Impianto) -> int:
                                "stack": {"nuove": quante, "errore": perche,
                                          "versione": misure.versione_dello_stack(imp.radice)}}, 0o644)
     if scoperte and imp.posta:
-        righe = [f"{v['nome']}: installata {v['installata']}, è uscita la {v['ultima']}"
-                 + ("" if v.get("controllata", True) else " (non ancora controllata con lo stack: per ora non installarla)")
-                 for v in scoperte]
+        righe = [f"{v.get('riga') or v['nome'] + ': è uscita la ' + v['ultima']} (installata {v['installata']})" for v in scoperte]
         testo = ("\n".join(righe) + "\n\nNon è stato installato nulla. Quando vuoi, aggiorna dalla pagina del modulo nella console"
                  + (f": {indirizzo_della_console(imp)}\n" if imp.dominio else ".\n"))
         riuscito, esito = posta.manda(imp, f"takit {imp.dominio or ''}: ci sono aggiornamenti".replace("  ", " "), testo)
@@ -206,6 +280,27 @@ def controlla(imp: Impianto) -> int:
     if quante > 0:
         print("! C'è una versione nuova dello stack: nella pagina \"Sistema\" premi \"Aggiorna lo stack all'ultima versione\".")
     return 0
+
+
+def controlla_adesso(imp: Impianto, mid: str, m: dict, versione: str, trovata_prima: dict) -> None:
+    """Il controllo di compatibilita' di una versione appena trovata, con il motore ("prova-versione"): non accende
+    nulla, quindi non aspetta la notte. Il motore lo lancia con la versione scritta in aggiornamenti.json, che qui si
+    scrive prima; l'email la manda questo controllo, con il verdetto, non il motore."""
+    tutti = leggi_json(imp.p(*FILE)) or {}
+    moduli = tutti.get("moduli") if isinstance(tutti.get("moduli"), dict) else {}
+    moduli[mid] = dict(trovata_prima, ultima=versione, nuova=True)
+    scrivi_json(imp.p(*FILE), dict(tutti, moduli=moduli), 0o644)
+    print(f"  controllo la compatibilità di {m['nome']} {versione} con lo stack...", flush=True)
+    comando = [sys.executable, os.path.join(QUI, "motore.py"), "modulo", "--fai", "prova-versione", "--modulo", mid,
+               "--impianto", imp.file]
+    try:
+        r = subprocess.run(comando, capture_output=True, text=True, timeout=CONTROLLO_MASSIMO,
+                           env=dict(os.environ, TAKIT_PROVA_SENZA_POSTA="1"))
+        righe = [x for x in (r.stdout + r.stderr).splitlines() if x.strip() and not x.startswith("== ")]
+    except (OSError, subprocess.TimeoutExpired) as e:
+        righe = [f"! il controllo non si è potuto lanciare ({type(e).__name__})"]
+    for x in righe[-12:]:
+        print("    " + x)
 
 
 def main(argomenti=None) -> int:

@@ -30,8 +30,9 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
     i soli conti che dicono qualcosa;
   - **"Da fare"**: un elenco, una riga per ogni cosa che aspetta chi amministra, dalla più urgente, ognuna con
     il pulsante che la risolve lì dove si legge. Un modulo che non risponde ("Apri"); una versione nuova dello
-    stack ("Aggiorna", parte subito); una versione nuova di un modulo, se chi cura lo stack l'ha già controllata
-    ("Aggiorna", chiede conferma sotto la riga; dalla `alfa.36` le altre restano nella pagina del modulo); il server da riavviare ("Riavvia", con la conferma scritta nella scheda); backup spenti ("Attiva i
+    stack ("Aggiorna", parte subito); una versione nuova di un modulo: dalla `alfa.37` "Aggiorna" (chiede conferma
+    sotto la riga) solo se è compatibile con lo stack; l'avviso "nuova versione X disponibile, ma non compatibile"
+    o "da verificare", con il motivo, se non lo è ("Apri"); "Controlla adesso" se il controllo non si è potuto fare; il server da riavviare ("Riavvia", con la conferma scritta nella scheda); backup spenti ("Attiva i
     backup"); posta non in uso ("Apri Posta di servizio": chiede sei dati, quindi porta alla sua pagina); il
     secondo accesso ancora aperto ("Chiudi"); dalla `alfa.29` un modulo di cui un aggiornamento dello stack ha cambiato
     i file con cui si installa ("Aggiorna l'installazione", vedi "Gli aggiornamenti"). Se non c'è niente da fare
@@ -585,14 +586,48 @@ uscita una versione nuova di ogni modulo che dice dove guardare (voce `versione`
 mai nulla da solo.** Se trova una versione nuova:
 
 - manda un'email, una volta sola per ogni versione;
-- se è già stata controllata (la versione provata della scheda è almeno quella), la mostra nel Riepilogo, tra le
-  cose da fare, e in cima alla pagina del modulo: in tutti e due i posti c'è il pulsante che la installa, e chiede
-  conferma;
-- se non è ancora stata controllata (dalla `alfa.36`, 23/11/2026), la mostra solo nella pagina del modulo, "non
-  ancora controllata", con "Aggiorna lo stesso" e una conferma che dice il rischio; email e risultato del controllo
-  dicono "per ora non installarla". Quando chi cura lo stack l'ha letta, la segna come provata nella scheda: con
-  l'aggiornamento dello stack arriva tra le cose da fare;
+- dalla `alfa.37` (23/11/2026) il **controllo di compatibilità con lo stack**: parte da solo subito dopo, non accende
+  nulla e dura pochi secondi (vedi "Il controllo di compatibilità", qui sotto). L'email dice già il verdetto. Una
+  versione già provata da chi cura lo stack (la versione provata della scheda è almeno quella) è compatibile senza
+  controllo;
+- se è **compatibile**, la mostra nel Riepilogo, tra le cose da fare, e in cima alla pagina del modulo: in tutti e
+  due i posti c'è il pulsante che la installa, e chiede conferma;
+- se **non è compatibile**, nel Riepilogo e nella pagina del modulo compare l'avviso "nuova versione X disponibile,
+  ma non compatibile", con il motivo in una riga. Il pulsante che la installa non c'è, e il motore la rifiuta anche
+  se lo si chiama a mano. "Ricontrolla" rifà il controllo; se un aggiornamento dello stack cambia i file del modulo,
+  il controllo si rifà da solo;
+- se il controllo leggero **non basta a dirlo** (per ora: una versione principale nuova di Authentik), compare
+  "nuova versione X disponibile, da verificare". Non si installa. Nella pagina del modulo c'è "Prova su una copia"
+  (vedi sotto), da premere a mano, meglio sul server di prova; altrimenti la verifica chi cura lo stack, e con
+  l'aggiornamento dello stack diventa installabile;
+- se il controllo **non si è potuto fare** (GitHub non risponde, l'immagine non è ancora pubblicata), la versione
+  resta "da controllare": si riprova la notte dopo, o subito con "Controlla adesso";
 - se l'aggiornamento non riesce, rimette la versione di prima e lo dice.
+
+**Il controllo di compatibilità.** Non accende nulla e non usa la memoria del server:
+
+- **Ingresso (Caddy)**: la versione nuova legge il file dell'ingresso scritto dallo stack e dice se lo capisce
+  (`caddy validate`, senza rete). Scarica l'immagine (circa 50 MB) e dura pochi secondi.
+- **Portale (TAK Portal)**: dal progetto ufficiale legge solo due file della versione nuova, quello che dice come si
+  accende (`docker-compose.yml`) e quello con il numero di versione (`package.json`): circa 300 KB, un secondo. Se si
+  accende in un modo che lo stack conosce è compatibile, e il codice di quella versione si annota: se poi qualcuno
+  sposta quel nome su un altro codice, l'aggiornamento se ne accorge e si ferma.
+- **Login (Authentik)**: le regole di Authentik. Le correzioni della versione principale in uso (2026.8.6, 2026.8.7…),
+  o di una che chi cura lo stack ha già verificato, sono compatibili: contengono solo riparazioni. Saltare una
+  versione principale non è compatibile (si sale una alla volta). Una versione principale nuova (2026.11) è "da
+  verificare". Quali principali sono uscite lo dice l'elenco dei rilasci su GitHub.
+
+**La prova su una copia** (solo Login, solo a mano). Accende la versione nuova con una copia del database del login,
+con un nome di progetto suo (`takit-prova-identita`), su una rete chiusa (nessuna porta sul server, niente internet), e
+le fa le domande dello stack: parte, applica i file dello stack, la chiave della gestione è ancora di un
+amministratore, nelle impostazioni c'è l'indirizzo pubblico, l'elenco LDAP risponde all'utente di servizio come al TAK
+Server. Fino a 45 minuti e circa 1,6 GB di memoria: parte solo se la memoria c'è e ci sono almeno 2 GB liberi sul
+disco. Alla fine toglie contenitori, reti, volumi e la cartella della copia, comunque sia andata. Di notte non parte
+mai.
+
+Il controllo non trova un difetto interno di una versione nuova: quello si vede solo installandola. Rete radio e
+Node-RED non hanno ancora il controllo: le loro versioni nuove restano "da controllare" e non si installano finché chi
+cura lo stack non le prova (con un aggiornamento dello stack che le segna come provate).
 
 Il TAK Server non si può controllare da soli: tak.gov non dice in modo automatico quale sia l'ultima versione.
 Lì l'aggiornamento resta legato al file che l'amministratore carica (vedi "Il TAK Server: passare a un pacchetto

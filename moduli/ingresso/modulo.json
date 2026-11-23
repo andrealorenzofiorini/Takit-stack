@@ -1,5 +1,5 @@
 {
-  "formato": 4,
+  "formato": 13,
   "id": "ingresso",
   "nome": "Ingresso (Caddy)",
   "icona": "porta",
@@ -31,5 +31,6 @@
      ]}
   ],
   "servizi": {"file": "servizi/compose.yaml"},
-  "versione": {"variabile": "INGRESSO_VERSIONE", "provata": "2.11.9", "novita": {"github": "caddyserver/caddy"}}
+  "versione": {"variabile": "INGRESSO_VERSIONE", "provata": "2.11.9", "novita": {"github": "caddyserver/caddy"},
+               "prova": {"file": "prova/prova-versione.sh", "minuti": 5}}
 }
