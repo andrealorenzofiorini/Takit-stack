@@ -84,6 +84,11 @@ def consegna(c: dict, utente: Optional[str], parola: Optional[str], oggetto: str
     msg["From"], msg["To"], msg["Subject"] = c["mittente"], ", ".join(c["destinatari"]), oggetto
     msg["Date"], msg["Message-ID"] = formatdate(localtime=True), make_msgid(domain=c["mittente"].split("@")[1])
     msg.set_content(testo)
+    # Le intestazioni si scrivono su una riga sola (fino a 998 caratteri, il limite delle email): con il limite di
+    # fabbrica, 78, Python 3.10 e 3.11 spezzano certi oggetti lunghi subito dopo "Subject:", e l'oggetto arriva con
+    # uno spazio davanti (visto il 24/11/2026 con "dopo l'aggiornamento dello stack"). Il testo resta codificato
+    # com'era: il modo lo ha gia' scelto set_content, con il limite di fabbrica.
+    msg.policy = msg.policy.clone(max_line_length=998)
     try:
         if c["sicurezza"] == "ssl":
             k = smtplib.SMTP_SSL(c["server"], c["porta"], timeout=20, context=ssl.create_default_context())
