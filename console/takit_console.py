@@ -34,7 +34,6 @@ import os
 import re
 import secrets
 import shutil
-import signal
 import ssl
 import stat
 import subprocess
@@ -88,7 +87,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.40"
+VERSIONE = "2.0.0-alfa.41"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -108,6 +107,13 @@ UTENTE_DI_GUARDIA = "takit-di-guardia"     # chi ha premuto un rimedio: lo stack
 # (24/11/2026) chi rifa' le installazioni e il controllo degli aggiornamenti subito dopo un aggiornamento dello stack
 UTENTE_DOPO_L_AGGIORNAMENTO = "takit-dopo-aggiornamento"
 STACK_AL_LAVORO = ("servizio", "stack-al-lavoro.txt")     # la versione dello stack con cui chi lavora e' partito
+# (24/11/2026) Mentre lo stack rifa' da solo delle installazioni i moduli si fermano apposta per qualche minuto: gli
+# avvisi per posta della sorveglianza si trattengono, come fa gia' il ripristino. La pausa e' segnata come sua ("chi"),
+# dura al massimo tanto per ogni installazione, e finisce poco dopo l'ultima: il tempo di un giro di sorveglianza, che
+# trova i moduli tornati a posto senza scriverlo a nessuno. Se alla fine qualcosa non va, la sorveglianza lo scrive.
+PAUSA_DEI_LAVORI_DA_SOLI = "dopo-aggiornamento"
+MINUTI_PER_INSTALLAZIONE = 30
+MINUTI_DOPO_L_ULTIMA = 6
 RIMEDI = ("rimedi.json",)                  # quando sono stati premuti i rimedi, modulo per modulo
 GIA_DETTO = "_detto"                       # in quel file: quando si e' detto per posta che un rimedio non basta
 # Le protezioni contro i rimedi a catena (l'impostazione e' quella del "Guard Dog" di infra-TAK, riscritta):
@@ -587,6 +593,11 @@ def genera_stato(imp: Impianto) -> dict:
         "controlli": [x for x in (sorvegliato.get("server") or []) if isinstance(x, dict) and x.get("id")][:20],
         "controllati": int(sorvegliato.get("quando") or 0),
         "pausa_avvisi": salute.pausa_fino(imp) if salute.pausa_fino(imp) > time.time() else 0,
+        # la pausa messa dallo stack mentre rifa' da solo delle installazioni: non e' una cosa da fare
+        "pausa_da_sola": pausa_da_sola(imp),
+        # l'allarme da fuori: se e' impostato e com'e' andata la chiamata dell'ultimo giro ("suonato", "non raggiunto", "")
+        "campanello": {"impostato": bool(imp.campanello and presenti.get(salute.SEGRETO_DEL_CAMPANELLO)),
+                       "ultimo": str(sorvegliato.get("campanello") or "")},
         "rimedi_fermi": salute.rimedi_fermi(imp),
         # i backup si fanno, ma restano solo su questo server, o la loro chiave c'e' solo qui: tutti e due vuol dire
         # che se si perde il server si perdono anche i backup
@@ -1100,6 +1111,42 @@ def riletto(imp: Impianto) -> Impianto:
         return imp
 
 
+def pausa_da_sola(imp: Impianto) -> bool:
+    """Gli avvisi sono in pausa perche' lo stack sta rifacendo da solo delle installazioni (o ha appena finito)."""
+    v = leggi_json(imp.p(*salute.PAUSA))
+    return isinstance(v, dict) and v.get("chi") == PAUSA_DEI_LAVORI_DA_SOLI and salute.pausa_fino(imp) > time.time()
+
+
+def trattieni_gli_avvisi(imp: Impianto, installazioni: int) -> None:
+    """Mette in pausa gli avvisi per posta per il tempo delle installazioni che lo stack sta per rifare da solo. Una
+    pausa gia' messa da chi amministra e piu' lunga non si tocca; una piu' corta si ricorda, per rimetterla alla fine."""
+    adesso = int(time.time())
+    fino = adesso + min(salute.PAUSA_MASSIMA, MINUTI_PER_INSTALLAZIONE * max(1, installazioni)) * 60
+    if salute.pausa_fino(imp) >= fino:
+        return
+    di_prima = leggi_json(imp.p(*salute.PAUSA))
+    nuova = {"fino": fino, "da": adesso, "chi": PAUSA_DEI_LAVORI_DA_SOLI}
+    if isinstance(di_prima, dict) and salute.pausa_fino(imp) > adesso and di_prima.get("chi") != PAUSA_DEI_LAVORI_DA_SOLI:
+        nuova["di_prima"] = {k: di_prima[k] for k in ("fino", "da") if isinstance(di_prima.get(k), int)}
+    scrivi_json(imp.p(*salute.PAUSA), nuova, 0o644)
+
+
+def lascia_gli_avvisi(imp: Impianto) -> None:
+    """Finite le installazioni rifatte da sole, la pausa messa per loro si accorcia a pochi minuti (o torna quella di chi
+    amministra, se ne aveva una che dura ancora). Una pausa di qualcun altro non si tocca."""
+    v = leggi_json(imp.p(*salute.PAUSA))
+    if not isinstance(v, dict) or v.get("chi") != PAUSA_DEI_LAVORI_DA_SOLI or v.get("chiusa") or rifatti_da_soli(imp):
+        return
+    adesso = int(time.time())
+    fino = adesso + MINUTI_DOPO_L_ULTIMA * 60
+    di_prima = v.get("di_prima") if isinstance(v.get("di_prima"), dict) else {}
+    if int(di_prima.get("fino") or 0) > fino:
+        scrivi_json(imp.p(*salute.PAUSA), di_prima, 0o644)
+    elif salute.pausa_fino(imp) > fino:
+        scrivi_json(imp.p(*salute.PAUSA), {"fino": fino, "da": v.get("da", adesso), "chi": PAUSA_DEI_LAVORI_DA_SOLI,
+                                           "chiusa": True}, 0o644)
+
+
 def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
     """(24/11/2026, Andrea: "l'aggiornamento delle installazioni deve partire in automatico dopo un aggiornamento dello
     stack") Chi lavora riparte con una versione dello stack diversa da quella con cui era partito l'ultima volta: e'
@@ -1132,6 +1179,8 @@ def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
              and servizi_cambiati((installati.get(mid) or {}).get("servizi"), impronte_dei_servizi(s.cartella_di[mid]))]
     # prima lo stato, se non c'e' gia' la richiesta (dalla console c'e': la lascia chi lavora prima di ripartire): la
     # pagina vede subito quali installazioni si stanno rifacendo, anche durante la prima
+    if fatti:
+        trattieni_gli_avvisi(imp, len(fatti))
     if fatti and not any(n.endswith("-stato.json") for n in os.listdir(imp.p(*LAVORI))):
         metti_in_coda(imp, {"tipo": "stato"})
     for mid in fatti:
@@ -1178,6 +1227,7 @@ def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
                     # a dire "i backup sono spenti" finche' lo stato non veniva rifatto da un altro giro.
                     imp = riletto(imp)
                     avvisa_per_posta(imp, esito)
+                    lascia_gli_avvisi(imp)
                 if macchina.versione_dello_stack(imp.radice) != partito_con:
                     # Il lavoro appena finito ha aggiornato lo stack ("Aggiorna lo stack all'ultima versione"): sul
                     # disco ci sono schede e codice nuovi, in memoria c'e' ancora il codice di prima. Se questo

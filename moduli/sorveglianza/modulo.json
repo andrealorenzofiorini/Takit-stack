@@ -1,5 +1,5 @@
 {
-  "formato": 3,
+  "formato": 7,
   "id": "sorveglianza",
   "nome": "Sorveglianza",
   "icona": "occhio",
@@ -25,6 +25,20 @@
     {"id": "riprendi", "nome": "Riaccendi gli avvisi",
      "descrizione": "Chiude subito la pausa degli avvisi per posta.",
      "file": "azioni/riprendi.sh", "argomenti": []},
+    {"id": "campanello", "nome": "Imposta l'allarme da fuori",
+     "descrizione": "Un servizio fuori dal server (per esempio healthchecks.io) che ti scrive se il server smette di farsi sentire: spento, senza rete, bloccato. Qui va l'indirizzo che il servizio ti dà. Prima di salvarlo lo chiama una volta: se non risponde non cambia niente.",
+     "file": "azioni/campanello.sh", "argomenti": [],
+     "chiede": [
+       {"id": "indirizzo", "nome": "Indirizzo da chiamare", "tipo": "password",
+        "descrizione": "Quello che il servizio chiama \"ping URL\": comincia con https:// e finisce con un codice lungo. Resta tra i segreti del server e non compare nel risultato."}
+     ]},
+    {"id": "campanello-prova", "nome": "Prova l'allarme da fuori",
+     "descrizione": "Chiama adesso il servizio e dice se ha risposto.",
+     "file": "azioni/campanello-prova.sh", "argomenti": []},
+    {"id": "campanello-togli", "nome": "Togli l'allarme da fuori",
+     "descrizione": "Il server smette di chiamare il servizio e l'indirizzo viene tolto dai segreti.",
+     "file": "azioni/campanello-togli.sh", "argomenti": [],
+     "conferma": "Togliere l'allarme da fuori? Da quel momento, se il server si spegne o resta senza rete, nessuno viene avvisato. Il servizio, non sentendolo più, ti scriverà: lì il controllo va messo in pausa o cancellato."},
     {"id": "ferma-rimedi", "nome": "Ferma i rimedi automatici",
      "descrizione": "La sorveglianza continua a misurare e ad avvisare, ma non riavvia più nulla e non libera più il disco da sola. Da usare se un rimedio automatico sta facendo più danno che bene. Restano fermi finché non li riaccendi.",
      "file": "azioni/ferma-rimedi.sh", "argomenti": [], "conferma": "Fermare i rimedi automatici? Da adesso, se un modulo si blocca di notte, resta bloccato finché non lo riavvia una persona."},

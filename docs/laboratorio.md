@@ -912,6 +912,22 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
+**La alfa.41 in laboratorio: l'allarme da fuori (dal 24/11 notte).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.41`. Non cambia l'installazione di nessun modulo.
+2. Nel Riepilogo compare "Se il server si spegne, nessuno ti avvisa".
+3. Su healthchecks.io (gratuito): crea un account, poi un controllo ("check") con nome `takit laboratorio`,
+   "Period" 5 minuti, "Grace Time" 15 minuti. Tra le "Integrations" c'è già l'email dell'account. Copia il "ping URL"
+   del controllo (comincia con `https://hc-ping.com/`).
+4. Console, pagina Sorveglianza, "Imposta l'allarme da fuori": incolla l'indirizzo. Atteso: "✔ Allarme da fuori
+   impostato: la prima chiamata a hc-ping.com è riuscita". Su healthchecks.io il controllo diventa verde.
+5. Dopo cinque minuti: pagina Sorveglianza, in fondo ai controlli, "Allarme da fuori: impostato. All'ultimo giro il
+   servizio esterno ha risposto". Nel Riepilogo la riga del passo 2 non c'è più.
+6. La prova vera, quando il laboratorio non serve: dal pannello di Hetzner spegni il server ("Power off"). Entro
+   venti minuti deve arrivare l'email di healthchecks.io. Riaccendilo: i moduli tornano da soli, e arriva l'email
+   "è tornato".
+7. Per il server vero servirà un secondo controllo, con il suo indirizzo: uno per server.
+
 **La alfa.40 in laboratorio: correzioni dalla rilettura (dal 24/11 sera).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.40`. Non cambia l'installazione di nessun modulo.

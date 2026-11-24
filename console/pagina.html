@@ -964,7 +964,7 @@ function pannelloRiepilogo(p){
     cose.push({tipo:x.tipo,titolo:x.nome,dettaglio:x.testo,
       azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:
         {nome:"Apri",vai:x.pagina&&stato.moduli.some(m=>m.id===x.pagina)?x.pagina:"sorveglianza"}});}
-  if(stato.pausa_avvisi)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",
+  if(stato.pausa_avvisi&&!stato.pausa_da_sola)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",
     dettaglio:"Riprendono da soli "+alle(stato.pausa_avvisi)+". La sorveglianza continua a misurare e a riparare.",
     azione:{nome:"Riaccendi gli avvisi",fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")}});
   /* i backup: si fanno, ma se si perde il server si perdono anche loro */
@@ -977,6 +977,16 @@ function pannelloRiepilogo(p){
       /* si scarica da qui: nella pagina del Backup il pulsante sta tra le azioni delicate, chiuse */
       azione:{nome:"Scarica la chiave",si:"Sì, scaricala",conferma:"Scaricare la chiave dei backup? Con questa chiave e un backup si leggono utenti, certificati e password dei moduli: va custodita come la password più importante.",
         fai:()=>lancia({modulo:"copie",azione:"chiave"},null,"Scarica la chiave dei backup")}});
+  }
+  /* (24/11/2026) la sorveglianza gira sul server che sorveglia: se il server si spegne o resta senza rete non puo'
+     scrivere a nessuno. Finche' non c'e' un servizio fuori che si aspetta di sentirlo, e' una cosa da fare */
+  if(stato.campanello&&stato.moduli.some(m=>m.id==="sorveglianza")){
+    if(!stato.campanello.impostato)cose.push({tipo:"avviso",titolo:"Se il server si spegne, nessuno ti avvisa",
+      dettaglio:"La sorveglianza gira su questo server: se si spegne o resta senza rete non può scrivere a nessuno. Serve un allarme da fuori: un servizio esterno che ti scrive quando non lo sente più.",
+      azione:{nome:"Apri Sorveglianza",vai:"sorveglianza"}});
+    else if(stato.campanello.ultimo==="non raggiunto")cose.push({tipo:"avviso",titolo:"L'allarme da fuori non si raggiunge",
+      dettaglio:"All'ultimo giro di sorveglianza il server non è riuscito a chiamare il servizio esterno. Se continua, il servizio ti scriverà che il server non si sente più.",
+      azione:{nome:"Prova adesso",fai:()=>lancia({modulo:"sorveglianza",azione:"campanello-prova"},null,"Prova l'allarme da fuori")}});
   }
   if(stato.rimedi_fermi)cose.push({tipo:"avviso",titolo:"I rimedi automatici sono fermi",
     dettaglio:"La sorveglianza avvisa ma non riavvia nulla da sola: se un modulo si blocca, resta bloccato finché non lo riavvia una persona.",
@@ -997,7 +1007,8 @@ function pannelloRiepilogo(p){
      alfa.39) e' un problema: il modulo gira senza le novita' */
   const inCoda=new Set(stato.rifa_da_solo||[]), siRifanno=stato.moduli.filter(m=>daRifare(m)&&inCoda.has(m.id));
   if(siRifanno.length)cose.push({tipo:"neutro",titolo:"Si rifà da sola l'installazione di "+eNomi(siRifanno.map(m=>m.nome)),
-    dettaglio:"Lo stack è appena stato aggiornato: la console le rifà una dopo l'altra. Se una non riesce resta qui, con il pulsante per riprovare, e arriva un'email."});
+    dettaglio:"Lo stack è appena stato aggiornato: la console le rifà una dopo l'altra. Se una non riesce resta qui, con il pulsante per riprovare, e arriva un'email."
+      +(stato.pausa_da_sola?" Intanto la sorveglianza trattiene gli avvisi per posta: i moduli si fermano apposta per qualche minuto.":"")});
   for(const m of stato.moduli.filter(x=>daRifare(x)&&!inCoda.has(x.id)))cose.push({tipo:"avviso",titolo:m.nome+": va aggiornata l'installazione",
     dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});
   /* (23/11/2026) una versione nuova si installa solo se e' compatibile con lo stack: passato il controllo di
@@ -1131,6 +1142,9 @@ function cartaControlli(gruppo,titolo,solo){
     const e=el("div","elenco");for(const x of resto)riga(e,x);d.append(e);k.append(d);}
   if(!gruppo&&stato.pausa_avvisi)k.append(el("p","tenue","Gli avvisi per posta sono sospesi: riprendono da soli "+alle(stato.pausa_avvisi)+"."));
   if(!gruppo&&stato.rimedi_fermi)k.append(el("p","tenue","I rimedi automatici sono fermi: la sorveglianza avvisa ma non riavvia nulla da sola."));
+  if(!gruppo&&stato.campanello)k.append(el("p","tenue",stato.campanello.impostato?
+    "Allarme da fuori: impostato. "+({"suonato":"All'ultimo giro il servizio esterno ha risposto.","non raggiunto":"All'ultimo giro il servizio esterno non si è raggiunto."}[stato.campanello.ultimo]||"All'ultimo giro non è stato chiamato (un modulo era fermo, o è appena stato impostato)."):
+    "Allarme da fuori: non impostato. Se il server si spegne o resta senza rete, nessuno viene avvisato."));
   return k;
 }
 
@@ -1490,6 +1504,7 @@ function pannelloModulo(p,m){
   /* della sorveglianza si vede "Sospendi gli avvisi" oppure "Riaccendi gli avvisi", secondo come stanno adesso */
   const azioni=(delloStack(m)?m.azioni.filter(a=>a.id!==(fuori?"disattiva":"attiva")):m.azioni)
     .filter(a=>m.id!=="sorveglianza"||(a.id!==(stato.pausa_avvisi?"pausa":"riprendi")&&a.id!==(stato.rimedi_fermi?"ferma-rimedi":"riaccendi-rimedi")))
+    .filter(a=>m.id!=="sorveglianza"||(stato.campanello&&stato.campanello.impostato)||(a.id!=="campanello-prova"&&a.id!=="campanello-togli"))
     .filter(a=>m.id!=="ingresso"||a.id!=="cambia-indirizzo");
   /* il pulsante che mette in uso un pezzo dello stack resta grande anche se chiede conferma (la federazione fa ripartire
      il TAK Server): la conferma si apre sotto di lui, invece di stare chiusa tra le azioni delicate */

@@ -216,6 +216,33 @@ lavoro che ferma dei moduli apposta. La sorveglianza continua a misurare e a rip
 posta. Alla fine, se qualcosa non va ancora, arriva una email sola. Si chiude prima con "Riaccendi gli
 avvisi". Al massimo quattro ore.
 
+**L'allarme da fuori** (dalla `alfa.41`, 24/11/2026). La sorveglianza gira sul server che sorveglia: se il server si
+spegne, resta senza rete o si blocca, non può scrivere a nessuno. Serve qualcuno fuori che si aspetti di sentirlo. A
+ogni giro in cui tutto risponde (ogni cinque minuti) il server chiama un indirizzo di un servizio esterno; quando il
+servizio non lo sente più, scrive lui a chi amministra. Il meccanismo c'era dalla prima versione (voce `campanello`
+dell'impianto, segreto `SORVEGLIANZA_CAMPANELLO`), ma si impostava solo scrivendo due file a mano. Ora, pagina
+Sorveglianza:
+
+- **"Imposta l'allarme da fuori"**: chiede l'indirizzo che il servizio dà (in healthchecks.io il "ping URL"). Deve
+  cominciare con `https://`, stare fuori da questo server, e contenere solo i caratteri che il file dei segreti regge.
+  Prima di salvarlo lo chiama una volta: se non risponde non cambia niente. L'indirizzo è un segreto: non compare nel
+  risultato e la pagina non lo ricorda;
+- **"Prova l'allarme da fuori"** lo chiama adesso e dice se ha risposto; **"Togli l'allarme da fuori"** (azione
+  delicata) lo toglie. Si vedono solo quando è impostato.
+
+Nel servizio vanno impostati: chiamata attesa ogni 5 minuti, 15 minuti di tolleranza prima di avvisare. Finché non è
+impostato, nel Riepilogo c'è "Se il server si spegne, nessuno ti avvisa". Il server **non chiama** quando un modulo è
+fermo da due giri (allora il servizio avvisa anche lui, oltre all'email della sorveglianza); **chiama lo stesso**
+durante una pausa degli avvisi, perché i moduli sono fermi apposta e il server c'è. Se la chiamata non riesce il giro
+va avanti e nel Riepilogo compare "L'allarme da fuori non si raggiunge".
+
+**Avvisi trattenuti mentre lo stack lavora da solo** (dalla `alfa.41`). Quando, dopo un aggiornamento dello stack, la
+console rifà da sola delle installazioni, i moduli si fermano apposta per qualche minuto: gli avvisi per posta si
+mettono in pausa da soli (30 minuti per installazione, mai più di 240) e la pausa finisce 6 minuti dopo l'ultima
+installazione, il tempo di un giro di sorveglianza. Se alla fine qualcosa non va, la sorveglianza lo scrive, come
+dopo ogni pausa. Una pausa messa da chi amministra non si tocca: se è più lunga resta, se è più corta torna alla fine.
+Nel Riepilogo questa pausa non è una cosa da fare: lo dice la riga "Si rifà da sola l'installazione di ...".
+
 ### L'accesso al server dal terminale (dalla `alfa.31`)
 
 Pagina **"Accesso al server"** (gruppo Sistema, modulo `accesso-server`, `moduli/accesso-server/azioni/accesso.py`). Il

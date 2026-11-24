@@ -960,6 +960,23 @@ che la prova di Authentik 2026.11 potrà aspettare più notti, e alla quattordic
 
 CloudTAK: tolta la scheda `mappa-web` (mai installata; fuori dal profilo dal 20/11).
 
+**Allarme da fuori e avvisi trattenuti durante i lavori automatici (alfa.41).** Alla domanda di Andrea ("hai altri
+suggerimenti prima?", 24/11 alle 21:23) Claude ne ha dati cinque, in ordine: provare in laboratorio prima di aggiungere
+moduli; un pulsante "Collaudo" che fa in fila le prove che non toccano niente; un allarme da fuori; avvisi in pausa
+durante le installazioni rifatte da sole; un foglio "cosa fare se". Andrea: "Procedi" (con il terzo e il quarto,
+proposti per primi perché piccoli). Scelte di Claude:
+
+- l'allarme da fuori usa il meccanismo che c'era (il server chiama, il servizio si accorge del silenzio): non serve
+  aprire niente verso il server e funziona con qualunque servizio di questo tipo. Consigliato healthchecks.io (piano
+  gratuito, 20 controlli); l'iscrizione la fa Andrea, con il suo indirizzo: lo stack non manda dati suoi a nessuno;
+- nel Riepilogo, finché non è impostato, è un avviso: è la sola cosa che la sorveglianza non può dire da sé;
+- durante una pausa degli avvisi il server chiama lo stesso (prima taceva se un modulo era fermo): un lavoro previsto
+  non deve far scattare l'allarme di "server spento";
+- la pausa dei lavori automatici ha il suo segno (`chi: dopo-aggiornamento`) e non compare tra le cose da fare.
+
+Restano da fare, nell'ordine detto: il pulsante "Collaudo", le prove di Andrea in laboratorio, il foglio "cosa fare
+se", poi il modulo APRS.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

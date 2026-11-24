@@ -24,20 +24,24 @@ Solo libreria standard di Python.
 """
 import argparse
 import http.client
+import json
 import os
+import re
 import socket
 import sys
 import threading
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Dict, List
 
 import posta
 import vigilanza
-from impianto import (Impianto, almeno, ambiente_azione, carica_stack, file_sicuro, ha_servizi, in_uso,
-                      indirizzo_della_console, lancia_e_segui,
+from impianto import (RE_SEGRETO_SICURO, Impianto, almeno, ambiente_azione, cambia_segreti, carica_stack, file_sicuro,
+                      ha_servizi, in_uso, indirizzo_della_console, lancia_e_segui,
                       leggi_impianto, leggi_installati, leggi_json, leggi_segreti, moduli_in_uso, nascondi_segreti,
-                      scrivi_json)
+                      riscrivi, scrivi, scrivi_json, togli, togli_segreti)
 
 FILE = ("salute.json",)
 PAUSA = ("pausa-avvisi.json",)
@@ -268,15 +272,14 @@ def giro(imp: Impianto, sonde: "vigilanza.Sonde" = None) -> int:
             print("ERRORE: avviso non mandato: " + esito)
         else:       # dove la posta non si usa non e' un errore: quello che e' successo si vede nella console
             print("  avviso non mandato per email: su questo server la posta non è in uso. Si vede nella console.")
+    # L'allarme da fuori: a ogni giro in cui tutto risponde il server "suona il campanello" di un servizio esterno, che
+    # scrive a chi amministra quando smette di sentirlo (server spento, senza rete, bloccato, o un modulo fermo da un
+    # po'). Durante una pausa degli avvisi suona lo stesso: i moduli sono fermi apposta, e il server c'e'.
     campanello = ""
-    if imp.campanello and not ancora_giu:
-        indirizzo = leggi_segreti(imp).get("SORVEGLIANZA_CAMPANELLO", "")
-        if indirizzo.startswith("https://"):
-            try:
-                urllib.request.urlopen(indirizzo, timeout=10).close()
-                campanello = "suonato"
-            except OSError:
-                campanello = "non raggiunto"
+    if imp.campanello and (not ancora_giu or in_pausa):
+        indirizzo = leggi_segreti(imp).get(SEGRETO_DEL_CAMPANELLO, "")
+        if not difetto_del_campanello(indirizzo):
+            campanello = "suonato" if suona(indirizzo)[0] else "non raggiunto"
     scrivi_json(imp.p(*FILE), {"quando": adesso, "moduli": dopo, "ultimo_avviso": avviso, "campanello": campanello,
                                "server": server, "vigilanza": memoria, "sospesi": sospesi}, 0o644)
     print("\n== In breve")
@@ -290,6 +293,127 @@ def giro(imp: Impianto, sonde: "vigilanza.Sonde" = None) -> int:
     if sonde is not None and not da_guardare:
         print(f"✔ A posto i {len([c for c in server if c.get('tipo') == 'ok'])} controlli del server.")
     return 1 if ancora_giu else 0
+
+
+# ---- L'allarme da fuori (il "campanello"), impostato dalla console (24/11/2026). La sorveglianza gira sul server che
+# sorveglia: se il server si spegne o perde la rete, non c'e' nessuno che possa scrivere. Serve qualcuno fuori che si
+# aspetti di sentirlo. Il meccanismo c'era (voce "campanello" dell'impianto, segreto SORVEGLIANZA_CAMPANELLO), ma si
+# poteva impostare solo scrivendo i due file a mano.
+SEGRETO_DEL_CAMPANELLO = "SORVEGLIANZA_CAMPANELLO"
+RE_CAMPANELLO = re.compile(r"^https://([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)(?::\d{1,5})?(?:/[A-Za-z0-9._~+=@:/-]*)?$")
+RE_CAMPANELLO_DI_PROVA = re.compile(r"^http://127\.0\.0\.1:\d{1,5}/[A-Za-z0-9._~+=@:/-]*$")
+ATTESA_DEL_CAMPANELLO = 10
+
+
+def difetto_del_campanello(indirizzo: str, dominio: str = "") -> str:
+    """Perche' questo indirizzo non va bene come campanello ("" se va bene). Deve stare fuori da questo server."""
+    if os.environ.get("TAKIT_PROVA_CAMPANELLO") == "1" and RE_CAMPANELLO_DI_PROVA.match(indirizzo):
+        return ""                                           # solo per le prove: un servizio finto su questa macchina
+    m = RE_CAMPANELLO.match(indirizzo)
+    if not m or not RE_SEGRETO_SICURO.match(indirizzo):
+        return ("deve cominciare con https:// e contenere solo lettere senza accento, cifre e i segni . _ ~ + = @ : / - "
+                "(come https://hc-ping.com/ seguito dal codice che ti dà il servizio)")
+    nome = m.group(1).lower()
+    if dominio and (nome == dominio.lower() or nome.endswith("." + dominio.lower())):
+        return "è un indirizzo di questo stesso server: se il server si spegne non può avvisare nessuno. Serve un servizio fuori"
+    return ""
+
+
+def suona(indirizzo: str):
+    """Chiama il campanello. Restituisce (riuscito, com'e' andata)."""
+    try:
+        richiesta = urllib.request.Request(indirizzo, headers={"User-Agent": "takit-stack"})
+        with urllib.request.urlopen(richiesta, timeout=ATTESA_DEL_CAMPANELLO) as r:
+            return 200 <= r.status < 300, f"ha risposto {r.status}"
+    except urllib.error.HTTPError as e:
+        return False, f"ha risposto {e.code}" + (": l'indirizzo non è quello di un controllo che esiste" if e.code == 404 else "")
+    except (OSError, ValueError) as e:
+        return False, f"non si raggiunge ({type(e).__name__})"
+
+
+def _scrivi_il_campanello(percorso: str, acceso: bool) -> None:
+    """La voce "campanello" del file dell'impianto, ricontrollato prima di metterlo al suo posto."""
+    with open(percorso, encoding="utf-8") as f:
+        dati = json.load(f)
+    if acceso:
+        dati["campanello"] = True
+    else:
+        dati.pop("campanello", None)
+    prova = f"{percorso}.prova-{os.getpid()}.json"
+    scrivi(prova, json.dumps(dati, ensure_ascii=False, indent=2) + "\n", 0o600)
+    try:
+        leggi_impianto(prova)
+    finally:
+        togli(prova)
+    riscrivi(percorso, json.dumps(dati, ensure_ascii=False, indent=2) + "\n")
+
+
+def imposta_il_campanello(percorso: str, imp: Impianto, indirizzo: str) -> int:
+    """Imposta l'allarme da fuori. Prima lo prova: se il servizio non risponde non cambia niente."""
+    indirizzo = indirizzo.strip()
+    print("== Allarme da fuori\n\n== In breve")
+    difetto = difetto_del_campanello(indirizzo, imp.dominio)
+    if difetto:
+        print(f"ERRORE: l'indirizzo non va bene: {difetto}.\n  Non ho cambiato niente.")
+        return 1
+    riuscito, come = suona(indirizzo)
+    if not riuscito:
+        print(f"ERRORE: ho provato a chiamare l'indirizzo e {come}.\n  Controlla di averlo copiato intero. Non ho cambiato niente.")
+        return 1
+    try:
+        cambia_segreti(imp, {SEGRETO_DEL_CAMPANELLO: indirizzo})
+        _scrivi_il_campanello(percorso, True)
+    except (OSError, ValueError) as e:
+        print(f"ERRORE: la chiamata di prova è riuscita, ma non sono riuscito a salvare l'impostazione: {str(e)[:200]}.")
+        return 1
+    dove = urllib.parse.urlsplit(indirizzo).hostname or "il servizio"
+    print(f"✔ Allarme da fuori impostato: la prima chiamata a {dove} è riuscita.")
+    print("  Da adesso il server lo chiama a ogni giro di sorveglianza in cui tutto risponde: ogni cinque minuti.")
+    print("! Nel servizio vanno impostati: ogni quanto aspettarsi la chiamata, 5 minuti; quanto aspettare prima di "
+          "avvisare, 15 minuti.")
+    print("! Prova una volta che l'avviso del servizio ti arrivi davvero: di solito ha un pulsante per mandarne uno di prova.")
+    return 0
+
+
+def prova_il_campanello(imp: Impianto) -> int:
+    print("== Allarme da fuori\n\n== In breve")
+    indirizzo = leggi_segreti(imp).get(SEGRETO_DEL_CAMPANELLO, "")
+    if not imp.campanello or not indirizzo:
+        print("ERRORE: l'allarme da fuori non è impostato: se il server si spegne o resta senza rete nessuno viene avvisato.")
+        print("  Si imposta da questa pagina, con \"Imposta l'allarme da fuori\".")
+        return 1
+    if difetto_del_campanello(indirizzo):
+        print("ERRORE: l'indirizzo salvato non è scritto bene: va impostato di nuovo.")
+        return 1
+    riuscito, come = suona(indirizzo)
+    dove = urllib.parse.urlsplit(indirizzo).hostname or "il servizio"
+    if not riuscito:
+        print(f"ERRORE: ho chiamato {dove} e {come}.")
+        print("  Se il controllo nel servizio è stato cancellato o cambiato, l'allarme va impostato di nuovo.")
+        return 1
+    ultimo = str((leggi_json(imp.p(*FILE)) or {}).get("campanello") or "")
+    print(f"✔ {dove} ha risposto: la chiamata arriva.")
+    print("  " + {"suonato": "Anche all'ultimo giro di sorveglianza la chiamata è riuscita.",
+                  "non raggiunto": "All'ultimo giro di sorveglianza invece non era riuscita: se si ripete, guarda la rete del server.",
+                  }.get(ultimo, "All'ultimo giro di sorveglianza non è stato chiamato: un modulo era fermo, o l'allarme è appena stato impostato."))
+    return 0
+
+
+def togli_il_campanello(percorso: str, imp: Impianto) -> int:
+    print("== Allarme da fuori\n\n== In breve")
+    if not imp.campanello and not leggi_segreti(imp).get(SEGRETO_DEL_CAMPANELLO):
+        print("✔ L'allarme da fuori non era impostato: non c'era niente da togliere.")
+        return 0
+    try:
+        _scrivi_il_campanello(percorso, False)
+        togli_segreti(imp, (SEGRETO_DEL_CAMPANELLO,))
+    except (OSError, ValueError) as e:
+        print(f"ERRORE: non sono riuscito a toglierlo: {str(e)[:200]}. Resta com'era.")
+        return 1
+    print("✔ Allarme da fuori tolto: il server non chiama più il servizio.")
+    print("! Il servizio, non sentendolo più, tra poco ti avviserà: lì il controllo va messo in pausa o cancellato.")
+    print("! Da adesso, se il server si spegne o resta senza rete, nessuno viene avvisato.")
+    return 0
 
 
 def ferma_i_rimedi(imp: Impianto, fermi: bool) -> int:
@@ -329,7 +453,8 @@ def pausa(imp: Impianto, minuti: int) -> int:
 
 def main(argomenti: List[str] = None) -> int:
     ap = argparse.ArgumentParser(description="Salute dei moduli dello stack.")
-    ap.add_argument("comando", choices=("stato", "giro", "fresco", "pausa", "riprendi", "ferma-rimedi", "riaccendi-rimedi"))
+    ap.add_argument("comando", choices=("stato", "giro", "fresco", "pausa", "riprendi", "ferma-rimedi", "riaccendi-rimedi",
+                                        "campanello-imposta", "campanello-prova", "campanello-togli"))
     ap.add_argument("--durata", type=int, default=120, help="per 'pausa': per quanti minuti (al massimo 240)")
     ap.add_argument("--impianto", required=True)
     ap.add_argument("--minuti", type=int, default=30, help="per 'fresco': quanto puo' essere vecchio l'ultimo giro")
@@ -343,6 +468,12 @@ def main(argomenti: List[str] = None) -> int:
         return giro(imp, vigilanza.Sonde())
     if a.comando in ("ferma-rimedi", "riaccendi-rimedi"):
         return ferma_i_rimedi(imp, a.comando == "ferma-rimedi")
+    if a.comando == "campanello-imposta":       # l'indirizzo arriva sull'ingresso: e' un segreto, non va in una riga di comando
+        return imposta_il_campanello(a.impianto, imp, sys.stdin.readline())
+    if a.comando == "campanello-prova":
+        return prova_il_campanello(imp)
+    if a.comando == "campanello-togli":
+        return togli_il_campanello(a.impianto, imp)
     if a.comando in ("pausa", "riprendi"):
         return pausa(imp, a.durata if a.comando == "pausa" else 0)
     if a.comando == "fresco":   # e' il controllo del modulo sorveglianza: l'ultimo giro e' recente?

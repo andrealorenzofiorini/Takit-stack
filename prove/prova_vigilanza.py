@@ -667,7 +667,8 @@ class Pagina(unittest.TestCase):
         self.assertIn('azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:', self.t)
         # un controllo con una pagina sua (l'accesso con la password) porta li', se quel modulo c'e'
         self.assertIn('{nome:"Apri",vai:x.pagina&&stato.moduli.some(m=>m.id===x.pagina)?x.pagina:"sorveglianza"}});}', self.t)
-        self.assertIn('if(stato.pausa_avvisi)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",', self.t)
+        # (dalla alfa.41 non la pausa che lo stack mette da solo mentre rifa' delle installazioni: prova_campanello)
+        self.assertIn('if(stato.pausa_avvisi&&!stato.pausa_da_sola)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",', self.t)
         self.assertIn('fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")', self.t)
 
     def test_con_un_guaio_grave_del_server_il_verdetto_non_dice_tutto_a_posto(self):
