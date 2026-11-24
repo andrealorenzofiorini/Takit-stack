@@ -7,7 +7,7 @@
   "tipo": "servizio",
   "stato": "previsto",
   "oggi": {"fornitore": "infra-TAK", "nota": "CloudTAK su map.takit.org, con un login proprio. Da decidere se resta, ora che ICARO ha la sua versione Web."},
-  "origine": {"progetto": "CloudTAK", "indirizzo": "https://github.com/dfpc-coe/CloudTAK", "licenza": "da verificare", "uso": "immagine-ufficiale"},
+  "origine": {"progetto": "CloudTAK", "indirizzo": "https://github.com/dfpc-coe/CloudTAK", "licenza": "AGPL-3.0", "uso": "immagine-ufficiale"},
   "richiede": ["ingresso", "nucleo-tak"],
   "offre": [],
   "usa": ["https", "tak-api", "tak-dati"],

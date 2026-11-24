@@ -75,11 +75,7 @@ Domande aperte:
 
 ## Da guardare
 
-- identita: licenza da verificare
-- mappa-web: licenza da verificare
 - mappa-web: non e' in nessun profilo
-- nucleo-tak: licenza da verificare
-- video: licenza da verificare
 - video: non e' in nessun profilo
 - interfaccia 'carte-pacchetti': nessun modulo la usa ancora
 - interfaccia 'video-rtsp': nessun modulo la usa ancora

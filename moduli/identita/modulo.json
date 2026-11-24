@@ -7,7 +7,7 @@
   "tipo": "servizio",
   "stato": "in-lavorazione",
   "oggi": {"fornitore": "infra-TAK", "nota": "Authentik con il suo collegamento LDAP, installati dalla console infra-TAK. L'indirizzo pubblico va rilevato dal server."},
-  "origine": {"progetto": "authentik", "indirizzo": "https://github.com/goauthentik/authentik", "licenza": "da verificare", "uso": "immagine-ufficiale"},
+  "origine": {"progetto": "authentik", "indirizzo": "https://github.com/goauthentik/authentik", "licenza": "MIT", "uso": "immagine-ufficiale"},
   "richiede": ["ingresso"],
   "offre": ["oidc", "ldap", "accesso-protetto", "identita-gestione"],
   "usa": ["https"],
