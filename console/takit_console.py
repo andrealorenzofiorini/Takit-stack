@@ -52,6 +52,7 @@ import aggiornamenti  # noqa: E402
 import controlla  # noqa: E402
 import copie as backup  # noqa: E402
 import misure as macchina  # noqa: E402  (qui dentro "misure" sono gia' quelle della salute dei moduli)
+import piano  # noqa: E402
 import posta  # noqa: E402
 import salute  # noqa: E402
 from impianto import (ATTESA_SCRIPT, RE_EMAIL, RISPOSTE, Impianto, ambiente_azione, carica_stack, classe_del_modulo, domande_di,  # noqa: E402,F401
@@ -87,7 +88,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.38"
+VERSIONE = "2.0.0-alfa.39"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -104,6 +105,9 @@ UTENTE_DIRETTO = "accesso-diretto"
 # Chi risulta aver premuto i pulsanti che lo stack preme da solo, ogni notte (voce "ogni_notte" di un'azione).
 UTENTE_DI_NOTTE = "takit-di-notte"
 UTENTE_DI_GUARDIA = "takit-di-guardia"     # chi ha premuto un rimedio: lo stack, da solo, dopo un giro di sorveglianza
+# (24/11/2026) chi rifa' le installazioni e il controllo degli aggiornamenti subito dopo un aggiornamento dello stack
+UTENTE_DOPO_L_AGGIORNAMENTO = "takit-dopo-aggiornamento"
+STACK_AL_LAVORO = ("servizio", "stack-al-lavoro.txt")     # la versione dello stack con cui chi lavora e' partito
 RIMEDI = ("rimedi.json",)                  # quando sono stati premuti i rimedi, modulo per modulo
 GIA_DETTO = "_detto"                       # in quel file: quando si e' detto per posta che un rimedio non basta
 # Le protezioni contro i rimedi a catena (l'impostazione e' quella del "Guard Dog" di infra-TAK, riscritta):
@@ -520,6 +524,10 @@ def genera_stato(imp: Impianto) -> dict:
         stack_nuove = max(0, int(conto.get("nuove") or 0)) if versione_adesso and conto.get("versione") == versione_adesso else 0
     except (TypeError, ValueError):
         stack_nuove = 0
+    # (24/11/2026) i moduli accesi di cui la versione nuova cambia l'installazione: dopo l'aggiornamento si rifanno da
+    # soli, e la pagina lo dice prima (per il TAK Server chiede conferma: i telefoni si scollegano)
+    stack_cambiano = [x for x in (conto.get("cambiano") if stack_nuove and isinstance(conto.get("cambiano"), list) else [])
+                      if isinstance(x, str) and x in s.moduli and (installati.get(x) or {}).get("acceso")][:20]
 
     moduli = []
     for mid in moduli_in_uso(s, imp):
@@ -571,7 +579,7 @@ def genera_stato(imp: Impianto) -> dict:
         "accesso_diretto": {"aperto": accesso_aperto(imp) is not None, "porta": imp.porta_diretta},
         "stack": {"versione": versione_adesso, "sorgente": macchina.sorgente_dello_stack(imp.radice),
                   # quante modifiche sono uscite dopo questa versione; 0 anche quando non si e' riusciti a saperlo
-                  "nuove": stack_nuove},
+                  "nuove": stack_nuove, "cambiano": stack_cambiano},
         "radice": imp.radice, "impianto": imp.file or "",
         "fermo": bool(errori), "errori": errori[:30], "avvisi": list(s.avvisi)[:30],
         "moduli": moduli, "esiti": esiti,
@@ -604,8 +612,26 @@ def scrivi_i_nomi_dei_contenitori(imp: Impianto) -> None:
     scrivi_json(imp.p(*macchina.CONTENITORI), nomi, 0o644)
 
 
+def rifatti_da_soli(imp: Impianto) -> List[str]:
+    """I moduli la cui installazione e' in coda perche' lo stack e' appena stato aggiornato (dopo_l_aggiornamento),
+    compreso quello che si sta rifacendo: lo stato si scrive tra un lavoro e l'altro, prima che il successivo parta.
+    La pagina, per questi, dice che si rifanno da soli invece di chiedere di premere."""
+    try:
+        nomi = sorted(os.listdir(imp.p(*LAVORI)))
+    except OSError:
+        return []
+    fuori = []
+    for nome in nomi:
+        lavoro = leggi_lavoro(imp.p(*LAVORI, nome))
+        if (lavoro and lavoro.get("utente") == UTENTE_DOPO_L_AGGIORNAMENTO and lavoro.get("azione") == "sistema-installa"
+                and isinstance(lavoro.get("modulo"), str) and lavoro["modulo"] not in fuori):
+            fuori.append(lavoro["modulo"])
+    return fuori
+
+
 def scrivi_stato(imp: Impianto) -> dict:
     stato = genera_stato(imp)
+    stato["rifa_da_solo"] = rifatti_da_soli(imp)
     scrivi_json(imp.p(*STATO), stato)
     scrivi_i_nomi_dei_contenitori(imp)
     return stato
@@ -997,6 +1023,7 @@ def in_breve(uscita: str, righe: int = 25) -> List[str]:
 def lettera_per_esito(imp: Impianto, esito: dict) -> Tuple[str, str]:
     """L'email che racconta una cosa fatta dallo stack da solo: oggetto e testo. Il risultato arriva gia' senza segreti."""
     di_guardia = esito.get("utente") == UTENTE_DI_GUARDIA
+    dopo_l_agg = esito.get("utente") == UTENTE_DOPO_L_AGGIORNAMENTO
     modulo, _, azione = str(esito.get("nome") or "").partition(": ")
     azione, uscita, codice = azione or modulo, str(esito.get("uscita") or ""), esito.get("codice")
     righe = in_breve(uscita)
@@ -1007,13 +1034,18 @@ def lettera_per_esito(imp: Impianto, esito: dict) -> Tuple[str, str]:
     else:
         come = "riuscito" if di_guardia else "fatto"
     dove = imp.dominio or "questo server"
-    oggetto = f"takit {dove}: " + ("rimedio premuto dallo stack" if di_guardia else "giro di notte") + f", {modulo}: {come}"
+    oggetto = (f"takit {dove}: " + ("rimedio premuto dallo stack" if di_guardia else "dopo l'aggiornamento dello stack"
+                                     if dopo_l_agg else "giro di notte") + f", {modulo}: {come}")
     quando = time.strftime("%H:%M del %d/%m/%Y", time.localtime(int(esito.get("inizio") or time.time())))
     secondi = max(0, int(esito.get("fine") or 0) - int(esito.get("inizio") or 0))
     testo = [f"Lo stack ha premuto da solo \"{azione}\" ({modulo}), alle {quando}."]
     if di_guardia:
         testo.append(f"Perché: il controllo di {modulo} non andava da almeno {salute.GIRI_PER_CADERE} giri di sorveglianza, "
                      "e questo è il rimedio che la sua scheda prevede.")
+    elif dopo_l_agg:
+        testo.append("Perché: lo stack è appena stato aggiornato, e lo rifà da solo subito dopo. Scrive solo quando "
+                     "qualcosa non riesce: il modulo gira come prima, senza le novità. Dalla sua pagina nella console "
+                     "si può riprovare con \"Aggiorna l'installazione\".")
     else:
         testo.append("Perché: è uno dei pulsanti che lo stack preme ogni notte. Scrive solo quando ha qualcosa da dire.")
     testo.append("Com'è andata: " + (f"non è riuscito (codice {codice})" if codice != 0 else "è riuscito")
@@ -1031,9 +1063,11 @@ def avvisa_per_posta(imp: Impianto, esito: Optional[dict]) -> None:
     """Quando lo stack fa una cosa da solo (un rimedio della guardia, un pulsante del giro di notte) e ne resta
     un risultato, lo manda anche per posta: altrimenti lo vede solo chi apre la console. Una posta che non
     parte non ferma chi lavora: come e' andato l'invio resta scritto, e lo dice il controllo della posta."""
-    if (not esito or esito.get("utente") not in (UTENTE_DI_GUARDIA, UTENTE_DI_NOTTE) or not imp.posta
-            or not str(esito.get("uscita") or "").strip()):
+    if (not esito or esito.get("utente") not in (UTENTE_DI_GUARDIA, UTENTE_DI_NOTTE, UTENTE_DOPO_L_AGGIORNAMENTO)
+            or not imp.posta or not str(esito.get("uscita") or "").strip()):
         return
+    if esito.get("utente") == UTENTE_DOPO_L_AGGIORNAMENTO and esito.get("codice") == 0:
+        return                  # dopo un aggiornamento dello stack si scrive solo quello che non e' riuscito
     try:
         oggetto, testo = lettera_per_esito(imp, esito)
         posta.manda(imp, oggetto, testo)
@@ -1058,6 +1092,49 @@ def riletto(imp: Impianto) -> Impianto:
         return imp
 
 
+def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
+    """(24/11/2026, Andrea: "l'aggiornamento delle installazioni deve partire in automatico dopo un aggiornamento dello
+    stack") Chi lavora riparte con una versione dello stack diversa da quella con cui era partito l'ultima volta: e'
+    appena stato aggiornato (dalla console o con aggiorna.sh). Mette in coda, in ordine di accensione, "Aggiorna
+    l'installazione" dei moduli accesi i cui file di installazione sono cambiati, e poi "Controlla gli aggiornamenti",
+    che con il codice nuovo controlla anche la compatibilita' delle versioni trovate prima. La prima volta che parte
+    questo codice annota soltanto la versione. Restituisce i moduli messi in coda."""
+    try:
+        with open(imp.p(*STACK_AL_LAVORO), encoding="utf-8") as f:
+            prima = f.read().strip()
+    except OSError:
+        prima = None
+    if not versione:
+        return []
+    try:
+        if prima != versione:
+            with open(imp.p(*STACK_AL_LAVORO) + ".nuovo", "w", encoding="utf-8") as f:
+                f.write(versione + "\n")
+            os.replace(imp.p(*STACK_AL_LAVORO) + ".nuovo", imp.p(*STACK_AL_LAVORO))
+    except OSError:
+        return []                      # senza poterlo annotare lo rifarebbe a ogni partenza: meglio non farlo
+    if prima is None or prima == versione:
+        return []
+    s = carica_stack(imp)
+    if s.errori:
+        return []
+    installati = leggi_installati(imp)
+    fatti = [mid for mid in piano.ordine(moduli_in_uso(s, imp), s.moduli)
+             if mid in s.moduli and ha_servizi(s.moduli[mid]) and (installati.get(mid) or {}).get("acceso")
+             and servizi_cambiati((installati.get(mid) or {}).get("servizi"), impronte_dei_servizi(s.cartella_di[mid]))]
+    # prima lo stato, se non c'e' gia' la richiesta (dalla console c'e': la lascia chi lavora prima di ripartire): la
+    # pagina vede subito quali installazioni si stanno rifacendo, anche durante la prima
+    if fatti and not any(n.endswith("-stato.json") for n in os.listdir(imp.p(*LAVORI))):
+        metti_in_coda(imp, {"tipo": "stato"})
+    for mid in fatti:
+        metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DOPO_L_AGGIORNAMENTO,
+                            "modulo": mid, "azione": "sistema-installa"})
+    if "sistema" in s.moduli and any(a["id"] == "aggiornamenti" for a in s.moduli["sistema"].get("azioni", [])):
+        metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DOPO_L_AGGIORNAMENTO,
+                            "modulo": "sistema", "azione": "aggiornamenti"})
+    return fatti
+
+
 def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
     for d in (LAVORI, TMP, ESITI):
         os.makedirs(imp.p(*d), exist_ok=True)
@@ -1068,6 +1145,10 @@ def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
             fcntl.flock(blocco, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return 0    # c'e' gia' qualcuno che lavora
+        try:
+            dopo_l_aggiornamento(imp, partito_con)
+        except Exception:                      # noqa: BLE001 - non deve fermare chi lavora
+            pass
         while True:
             for nome in sorted(os.listdir(imp.p(*LAVORI))):
                 percorso = imp.p(*LAVORI, nome)
@@ -1122,11 +1203,17 @@ def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
 # --------------------------------------------------------------------------
 # Il servizio web: mostra lo stato e mette in coda le richieste
 # --------------------------------------------------------------------------
+_ULTIMO_MILLESIMO = [0]
+
+
 def metti_in_coda(imp: Impianto, lavoro: dict) -> None:
-    """Lascia una richiesta nella coda: chi lavora la trova e la esegue."""
+    """Lascia una richiesta nella coda: chi lavora la trova e la esegue, in ordine di nome. Il nome comincia con il
+    millesimo di secondo, mai uguale a quello della richiesta prima da questo stesso programma: le installazioni
+    messe in coda una dopo l'altra (dopo_l_aggiornamento) devono partire nell'ordine in cui ci sono state messe."""
     tipo = str(lavoro.get("tipo") or "")
     coda = tipo if tipo in SENZA_ATTESA else lavoro["id"]
-    nome = f"{int(time.time() * 1000):015d}-{secrets.token_hex(3)}-{coda}.json"
+    _ULTIMO_MILLESIMO[0] = max(int(time.time() * 1000), _ULTIMO_MILLESIMO[0] + 1)
+    nome = f"{_ULTIMO_MILLESIMO[0]:015d}-{secrets.token_hex(3)}-{coda}.json"
     tmp = imp.p(*TMP, nome)
     with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
         json.dump(lavoro, f)

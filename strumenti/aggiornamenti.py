@@ -21,7 +21,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from typing import Dict, Tuple
+from typing import Dict, List, Tuple
 
 import misure
 import posta
@@ -55,6 +55,19 @@ def novita_dello_stack(radice: str) -> Tuple[int, str]:
         return int(r.stdout.strip()), ""
     except (OSError, subprocess.SubprocessError, ValueError):
         return -1, "non riesco a chiedere al repository se c'è una versione nuova"
+
+
+def moduli_che_cambiano(radice: str) -> List[str]:
+    """I moduli di cui la versione nuova dello stack (gia' scaricata da novita_dello_stack) cambia i file di
+    installazione (servizi/): dopo l'aggiornamento la loro installazione si rifa' da sola (24/11/2026). Nessuno se non
+    si sa."""
+    try:
+        r = subprocess.run([GIT, "-C", radice, "diff", "--name-only", "HEAD", "@{upstream}", "--", "moduli"],
+                           check=True, capture_output=True, text=True, timeout=30,
+                           env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return sorted({p.split("/")[1] for p in r.stdout.split() if len(p.split("/")) > 3 and p.split("/")[2] == "servizi"})
 
 
 def con_versione(m: dict) -> bool:
@@ -124,8 +137,8 @@ def compatibilita(imp: Impianto, mid: str, m: dict, versione: str, cartella_modu
     - "da-verificare": il controllo leggero non basta a dirlo (per esempio una versione principale nuova di Authentik):
       serve la prova su una copia, che il server fa da solo di notte (se la scheda lo dice) o a mano. "rimandata" dice
       quante notti la prova si e' rimandata perche' il server non era libero, e "rimandata_perche" l'ultimo motivo;
-    - "da-provare": il controllo non c'e' ancora stato, o non si e' potuto fare ("perche" dice perche'), o i file del
-      modulo sono cambiati dopo. Si installano solo le versioni compatibili."""
+    - "da-provare": il controllo non c'e' ancora stato, o non si e' potuto fare ("perche" dice perche', "tentativi"
+      quante volte di fila), o i file del modulo sono cambiati dopo. Si installano solo le versioni compatibili."""
     provata = str((m.get("versione") or {}).get("provata") or "")
     if versione and provata and not piu_nuova(versione, provata):
         return {"esito": "compatibile", "perche": f"la {versione} è già provata con lo stack", "quando": 0}
@@ -137,8 +150,11 @@ def compatibilita(imp: Impianto, mid: str, m: dict, versione: str, cartella_modu
         if voce["esito"] == "da-verificare" and isinstance(voce.get("rimandata"), int) and voce["rimandata"] > 0:
             c.update(rimandata=voce["rimandata"], rimandata_perche=str(voce.get("rimandata_perche") or "")[:200])
         return c
-    return {"esito": "da-provare", "perche": str(voce.get("perche") or "")[:300] if voce.get("esito") == "da-provare" else "",
-            "quando": quando if voce.get("esito") == "da-provare" else 0}
+    stesso = voce.get("esito") == "da-provare"
+    c = {"esito": "da-provare", "perche": str(voce.get("perche") or "")[:300] if stesso else "", "quando": quando if stesso else 0}
+    if stesso and isinstance(voce.get("tentativi"), int):
+        c["tentativi"] = voce["tentativi"]
+    return c
 
 
 def scrivi_la_prova(imp: Impianto, mid: str, versione: str, esito: str, perche: str, cartella_modulo: str) -> dict:
@@ -148,6 +164,11 @@ def scrivi_la_prova(imp: Impianto, mid: str, versione: str, esito: str, perche: 
     prima = tutte.get(mid) if isinstance(tutte.get(mid), dict) else {}
     tutte[mid] = {"versione": versione, "esito": esito, "perche": perche[:300], "quando": int(time.time()),
                   "impronta": impronta_del_modulo(cartella_modulo)}
+    if esito == "da-provare":
+        # (24/11/2026) quante volte di fila non si e' potuto fare: un guasto passeggero (la rete, un'immagine non ancora
+        # pubblicata) non e' un problema da mostrare; due tentativi andati a vuoto si'
+        di_fila = prima.get("tentativi") if prima.get("versione") == versione and prima.get("esito") == "da-provare" else 0
+        tutte[mid]["tentativi"] = (di_fila if isinstance(di_fila, int) else 0) + 1
     scrivi_json(imp.p(*COMPATIBILITA), tutte, 0o644)
     return prima
 
@@ -271,6 +292,7 @@ def controlla(imp: Impianto) -> int:
         dopo[mid] = voce
     # dove l'impianto guarda un GitHub finto (le prove) non si va a cercare nemmeno il repository vero dello stack
     quante, perche = novita_dello_stack(imp.radice) if imp.github == GITHUB_VERO else (-1, "su questo impianto il controllo non si fa")
+    cambiano = moduli_che_cambiano(imp.radice) if quante > 0 else []
     if quante > 0:
         print(f"  ! Stack: {'è uscita una modifica' if quante == 1 else f'sono uscite {quante} modifiche'} dopo la versione di questo server")
     elif quante == 0:
@@ -280,7 +302,7 @@ def controlla(imp: Impianto) -> int:
     # Il conto delle modifiche vale per la versione dello stack che c'e' adesso: la si scrive accanto, cosi' dopo
     # un aggiornamento dello stack la console sa che quel conto non dice piu' niente.
     scrivi_json(imp.p(*FILE), {"quando": int(time.time()), "moduli": dopo,
-                               "stack": {"nuove": quante, "errore": perche,
+                               "stack": {"nuove": quante, "errore": perche, "cambiano": cambiano,
                                          "versione": misure.versione_dello_stack(imp.radice)}}, 0o644)
     if scoperte and imp.posta:
         righe = [f"{v.get('riga') or v['nome'] + ': è uscita la ' + v['ultima']} (installata {v['installata']})" for v in scoperte]
@@ -296,7 +318,12 @@ def controlla(imp: Impianto) -> int:
     else:
         print(f"✔ Nessuna versione nuova tra i {len(dopo)} moduli controllati.")
     if quante > 0:
-        print("! C'è una versione nuova dello stack: nella pagina \"Sistema\" premi \"Aggiorna lo stack all'ultima versione\".")
+        # di quelli accesi su questo server: gli altri si rifanno quando si riaccendono
+        accesi = leggi_installati(imp)
+        nomi = [s.moduli[x]["nome"] for x in cambiano if x in s.moduli and (accesi.get(x) or {}).get("acceso")]
+        print("! C'è una versione nuova dello stack: nella pagina \"Sistema\" premi \"Aggiorna lo stack all'ultima versione\"."
+              + (" Dopo, si rifà da sola l'installazione di " + (", ".join(nomi[:-1]) + " e " if len(nomi) > 1 else "")
+                 + nomi[-1] + "." if nomi else ""))
     return 0
 
 

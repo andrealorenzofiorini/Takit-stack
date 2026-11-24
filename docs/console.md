@@ -29,14 +29,18 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
   - **una riga** che dice come va ("Tutto a posto", "2 moduli da guardare", "Mancano 2 moduli necessari") con
     i soli conti che dicono qualcosa;
   - **"Da fare"**: un elenco, una riga per ogni cosa che aspetta chi amministra, dalla più urgente, ognuna con
-    il pulsante che la risolve lì dove si legge. Un modulo che non risponde ("Apri"); una versione nuova dello
-    stack ("Aggiorna", parte subito); una versione nuova di un modulo: dalla `alfa.37` "Aggiorna" (chiede conferma
-    sotto la riga) solo se è compatibile con lo stack; l'avviso "nuova versione X disponibile, ma non compatibile"
-    o "da verificare", con il motivo, se non lo è ("Apri"); "Controlla adesso" se il controllo non si è potuto fare; il server da riavviare ("Riavvia", con la conferma scritta nella scheda); backup spenti ("Attiva i
-    backup"); posta non in uso ("Apri Posta di servizio": chiede sei dati, quindi porta alla sua pagina); il
-    secondo accesso ancora aperto ("Chiudi"); dalla `alfa.29` un modulo di cui un aggiornamento dello stack ha cambiato
-    i file con cui si installa ("Aggiorna l'installazione", vedi "Gli aggiornamenti"). Se non c'è niente da fare
-    l'elenco non c'è;
+    il pulsante che la risolve lì dove si legge. Dalla `alfa.39` (Andrea, 24/11/2026: "mostrare un avviso solo se
+    c'è un problema") il segno "!" vuol dire che qualcosa non va; una cosa da fare quando si vuole ha il punto.
+    Un modulo che non risponde ("Apri"); una versione nuova dello stack ("Aggiorna": chiede conferma solo se dopo
+    si rifà l'installazione del TAK Server); una versione nuova di un modulo compatibile con lo stack ("Aggiorna",
+    chiede conferma sotto la riga); l'avviso "nuova versione X disponibile, ma non compatibile" o "da verificare",
+    con il motivo ("Apri"); il controllo di compatibilità che non riesce due volte di fila ("Controlla adesso"); la
+    prova su una copia rimandata da tre notti ("Apri"); il server da riavviare ("Riavvia", con la conferma scritta
+    nella scheda); backup spenti ("Attiva i backup"); posta non in uso ("Apri Posta di servizio": chiede sei dati,
+    quindi porta alla sua pagina); il secondo accesso ancora aperto ("Chiudi"); le installazioni che si stanno
+    rifacendo da sole dopo un aggiornamento dello stack (una riga, senza pulsanti); un modulo la cui installazione
+    va rifatta e non si sta rifacendo da sola, perché non è riuscita ("Aggiorna l'installazione", vedi "Aggiornare
+    lo stack su un server"). Se non c'è niente da fare l'elenco non c'è;
   - **il server** in una striscia: processori, memoria, disco, da quanto è acceso; sotto, chiuso, chi lo sta
     usando;
   - una tessera per modulo, nelle tre famiglie; tra gli aggiuntivi l'ultima tessera è "Catalogo dei moduli". Un
@@ -590,18 +594,21 @@ mai nulla da solo.** Se trova una versione nuova:
   nulla e dura pochi secondi (vedi "Il controllo di compatibilità", qui sotto). L'email dice già il verdetto. Una
   versione già provata da chi cura lo stack (la versione provata della scheda è almeno quella) è compatibile senza
   controllo;
-- se è **compatibile**, la mostra nel Riepilogo, tra le cose da fare, e in cima alla pagina del modulo: in tutti e
-  due i posti c'è il pulsante che la installa, e chiede conferma;
+- se è **compatibile**, la mostra nel Riepilogo, tra le cose da fare (una riga normale, non un avviso: dalla
+  `alfa.39` un avviso vuol dire che qualcosa non va), e in cima alla pagina del modulo: in tutti e due i posti c'è il
+  pulsante che la installa, e chiede conferma;
 - se **non è compatibile**, nel Riepilogo e nella pagina del modulo compare l'avviso "nuova versione X disponibile,
   ma non compatibile", con il motivo in una riga. Il pulsante che la installa non c'è, e il motore la rifiuta anche
   se lo si chiama a mano. "Ricontrolla" rifà il controllo; se un aggiornamento dello stack cambia i file del modulo,
   il controllo si rifà da solo;
 - se il controllo leggero **non basta a dirlo** (una versione principale nuova di Authentik o di Node-RED), dalla
   `alfa.38` il server la **prova da solo su una copia**, di notte e solo se è libero (vedi "La prova su una copia",
-  qui sotto): nel Riepilogo "si prova su una copia", con quante notti è stata rimandata e perché. Non si installa
-  finché la prova non è passata. "Prova su una copia" nella pagina del modulo la fa subito;
+  qui sotto). La pagina del modulo dice quante notti è stata rimandata e perché; nel Riepilogo compare, come avviso,
+  solo dopo tre notti rimandate. Non si installa finché la prova non è passata. "Prova su una copia" nella pagina del
+  modulo la fa subito;
 - se il controllo **non si è potuto fare** (GitHub non risponde, l'immagine non è ancora pubblicata), la versione
-  resta "da controllare": si riprova la notte dopo, o subito con "Controlla adesso";
+  resta "da controllare", solo nella pagina del modulo: si riprova la notte dopo, o subito con "Controlla adesso".
+  Se non riesce due volte di fila diventa un avviso nel Riepilogo;
 - se l'aggiornamento non riesce, rimette la versione di prima e lo dice.
 
 **Il controllo di compatibilità.** Non accende nulla e non usa la memoria del server:
@@ -1102,6 +1109,11 @@ primo a usarlo è il TAK Server, con "Consegna il certificato dell'amministrator
   (`consegna.massimo_mb`, formato 11; senza, 64 MB). Se il collegamento cade a metà, il servizio web se ne accorge e
   il file resta: entro i suoi minuti si scarica di nuovo. Se invece è arrivato tutto e il browser non l'ha salvato,
   è consumato: si preme di nuovo il pulsante.
+- Dalla `alfa.39` (24/11/2026, Andrea dal telefono: "da Chrome riesco a scaricarlo. Da Google no") la pagina aperta
+  dentro un'app con un browser suo (l'app Google, Facebook, Instagram, LinkedIn, WeChat, LINE, le WebView di Android)
+  non scarica: quei browser non salvano il file, e lo scaricamento lo consumerebbe. Al posto del pulsante dice di
+  aprire la console in Chrome o Safari, con "Copia l'indirizzo della console": lì il file si trova nel Riepilogo,
+  tra le "Ultime operazioni", finché non scade.
 - Dal formato 11 una parte del nome la può scegliere il pulsante: un `*` in `consegna.nome` (per esempio
   `takit-*.tar.gz.gpg`). Il pulsante scrive il nome intero nel file indicato da `TAKIT_CONSEGNA_NOME`; la console lo
   accetta solo se rispetta il modello (al posto di `*` lettere, cifre, punti, trattini, al massimo 64 caratteri),
@@ -1147,11 +1159,24 @@ Dalla console: pagina "Sistema", **"Aggiorna lo stack all'ultima versione"** (da
 comando di prima, `aggiorna.sh`, lanciato da chi lavora: scarica la versione nuova, rimette a posto i servizi
 di sistema dello stack e riavvia la console (la pagina si ferma qualche secondo e riprende da sola; chi è
 entrato dal secondo accesso deve riscrivere la password). Non
-tocca i moduli installati, i dati, i segreti né la password del secondo accesso. Prima controlla che sul
-disco ci sia spazio. Alla fine dice che cosa è cambiato e, **se è cambiato il modo in cui un modulo installato
-è installato** (un file della sua cartella `servizi`), che nella pagina di quel modulo va premuto "Aggiorna
-l'installazione". Se sono cambiati solo i suoi pulsanti o la sua scheda non c'è niente da premere: quelli
-vengono letti dal disco ogni volta. Chi esegue i pulsanti, finito questo, si rilancia da solo: così le schede
+tocca i dati, i segreti né la password del secondo accesso. Prima controlla che sul
+disco ci sia spazio. Alla fine dice che cosa è cambiato e, **se è cambiato il modo in cui un modulo acceso
+è installato** (un file della sua cartella `servizi`), che la sua installazione si rifà da sola. Se sono cambiati
+solo i suoi pulsanti o la sua scheda non c'è niente da fare: quelli vengono letti dal disco ogni volta.
+
+**Dopo l'aggiornamento** (dalla `alfa.39`; Andrea, 24/11/2026: "l'aggiornamento delle installazioni deve partire in
+automatico dopo un aggiornamento dello stack"): chi esegue i pulsanti riparte con il codice nuovo, vede che la
+versione dello stack non è più quella con cui era partito l'ultima volta (la annota in `servizio/stack-al-lavoro.txt`)
+e mette in coda, nell'ordine in cui i moduli si accendono, "Aggiorna l'installazione" dei moduli accesi i cui file
+di `servizi/` sono cambiati, e poi "Controlla gli aggiornamenti", che ricontrolla con i controlli nuovi le versioni
+dei moduli trovate prima. Nel Riepilogo una riga dice quali installazioni si stanno rifacendo; nelle "Ultime
+operazioni" sono premute da "lo stack, da solo". Se una non riesce resta in "Da fare", con il pulsante per
+riprovare, e arriva un'email. Un modulo spento si rifà quando lo si riaccende. Vale anche per `aggiorna.sh` lanciato
+dal terminale: alla fine fa partire chi esegue i pulsanti. La prima volta che parte la `alfa.39` annota soltanto la
+versione. Il TAK Server rifatto può ripartire (due-cinque minuti con i telefoni scollegati): per questo, se il
+controllo di ogni mattina sa che la versione nuova lo cambierà, "Aggiorna" nel Riepilogo chiede conferma prima.
+
+Chi esegue i pulsanti, finito l'aggiornamento, si rilancia da solo: così le schede
 nuove le legge il codice nuovo (dal `2.0.0-alfa.9`; prima, dopo un aggiornamento che portava un formato nuovo
 delle schede, la console mostrava per due minuti "le schede hanno errori"). Sul server di prova dura quattro secondi. Mentre lavora
 la pagina mostra le righe di `aggiorna.sh` (dal `2.0.0-alfa.6`).

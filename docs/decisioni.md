@@ -899,6 +899,35 @@ ha previsto (un programma in più, un database di un'altra versione principale: 
 "implement 3 container logic", "updated postgres version"). Allora il server dice "non compatibile", resta sulla
 versione che funziona e avvisa; serve un aggiornamento dello stack, scritto da chi lo cura (non per forza Claude).
 
+**Avvisi solo per i problemi, installazioni rifatte da sole (alfa.39).** Andrea, 24/11 alle 18:48, dal telefono:
+"Il controllo della compatibilità di nuove versioni dei moduli deve essere fatto in automatico e mostrare un avviso
+solo se c'è un problema, l'aggiornamento delle installazioni deve partire in automatico dopo un aggiornamento dello
+stack, la scritta info può essere ridotta alla sola icona standard delle informazioni. Sto provando a generare un
+rapporto da smartphone, da Chrome riesco a scaricarlo. Da Google no". Fatto così:
+
+- **dopo un aggiornamento dello stack** chi lavora per la console riparte con il codice nuovo, vede che la versione
+  non è più quella con cui era partito l'ultima volta (`servizio/stack-al-lavoro.txt`) e mette in coda, in ordine di
+  accensione, "Aggiorna l'installazione" dei moduli accesi i cui file di `servizi/` sono cambiati, poi "Controlla gli
+  aggiornamenti" (che ricontrolla le versioni trovate prima, con i controlli nuovi). Chi le preme è
+  `takit-dopo-aggiornamento` ("lo stack, da solo"); l'email arriva solo se una non riesce. Vale anche per
+  `aggiorna.sh` dal terminale, che alla fine fa partire chi lavora. La prima volta che parte questo codice annota
+  soltanto la versione: non sa se lo stack è cambiato;
+- **il TAK Server**: la sua installazione rifatta lo può far ripartire (due-cinque minuti con i telefoni scollegati).
+  Il controllo di ogni mattina annota quali moduli la versione nuova dello stack cambierà (`stack.cambiano`); se tra
+  quelli accesi c'è il TAK Server, "Aggiorna" nel Riepilogo chiede conferma. Scelto di chiedere prima di aggiornare
+  lo stack, non di lasciare il TAK Server da premere a mano: Andrea voleva tutto in automatico, e l'aggiornamento
+  dello stack lo preme comunque lui;
+- **nel Riepilogo un avviso è un problema**: la versione compatibile e lo stack nuovo diventano righe normali, con il
+  pulsante; la versione ancora da controllare, quella che stanotte si prova su una copia e l'installazione che si
+  sta rifacendo da sola non sono avvisi (le prime due si vedono solo nella pagina del modulo). Diventano avvisi: il
+  controllo che non riesce due volte di fila (`tentativi`), la prova su una copia rimandata per tre notti, la
+  versione non compatibile, quella da verificare a mano, l'installazione da rifare che non è in coda;
+- **"info"** è diventata l'icona standard delle informazioni (una i in un cerchio), 44 punti sul telefono;
+- **il rapporto dall'app Google**: l'app apre le pagine nel suo browser interno, che non salva i file; e il file si
+  scarica una volta sola, quindi lo scaricamento lo consumava senza salvarlo. Dentro quelle app (Google, Facebook,
+  Instagram, LinkedIn, WeChat, LINE, le WebView di Android) il pulsante non c'è più: la riga dice di aprire la console
+  in Chrome o Safari, con l'indirizzo da copiare, e il file resta sul server.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

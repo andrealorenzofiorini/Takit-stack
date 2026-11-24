@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Porta lo stack di questo server all'ultima versione pubblicata, dalla console: lancia aggiorna.sh, lo stesso
-# comando che si darebbe nel terminale, e poi dice che cosa e' cambiato e quali moduli installati vanno
-# aggiornati dalla loro pagina. Non tocca moduli, dati, segreti, password.
+# comando che si darebbe nel terminale, e poi dice che cosa e' cambiato e di quali moduli si rifa' da sola
+# l'installazione. Non tocca moduli, dati, segreti, password: l'installazione la rifa' poi chi lavora per la
+# console, appena ripartito con il codice nuovo (dalla alfa.39, richiesta di Andrea del 24/11/2026).
 # aggiorna.sh riavvia il servizio che mostra la pagina: per qualche secondo la pagina non risponde, poi
 # riprende da sola. Chi esegue questo file e' un altro servizio, e finisce il suo lavoro.
 set -uo pipefail
@@ -52,9 +53,9 @@ fi
 echo "✔ Stack aggiornato dalla versione ${prima:0:7} alla ${dopo:0:7}."
 echo "Che cosa e' cambiato:"
 "$GIT" -C "$TAKIT_RADICE" log --format='  - %s' "$prima..$dopo" 2>/dev/null | head -n 12
-# I moduli installati di cui questa versione cambia l'installazione: i file della cartella "servizi" (che cosa si
-# accende e come si prepara). Per loro serve "Aggiorna l'installazione". La scheda e i pulsanti di un modulo
-# (modulo.json, azioni/) vengono letti dal disco ogni volta: se cambiano solo quelli non c'e' niente da premere.
+# I moduli installati e accesi di cui questa versione cambia l'installazione: i file della cartella "servizi" (che
+# cosa si accende e come si prepara). Per loro si rifa' da sola "Aggiorna l'installazione". La scheda e i pulsanti di
+# un modulo (modulo.json, azioni/) vengono letti dal disco ogni volta: se cambiano solo quelli non c'e' niente da fare.
 cambiati=$("$GIT" -C "$TAKIT_RADICE" diff --name-only "$prima" "$dopo" -- moduli 2>/dev/null | awk -F/ 'NF>3 && $3=="servizi" {print $2}' | sort -u)
 da_premere=$(CAMBIATI="$cambiati" python3 -I - "$TAKIT_IMPIANTO" "$TAKIT_RADICE" <<'FINE_PYTHON' 2>/dev/null
 import json, os, sys
@@ -66,7 +67,7 @@ except (OSError, ValueError, KeyError):
     installati = {}
 nomi = []
 for mid in os.environ.get("CAMBIATI", "").split():
-    if mid in installati:
+    if isinstance(installati.get(mid), dict) and installati[mid].get("acceso"):
         try:
             nomi.append(json.load(open(os.path.join(radice, "moduli", mid, "modulo.json"), encoding="utf-8"))["nome"])
         except (OSError, ValueError, KeyError):
@@ -75,9 +76,9 @@ print(", ".join(nomi))
 FINE_PYTHON
 )
 if [ -n "$da_premere" ]; then
-  echo "! Questa versione cambia il modo in cui sono installati: $da_premere."
-  echo "  Premi \"Aggiorna l'installazione\" per ognuno (lo trovi in \"Da fare\" nel Riepilogo, finche' non lo fai):"
-  echo "  fino ad allora restano installati come prima."
+  echo "Questa versione cambia il modo in cui sono installati: $da_premere."
+  echo "  La console rifa' da sola la loro installazione, una dopo l'altra, appena ripartita: lo vedi nel Riepilogo."
+  echo "  Se una non riesce resta in \"Da fare\", con il pulsante per riprovare, e arriva un'email."
 else
   echo "L'installazione dei moduli non cambia: non serve altro."
 fi

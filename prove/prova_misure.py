@@ -147,8 +147,9 @@ class NellaConsole(unittest.TestCase):
         self.assertEqual(leggi_json(self.imp.p(*misure.CONTENITORI)), {ID1: "takit-identita-db-1", ID2: "takit-nucleo-tak-server-1"})
         self.assertEqual(stat.S_IMODE(os.stat(self.imp.p(*misure.CONTENITORI)).st_mode), 0o644)       # lo legge chi serve la pagina
         stato = c.Servizio(self.imp).stato("andrea")
-        self.assertEqual(stato["stack"], {"versione": misure.versione_dello_stack(RADICE), "nuove": 0,
+        self.assertEqual(stato["stack"], {"versione": misure.versione_dello_stack(RADICE), "nuove": 0, "cambiano": [],
                                           "sorgente": misure.sorgente_dello_stack(RADICE)})
+        self.assertEqual(stato["rifa_da_solo"], [])                    # nessuna installazione si sta rifacendo da sola
         self.assertEqual((stato["radice"], stato["impianto"]), (RADICE, self.imp.file))
         self.assertIn("carico", stato["server"])
         self.assertIn("processori", stato["server"])
@@ -224,9 +225,11 @@ class AggiornaLoStack(Deposito):
         self.assertNotEqual(prima, dopo)
         self.assertIn(f"✔ Stack aggiornato dalla versione {prima} alla {dopo}.", r.stdout)
         self.assertIn("  - Console: pagina di aiuto\n  - Login: l'elenco risponde dalla memoria", r.stdout)
-        self.assertIn("! Questa versione cambia il modo in cui sono installati: Login unico (Authentik).", r.stdout)
-        # dalla alfa.29 resta anche in "Da fare" finche' non lo si preme
-        self.assertIn("Premi \"Aggiorna l'installazione\" per ognuno (lo trovi in \"Da fare\" nel Riepilogo", r.stdout)
+        self.assertIn("Questa versione cambia il modo in cui sono installati: Login unico (Authentik).", r.stdout)
+        # dalla alfa.39 l'installazione la rifa' da sola la console, appena ripartita: non c'e' niente da premere
+        self.assertIn("La console rifa' da sola la loro installazione, una dopo l'altra, appena ripartita", r.stdout)
+        self.assertNotIn("! Questa versione", r.stdout)                  # non e' piu' un avviso: lo fa lo stack
+        self.assertNotIn("Premi", r.stdout)
         self.assertNotIn("Flussi", r.stdout)
         # se di un modulo installato cambiano solo la scheda e i pulsanti non c'e' niente da premere: quelli si
         # leggono dal disco ogni volta (il 18/11 l'avviso e' comparso tre volte su tre senza che servisse)
@@ -346,6 +349,11 @@ class NovitaDelloStack(Deposito):
         vero = aggiornamenti.novita_dello_stack
         self.addCleanup(setattr, aggiornamenti, "novita_dello_stack", vero)
         aggiornamenti.novita_dello_stack = lambda radice: chiesto.append(radice) or (3, "")
+        vero_cambiano = aggiornamenti.moduli_che_cambiano
+        self.addCleanup(setattr, aggiornamenti, "moduli_che_cambiano", vero_cambiano)
+        aggiornamenti.moduli_che_cambiano = lambda radice: ["ingresso", "nucleo-tak", "portale"]
+        scrivi_json(imp.p("installati.json"), {"ingresso": {"quando": 1, "acceso": True}, "nucleo-tak": {"quando": 1, "acceso": True},
+                                               "portale": {"quando": 1, "acceso": False}})
         with redirect_stdout(io.StringIO()) as testo:
             aggiornamenti.controlla(imp)
         self.assertEqual(chiesto, [])                                              # con un GitHub finto non si cerca il repository vero
@@ -359,11 +367,16 @@ class NovitaDelloStack(Deposito):
         self.assertEqual(chiesto, [RADICE])
         self.assertIn("! Stack: sono uscite 3 modifiche dopo la versione di questo server", testo.getvalue())
         self.assertIn("premi \"Aggiorna lo stack all'ultima versione\"", testo.getvalue())
+        # di quelli accesi: il portale e' spento, si rifa' quando lo si riaccende
+        self.assertIn("Dopo, si rifà da sola l'installazione di Ingresso (Caddy) e TAK Server.", testo.getvalue())
         self.assertEqual(c.genera_stato(imp)["stack"]["nuove"], 3)
-        # il conto e' scritto insieme alla versione per cui vale
+        # il conto e' scritto insieme alla versione per cui vale, e con i moduli di cui cambia l'installazione
         nota = leggi_json(imp.p(*aggiornamenti.FILE))
-        self.assertEqual(nota["stack"], {"nuove": 3, "errore": "", "versione": misure.versione_dello_stack(RADICE)})
+        self.assertEqual(nota["stack"], {"nuove": 3, "errore": "", "cambiano": ["ingresso", "nucleo-tak", "portale"],
+                                         "versione": misure.versione_dello_stack(RADICE)})
         self.assertTrue(nota["stack"]["versione"])
+        # la pagina sa quali, tra quelli accesi su questo server: per il TAK Server chiede conferma prima di aggiornare
+        self.assertEqual(c.genera_stato(imp)["stack"]["cambiano"], ["ingresso", "nucleo-tak"])
 
     def test_dopo_aver_aggiornato_lo_stack_l_avviso_della_versione_nuova_sparisce(self):
         """19/11/2026: Andrea aggiorna lo stack e il portale; la nota del portale sparisce, quella dello stack no.
@@ -380,6 +393,17 @@ class NovitaDelloStack(Deposito):
         self.assertEqual(con_la_nota(nuove=2, errore=""), 0)                               # una nota scritta da uno stack di prima
         self.assertEqual(con_la_nota(nuove=-1, errore="non so", versione=adesso), 0)       # non si e' riusciti a saperlo
         self.assertEqual(con_la_nota(nuove="tante", errore="", versione=adesso), 0)        # una nota rovinata non ferma la pagina
+
+    def test_dice_di_quali_moduli_la_versione_nuova_cambia_l_installazione(self):
+        self.assertEqual(aggiornamenti.moduli_che_cambiano(self.copia), [])
+        scrivi(os.path.join(self.origine, "moduli", "identita", "servizi", "compose.yaml"), "services: {}\n")
+        scrivi(os.path.join(self.origine, "moduli", "portale", "azioni", "nuovo.sh"), "echo ciao\n")    # un pulsante: no
+        scrivi(os.path.join(self.origine, "moduli", "flussi", "modulo.json"), "{}\n")                   # la scheda: no
+        self.pubblica("Login: compose nuovo")
+        self.assertEqual(aggiornamenti.novita_dello_stack(self.copia), (1, ""))                          # scarica l'elenco
+        self.assertEqual(aggiornamenti.moduli_che_cambiano(self.copia), ["identita"])
+        self.assertFalse(os.path.exists(os.path.join(self.copia, "moduli", "identita", "servizi")))   # i file restano quelli
+        self.assertEqual(aggiornamenti.moduli_che_cambiano(os.path.join(self.t, "lavoro")), [])       # non viene da git
 
     def test_se_non_si_riesce_a_sapere_lo_dice_e_non_e_una_versione_nuova(self):
         self.assertEqual(aggiornamenti.novita_dello_stack(os.path.join(self.t, "lavoro"))[0], -1)    # non viene da git

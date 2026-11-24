@@ -445,6 +445,19 @@ class LettereDelloStack(banco.Banco):
         self.assertEqual(letta(self.posta.arrivate[1])[0], "takit esempio.org: giro di notte, TAK Server: fatto")
         self.assertIn("TAK Server riavviato", letta(self.posta.arrivate[1])[1])         # senza "In breve": le ultime righe
 
+    def test_dopo_un_aggiornamento_dello_stack_arriva_solo_quello_che_non_riesce(self):
+        # (24/11/2026) le installazioni rifatte da sole dopo un aggiornamento dello stack: nessuna email se riescono
+        dopo = dict(utente=c.UTENTE_DOPO_L_AGGIORNAMENTO, nome="TAK Server: Aggiorna l'installazione")
+        c.avvisa_per_posta(self.imp, self.esito(uscita="== In breve\n✔ TAK Server installato e acceso.\n", **dopo))
+        self.assertEqual(self.posta.arrivate, [])
+        c.avvisa_per_posta(self.imp, self.esito(codice=1, uscita="== In breve\nERRORE: il TAK Server non risponde.\n", **dopo))
+        oggetto, testo = letta(self.posta.arrivate[0])
+        self.assertEqual(oggetto, "takit esempio.org: dopo l'aggiornamento dello stack, TAK Server: NON RIUSCITO")
+        self.assertIn("Lo stack ha premuto da solo \"Aggiorna l'installazione\" (TAK Server)", testo)
+        self.assertIn("lo stack è appena stato aggiornato, e lo rifà da solo subito dopo", testo)
+        self.assertIn("ERRORE: il TAK Server non risponde.", testo)
+        self.assertNotIn("ogni notte", testo)
+
     def test_quello_che_preme_una_persona_non_manda_niente(self):
         c.avvisa_per_posta(self.imp, self.esito(utente="andrea"))
         c.avvisa_per_posta(self.imp, self.esito(utente=c.UTENTE_DIRETTO))

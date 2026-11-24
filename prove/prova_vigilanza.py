@@ -688,7 +688,10 @@ class Pagina(unittest.TestCase):
 
     def test_la_descrizione_di_un_pulsante_sta_sotto_la_tendina_info(self):
         t = self.t
-        self.assertIn('const chiave="info:"+scheda+":"+nome, b=el("button","info","info"), p=el("p","tenue spiegazione",testo);', t)
+        self.assertIn('const chiave="info:"+scheda+":"+nome, b=el("button","info"), p=el("p","tenue spiegazione",testo);', t)
+        # (24/11/2026) non piu' la scritta "info" ma l'icona standard delle informazioni: una i in un cerchio
+        self.assertIn('o.setAttribute("cx","12");o.setAttribute("cy","12");o.setAttribute("r","9");i.setAttribute("d","M12 11v5.5M12 7.6h.01");s.append(o,i);b.append(s);', t)
+        self.assertNotIn("button.info::after", t)
         self.assertIn('b.setAttribute("aria-controls",p.id);b.setAttribute("aria-expanded",p.hidden?"false":"true");b.setAttribute("aria-label","Informazioni su: "+nome);', t)
         self.assertIn("p.hidden=!aperti[chiave];", t)                    # chiusa finche' qualcuno non la apre
         # vale per i pulsanti dei moduli, per quelli di manutenzione e per il pulsante grande
@@ -697,7 +700,7 @@ class Pagina(unittest.TestCase):
         self.assertIn('if(a.descrizione){const [b,p]=tendina(a.nome,a.descrizione);z.classList.add("con-info","grande");z.append(b,p);}k.append(z);', t)
         # non per i passi della prima installazione: li' la riga sotto e' lo stato, non una descrizione
         self.assertIn('segno(fatto?"ok":m===prossimo?"avviso":"neutro"),()=>vai(m.id,true)));});', t)
-        self.assertIn("button.info{min-height:44px;min-width:58px}", t)
+        self.assertIn("button.info{width:44px;height:44px;min-height:44px}", t)          # sui telefoni, da toccare
 
     def test_il_riepilogo_e_una_colonna_sola_con_il_server_sotto_il_verdetto(self):
         # dal 19/11 (alfa.17) al 20/11 un cruscotto a due colonne; Andrea, 20/11: "non mi piace la visualizzazione del

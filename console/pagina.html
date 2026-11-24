@@ -166,8 +166,10 @@ details>summary{cursor:pointer;padding:9px 0;font-weight:600;color:var(--testo2)
 .con-info{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;border-top:1px solid var(--bordo)}
 .con-info.prima,.con-info.grande{border-top:none}.con-info>.fila{border-top:none}
 .con-info>.spiegazione{grid-column:1/-1;margin:0 2px 12px;font-size:.92rem}
-button.info{min-height:30px;padding:3px 11px;border-radius:999px;font-size:.82rem;font-weight:500;color:var(--testo2);background:transparent;border:1px solid var(--bordo)}
-button.info::after{content:" ▾"}button.info[aria-expanded=true]{background:var(--carta2);color:var(--testo)}button.info[aria-expanded=true]::after{content:" ▴"}
+/* (24/11/2026, Andrea: "la scritta info puo' essere ridotta alla sola icona standard delle informazioni") */
+button.info{width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:50%;color:var(--testo2);background:transparent}
+button.info svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+button.info:hover{color:var(--testo)}button.info[aria-expanded=true]{color:var(--accento);background:var(--carta2)}
 details.chiuso>summary{font-weight:600;color:var(--testo2)}section.carta>details.chiuso{margin-top:6px}
 #pannello>details.chiuso{background:var(--carta);border:1px solid var(--bordo);border-radius:var(--raggio);padding:4px 18px}
 #pannello>details.chiuso>section.carta{border:0;padding:0 0 12px;background:transparent}#pannello>details.chiuso>section.carta>h2{display:none}
@@ -289,7 +291,7 @@ a.bottone.verso{background:var(--accento);color:var(--accento-t);border-color:va
  .carta{padding:16px}.dafare{padding:2px 14px}.carta>h2:first-child{margin:-16px -16px 14px;padding:12px 16px}
  main{background-size:420px auto;background-position:right -90px top -70px}
  /* tutto quello che si tocca e' alto almeno 44 punti */
- button.piccolo{min-height:44px;padding:8px 14px;font-size:.92rem}button.info{min-height:44px;min-width:58px}
+ button.piccolo{min-height:44px;padding:8px 14px;font-size:.92rem}button.info{width:44px;height:44px;min-height:44px}
  details>summary{padding:12px 0}#server details>summary{padding:12px 0}
  /* i moduli: una riga a testa, nome a sinistra e stato a destra */
  .griglia{grid-template-columns:1fr;gap:8px}
@@ -343,6 +345,11 @@ const SEGNI={ok:"✓",avviso:"!",errore:"✕",neutro:"·"};
    (non accende nulla) e parte da solo; la prova su una copia, per quello che il controllo non sa dire, solo a mano */
 const esitoDi=ver=>(ver&&ver.compatibilita&&ver.compatibilita.esito)||"compatibile";
 const conMaiuscola=x=>x?x.charAt(0).toUpperCase()+x.slice(1):"";
+/* "A", "A e B", "A, B e C" */
+const eNomi=n=>n.length<2?n.join(""):n.slice(0,-1).join(", ")+" e "+n[n.length-1];
+/* (24/11/2026, Andrea: "mostrare un avviso solo se c'e' un problema") quello che lo stack fa da solo non e' un avviso:
+   lo diventa il controllo che non riesce due volte di fila, o la prova su una copia rimandata per tre notti */
+const TENTATIVI_PER_DIRLO=2, NOTTI_PER_DIRLO=3;
 const quantaMemoria=mb=>(Math.round(mb/102.4)/10).toString().replace(".",",")+" GB";
 /* (23/11/2026, Andrea: "Il server deve essere autonomo") la prova su una copia di una versione da verificare il server
    la fa da solo di notte, quando e' libero: la riga dice a che punto e' */
@@ -354,7 +361,7 @@ function tra(ms){clearTimeout(orologio);if(!FINTO)orologio=setTimeout(aggiorna,m
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
 const segno=t=>{const s=el("span","segno "+t,SEGNI[t]);s.setAttribute("aria-hidden","true");return s;};
 // chi ha lanciato un'operazione: i pulsanti che lo stack preme da solo, ogni notte, non hanno una persona dietro
-function daChi(u){return u==="takit-di-notte"||u==="takit-di-guardia"?"lo stack, da solo":u;}
+function daChi(u){return u==="takit-di-notte"||u==="takit-di-guardia"||u==="takit-dopo-aggiornamento"?"lo stack, da solo":u;}
 function quando(s){
   if(!s)return "";
   const d=new Date(s*1000), ora=new Date(), min=Math.round((ora-d)/60000);
@@ -436,8 +443,12 @@ function fila(nome,sotto,segnale,azione,classe){
    Chi la apre la ritrova aperta finche' resta sulla pagina. ---- */
 let quanteInfo=0;
 function tendina(nome,testo){
-  const chiave="info:"+scheda+":"+nome, b=el("button","info","info"), p=el("p","tenue spiegazione",testo);
-  b.type="button";p.id="info-"+(++quanteInfo);p.hidden=!aperti[chiave];
+  const chiave="info:"+scheda+":"+nome, b=el("button","info"), p=el("p","tenue spiegazione",testo);
+  /* l'icona standard delle informazioni, una i in un cerchio: disegnata pezzo per pezzo, senza scrivere HTML */
+  const ns="http://www.w3.org/2000/svg", s=document.createElementNS(ns,"svg"), o=document.createElementNS(ns,"circle"), i=document.createElementNS(ns,"path");
+  s.setAttribute("viewBox","0 0 24 24");s.setAttribute("aria-hidden","true");
+  o.setAttribute("cx","12");o.setAttribute("cy","12");o.setAttribute("r","9");i.setAttribute("d","M12 11v5.5M12 7.6h.01");s.append(o,i);b.append(s);
+  b.type="button";b.title="Informazioni";p.id="info-"+(++quanteInfo);p.hidden=!aperti[chiave];
   b.setAttribute("aria-controls",p.id);b.setAttribute("aria-expanded",p.hidden?"false":"true");b.setAttribute("aria-label","Informazioni su: "+nome);
   b.addEventListener("click",()=>{p.hidden=!p.hidden;aperti[chiave]=!p.hidden;b.setAttribute("aria-expanded",p.hidden?"false":"true");});
   return [b,p];
@@ -511,6 +522,11 @@ function corpoRisultato(e,conTitolo){
   }
   return k;
 }
+/* (24/11/2026) Andrea, dal telefono: "da Chrome riesco a scaricarlo. Da Google no". Le app che aprono le pagine nel loro
+   browser interno (l'app Google, Facebook, Instagram, LinkedIn, WeChat, LINE; su Android ogni "WebView") non salvano il
+   file che la pagina prepara: lo scaricamento lo consumerebbe, perche' si scarica una volta sola, senza salvarlo. Li' il
+   pulsante non c'e': la riga dice di aprire la console in Chrome o Safari, e il file resta sul server */
+const DENTRO_UN_APP=/\b(GSA|FBAN|FBAV|FB_IAB|LinkedInApp|MicroMessenger|Line)\/|\bInstagram[ \/]|; ?wv\)/.test(navigator.userAgent||"");
 /* scaricare consuma il file: lo chiede la pagina, con la sua intestazione, non un collegamento. Un file grande (un
    backup) arriva a pezzi: la pagina dice a che punto e'; se il collegamento cade a meta' il file resta sul server */
 async function scarica(c,avanza){
@@ -554,6 +570,10 @@ function bloccoConsegna(e){
     z.append(el("p","tenue quanto",mio.fatto+"% di "+grande(mio.tutto)));
     z.append(el("p","tenue","Non chiudere questa pagina finché non ha finito."));return z;}
   const ora=new Date(c.scade*1000).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+  if(DENTRO_UN_APP){
+    z.append(el("p","sbaglio","Da questa app i file non si salvano: scaricandolo da qui lo perderesti."));
+    z.append(el("div","tenue","Apri la console in Chrome o Safari ed entra con lo stesso utente: lo trovi nel Riepilogo, tra le ultime operazioni. Resta sul server fino alle "+ora+"."));
+    const g=el("div","riga");g.append(bottoneCopia("Copia l'indirizzo della console",()=>location.origin+location.pathname,"deciso"));z.append(g);return z;}
   z.append(el("div","tenue","Si scarica una volta sola, entro le "+ora+". Poi viene cancellato dal server."));
   const g=el("div","riga"),sb=el("p","sbaglio");sb.setAttribute("role","alert");sb.hidden=!c.errore;sb.textContent=c.errore||"";
   const b=el("button","deciso","Scarica "+c.nome);b.type="button";
@@ -959,32 +979,48 @@ function pannelloRiepilogo(p){
   if(stato.rimedi_fermi)cose.push({tipo:"avviso",titolo:"I rimedi automatici sono fermi",
     dettaglio:"La sorveglianza avvisa ma non riavvia nulla da sola: se un modulo si blocca, resta bloccato finché non lo riavvia una persona.",
     azione:{nome:"Riaccendi i rimedi",fai:()=>lancia({modulo:"sorveglianza",azione:"riaccendi-rimedi"},null,"Riaccendi i rimedi automatici")}});
-  if(stato.stack&&stato.stack.nuove>0){const a=delSistema("aggiorna-stack"), n=stato.stack.nuove;
-    cose.push({tipo:"avviso",titolo:"È uscita una versione nuova dello stack",
-      dettaglio:(n===1?"Una modifica":n+" modifiche")+" dopo la versione di questo server. Aggiornare riavvia la console per qualche secondo; moduli e dati non vengono toccati.",
-      azione:a?{nome:"Aggiorna",classe:"deciso",fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sistema"}});}
-  for(const m of stato.moduli.filter(daRifare))cose.push({tipo:"avviso",titolo:m.nome+": va aggiornata l'installazione",
+  /* (24/11/2026) una versione nuova dello stack non e' un problema: si dice, con il pulsante. Dopo l'aggiornamento la
+     console rifa' da sola l'installazione dei moduli cambiati; se tra loro c'e' il TAK Server lo chiede prima */
+  if(stato.stack&&stato.stack.nuove>0){const a=delSistema("aggiorna-stack"), n=stato.stack.nuove,
+      cambiano=(stato.stack.cambiano||[]).map(id=>stato.moduli.find(m=>m.id===id)).filter(Boolean),
+      tak=cambiano.some(m=>m.id==="nucleo-tak");
+    const fai={nome:"Aggiorna",classe:"deciso",fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)};
+    if(a&&tak)Object.assign(fai,{si:"Sì, aggiorna",conferma:"Aggiornare lo stack? Subito dopo si rifà da sola l'installazione del TAK Server, che può ripartire: due-cinque minuti in cui i telefoni si scollegano e rientrano da soli. Fallo quando nessuno lo sta usando."});
+    cose.push({tipo:"neutro",titolo:"È uscita una versione nuova dello stack",
+      dettaglio:(n===1?"Una modifica":n+" modifiche")+" dopo la versione di questo server. "+(cambiano.length?
+        "Aggiornando, la console riparte per qualche secondo e poi rifà da sola l'installazione di "+eNomi(cambiano.map(m=>m.nome))+".":
+        "Aggiornare riavvia la console per qualche secondo; moduli e dati non vengono toccati."),
+      azione:a?fai:{nome:"Apri",vai:"sistema"}});}
+  /* l'installazione che si sta rifacendo da sola, dopo un aggiornamento dello stack: una riga sola, senza pulsanti.
+     Quella che resta da rifare senza essere in coda (non e' riuscita, o lo stack e' stato aggiornato prima della
+     alfa.39) e' un problema: il modulo gira senza le novita' */
+  const inCoda=new Set(stato.rifa_da_solo||[]), siRifanno=stato.moduli.filter(m=>daRifare(m)&&inCoda.has(m.id));
+  if(siRifanno.length)cose.push({tipo:"neutro",titolo:"Si rifà da sola l'installazione di "+eNomi(siRifanno.map(m=>m.nome)),
+    dettaglio:"Lo stack è appena stato aggiornato: la console le rifà una dopo l'altra. Se una non riesce resta qui, con il pulsante per riprovare, e arriva un'email."});
+  for(const m of stato.moduli.filter(x=>daRifare(x)&&!inCoda.has(x.id)))cose.push({tipo:"avviso",titolo:m.nome+": va aggiornata l'installazione",
     dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});
   /* (23/11/2026) una versione nuova si installa solo se e' compatibile con lo stack: passato il controllo di
-     compatibilita', o gia' provata da chi cura lo stack. Quella non compatibile o da verificare si annuncia con il
-     motivo, senza il pulsante che la installa */
+     compatibilita', o gia' provata da chi cura lo stack. (24/11) Il controllo e la prova su una copia li fa il server da
+     solo: qui si vede la versione che si puo' installare (riga normale, con il pulsante) e quello che non va (avviso).
+     Una versione ancora da controllare, o che stanotte si prova su una copia, si vede solo nella pagina del modulo */
   for(const m of stato.moduli.filter(x=>x.versione&&x.versione.nuova&&eInstallato(x))){const ver=m.versione,c=ver.compatibilita||{},e=esitoDi(ver);
     if(e==="compatibile")
-      cose.push({tipo:"avviso",titolo:m.nome+": è uscita la versione "+ver.ultima,dettaglio:"Installata la "+ver.installata+". Compatibile con lo stack.",
+      cose.push({tipo:"neutro",titolo:m.nome+": è uscita la versione "+ver.ultima,dettaglio:"Installata la "+ver.installata+". È compatibile con lo stack: si aggiorna quando vuoi.",
         azione:{nome:"Aggiorna",classe:"deciso",si:"Sì, aggiorna",conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Fallo quando nessuno lo sta usando.",
           fai:()=>lancia({modulo:m.id,azione:"sistema-aggiorna"},null,"Aggiorna alla "+ver.ultima)}});
     else if(e==="non-compatibile")
       cose.push({tipo:"avviso",titolo:m.nome+": nuova versione "+ver.ultima+" disponibile, ma non compatibile",
         dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+"Resta la "+ver.installata+".",azione:{nome:"Apri",vai:m.id}});
-    else if(e==="da-verificare")
-      cose.push(ver.a_fondo&&ver.a_fondo.di_notte
-        ?{tipo:"neutro",titolo:m.nome+": è uscita la versione "+ver.ultima+", si prova su una copia",
-          dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+provaDiNotte(ver,c),azione:{nome:"Apri",vai:m.id}}
-        :{tipo:"avviso",titolo:m.nome+": nuova versione "+ver.ultima+" disponibile, da verificare",
-          dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+"Resta la "+ver.installata+".",azione:{nome:"Apri",vai:m.id}});
-    else if(ver.si_prova)
-      cose.push({tipo:"neutro",titolo:m.nome+": è uscita la versione "+ver.ultima+", da controllare",
-        dettaglio:"Il controllo di compatibilità con lo stack non si è ancora potuto fare"+(c.perche?" ("+c.perche+")":"")+": si riprova stanotte.",
+    else if(e==="da-verificare"&&!(ver.a_fondo&&ver.a_fondo.di_notte))
+      cose.push({tipo:"avviso",titolo:m.nome+": nuova versione "+ver.ultima+" disponibile, da verificare",
+        dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+"Resta la "+ver.installata+".",azione:{nome:"Apri",vai:m.id}});
+    else if(e==="da-verificare"&&(c.rimandata||0)>=NOTTI_PER_DIRLO)
+      cose.push({tipo:"avviso",titolo:m.nome+": la prova della "+ver.ultima+" su una copia è rimandata da "+c.rimandata+" notti",
+        dettaglio:(c.rimandata_perche?conMaiuscola(c.rimandata_perche)+". ":"")+"Resta la "+ver.installata+". Si può provare a mano dalla pagina del modulo, quando il server è libero.",
+        azione:{nome:"Apri",vai:m.id}});
+    else if(e==="da-provare"&&ver.si_prova&&(c.tentativi||0)>=TENTATIVI_PER_DIRLO)
+      cose.push({tipo:"avviso",titolo:m.nome+": il controllo della versione "+ver.ultima+" non riesce",
+        dettaglio:"Non si è potuto fare "+c.tentativi+" volte di fila"+(c.perche?": "+c.perche:"")+". Resta la "+ver.installata+"; si riprova stanotte.",
         azione:{nome:"Controlla adesso",fai:()=>lancia({modulo:m.id,azione:"sistema-prova-versione"},null,"Controlla la "+ver.ultima)}});
   }
   if(stato.server&&stato.server.riavvio){const a=delSistema("riavvia-server");
@@ -1463,12 +1499,14 @@ function pannelloModulo(p,m){
   const altre=azioni.filter(a=>!a.conferma&&!grande(a)&&!daSolo(a)), daSole=azioni.filter(daSolo);
   const ver=m.versione;
   if(fuori)cosaDaFare(k,{tipo:"avviso",titolo:"Non è in uso su questo server.",dettaglio:"È un modulo aggiuntivo: il sistema si usa anche senza. "+(m.senza?m.senza.testo:"")});
-  if(daRifare(m))cosaDaFare(k,{tipo:"avviso",titolo:"Va aggiornata l'installazione.",dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});
+  if(daRifare(m))cosaDaFare(k,(stato.rifa_da_solo||[]).includes(m.id)
+    ?{tipo:"neutro",titolo:"L'installazione si sta rifacendo da sola.",dettaglio:"Lo stack è appena stato aggiornato e ha cambiato i file con cui si installa questo modulo: la console rifà l'installazione, dopo quelle che vengono prima. Se non riesce te lo dice qui, con il pulsante per riprovare, e per email."}
+    :{tipo:"avviso",titolo:"Va aggiornata l'installazione.",dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});
   if(ver&&ver.nuova&&sis&&sis.installato){const c=ver.compatibilita||{},e=esitoDi(ver);
     /* la console avvisa, non installa: decide l'amministratore quando. Il pulsante e' qui in cima, e nel Riepilogo; ma
        solo per una versione compatibile con lo stack (23/11/2026) */
     if(e==="compatibile")
-      cosaDaFare(k,{tipo:"avviso",titolo:"È uscita la versione "+ver.ultima+".",dettaglio:"Installata la "+ver.installata+". Compatibile con lo stack"+(c.quando&&c.perche?": "+c.perche:"")+".",
+      cosaDaFare(k,{tipo:"neutro",titolo:"È uscita la versione "+ver.ultima+".",dettaglio:"Installata la "+ver.installata+". Compatibile con lo stack"+(c.quando&&c.perche?": "+c.perche:"")+".",
         azione:{nome:"Aggiorna alla "+ver.ultima,classe:"deciso",si:"Sì, aggiorna",
           conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Fallo quando nessuno lo sta usando.",fai:di("aggiorna","Aggiorna alla "+ver.ultima)}});
     else if(e==="non-compatibile")
@@ -1476,7 +1514,7 @@ function pannelloModulo(p,m){
         dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+"Resta la "+ver.installata+". Diventerà installabile quando un aggiornamento dello stack la renderà compatibile.",
         azione:ver.si_prova?{nome:"Ricontrolla",fai:di("prova-versione","Controlla la "+ver.ultima)}:null});
     else if(e==="da-verificare")
-      cosaDaFare(k,{tipo:ver.a_fondo&&ver.a_fondo.di_notte?"neutro":"avviso",
+      cosaDaFare(k,{tipo:ver.a_fondo&&ver.a_fondo.di_notte&&(c.rimandata||0)<NOTTI_PER_DIRLO?"neutro":"avviso",
         titolo:"È uscita la versione "+ver.ultima+": prima di installarla si prova su una copia.",
         dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")
           +(ver.a_fondo&&ver.a_fondo.di_notte?provaDiNotte(ver,c)+" Per non aspettare: \"Prova su una copia\"."
@@ -1485,8 +1523,8 @@ function pannelloModulo(p,m){
           +" Resta la "+ver.installata+".",
         azione:ver.a_fondo?provaSuUnaCopia(m,ver,di("prova-a-fondo","Prova la "+ver.ultima+" su una copia")):null});
     else
-      cosaDaFare(k,{tipo:"neutro",titolo:"È uscita la versione "+ver.ultima+", da controllare.",
-        dettaglio:ver.si_prova?"Il controllo di compatibilità con lo stack non si è ancora potuto fare"+(c.perche?" ("+c.perche+")":"")+": si riprova stanotte."
+      cosaDaFare(k,{tipo:ver.si_prova&&(c.tentativi||0)>=TENTATIVI_PER_DIRLO?"avviso":"neutro",titolo:"È uscita la versione "+ver.ultima+", da controllare.",
+        dettaglio:ver.si_prova?"Il controllo di compatibilità con lo stack non si è ancora potuto fare"+(c.tentativi>1?" ("+c.tentativi+" volte di fila"+(c.perche?": "+c.perche:"")+")":c.perche?" ("+c.perche+")":"")+": si riprova stanotte."
           :"Per questo modulo il controllo automatico non c'è: si potrà installare quando chi cura lo stack l'avrà provata.",
         azione:ver.si_prova?{nome:"Controlla adesso",fai:di("prova-versione","Controlla la "+ver.ultima)}:null});
   }

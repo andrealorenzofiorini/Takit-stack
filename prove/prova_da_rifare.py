@@ -188,8 +188,9 @@ class Pagina(unittest.TestCase):
     def test_da_fare_e_la_pagina_del_modulo_lo_dicono_con_il_pulsante(self):
         t = self.t
         self.assertIn("const daRifare=m=>!!(m.sistema&&m.sistema.installato&&m.sistema.acceso&&m.sistema.da_rifare&&m.sistema.da_rifare.length);", t)
-        self.assertIn('for(const m of stato.moduli.filter(daRifare))cose.push({tipo:"avviso",titolo:m.nome+": va aggiornata l\'installazione",', t)
-        self.assertIn('if(daRifare(m))cosaDaFare(k,{tipo:"avviso",titolo:"Va aggiornata l\'installazione.",', t)
+        # dalla alfa.39 quella che si sta rifacendo da sola, dopo un aggiornamento dello stack, non chiede di premere
+        self.assertIn('for(const m of stato.moduli.filter(x=>daRifare(x)&&!inCoda.has(x.id)))cose.push({tipo:"avviso",titolo:m.nome+": va aggiornata l\'installazione",', t)
+        self.assertIn(':{tipo:"avviso",titolo:"Va aggiornata l\'installazione.",dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});', t)
         self.assertIn('fai:()=>lancia({modulo:m.id,azione:"sistema-installa"},null,"Aggiorna l\'installazione")};}', t)
         # per il TAK Server la conferma dice dei telefoni
         self.assertIn('(m.id==="nucleo-tak"?', t)

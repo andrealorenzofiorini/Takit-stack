@@ -351,6 +351,7 @@ exit {codice}
                       "(l'immagine non si scarica): si riprova stanotte (installata 1.2.0)", testo)
         v = self.stato_della_versione()["compatibilita"]
         self.assertEqual((v["esito"], v["perche"]), ("da-provare", "l'immagine non si scarica"))
+        self.assertEqual(v["tentativi"], 1)                     # un guasto passeggero: la pagina non lo mostra come avviso
         self.assertEqual(self.motore("aggiorna")[0], 2)
         lavori = self.imp.p(*c.LAVORI)
         codice, testo = self.zitto(c.cmd_notte, self.imp)
@@ -370,10 +371,12 @@ exit {codice}
         self.assertLess(time.time() - inizio, 25)
         self.assertIn("il controllo di compatibilità non si è potuto fare (non ha finito in tempo): si riprova stanotte", testo)
         self.assertFalse(os.path.exists(os.path.join(self.dati["dati"], ".prova-versione", "login")))
+        self.assertEqual(self.stato_della_versione()["compatibilita"]["tentativi"], 2)    # due di fila: adesso si
         # quando poi riesce, la notte dopo non c'e' piu' niente da fare
         motore.SECONDI_PER_MINUTO = vero
         self.con_la_prova()
         self.assertEqual(self.motore("prova-versione")[0], 0)
+        self.assertNotIn("tentativi", self.stato_della_versione()["compatibilita"])
         self.zitto(c.cmd_notte, self.imp)
         self.assertEqual(os.listdir(lavori), [])
 
@@ -419,6 +422,32 @@ exit {codice}
         self.assertLess(riepilogo.index('azione:"sistema-aggiorna"'), riepilogo.index('else if(e==="non-compatibile")'))
         self.assertNotIn("prova-a-fondo", riepilogo)
         self.assertIn("sistema-prova-a-fondo", c.AZIONI_DI_SISTEMA)
+
+    def test_nel_riepilogo_e_un_avviso_solo_quello_che_non_va(self):
+        """Andrea, 24/11/2026: "Il controllo della compatibilita' di nuove versioni dei moduli deve essere fatto in
+        automatico e mostrare un avviso solo se c'e' un problema"."""
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        riepilogo = pagina[pagina.index("una versione nuova si installa solo se e' compatibile"):]
+        riepilogo = riepilogo[:riepilogo.index("if(stato.server&&stato.server.riavvio)")]
+        # la versione compatibile e' una riga normale, con il pulsante
+        compatibile = riepilogo[riepilogo.index('if(e==="compatibile")'):riepilogo.index('else if(e==="non-compatibile")')]
+        self.assertIn('tipo:"neutro"', compatibile)
+        self.assertNotIn('tipo:"avviso"', compatibile)
+        # quello che il server fa da solo non c'e': la versione da controllare, o da provare stanotte su una copia
+        riepilogo = riepilogo[riepilogo.index("for(const m of stato.moduli"):]                  # il codice, senza la nota
+        self.assertNotIn("da controllare", riepilogo)
+        self.assertNotIn("si prova su una copia", riepilogo)
+        self.assertNotIn("provaDiNotte", riepilogo)
+        # ci sono, come avviso, il controllo che non riesce due volte di fila e la prova rimandata per tre notti
+        self.assertIn('const TENTATIVI_PER_DIRLO=2, NOTTI_PER_DIRLO=3;', pagina)
+        self.assertIn('else if(e==="da-provare"&&ver.si_prova&&(c.tentativi||0)>=TENTATIVI_PER_DIRLO)', riepilogo)
+        self.assertIn('titolo:m.nome+": il controllo della versione "+ver.ultima+" non riesce"', riepilogo)
+        self.assertIn('else if(e==="da-verificare"&&(c.rimandata||0)>=NOTTI_PER_DIRLO)', riepilogo)
+        self.assertIn('" su una copia è rimandata da "+c.rimandata+" notti"', riepilogo)
+        # la versione nuova dello stack non e' un problema
+        stack = pagina[pagina.index("if(stato.stack&&stato.stack.nuove>0)"):pagina.index("const inCoda=new Set(")]
+        self.assertIn('cose.push({tipo:"neutro",titolo:"È uscita una versione nuova dello stack"', stack)
 
     def test_si_aggiorna_solo_con_il_pulsante_e_solo_se_c_e_una_versione_nuova(self):
         self.assertEqual(self.motore("aggiorna")[0], 2)                  # non e' installato

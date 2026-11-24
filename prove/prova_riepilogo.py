@@ -63,8 +63,9 @@ class CoseDaFare(unittest.TestCase):
 
     def test_una_versione_nuova_si_installa_dalla_riga_che_la_annuncia(self):
         r = self.riepilogo
-        # lo stack: parte subito, come dalla pagina Sistema
-        self.assertIn('azione:a?{nome:"Aggiorna",classe:"deciso",fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sistema"}', r)
+        # lo stack: parte subito, come dalla pagina Sistema; dalla alfa.39 chiede conferma se dopo si rifa' il TAK Server
+        self.assertIn('const fai={nome:"Aggiorna",classe:"deciso",fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)};', r)
+        self.assertIn('azione:a?fai:{nome:"Apri",vai:"sistema"}', r)
         # un modulo: chiede conferma li' sotto, poi lancia l'aggiornamento
         self.assertIn('fai:()=>lancia({modulo:m.id,azione:"sistema-aggiorna"},null,"Aggiorna alla "+ver.ultima)', r)
         self.assertIn('conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Fallo quando nessuno lo sta usando."', r)

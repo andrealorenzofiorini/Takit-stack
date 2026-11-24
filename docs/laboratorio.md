@@ -912,6 +912,23 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
+**La alfa.39 in laboratorio: avvisi solo per i problemi, installazioni rifatte da sole (dal 24/11).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.39`. Questa versione non cambia l'installazione di
+   nessun modulo: nel risultato "L'installazione dei moduli non cambia: non serve altro". Da questa volta la console
+   annota la versione con cui lavora; quella che rifà da sola le installazioni si vede **dall'aggiornamento dopo**.
+2. Riepilogo: le versioni compatibili e lo stack nuovo hanno il punto, non il "!"; "da controllare" e "si prova su
+   una copia" non ci sono più (stanno nella pagina del modulo).
+3. Una pagina con le descrizioni (Sistema): al posto di "info" c'è l'icona ⓘ; toccata si colora e apre la
+   descrizione.
+4. Dal telefono, nell'app Google: Sistema, "Prepara un rapporto per l'assistenza". Atteso: nessun pulsante
+   "Scarica", la riga rossa "Da questa app i file non si salvano" e "Copia l'indirizzo della console". In Chrome o
+   Safari, con lo stesso utente: Riepilogo, "Ultime operazioni", il rapporto, "Scarica": si scarica.
+5. **All'aggiornamento successivo** (la alfa.40 o dopo), se cambia un modulo acceso: dopo "Aggiorna lo stack", senza
+   premere altro, nel Riepilogo "Si rifà da sola l'installazione di ..."; nelle "Ultime operazioni" "Aggiorna
+   l'installazione" premuto da "lo stack, da solo", poi "Controlla gli aggiornamenti". Se tocca il TAK Server,
+   "Aggiorna" nel Riepilogo chiede conferma prima di partire.
+
 **La alfa.38 in laboratorio: il server decide da solo (dal 23/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.38`. Se la alfa.37 non era ancora stata messa,

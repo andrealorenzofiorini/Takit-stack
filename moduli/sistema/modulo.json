@@ -20,10 +20,10 @@
   "controllo": {"tipo": "http", "bersaglio": "pagina della console", "porta": 19391, "percorso": "/icona.svg"},
   "azioni": [
     {"id": "aggiorna-stack", "nome": "Aggiorna lo stack all'ultima versione",
-     "descrizione": "Scarica l'ultima versione dello stack e riavvia la console: è il comando aggiorna.sh, senza terminale. Non tocca moduli, dati e password. Alla fine dice che cosa è cambiato.",
+     "descrizione": "Scarica l'ultima versione dello stack e riavvia la console, come aggiorna.sh dal terminale. Non tocca dati e password. Se la versione nuova cambia come si installa un modulo acceso, subito dopo la console ne rifà da sola l'installazione: per il TAK Server, 2-5 minuti con i telefoni scollegati.",
      "file": "azioni/aggiorna-stack.sh", "argomenti": []},
     {"id": "aggiornamenti", "nome": "Controlla gli aggiornamenti",
-     "descrizione": "Guarda se è uscita una versione nuova dello stack e dei moduli. Non installa nulla: lo stack si aggiorna da qui, un modulo dalla sua pagina.",
+     "descrizione": "Guarda se è uscita una versione nuova dello stack e dei moduli, e controlla da sola se quella di un modulo è compatibile con lo stack. Non installa nulla: lo stack si aggiorna da qui, un modulo dalla sua pagina.",
      "file": "azioni/aggiornamenti.sh", "argomenti": []},
     {"id": "rapporto", "nome": "Prepara un rapporto per l'assistenza",
      "descrizione": "Raccoglie in un file lo stato del server e dei moduli (memoria, contenitori, prove dei collegamenti, ultime righe dei registri), da mandare a chi cura lo stack. Non cambia nulla. Password e chiavi vengono tolte; restano nomi di utenti e indirizzi.",

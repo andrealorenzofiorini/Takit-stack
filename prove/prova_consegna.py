@@ -391,6 +391,38 @@ class ServizioWeb(unittest.TestCase):
             regola = rf"innerHTML=Object\.prototype\.hasOwnProperty\.call\({tabella},nome\)\?{tabella}\[nome\]:{tabella}\.{riserva};"
             self.assertEqual(len([u for u in usi if _re.search(regola, u)]), 1, (tabella, usi))
 
+    def test_dentro_un_app_il_file_non_si_consuma(self):
+        """Andrea, 24/11/2026, dal telefono: "da Chrome riesco a scaricarlo. Da Google no". Il browser interno dell'app
+        Google non salva il file, e il file si scarica una volta sola: li' la pagina non lo chiede nemmeno."""
+        import re as _re
+        import subprocess as _sp
+        pagina = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "console", "pagina.html"),
+                      encoding="utf-8").read()
+        riga = next(r for r in pagina.splitlines() if r.startswith("const DENTRO_UN_APP="))
+        regola = _re.search(r"=/(.*)/\.test\(", riga).group(1)
+        prova = ("const re=new RegExp(process.argv[1]);for(const ua of process.argv.slice(2))"
+                 "console.log(re.test(ua)?'app':'browser');")
+        agenti = {
+            "app": ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/350.0.719066802 Mobile/15E148 Safari/604.1",
+                    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/440.0.0.33.116]",
+                    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 312.0.0.32.112 (iPhone14,5)",
+                    "Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36"],
+            "browser": ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1",
+                        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+                        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+                        "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0"]}
+        if shutil.which("node"):
+            for atteso, elenco in agenti.items():
+                r = _sp.run(["node", "-e", prova, regola.replace("\\/", "/")] + elenco, capture_output=True, text=True)
+                self.assertEqual(r.stdout.split(), [atteso] * len(elenco), (atteso, r.stderr))
+        # dentro un'app la riga dice che cosa fare, con l'indirizzo da copiare, e non c'e' il pulsante che scarica
+        blocco = pagina[pagina.index("function bloccoConsegna(e){"):pagina.index("function cartaRisultato(e){")]
+        dentro = blocco[blocco.index("if(DENTRO_UN_APP){"):]
+        self.assertLess(dentro.index("return z;}"), dentro.index('el("button","deciso","Scarica "+c.nome)'))
+        self.assertIn("Da questa app i file non si salvano: scaricandolo da qui lo perderesti.", dentro)
+        self.assertIn("Apri la console in Chrome o Safari", dentro)
+        self.assertIn('bottoneCopia("Copia l\'indirizzo della console",()=>location.origin+location.pathname,"deciso")', dentro)
+
     def test_i_campi_sbagliati_si_dicono_subito_e_non_entrano_in_coda(self):
         for campi, perche in ((None, "mancano"), ({"password": "corta"}, "almeno 12"),
                               ({"password": "Perché-no-42-sì"}, "senza accento"),
