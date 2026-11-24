@@ -25,8 +25,8 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 13               # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 14               # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)  # i formati che si leggono: le schede dei formati vecchi restano valide
 # dal formato 12 (21/11/2026) i servizi di un modulo possono dire in quali file scrivono i loro registri, oltre a quello
 # che mostrano Docker o systemd ("servizi.registri": file dentro la cartella dei dati del modulo, anche con * e ?). Li
 # legge "Mostra solo gli errori": il TAK Server scrive i suoi errori nei file, non nell'uscita del contenitore, e senza
@@ -734,12 +734,18 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
         buona = (isinstance(v, dict) and set(v) <= {"variabile", "provata", "novita"} | ({"prova"} if almeno(m, 13) else set())
                  and isinstance(v.get("variabile"), str) and RE_SEGRETO.match(v["variabile"])
                  and isinstance(v.get("provata"), str) and RE_VERSIONE.match(v["provata"])
-                 and isinstance(novita, dict) and set(novita) <= {"github", "togli"}
+                 and isinstance(novita, dict) and set(novita) <= {"github", "togli"} | ({"passo"} if almeno(m, 14) else set())
                  and ("github" not in novita or (isinstance(novita["github"], str) and RE_PROGETTO_GITHUB.match(novita["github"])))
-                 and isinstance(novita.get("togli", ""), str) and len(novita.get("togli", "")) <= 30)
+                 and isinstance(novita.get("togli", ""), str) and len(novita.get("togli", "")) <= 30
+                 # (formato 14) "passo": quanti numeri fanno la versione principale di un programma che si aggiorna una
+                 # principale alla volta (Authentik: 2, "2026.8"). Lo stack propone la principale subito dopo quella in uso
+                 and ("passo" not in novita or (isinstance(novita["passo"], int) and not isinstance(novita["passo"], bool)
+                                                and 1 <= novita["passo"] <= 3 and "github" in novita)))
         if not buona:
             errori.append(f"{dove}: 'versione' deve avere 'variabile' e 'provata'; 'novita' dice dove guardare se ne esce una nuova"
-                          + (" ('prova' c'e' dal formato 13)" if isinstance(v, dict) and "prova" in v else ""))
+                          + (" ('prova' c'e' dal formato 13)" if isinstance(v, dict) and "prova" in v else "")
+                          + (" ('passo', da 1 a 3, c'e' dal formato 14 e vuole 'github')"
+                             if isinstance(novita, dict) and "passo" in novita else ""))
         elif "prova" in v:
             # (formato 13) il controllo di compatibilita' di una versione nuova con lo stack: leggero, senza accendere
             # nulla (file, minuti); se il modulo la sa fare, anche la prova su una copia, solo a mano (a_fondo)

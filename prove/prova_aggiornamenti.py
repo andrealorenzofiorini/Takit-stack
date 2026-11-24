@@ -8,6 +8,7 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE = os.path.dirname(QUI)
@@ -29,12 +30,15 @@ VERSIONE = {"variabile": "LOGIN_VERSIONE", "provata": "1.2.0", "novita": {"githu
 class Aggiornamenti(unittest.TestCase):
     def setUp(self):
         self.rilascio = {"tag_name": "version/1.3.0"}
+        self.chieste = []
         prova = self
 
         class GitHubFinto(http.server.BaseHTTPRequestHandler):
             def do_GET(self):  # noqa: N802
                 rilasci = prova.rilascio if isinstance(prova.rilascio, list) else [prova.rilascio]
-                corpo = json.dumps(rilasci).encode() if self.path == "/repos/progetto/login/releases?per_page=30" else b"{}"
+                corpo = (json.dumps(rilasci).encode() if self.path in ("/repos/progetto/login/releases?per_page=30",
+                                                                       "/repos/progetto/login/releases?per_page=100") else b"{}")
+                prova.chieste.append(self.path)
                 self.send_response(200 if corpo != b"{}" else 404)
                 self.end_headers()
                 self.wfile.write(corpo)
@@ -100,6 +104,57 @@ class Aggiornamenti(unittest.TestCase):
     def ambiente(self):
         with open(os.path.join(self.imp.motore, "ambiente.env")) as f:
             return f.read()
+
+    def test_una_versione_principale_alla_volta(self):
+        """24/11/2026: con Authentik fermo alla 2026.8 e gia' uscite la 2026.11 e la 2027.2, il controllo proponeva la
+        2027.2 ("non compatibile: si salta la 2026.11") e la 2026.11 mai: il server restava fermo. Con "passo" (formato
+        14) propone la principale subito dopo quella in uso."""
+        self.rilascio = [{"tag_name": "version/" + v} for v in ("2026.8.8", "2027.2.0", "2026.11.3", "2026.11.0", "2026.8.7")]
+        github, progetto = self.imp.github, "progetto/login"
+        for attuale, passo, attesa in (("2026.8.6", 2, "2026.11.3"),      # la principale dopo, alla sua ultima correzione
+                                       ("2026.11.3", 2, "2027.2.0"), ("2027.2.0", 2, "2027.2.0"),
+                                       ("2026.8.6", 0, "2027.2.0"),       # senza passo, come prima: la piu' alta
+                                       ("2026.8.6", 1, "2027.2.0"),       # un numero solo: il 2027 e' la principale dopo
+                                       ("2025.10.1", 2, "2026.8.8")):     # molto indietro: una alla volta, dalla prima
+            with self.subTest(attuale=attuale, passo=passo):
+                self.assertEqual(aggiornamenti.ultima_su_github(github, progetto, "version/", attuale, passo), (attesa, ""))
+        self.assertEqual(self.chieste[0], "/repos/progetto/login/releases?per_page=100")     # con il passo serve piu' storia
+        self.assertIn("/repos/progetto/login/releases?per_page=30", self.chieste)
+        # nessuna principale nuova: le correzioni di quella in uso
+        self.rilascio = [{"tag_name": "version/2026.8.7"}, {"tag_name": "version/2026.8.8"}]
+        self.assertEqual(aggiornamenti.ultima_su_github(github, progetto, "version/", "2026.8.6", 2), ("2026.8.8", ""))
+        # la scheda vera del login lo chiede, e le schede lo accettano solo dal formato 14
+        with open(os.path.join(RADICE, "moduli", "identita", "modulo.json"), encoding="utf-8") as f:
+            vera = json.load(f)
+        self.assertEqual((vera["formato"], vera["versione"]["novita"]["passo"]), (14, 2))
+        for formato, novita, va in ((14, {"github": "a/b", "passo": 2}, True), (13, {"github": "a/b", "passo": 2}, False),
+                                    (14, {"github": "a/b", "passo": 0}, False), (14, {"github": "a/b", "passo": True}, False),
+                                    (14, {"passo": 2}, False), (14, {"github": "a/b", "passo": 4}, False)):
+            m = finto.modulo("login", formato=formato, stato="pronto", servizi={"file": "servizi/compose.yaml"},
+                             versione=dict(VERSIONE, novita=novita))
+            errori = [e for e in controlla.controlla_formato_3("modulo login", m, None) if "'versione'" in e]
+            self.assertEqual(not errori, va, (formato, novita, errori))
+
+    def test_github_che_non_risponde_non_fa_dimenticare_la_versione_trovata(self):
+        self.motore("installa")
+        self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertEqual(len(self.posta.arrivate), 1)
+        self.rilascio = ["GitHub oggi risponde un'altra cosa"]
+        codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertIn("oggi non ho potuto guardare se ne è uscita un'altra", testo)
+        v = self.stato_della_versione()
+        self.assertEqual((v["ultima"], v["nuova"], bool(v["errore"])), ("1.3.0", True, True))    # resta, con il suo pulsante
+        self.rilascio = {"tag_name": "version/1.3.0"}
+        self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertEqual(len(self.posta.arrivate), 1, "tornato GitHub non si annuncia due volte la stessa versione")
+        self.assertEqual(self.stato_della_versione()["errore"], "")
+        # una volta installata, quello che GitHub non dice non la fa ricomparire
+        self.zitto(aggiornamenti.scrivi_la_prova, self.imp, "login", "1.3.0", "compatibile", "prova finta",
+                   os.path.join(self.imp.radice, "moduli", "login"))
+        self.assertEqual(self.motore("aggiorna")[0], 0)
+        self.rilascio = ["GitHub oggi risponde un'altra cosa"]
+        self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertFalse(self.stato_della_versione()["nuova"])
 
     def test_quale_versione_e_piu_nuova(self):
         for nuova, vecchia, attesa in (("2026.10.1", "2026.8.3", True), ("1.2.0", "1.2.0", False), ("1.2", "1.10", False),
@@ -312,12 +367,25 @@ exit {codice}
         # di notte la memoria di scambio non conta, e serve un margine: 1024 MB liberi non bastano per 100
         os.unlink(self.chiamate)
         codice, testo = self.motore("prova-a-fondo")
-        self.assertEqual(codice, 0, testo)
+        self.assertEqual(codice, motore.RIMANDATA, testo)                  # non e' un risultato: si riprova
         self.assertIn("la prova su una copia si rimanda alla notte dopo (memoria libera 1024 MB, ne servono 1124 senza "
                       "toccare quella di scambio)", testo)
         self.assertNotIn("a_fondo=1", self.chiamato())
         c1 = self.stato_della_versione()["compatibilita"]
         self.assertEqual((c1["esito"], c1["rimandata"]), ("da-verificare", 1))
+        # (24/11/2026) dalla console, di notte: una notte rimandata non lascia un'operazione e non manda un'email.
+        # Prima ogni notte restava tra le "Ultime operazioni" e partiva "giro di notte: da guardare"
+        email, operazioni = len(self.posta.arrivate), len(c.elenco_esiti(self.imp))
+        with mock.patch.object(c, "lancia_e_segui", return_value=(motore.RIMANDATA, testo)) as lanciato:
+            esito = c.esegui_lavoro(self.imp, lavoro)
+        self.assertEqual(lanciato.call_args.args[2]["TAKIT_DI_NOTTE"], "1")
+        c.avvisa_per_posta(self.imp, esito)
+        self.assertEqual((esito["codice"], esito["uscita"]), (0, ""))
+        self.assertEqual((len(self.posta.arrivate), len(c.elenco_esiti(self.imp))), (email, operazioni))
+        # lo stesso codice a mano (non di notte) e' un risultato come gli altri
+        with mock.patch.object(c, "lancia_e_segui", return_value=(motore.RIMANDATA, testo)):
+            a_mano = c.esegui_lavoro(self.imp, dict(lavoro, id="0123456789abcdef", utente="andrea", di_notte=False))
+        self.assertEqual((a_mano["codice"], len(c.elenco_esiti(self.imp))), (motore.RIMANDATA, operazioni + 1))
         # server occupato: si rimanda; dopo 14 notti, un'email (una sola)
         with open(os.environ["TAKIT_PROVA_MEMINFO"], "w") as f:
             f.write("MemAvailable: 4194304 kB\nSwapFree: 0 kB\n")
@@ -333,11 +401,24 @@ exit {codice}
         # libero: la prova parte, e il suo verdetto vale
         with open(carico, "w") as f:
             f.write("0.10 0.10 0.10 1/100 1234\n")
+        email = len(self.posta.arrivate)
         codice, testo = self.motore("prova-a-fondo")
         self.assertEqual(codice, 0, testo)
         self.assertIn("a_fondo=1", self.chiamato())
         self.assertIn("✔ Login: è uscita la 1.3.0, compatibile con lo stack: si può installare.", testo)
         self.assertNotIn("rimandata", self.stato_della_versione()["compatibilita"])
+        # il verdetto per posta arriva una volta sola: lo scrive il motore, e la console non lo ripete
+        self.assertEqual(len(self.posta.arrivate), email + 1)
+        self.assertIn("Login 1.3.0 compatibile", self.posta_arrivata()[-1])
+        c.avvisa_per_posta(self.imp, {"id": "fedcba9876543210", "tipo": "azione", "modulo": "login", "azione": "sistema-prova-a-fondo",
+                                      "nome": "Login: Prova la versione nuova su una copia", "utente": c.UTENTE_DI_NOTTE,
+                                      "inizio": 1, "fine": 2, "codice": 0, "uscita": testo})
+        self.assertEqual(len(self.posta.arrivate), email + 1)
+        # una prova di notte che si ferma con un errore vero, invece, si scrive
+        c.avvisa_per_posta(self.imp, {"id": "fedcba9876543211", "tipo": "azione", "modulo": "login", "azione": "sistema-prova-a-fondo",
+                                      "nome": "Login: Prova la versione nuova su una copia", "utente": c.UTENTE_DI_NOTTE,
+                                      "inizio": 1, "fine": 2, "codice": 2, "uscita": "ERRORE: le schede hanno errori\n"})
+        self.assertEqual(len(self.posta.arrivate), email + 2)
         for x in os.listdir(lavori):
             os.unlink(os.path.join(lavori, x))
         self.zitto(c.cmd_notte, self.imp)
@@ -379,6 +460,47 @@ exit {codice}
         self.assertNotIn("tentativi", self.stato_della_versione()["compatibilita"])
         self.zitto(c.cmd_notte, self.imp)
         self.assertEqual(os.listdir(lavori), [])
+
+    def test_di_notte_quello_che_non_riesce_si_riprova_in_silenzio_e_si_scrive_una_volta_sola(self):
+        """24/11/2026: ogni notte in cui il controllo o la prova su una copia non riuscivano restava un'operazione nella
+        console e partiva un'email del giro di notte. Ora il motore esce con RIMANDATA, conta, e scrive una volta."""
+        self.con_la_prova(codice=3, motivo="GitHub non risponde")
+        self.motore("installa")
+        self.zitto(aggiornamenti.controlla, self.imp)                      # primo tentativo, di giorno: nessuna email
+        self.assertEqual(self.stato_della_versione()["compatibilita"]["tentativi"], 1)
+        email = len(self.posta.arrivate)
+        os.environ["TAKIT_DI_NOTTE"] = "1"
+        self.addCleanup(os.environ.pop, "TAKIT_DI_NOTTE", None)
+        codice, testo = self.motore("prova-versione")                      # secondo, di notte
+        self.assertEqual(codice, motore.RIMANDATA, testo)
+        self.assertEqual(len(self.posta.arrivate), email)
+        codice, testo = self.motore("prova-versione")                      # terzo: adesso si scrive
+        self.assertEqual((codice, self.stato_della_versione()["compatibilita"]["tentativi"]), (motore.RIMANDATA, 3))
+        self.assertEqual(len(self.posta.arrivate), email + 1)
+        self.assertIn("il controllo di compatibilità con lo stack non è riuscito 3 volte di fila (l'ultima volta: GitHub non "
+                      "risponde)", self.posta_arrivata()[-1].replace("\n", " "))
+        self.motore("prova-versione")                                      # quarto: non si riscrive
+        self.assertEqual(len(self.posta.arrivate), email + 1)
+        # la prova su una copia che di notte parte ma non arriva in fondo (le immagini non si scaricano): contata e
+        # rimandata come quando il server e' occupato; a mano resta un errore da leggere
+        self.con_la_prova(codice=4, motivo="è una versione principale nuova", codice_a_fondo=3,
+                          a_fondo={"memoria_mb": 0, "minuti": 1, "di_notte": True})
+        carico = os.path.join(self.dati["lavoro"], "..", "loadavg")
+        with open(carico, "w") as f:
+            f.write("0.10 0.10 0.10 1/100 1234\n")
+        os.environ["TAKIT_PROVA_LOADAVG"] = carico
+        self.addCleanup(os.environ.pop, "TAKIT_PROVA_LOADAVG", None)
+        codice, testo = self.motore("prova-versione")
+        self.assertEqual((codice, self.stato_della_versione()["compatibilita"]["esito"]), (0, "da-verificare"))
+        codice, testo = self.motore("prova-a-fondo")
+        self.assertEqual(codice, motore.RIMANDATA, testo)
+        self.assertIn("la prova su una copia non si è potuta fare, si riprova la notte dopo (la copia risponde)", testo)
+        v = self.stato_della_versione()["compatibilita"]
+        self.assertEqual((v["esito"], v["rimandata"]), ("da-verificare", 1))
+        os.environ.pop("TAKIT_DI_NOTTE")
+        codice, testo = self.motore("prova-a-fondo")
+        self.assertEqual(codice, 1, testo)
+        self.assertEqual(self.stato_della_versione()["compatibilita"]["rimandata"], 1)
 
     def test_una_versione_gia_provata_da_chi_cura_lo_stack_non_ha_bisogno_del_controllo(self):
         self.con_la_prova(codice=1)

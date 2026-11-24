@@ -912,6 +912,14 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
+**La alfa.40 in laboratorio: correzioni dalla rilettura (dal 24/11 sera).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.40`. Non cambia l'installazione di nessun modulo.
+   Se il laboratorio era alla alfa.38, questa volta la console annota soltanto la versione (vedi alfa.39, passo 1).
+2. Riepilogo, in fondo: "Note sulle schede" sono 3 (CloudTAK non c'è più).
+3. Sistema, "Controlla gli aggiornamenti": per il login, se sono uscite due versioni principali, propone la prima.
+4. Niente da premere per il resto: le notti rimandate non compaiono più tra le "Ultime operazioni".
+
 **La alfa.39 in laboratorio: avvisi solo per i problemi, installazioni rifatte da sole (dal 24/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.39`. Questa versione non cambia l'installazione di
@@ -927,7 +935,7 @@ immagini), quanto resta fermo il TAK Server, che risponda alla domanda della ver
 5. **All'aggiornamento successivo** (la alfa.40 o dopo), se cambia un modulo acceso: dopo "Aggiorna lo stack", senza
    premere altro, nel Riepilogo "Si rifà da sola l'installazione di ..."; nelle "Ultime operazioni" "Aggiorna
    l'installazione" premuto da "lo stack, da solo", poi "Controlla gli aggiornamenti". Se tocca il TAK Server,
-   "Aggiorna" nel Riepilogo chiede conferma prima di partire.
+   dalla alfa.40 la prima volta "Aggiorna lo stack" non aggiorna e dice perché; premuto di nuovo, parte.
 
 **La alfa.38 in laboratorio: il server decide da solo (dal 23/11).**
 

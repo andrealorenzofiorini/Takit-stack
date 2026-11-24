@@ -246,6 +246,49 @@ class AggiornaLoStack(Deposito):
         r = self.premi("aggiorna-stack.sh")
         self.assertIn("L'installazione dei moduli non cambia: non serve altro.", r.stdout)
 
+    def test_se_tocca_il_tak_server_la_prima_volta_lo_dice_e_non_aggiorna(self):
+        """24/11/2026. Dopo l'aggiornamento la console rifa' da sola le installazioni cambiate: per il TAK Server sono
+        minuti con i telefoni scollegati. La conferma nel Riepilogo si basava sul controllo del mattino, ma lo stack si
+        aggiorna di solito appena esce una versione, che il controllo del mattino non ha visto: si guarda adesso."""
+        scrivi(os.path.join(self.t, "lavoro", "installati.json"),
+               json.dumps({"identita": {"acceso": True}, "nucleo-tak": {"acceso": True}, "portale": {"acceso": False}}))
+        scrivi(os.path.join(self.origine, "moduli", "nucleo-tak", "modulo.json"), json.dumps({"nome": "TAK Server"}))
+        self.pubblica("C'e' anche il TAK Server")
+        self.assertEqual(self.premi("aggiorna-stack.sh").returncode, 0)               # la sola scheda: niente da rifare
+        prima = self.git(self.copia, "rev-parse", "HEAD")
+        scrivi(os.path.join(self.origine, "moduli", "nucleo-tak", "servizi", "compose.yaml"), "services: {}\n")
+        scrivi(os.path.join(self.origine, "moduli", "identita", "servizi", "compose.yaml"), "services: {}\n")
+        self.pubblica("TAK Server: una porta in piu'")
+        r = self.premi("aggiorna-stack.sh")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("! Non ho ancora aggiornato: questa versione cambia l'installazione del TAK Server.", r.stdout)
+        self.assertIn("i telefoni si scollegano", r.stdout)
+        self.assertIn("premi di nuovo \"Aggiorna lo stack all'ultima versione\"", r.stdout)
+        self.assertEqual(self.git(self.copia, "rev-parse", "HEAD"), prima)             # non ha toccato niente
+        self.assertNotIn("Stack aggiornato", r.stdout)
+        # premuto di nuovo, per la stessa versione, parte
+        r = self.premi("aggiorna-stack.sh")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ Stack aggiornato dalla versione", r.stdout)
+        self.assertIn("Questa versione cambia il modo in cui sono installati: Login unico (Authentik), TAK Server.", r.stdout)
+        # un'altra versione che lo tocca: si ridice (quello che si era accettato era la versione di prima)
+        scrivi(os.path.join(self.origine, "moduli", "nucleo-tak", "servizi", "compose.yaml"), "services: {a: {}}\n")
+        self.pubblica("TAK Server: un'altra modifica")
+        self.assertEqual(self.premi("aggiorna-stack.sh").returncode, 1)
+        scrivi(os.path.join(self.origine, "docs", "nota.md"), "x")
+        self.pubblica("E intanto un documento")
+        # una modifica uscita nel frattempo che non tocca il TAK Server non fa ripetere la domanda
+        r = self.premi("aggiorna-stack.sh")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("  - E intanto un documento", r.stdout)
+        # con il TAK Server spento non c'e' niente da dire: si rifara' quando lo si riaccende
+        scrivi(os.path.join(self.t, "lavoro", "installati.json"), json.dumps({"nucleo-tak": {"acceso": False}}))
+        scrivi(os.path.join(self.origine, "moduli", "nucleo-tak", "servizi", "compose.yaml"), "services: {b: {}}\n")
+        self.pubblica("TAK Server: terza modifica")
+        r = self.premi("aggiorna-stack.sh")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("L'installazione dei moduli non cambia: non serve altro.", r.stdout)
+
     def test_regge_una_versione_che_toglie_la_cartella_da_cui_e_stato_lanciato(self):
         """La console lancia il pulsante dalla cartella del suo modulo. Il 19/11/2026 il modulo ha cambiato nome:
         la cartella e' sparita mentre l'aggiornamento era in corso."""

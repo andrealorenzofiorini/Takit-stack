@@ -376,6 +376,13 @@ def impronte_dei_servizi(cartella_modulo: str, sottocartella: str = "servizi") -
     return impronte
 
 
+# (24/11/2026) Il codice con cui il motore, di notte, dice "stanotte non si e' potuto, riprovo la notte dopo" (la prova
+# su una copia con il server occupato, un controllo di compatibilita' che ancora non riesce). Non e' un risultato: la
+# console non lo tiene tra le operazioni e non ne scrive per posta; quante notti sono passate lo conta il motore, che
+# scrive lui quando diventano troppe. Prima ogni notte rimandata lasciava un'operazione e mandava un'email.
+RIMANDATA = 75
+
+
 def servizi_cambiati(annotate, adesso: Dict[str, str]) -> List[str]:
     """I file di servizi/ diversi da quelli dell'ultima installazione: cambiati, nuovi o tolti. Senza impronte annotate
     (un'installazione di prima che si annotassero, e che non si e' potuta ricostruire) non si sa: nessuno."""

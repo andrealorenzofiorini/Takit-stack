@@ -112,7 +112,7 @@ class Formato11(unittest.TestCase):
 
     def test_un_pulsante_puo_ricevere_un_file_e_consegnarne_uno_grande_con_il_nome_scelto(self):
         self.assertEqual(self.errori(), [])
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (13, 13))
+        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (14, 14))
 
     def test_prima_del_formato_11_non_si_puo(self):
         errori = self.errori(formato=10)
@@ -679,7 +679,7 @@ class Pagina(unittest.TestCase):
         self.assertIn("if(a.riceve){zonaFile(zona,m,a,b,true);return;}", self.t)
 
     def test_la_console_e_la_pagina_hanno_la_stessa_versione(self):
-        self.assertEqual(c.VERSIONE, "2.0.0-alfa.39")
+        self.assertEqual(c.VERSIONE, "2.0.0-alfa.40")
 
 
 if __name__ == "__main__":

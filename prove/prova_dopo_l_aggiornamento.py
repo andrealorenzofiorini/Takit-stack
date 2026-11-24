@@ -166,12 +166,15 @@ class Pagina(unittest.TestCase):
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             self.t = f.read()
 
-    def test_prima_di_aggiornare_lo_stack_dice_che_cosa_si_rifara_e_per_il_tak_server_chiede(self):
+    def test_prima_di_aggiornare_lo_stack_dice_che_cosa_si_rifara_senza_promettere_quello_che_non_sa(self):
         riga = self.t[self.t.index("if(stato.stack&&stato.stack.nuove>0)"):self.t.index("const inCoda=new Set(")]
-        self.assertIn('tak=cambiano.some(m=>m.id==="nucleo-tak")', riga)
-        self.assertIn('if(a&&tak)Object.assign(fai,{si:"Sì, aggiorna",conferma:"Aggiornare lo stack? Subito dopo si rifà da sola '
-                      "l'installazione del TAK Server, che può ripartire: due-cinque minuti in cui i telefoni si scollegano", riga)
-        self.assertIn("\"Aggiornando, la console riparte per qualche secondo e poi rifà da sola l'installazione di \"+eNomi(", riga)
+        self.assertIn("\" e poi rifà da sola l'installazione di \"+eNomi(cambiano.map(m=>m.nome))", riga)
+        # quello che dice il controllo del mattino puo' essere vecchio: niente "i moduli non vengono toccati", e la
+        # domanda sul TAK Server la fa il pulsante, guardando al momento (prova_misure, AggiornaLoStack)
+        self.assertNotIn("moduli e dati non vengono toccati", riga)
+        self.assertNotIn("conferma", riga.split("*/")[1])
+        with open(os.path.join(RADICE, "moduli", "sistema", "azioni", "aggiorna-stack.sh"), encoding="utf-8") as f:
+            self.assertIn('rev-parse "$verso:moduli/nucleo-tak/servizi"', f.read())
 
     def test_mentre_si_rifanno_da_sole_non_chiede_di_premere(self):
         self.assertIn("const inCoda=new Set(stato.rifa_da_solo||[]), siRifanno=stato.moduli.filter(m=>daRifare(m)&&inCoda.has(m.id));", self.t)

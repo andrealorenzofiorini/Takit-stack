@@ -55,7 +55,7 @@ import misure as macchina  # noqa: E402  (qui dentro "misure" sono gia' quelle d
 import piano  # noqa: E402
 import posta  # noqa: E402
 import salute  # noqa: E402
-from impianto import (ATTESA_SCRIPT, RE_EMAIL, RISPOSTE, Impianto, ambiente_azione, carica_stack, classe_del_modulo, domande_di,  # noqa: E402,F401
+from impianto import (ATTESA_SCRIPT, RE_EMAIL, RIMANDATA, RISPOSTE, Impianto, ambiente_azione, carica_stack, classe_del_modulo, domande_di,  # noqa: E402,F401
                       in_uso, indirizzo_della_console, nome_della_pagina, NOMI_CHE_SI_CAMBIANO, PERCHE_FISSI,
                       impronte_dei_servizi, servizi_cambiati,
                       domande_senza_risposta, e_installato, interfacce_pronte, risposte_del_modulo,
@@ -88,7 +88,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.39"
+VERSIONE = "2.0.0-alfa.40"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -891,6 +891,12 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         notte = {"TAKIT_DI_NOTTE": "1"} if lavoro.get("di_notte") is True else None
         codice, uscita = lancia_e_segui(comando, RADICE_STACK, ambiente_azione(imp, mid, s.cartella_di[mid], utente, notte),
                                         imp.p(*IN_CORSO_TESTO), ATTESA_SISTEMA, nascosti=leggi_segreti(imp))
+        if notte and codice == RIMANDATA:
+            # stanotte non si e' potuto (server occupato, controllo che ancora non riesce): il motore l'ha contato e
+            # riprova la notte dopo. Come per un pulsante di ogni notte che non aveva niente da fare, non resta un
+            # risultato: altrimenti le "Ultime operazioni" si riempiono di notti rimandate, con un'email per ognuna
+            esito.update(fine=int(time.time()), codice=0, uscita="")
+            return esito
         return chiudi(codice, nascondi_segreti(uscita, leggi_segreti(imp)))
     a = next((x for x in controlla.azioni_di(m) if x["id"] == aid), None)
     if a is None:
@@ -1068,6 +1074,8 @@ def avvisa_per_posta(imp: Impianto, esito: Optional[dict]) -> None:
         return
     if esito.get("utente") == UTENTE_DOPO_L_AGGIORNAMENTO and esito.get("codice") == 0:
         return                  # dopo un aggiornamento dello stack si scrive solo quello che non e' riuscito
+    if esito.get("azione") in ("sistema-prova-versione", "sistema-prova-a-fondo") and esito.get("codice") == 0:
+        return                  # il verdetto di una versione nuova lo scrive gia' il motore, quando cambia: non due email
     try:
         oggetto, testo = lettera_per_esito(imp, esito)
         posta.manda(imp, oggetto, testo)

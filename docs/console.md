@@ -31,8 +31,8 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
   - **"Da fare"**: un elenco, una riga per ogni cosa che aspetta chi amministra, dalla più urgente, ognuna con
     il pulsante che la risolve lì dove si legge. Dalla `alfa.39` (Andrea, 24/11/2026: "mostrare un avviso solo se
     c'è un problema") il segno "!" vuol dire che qualcosa non va; una cosa da fare quando si vuole ha il punto.
-    Un modulo che non risponde ("Apri"); una versione nuova dello stack ("Aggiorna": chiede conferma solo se dopo
-    si rifà l'installazione del TAK Server); una versione nuova di un modulo compatibile con lo stack ("Aggiorna",
+    Un modulo che non risponde ("Apri"); una versione nuova dello stack ("Aggiorna": se dopo
+    si rifà l'installazione del TAK Server, la prima volta il pulsante si ferma a dirlo, vedi "Aggiornare lo stack"); una versione nuova di un modulo compatibile con lo stack ("Aggiorna",
     chiede conferma sotto la riga); l'avviso "nuova versione X disponibile, ma non compatibile" o "da verificare",
     con il motivo ("Apri"); il controllo di compatibilità che non riesce due volte di fila ("Controlla adesso"); la
     prova su una copia rimandata da tre notti ("Apri"); il server da riavviare ("Riavvia", con la conferma scritta
@@ -644,6 +644,22 @@ quella che serve più 1 GB, carico basso (sotto 0,7 per processore negli ultimi 
 Altrimenti la rimanda alla notte dopo; dopo 14 notti rimandate manda un'email. A mano ("Prova su una copia") conta
 anche la memoria di scambio.
 
+Una notte rimandata **non è un risultato** (dalla `alfa.40`): il motore esce con il codice 75, la console non ne tiene
+un'operazione e non scrive per posta. Vale anche per il controllo leggero che di notte ancora non riesce e per la prova
+su una copia che parte ma non arriva in fondo (le immagini non si scaricano). Il motore conta e scrive una volta sola:
+alla quattordicesima notte per la prova su una copia, al terzo tentativo di fila per il controllo leggero. Il verdetto,
+quando arriva, lo scrive il motore e la console non lo ripete. Fino alla `alfa.39` ogni notte rimandata lasciava
+un'operazione nella console e mandava un'email "giro di notte: da guardare".
+
+**Una versione principale alla volta** (dalla `alfa.40`, schede formato 14, `versione.novita.passo`). Authentik si
+aggiorna una principale alla volta (2026.8 → 2026.11 → 2027.2). Il controllo degli aggiornamenti proponeva sempre la
+versione più alta: con due principali uscite proponeva la seconda, che il controllo di compatibilità rifiuta ("si
+salta la 2026.11"), e la prima non la proponeva mai. Ora, per il login, propone l'ultima correzione della principale
+subito dopo quella in uso; installata quella, la successiva.
+
+**Se GitHub non risponde** il controllo tiene la versione nuova trovata l'ultima volta (dalla `alfa.40`): prima
+spariva dalla console con il suo pulsante e, tornato GitHub, veniva annunciata per posta una seconda volta.
+
 Il controllo non trova un difetto interno di una versione nuova: quello si vede solo installandola. E non sa
 adattare lo stack a cambiamenti che nessuno ha previsto (un programma in più, un database di un'altra versione
 principale): allora dice "non compatibile", il server resta sulla versione che funziona, e serve un aggiornamento
@@ -1173,8 +1189,16 @@ dei moduli trovate prima. Nel Riepilogo una riga dice quali installazioni si sta
 operazioni" sono premute da "lo stack, da solo". Se una non riesce resta in "Da fare", con il pulsante per
 riprovare, e arriva un'email. Un modulo spento si rifà quando lo si riaccende. Vale anche per `aggiorna.sh` lanciato
 dal terminale: alla fine fa partire chi esegue i pulsanti. La prima volta che parte la `alfa.39` annota soltanto la
-versione. Il TAK Server rifatto può ripartire (due-cinque minuti con i telefoni scollegati): per questo, se il
-controllo di ogni mattina sa che la versione nuova lo cambierà, "Aggiorna" nel Riepilogo chiede conferma prima.
+versione.
+
+**Il TAK Server** rifatto può ripartire (due-cinque minuti con i telefoni scollegati), e chi amministra deve saperlo
+prima. Dalla `alfa.40` lo guarda il pulsante stesso, nel momento in cui viene premuto (dal Riepilogo o dalla pagina
+Sistema): chiede al repository che cosa cambierà e, se la versione nuova cambia l'installazione di un TAK Server
+acceso, **la prima volta non aggiorna**: lo dice nel risultato e annota per quale installazione l'ha detto
+(`<lavoro>/stack-avvisato.txt`). Premuto di nuovo, parte. La `alfa.39` chiedeva conferma nel Riepilogo in base al
+controllo di ogni mattina: ma lo stack si aggiorna di solito appena esce una versione, che quel controllo non ha
+ancora visto, e dalla pagina Sistema non chiedeva niente. `aggiorna.sh` dal terminale non chiede: chi lo lancia da lì
+lo sa.
 
 Chi esegue i pulsanti, finito l'aggiornamento, si rilancia da solo: così le schede
 nuove le legge il codice nuovo (dal `2.0.0-alfa.9`; prima, dopo un aggiornamento che portava un formato nuovo

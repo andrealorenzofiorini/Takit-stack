@@ -251,7 +251,7 @@ class CambiaIlNome(unittest.TestCase):
                 ("boh", "nuovo", "nessuna pagina che si chiama \"boh\""),
                 ("flussi", "editor", "Flussi di dati (Node-RED) non è installato"),
                 ("admin", "Con Sole", "non va bene come nome"), ("admin", "a.b", "non va bene come nome"),
-                ("admin", "authentik", "è già di un'altra pagina"), ("admin", "map", "è già di un'altra pagina"),
+                ("admin", "authentik", "è già di un'altra pagina"), ("admin", "flussi", "è già di un'altra pagina"),
                 ("admin", "takportal", "è già di un'altra pagina"), ("admin", "meshtastic-uno", "gateway della rete radio")]
         for pagina, nuovo, detto in casi:
             r = self.cambia(pagina, nuovo)
@@ -299,7 +299,6 @@ class NellaConsole(unittest.TestCase):
         self.assertEqual((tak["cambiabile"], tak["pagina"]), (False, False))
         self.assertIn("arruolamento", tak["perche_fisso"])
         self.assertIn("ICARO", di["identita"][0]["perche_fisso"])
-        self.assertEqual(di["mappa-web"][0]["pagina"], False)          # non ha ancora la sua porta: non e' pubblicata
         self.assertEqual(next(i for i in di["nucleo-tak"] if i["tipo"] == "porta")["mostra"], "porta 8089")
         self.assertEqual(c.indirizzo_della_console(imp), f"https://admin.{DOMINIO}/")
 

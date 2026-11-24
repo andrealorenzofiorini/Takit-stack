@@ -15,7 +15,7 @@ la rete dati sia senza.
   ------------------------+--------------------------------------------------+-----------------
   Moduli            nucleo-tak   identita   portale   ingresso   posta       <- il nucleo
                     console      copie      sorveglianza                     <- la gestione
-                    rete-radio   icaro      flussi    mappa-web   video      <- le funzioni
+                    rete-radio   icaro      flussi    video                  <- le funzioni
                     carte-offline           federazione                      <- quello che manca
 ```
 
@@ -32,7 +32,7 @@ L'elenco completo, sempre aggiornato, è in [quadro.md](quadro.md). In sintesi:
 |---|---|---|
 | Nucleo | `ingresso`, `identita`, `nucleo-tak`, `portale`, `posta` | Li installa e li aggiorna infra-TAK |
 | Gestione | `sistema` (la console), `copie`, `sorveglianza`, `accesso-server` (chiavi per entrare dal terminale) | Programmi di takit (`Takit-admin`); l'accesso dal terminale si imposta a mano |
-| Funzioni | `rete-radio`, `icaro`, `flussi`, `mappa-web`, `video` | In parte takit, in parte infra-TAK, ICARO è di un altro gestore. `mappa-web` (CloudTAK) dal 20/11/2026 non si usa: fuori dal profilo del server centrale |
+| Funzioni | `rete-radio`, `icaro`, `flussi`, `video` | In parte takit, in parte infra-TAK, ICARO è di un altro gestore. La mappa nel browser (CloudTAK, modulo `mappa-web`) non si usa dal 20/11/2026 ed è stata tolta dallo stack il 24/11/2026 |
 | Mancanti | `carte-offline`, `federazione` | Non esistono |
 
 ## Le interfacce
@@ -86,7 +86,6 @@ ingresso ──> identita ──> nucleo-tak ──> portale ──> icaro
                 │              │
                 │              ├──> rete-radio
                 │              ├──> flussi
-                │              ├──> mappa-web
                 │              └──> federazione
                 └──> console
 posta, copie, sorveglianza: non richiedono altri moduli per partire

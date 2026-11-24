@@ -573,7 +573,9 @@ function bloccoConsegna(e){
   if(DENTRO_UN_APP){
     z.append(el("p","sbaglio","Da questa app i file non si salvano: scaricandolo da qui lo perderesti."));
     z.append(el("div","tenue","Apri la console in Chrome o Safari ed entra con lo stesso utente: lo trovi nel Riepilogo, tra le ultime operazioni. Resta sul server fino alle "+ora+"."));
-    const g=el("div","riga");g.append(bottoneCopia("Copia l'indirizzo della console",()=>location.origin+location.pathname,"deciso"));z.append(g);return z;}
+    /* l'indirizzo si vede anche scritto: in queste app "copia" puo' non funzionare, e allora lo si seleziona a mano */
+    const dove=location.origin+location.pathname, i=el("p","mono",dove);i.style.userSelect="all";i.style.overflowWrap="anywhere";z.append(i);
+    const g=el("div","riga");g.append(bottoneCopia("Copia l'indirizzo della console",dove,"deciso"));z.append(g);return z;}
   z.append(el("div","tenue","Si scarica una volta sola, entro le "+ora+". Poi viene cancellato dal server."));
   const g=el("div","riga"),sb=el("p","sbaglio");sb.setAttribute("role","alert");sb.hidden=!c.errore;sb.textContent=c.errore||"";
   const b=el("button","deciso","Scarica "+c.nome);b.type="button";
@@ -980,17 +982,16 @@ function pannelloRiepilogo(p){
     dettaglio:"La sorveglianza avvisa ma non riavvia nulla da sola: se un modulo si blocca, resta bloccato finché non lo riavvia una persona.",
     azione:{nome:"Riaccendi i rimedi",fai:()=>lancia({modulo:"sorveglianza",azione:"riaccendi-rimedi"},null,"Riaccendi i rimedi automatici")}});
   /* (24/11/2026) una versione nuova dello stack non e' un problema: si dice, con il pulsante. Dopo l'aggiornamento la
-     console rifa' da sola l'installazione dei moduli cambiati; se tra loro c'e' il TAK Server lo chiede prima */
+     console rifa' da sola l'installazione dei moduli cambiati. Quali, qui lo dice il controllo di ogni mattina, che puo'
+     essere di ore fa: se tocca il TAK Server lo guarda il pulsante stesso, al momento, e la prima volta si ferma a dirlo
+     (aggiorna-stack.sh); per questo la riga non chiede conferma e non promette che i moduli non verranno toccati */
   if(stato.stack&&stato.stack.nuove>0){const a=delSistema("aggiorna-stack"), n=stato.stack.nuove,
-      cambiano=(stato.stack.cambiano||[]).map(id=>stato.moduli.find(m=>m.id===id)).filter(Boolean),
-      tak=cambiano.some(m=>m.id==="nucleo-tak");
-    const fai={nome:"Aggiorna",classe:"deciso",fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)};
-    if(a&&tak)Object.assign(fai,{si:"Sì, aggiorna",conferma:"Aggiornare lo stack? Subito dopo si rifà da sola l'installazione del TAK Server, che può ripartire: due-cinque minuti in cui i telefoni si scollegano e rientrano da soli. Fallo quando nessuno lo sta usando."});
+      cambiano=(stato.stack.cambiano||[]).map(id=>stato.moduli.find(m=>m.id===id)).filter(Boolean);
     cose.push({tipo:"neutro",titolo:"È uscita una versione nuova dello stack",
-      dettaglio:(n===1?"Una modifica":n+" modifiche")+" dopo la versione di questo server. "+(cambiano.length?
-        "Aggiornando, la console riparte per qualche secondo e poi rifà da sola l'installazione di "+eNomi(cambiano.map(m=>m.nome))+".":
-        "Aggiornare riavvia la console per qualche secondo; moduli e dati non vengono toccati."),
-      azione:a?fai:{nome:"Apri",vai:"sistema"}});}
+      dettaglio:(n===1?"Una modifica":n+" modifiche")+" dopo la versione di questo server. Aggiornando, la console riparte per qualche secondo"+(cambiano.length?
+        " e poi rifà da sola l'installazione di "+eNomi(cambiano.map(m=>m.nome))+".":
+        "; se la versione nuova cambia l'installazione di un modulo, poi la rifà da sola.")+" I dati non vengono toccati.",
+      azione:a?{nome:"Aggiorna",classe:"deciso",fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sistema"}});}
   /* l'installazione che si sta rifacendo da sola, dopo un aggiornamento dello stack: una riga sola, senza pulsanti.
      Quella che resta da rifare senza essere in coda (non e' riuscita, o lo stack e' stato aggiornato prima della
      alfa.39) e' un problema: il modulo gira senza le novita' */

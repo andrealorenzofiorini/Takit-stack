@@ -537,7 +537,8 @@ elicotteri, cloud tak lascia stare perché non useremo quell'interfaccia". Quind
   login per la stessa persona non aggiunge sicurezza verso chi viene da fuori, e la porta resta sul server);
 - un pulsante che dà a Node-RED il certificato di un programma nei file che Node-RED sa leggere, perché senza
   servirebbe il terminale (sul server takit erano tre comandi `openssl`); scelta di Claude, detta ad Andrea;
-- CloudTAK (`mappa-web`) esce dal profilo del server centrale; la scheda resta nel repository, non si sviluppa.
+- CloudTAK (`mappa-web`) esce dal profilo del server centrale; la scheda resta nel repository, non si sviluppa
+  (tolta anche la scheda il 24/11/2026: Andrea, "Togli pure cloudtak").
   Chiude la domanda aperta del profilo ("CloudTAK resta, ora che ICARO ha la sua versione Web?").
 
 **Rimettere un backup, dalla console.** (Andrea, 20/11, "Il prossimo punto?"; scelte di Claude)
@@ -916,7 +917,7 @@ rapporto da smartphone, da Chrome riesco a scaricarlo. Da Google no". Fatto cos�
   Il controllo di ogni mattina annota quali moduli la versione nuova dello stack cambierà (`stack.cambiano`); se tra
   quelli accesi c'è il TAK Server, "Aggiorna" nel Riepilogo chiede conferma. Scelto di chiedere prima di aggiornare
   lo stack, non di lasciare il TAK Server da premere a mano: Andrea voleva tutto in automatico, e l'aggiornamento
-  dello stack lo preme comunque lui;
+  dello stack lo preme comunque lui (corretto nella alfa.40: vedi sotto);
 - **nel Riepilogo un avviso è un problema**: la versione compatibile e lo stack nuovo diventano righe normali, con il
   pulsante; la versione ancora da controllare, quella che stanotte si prova su una copia e l'installazione che si
   sta rifacendo da sola non sono avvisi (le prime due si vedono solo nella pagina del modulo). Diventano avvisi: il
@@ -927,6 +928,37 @@ rapporto da smartphone, da Chrome riesco a scaricarlo. Da Google no". Fatto cos�
   scarica una volta sola, quindi lo scaricamento lo consumava senza salvarlo. Dentro quelle app (Google, Facebook,
   Instagram, LinkedIn, WeChat, LINE, le WebView di Android) il pulsante non c'è più: la riga dice di aprire la console
   in Chrome o Safari, con l'indirizzo da copiare, e il file resta sul server.
+
+**Rilettura del lavoro fatto con Opus 5.5, e CloudTAK tolto (alfa.40).** Andrea, 24/11 alle 20:10: "Togli pure
+cloudtak e fai un controllo su tutto quello che abbiamo fatto con opus 5.5 per vedere se si può ottimizzare o migliorare
+qualcosa". Sono 26 commit, dalla alfa.18 alla alfa.39, circa 22.500 righe. Fatto: un controllo automatico di tutto il
+codice Python (ruff) e di tutti i file di shell (sintassi, cancellazioni, comandi senza controllo dei certificati,
+contenitori lasciati in giro), la suite con gli avvisi di Python accesi e i tempi di ogni prova, e la rilettura riga per
+riga delle parti che lavorano da sole o da amministratore nelle ultime tre versioni (aggiornamenti e compatibilità,
+giro di notte, dopo l'aggiornamento dello stack, controlli del login). **Non** rilette riga per riga: federazione,
+pacchetto del TAK Server, ripristino, accesso al server, ICARO (alfa.23–alfa.32), che hanno le loro prove e aspettano
+quella in laboratorio. Trovato e corretto:
+
+- **la conferma per il TAK Server non scattava quasi mai** (alfa.39): si basava sul controllo delle 6:20, ma lo stack si
+  aggiorna appena esce una versione, e dalla pagina Sistema non c'era. Ora guarda il pulsante, al momento, e la prima
+  volta si ferma a dirlo (scelta: fermarsi una volta, non lasciare il TAK Server da rifare a mano, che è il modo in cui
+  il 20/11 la porta 9001 è rimasta chiusa). Il Riepilogo non promette più "moduli e dati non vengono toccati";
+- **un'email e un'operazione per ogni notte rimandata** (alfa.38): con la memoria del laboratorio (2,7 GB liberi, ne
+  servono 2,6) sarebbe successo quasi ogni notte dall'uscita di Authentik 2026.11. La regola scritta era "un'email dopo
+  14 notti": le prove chiamavano il motore senza passare dalla console, che è quella che scriveva;
+- **due email per lo stesso verdetto** di notte (una del motore, una della console);
+- **Authentik fermo per sempre con due principali uscite** (alfa.37): vedi "Una versione principale alla volta" in
+  `docs/console.md`. Formato 14 delle schede;
+- **GitHub che non risponde faceva dimenticare la versione trovata**, e poi riannunciarla;
+- nelle app con un browser loro "Copia l'indirizzo" può non funzionare: l'indirizzo ora è anche scritto;
+- il registro dei contenitori letto da "Mostra solo gli errori" restava aperto (avviso di Python, senza conseguenze).
+
+Guardato e lasciato com'è: i tempi delle prove (955 prove in 7 minuti, nessuna sopra i 9 secondi: non c'è una prova
+lenta da sistemare; farle girare in parallelo le renderebbe meno affidabili); i controlli senza nome del certificato
+verso `127.0.0.1` (voluti e commentati); il margine di 1 GB della prova di notte (prudente: sul laboratorio vuol dire
+che la prova di Authentik 2026.11 potrà aspettare più notti, e alla quattordicesima arriva l'email).
+
+CloudTAK: tolta la scheda `mappa-web` (mai installata; fuori dal profilo dal 20/11).
 
 ## Ancora da decidere
 
@@ -943,4 +975,3 @@ rapporto da smartphone, da Chrome riesco a scaricarlo. Da Google no". Fatto cos�
   metterci davanti un controllo contro i programmi automatici (hCaptcha).
 - Le email del portale: da collegare alla posta dello stack quando quella sarà provata.
 - Le domande aperte dei profili (vedi [quadro.md](quadro.md)).
-- Se CloudTAK resta, ora che ICARO ha la versione Web.

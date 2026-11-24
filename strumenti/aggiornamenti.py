@@ -211,6 +211,7 @@ def come_si_dice(nome: str, versione: str, c: dict, si_prova: bool) -> str:
 
 
 RILASCI_GUARDATI = 30
+RILASCI_CON_IL_PASSO = 100           # il massimo che GitHub da' in una risposta
 RE_PROVA = re.compile(r"(alpha|beta|rc|dev|pre|next)", re.I)
 
 
@@ -224,33 +225,49 @@ def versione_del_rilascio(etichetta, togli: str = "") -> str:
     return versione if RE_VERSIONE.match(versione) and re.match(r"^\d", versione) and not RE_PROVA.search(versione) else ""
 
 
-def ultima_su_github(base: str, progetto: str, togli: str = "") -> Tuple[str, str]:
+def ultima_su_github(base: str, progetto: str, togli: str = "", attuale: str = "", passo: int = 0) -> Tuple[str, str]:
     """La versione piu' nuova di un progetto, per numero, tra i suoi ultimi rilasci (non le bozze, non le prove).
     Restituisce (versione, "") oppure ("", perche' non si sa).
+    Con "passo" (formato 14: quanti numeri fanno la versione principale) il programma si aggiorna una principale alla
+    volta: si propone la piu' nuova della principale subito dopo quella in uso ("attuale"), o di quella in uso se non ne
+    e' uscita un'altra. Senza, con Authentik fermo alla 2026.8 e gia' uscite la 2026.11 e la 2027.2, il controllo
+    proponeva la 2027.2, che non si puo' installare (ne salta una), e la 2026.11 non la proponeva mai: il server
+    restava fermo finche' qualcuno non interveniva a mano (24/11/2026).
     Non quello che GitHub chiama "l'ultimo": per GitHub e' il rilascio fatto per ultimo, e un progetto che ripara
     anche una serie vecchia (Node-RED 4.1 accanto alla 5.0, Authentik con le correzioni per le versioni di prima)
     farebbe sembrare l'ultimo un rilascio piu' vecchio di quello installato, e la versione nuova non si vedrebbe."""
-    richiesta = urllib.request.Request(f"{base}/repos/{progetto}/releases?per_page={RILASCI_GUARDATI}",
+    # con il passo serve piu' storia: i rilasci della principale di mezzo possono non essere tra gli ultimi trenta
+    quanti = RILASCI_CON_IL_PASSO if passo else RILASCI_GUARDATI
+    richiesta = urllib.request.Request(f"{base}/repos/{progetto}/releases?per_page={quanti}",
                                        headers={"User-Agent": "takit-stack", "Accept": "application/vnd.github+json"})
     try:
         with urllib.request.urlopen(richiesta, timeout=20) as r:
-            rilasci = json.loads(r.read(8 << 20).decode("utf-8"))
+            rilasci = json.loads(r.read(16 << 20).decode("utf-8"))
     except urllib.error.HTTPError as e:
         return "", f"GitHub risponde {e.code}"
     except (OSError, ValueError):
         return "", "GitHub non risponde"
     if not isinstance(rilasci, list):
         return "", "GitHub non dice quali sono i rilasci"
-    migliore = ""
-    for r in rilasci:
-        if not isinstance(r, dict) or r.get("draft") or r.get("prerelease"):
-            continue
-        versione = versione_del_rilascio(r.get("tag_name"), togli)
-        if versione and (not migliore or piu_nuova(versione, migliore)):
-            migliore = versione
-    if not migliore:
+    versioni = [v for v in (versione_del_rilascio(r.get("tag_name"), togli) for r in rilasci
+                            if isinstance(r, dict) and not r.get("draft") and not r.get("prerelease")) if v]
+    if not versioni:
         return "", "tra gli ultimi rilasci nessuno ha un nome che capisco"
+    if passo and attuale:
+        qui = principale(attuale, passo)
+        dopo = sorted({principale(v, passo) for v in versioni if principale(v, passo) > qui})
+        if qui and dopo:
+            versioni = [v for v in versioni if principale(v, passo) == dopo[0]]
+    migliore = versioni[0]
+    for versione in versioni[1:]:
+        if piu_nuova(versione, migliore):
+            migliore = versione
     return migliore, ""
+
+
+def principale(versione: str, passo: int) -> Tuple[int, ...]:
+    """I primi "passo" numeri di una versione: la sua versione principale ("2026.8.6" con passo 2 = (2026, 8))."""
+    return tuple(int(x) for x in re.findall(r"\d+", versione)[:passo])
 
 
 def controlla(imp: Impianto) -> int:
@@ -270,7 +287,13 @@ def controlla(imp: Impianto) -> int:
         attuale, dove = installata(imp, mid, m), m["versione"].get("novita") or {}
         voce = {"nome": m["nome"], "installata": attuale, "ultima": "", "nuova": False, "errore": ""}
         if dove.get("github"):
-            voce["ultima"], voce["errore"] = ultima_su_github(imp.github, dove["github"], dove.get("togli", ""))
+            voce["ultima"], voce["errore"] = ultima_su_github(imp.github, dove["github"], dove.get("togli", ""), attuale,
+                                                              int(dove.get("passo") or 0))
+            # (24/11/2026) GitHub che oggi non risponde non fa dimenticare la versione trovata ieri: prima spariva dalla
+            # console (con il suo "Aggiorna") e, tornato GitHub, ripartiva l'email come per una versione appena uscita
+            gia = str((prima.get(mid) or {}).get("ultima") or "")
+            if voce["errore"] and RE_VERSIONE.match(gia) and piu_nuova(gia, attuale):
+                voce["ultima"] = gia
             voce["nuova"] = bool(voce["ultima"]) and piu_nuova(voce["ultima"], attuale)
         else:
             voce["errore"] = "non c'è un posto dove controllare da soli: va guardato a mano"
@@ -287,6 +310,8 @@ def controlla(imp: Impianto) -> int:
                 scoperte.append(voce)
         elif voce["errore"]:
             print(f"  {m['nome']}: non so, {voce['errore']}")
+        if voce["nuova"] and voce["errore"]:
+            print(f"    (oggi non ho potuto guardare se ne è uscita un'altra: {voce['errore']})")
         else:
             print(f"  ✔ {m['nome']}: {attuale}, è l'ultima")
         dopo[mid] = voce

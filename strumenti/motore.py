@@ -33,7 +33,7 @@ from typing import Dict, List, Optional, Tuple
 
 import aggiornamenti
 import piano
-from impianto import (Impianto, almeno, ambiente_delle_risposte, carica_stack, cartella_dei_certificati_pubblici,
+from impianto import (RIMANDATA, Impianto, almeno, ambiente_delle_risposte, carica_stack, cartella_dei_certificati_pubblici,
                       da_contare_nei_servizi, impronte_dei_servizi,
                       di_sistema, domande_senza_risposta, e_installato, interfacce_pronte,
                       file_sicuro, ha_servizi, leggi_impianto, leggi_installati, leggi_json, leggi_segreti,
@@ -746,6 +746,8 @@ def mostra_gli_errori(imp: Impianto, m: dict, mid: str, sistema: bool, unita: Li
                 p.wait(timeout=ATTESA_DEI_REGISTRI)
             except subprocess.TimeoutExpired:
                 p.kill()
+                p.wait()
+            p.stdout.close()
         letti.append(fonte)
     except OSError as e:
         saltati.append(f"{fonte} ({e.strerror})")
@@ -860,6 +862,7 @@ LOADAVG = "/proc/loadavg"
 MARGINE_DI_NOTTE_MB = 1024
 CARICO_PER_LA_COPIA = 0.7          # carico medio degli ultimi 5 minuti, per processore
 NOTTI_PRIMA_DI_AVVISARE = 14
+TENTATIVI_PRIMA_DI_AVVISARE = 3      # controlli di compatibilita' non riusciti di fila, prima di scriverlo per posta
 SPAZIO_PER_LA_PROVA_MB = 2048
 SECONDI_PER_MINUTO = 60         # le prove automatiche lo abbassano, per non aspettare minuti veri
 
@@ -962,6 +965,20 @@ def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool
         return 2
     print(f"== {'Prova su una copia' if a_fondo else 'Controllo di compatibilità'}: {m['nome']} {versione} "
           f"(in uso la {attuale})", flush=True)
+    di_notte = os.environ.get("TAKIT_DI_NOTTE") == "1"
+
+    def rimandata(motivo: str, come: str) -> int:
+        """Di notte la prova su una copia non e' partita, o non e' arrivata in fondo: si conta e si riprova la notte
+        dopo. Un'email sola, quando le notti diventano troppe."""
+        volte = aggiornamenti.rimanda_la_prova(imp, mid, versione, motivo)
+        print(f"\n== In breve\n! {m['nome']} {versione}: la prova su una copia {come} ({motivo}).")
+        if volte == NOTTI_PRIMA_DI_AVVISARE:
+            aggiornamenti.annuncia(imp, f"{m['nome']} {versione}: la prova su una copia non trova una notte libera",
+                                   f"{m['nome']} {versione}: da {volte} notti la prova su una copia si rimanda "
+                                   f"(l'ultima volta: {motivo}). Si può lanciare a mano dalla pagina del modulo, "
+                                   "\"Prova su una copia\", in un momento tranquillo")
+        return RIMANDATA
+
     gia = aggiornamenti.compatibilita(imp, mid, m, versione, cartella_modulo)
     if gia["esito"] == "compatibile" and not gia["quando"]:
         esito, perche = "compatibile", gia["perche"]            # provata da chi cura lo stack: non serve altro
@@ -975,7 +992,7 @@ def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool
                 spazio = shutil.disk_usage(imp.dati).free // (1 << 20)
             except OSError:
                 spazio = 0
-            if os.environ.get("TAKIT_DI_NOTTE") == "1":
+            if di_notte:
                 # da sola, di notte: solo con il server libero, altrimenti la notte dopo
                 libera, carico, motivo = memoria_libera_mb(con_lo_scambio=False), carico_per_processore(), ""
                 if serve and 0 <= libera < serve + MARGINE_DI_NOTTE_MB:
@@ -986,14 +1003,7 @@ def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool
                 elif spazio < SPAZIO_PER_LA_PROVA_MB:
                     motivo = f"spazio libero sul disco {spazio} MB, ne servono {SPAZIO_PER_LA_PROVA_MB}"
                 if motivo:
-                    volte = aggiornamenti.rimanda_la_prova(imp, mid, versione, motivo)
-                    print(f"\n== In breve\n! {m['nome']} {versione}: la prova su una copia si rimanda alla notte dopo ({motivo}).")
-                    if volte == NOTTI_PRIMA_DI_AVVISARE:
-                        aggiornamenti.annuncia(imp, f"{m['nome']} {versione}: la prova su una copia non trova una notte libera",
-                                               f"{m['nome']} {versione}: da {volte} notti la prova su una copia si rimanda "
-                                               f"(l'ultima volta: {motivo}). Si può lanciare a mano dalla pagina del modulo, "
-                                               "\"Prova su una copia\", in un momento tranquillo")
-                    return 0
+                    return rimandata(motivo, "si rimanda alla notte dopo")
             elif serve and 0 <= libera < serve:
                 print(f"ERRORE: memoria libera {libera} MB, ne servono {serve}: la copia non parte. "
                       "Riprova quando il server è meno occupato.")
@@ -1005,8 +1015,8 @@ def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool
         esito, perche = prova_sulla_copia(imp, m, mid, versione, gancio, a_fondo)
         if a_fondo and esito == "da-provare":
             # una prova a fondo che non si e' potuta fare non cancella quello che aveva detto il controllo leggero
-            if os.environ.get("TAKIT_DI_NOTTE") == "1":
-                aggiornamenti.rimanda_la_prova(imp, mid, versione, perche)
+            if di_notte:
+                return rimandata(perche, "non si è potuta fare, si riprova la notte dopo")
             print(f"\n== In breve\n! {m['nome']} {versione}: la prova su una copia non si è potuta fare ({perche}).")
             return 1
     prima = aggiornamenti.scrivi_la_prova(imp, mid, versione, esito, perche, cartella_modulo)
@@ -1022,6 +1032,15 @@ def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool
         print(f"! {riga}. Resta la {attuale}.")
     else:
         print(f"! {m['nome']} {versione}: il controllo di compatibilità non si è potuto fare ({perche}): si riprova stanotte.")
+        # un guasto passeggero non si scrive a nessuno; al terzo tentativo di fila si', una volta sola
+        tentativi = aggiornamenti.compatibilita(imp, mid, m, versione, cartella_modulo).get("tentativi", 0)
+        if prova and tentativi == TENTATIVI_PRIMA_DI_AVVISARE:
+            aggiornamenti.annuncia(imp, f"{m['nome']} {versione}: il controllo di compatibilità non riesce",
+                                   f"{m['nome']} {versione}: il controllo di compatibilità con lo stack non è riuscito "
+                                   f"{tentativi} volte di fila (l'ultima volta: {perche}). Il server riprova ogni notte; "
+                                   f"resta la {attuale}")
+        if di_notte:
+            return RIMANDATA
     return 0
 
 

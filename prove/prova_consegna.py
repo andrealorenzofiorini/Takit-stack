@@ -151,7 +151,7 @@ class Formato4(unittest.TestCase):
         self.assertTrue(attrezzi.ha_servizi(m))
         self.assertTrue(controlla.almeno(m, 2) and controlla.almeno(m, 3) and controlla.almeno(m, 4))
         self.assertFalse(controlla.almeno(finto.modulo("x", formato=3), 4))
-        for strano in (True, "4", 14, None):     # 14: un formato che non esiste ancora
+        for strano in (True, "4", 15, None):     # 15: un formato che non esiste ancora
             self.assertFalse(controlla.almeno(finto.modulo("x", formato=strano), 1))
 
     def test_un_modulo_puo_fare_domande_all_installazione(self):
@@ -421,7 +421,8 @@ class ServizioWeb(unittest.TestCase):
         self.assertLess(dentro.index("return z;}"), dentro.index('el("button","deciso","Scarica "+c.nome)'))
         self.assertIn("Da questa app i file non si salvano: scaricandolo da qui lo perderesti.", dentro)
         self.assertIn("Apri la console in Chrome o Safari", dentro)
-        self.assertIn('bottoneCopia("Copia l\'indirizzo della console",()=>location.origin+location.pathname,"deciso")', dentro)
+        self.assertIn('bottoneCopia("Copia l\'indirizzo della console",dove,"deciso")', dentro)
+        self.assertIn('const dove=location.origin+location.pathname, i=el("p","mono",dove);i.style.userSelect="all";', dentro)
 
     def test_i_campi_sbagliati_si_dicono_subito_e_non_entrano_in_coda(self):
         for campi, perche in ((None, "mancano"), ({"password": "corta"}, "almeno 12"),

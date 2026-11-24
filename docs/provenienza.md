@@ -37,7 +37,6 @@ e che cosa non si può copiare.
 | TAK Portal | ValleyTacticalSolutions | AGPL-3.0 (verificata: file LICENSE, 17/11/2026) | Codice ufficiale costruito sul server, senza modifiche (non pubblica un'immagine) | sì |
 | Caddy | Caddy | Apache-2.0 | Immagine ufficiale | sì (file LICENSE, 24/11/2026) |
 | Node-RED | OpenJS Foundation | Apache-2.0 | Immagine ufficiale | sì (file LICENSE, 24/11/2026) |
-| CloudTAK | Stato del Colorado (DFPC) | AGPL-3.0, come lo stack | Immagine o codice ufficiale (modulo `mappa-web`, previsto e non usato: Andrea, 20/11/2026) | sì (file LICENSE, 24/11/2026) |
 | MediaMTX | bluenviron (aler9) | MIT | Immagine ufficiale (modulo `video`, previsto) | sì (file LICENSE, 24/11/2026) |
 | Takit-admin | takit | GPL-3.0 | Codice nostro, richiamato | sì (file LICENSE, 16/11/2026) |
 | mesh2tak | takit | GPL-3.0 | Codice nostro, richiamato: dal 19/11/2026 il modulo `rete-radio` scarica `rete-meshtastic.sh` dalla release di mesh2tak e lo lancia, senza copiarlo qui | sì (scelta del 12/11/2026) |

@@ -24,10 +24,63 @@ if ! prima=$("$GIT" -C "$TAKIT_RADICE" rev-parse HEAD 2>/dev/null); then
   echo "ERRORE: lo stack di questo server non e' stato scaricato con git: da qui non si puo' aggiornare."
   exit 1
 fi
+export GIT_TERMINAL_PROMPT=0
+
+# I moduli accesi su questo server tra quelli di cui una versione cambia l'installazione: i file della cartella
+# "servizi" (che cosa si accende e come si prepara). La scheda e i pulsanti di un modulo (modulo.json, azioni/) vengono
+# letti dal disco ogni volta: se cambiano solo quelli non c'e' niente da rifare. Una riga per modulo: id, tab, nome.
+cambiati_tra() {
+  "$GIT" -C "$TAKIT_RADICE" diff --name-only "$1" "$2" -- moduli 2>/dev/null | awk -F/ 'NF>3 && $3=="servizi" {print $2}' | sort -u
+}
+accesi_tra() {
+  CAMBIATI="$1" python3 -I - "$TAKIT_IMPIANTO" "$TAKIT_RADICE" <<'FINE_PYTHON' 2>/dev/null
+import json, os, sys
+impianto, radice = sys.argv[1], sys.argv[2]
+try:
+    lavoro = json.load(open(impianto, encoding="utf-8"))["lavoro"]
+    installati = json.load(open(os.path.join(lavoro, "installati.json"), encoding="utf-8"))
+except (OSError, ValueError, KeyError):
+    installati = {}
+for mid in os.environ.get("CAMBIATI", "").split():
+    if isinstance(installati.get(mid), dict) and installati[mid].get("acceso"):
+        try:
+            nome = json.load(open(os.path.join(radice, "moduli", mid, "modulo.json"), encoding="utf-8"))["nome"]
+        except (OSError, ValueError, KeyError):
+            nome = mid
+        print(mid + "\t" + str(nome).replace("\t", " ").replace("\n", " "))
+FINE_PYTHON
+}
+
+# (24/11/2026) Dopo l'aggiornamento la console rifa' da sola l'installazione dei moduli cambiati. Per il TAK Server vuol
+# dire due-cinque minuti con i telefoni scollegati: chi amministra deve saperlo prima, e scegliere il momento. Si guarda
+# adesso, sul repository, che cosa cambiera' (il controllo di ogni mattina puo' averlo visto ore fa, o per una versione
+# di prima: di solito si aggiorna appena esce una versione). Se tocca il TAK Server e per questa versione non lo si era
+# ancora detto, non si aggiorna: lo si dice, lo si annota, e la volta dopo si procede.
+"$GIT" -C "$TAKIT_RADICE" fetch --quiet 2>/dev/null
+verso=$("$GIT" -C "$TAKIT_RADICE" rev-parse '@{upstream}' 2>/dev/null) || verso=""
+if [ -n "$verso" ] && [ "$verso" != "$prima" ]; then
+  if accesi_tra "$(cambiati_tra "$prima" "$verso")" | grep -q "^nucleo-tak$(printf '\t')"; then
+    # per quale versione lo si e' gia' detto: accanto agli altri file di lavoro dello stack
+    lavoro=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["lavoro"])' "$TAKIT_IMPIANTO" 2>/dev/null)
+    [ -n "$lavoro" ] && [ -d "$lavoro" ] || lavoro=$(dirname "$TAKIT_IMPIANTO")
+    segno="$lavoro/stack-avvisato.txt"
+    # quello che si annota e' come sara' l'installazione del TAK Server (l'impronta della sua cartella "servizi" nella
+    # versione nuova): un'altra modifica che non la tocca, uscita nel frattempo, non fa ripetere la domanda
+    come=$("$GIT" -C "$TAKIT_RADICE" rev-parse "$verso:moduli/nucleo-tak/servizi" 2>/dev/null) || come=$verso
+    if [ "$(cat "$segno" 2>/dev/null)" != "$come" ]; then
+      printf '%s\n' "$come" > "$segno" 2>/dev/null
+      echo "== In breve"
+      echo "! Non ho ancora aggiornato: questa versione cambia l'installazione del TAK Server."
+      echo "  Subito dopo l'aggiornamento la console la rifa' da sola, e il TAK Server puo' ripartire: per due-cinque"
+      echo "  minuti i telefoni si scollegano, poi rientrano da soli."
+      echo "  Quando nessuno lo sta usando, premi di nuovo \"Aggiorna lo stack all'ultima versione\": partira' subito."
+      exit 1
+    fi
+  fi
+fi
 # Le righe di aggiorna.sh escono mentre lavora, cosi' la pagina fa vedere a che punto e'; si tengono anche da
 # parte, per ripetere in fondo il motivo di un errore. Da un pulsante non c'e' nessuno a cui chiedere nome e
-# password: se il repository li vuole, git deve dire subito che non li ha, invece di aspettare.
-export GIT_TERMINAL_PROMPT=0
+# password: se il repository li vuole, git deve dire subito che non li ha, invece di aspettare (GIT_TERMINAL_PROMPT, sopra).
 registro=$(mktemp "${TMPDIR:-/tmp}/takit-aggiorna.XXXXXX")
 trap 'rm -f "$registro"' EXIT
 bash "$TAKIT_RADICE/aggiorna.sh" 2>&1 | tee "$registro"
@@ -53,28 +106,7 @@ fi
 echo "✔ Stack aggiornato dalla versione ${prima:0:7} alla ${dopo:0:7}."
 echo "Che cosa e' cambiato:"
 "$GIT" -C "$TAKIT_RADICE" log --format='  - %s' "$prima..$dopo" 2>/dev/null | head -n 12
-# I moduli installati e accesi di cui questa versione cambia l'installazione: i file della cartella "servizi" (che
-# cosa si accende e come si prepara). Per loro si rifa' da sola "Aggiorna l'installazione". La scheda e i pulsanti di
-# un modulo (modulo.json, azioni/) vengono letti dal disco ogni volta: se cambiano solo quelli non c'e' niente da fare.
-cambiati=$("$GIT" -C "$TAKIT_RADICE" diff --name-only "$prima" "$dopo" -- moduli 2>/dev/null | awk -F/ 'NF>3 && $3=="servizi" {print $2}' | sort -u)
-da_premere=$(CAMBIATI="$cambiati" python3 -I - "$TAKIT_IMPIANTO" "$TAKIT_RADICE" <<'FINE_PYTHON' 2>/dev/null
-import json, os, sys
-impianto, radice = sys.argv[1], sys.argv[2]
-try:
-    lavoro = json.load(open(impianto, encoding="utf-8"))["lavoro"]
-    installati = json.load(open(os.path.join(lavoro, "installati.json"), encoding="utf-8"))
-except (OSError, ValueError, KeyError):
-    installati = {}
-nomi = []
-for mid in os.environ.get("CAMBIATI", "").split():
-    if isinstance(installati.get(mid), dict) and installati[mid].get("acceso"):
-        try:
-            nomi.append(json.load(open(os.path.join(radice, "moduli", mid, "modulo.json"), encoding="utf-8"))["nome"])
-        except (OSError, ValueError, KeyError):
-            nomi.append(mid)
-print(", ".join(nomi))
-FINE_PYTHON
-)
+da_premere=$(accesi_tra "$(cambiati_tra "$prima" "$dopo")" | cut -f2 | paste -sd, - | sed 's/,/, /g')
 if [ -n "$da_premere" ]; then
   echo "Questa versione cambia il modo in cui sono installati: $da_premere."
   echo "  La console rifa' da sola la loro installazione, una dopo l'altra, appena ripartita: lo vedi nel Riepilogo."
