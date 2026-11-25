@@ -21,7 +21,8 @@ registri (`servizi.registri`). Il formato 13 permette a un modulo con una versio
 versione nuova è compatibile con lo stack (`versione.prova`), prima di proporla. Il formato 14 permette di dire che un
 programma si aggiorna una versione principale alla volta (`versione.novita.passo`). Il formato 15 permette a un
 pulsante di dire che è una prova del suo modulo (`collaudo`) e a un file da scaricare di restare anche quando il
-pulsante non riesce (`consegna.sempre`). Ogni formato tiene tutto quello dei precedenti. Una
+pulsante non riesce (`consegna.sempre`). Il formato 16 permette a una pagina dietro al login di dire dove si chiede
+un account (`registrazione`). Ogni formato tiene tutto quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
@@ -345,6 +346,14 @@ interfacce che nessuno usa ancora, voci sconosciute.
   finiscono tra le cose da guardare, la prima riga con `ERRORE` dice perché non è passata.
 - **`"sempre": true`** in `consegna` lascia scaricare il file anche quando il pulsante esce con un codice diverso
   da 0, se il file è stato scritto. Senza, vale la regola di prima: file solo se il pulsante riesce.
+
+### La pagina dove si chiede un account (formato 16)
+
+Su un indirizzo di tipo `sottodominio` con accesso `login`, **`"registrazione": "/percorso"`** dice che a quel
+percorso chi non ha ancora un account lo chiede. Il percorso inizia con `/` e deve essere tra gli `aperti` (preciso,
+o coperto da uno che finisce con `*`). Con quel modulo installato, la pagina del login mostra il collegamento
+"Hai bisogno di un account? Registrati." che porta li' (file `login/takit-registrazione.yaml`, scritto dal motore);
+senza, il collegamento non c'e'. In un profilo la puo' avere una pagina sola. Oggi: il portale, `/request-access`.
 
 ## Cosa arriverà nei prossimi formati
 

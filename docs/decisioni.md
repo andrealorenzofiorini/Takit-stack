@@ -995,6 +995,23 @@ pulsante Collaudo?"). Scelte di Claude:
 Restano da fare, nell'ordine detto: le prove di Andrea in laboratorio (ora con il collaudo come primo passo), il
 foglio "cosa fare se", poi il modulo APRS.
 
+**"Non hai un account? Registrati" nella pagina del login (alfa.43, 25/11/2026).** Andrea, alle 16:43: "bisogna
+aggiungere sulla pagina iniziale del login la funzione Non hai un account? Registrati". Scelte di Claude:
+
+- il collegamento porta alla richiesta di accesso di TAK Portal (`/request-access`), non a un'iscrizione dentro
+  Authentik: utenti e gruppi nascono solo dal portale (decisione del 17/11), e una richiesta va approvata;
+- si usa il modo previsto da Authentik (flusso di iscrizione sul passo di identificazione), con un flusso di un
+  passo solo che rimanda al portale. Il testo lo scrive Authentik nella lingua del browser: in italiano "Hai
+  bisogno di un account? Registrati.". Per le parole esatte chieste da Andrea servirebbe modificare Authentik;
+- quale pagina raccoglie le richieste lo dice la scheda (formato 16, `registrazione` su un indirizzo), non il
+  motore: senza il portale installato il collegamento non c'e';
+- sta in un file suo per Authentik (`takit-registrazione.yaml`): se non si applicasse, le pagine protette restano;
+- `motore.py sistema` (lanciato da ogni aggiornamento dello stack) ora riscrive i file per il login dei moduli
+  installati: il collegamento arriva con l'aggiornamento, senza far ripartire niente.
+
+Resta da decidere (era gia' tra le cose aperte): il modulo delle richieste e' aperto a chiunque; con il collegamento
+in vista conviene decidere se metterci hCaptcha (TAK Portal lo prevede: due chiavi nelle sue impostazioni).
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

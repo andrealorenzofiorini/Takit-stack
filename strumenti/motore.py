@@ -259,6 +259,9 @@ def caddyfile(s, imp: Impianto, solo=None, prova: str = "") -> Tuple[str, List[s
 # le puo' aprire. Il motore lo scrive in un file che Authentik legge da solo (un "blueprint"), dalle stesse
 # schede da cui nasce il file dell'ingresso: cosi' i due non possono dire cose diverse.
 CARTELLA_LOGIN, FILE_LOGIN = "login", "takit-pagine-protette.yaml"
+# Il collegamento "Hai bisogno di un account? Registrati." nella pagina del login sta in un file suo: se Authentik
+# non riuscisse ad applicarlo, le pagine protette (l'altro file) restano com'erano.
+FILE_REGISTRAZIONE, FLUSSO_REGISTRAZIONE = "takit-registrazione.yaml", "takit-registrazione"
 GRUPPO_AMMINISTRATORI = "authentik Admins"
 # La pagina della console: nel login conserva la sigla e il nome di quando il suo modulo si chiamava "console"
 # (fino al 19/11/2026). Su un server gia' installato resta cosi' la stessa applicazione: con una sigla nuova
@@ -300,6 +303,88 @@ def pagine_tolte(s, imp: Impianto, solo=None) -> List[dict]:
         return []
     in_piu = set(moduli_aggiuntivi(s, imp))
     return _pagine_dei_moduli(s, imp, lambda mid: mid in in_piu and mid not in solo)
+
+
+def pagina_di_registrazione(s, imp: Impianto, solo=None) -> Optional[dict]:
+    """La pagina, di un modulo installato, dove chi non ha un account lo chiede (voce "registrazione" di un
+    indirizzo, formato 16): {"nome": del modulo, "indirizzo": intero}. None se nessun modulo installato ne ha una."""
+    for mid in ordine_di_accensione(s, imp):
+        m = s.moduli[mid]
+        if (solo is not None and mid not in solo) or not almeno(m, 16):
+            continue
+        for i in m["indirizzi"]:
+            if i["tipo"] == "sottodominio" and i.get("porta_locale") and i["accesso"] == "login" and i.get("registrazione"):
+                return {"nome": m["nome"],
+                        "indirizzo": f"https://{nome_della_pagina(imp, mid, i['valore'])}.{imp.dominio}{i['registrazione']}"}
+    return None
+
+
+def blueprint_della_registrazione(pagina: Optional[dict]) -> str:
+    """Il file che mette (o toglie) nella pagina del login il collegamento per chi non ha un account.
+
+    Authentik mostra "Hai bisogno di un account? Registrati." sotto il campo del nome quando il suo passo di
+    identificazione ha un flusso di iscrizione (`enrollment_flow`; letto sul sorgente 2026.8.3:
+    stages/identification/stage.py e IdentificationStage.ts). Qui il flusso ha un passo solo, un rimando
+    (`authentik_stages_redirect`, modo `static`) alla pagina del modulo che raccoglie le richieste: gli utenti
+    non nascono nel login, nascono li'. Senza una pagina cosi' il flusso si toglie, e con lui il collegamento
+    (il campo torna vuoto da solo: `on_delete=SET_DEFAULT`)."""
+    testo = json.dumps
+    r = ["# Scritto dal motore di takit-stack leggendo le schede dei moduli. Non modificare a mano:",
+         "# alla prossima preparazione viene riscritto. Authentik lo legge e lo applica da solo.",
+         "version: 1",
+         "metadata:",
+         "  name: takit - richiesta di un account dalla pagina del login",
+         "  labels:",
+         '    blueprints.goauthentik.io/description: "Il collegamento per chi non ha un account. Lo scrive il motore."',
+         "entries:"]
+    if not pagina:
+        return "\n".join(r + [
+            "  # nessun modulo installato raccoglie le richieste di un account: nel login il collegamento non c'e'",
+            "  - model: authentik_flows.flow",
+            "    state: absent",
+            "    identifiers:",
+            f"      slug: {FLUSSO_REGISTRAZIONE}",
+            "  - model: authentik_stages_redirect.redirectstage",
+            "    state: absent",
+            "    identifiers:",
+            f"      name: {FLUSSO_REGISTRAZIONE}-rimando"]) + "\n"
+    return "\n".join(r + [
+        "  # prima serve il flusso di accesso che Authentik crea da solo: e' il suo passo che riceve il collegamento",
+        "  - model: authentik_blueprints.metaapplyblueprint",
+        "    attrs:",
+        "      identifiers:",
+        "        path: default/flow-default-authentication-flow.yaml",
+        "      required: false",
+        f"  # chi non ha un account lo chiede a {pagina['nome']}",
+        "  - model: authentik_flows.flow",
+        "    id: registrazione",
+        "    identifiers:",
+        f"      slug: {FLUSSO_REGISTRAZIONE}",
+        "    attrs:",
+        '      name: "Richiesta di un account"',
+        '      title: "Richiesta di un account"',
+        "      designation: enrollment",
+        "      authentication: none",
+        "  - model: authentik_stages_redirect.redirectstage",
+        "    id: rimando",
+        "    identifiers:",
+        f"      name: {FLUSSO_REGISTRAZIONE}-rimando",
+        "    attrs:",
+        "      mode: static",
+        f"      target_static: {testo(pagina['indirizzo'])}",
+        "      keep_context: false",
+        "  - model: authentik_flows.flowstagebinding",
+        "    identifiers:",
+        "      target: !KeyOf registrazione",
+        "      stage: !KeyOf rimando",
+        "      order: 10",
+        "  # solo questo campo: il resto del passo resta com'e' (su un oggetto che c'e' gia' Authentik cambia solo",
+        "  # le voci scritte qui)",
+        "  - model: authentik_stages_identification.identificationstage",
+        "    identifiers:",
+        "      name: default-authentication-identification",
+        "    attrs:",
+        "      enrollment_flow: !KeyOf registrazione"]) + "\n"
 
 
 def indirizzo_del_login(s, imp: Impianto, solo=None) -> str:
@@ -397,6 +482,17 @@ def scrivi_il_login(s, imp: Impianto, esce: str, solo=None) -> int:
     if not login:
         return 0
     pagine, percorso = pagine_protette(s, imp, solo), os.path.join(cartella, FILE_LOGIN)
+    registrazione = os.path.join(cartella, FILE_REGISTRAZIONE)
+    testo_registrazione = blueprint_della_registrazione(pagina_di_registrazione(s, imp, solo))
+    try:
+        with open(registrazione, encoding="utf-8") as f:
+            uguale = f.read() == testo_registrazione
+    except OSError:
+        uguale = False
+    if not uguale:              # scritto sul posto, come l'altro (vedi sotto)
+        with open(registrazione, "w", encoding="utf-8") as f:
+            f.write(testo_registrazione)
+        os.chmod(registrazione, 0o644)
     # Le pagine di un elenco che non ci sono piu' (un gateway tolto, il modulo disinstallato) escono dal login. Restano
     # tra le "tolte" anche dopo (le ultime 50): se Authentik era fermo quando sono uscite, le toglie alla prima lettura
     # (una voce da togliere che non trova, Authentik la salta).
@@ -593,8 +689,10 @@ def scrivi_le_unita(imp: Impianto, esce: str) -> List[str]:
 
 
 def solo_il_sistema(imp: Impianto, esce: str) -> int:
-    """Scrive soltanto i servizi di sistema. Serve a chi installa o aggiorna lo stack su un server: non tocca
-    il file dell'ingresso ne' quello del login, che dipendono da quali moduli sono installati."""
+    """Scrive i servizi di sistema. Serve a chi installa o aggiorna lo stack su un server: non tocca il file
+    dell'ingresso. I file per il login li riscrive, per i soli moduli installati e solo se c'e' un login installato:
+    Authentik li rilegge da solo e non riparte niente, cosi' una novita' dello stack nel login (il collegamento per
+    chi non ha un account, dalla alfa.43) arriva con l'aggiornamento."""
     s = carica_stack(imp)
     if s.errori:
         print("ERRORE: le schede hanno errori, quindi non scrivo nulla: " + s.errori[0])
@@ -609,6 +707,14 @@ def solo_il_sistema(imp: Impianto, esce: str) -> int:
     # e quando non annotava i file con cui ogni modulo e' stato installato (dalla alfa.29): ricostruiti con git
     for mid, quanti in annota_le_impronte(s, imp).items():
         print(f"  file dei servizi annotati: {s.moduli[mid]['nome']} ({quanti})")
+    installati = leggi_installati(imp)
+    solo = set(installati) | {x for x in moduli_in_uso(s, imp) if s.moduli[x]["origine"]["uso"] == "interno"}
+    try:
+        if imp.dominio and indirizzo_del_login(s, imp, solo):
+            print(f"  file per il login riscritti: {scrivi_il_login(s, imp, esce, solo)} pagine dietro al login")
+    except OSError as e:
+        # un aggiornamento dello stack non si ferma per questo: i file li riscrive anche "Rileggi gli indirizzi dei moduli"
+        print(f"  ! file per il login non riscritti: {e.strerror or e}")
     return 0
 
 

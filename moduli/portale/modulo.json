@@ -1,5 +1,5 @@
 {
-  "formato": 15,
+  "formato": 16,
   "id": "portale",
   "nome": "Portale di arruolamento (TAK Portal)",
   "icona": "persone",
@@ -14,7 +14,7 @@
   "usa_se_presente": ["posta"],
   "indirizzi": [
     {"tipo": "sottodominio", "valore": "takportal", "accesso": "login", "porta_locale": 19330,
-     "aperti": ["/request-access*", "/lookup*", "/locate/*", "/styles.css", "/favicon.ico", "/branding/*", "/public/*"]}
+     "registrazione": "/request-access", "aperti": ["/request-access*", "/lookup*", "/locate/*", "/styles.css", "/favicon.ico", "/branding/*", "/public/*"]}
   ],
   "segreti": ["PORTALE_DB_PASSWORD", "IDENTITA_TOKEN_GESTIONE", "TAK_SERVIZI_PASSWORD"],
   "dati": [

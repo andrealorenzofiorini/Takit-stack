@@ -25,8 +25,8 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 15               # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 16               # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)  # i formati che si leggono: le schede dei formati vecchi restano valide
 # dal formato 12 (21/11/2026) i servizi di un modulo possono dire in quali file scrivono i loro registri, oltre a quello
 # che mostrano Docker o systemd ("servizi.registri": file dentro la cartella dei dati del modulo, anche con * e ?). Li
 # legge "Mostra solo gli errori": il TAK Server scrive i suoi errori nei file, non nell'uscita del contenitore, e senza
@@ -54,6 +54,9 @@ USI = ("immagine-ufficiale", "pacchetto-ufficiale", "sorgente-ufficiale", "richi
 # un percorso inizia con /, e puo' finire con * (tutto quello che inizia cosi')
 RE_PERCORSO_APERTO = re.compile(r"^/[A-Za-z0-9._~/-]{0,80}\*?$")
 MASSIMO_APERTI = 12
+# dal formato 16 una pagina dietro al login puo' dire qual e' il suo percorso dove chi non ha un account lo chiede
+# ("registrazione"): la pagina del login mostra il collegamento. Il percorso deve essere tra quelli aperti.
+RE_PERCORSO_REGISTRAZIONE = re.compile(r"^/[A-Za-z0-9._~/-]{1,80}$")
 ACCESSI = ("pubblico", "login", "login-amministratori", "certificato", "chiave-ssh")
 TIPI_INDIRIZZO = ("sottodominio", "porta")
 TIPI_CONTROLLO = ("tcp", "http", "stato", "nessuno")
@@ -706,6 +709,13 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
                 errori.append(f"{dove}: indirizzo {i + 1}: 'aperti' (dal formato 5) e' un elenco di percorsi, da 1 a "
                               f"{MASSIMO_APERTI}, che un sottodominio dietro al login lascia aperti a chi non e' entrato: "
                               "ognuno inizia con / e puo' finire con *; non l'intera pagina")
+        if isinstance(x, dict) and "registrazione" in x:
+            r, a = x["registrazione"], x.get("aperti")
+            if (not almeno(m, 16) or x.get("tipo") != "sottodominio" or x.get("accesso") != "login"
+                    or not isinstance(r, str) or not RE_PERCORSO_REGISTRAZIONE.match(r) or not isinstance(a, list)
+                    or not any(isinstance(p, str) and (p == r or (p.endswith("*") and r.startswith(p[:-1]))) for p in a)):
+                errori.append(f"{dove}: indirizzo {i + 1}: 'registrazione' (dal formato 16) e' il percorso, su un sottodominio "
+                              "dietro al login, dove chi non ha un account lo chiede: inizia con / e deve essere tra gli 'aperti'")
         if isinstance(x, dict) and "certificato_pubblico" in x and (
                 not almeno(m, 4) or x["certificato_pubblico"] is not True
                 or x.get("tipo") != "sottodominio" or x.get("accesso") != "certificato"):
@@ -937,6 +947,13 @@ def aggiuntivi_dei_profili(profili: Dict[str, dict], effettivi: Dict[str, Tuple[
     return {pid: di(pid) for pid in effettivi}
 
 
+def controlla_registrazione(dove: str, nel_profilo: List[str], moduli: dict) -> List[str]:
+    """In un profilo una sola pagina puo' essere quella dove si chiede un account: il login ha un collegamento solo."""
+    chi = [mid for mid in nel_profilo if mid in moduli and any(
+        isinstance(x, dict) and "registrazione" in x for x in moduli[mid].get("indirizzi", []))]
+    return [f"{dove}: 'registrazione' la possono avere una pagina sola, e qui ce l'hanno {', '.join(sorted(chi))}"] if len(chi) > 1 else []
+
+
 def controlla_aggiuntivi(dove: str, nel_profilo: List[str], aggiuntivi: List[str],
                          moduli: Dict[str, dict], interfacce: Dict[str, dict]) -> List[str]:
     """I moduli necessari devono bastare a se stessi: un modulo aggiuntivo su un server puo' non esserci."""
@@ -1099,6 +1116,7 @@ def carica(radice: str, estensioni: Optional[List[str]] = None) -> Stack:
     s.aggiuntivi = aggiuntivi_dei_profili(s.profili, s.effettivi)
     for pid in sorted(s.effettivi):
         s.errori += controlla_aggiuntivi(s.dove_profilo[pid], s.effettivi[pid][0], s.aggiuntivi[pid], s.moduli, s.interfacce)
+        s.errori += controlla_registrazione(s.dove_profilo[pid], s.effettivi[pid][0], s.moduli)
 
     in_profilo = {mid for nel_profilo, _ in s.effettivi.values() for mid in nel_profilo}
     for mid in sorted(s.moduli):

@@ -42,7 +42,7 @@ class Schede(unittest.TestCase):
         return controlla.carica(finto.scrivi_repository(self, stack, grezzi={"moduli/uno/azioni/prova.sh": "exit 0\n"})).errori
 
     def test_il_formato_15_ha_le_prove_del_collaudo_e_il_file_che_resta(self):
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (15, 15))
+        self.assertIn(15, controlla.FORMATI)
         self.assertEqual(self.errori(15, azione("prova", "Prova", collaudo=True)), [])
         self.assertIn("voce 'collaudo' non prevista in un'azione (c'e' dal formato 15)", self.errori(14, azione("prova", "Prova", collaudo=True))[0])
         self.assertIn("'collaudo' si scrive true", self.errori(15, azione("prova", "Prova", collaudo=False))[0])

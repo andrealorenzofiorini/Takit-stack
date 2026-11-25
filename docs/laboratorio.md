@@ -912,6 +912,18 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
+**La alfa.43 in laboratorio: "Registrati" nella pagina del login (dal 25/11 sera).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.43`. Nessuna installazione da rifare.
+2. Aspetta un paio di minuti (Authentik rilegge i suoi file da solo), poi apri in una finestra anonima
+   `https://admin.lab.takit.org`: sotto il campo del nome deve comparire "Hai bisogno di un account? Registrati."
+   (in inglese, con il browser in inglese: "Need an account? Sign up.").
+3. Premi "Registrati.": deve aprirsi la richiesta di accesso di TAK Portal, senza chiedere il login.
+4. Se dopo cinque minuti il collegamento non c'e': Sistema, "Rileggi gli indirizzi dei moduli", poi di nuovo il
+   passo 2. Se ancora manca, serve il rapporto per l'assistenza (dice se Authentik ha applicato
+   `takit-registrazione.yaml`).
+5. Mai provato con un Authentik vero: il file e' controllato solo contro lo schema di Authentik 2026.8.3.
+
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.
