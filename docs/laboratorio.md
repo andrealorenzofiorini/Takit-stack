@@ -912,6 +912,20 @@ Da guardare soprattutto: quanto dura la costruzione da capo (scarica gli aggiorn
 immagini), quanto resta fermo il TAK Server, che risponda alla domanda della versione con il certificato dei moduli
 (se no, il pulsante si ferma subito e lo dice), che i telefoni rientrino da soli.
 
+**La alfa.42 in laboratorio: il collaudo (dal 25/11).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.
+2. Sistema, "Fai il collaudo del server". Dura qualche minuto (fa anche un backup e manda un'email di prova, se
+   backup e posta sono in uso). Non ferma e non riavvia niente.
+3. Atteso, se tutto va: "✔ Collaudo passato: N moduli rispondono, P prove passate su P", più le cose da guardare
+   (per esempio l'allarme da fuori non ancora impostato). Arriva l'email di prova e tra i backup ce n'è uno nuovo.
+4. Sotto il risultato c'è "Scarica takit-collaudo.txt": c'è anche quando il collaudo non passa. È il file da
+   mandare a chi cura lo stack. Dentro non ci sono password.
+5. Da guardare: quanto dura; se una prova non passa, che la riga dica quale e perché; che dal telefono il file si
+   scarichi (da Chrome o Safari, non dall'app di Google).
+6. Il collaudo non prova: il ripristino di un backup, l'arruolamento con la password di un utente, un telefono vero,
+   lo spegnimento del server. Li elenca in fondo, e restano i passi delle versioni di prima.
+
 **La alfa.41 in laboratorio: l'allarme da fuori (dal 24/11 notte).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.41`. Non cambia l'installazione di nessun modulo.

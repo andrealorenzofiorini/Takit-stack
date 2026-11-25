@@ -233,7 +233,7 @@ class NelloStack(unittest.TestCase):
         s = controlla.carica(RADICE, [])
         self.assertEqual(s.errori, [])
         m = s.moduli["icaro"]
-        self.assertEqual((m["formato"], m["stato"], m["origine"]["uso"], m["segreti"]), (9, "in-lavorazione", "interno", []))
+        self.assertEqual((m["formato"], m["stato"], m["origine"]["uso"], m["segreti"]), (15, "in-lavorazione", "interno", []))
         self.assertIn("icaro", controlla.SI_PUO_FARE_SENZA)
         self.assertIn("icaro", s.aggiuntivi["centrale"])
         ids = [a["id"] for a in m["azioni"]]

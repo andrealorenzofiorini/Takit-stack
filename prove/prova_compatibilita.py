@@ -507,7 +507,7 @@ class Schede(unittest.TestCase):
                              ("flussi", {"memoria_mb": 600, "minuti": 10, "di_notte": True}), ("rete-radio", None)):
             with open(os.path.join(RADICE, "moduli", mid, "modulo.json")) as f:
                 scheda = json.load(f)
-            self.assertEqual(scheda["formato"], 14 if mid == "identita" else 13)    # il login ha anche il passo (formato 14)
+            self.assertEqual(scheda["formato"], 13 if mid == "ingresso" else 15)    # chi ha una prova nel collaudo e' al formato 15
             prova = scheda["versione"]["prova"]
             self.assertEqual((prova["file"], prova.get("a_fondo")), ("prova/prova-versione.sh", a_fondo))
             self.assertLessEqual(prova["minuti"], 5)                      # il controllo e' leggero: tutti insieme stanno

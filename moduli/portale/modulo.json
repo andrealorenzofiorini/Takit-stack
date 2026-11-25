@@ -1,5 +1,5 @@
 {
-  "formato": 13,
+  "formato": 15,
   "id": "portale",
   "nome": "Portale di arruolamento (TAK Portal)",
   "icona": "persone",
@@ -25,7 +25,7 @@
   "pagina": {"nome": "Apri il portale", "sottodominio": "takportal"},
   "servizi": {"file": "servizi/compose.yaml", "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh"},
   "azioni": [
-    {"id": "controlla", "nome": "Controlla i collegamenti del portale",
+    {"id": "controlla", "collaudo": true, "nome": "Controlla i collegamenti del portale",
      "descrizione": "Dice se il portale è in salute e se riesce a parlare con il login (utenti e gruppi) e con il TAK Server (certificati e canali). Non cambia nulla.",
      "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true}
   ],

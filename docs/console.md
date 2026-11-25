@@ -243,6 +243,20 @@ installazione, il tempo di un giro di sorveglianza. Se alla fine qualcosa non va
 dopo ogni pausa. Una pausa messa da chi amministra non si tocca: se è più lunga resta, se è più corta torna alla fine.
 Nel Riepilogo questa pausa non è una cosa da fare: lo dice la riga "Si rifà da sola l'installazione di ...".
 
+**Il collaudo del server** (dalla `alfa.42`, 25/11/2026). Pagina Sistema, "Fai il collaudo del server"
+(`moduli/sistema/azioni/collaudo.sh`, che lancia `strumenti/collaudo.py`). Fa, in fila e senza cambiare niente di
+importante: 1) chiede a ogni modulo in uso se risponde, come fa la sorveglianza; 2) riporta i controlli del server
+dell'ultimo giro di sorveglianza (disco, memoria, certificato, ingresso dal terminale); 3) preme uno dopo l'altro i
+pulsanti di prova dei moduli in uso, quelli che nella scheda hanno `"collaudo": true` (oggi: schede, allarme da
+fuori, email di prova, backup e sua verifica, elenco di utenti e gruppi, scadenze dei certificati e database del TAK
+Server, collegamenti del portale e dei flussi, ICARO, federazione, rete radio); 4) elenca quello che non può provare
+da solo. Una prova che non passa non ferma le altre. Il verdetto è una riga ("Collaudo passato" o "collaudo NON
+passato: N cose non vanno"), seguita da quello che non va e da quello che è da guardare; il file
+`takit-collaudo.txt`, con tutto quello che ogni prova ha scritto e senza segreti, si scarica anche quando il
+collaudo non passa. Limiti: 55 minuti per le prove (il pulsante ne ha 60); ogni prova ha il tempo del suo pulsante.
+Le prove ricevono `TAKIT_COLLAUDO=1`: l'allarme da fuori lo usa per dire "non è impostato" come cosa da guardare e
+non come errore.
+
 ### L'accesso al server dal terminale (dalla `alfa.31`)
 
 Pagina **"Accesso al server"** (gruppo Sistema, modulo `accesso-server`, `moduli/accesso-server/azioni/accesso.py`). Il

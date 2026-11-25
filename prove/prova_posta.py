@@ -369,7 +369,7 @@ class CampiNuovi(unittest.TestCase):
     def test_la_scheda_della_posta_ha_il_pulsante_e_dice_che_cosa_scrivere(self):
         with open(os.path.join(RADICE, "moduli", "posta", "modulo.json"), encoding="utf-8") as f:
             m = json.load(f)
-        self.assertEqual(m["formato"], 7)
+        self.assertEqual(m["formato"], 15)
         (a,) = [x for x in m["azioni"] if x["id"] == "imposta"]
         self.assertEqual([(x["id"], x["tipo"]) for x in a["chiede"]],
                          [("server", "testo"), ("porta", "testo"), ("utente", "riga"), ("chiave", "password"),

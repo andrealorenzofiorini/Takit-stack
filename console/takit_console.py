@@ -87,7 +87,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0-alfa.41"
+VERSIONE = "2.0.0-alfa.42"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -244,6 +244,9 @@ def consegna_di(m: dict, a: dict, dominio: str = "") -> Optional[dict]:
     if controlla.almeno(m, 10):
         voce["nome"] = voce["nome"].replace("{dominio}", dominio or "questo-server")
     voce["massimo_mb"] = c.get("massimo_mb", controlla.CONSEGNA_MB) if controlla.almeno(m, 11) else controlla.CONSEGNA_MB
+    # dal formato 15 il file si puo' lasciare anche quando il pulsante finisce con un errore (il collaudo non passato)
+    if controlla.almeno(m, 15) and c.get("sempre") is True:
+        voce["sempre"] = True
     return voce
 
 
@@ -987,13 +990,13 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
             regole = dict(regole, nome=nome)
             if not nome:
                 codice, uscita = 1, uscita + "\nERRORE: il pulsante non ha detto come si chiama il file da scaricare."
-        if codice == 0:
+        if codice == 0 or (regole.get("sempre") and not scelta and os.path.isfile(preparato)):
             voce, perche = pubblica_consegna(imp, preparato, regole, mid, aid, esito["id"])
             if voce:
                 esito["consegna"] = {k: voce[k] for k in ("gettone", "nome", "byte", "scade")}
                 uscita += f"\n✔ {voce['nome']} è pronto: si scarica una volta sola, entro {regole['minuti']} minuti."
             else:
-                codice, uscita = 1, uscita + f"\nERRORE: {perche}."
+                codice, uscita = codice or 1, uscita + f"\nERRORE: {perche}."
         togli(preparato)
         if scelta:
             togli(scelta)

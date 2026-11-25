@@ -126,7 +126,7 @@ class Aggiornamenti(unittest.TestCase):
         # la scheda vera del login lo chiede, e le schede lo accettano solo dal formato 14
         with open(os.path.join(RADICE, "moduli", "identita", "modulo.json"), encoding="utf-8") as f:
             vera = json.load(f)
-        self.assertEqual((vera["formato"], vera["versione"]["novita"]["passo"]), (14, 2))
+        self.assertEqual((vera["formato"], vera["versione"]["novita"]["passo"]), (15, 2))
         for formato, novita, va in ((14, {"github": "a/b", "passo": 2}, True), (13, {"github": "a/b", "passo": 2}, False),
                                     (14, {"github": "a/b", "passo": 0}, False), (14, {"github": "a/b", "passo": True}, False),
                                     (14, {"passo": 2}, False), (14, {"github": "a/b", "passo": 4}, False)):

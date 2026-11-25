@@ -470,7 +470,7 @@ function analizza(t){
     if((m=riga.match(/^== (.*)$/))||(m=riga.match(/^(\d+\/\d+\s+.*)$/))){cur={titolo:m[1].trim(),righe:[]};sez.push(cur);ultimo=null;continue;}
     if((m=riga.match(/^\s*[✔✓]\s+(.*)$/))){ultimo={tipo:"ok",testo:m[1]};cur.righe.push(ultimo);continue;}
     if((m=riga.match(/^\s*!\s+(.*)$/))||(m=riga.match(/^\s*ATTENZIONE:?\s*(.*)$/))){ultimo={tipo:"avviso",testo:m[1]};cur.righe.push(ultimo);continue;}
-    if((m=riga.match(/^\s*ERRORE:?\s*(.*)$/))){ultimo={tipo:"errore",testo:m[1]};cur.righe.push(ultimo);continue;}
+    if((m=riga.match(/^\s*ERRORE:?\s*(.*)$/))||(m=riga.match(/^\s*[✖✕✗]\s+(.*)$/))){ultimo={tipo:"errore",testo:m[1]};cur.righe.push(ultimo);continue;}
     if(/^\s{4,}\S/.test(riga)&&ultimo&&ultimo.tipo!=="voce"){ultimo.testo+=" "+riga.trim();continue;}
     if((m=riga.match(/^\s+-\s+(.*)$/))){ultimo={tipo:"punto",testo:m[1]};cur.righe.push(ultimo);continue;}
     if((m=riga.match(/^\s{2,}([^:]{2,40}):\s+(\S.*)$/))){ultimo={tipo:"voce",nome:m[1].trim(),testo:m[2]};cur.righe.push(ultimo);continue;}

@@ -379,6 +379,10 @@ def prova_il_campanello(imp: Impianto) -> int:
     print("== Allarme da fuori\n\n== In breve")
     indirizzo = leggi_segreti(imp).get(SEGRETO_DEL_CAMPANELLO, "")
     if not imp.campanello or not indirizzo:
+        if os.environ.get("TAKIT_COLLAUDO") == "1":
+            # dentro il collaudo: un allarme che non c'e' e' una cosa da fare, non una cosa che si e' rotta
+            print("! L'allarme da fuori non è impostato: se il server si spegne o resta senza rete nessuno viene avvisato.")
+            return 0
         print("ERRORE: l'allarme da fuori non è impostato: se il server si spegne o resta senza rete nessuno viene avvisato.")
         print("  Si imposta da questa pagina, con \"Imposta l'allarme da fuori\".")
         return 1

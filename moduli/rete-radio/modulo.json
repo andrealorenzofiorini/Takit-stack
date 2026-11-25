@@ -1,5 +1,5 @@
 {
-  "formato": 13,
+  "formato": 15,
   "id": "rete-radio",
   "nome": "Rete radio (mesh2tak)",
   "icona": "antenna",
@@ -26,7 +26,7 @@
   "servizi": {"sistema": ["mesh2tak-rete-web.service", "mesh2tak-rete-lavori.path"], "prepara": "servizi/installa.sh", "togli": "servizi/togli.sh"},
   "versione": {"variabile": "RETE_RADIO_VERSIONE", "provata": "1.22.0", "novita": {"github": "andrealorenzofiorini/mesh2tak"}, "prova": {"file": "prova/prova-versione.sh", "minuti": 3}},
   "azioni": [
-    {"id": "elenco", "nome": "Mostra i gateway e i loro tunnel",
+    {"id": "elenco", "collaudo": true, "nome": "Mostra i gateway e i loro tunnel",
      "descrizione": "Quali gateway sono registrati, la porta del loro tunnel e se il tunnel è collegato adesso. Non cambia niente.",
      "file": "azioni/elenco.sh", "argomenti": []}
   ]

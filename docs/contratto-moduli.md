@@ -19,7 +19,9 @@ ricevere un file dal computer di chi amministra (`riceve`) e di consegnarne uno 
 lui (`consegna.massimo_mb` e `*` nel nome). Il formato 12 permette ai servizi di dire in quali file scrivono i loro
 registri (`servizi.registri`). Il formato 13 permette a un modulo con una versione di dire come si controlla se una
 versione nuova è compatibile con lo stack (`versione.prova`), prima di proporla. Il formato 14 permette di dire che un
-programma si aggiorna una versione principale alla volta (`versione.novita.passo`). Ogni formato tiene tutto quello dei precedenti. Una
+programma si aggiorna una versione principale alla volta (`versione.novita.passo`). Il formato 15 permette a un
+pulsante di dire che è una prova del suo modulo (`collaudo`) e a un file da scaricare di restare anche quando il
+pulsante non riesce (`consegna.sempre`). Ogni formato tiene tutto quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
@@ -333,6 +335,16 @@ Su ogni profilo, contando anche quello che estende:
 
 Segnala senza fermarsi (sezione "Da guardare" del quadro): licenze non verificate, moduli fuori da ogni profilo,
 interfacce che nessuno usa ancora, voci sconosciute.
+
+### Le prove del collaudo e il file che resta (formato 15)
+
+- **`"collaudo": true`** su un pulsante dice che quel pulsante è una prova del modulo: il collaudo del server
+  (pagina Sistema) lo preme da solo, in fila con quelli degli altri moduli in uso. Vale solo per un pulsante che non
+  chiede niente e non cambia niente di importante: con `collaudo` non si possono scrivere `chiede`, `conferma`,
+  `consegna` o `riceve`. Il file riceve `TAKIT_COLLAUDO=1`. Passa se esce con 0; le righe con `!` del suo "In breve"
+  finiscono tra le cose da guardare, la prima riga con `ERRORE` dice perché non è passata.
+- **`"sempre": true`** in `consegna` lascia scaricare il file anche quando il pulsante esce con un codice diverso
+  da 0, se il file è stato scritto. Senza, vale la regola di prima: file solo se il pulsante riesce.
 
 ## Cosa arriverà nei prossimi formati
 

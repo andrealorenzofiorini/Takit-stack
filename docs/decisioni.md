@@ -977,6 +977,24 @@ proposti per primi perché piccoli). Scelte di Claude:
 Restano da fare, nell'ordine detto: il pulsante "Collaudo", le prove di Andrea in laboratorio, il foglio "cosa fare
 se", poi il modulo APRS.
 
+**Il collaudo del server (alfa.42, 25/11/2026).** Andrea: "Procedi" (25/11 alle 09:41, alla domanda "Procedo con il
+pulsante Collaudo?"). Scelte di Claude:
+
+- quali prove fare lo dicono le schede (formato 15, `"collaudo": true` su un pulsante), non un elenco nel programma:
+  un modulo nuovo porta la sua prova e il collaudo la fa senza essere toccato;
+- sono prove solo i pulsanti che non chiedono niente e non cambiano niente di importante (lo controlla
+  `controlla.py`: niente campi, conferme, file). Un backup e un'email di prova si fanno: sono la prova stessa;
+- il ripristino di un backup, l'arruolamento con la password di un utente, un telefono vero e lo spegnimento del
+  server restano a mano, e il collaudo li elenca ogni volta: un "passato" non deve far credere di più;
+- il file dei dettagli si scarica anche quando il collaudo non passa (`consegna.sempre`, formato 15): è allora che
+  serve. Per ogni altro pulsante resta la regola di prima: file solo se riesce;
+- un allarme da fuori mai impostato, la posta o i backup non in uso sono "da guardare", non errori: sono cose da
+  fare, non cose rotte. Il collaudo non passa solo se qualcosa che c'è non funziona;
+- la console mostra subito otto righe: sotto il verdetto ne stanno sei, e del resto si dice quanto è.
+
+Restano da fare, nell'ordine detto: le prove di Andrea in laboratorio (ora con il collaudo come primo passo), il
+foglio "cosa fare se", poi il modulo APRS.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

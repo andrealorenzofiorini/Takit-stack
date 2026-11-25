@@ -1,5 +1,5 @@
 {
-  "formato": 9,
+  "formato": 15,
   "id": "icaro",
   "nome": "ICARO",
   "icona": "telefono",
@@ -66,7 +66,7 @@
       }
     },
     {
-      "id": "verifica",
+      "id": "verifica", "collaudo": true,
       "nome": "Controlla ICARO",
       "descrizione": "Controlla che il collegamento nel login ci sia, che da internet rispondano il login e l'icona, e che l'Hub usi il login di questo server. Non cambia niente.",
       "file": "azioni/verifica.sh",

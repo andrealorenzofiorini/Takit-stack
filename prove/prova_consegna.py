@@ -151,7 +151,7 @@ class Formato4(unittest.TestCase):
         self.assertTrue(attrezzi.ha_servizi(m))
         self.assertTrue(controlla.almeno(m, 2) and controlla.almeno(m, 3) and controlla.almeno(m, 4))
         self.assertFalse(controlla.almeno(finto.modulo("x", formato=3), 4))
-        for strano in (True, "4", 15, None):     # 15: un formato che non esiste ancora
+        for strano in (True, "4", 16, None):     # 16: un formato che non esiste ancora
             self.assertFalse(controlla.almeno(finto.modulo("x", formato=strano), 1))
 
     def test_un_modulo_puo_fare_domande_all_installazione(self):
@@ -551,7 +551,7 @@ class CertificatoDellAmministratore(unittest.TestCase):
             m = json.load(f)
         a = next(x for x in m["azioni"] if x["id"] == "certificato-amministratore")
         self.assertEqual((m["formato"], a["chiede"][0]["tipo"], a["consegna"]["nome"]),
-                         (12, "password-nuova", "amministratore-takserver.p12"))
+                         (15, "password-nuova", "amministratore-takserver.p12"))
         self.assertTrue(attrezzi.ha_servizi(m))
 
 

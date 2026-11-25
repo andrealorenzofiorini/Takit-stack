@@ -1,5 +1,5 @@
 {
-  "formato": 10,
+  "formato": 15,
   "id": "federazione",
   "nome": "Federazione",
   "icona": "nodi",
@@ -47,7 +47,7 @@
       "minuti_massimi": 20
     },
     {
-      "id": "elenco",
+      "id": "elenco", "collaudo": true,
       "nome": "Server federati",
       "descrizione": "Dice quali server federati ci sono, con le loro autorità e i loro canali, e chi è collegato adesso. Dice anche se nel TAK Server qualcosa è stato cambiato dalla sua pagina di amministrazione. Non cambia niente.",
       "file": "azioni/elenco.sh",

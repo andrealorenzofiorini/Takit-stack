@@ -1,5 +1,5 @@
 {
-  "formato": 14,
+  "formato": 15,
   "id": "identita",
   "nome": "Login unico (Authentik)",
   "icona": "chiave",
@@ -23,7 +23,7 @@
                 "in_piu": "servizi/elenco/guardia.sh", "rimedio": "riavvia-elenco"},
   "servizi": {"file": "servizi/compose.yaml", "accesso_protetto": 9000, "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh"},
   "azioni": [
-    {"id": "controlla-elenco", "nome": "Controlla l'elenco di utenti e gruppi",
+    {"id": "controlla-elenco", "collaudo": true, "nome": "Controlla l'elenco di utenti e gruppi",
      "descrizione": "Fa all'elenco (LDAP) le stesse domande che gli fa il TAK Server e dice quanti utenti e quali canali trova. Non cambia nulla.",
      "file": "azioni/controlla-elenco.sh", "argomenti": []},
     {"id": "riavvia-elenco", "nome": "Fai ripartire l'elenco di utenti e gruppi",

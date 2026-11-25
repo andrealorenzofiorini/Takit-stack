@@ -1,5 +1,5 @@
 {
-  "formato": 7,
+  "formato": 15,
   "id": "sorveglianza",
   "nome": "Sorveglianza",
   "icona": "occhio",
@@ -32,7 +32,7 @@
        {"id": "indirizzo", "nome": "Indirizzo da chiamare", "tipo": "password",
         "descrizione": "Quello che il servizio chiama \"ping URL\": comincia con https:// e finisce con un codice lungo. Resta tra i segreti del server e non compare nel risultato."}
      ]},
-    {"id": "campanello-prova", "nome": "Prova l'allarme da fuori",
+    {"id": "campanello-prova", "collaudo": true, "nome": "Prova l'allarme da fuori",
      "descrizione": "Chiama adesso il servizio e dice se ha risposto.",
      "file": "azioni/campanello-prova.sh", "argomenti": []},
     {"id": "campanello-togli", "nome": "Togli l'allarme da fuori",

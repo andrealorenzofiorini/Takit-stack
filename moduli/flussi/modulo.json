@@ -1,5 +1,5 @@
 {
-  "formato": 13,
+  "formato": 15,
   "id": "flussi",
   "nome": "Flussi di dati (Node-RED)",
   "icona": "flusso",
@@ -49,7 +49,7 @@
       ]
     },
     {
-      "id": "controlla",
+      "id": "controlla", "collaudo": true,
       "nome": "Controlla Node-RED",
       "descrizione": "Dice se Node-RED risponde, con che versione e quanti flussi, e per ogni certificato dato a Node-RED fino a quando vale, in che canale è e se da dentro Node-RED il TAK Server lo accetta. Non cambia nulla.",
       "file": "azioni/controlla.sh",

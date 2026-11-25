@@ -25,8 +25,8 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 14               # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 15               # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)  # i formati che si leggono: le schede dei formati vecchi restano valide
 # dal formato 12 (21/11/2026) i servizi di un modulo possono dire in quali file scrivono i loro registri, oltre a quello
 # che mostrano Docker o systemd ("servizi.registri": file dentro la cartella dei dati del modulo, anche con * e ?). Li
 # legge "Mostra solo gli errori": il TAK Server scrive i suoi errori nei file, non nell'uscita del contenitore, e senza
@@ -109,6 +109,9 @@ CHIAVI_AZIONE = ("id", "nome", "descrizione", "file", "argomenti", "evidenza", "
 CHIAVI_AZIONE_FORMATO_4 = ("chiede", "consegna", "ogni_notte")
 CHIAVI_AZIONE_FORMATO_9 = ("minuti_massimi",)
 CHIAVI_AZIONE_FORMATO_11 = ("riceve",)
+# dal formato 15 un pulsante puo' dire di essere una prova del modulo ("collaudo": true): non chiede niente e non cambia
+# niente di importante. Il collaudo del server (pagina Sistema) li preme tutti in fila e ne fa un risultato solo.
+CHIAVI_AZIONE_FORMATO_15 = ("collaudo",)
 CHIAVI_RICEVE = ("nome", "prefisso", "estensione", "massimo_mb")
 RE_ESTENSIONE = re.compile(r"^(\.[a-z0-9]{1,8}){1,3}$")
 MB_MASSIMI = 20480       # un file che si carica o si scarica dalla console: al massimo 20 GB (un backup grande)
@@ -133,6 +136,9 @@ CAMPI_MASSIMI = 8
 CHIAVI_CAMPO = ("id", "nome", "descrizione", "tipo", "esempio")
 CHIAVI_CONSEGNA = ("nome", "descrizione", "minuti")
 CHIAVI_CONSEGNA_FORMATO_11 = ("massimo_mb",)
+# dal formato 15 "sempre": true lascia scaricare il file anche quando il pulsante finisce con un errore (il collaudo che
+# trova qualcosa che non va: il file con i dettagli serve proprio allora). Senza, un file c'e' solo se il pulsante riesce.
+CHIAVI_CONSEGNA_FORMATO_15 = ("sempre",)
 RE_NOME_CONSEGNA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 MINUTI_CONSEGNA = 60                 # un file da scaricare non resta in attesa piu' di cosi'
 CONSEGNA_MB = 64                     # senza "massimo_mb", un file da scaricare non e' piu' grande di cosi'
@@ -318,7 +324,8 @@ def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO) -> L
     return errori
 
 
-def _controlla_consegna(qui: str, consegna, con_dominio: bool = False, dal_11: bool = False) -> List[str]:
+def _controlla_consegna(qui: str, consegna, con_dominio: bool = False, dal_11: bool = False,
+                        dal_15: bool = False) -> List[str]:
     """Il file che un'azione lascia da scaricare, una volta sola (formato 4). Dal formato 10 il nome puo' contenere
     una volta {dominio}: la console ci scrive il dominio del server (per esempio federazione-lab.takit.org.pem), cosi'
     due file presi da due server non si confondono. Dal formato 11 il nome puo' contenere una volta "*", la parte che
@@ -326,9 +333,12 @@ def _controlla_consegna(qui: str, consegna, con_dominio: bool = False, dal_11: b
     grande il file (senza, 64 MB)."""
     if not isinstance(consegna, dict):
         return [f"{qui}: 'consegna' deve essere un oggetto"]
-    permesse = CHIAVI_CONSEGNA + (CHIAVI_CONSEGNA_FORMATO_11 if dal_11 else ())
-    errori = [f"{qui}: voce '{k}' non prevista in 'consegna'" + (" (c'e' dal formato 11)" if k in CHIAVI_CONSEGNA_FORMATO_11 else "")
+    permesse = CHIAVI_CONSEGNA + (CHIAVI_CONSEGNA_FORMATO_11 if dal_11 else ()) + (CHIAVI_CONSEGNA_FORMATO_15 if dal_15 else ())
+    errori = [f"{qui}: voce '{k}' non prevista in 'consegna'" + (" (c'e' dal formato 11)" if k in CHIAVI_CONSEGNA_FORMATO_11 else
+                                                                 " (c'e' dal formato 15)" if k in CHIAVI_CONSEGNA_FORMATO_15 else "")
               for k in sorted(consegna) if k not in permesse]
+    if dal_15 and "sempre" in consegna and consegna["sempre"] is not True:
+        errori.append(f"{qui}: 'consegna.sempre' si scrive true, oppure non si scrive")
     nome = consegna.get("nome")
     if isinstance(nome, str) and con_dominio and nome.count("{dominio}") == 1:
         nome = nome.replace("{dominio}", "dominio")
@@ -378,7 +388,8 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
     if len(azioni) > AZIONI_MASSIME:
         errori.append(f"{dove}: troppe azioni (al massimo {AZIONI_MASSIME})")
     permesse = (CHIAVI_AZIONE + (CHIAVI_AZIONE_FORMATO_4 if almeno(m, 4) else ())
-                + (CHIAVI_AZIONE_FORMATO_9 if almeno(m, 9) else ()) + (CHIAVI_AZIONE_FORMATO_11 if almeno(m, 11) else ()))
+                + (CHIAVI_AZIONE_FORMATO_9 if almeno(m, 9) else ()) + (CHIAVI_AZIONE_FORMATO_11 if almeno(m, 11) else ())
+                + (CHIAVI_AZIONE_FORMATO_15 if almeno(m, 15) else ()))
     visti = set()
     for i, a in enumerate(azioni):
         qui = f"{dove}: azione {i + 1}"
@@ -399,7 +410,8 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
             if k not in permesse and not k.startswith(PREFISSO_LIBERO):
                 dal = (" (c'e' dal formato 4)" if k in CHIAVI_AZIONE_FORMATO_4 else
                        " (c'e' dal formato 9)" if k in CHIAVI_AZIONE_FORMATO_9 else
-                       " (c'e' dal formato 11)" if k in CHIAVI_AZIONE_FORMATO_11 else "")
+                       " (c'e' dal formato 11)" if k in CHIAVI_AZIONE_FORMATO_11 else
+                       " (c'e' dal formato 15)" if k in CHIAVI_AZIONE_FORMATO_15 else "")
                 errori.append(f"{qui}: voce '{k}' non prevista in un'azione{dal}")
         if "minuti_massimi" in a and "minuti_massimi" in permesse:
             minuti = a["minuti_massimi"]
@@ -410,7 +422,7 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
             tipi = TIPI_CAMPO + (TIPI_CAMPO_FORMATO_7 if almeno(m, 7) else ()) + (TIPI_CAMPO_FORMATO_10 if almeno(m, 10) else ())
             errori += _controlla_chiede(qui, a["chiede"], tipi)
         if "consegna" in a and "consegna" in permesse:
-            errori += _controlla_consegna(qui, a["consegna"], almeno(m, 10), almeno(m, 11))
+            errori += _controlla_consegna(qui, a["consegna"], almeno(m, 10), almeno(m, 11), almeno(m, 15))
         if "riceve" in a and "riceve" in permesse:
             errori += _controlla_riceve(qui, a["riceve"])
             # il file arriva con il pulsante: niente campi da scrivere, niente file da dare indietro, nessuna conferma
@@ -418,6 +430,13 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
             if any(k in a for k in ("chiede", "consegna", "conferma", "ogni_notte")):
                 errori.append(f"{qui}: un pulsante che riceve un file non puo' anche chiedere qualcosa, consegnare un file, "
                               "volere una conferma o partire ogni notte")
+        if "collaudo" in a and "collaudo" in permesse:
+            # una prova che il collaudo lancia da solo, in mezzo alle altre: nessuno risponde e non si scarica niente
+            if a["collaudo"] is not True:
+                errori.append(f"{qui}: 'collaudo' si scrive true, oppure non si scrive")
+            elif any(k in a for k in ("chiede", "consegna", "conferma", "riceve")):
+                errori.append(f"{qui}: un'azione con 'collaudo' non puo' chiedere nulla, consegnare o ricevere un file, "
+                              "o volere una conferma")
         if "ogni_notte" in a and "ogni_notte" in permesse:
             # un pulsante che lo stack preme anche da solo: di notte non c'e' nessuno a rispondere
             if a["ogni_notte"] is not True:
