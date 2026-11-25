@@ -914,7 +914,8 @@ immagini), quanto resta fermo il TAK Server, che risponda alla domanda della ver
 
 **La alfa.43 in laboratorio: "Registrati" nella pagina del login (dal 25/11 sera).**
 
-1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.43`. Nessuna installazione da rifare.
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.44` (con la alfa.43 il collegamento non compare:
+   Authentik rifiutava il file). Nessuna installazione da rifare.
 2. Aspetta un paio di minuti (Authentik rilegge i suoi file da solo), poi apri in una finestra anonima
    `https://admin.lab.takit.org`: sotto il campo del nome deve comparire "Hai bisogno di un account? Registrati."
    (in inglese, con il browser in inglese: "Need an account? Sign up.").

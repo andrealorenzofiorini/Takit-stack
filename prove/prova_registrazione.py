@@ -94,9 +94,12 @@ class NelLogin(Banco):
         self.assertIn("slug: takit-registrazione", testo)
         self.assertIn("designation: enrollment\n      authentication: none", testo)
         self.assertIn('mode: static\n      target_static: "https://takportal.esempio.org/chiedi"', testo)
-        # del passo di identificazione di Authentik cambia un campo solo
+        # Del passo di identificazione di Authentik cambia il collegamento. I campi vanno scritti lo stesso, uguali a
+        # quelli di fabbrica: senza, Authentik rifiuta il file ("When no user fields are selected, at least one source
+        # must be selected": il suo controllo guarda solo le voci ricevute). Successo sul laboratorio con la alfa.43.
         passo = testo[testo.index("model: authentik_stages_identification.identificationstage"):]
-        self.assertEqual(passo.split("attrs:\n")[1], "      enrollment_flow: !KeyOf registrazione\n")
+        self.assertEqual(passo.split("attrs:\n")[1],
+                         "      user_fields:\n        - email\n        - username\n      enrollment_flow: !KeyOf registrazione\n")
         self.assertIn("name: default-authentication-identification", passo)
         self.assertNotIn("state: absent", testo)
         # sta in un file suo: le pagine protette non ne sanno niente
@@ -113,7 +116,7 @@ class NelLogin(Banco):
         testo = self.registrazione()
         self.assertEqual(testo.count("state: absent"), 2)
         self.assertIn("model: authentik_flows.flow\n    state: absent\n    identifiers:\n      slug: takit-registrazione", testo)
-        self.assertNotIn("identificationstage", testo)               # tolto il flusso, il campo si svuota da solo
+        self.assertNotIn("model: authentik_stages_identification", testo)      # tolto il flusso, il campo si svuota da solo
         self.assertNotIn("target_static", testo)
 
     def test_segue_il_nome_scelto_per_la_pagina(self):

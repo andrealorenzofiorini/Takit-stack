@@ -378,12 +378,17 @@ def blueprint_della_registrazione(pagina: Optional[dict]) -> str:
         "      target: !KeyOf registrazione",
         "      stage: !KeyOf rimando",
         "      order: 10",
-        "  # solo questo campo: il resto del passo resta com'e' (su un oggetto che c'e' gia' Authentik cambia solo",
-        "  # le voci scritte qui)",
+        "  # Su un oggetto che c'e' gia' Authentik cambia solo le voci scritte qui. \"user_fields\" va scritto lo stesso:",
+        "  # il controllo di Authentik su questo passo (stages/identification/api.py, validate) guarda solo le voci",
+        "  # ricevute e, senza campi e senza sorgenti, rifiuta tutto il file (errore della alfa.43). I valori sono",
+        "  # quelli che il file predefinito di Authentik da' a questo stesso passo.",
         "  - model: authentik_stages_identification.identificationstage",
         "    identifiers:",
         "      name: default-authentication-identification",
         "    attrs:",
+        "      user_fields:",
+        "        - email",
+        "        - username",
         "      enrollment_flow: !KeyOf registrazione"]) + "\n"
 
 

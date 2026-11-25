@@ -1009,6 +1009,12 @@ aggiungere sulla pagina iniziale del login la funzione Non hai un account? Regis
 - `motore.py sistema` (lanciato da ogni aggiornamento dello stack) ora riscrive i file per il login dei moduli
   installati: il collegamento arriva con l'aggiornamento, senza far ripartire niente.
 
+**Errore della alfa.43, corretto con la alfa.44 (25/11, 17:19).** Andrea, dal laboratorio: "Non c'e' nessuna nuova
+opzione per registrarsi". Il file per Authentik scriveva sul passo di identificazione il solo `enrollment_flow`;
+il controllo di Authentik su quel passo guarda soltanto le voci ricevute e, senza `user_fields` ne' sorgenti,
+rifiuta l'intero file. Il file era stato controllato contro lo schema, che questo non lo dice: andava letto anche
+`stages/identification/api.py`. Ora il file scrive anche `user_fields` (email, username: i valori di fabbrica).
+
 hCaptcha sulla richiesta di accesso: Andrea, 25/11 alle 17:11, "Per ora non mettiamola". Il modulo delle richieste
 resta aperto a chiunque, e ogni richiesta va comunque approvata. Da riprendere se arrivano richieste fasulle (TAK
 Portal lo prevede: due chiavi nelle sue impostazioni, `HCAPTCHA_SITE_KEY` e `HCAPTCHA_SECRET_KEY`).
