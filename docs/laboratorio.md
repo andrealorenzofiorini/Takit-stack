@@ -932,6 +932,31 @@ immagini), quanto resta fermo il TAK Server, che risponda alla domanda della ver
 3. "Tema chiaro": l'arancio diventa piu' scuro, per restare leggibile sul bianco.
 4. La pagina del login (Authentik) e le icone delle applicazioni cambiano con la alfa.46, qui sotto.
 
+**La alfa.47 in laboratorio: il gateway di casa anche qui, in ascolto (dal 26/11).**
+
+Serve mesh2tak 1.23.0 sul laboratorio e sul gateway di casa. Il server takit non si tocca: il gateway continua a
+lavorare per lui come oggi, e al laboratorio manda solo una copia di quello che riceve dalla radio.
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.47`.
+2. Rete radio: "Aggiorna alla 1.23.0" (oppure, dalla pagina della rete del laboratorio, "Aggiorna il server").
+3. Rete radio, "Certificato per i gateway in ascolto": scrivi il canale del TAK Server del laboratorio in cui devono
+   comparire le radio. Atteso: "La rete radio ha il certificato per i gateway in ascolto".
+4. Sul gateway di casa, aggiornato alla 1.23.0 dalla pagina della rete di takit, un comando solo:
+   `sudo bash installa-ponte-meshtastic.sh --inoltro=https://meshtastic.lab.takit.org`
+   (l'installatore e' in `/opt/mesh2tak/installatore.sh` se non l'hai piu' nella cartella).
+5. Pagina della rete del laboratorio: compare la richiesta del gateway con scritto "Chiede solo di essere
+   ascoltato" e il codice di controllo (lo stesso di `sudo mesh2tak-accesso` sul Raspberry). "Approva". La prima
+   volta il server scarica le librerie del convertitore: un paio di minuti.
+6. Atteso: il gateway compare tra i gateway del laboratorio con "In ascolto"; sulla pagina della rete di takit la
+   sua scheda dice "Manda una copia dei pacchetti anche a: meshtastic.lab.takit.org (collegato)"; le radio che
+   sente compaiono sulla mappa del TAK Server del laboratorio quando trasmettono (non subito: una radio ferma
+   manda la posizione anche solo ogni qualche ora).
+7. Per tornare indietro: sul laboratorio "Togli dalla rete"; sul Raspberry
+   `sudo bash installa-ponte-meshtastic.sh --inoltro=no`.
+8. Mai provato su macchine vere: solo in simulazione (sshd vero, TAK Server finto). Punti da guardare: lo scarico
+   delle librerie sul server, il servizio `mesh2tak-rete-converte@casa` (`journalctl -u mesh2tak-rete-converte@casa`),
+   il certificato accettato dal TAK Server.
+
 **La alfa.46 in laboratorio: il marchio nel login (dal 26/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.46`. Subito dopo lo stack rifa' da solo

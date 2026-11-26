@@ -1056,6 +1056,20 @@ hCaptcha sulla richiesta di accesso: Andrea, 25/11 alle 17:11, "Per ora non mett
 resta aperto a chiunque, e ogni richiesta va comunque approvata. Da riprendere se arrivano richieste fasulle (TAK
 Portal lo prevede: due chiavi nelle sue impostazioni, `HCAPTCHA_SITE_KEY` e `HCAPTCHA_SECRET_KEY`).
 
+**Un gateway per piu' server, conversione nel server (alfa.47 con mesh2tak 1.23.0, 26/11).** Andrea, 25/11: "Vorrei
+un gateway che puo' instradare verso diversi server, magari la conversione e il passaggio dei dati al server tak si
+fa direttamente dentro il server stesso"; poi "Dobbiamo stare molto attenti a non rompere nulla che blocchi
+l'utilizzo sul server principale" e, sul ritorno verso le radio da piu' server, "l'ideale sarebbe che le
+comunicazioni funzionino sempre in entrambi i sensi, ma credo ci si possa lavorare dopo". Fatta la prima tappa:
+un gateway lavora come sempre per il suo server e in piu' manda una copia dei pacchetti ricevuti a un altro, che
+li converte (stesso programma del gateway, servizio senza privilegi) e ascolta soltanto. Nello stack il
+certificato per scrivere sulla mappa lo crea il modulo, come per Node-RED (pulsante "Certificato per i gateway in
+ascolto": un programma, un canale, sola scrittura). Scelte di Claude, dette ad Andrea: il convertitore porta sul
+server un ambiente Python con le librerie Meshtastic (un'installazione in piu', che ad Andrea non piace: l'alternativa
+era convertire sul Raspberry e mandare il risultato, peggiore per i doppioni tra gateway); si installa solo quando
+si approva il primo gateway in ascolto. Restano: due gateway sullo stesso server senza doppioni, il ritorno verso
+le radio, e solo alla fine se anche il server principale passa alla conversione nel server.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede

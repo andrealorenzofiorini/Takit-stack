@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Il certificato con cui la rete radio manda al TAK Server i dati dei gateway "in ascolto" (mesh2tak dalla 1.23.0).
+# Riceve una riga: il canale.
+#
+# Un gateway in ascolto lavora per un altro server (converte e parla con quel TAK Server) e a questo manda solo una
+# copia dei pacchetti che riceve dalla radio: qui li converte la rete radio, che per scriverli sulla mappa ha
+# bisogno di un certificato suo. Lo crea e lo registra il TAK Server come con "Crea il certificato per un programma"
+# (moduli/nucleo-tak/servizi/programmi.sh): script ufficiale del pacchetto, un solo canale, solo scrittura, mai
+# amministratore. Poi lo passa a mesh2tak con il suo comando (certificato-convertitore), che lo mette dove lo legge
+# solo il servizio dei gateway in ascolto. Si puo' premere di nuovo: rimette il canale scritto adesso.
+set -uo pipefail
+: "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}" "${TAKIT_SEGRETI:?}" "${TAKIT_DOMINIO:?}"
+QUI=$(cd "$(dirname "$0")" && pwd)
+NUCLEO="$QUI/../../nucleo-tak/servizi"          # chi offre l'interfaccia tak-dati: il TAK Server
+source "$NUCLEO/comune.sh"
+source "$NUCLEO/per-i-servizi.sh"
+source "$NUCLEO/programmi.sh"
+umask 077
+
+NOME=rete-radio-ascolto
+PROGRAMMA=${TAKIT_PROVA_RETE_RADIO:-/opt/mesh2tak-rete/rete_meshtastic.py}
+IFS= read -r CANALE || true
+fine() { echo; echo "== In breve"; echo "ERRORE: $1"; shift; for r in "$@"; do echo "  $r"; done; exit 1; }
+
+[ -f "$PROGRAMMA" ] || fine "la rete radio non è installata su questo server: premi \"Installa\"."
+grep -q '"certificato-convertitore"' "$PROGRAMMA" \
+  || fine "la rete radio installata non sa ancora ascoltare i gateway di altri server: serve mesh2tak 1.23.0 o successiva." \
+          "Aggiornala dalla sua pagina (\"Aggiorna il server\") e premi di nuovo."
+canale_del_programma_valido "${CANALE:-}" || fine "$PROGRAMMA_DIFETTO" \
+  "Per un gruppo del portale che si chiama \"tak_Squadra\" il canale è \"Squadra\"."
+command -v openssl >/dev/null 2>&1 || fine "su questo server manca openssl."
+"$D" inspect "$SERVER" >/dev/null 2>&1 || fine "il TAK Server non è acceso: prima va acceso dalla sua pagina."
+[ -s "$FILES/ca.pem" ] || fine "non trovo l'autorità del TAK Server: il TAK Server è installato?"
+
+echo "== Certificato per i gateway in ascolto (programma \"$NOME\")"
+if certificato_del_programma_presente "$NOME" && [ -f "$PROGRAMMI/$NOME" ]; then
+  echo "  il programma esiste già: gli rimetto il canale e ridò il certificato alla rete radio"
+fi
+crea_il_programma "$NOME" || fine "$PROGRAMMA_DIFETTO"
+echo "  lo registro nel TAK Server, nel canale \"$CANALE\": scrive (senza leggere)..."
+registra_il_programma "$NOME" "$CANALE" scrive rete-radio || fine "$PROGRAMMA_DIFETTO" \
+  "Premi di nuovo il pulsante: il certificato c'è già, riprova solo la registrazione."
+
+echo "  lo passo alla rete radio..."
+tmp=$(mktemp -d) || fine "non riesco a preparare i file per la rete radio."
+trap 'rm -rf "$tmp"' EXIT
+if ! VECCHIA="$PASS_CERT" openssl pkey -in "$FILES/$NOME.key" -passin env:VECCHIA -out "$tmp/$NOME.key" 2>/dev/null; then
+  fine "non riesco a togliere la password alla chiave del programma."
+fi
+openssl x509 -in "$FILES/$NOME.pem" -out "$tmp/$NOME.pem" 2>/dev/null || fine "il certificato del programma non si legge."
+cat "$FILES/ca.pem" > "$tmp/ca.pem"
+[ -s "$FILES/root-ca.pem" ] && cat "$FILES/root-ca.pem" >> "$tmp/ca.pem"
+chiave=$(openssl pkey -in "$tmp/$NOME.key" -pubout 2>/dev/null | openssl sha256 2>/dev/null)
+certificato=$(openssl x509 -in "$tmp/$NOME.pem" -noout -pubkey 2>/dev/null | openssl sha256 2>/dev/null)
+if [ -z "$chiave" ] || [ "$chiave" != "$certificato" ]; then
+  fine "la chiave non corrisponde al certificato del programma: non lo do alla rete radio."
+fi
+printf 'Server: %s\nPort: 8089\n' "$NOME_SERVER" > "$tmp/README.txt"
+python3 - "$tmp" "$NOME" <<'FINE_PY' || fine "non riesco a preparare il pacchetto per la rete radio."
+import os, sys, zipfile
+cartella, nome = sys.argv[1:3]
+with zipfile.ZipFile(os.path.join(cartella, "ascolto-integration.zip"), "w") as z:
+    for f in (nome + ".pem", nome + ".key", "ca.pem", "README.txt"):
+        z.write(os.path.join(cartella, f), f)
+FINE_PY
+if ! python3 -I "$PROGRAMMA" certificato-convertitore --pacchetto "$tmp/ascolto-integration.zip" > "$tmp/uscita.txt" 2>&1; then
+  sed 's/^/  /' "$tmp/uscita.txt" | tail -n 12
+  fine "la rete radio non ha preso il certificato. Le ultime righe sono qui sopra."
+fi
+
+echo
+echo "== In breve"
+echo "✔ La rete radio ha il certificato per i gateway in ascolto, valido fino al $(scadenza "$FILES/$NOME.pem")."
+echo "✔ Nel TAK Server il programma \"$NOME\" scrive (senza leggere) nel solo canale \"$CANALE\". Non è amministratore."
+echo "== Come si usa"
+echo "  Adesso, nella pagina della rete, si può approvare un gateway che \"chiede solo di essere ascoltato\"."
+echo "  Le radio che sente compaiono sulla mappa di chi, nel portale, è in un gruppo che porta a \"$CANALE\"."
+exit 0

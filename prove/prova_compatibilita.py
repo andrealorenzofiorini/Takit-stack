@@ -468,37 +468,37 @@ class ReteRadio(Banco):
             return ""
 
     def test_una_release_integra_che_parla_con_lo_stack_e_compatibile_e_si_annota(self):
-        impronta = self.pubblica("1.23.0")
-        codice, esito, uscita = self.lancia("1.23.0", "1.22.0")
+        impronta = self.pubblica("1.33.0")
+        codice, esito, uscita = self.lancia("1.33.0", "1.22.0")
         self.assertEqual(codice, 0, uscita)
-        self.assertEqual(esito, "mesh2tak 1.23.0 è quello della sua release e sa fare quello che lo stack gli chiede")
-        self.assertEqual(self.viste(), f"1.23.0 {impronta}\n")          # l'aggiornamento pretendera' questo file
+        self.assertEqual(esito, "mesh2tak 1.33.0 è quello della sua release e sa fare quello che lo stack gli chiede")
+        self.assertEqual(self.viste(), f"1.33.0 {impronta}\n")          # l'aggiornamento pretendera' questo file
         self.assertEqual(self.registro(), "")                             # nessun programma lanciato
         # se poi qualcuno cambia la release, non e' piu' quella annotata
-        self.pubblica("1.23.0", script=b"#!/usr/bin/env python3\n# (mesh2tak 1.23.0)\nVERSIONE = \"1.23.0\"\n# " + self.OPZIONI.encode() + b" cambiato\n")
-        codice, esito, _ = self.lancia("1.23.0", "1.22.0")
-        self.assertEqual((codice, esito), (1, "rete-meshtastic.sh 1.23.0 e' diverso da quello scaricato la prima volta: non lo installo"))
+        self.pubblica("1.33.0", script=b"#!/usr/bin/env python3\n# (mesh2tak 1.33.0)\nVERSIONE = \"1.33.0\"\n# " + self.OPZIONI.encode() + b" cambiato\n")
+        codice, esito, _ = self.lancia("1.33.0", "1.22.0")
+        self.assertEqual((codice, esito), (1, "rete-meshtastic.sh 1.33.0 e' diverso da quello scaricato la prima volta: non lo installo"))
 
     def test_quello_che_non_torna_non_e_compatibile(self):
-        self.pubblica("1.23.0", script=b"#!/usr/bin/env python3\n# (mesh2tak 1.23.0)\nVERSIONE = \"1.23.0\"\n# installa --takit-stack --dominio\n")
-        self.assertEqual(self.lancia("1.23.0", "1.22.0")[:2],
-                         (1, "mesh2tak 1.23.0 non sa più fare quello che lo stack gli chiede (manca --takit-radice, "
+        self.pubblica("1.33.0", script=b"#!/usr/bin/env python3\n# (mesh2tak 1.33.0)\nVERSIONE = \"1.33.0\"\n# installa --takit-stack --dominio\n")
+        self.assertEqual(self.lancia("1.33.0", "1.22.0")[:2],
+                         (1, "mesh2tak 1.33.0 non sa più fare quello che lo stack gli chiede (manca --takit-radice, "
                              "--takit-impianto, --takit-pagine, --takit-icone)"))
         self.assertEqual(self.viste(), "")
-        self.pubblica("1.24.0", somme="0" * 64 + "  rete-meshtastic.sh\n")
-        self.assertEqual(self.lancia("1.24.0", "1.22.0")[:2],
+        self.pubblica("1.34.0", somme="0" * 64 + "  rete-meshtastic.sh\n")
+        self.assertEqual(self.lancia("1.34.0", "1.22.0")[:2],
                          (1, "rete-meshtastic.sh non e' quello della release (impronta diversa da SHA256SUMS): scaricato male o cambiato"))
-        self.pubblica("1.25.0", somme="")
-        self.assertEqual(self.lancia("1.25.0", "1.22.0")[:2],
-                         (1, "nella release 1.25.0 di mesh2tak manca l'impronta di rete-meshtastic.sh (SHA256SUMS)"))
-        self.pubblica("1.26.0", script=b"#!/usr/bin/env python3\n# (mesh2tak 1.25.0)\n" + self.OPZIONI.encode() + b"\n")
-        self.assertEqual(self.lancia("1.26.0", "1.22.0")[:2],
-                         (1, "dentro rete-meshtastic.sh non c'e' scritta la versione 1.26.0: non e' quello giusto"))
+        self.pubblica("1.35.0", somme="")
+        self.assertEqual(self.lancia("1.35.0", "1.22.0")[:2],
+                         (1, "nella release 1.35.0 di mesh2tak manca l'impronta di rete-meshtastic.sh (SHA256SUMS)"))
+        self.pubblica("1.36.0", script=b"#!/usr/bin/env python3\n# (mesh2tak 1.35.0)\n" + self.OPZIONI.encode() + b"\n")
+        self.assertEqual(self.lancia("1.36.0", "1.22.0")[:2],
+                         (1, "dentro rete-meshtastic.sh non c'e' scritta la versione 1.36.0: non e' quello giusto"))
 
     def test_una_release_che_non_si_legge_non_si_giudica(self):
-        codice, esito, _ = self.lancia("1.27.0", "1.22.0")
+        codice, esito, _ = self.lancia("1.37.0", "1.22.0")
         self.assertEqual(codice, 3)
-        self.assertTrue(esito.startswith("la release 1.27.0 di mesh2tak non si legge: GitHub risponde 404 per SHA256SUMS"), esito)
+        self.assertTrue(esito.startswith("la release 1.37.0 di mesh2tak non si legge: GitHub risponde 404 per SHA256SUMS"), esito)
 
 
 class Schede(unittest.TestCase):

@@ -7,10 +7,12 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
 import unittest
+import zipfile
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE = os.path.dirname(QUI)
@@ -20,6 +22,7 @@ sys.path.insert(0, QUI)
 import copie  # noqa: E402
 import finto  # noqa: E402
 import impianto as lib  # noqa: E402
+import prova_flussi  # noqa: E402
 
 INSTALLA = os.path.join(RADICE, "moduli", "rete-radio", "servizi", "installa.py")
 _spec = importlib.util.spec_from_file_location("installa_rete_radio", INSTALLA)
@@ -232,6 +235,64 @@ class BackupDeiModuliNonInstallati(unittest.TestCase):
         self.assertEqual([v["modulo"] for v in copie.dati_dichiarati(s, imp)], ["altro"])
         lib.scrivi_json(imp.p("installati.json"), {"radio": {"quando": 1, "acceso": True}}, 0o644)
         self.assertEqual(sorted(v["modulo"] for v in copie.dati_dichiarati(s, imp)), ["altro", "radio"])
+
+
+
+PROGRAMMA_FINTO = """#!/usr/bin/env python3
+# mesh2tak finto: ha il comando "certificato-convertitore" e tiene quello che riceve
+import shutil, sys
+assert sys.argv[1:3] == ["certificato-convertitore", "--pacchetto"], sys.argv
+shutil.copyfile(sys.argv[3], __file__ + ".ricevuto.zip")
+print("certificato preso")
+"""
+
+
+@unittest.skipUnless(shutil.which("openssl"), "serve openssl")
+class CertificatoPerIGatewayInAscolto(prova_flussi.CertificatoPerNodeRed):
+    """Il pulsante "Certificato per i gateway in ascolto" (mesh2tak dalla 1.23.0): crea il programma come il pulsante
+    del TAK Server, in sola scrittura, e lo passa a mesh2tak con il suo comando."""
+
+    def setUp(self):
+        super().setUp()
+        self.programma = os.path.join(self.base, "rete_meshtastic.py")
+        with open(self.programma, "w") as f:
+            f.write(PROGRAMMA_FINTO)
+        self.ambiente["TAKIT_PROVA_RETE_RADIO"] = self.programma
+
+    def premi(self, canale="Squadra"):
+        return subprocess.run(["bash", os.path.join(RADICE, "moduli", "rete-radio", "azioni", "certificato-ascolto.sh")],
+                              input=canale + "\n", env=self.ambiente, capture_output=True, text=True)
+
+    def test_scrive_solo_e_mesh2tak_riceve_certificato_chiave_senza_password_e_autorita(self):
+        r = self.premi()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('UserManager.jar certmod -ig "$CANALE" "certs/files/$NOME.pem"', self.registrato())
+        self.assertIn("CANALE=Squadra", self.registrato())
+        with open(os.path.join(self.programmi, "rete-radio-ascolto")) as f:
+            self.assertEqual(f.read(), "Squadra\nscrive\nrete-radio\n")
+        with zipfile.ZipFile(self.programma + ".ricevuto.zip") as z:
+            self.assertEqual(sorted(z.namelist()), ["README.txt", "ca.pem", "rete-radio-ascolto.key", "rete-radio-ascolto.pem"])
+            self.assertEqual(z.read("README.txt").decode(), "Server: takserver.lab.esempio.org\nPort: 8089\n")
+            chiave = z.read("rete-radio-ascolto.key").decode()
+            self.assertIn("BEGIN PRIVATE KEY", chiave)                      # senza password: la legge il convertitore
+            self.assertNotIn("ENCRYPTED", chiave)
+        self.assertNotIn(self.SEGRETO, r.stdout + r.stderr)
+        self.assertIn("scrive (senza leggere) nel solo canale \"Squadra\"", r.stdout)
+
+    def test_con_un_mesh2tak_di_prima_si_ferma_senza_creare_niente(self):
+        with open(self.programma, "w") as f:
+            f.write("# mesh2tak 1.22.0\n")
+        r = self.premi()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("serve mesh2tak 1.23.0", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.files, "rete-radio-ascolto.pem")))
+        self.assertEqual(self.registrato(), "")
+
+    def test_il_manifesto_ha_il_pulsante(self):
+        with open(os.path.join(RADICE, "moduli", "rete-radio", "modulo.json")) as f:
+            azioni = {a["id"]: a for a in json.load(f)["azioni"]}
+        self.assertEqual([(c["id"], c["tipo"]) for c in azioni["certificato-ascolto"]["chiede"]], [("canale", "testo")])
+        self.assertNotIn("collaudo", azioni["certificato-ascolto"])           # cambia il TAK Server: non e' un collaudo
 
 
 if __name__ == "__main__":
