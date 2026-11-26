@@ -769,6 +769,35 @@ def rimetti_i_dati(s, imp: Impianto, p: Piano, mid: str, nascosti: Dict[str, str
     return "", [prima for _, prima in fatti if prima]
 
 
+ATTESA_FINALE = 180      # secondi: quanto si aspetta, alla fine, un modulo che non risponde (TAKIT_ATTESA_FINALE)
+
+
+def controllo_finale(s, imp: Impianto, moduli: List[str]) -> Dict[str, str]:
+    """Dopo l'ultimo modulo: quelli rimessi rispondono ancora? Restituisce {modulo: perche' no}.
+
+    Ogni modulo viene provato appena riacceso, ma quello che succede dopo puo' fermarne uno gia' provato. Laboratorio,
+    26/11/2026: la rete radio, installata per quinta, ha riavviato per errore tutti i contenitori; il database del TAK
+    Server non e' ripartito e il ripristino ha detto "✔" lo stesso. La misura e' quella della sorveglianza, con il
+    controllo in piu' di ogni modulo (per il TAK Server: il database visto da dentro)."""
+    try:
+        attesa = float(os.environ.get("TAKIT_ATTESA_FINALE", ATTESA_FINALE))
+    except ValueError:
+        attesa = ATTESA_FINALE
+    fine = time.time() + attesa
+    while True:
+        fermi: Dict[str, str] = {}
+        for mid in moduli:
+            try:
+                esito = salute.misura(s, imp, mid)
+            except Exception as e:  # una misura che si rompe non deve far saltare la fine del ripristino
+                esito = {"tipo": "errore", "testo": f"la misura non è riuscita: {str(e)[:120]}"}
+            if esito.get("tipo") == "errore":
+                fermi[mid] = " ".join((esito.get("testo") or "non risponde").split())[:240]
+        if not fermi or time.time() >= fine:
+            return fermi
+        time.sleep(min(10.0, max(0.5, fine - time.time())))
+
+
 def rimetti(percorso: str, imp: Impianto, righe: List[str]) -> int:
     print("== Ripristino di un backup")
     scritto, chiave = [(righe + ["", ""])[i].strip() for i in (0, 1)]
@@ -859,6 +888,7 @@ def _rimetti(percorso: str, imp: Impianto, quale: str, chiave: str) -> int:
         pausa = metti_in_pausa(imp)
         risultati: Dict[str, str] = {}
         rimaste: Dict[str, List[str]] = {}
+        fermi: Dict[str, str] = {}
         try:
             print("\n== Segreti e impostazioni", flush=True)
             try:
@@ -876,12 +906,26 @@ def _rimetti(percorso: str, imp: Impianto, quale: str, chiave: str) -> int:
             print("\n== Indirizzi dei moduli", flush=True)
             codice_indirizzi = lancia_rientrato([sys.executable, os.path.join(QUI, "motore.py"), "indirizzi",
                                                  "--impianto", imp.file], nascosti)
+            print("\n== Controllo finale", flush=True)
+            ripartiti = [x for x in p.moduli if not risultati.get(x)]
+            fermi = controllo_finale(s, imp, ripartiti)
+            for mid in ripartiti:
+                if mid in fermi:
+                    print(f"  ✖ {s.moduli[mid]['nome']}: {fermi[mid]}")
+                else:
+                    print(f"  ✔ {s.moduli[mid]['nome']} risponde")
         finally:
             togli_la_pausa(imp, pausa)
 
     print("\n== In breve")
     riusciti = [s.moduli[x]["nome"] for x in p.moduli if not risultati.get(x)]
     falliti = [(x, risultati[x]) for x in p.moduli if risultati.get(x)]
+    for mid, perche in fermi.items():
+        print(f"ERRORE: {s.moduli[mid]['nome']} è stato rimesso ed era ripartito, ma alla fine del ripristino non risponde: "
+              f"{perche}.")
+    if fermi:
+        print("  I suoi dati sono quelli del backup. Nella sua pagina: Manutenzione, \"Riavvia\"; se dopo qualche minuto non "
+              "risponde, manda a chi cura lo stack il rapporto per l'assistenza.")
     if riusciti:
         print(f"✔ Rimesso il backup {nome_corto(nome)} ({quando(nome)}): " + ", ".join(riusciti) + ".")
     for mid, perche in falliti:
@@ -903,7 +947,7 @@ def _rimetti(percorso: str, imp: Impianto, quale: str, chiave: str) -> int:
         print("  I telefoni arruolati prima del backup si ricollegano da soli: certificati e autorità sono gli stessi.")
     for a in p.lasciati:
         print(f"! {s.moduli[a]['nome']} non c'era nel backup: è rimasto com'era.")
-    return 1 if falliti or codice_indirizzi else 0
+    return 1 if falliti or fermi or codice_indirizzi else 0
 
 
 def rimetti_un_modulo(s, imp: Impianto, p: Piano, mid: str, nascosti: Dict[str, str],

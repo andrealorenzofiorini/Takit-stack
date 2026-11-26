@@ -1133,3 +1133,36 @@ mettere le regole nei backup e' venuto fuori un errore piu' vecchio, della alfa.
 - la prova non se n'era accorta perche' il pacchetto finto era fatto come lo immaginava il codice. Ora il pacchetto
   finto ha la forma di quello vero, letta sul sorgente. **Lezione**: un finto costruito sulle stesse ipotesi del
   codice non prova le ipotesi; la forma del pacchetto vero va letta (o chiesta al laboratorio) prima.
+
+**Il primo "Rimetti un backup" in laboratorio, e due errori (alfa.52, 26/11/2026).** Andrea, alle 22:23, con il
+risultato del ripristino e un rapporto per l'assistenza. Il ripristino ha rimesso tutti e sei i moduli (216 secondi) e
+ha detto "✔"; due minuti dopo "Controlla il database del TAK Server" e' fallito e il TAK Server non rispondeva piu'.
+
+- **Che cosa e' successo** (dal rapporto): alle 21:15:45 UTC, mentre il ripristino reinstallava la rete radio, tutti i
+  contenitori dello stack sono stati riavviati insieme. Il database del TAK Server, fermato di forza dopo 10 secondi,
+  e' ripartito come contenitore ma senza PostgreSQL dentro (3 MB di memoria, "Connection refused" dal TAK Server).
+- **Primo errore, dello stack dalla alfa.20**: `motore.py`, `ricarica_ingresso`, componeva il comando togliendo l'ultimo
+  pezzo di quello del modulo (`base[:-1]`). Per un modulo fatto di servizi del server (la rete radio) quel comando non
+  finisce con un file: ne usciva `docker compose -p takit ... --env-file <file dell'ingresso> restart`, senza `-f`, e
+  Docker Compose senza un file prende il progetto dai contenitori accesi. **Ogni installazione o reinstallazione della
+  rete radio ha riavviato tutto lo stack**, in silenzio (l'uscita del comando non si mostrava): con ogni probabilita' anche alle 14:55 dello
+  stesso giorno, con la alfa.47. Corretto; a Docker non si chiede piu' nulla per un modulo senza contenitori.
+  Le prove non se n'erano accorte: guardavano che il comando finisse con il file dell'ingresso e "restart", non che ci
+  fosse `-f`. Ora ogni comando di Docker Compose visto dalle prove del motore deve nominare il suo file.
+- **Secondo guaio, non ancora capito**: perche' PostgreSQL non sia ripartito. Le altre volte (riavvio del server del
+  25/11, 14:55 del 26/11) e' ripartito. Nel rapporto mancava il registro del contenitore del database: ora c'e' (due
+  giorni, senza le righe ripetute dello script d'avvio), con i programmi accesi dentro e la risposta di `pg_isready`.
+  Lo script ufficiale d'avvio (`configureInDocker.sh`) lancia PostgreSQL in sottofondo e poi resta in `tail`: non
+  passa il segnale di arresto, quindi ogni arresto del contenitore finisce di forza dopo l'attesa. Da decidere, dopo
+  aver letto il registro, se fermare PostgreSQL con garbo prima di fermare il contenitore.
+- **Terzo errore, dello stack**: il ripristino provava ogni modulo appena riacceso e non guardava piu'. Ora, dopo
+  l'ultimo modulo, c'e' un controllo finale con la misura della sorveglianza (fino a 3 minuti): un modulo che alla fine
+  non risponde e' un errore, scritto per primo.
+- **Quarto**: "Fai ripartire il TAK Server", che e' anche il rimedio automatico, faceva ripartire solo il TAK Server.
+  Se a non rispondere e' il database, ora fa ripartire prima lui; se non torna, non tocca il TAK Server e chiede il
+  rapporto.
+- Riuscito, e confermato sul server vero: backup di com'era prima (51,5 MB, anche su R2), i tre database rimessi
+  (Authentik 264 MB, TAK Server, TAK Portal), le cartelle, "conservazione" (3 file, 331 byte: la cartella
+  `tak/conf/retention` nel pacchetto 5.8 vero c'e'), il registro dei programmi, la rete radio, Node-RED.
+- **Lezione**: una prova che guarda come finisce un comando non dice che il comando e' giusto; i comandi verso Docker
+  vanno guardati interi.

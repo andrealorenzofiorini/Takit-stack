@@ -478,10 +478,11 @@ DOCKER_FINTO = """#!/bin/bash
 Q="$(dirname "$0")"
 case "$1" in
   inspect) [ -f "$Q/manca" ] && exit 1; cat "$Q/partito" 2>/dev/null || date -u -d '2 hours ago' +%Y-%m-%dT%H:%M:%SZ ;;
-  exec) case "$*" in *pg_isready*) [ ! -f "$Q/db-giu" ] ;; *VACUUM*) echo vacuum >> "$Q/fatto"; [ ! -f "$Q/pulizia-rotta" ] ;;
+  exec) case "$*" in *pg_isready*) [ ! -f "$Q/db-giu" ] && [ ! -f "$Q/db-da-riavviare" ] ;; *VACUUM*) echo vacuum >> "$Q/fatto"; [ ! -f "$Q/pulizia-rotta" ] ;;
           *pg_database_size*) cat "$Q/byte" ;; *n_dead_tup*) cat "$Q/morte" ;; esac ;;
   top) cat "$Q/processi" ;;
-  restart) echo restart >> "$Q/fatto" ;;
+  restart) case "$*" in *-db-1*) echo "restart database" >> "$Q/fatto"; rm -f "$Q/db-da-riavviare" ;;
+             *) echo restart >> "$Q/fatto" ;; esac ;;
   builder|image) echo "$1 $2 $3 $4 $5" >> "$Q/fatto" ;;
 esac
 """
@@ -598,6 +599,23 @@ class TakServer(unittest.TestCase):
         self.assertIn("la porta 8089 non risponde ancora", testo)
         scrivi(os.path.join(self.t, "manca"), "")
         self.assertIn("non e' installato", self.lancia("azioni/riparti.sh")[1])
+
+    def test_il_rimedio_fa_ripartire_anche_il_database_se_e_lui_a_non_rispondere(self):
+        """26/11/2026 in laboratorio: il contenitore del database acceso, PostgreSQL dentro no."""
+        self.assertEqual(self.lancia("azioni/riparti.sh", TAKIT_ATTESA_RIPARTENZA="0")[0], 1)
+        self.assertEqual(self.fatto(), ["restart"], "con il database a posto riparte solo il TAK Server")
+        os.unlink(os.path.join(self.t, "fatto"))
+        scrivi(os.path.join(self.t, "db-da-riavviare"), "")
+        codice, testo = self.lancia("azioni/riparti.sh", TAKIT_ATTESA_RIPARTENZA="0")
+        self.assertEqual(self.fatto(), ["restart database", "restart"])
+        self.assertIn("il database risponde di nuovo", testo)
+        os.unlink(os.path.join(self.t, "fatto"))
+        scrivi(os.path.join(self.t, "db-giu"), "")                      # non torna nemmeno dopo
+        codice, testo = self.lancia("azioni/riparti.sh", TAKIT_ATTESA_DATABASE_TAK="1")
+        self.assertEqual(codice, 1)
+        self.assertEqual(self.fatto(), ["restart database"], "senza database il TAK Server non si tocca")
+        self.assertIn("nemmeno dopo averlo fatto ripartire", testo)
+        self.assertIn("rapporto per l'assistenza", testo)
 
     def test_il_database_di_notte_tace_se_non_c_e_niente_da_dire(self):
         scrivi(os.path.join(self.t, "byte"), str(3 * 2 ** 30))

@@ -91,9 +91,14 @@ class Banco(unittest.TestCase):
         """Quello che e' stato chiesto a Docker, senza la domanda sui nomi dei contenitori che chi lavora fa a ogni stato."""
         try:
             with open(self.registro) as f:
-                return [r for r in f.read().strip().split("\n") if not r.startswith("ps --no-trunc")]
+                righe = [r for r in f.read().strip().split("\n") if not r.startswith("ps --no-trunc")]
         except OSError:
             return []
+        # Nessun "docker compose" senza un file: senza "-f" lavorerebbe su tutti i contenitori del progetto.
+        for r in righe:
+            if r.startswith("compose "):
+                self.assertIn(" -f ", r, "un comando di Docker Compose senza il suo file tocca tutti i moduli")
+        return righe
 
 
 class Motore(Banco):
@@ -1830,6 +1835,12 @@ class ServiziDiSistema(Banco):
                                                     "systemctl is-active --quiet radio.service",
                                                     "systemctl is-active --quiet radio.path"])
         self.assertFalse(any("radio" in r for r in self.chiamate()[docker_prima:]))
+        # A Docker si chiede una cosa sola: far ripartire l'ingresso, nominando il suo file con "-f". Senza "-f" Docker
+        # Compose prende il progetto dai contenitori accesi e li riavvia tutti: e' successo fino alla alfa.51 a ogni
+        # installazione della rete radio (laboratorio, 26/11/2026: tutto riavviato a meta' di un ripristino).
+        nuove = self.chiamate()[docker_prima:]
+        self.assertEqual(len(nuove), 1, nuove)
+        self.assertRegex(nuove[0], r" --env-file \S+/ambiente\.env -f \S+/moduli/ingresso/servizi/compose\.yaml restart$")
         self.assertTrue(lib.leggi_installati(self.imp)["radio"]["acceso"])
         self.assertIn("radio.esempio.org {", self.leggi("Caddyfile"))
         self.assertIn("https://radio.esempio.org", self.leggi("login/takit-pagine-protette.yaml"))

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Fa ripartire il TAK Server (solo lui: il database resta acceso) e aspetta che rispondano la porta 8089 e, dalla
-# alfa.30, la parte web (8443). "Risponde" lo dice servizi/risponde.py: la porta di un contenitore acceso si apre sul
+# Fa ripartire il TAK Server e aspetta che rispondano la porta 8089 e, dalla alfa.30, la parte web (8443). Il database
+# resta acceso, a meno che sia lui a non rispondere (dalla alfa.52): il suo contenitore parte con uno script che lancia
+# PostgreSQL e resta acceso anche se PostgreSQL non parte. Laboratorio, 26/11/2026: contenitore "acceso" con nessuno
+# dentro, e far ripartire il solo TAK Server non poteva servire. Allora riparte prima il database. "Risponde" lo dice servizi/risponde.py: la porta di un contenitore acceso si apre sul
 # server anche quando dentro nessuno ascolta.
 # E' il rimedio al controllo in piu' del TAK Server (servizi/guardia.sh): un programma interno fermo, o che ha
 # finito la sua memoria. Lo preme l'amministratore, e lo stack da solo quando quel controllo non va da due giri
@@ -10,6 +12,7 @@ set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}"
 D=${TAKIT_DOCKER:-docker}
 SERVER=${TAKIT_GUARDIA_SERVER:-takit-nucleo-tak-server-1}
+DB=${TAKIT_GUARDIA_DB:-takit-nucleo-tak-db-1}
 REGISTRI="$TAKIT_DATI/nucleo-tak/pacchetto-aperto/tak/logs"
 SEGNI="$TAKIT_DATI/nucleo-tak/guardia"
 ATTESA=${TAKIT_ATTESA_RIPARTENZA:-420}
@@ -21,6 +24,26 @@ if ! "$D" inspect "$SERVER" >/dev/null 2>&1; then
   echo "== In breve"
   echo "ERRORE: il TAK Server non e' installato o il suo contenitore non c'e': prima va installato o riacceso dalla sua pagina."
   exit 1
+fi
+pronto() { "$D" exec "$DB" pg_isready -U postgres -q >/dev/null 2>&1; }
+database=""
+if ! pronto; then
+  echo "  il database non accetta collegamenti: faccio ripartire prima lui..."
+  "$D" restart -t 20 "$DB" >/dev/null 2>&1
+  database=no
+  for _ in $(seq 1 "${TAKIT_ATTESA_DATABASE_TAK:-90}"); do
+    if pronto; then database=si; break; fi
+    sleep 2
+  done
+  if [ "$database" = no ]; then
+    echo
+    echo "== In breve"
+    echo "ERRORE: il database del TAK Server non accetta collegamenti nemmeno dopo averlo fatto ripartire."
+    echo "  Il TAK Server senza database non parte: non l'ho toccato. Prepara un rapporto per l'assistenza (pagina Sistema)"
+    echo "  e mandalo a chi cura lo stack: dentro c'e' il registro del database."
+    exit 1
+  fi
+  echo "  ✔ il database risponde di nuovo"
 fi
 echo "  fermo e riaccendo il TAK Server: i telefoni si scollegano e rientrano da soli..."
 "$D" restart -t 60 "$SERVER" >/dev/null 2>&1
@@ -69,4 +92,5 @@ if [ -z "$web" ]; then
   exit 1
 fi
 echo "✔ TAK Server ripartito: la porta 8089 e la parte web rispondono dopo circa $passati secondi."
+[ "$database" = si ] && echo "! Il database non accettava collegamenti: è ripartito anche lui. Se succede di nuovo, manda un rapporto per l'assistenza."
 exit 0

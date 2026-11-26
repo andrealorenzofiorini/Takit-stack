@@ -13,6 +13,7 @@ import tarfile
 import tempfile
 import unittest
 import unittest.mock
+from unittest import mock
 from collections import namedtuple
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -200,6 +201,38 @@ class StessoServer(Banco):
         self.assertTrue(any("backup di com'era" in r for r in breve), breve)
         self.assertNotIn(CHIAVE, testo)
         self.assertNotIn("== In breve\n✔ Ingresso", testo, "le righe In breve del motore stanno rientrate")
+
+    def test_un_modulo_che_alla_fine_non_risponde_non_passa_per_riuscito(self):
+        """Laboratorio, 26/11/2026: il TAK Server provato e trovato a posto, poi fermato da quello che e' venuto dopo."""
+        file, imp = self.server()
+        self.installa_e_riempi(file, imp)
+        self.backup(imp)
+        viste = []
+
+        def misura(s, imp, mid):
+            viste.append(mid)
+            return ({"tipo": "errore", "testo": "il database non risponde\n  da dentro il suo contenitore"}
+                    if mid == "identita" else {"tipo": "ok", "testo": ""})
+
+        with mock.patch.object(ripristino.salute, "misura", misura), mock.patch.dict(os.environ, {"TAKIT_ATTESA_FINALE": "0"}):
+            codice, testo = self.rimetti(file)
+        self.assertEqual(codice, 1, testo)
+        self.assertEqual(viste, ["ingresso", "identita"])
+        self.assertIn("== Controllo finale\n  ✔ Ingresso", testo)
+        breve = in_breve(testo)
+        self.assertTrue(any(r.startswith("ERRORE: ") and "alla fine del ripristino non risponde: il database non risponde da dentro"
+                            in r for r in breve), breve)
+        self.assertTrue(breve[0].startswith("ERRORE: "), "la prima riga è quella che conta")
+        self.assertTrue(any("\"Riavvia\"" in r for r in breve), breve)
+
+    def test_il_controllo_finale_aspetta_chi_sta_ripartendo(self):
+        file, imp = self.server()
+        s = lib.carica_stack(imp)
+        risposte = iter(["errore", "errore", "ok"])
+        with mock.patch.object(ripristino.salute, "misura", lambda s, imp, mid: {"tipo": next(risposte), "testo": "x"}), \
+                mock.patch.object(ripristino.time, "sleep", lambda secondi: None), \
+                mock.patch.dict(os.environ, {"TAKIT_ATTESA_FINALE": "30"}):
+            self.assertEqual(ripristino.controllo_finale(s, imp, ["ingresso"]), {})
 
     def test_la_chiave_sbagliata_non_tocca_niente(self):
         file, imp = self.server()

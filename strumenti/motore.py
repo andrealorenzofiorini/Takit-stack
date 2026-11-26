@@ -1306,16 +1306,20 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     # dal formato 8 i servizi possono essere del server (unita' di systemd) invece che di Docker
     sistema = di_sistema(m)
     unita = list(m["servizi"]["sistema"]) if sistema else []
-    base = [imp.docker, "compose", "--project-name", PROGETTO, "--project-directory", esce,
-            "--env-file", imp.segreti, "--env-file", os.path.join(esce, "ambiente.env")]
-    if not sistema:
-        base += ["-f", os.path.join(s.cartella_di[mid], m["servizi"]["file"])]
+    comune = [imp.docker, "compose", "--project-name", PROGETTO, "--project-directory", esce,
+              "--env-file", imp.segreti, "--env-file", os.path.join(esce, "ambiente.env")]
+    # per un modulo fatto di servizi del server non c'e' un file di Docker: "base" resta senza "-f" e non si usa
+    base = comune if sistema else comune + ["-f", os.path.join(s.cartella_di[mid], m["servizi"]["file"])]
 
     # Ogni modulo ha il suo file dei servizi dentro lo stesso progetto: per Docker Compose i contenitori degli
     # altri moduli sarebbero "orfani", e lo scriverebbe a ogni comando consigliando di toglierli. Non lo sono.
     ambiente_di_docker = dict(os.environ, COMPOSE_IGNORE_ORPHANS="true")
 
     def docker(*coda: str) -> int:
+        if sistema:
+            # senza il file di un modulo, Docker Compose lavorerebbe su tutti i contenitori dello stack: mai
+            print("ERRORE: questo modulo non ha contenitori: a Docker non chiedo nulla.")
+            return 2
         try:
             return subprocess.run(base + list(coda), env=ambiente_di_docker).returncode
         except OSError as e:
@@ -1404,7 +1408,11 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         ingresso = next((x for x in installati if x != mid and "https" in s.moduli.get(x, {}).get("offre", [])), None)
         if ingresso and ha_servizi(s.moduli[ingresso]):
             file = os.path.join(s.cartella_di[ingresso], s.moduli[ingresso]["servizi"]["file"])
-            subprocess.run(base[:-1] + [file, "restart"], capture_output=True, env=ambiente_di_docker)
+            # Sempre con "-f" e il file dell'ingresso. Fino alla 2.0.0-alfa.51 qui c'era base[:-1] + [file, "restart"]:
+            # per un modulo di servizi del server (la rete radio) "base" non finisce con un file, e il comando diventava
+            # "docker compose -p takit ... --env-file <file dell'ingresso> restart", senza "-f". Docker Compose, senza
+            # un file, prende il progetto dai contenitori accesi: li riavviava TUTTI, in silenzio.
+            subprocess.run(comune + ["-f", file, "restart"], capture_output=True, env=ambiente_di_docker)
 
     if fai == "errori":
         return mostra_gli_errori(imp, m, mid, sistema, unita, base, ambiente_di_docker)

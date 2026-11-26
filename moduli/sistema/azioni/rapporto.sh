@@ -313,6 +313,20 @@ for registro in takserver-api.log takserver-messaging.log takserver-config.log; 
 done
 prova "i suoi registri" 10 bash -c 'ls -la --time-style=long-iso "$0" | cut -c1-160' "$TAK/logs"
 prova "registro del contenitore (ultime righe)" 20 "$D" logs --tail 25 "$SERVER_TAK"
+# Il database del TAK Server (dalla alfa.52). Il suo contenitore parte con uno script che lancia PostgreSQL e poi resta
+# acceso anche se PostgreSQL non parte: "acceso" non vuol dire "risponde". Laboratorio, 26/11/2026: dopo un riavvio di
+# tutti i contenitori era acceso con 3 MB di memoria e nessuno dentro, e nel rapporto non c'era il suo registro.
+DB_TAK=takit-nucleo-tak-db-1
+prova "database del TAK Server: risponde?" 20 "$D" exec "$DB_TAK" pg_isready -U postgres
+prova "database del TAK Server: i programmi dentro il contenitore" 20 "$D" top "$DB_TAK" -eo pid,etimes,rss,args
+# Quando PostgreSQL non parte lo script scrive due righe ogni due secondi ("postgres server is not ready", "no response"):
+# si contano e si tolgono, altrimenti in mezz'ora coprono il motivo. Due giorni di registro, con l'ora di ogni riga.
+prova "database del TAK Server: quante volte ha scritto che PostgreSQL non e' pronto (ultime 48 ore)" 40 bash -c \
+  '"$0" logs --since 48h "$1" 2>&1 | grep -c -E "not ready|no response"' "$D" "$DB_TAK"
+prova "database del TAK Server: registro, errori e avvii (ultime 48 ore)" 40 bash -c \
+  '"$0" logs --since 48h --timestamps "$1" 2>&1 | grep -v -E "not ready|no response" | grep -i -E "fatal|panic|error|could not|lock file|recovery|shut ?down|starting|ready to accept|invalid|denied|no space|terminat|abort" | tail -n 50; echo "(fine elenco)"' "$D" "$DB_TAK"
+prova "database del TAK Server: registro, ultime righe" 40 bash -c \
+  '"$0" logs --since 48h --timestamps "$1" 2>&1 | grep -v -E "not ready|no response" | tail -n 50' "$D" "$DB_TAK"
 # l'aggiornamento del pacchetto (azioni/pacchetto.py, dalla alfa.27): un lavoro interrotto, il pacchetto di prima tenuto
 # per tornare indietro, e i registri di un tentativo non riuscito, che restano nella cartella lasciata
 NT="$TAKIT_DATI/nucleo-tak"
@@ -350,6 +364,9 @@ for valore in sorted(segreti, key=len, reverse=True):
     testo = testo.replace(valore, "•••")
 testo = re.sub(r'(?i)((?:pass(?:word|phrase)?|credential|secret|token|keystorePass|truststorePass)\w*\s*[=:]\s*)("[^"\n]*"|\'[^\'\n]*\'|[^\s,;&]+)', r"\1•••", testo)
 testo = re.sub(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]{8,}", r"\1•••", testo)
+# dal registro di un database: "PASSWORD 'md5...'" e le impronte md5 delle password di PostgreSQL
+testo = re.sub(r"(?i)(password\s+)'[^'\n]*'", r"\1•••", testo)
+testo = re.sub(r"\bmd5[0-9a-f]{32}\b", "•••", testo)
 testo = re.sub(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", "••• chiave tolta •••", testo, flags=re.S)
 with open(sys.argv[3], "w", encoding="utf-8") as f:
     f.write("Rapporto per l'assistenza di takit-stack. Password, chiavi e segreti sono stati tolti (•••).\n"

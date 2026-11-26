@@ -1077,6 +1077,29 @@ se rileggendo non trova le regole chieste, finisce in errore. E' la prima volta 
 4. La parte sul pacchetto nuovo si vede solo alla prova "Aggiorna il TAK Server al pacchetto caricato": dopo, lo
    stesso controllo deve dire ancora 30 e 30.
 
+**"Rimetti un backup" sullo stesso server, 26/11/2026 alle 22:12 (ora italiana), con la alfa.51.** Backup
+`takit-20261126-210926` (13 voci, tra cui "nucleo-tak: conservazione (3 file, 331 byte)": la cartella delle regole nel
+pacchetto 5.8 vero e' dove dice il sorgente), mandato anche su R2. Ripristino: 216 secondi, sei moduli, "✔". **Subito
+dopo il TAK Server non rispondeva**: durante il ripristino la reinstallazione della rete radio ha riavviato tutti i
+contenitori (errore dello stack, vedi `docs/decisioni.md`, alfa.52) e il database del TAK Server e' ripartito senza
+PostgreSQL dentro. Dal rapporto delle 21:19 UTC: `takit-nucleo-tak-db-1` "Up 3 minutes (health: starting)", 3,2 MB;
+TAK Server "Connection to tak-database:5432 refused"; porte 8443 e 8089 chiuse; portale senza TAK Server. Login,
+portale, Node-RED, ingresso a posto. Non si sa ancora perche' PostgreSQL non sia ripartito, ne' se nel frattempo la
+sorveglianza abbia rimesso in piedi il modulo.
+
+**La alfa.52 in laboratorio (dal 26/11 notte).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.52`. Nessuna installazione da rifare.
+2. Sistema, "Prepara un rapporto per l'assistenza", PRIMA di toccare il TAK Server: ora contiene il registro del suo
+   database (sezione "TAK Server: che cosa sta facendo", voci "database del TAK Server: ..."). Mandare il file.
+3. Se il TAK Server non risponde: TAK Server, "Fai ripartire il TAK Server". Atteso: "il database non accetta
+   collegamenti: faccio ripartire prima lui", "✔ il database risponde di nuovo", poi "✔ TAK Server ripartito" con
+   l'avviso sul database. Se dice "nemmeno dopo averlo fatto ripartire": un altro rapporto.
+4. TAK Server, "Controlla il database del TAK Server": "✔ Conservazione dei dati: posizioni 30 giorni, chat 30 giorni".
+5. La prova "Rimetti un backup" va rifatta con la alfa.52: alla fine deve esserci "== Controllo finale" con una riga
+   per modulo, e nessun contenitore riavviato fuori dal suo turno (nel rapporto, "che cosa e' cambiato": ogni
+   contenitore riparte una volta sola, nel minuto del suo modulo).
+
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.
