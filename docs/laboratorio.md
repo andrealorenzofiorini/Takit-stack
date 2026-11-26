@@ -1044,8 +1044,10 @@ poi "Imposta l'archivio fuori dal server": "Archivio impostato e provato ... (ma
 file di prova)", cartella `copie/lab.takit.org/`, ultime 30 copie. E' la prima prova di `strumenti/archivio_s3.py`
 (firme, invio, scarico, cancellazione) contro R2 vero: finora solo contro un archivio finto e le firme d'esempio di
 AWS. La prima chiave e' andata persa prima di incollarla (il segreto si vede una volta sola): tolta e rifatta.
-Da fare subito dopo: "Fai un backup adesso", "Verifica l'ultimo backup" (deve riscaricare la copia da R2) e
-"Scarica la chiave dei backup".
+**Alle 19:47, "Verifica l'ultimo backup"**: la copia `takit-20261126-184554.tar.gz.gpg` si riapre sul server ed e'
+completa, e "anche la copia fuori dal server piu' recente ... e' stata scaricata, si riapre ed e' completa" (le
+stesse dodici voci, 263,6 MB il database del login). Quindi il giro intero funziona con R2 vero: copia, invio,
+scarico, riapertura con la chiave del server. Resta da sapere se Andrea ha scaricato la chiave dei backup.
 
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
