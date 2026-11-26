@@ -1085,3 +1085,17 @@ le radio, e solo alla fine se anche il server principale passa alla conversione 
   metterci davanti un controllo contro i programmi automatici (hCaptcha).
 - Le email del portale: da collegare alla posta dello stack quando quella sarà provata.
 - Le domande aperte dei profili (vedi [quadro.md](quadro.md)).
+
+**Verso una versione non alfa (26/11/2026).** Andrea, alle 16:35: "Quando usciremo con una versione non alpha?".
+Claude ha proposto di fermare le funzioni nuove (solo correzioni e prove) e di rimandare APRS e Hub ICARO a dopo la
+beta. Andrea, alle 16:40: "Aprs lo possiamo fare dopo senza problemi, hub Icaro e' una parte importante". Quindi:
+
+- **APRS (`aprs2tak`) si fa dopo la beta.**
+- **L'Hub ICARO resta in programma**: e' l'unica funzione nuova ammessa prima della beta. Nasce come modulo
+  aggiuntivo, quindi non installato non tocca il resto; aspetta il pacchetto Docker del gestore e i consumi del
+  Raspberry (le regole sono nel documento "ICARO in Docker: cosa si aspetta lo stack takit").
+- Per il resto dello stack valgono solo correzioni e prove. Criteri detti ad Andrea per la beta: le prove mai fatte
+  in laboratorio (posta, archivio fuori dal server, ripristino sullo stesso server, arruolamento di prova,
+  certificato per un programma, aggiornamento del pacchetto del TAK Server, spegnimento con avviso) e una settimana
+  di laboratorio acceso senza correzioni. Per la stabile: installazione da zero su un secondo server con ripristino,
+  federazione con quel server, un telefono vero, un gateway radio vero, le cose "prima di un server vero".
