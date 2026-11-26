@@ -1020,6 +1020,14 @@ rispondono uguale nel 5.8; il TAK Server 5.8 accetta le voci `<auth>` e `<ldap>`
 password di un utente del portale passano dall'elenco del login; i gruppi `tak_` del portale diventano canali.
 Resta da vedere con un dispositivo vero: mappa, posizione, tenuta del collegamento, unita' di `updateinterval`.
 
+**Certificato di un programma per Node-RED sul TAK Server vero (26/11/2026, 17:57, alfa.48).** Andrea ha premuto
+"Dai a Node-RED il certificato di un programma" con nome `prova-flussi`, canale "PROVA Squadra", solo lettura:
+"Node-RED ha il certificato del programma prova-flussi, valido fino al 25/11/2028" e "legge (senza scrivere) nel
+solo canale PROVA Squadra. Non e' amministratore". Quindi sul pacchetto 5.8 vero funzionano `makeCert.sh client`
+lanciato dallo stack, `UserManager.jar certmod -og` e la preparazione dei file in `/certs`. **Non ancora visto**:
+che il TAK Server, con gli utenti letti dal login, faccia entrare quel certificato nel canale (lo dice "Controlla
+Node-RED", che prova il collegamento TLS da dentro Node-RED, e fino in fondo solo un flusso vero).
+
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.
