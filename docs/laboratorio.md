@@ -1001,6 +1001,14 @@ Mai visto con un Authentik vero: letto sul sorgente 2026.8.6 che cosa accetta (v
   (nessun archivio dei backup fuori dal server: lo dicono sia la copia sia la verifica; da unire in una riga sola).
   E' il primo stato del laboratorio verificato tutto insieme: da qui si riparte per le prove a mano.
 
+**La posta di servizio con Brevo: prima email vera dello stack (26/11/2026, alfa.48).** Andrea, alle 17:48: "Fatto
+e mail arrivata". "Imposta la posta" con `smtp-relay.brevo.com`, porta 587, una chiave SMTP fatta apposta per il
+laboratorio, mittente l'indirizzo gia' attivo sul dominio `takit.org` (autenticato e verificato in Brevo: guardato
+prima, in sola lettura, con il connettore di Brevo). Dal registro di Brevo: l'email "takit lab.takit.org: la posta
+e' impostata" e' stata presa in carico alle 17:47:17 e consegnata alle 17:47:18. E' la prima prova del codice della
+posta contro un fornitore vero (finora solo contro uno finto). Da qui il collaudo ha una prova in piu' (l'email di
+prova) e la riga "Posta di servizio non e' in uso" non deve piu' comparire.
+
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.
