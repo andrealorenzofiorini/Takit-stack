@@ -974,7 +974,10 @@ lavorare per lui come oggi, e al laboratorio manda solo una copia di quello che 
    Authentik ha applicato `takit-marca.yaml`).
 
 Mai visto con un Authentik vero: letto sul sorgente 2026.8.6 che cosa accetta (vedi `docs/decisioni.md`).
-5. Mai provato con un Authentik vero: il file e' controllato solo contro lo schema di Authentik 2026.8.3.
+5. **Confermato da Andrea il 26/11/2026 alle 16:01, sul laboratorio con lo stack alla alfa.47**: nella pagina del
+   login il collegamento compare e apre la richiesta di accesso di TAK Portal. E' la prima conferma su un Authentik
+   vero del file `takit-registrazione.yaml` (com'e' dalla alfa.44) e dei file del login riscritti da
+   `motore.py sistema` durante l'aggiornamento dello stack.
 
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
