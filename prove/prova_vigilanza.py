@@ -479,8 +479,9 @@ Q="$(dirname "$0")"
 case "$1" in
   inspect) [ -f "$Q/manca" ] && exit 1; cat "$Q/partito" 2>/dev/null || date -u -d '2 hours ago' +%Y-%m-%dT%H:%M:%SZ ;;
   exec) case "$*" in *pg_isready*) [ ! -f "$Q/db-giu" ] && [ ! -f "$Q/db-da-riavviare" ] ;; *VACUUM*) echo vacuum >> "$Q/fatto"; [ ! -f "$Q/pulizia-rotta" ] ;;
-          *pg_database_size*) cat "$Q/byte" ;; *n_dead_tup*) cat "$Q/morte" ;; esac ;;
-  top) cat "$Q/processi" ;;
+          *pg_database_size*) cat "$Q/byte" ;; *n_dead_tup*) cat "$Q/morte" ;;
+          *PGSQL*postmaster.pid*) echo "toglie i segni" >> "$Q/fatto" ;; esac ;;
+  top) case "$*" in *-db-1*) cat "$Q/processi-db" 2>/dev/null; true ;; *) cat "$Q/processi" ;; esac ;;
   restart) case "$*" in *-db-1*) echo "restart database" >> "$Q/fatto"; rm -f "$Q/db-da-riavviare" ;;
              *) echo restart >> "$Q/fatto" ;; esac ;;
   builder|image) echo "$1 $2 $3 $4 $5" >> "$Q/fatto" ;;
@@ -607,15 +608,29 @@ class TakServer(unittest.TestCase):
         os.unlink(os.path.join(self.t, "fatto"))
         scrivi(os.path.join(self.t, "db-da-riavviare"), "")
         codice, testo = self.lancia("azioni/riparti.sh", TAKIT_ATTESA_RIPARTENZA="0")
-        self.assertEqual(self.fatto(), ["restart database", "restart"])
+        self.assertEqual(self.fatto(), ["toglie i segni", "restart database", "restart"],
+                         "prima i segni rimasti dall'arresto di forza, poi il contenitore del database, poi il TAK Server")
         self.assertIn("il database risponde di nuovo", testo)
         os.unlink(os.path.join(self.t, "fatto"))
         scrivi(os.path.join(self.t, "db-giu"), "")                      # non torna nemmeno dopo
         codice, testo = self.lancia("azioni/riparti.sh", TAKIT_ATTESA_DATABASE_TAK="1")
         self.assertEqual(codice, 1)
-        self.assertEqual(self.fatto(), ["restart database"], "senza database il TAK Server non si tocca")
+        self.assertEqual(self.fatto(), ["toglie i segni", "restart database"], "senza database il TAK Server non si tocca")
         self.assertIn("nemmeno dopo averlo fatto ripartire", testo)
         self.assertIn("rapporto per l'assistenza", testo)
+
+    def test_un_database_che_si_sta_avviando_non_si_tocca(self):
+        """PostgreSQL acceso ma non ancora pronto (sta rileggendo il suo diario): niente segni tolti, niente riavvio."""
+        scrivi(os.path.join(self.t, "processi-db"), "/bin/bash /opt/tak/db-utils/configureInDocker.sh\n"
+               "/usr/pgsql-18/bin/postgres -D /var/lib/postgresql/data\npostgres: startup recovering 000000010000000000000003\n")
+        scrivi(os.path.join(self.t, "db-giu"), "")
+        codice, testo = self.lancia("azioni/riparti.sh", TAKIT_ATTESA_DATABASE_TAK="1")
+        self.assertEqual(codice, 1)
+        self.assertEqual(self.fatto(), [], "ne' il database ne' il TAK Server")
+        self.assertIn("e' acceso ma non accetta ancora collegamenti", testo)
+        os.unlink(os.path.join(self.t, "db-giu"))                       # intanto ha finito
+        codice, testo = self.lancia("azioni/riparti.sh", TAKIT_ATTESA_RIPARTENZA="0")
+        self.assertEqual(self.fatto(), ["restart"])
 
     def test_il_database_di_notte_tace_se_non_c_e_niente_da_dire(self):
         scrivi(os.path.join(self.t, "byte"), str(3 * 2 ** 30))

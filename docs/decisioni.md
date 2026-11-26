@@ -1166,3 +1166,23 @@ ha detto "✔"; due minuti dopo "Controlla il database del TAK Server" e' fallit
   `tak/conf/retention` nel pacchetto 5.8 vero c'e'), il registro dei programmi, la rete radio, Node-RED.
 - **Lezione**: una prova che guarda come finisce un comando non dice che il comando e' giusto; i comandi verso Docker
   vanno guardati interi.
+
+**Il database del TAK Server che non riparte dopo un arresto di forza (alfa.53, 26/11/2026).** Dal secondo rapporto
+di Andrea (23:01), che con la alfa.52 porta il registro del contenitore del database: PostgreSQL ha provato a
+partire e si e' chiuso in 80 millisecondi ("pg_ctl: could not start server"); lo script del contenitore non riprova e
+resta acceso a scrivere "non pronto". Ipotesi (righe e ragionamento in `docs/laboratorio.md`): un file "sono acceso"
+rimasto dall'arresto di forza, con dentro un numero di processo che alla partenza dopo era di un altro programma.
+
+- "Fai ripartire il TAK Server" (e quindi il rimedio automatico): se nel contenitore del database PostgreSQL non e'
+  acceso, toglie `postmaster.pid` e i `.s.PGSQL.*.lock` e fa ripartire il contenitore; se PostgreSQL e' acceso ma non
+  ancora pronto (si avvia, rilegge il suo diario) aspetta e non tocca niente. Togliere quei file e' sicuro solo perche'
+  PostgreSQL non e' acceso e la cartella dei dati la usa quel contenitore soltanto.
+- rapporto: il registro di PostgreSQL (`$PGDATA/log`), i file rimasti con il numero scritto dentro, dove sta la
+  cartella dei dati e che cosa e' montato nel contenitore.
+- **Non fatto, e da decidere con i fatti in mano**: la cura alla radice, cioe' far partire il contenitore del database
+  con un involucro dello stack che toglie quei file all'avvio e ferma PostgreSQL con garbo quando arriva il segnale di
+  arresto. Cambia `servizi/compose.yaml`, quindi il contenitore si rifa': prima va verificato sul laboratorio che la
+  cartella dei dati stia davvero nel volume (`/var/lib/postgresql/data` e' il percorso scritto nello stack dalla prima
+  versione; il pacchetto 5.8 usa PostgreSQL 18 e uno script d'avvio diverso da quello del sorgente 5.7).
+- Il rimedio di prima aveva detto "✔ ripartito" con il database fermo: guardava che le porte cominciassero un
+  collegamento cifrato. Ora guarda il database prima di toccare il TAK Server.

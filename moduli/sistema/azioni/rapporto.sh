@@ -319,6 +319,20 @@ prova "registro del contenitore (ultime righe)" 20 "$D" logs --tail 25 "$SERVER_
 DB_TAK=takit-nucleo-tak-db-1
 prova "database del TAK Server: risponde?" 20 "$D" exec "$DB_TAK" pg_isready -U postgres
 prova "database del TAK Server: i programmi dentro il contenitore" 20 "$D" top "$DB_TAK" -eo pid,etimes,rss,args
+# Dalla alfa.53. Il motivo per cui PostgreSQL non parte non e' nel registro del contenitore ("Future log output will
+# appear in directory log"): e' nel suo registro, dentro la cartella dei dati. Insieme: dove sta davvero la cartella dei
+# dati (deve essere nel volume, se no un contenitore rifatto la perde) e i file "sono acceso" rimasti da un arresto.
+prova "database del TAK Server: dove tiene i dati, e che cosa e' montato" 30 bash -c '
+  "$0" inspect -f "{{range .Mounts}}{{.Type}} {{.Name}} {{.Source}} -> {{.Destination}}{{println}}{{end}}" "$1"
+  "$0" exec "$1" sh -c "echo PGDATA=\$PGDATA; psql -U postgres -AXqtc \"show data_directory\" 2>&1 | head -n 2; df -h \$PGDATA 2>&1 | tail -n 1"' "$D" "$DB_TAK"
+prova "database del TAK Server: i file rimasti da un arresto (postmaster.pid, .lock)" 20 "$D" exec "$DB_TAK" sh -c '
+  for f in "$PGDATA/postmaster.pid" /run/postgresql/.s.PGSQL.*.lock /var/run/postgresql/.s.PGSQL.*.lock /tmp/.s.PGSQL.*.lock; do
+    [ -e "$f" ] && { ls -la --time-style=long-iso "$f"; echo "   numero scritto dentro: $(head -n 1 "$f")"; }
+  done; echo "(fine elenco)"'
+prova "database del TAK Server: il registro di PostgreSQL (ultime righe)" 30 "$D" exec "$DB_TAK" sh -c '
+  ls -la --time-style=long-iso "$PGDATA/log" 2>&1 | tail -n 8
+  f=$(ls -t "$PGDATA"/log/* 2>/dev/null | head -n 1); [ -n "$f" ] || { echo "nessun registro in $PGDATA/log"; exit 0; }
+  echo "== $f"; tail -n 70 "$f"'
 # Quando PostgreSQL non parte lo script scrive due righe ogni due secondi ("postgres server is not ready", "no response"):
 # si contano e si tolgono, altrimenti in mezz'ora coprono il motivo. Due giorni di registro, con l'ora di ogni riga.
 prova "database del TAK Server: quante volte ha scritto che PostgreSQL non e' pronto (ultime 48 ore)" 40 bash -c \

@@ -1100,6 +1100,36 @@ sorveglianza abbia rimesso in piedi il modulo.
    per modulo, e nessun contenitore riavviato fuori dal suo turno (nel rapporto, "che cosa e' cambiato": ogni
    contenitore riparte una volta sola, nel minuto del suo modulo).
 
+**Secondo rapporto, 26/11/2026 alle 21:52 UTC, con la alfa.52: il registro del database.** Il contenitore del database
+e' acceso dalle 21:15:55 con dentro solo lo script d'avvio (`configureInDocker.sh` e `sleep 2`), 2500 righe "non pronto".
+Le righe che contano:
+
+    21:15:55.78  pg_ctl: another server might be running; trying to start server anyway
+    21:15:56.03  waiting for server to start.... [9] LOG: redirecting log output to logging collector process
+    21:15:56.11  stopped waiting / pg_ctl: could not start server / Examine the log output.
+
+La stessa prima riga c'e' alle 21:14:00 (partenza dopo l'arresto fatto dal ripristino), e li' PostgreSQL e' partito, con
+il numero di processo 10; alle 21:15:55 ha il numero 9 e si chiude in 80 millisecondi, dopo aver acceso il programma
+che scrive il registro (che prende il numero dopo: 10). Nel pacchetto 5.8 lo script usa `pg_ctl` e PostgreSQL 18, non
+`docker-entrypoint.sh` come nel sorgente 5.7. **Ipotesi**: il file `.s.PGSQL.5432.lock` rimasto dall'arresto di forza
+porta scritto 10; PostgreSQL lo ignora se 10 e' lui stesso o nessuno, ma stavolta 10 era un suo programma appena
+acceso, e ha concluso di essere gia' in funzione. La conferma e' nel registro di PostgreSQL (`$PGDATA/log`), che il
+rapporto raccoglie dalla alfa.53. Alle 21:39 la sorveglianza ha premuto il rimedio di allora (solo il TAK Server):
+"✔ ripartito" dopo 335 secondi, ma le porte accettavano il collegamento e non rispondevano (201 richieste in coda per
+un database che non c'e').
+
+**La alfa.53 in laboratorio (dal 26/11 notte).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.53`. Nessuna installazione da rifare.
+2. TAK Server, "Fai ripartire il TAK Server". Atteso: "nel contenitore del database PostgreSQL non e' acceso: tolgo i
+   segni rimasti dall'ultimo arresto", "✔ il database risponde di nuovo", poi "✔ TAK Server ripartito" e l'avviso "Il
+   database non era acceso". Dura fino a sette-otto minuti.
+3. TAK Server, "Controlla il database del TAK Server": "✔ Conservazione dei dati: posizioni 30 giorni, chat 30 giorni".
+4. Sistema, "Prepara un rapporto per l'assistenza" (con il TAK Server in piedi dura venti secondi). Da leggere: "dove
+   tiene i dati" (la cartella dei dati deve stare nel volume `nucleo-tak-db`: **da verificare prima di qualunque
+   "Aggiorna l'installazione" del TAK Server**), "i file rimasti da un arresto", "il registro di PostgreSQL".
+5. Poi: rifare "Rimetti un backup" con la alfa.53.
+
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.

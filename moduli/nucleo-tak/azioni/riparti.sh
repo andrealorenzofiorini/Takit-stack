@@ -26,21 +26,47 @@ if ! "$D" inspect "$SERVER" >/dev/null 2>&1; then
   exit 1
 fi
 pronto() { "$D" exec "$DB" pg_isready -U postgres -q >/dev/null 2>&1; }
-database=""
-if ! pronto; then
-  echo "  il database non accetta collegamenti: faccio ripartire prima lui..."
-  "$D" restart -t 20 "$DB" >/dev/null 2>&1
-  database=no
+# PostgreSQL e' acceso dentro il contenitore? (acceso ma non pronto = si sta avviando o sta rileggendo il suo diario)
+dentro() { "$D" top "$DB" -eo args 2>/dev/null | grep -q -E '(^|/)(postgres|postmaster)( |:|$)'; }
+aspetta_il_database() {
   for _ in $(seq 1 "${TAKIT_ATTESA_DATABASE_TAK:-90}"); do
-    if pronto; then database=si; break; fi
+    if pronto; then return 0; fi
     sleep 2
   done
+  return 1
+}
+database=""
+if ! pronto; then
+  database=no
+  if dentro; then
+    # non si tocca un PostgreSQL che sta partendo: fermarlo adesso vorrebbe dire ricominciare da capo
+    echo "  il database si sta avviando: aspetto che accetti collegamenti..."
+    aspetta_il_database && database=avviato
+  else
+    # Laboratorio, 26/11/2026 (alfa.53). Il contenitore del database non passa a PostgreSQL il segnale di arresto: ogni
+    # arresto finisce di forza e lascia i file che dicono "sono acceso" (postmaster.pid nella cartella dei dati,
+    # .s.PGSQL.5432.lock accanto alla presa). Alla partenza dopo, PostgreSQL li ignora se il numero scritto dentro e'
+    # il suo o di nessuno; se e' quello di un altro programma acceso in quel momento (i numeri ricominciano da capo a
+    # ogni avvio del contenitore) crede di essere gia' acceso e si chiude: "pg_ctl: could not start server". Lo
+    # script del contenitore non riprova. Qui PostgreSQL non e' acceso, quindi quei file sono di sicuro vecchi.
+    echo "  nel contenitore del database PostgreSQL non e' acceso: tolgo i segni rimasti dall'ultimo arresto"
+    echo "  e faccio ripartire il contenitore..."
+    "$D" exec "$DB" sh -c 'rm -f /run/postgresql/.s.PGSQL.*.lock /var/run/postgresql/.s.PGSQL.*.lock /tmp/.s.PGSQL.*.lock
+                           [ -n "${PGDATA:-}" ] && rm -f "$PGDATA/postmaster.pid"; :' >/dev/null 2>&1
+    "$D" restart -t 20 "$DB" >/dev/null 2>&1
+    aspetta_il_database && database=si
+  fi
   if [ "$database" = no ]; then
     echo
     echo "== In breve"
-    echo "ERRORE: il database del TAK Server non accetta collegamenti nemmeno dopo averlo fatto ripartire."
-    echo "  Il TAK Server senza database non parte: non l'ho toccato. Prepara un rapporto per l'assistenza (pagina Sistema)"
-    echo "  e mandalo a chi cura lo stack: dentro c'e' il registro del database."
+    if dentro; then
+      echo "ERRORE: il database del TAK Server e' acceso ma non accetta ancora collegamenti (forse sta rileggendo il suo diario)."
+      echo "  Il TAK Server non l'ho toccato. Riprova tra qualche minuto; se resta cosi', prepara un rapporto per l'assistenza."
+    else
+      echo "ERRORE: il database del TAK Server non accetta collegamenti nemmeno dopo averlo fatto ripartire."
+      echo "  Il TAK Server senza database non parte: non l'ho toccato. Prepara un rapporto per l'assistenza (pagina Sistema)"
+      echo "  e mandalo a chi cura lo stack: dentro c'e' il registro del database."
+    fi
     exit 1
   fi
   echo "  ✔ il database risponde di nuovo"
@@ -92,5 +118,5 @@ if [ -z "$web" ]; then
   exit 1
 fi
 echo "✔ TAK Server ripartito: la porta 8089 e la parte web rispondono dopo circa $passati secondi."
-[ "$database" = si ] && echo "! Il database non accettava collegamenti: è ripartito anche lui. Se succede di nuovo, manda un rapporto per l'assistenza."
+[ "$database" = si ] && echo "! Il database non era acceso: è ripartito anche lui. Se succede di nuovo, manda un rapporto per l'assistenza."
 exit 0
