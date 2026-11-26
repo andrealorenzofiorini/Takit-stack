@@ -1,45 +1,54 @@
-# takit, kit grafico (versione A "Quota")
+# takit, il marchio (versione A "Quota")
+
+Scelto da Andrea il 26/11/2026. Dalla alfa.46 lo stack lo applica da solo: non c'è niente da caricare a mano.
 
 ## Cosa c'è
 
 | File | A cosa serve |
 |---|---|
-| `logo-dark.svg` | Marchio con scritta, per il tema scuro |
-| `logo-light.svg` | Marchio con scritta, per il tema chiaro |
+| `logo-dark.svg`, `logo-light.svg` | Marchio con scritta, per il tema scuro e per quello chiaro del login |
+| `favicon.png` (e `favicon.svg`) | Iconcina della scheda del browser |
 | `marchio.svg` | Solo il simbolo |
-| `favicon.svg` | Iconcina della scheda del browser |
-| `sfondo-accesso.svg` | Sfondo a curve di livello per le pagine di accesso |
-| `icone/*.svg` | Icone delle applicazioni nella pagina di Authentik: console, tak-server, tak-portal, rete-meshtastic, icaro, node-red, aprs, backup, posta |
-| `authentik-custom.css` | Colori da incollare nel campo "Custom CSS" del brand |
-| `authentik-attributi.yaml` | Attributi del brand: forza il tema scuro |
-| `console-tema.css` | Colori e caratteri da usare nella console dello stack |
+| `sfondo-accesso.svg` | Sfondo a curve di livello delle pagine di accesso |
+| `icone/*.svg` | Figure delle applicazioni nella pagina iniziale del login |
+| `authentik-custom.css` | I colori del login |
+| `console-tema.css` | Gli stessi colori, come riferimento per altre pagine dello stack |
+
+## Come arriva sul server
+
+1. L'ingresso (Caddy) pubblica le figure di questa cartella sotto l'indirizzo del login:
+   `https://authentik.<dominio>/takit-marca/...` (solo `.svg` e `.png`, in sola lettura).
+2. Il motore scrive per Authentik il file `login/takit-marca.yaml`: nome "takit", logo, iconcina, sfondo, colori,
+   tema scuro di partenza, e la figura di ogni applicazione.
+3. Authentik lo legge e lo applica da solo, entro qualche minuto.
+
+Quale figura va a quale pagina lo dice `ICONE_DELLE_PAGINE` in `strumenti/motore.py`:
+Sistema → `console`, Portale → `tak-portal`, Flussi → `node-red`, Rete radio → `rete-meshtastic`.
+L'applicazione di ICARO tiene la figura che le dà l'Hub.
+
+Per tornare all'aspetto di fabbrica di Authentik su un server: togliere questa cartella e rimettere a mano il
+marchio da System > Brands (lo stack non lo riporta indietro da solo).
 
 ## Colori
 
 | Nome | Codice | Uso |
 |---|---|---|
-| Ardesia | `#14181D` | Sfondo |
-| Pannello | `#1E242B` | Riquadri e testata |
-| Linea | `#2E3640` | Bordi |
-| Segnale | `#FF7A1A` | Marchio, pulsante principale, scheda attiva |
-| Cielo | `#5BA8E6` | Stato regolare, informazioni |
-| Neve | `#F2F4F6` | Testo |
-| Grigio | `#A9B4C0` | Testo secondario |
-| Attenzione | `#FFC02E` | Avvisi |
-| Errore | `#FF6B5E` | Errori |
+| Ardesia | `#14181d` | Sfondo |
+| Pannello | `#1e242b` | Riquadri e testata |
+| Linea | `#2e3640` | Bordi |
+| Segnale | `#ff7a1a` | Marchio, pulsante principale e scheda attiva della console |
+| Segnale scuro | `#c2570c` | Pulsanti del login, che hanno la scritta bianca |
+| Cielo | `#5ba8e6` | Informazioni |
+| Neve | `#f2f4f6` | Testo |
+| Grigio | `#a9b4c0` | Testo secondario |
+| Attenzione | `#ffc02e` | Avvisi |
+| Errore | `#ff6b5e` | Errori |
 
-Caratteri: Space Grotesk per i titoli, Inter per il testo. La scritta "takit" del logo è disegnata in Inter Bold e convertita in tracciati, quindi si vede uguale ovunque.
+La scritta "takit" del logo è in Inter Bold (licenza OFL), convertita in tracciati: si vede uguale ovunque.
 
-## Dove vanno in Authentik
+## Da sapere
 
-1. Interfaccia di amministrazione, Customization > Files: caricare logo, favicon, sfondo e icone.
-2. System > Brands, modifica del brand:
-   - Title: `takit`
-   - Logo: `logo-%(theme)s.svg` (sceglie da solo la versione chiara o scura)
-   - Favicon: `favicon.svg`
-   - Default flow background: `sfondo-accesso.svg`
-   - Custom CSS: il contenuto di `authentik-custom.css`
-   - Attributes: il contenuto di `authentik-attributi.yaml`
-3. Applications > Applications: per ogni applicazione, campo Icon con il file corrispondente della cartella `icone`.
-
-Nota: il colore arancio dei pulsanti di Authentik usa una variabile non documentata. Va verificato sul server di prova e può cambiare con gli aggiornamenti.
+- I colori del login passano da variabili che Authentik non documenta: una sua versione nuova può cambiarle. Se
+  succede si vedono i colori di fabbrica, il login continua a funzionare.
+- Authentik 2026.8 tiene i file caricati dalla sua pagina in `/data/media`, cartella che lo stack non conserva:
+  per questo le figure non passano dal suo deposito ma dall'ingresso.

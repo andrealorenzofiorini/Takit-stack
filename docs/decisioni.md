@@ -1025,6 +1025,27 @@ farli applicare allo stack chiede di leggere sul sorgente di Authentik dove vuol
 brand (lezione della alfa.43), ed e' il passo dopo. La pagina non carica caratteri da fuori (regola di sicurezza
 della console): restano quelli del sistema.
 
+**Il marchio nel login, applicato dallo stack (alfa.46, 26/11).** Andrea: "Vai con la modifica completa". Come:
+- le figure non passano dal deposito dei file di Authentik: l'ingresso le pubblica dalla cartella `marca/` sotto
+  l'indirizzo del login (`/takit-marca/`, solo `.svg` e `.png`), e ad Authentik si danno indirizzi `https://` interi.
+  Letto sul sorgente 2026.8.6: `admin/files/validation.py` e `backends/passthrough.py` li accettano cosi' come sono,
+  e `%(theme)s` diventa `light` o `dark`. Il deposito di Authentik 2026.8 sta in `/data/media`, che lo stack non
+  conserva (monta `/media`, la posizione delle versioni di prima): **un file caricato dalla pagina di Authentik si
+  perde quando il contenitore viene rifatto.** Da decidere a parte se montare `/data`;
+- un terzo file per Authentik, `login/takit-marca.yaml`: cambia il marchio di fabbrica (dominio `authentik-default`:
+  titolo, logo, iconcina, sfondo, colori, tema scuro di partenza) e da' la figura alle applicazioni dello stack.
+  Ogni voce ha una condizione: se l'oggetto non c'e' si salta. Non scrive la voce `default` del marchio, l'unica
+  che il suo controllo guarda (`brands/api.py`, `validate`). File a parte: se non si applica, le pagine protette restano;
+- i colori sono variabili di PatternFly non documentate (`--pf-global--primary-color--100` e simili): possono
+  cambiare con una versione nuova. Il pulsante del login ha la scritta bianca, quindi il suo arancio e' piu' scuro
+  (`#c2570c`, contrasto 4,5 a 1) di quello del marchio;
+- il tema scuro e' quello di partenza del marchio, non un obbligo: un utente puo' avere il suo. La documentazione
+  di Authentik avverte che imporre un tema puo' andare contro le impostazioni di accessibilita' di chi guarda;
+- il file dei servizi dell'ingresso ha una cartella in piu' (`marca`, in sola lettura): dopo l'aggiornamento dello
+  stack la sua installazione si rifa' da sola (alfa.39), ed e' quello che fa riscrivere il file dell'ingresso;
+- chi installa lo stack con un altro marchio oggi deve cambiare i file di `marca/`: una cartella a parte per il
+  marchio di chi installa (che un aggiornamento non tocchi) e' da fare prima di pubblicare.
+
 
 hCaptcha sulla richiesta di accesso: Andrea, 25/11 alle 17:11, "Per ora non mettiamola". Il modulo delle richieste
 resta aperto a chiunque, e ogni richiesta va comunque approvata. Da riprendere se arrivano richieste fasulle (TAK

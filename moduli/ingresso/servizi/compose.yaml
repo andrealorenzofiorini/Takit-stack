@@ -22,3 +22,5 @@ services:
       - ${TAKIT_MOTORE:?}/Caddyfile:/etc/caddy/Caddyfile:ro
       - ${TAKIT_DATI:?}/ingresso/caddy:/data
       - ${TAKIT_DATI:?}/ingresso/config:/config
+      # i file del marchio (logo, icone): l'ingresso li pubblica sotto l'indirizzo del login, in sola lettura
+      - ${TAKIT_RADICE:?}/marca:/srv/takit-marca:ro

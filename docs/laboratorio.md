@@ -930,8 +930,25 @@ immagini), quanto resta fermo il TAK Server, che risponda alla domanda della ver
 2. Ricarica la pagina (sul computer Ctrl+F5): fondo grigio ardesia, pulsante principale e scheda attiva arancio,
    avvisi gialli, icona nuova (triangolo arancio) nel menu e nella scheda del browser.
 3. "Tema chiaro": l'arancio diventa piu' scuro, per restare leggibile sul bianco.
-4. La pagina del login (Authentik) e le icone delle applicazioni NON cambiano ancora: i file sono pronti nella
-   cartella `marca/` del repository, lo stack non li applica da solo (vedi `marca/LEGGIMI.md`).
+4. La pagina del login (Authentik) e le icone delle applicazioni cambiano con la alfa.46, qui sotto.
+
+**La alfa.46 in laboratorio: il marchio nel login (dal 26/11).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.46`. Subito dopo lo stack rifa' da solo
+   l'installazione dell'Ingresso (ha un file in piu' da vedere): per qualche secondo le pagine non rispondono.
+2. Aspetta due o tre minuti (Authentik rilegge i suoi file da solo), poi apri in una finestra anonima
+   `https://admin.lab.takit.org`. Atteso nella pagina del login: logo "takit" con la cima arancio, sfondo scuro a
+   curve di livello, pulsante "Accedi" arancio scuro, nella scheda del browser il titolo "takit" e l'iconcina nuova.
+3. Entra e apri `https://authentik.lab.takit.org`: nella pagina delle applicazioni Console, Portale e, se installati,
+   Flussi e Rete radio hanno la figura nuova (riquadro scuro con bordo arancio).
+4. Prova diretta dei file: `https://authentik.lab.takit.org/takit-marca/logo-dark.svg` deve mostrare il logo;
+   `https://authentik.lab.takit.org/takit-marca/LEGGIMI.md` deve dare errore 404.
+5. Se dopo cinque minuti il login e' ancora quello di Authentik: Sistema, "Rileggi gli indirizzi dei moduli", poi
+   di nuovo il passo 2. Se il logo c'e' ma i colori no (o il contrario), serve una schermata: i colori passano da
+   variabili che Authentik non documenta. Se non cambia niente, serve il rapporto per l'assistenza (dice se
+   Authentik ha applicato `takit-marca.yaml`).
+
+Mai visto con un Authentik vero: letto sul sorgente 2026.8.6 che cosa accetta (vedi `docs/decisioni.md`).
 5. Mai provato con un Authentik vero: il file e' controllato solo contro lo schema di Authentik 2026.8.3.
 
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**

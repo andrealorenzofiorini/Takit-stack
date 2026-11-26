@@ -206,6 +206,21 @@ def caddyfile(s, imp: Impianto, solo=None, prova: str = "") -> Tuple[str, List[s
                     "\t\t}",
                     f"\t\treverse_proxy 127.0.0.1:{porta}",
                     "\t}"]
+            elif "accesso_protetto" in m.get("servizi", {}) and i["accesso"] == "pubblico" and marchio(imp):
+                # La pagina del login pubblica anche i file del marchio, dalla cartella dello stack: solo figure,
+                # senza elenco della cartella, e aperte da sole non possono eseguire niente.
+                r += [f"\thandle_path {PERCORSO_MARCA}/* {{",
+                      f"\t\troot * {MARCA_NELL_INGRESSO}",
+                      "\t\t@altro not path *.svg *.png",
+                      "\t\trespond @altro 404",
+                      '\t\theader Cache-Control "public, max-age=3600"',
+                      "\t\theader X-Content-Type-Options nosniff",
+                      "\t\theader Content-Security-Policy \"default-src 'none'; style-src 'unsafe-inline'; sandbox\"",
+                      "\t\tfile_server",
+                      "\t}",
+                      "\thandle {",
+                      f"\t\treverse_proxy 127.0.0.1:{porta}",
+                      "\t}"]
             else:
                 r.append(f"\treverse_proxy 127.0.0.1:{porta}")
             r += ["}", ""]
@@ -263,6 +278,18 @@ CARTELLA_LOGIN, FILE_LOGIN = "login", "takit-pagine-protette.yaml"
 # non riuscisse ad applicarlo, le pagine protette (l'altro file) restano com'erano.
 FILE_REGISTRAZIONE, FLUSSO_REGISTRAZIONE = "takit-registrazione.yaml", "takit-registrazione"
 GRUPPO_AMMINISTRATORI = "authentik Admins"
+# Il marchio (logo, iconcina, sfondo, icone delle applicazioni, colori): i file stanno nella cartella "marca" dello
+# stack. L'ingresso li pubblica cosi' come sono sotto l'indirizzo del login, e un terzo file per Authentik gli dice
+# di usarli (alfa.46). Authentik prende un indirizzo https cosi' com'e' (letto sul sorgente 2026.8.6:
+# admin/files/backends/passthrough.py e validation.py), quindi non serve passare dal suo deposito dei file.
+CARTELLA_MARCA, FILE_MARCA = "marca", "takit-marca.yaml"
+PERCORSO_MARCA, MARCA_NELL_INGRESSO = "/takit-marca", "/srv/takit-marca"
+FILE_DEL_MARCHIO = ("logo-dark.svg", "logo-light.svg", "favicon.png", "sfondo-accesso.svg", "authentik-custom.css")
+NOME_DEL_MARCHIO = "takit"
+# quale figura per la pagina di quale modulo, nella pagina iniziale del login (file in marca/icone/<nome>.svg)
+ICONE_DELLE_PAGINE = {"sistema": "console", "portale": "tak-portal", "flussi": "node-red", "rete-radio": "rete-meshtastic"}
+RE_NOME_ICONA = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
+CSS_MARCA_MAX = 20000
 # La pagina della console: nel login conserva la sigla e il nome di quando il suo modulo si chiamava "console"
 # (fino al 19/11/2026). Su un server gia' installato resta cosi' la stessa applicazione: con una sigla nuova
 # Authentik ne creerebbe una seconda per lo stesso indirizzo. E per chi guarda l'elenco delle applicazioni nel
@@ -285,7 +312,7 @@ def _pagine_dei_moduli(s, imp: Impianto, quali) -> List[dict]:
                     and i["accesso"] in ("login", "login-amministratori")):
                 sigla, nome = PAGINE_DI_PRIMA.get((mid, i["valore"]), (f"takit-{mid}-{i['valore']}", m["nome"]))
                 # la sigla resta quella del nome di fabbrica: rinominata, nel login e' la stessa applicazione
-                pagine.append({"sigla": sigla, "nome": nome,
+                pagine.append({"sigla": sigla, "nome": nome, "modulo": mid,
                                "indirizzo": f"https://{nome_della_pagina(imp, mid, i['valore'])}.{imp.dominio}",
                                "solo_amministratori": i["accesso"] == "login-amministratori"})
     return pagine
@@ -390,6 +417,107 @@ def blueprint_della_registrazione(pagina: Optional[dict]) -> str:
         "        - email",
         "        - username",
         "      enrollment_flow: !KeyOf registrazione"]) + "\n"
+
+
+def marchio(imp: Impianto) -> Optional[dict]:
+    """I file del marchio che lo stack ha con se': {"cartella", "css", "icone": {nome: file}}. None se la cartella
+    "marca" non c'e' o le manca un pezzo: allora ingresso e login restano come li fa Authentik."""
+    cartella = os.path.join(imp.radice, CARTELLA_MARCA)
+    if not all(os.path.isfile(os.path.join(cartella, x)) for x in FILE_DEL_MARCHIO):
+        return None
+    try:
+        with open(os.path.join(cartella, "authentik-custom.css"), encoding="utf-8") as f:
+            css = f.read(CSS_MARCA_MAX + 1)
+    except (OSError, ValueError):
+        return None
+    if len(css) > CSS_MARCA_MAX:
+        return None
+    icone = {}
+    try:
+        for x in sorted(os.listdir(os.path.join(cartella, "icone"))):
+            if x.endswith(".svg") and RE_NOME_ICONA.match(x[:-4]):
+                icone[x[:-4]] = x
+    except OSError:
+        pass
+    return {"cartella": cartella, "css": css, "icone": icone}
+
+
+def blueprint_del_marchio(login: str, pagine: List[dict], m: dict) -> str:
+    """Il file che da' alla pagina del login nome, logo, iconcina, sfondo e colori dello stack, e alle applicazioni
+    della pagina iniziale la loro figura.
+
+    Letto sul sorgente di Authentik 2026.8.6. Il marchio di fabbrica ("brand") ha dominio "authentik-default" e nasce
+    dal file default/default-brand.yaml; su un oggetto che c'e' gia' l'importatore cambia solo le voci scritte
+    (blueprints/v1/importer.py: partial=True), e l'unico controllo del marchio (brands/api.py, validate) guarda la voce
+    "default", che qui non si scrive. Logo, iconcina, sfondo e figura di un'applicazione sono un "FileField": un
+    indirizzo che comincia con https:// passa cosi' com'e', e "%(theme)s" diventa "light" o "dark". Il tema di
+    partenza e' quello scuro (attributi del marchio: settings.theme.base); ogni utente puo' avere il suo.
+    Le voci hanno una condizione: se il marchio o un'applicazione non ci sono, la voce si salta invece di crearli
+    a meta'. Sta in un file suo: se Authentik non lo applicasse, le pagine protette restano com'erano."""
+    testo = json.dumps
+    base = login + PERCORSO_MARCA
+    r = ["# Scritto dal motore di takit-stack dalla cartella \"marca\". Non modificare a mano:",
+         "# alla prossima preparazione viene riscritto. Authentik lo legge e lo applica da solo.",
+         "version: 1",
+         "metadata:",
+         "  name: takit - marchio e colori del login",
+         "  labels:",
+         '    blueprints.goauthentik.io/description: "Logo, colori e icone dello stack takit. Lo scrive il motore."',
+         "entries:",
+         "  # prima serve il marchio che Authentik crea da solo",
+         "  - model: authentik_blueprints.metaapplyblueprint",
+         "    attrs:",
+         "      identifiers:",
+         "        path: default/default-brand.yaml",
+         "      required: false",
+         "  - model: authentik_brands.brand",
+         "    conditions:",
+         "      - !Find [authentik_brands.brand, [domain, authentik-default]]",
+         "    identifiers:",
+         "      domain: authentik-default",
+         "    attrs:",
+         f"      branding_title: {testo(NOME_DEL_MARCHIO)}",
+         f"      branding_logo: {testo(base + '/logo-%(theme)s.svg')}",
+         f"      branding_favicon: {testo(base + '/favicon.png')}",
+         f"      branding_default_flow_background: {testo(base + '/sfondo-accesso.svg')}",
+         f"      branding_custom_css: {testo(m['css'])}",
+         "      attributes:",
+         "        settings:",
+         "          theme:",
+         "            base: dark"]
+    con_icona = [(p, m["icone"][ICONE_DELLE_PAGINE[p["modulo"]]]) for p in pagine
+                 if not p.get("elencata") and ICONE_DELLE_PAGINE.get(p.get("modulo")) in m["icone"]]
+    if con_icona:
+        r += ["  # le applicazioni le crea l'altro file dello stack: prima quello, poi le figure",
+              "  - model: authentik_blueprints.metaapplyblueprint",
+              "    attrs:",
+              "      identifiers:",
+              f"        path: takit/{FILE_LOGIN}",
+              "      required: false"]
+    for p, figura in con_icona:
+        r += [f"  # {p['nome']}",
+              "  - model: authentik_core.application",
+              "    conditions:",
+              f"      - !Find [authentik_core.application, [slug, {testo(p['sigla'])}]]",
+              "    identifiers:",
+              f"      slug: {testo(p['sigla'])}",
+              "    attrs:",
+              f"      meta_icon: {testo(base + '/icone/' + figura)}"]
+    return "\n".join(r) + "\n"
+
+
+def scrivi_sul_posto(percorso: str, testo: str) -> None:
+    """Scrive un file per Authentik solo se e' cambiato, e sul posto: Authentik tiene d'occhio la cartella e si
+    accorge solo dei file creati o modificati, non di uno messo al posto di un altro."""
+    try:
+        with open(percorso, encoding="utf-8") as f:
+            if f.read() == testo:
+                return
+    except OSError:
+        pass
+    with open(percorso, "w", encoding="utf-8") as f:
+        f.write(testo)
+    os.chmod(percorso, 0o644)
 
 
 def indirizzo_del_login(s, imp: Impianto, solo=None) -> str:
@@ -527,6 +655,9 @@ def scrivi_il_login(s, imp: Impianto, esce: str, solo=None) -> int:
         with open(percorso, "w", encoding="utf-8") as f:
             f.write(testo)
         os.chmod(percorso, 0o644)
+    m = marchio(imp)
+    if m:
+        scrivi_sul_posto(os.path.join(cartella, FILE_MARCA), blueprint_del_marchio(login, pagine, m))
     nuovo = {"formato": 1, "pubblicate": adesso, "tolte": via}
     if nuovo != prima:
         scrivi(registro, json.dumps(nuovo, indent=1) + "\n", 0o644)

@@ -1,16 +1,33 @@
-/* takit, versione A "Quota": CSS personalizzato del brand in Authentik */
-:root,
-html[data-theme="dark"] {
-  --ak-global--Color--100: #F2F4F6;
-  --ak-global--BackgroundColor--100: #14181D;
-}
-body {
-  background-color: var(--ak-global--BackgroundColor--100);
-  color: var(--ak-global--Color--100);
-}
-/* Da provare sul server di prova: colore dei pulsanti principali.
-   Non e' una variabile documentata, puo' cambiare con gli aggiornamenti. */
+/* takit, versione A "Quota": i colori del login (Authentik).
+   Lo stack mette questo testo nel "Custom CSS" del marchio di Authentik, da solo (file takit-marca.yaml).
+   Si cambiano solo variabili di colore: sono quelle che Authentik 2026.8 usa nei suoi fogli di stile
+   (web/src/styles/global), ma non sono un'interfaccia documentata e una versione nuova puo' cambiarle.
+   Il pulsante principale ha la scritta bianca: per questo l'arancio dei pulsanti e' piu' scuro di quello del
+   marchio (contrasto 4,5 a 1). */
 :root {
-  --pf-global--primary-color--100: #FF7A1A;
-  --pf-global--primary-color--200: #E0660C;
+    --ak-accent: #ff7a1a;
+    --pf-global--primary-color--100: #c2570c;
+    --pf-global--primary-color--200: #a8480a;
+    --pf-global--primary-color--300: #c2570c;
+    --pf-global--primary-color--dark-100: #c2570c;
+    --pf-global--primary-color--light-100: #ff9a4d;
+    --pf-global--active-color--100: #c2570c;
+    --pf-global--link--Color: #b4500b;
+    --pf-global--link--Color--hover: #8f3f08;
+}
+
+html[data-theme="dark"] {
+    --pf-global--primary-color--100: #c2570c;
+    --pf-global--primary-color--300: #c2570c;
+    --pf-global--active-color--100: #ff7a1a;
+    --pf-global--link--Color: #ff9a4d;
+    --pf-global--link--Color--hover: #ffb47a;
+    --pf-global--link--Color--visited: #ff9a4d;
+    --pf-global--BackgroundColor--100: #1e242b;
+    --pf-global--BackgroundColor--150: #232a32;
+    --pf-global--BackgroundColor--200: #14181d;
+    --pf-global--BackgroundColor--light-100: #1e242b;
+    --pf-global--BackgroundColor--light-200: #14181d;
+    --pf-global--BackgroundColor--dark-100: #1e242b;
+    --pf-global--BackgroundColor--dark-200: #14181d;
 }

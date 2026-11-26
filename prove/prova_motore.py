@@ -238,7 +238,7 @@ class Motore(Banco):
         self.assertEqual(os.stat(percorso).st_mode & 0o777, 0o644)
         self.assertEqual(os.stat(os.path.dirname(percorso)).st_mode & 0o777, 0o755)
         self.assertEqual(motore.pagine_protette(lib.carica_stack(imp), imp),
-                         [{"sigla": "takit-pannello-admin", "nome": "Pannello", "indirizzo": "https://admin.esempio.org",
+                         [{"sigla": "takit-pannello-admin", "nome": "Pannello", "modulo": "pannello", "indirizzo": "https://admin.esempio.org",
                            "solo_amministratori": True}])
 
     def test_il_file_per_il_login_si_riscrive_sul_posto_e_solo_se_cambia(self):

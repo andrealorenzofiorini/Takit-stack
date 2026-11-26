@@ -1,0 +1,226 @@
+"""Il marchio dello stack nella pagina del login (alfa.46).
+
+I file stanno nella cartella "marca". L'ingresso li pubblica sotto l'indirizzo del login; il motore scrive per
+Authentik un file a parte che gli da' nome, logo, iconcina, sfondo, colori e la figura di ogni applicazione."""
+import os
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+RADICE = os.path.dirname(QUI)
+sys.path.insert(0, os.path.join(RADICE, "strumenti"))
+sys.path.insert(0, QUI)
+
+import controlla  # noqa: E402
+import impianto as lib  # noqa: E402
+import motore  # noqa: E402
+from prova_motore import Banco  # noqa: E402
+
+CSS = ':root {\n    --ak-accent: #ff7a1a;\n}\nhtml[data-theme="dark"] {\n    --x: "a";\n}\n'
+
+
+class NelLogin(Banco):
+    def banco(self, con_il_marchio=True, icone=("console",)):
+        self.docker_finto()
+        imp = self.prepara()
+        os.makedirs(os.path.dirname(imp.segreti), exist_ok=True)
+        with open(imp.segreti, "w") as f:
+            f.write("IDENTITA_DATO=dato-dall-amministratore\n")
+        if con_il_marchio:
+            cartella = os.path.join(imp.radice, "marca")
+            os.makedirs(os.path.join(cartella, "icone"))
+            for nome in motore.FILE_DEL_MARCHIO:
+                with open(os.path.join(cartella, nome), "w") as f:
+                    f.write(CSS if nome.endswith(".css") else "<svg/>")
+            for nome in icone:
+                with open(os.path.join(cartella, "icone", nome + ".svg"), "w") as f:
+                    f.write("<svg/>")
+        return imp
+
+    def letto(self, nome):
+        with open(os.path.join(self.esce, nome), encoding="utf-8") as f:
+            return f.read()
+
+    def marca(self):
+        return self.letto(os.path.join("login", motore.FILE_MARCA))
+
+    def test_il_login_riceve_nome_logo_sfondo_e_colori(self):
+        self.banco()
+        self.assertEqual(self.lancia("prepara")[0], 0)
+        testo = self.marca()
+        marchio = testo[testo.index("model: authentik_brands.brand"):].split("  - model:")[0]
+        # Si cambia il marchio che Authentik ha gia': se non c'e' la voce si salta (non se ne crea uno a meta'), e la
+        # voce "default" non si scrive: e' l'unica che il controllo di Authentik sul marchio guarda.
+        self.assertIn("conditions:\n      - !Find [authentik_brands.brand, [domain, authentik-default]]\n"
+                      "    identifiers:\n      domain: authentik-default\n", marchio)
+        self.assertNotIn("default:", marchio)
+        self.assertNotIn("state:", marchio)
+        self.assertIn('branding_title: "takit"', marchio)
+        # indirizzi interi, https: Authentik li prende cosi' come sono; %(theme)s diventa light o dark
+        self.assertIn('branding_logo: "https://accedi.esempio.org/takit-marca/logo-%(theme)s.svg"', marchio)
+        self.assertIn('branding_favicon: "https://accedi.esempio.org/takit-marca/favicon.png"', marchio)
+        self.assertIn('branding_default_flow_background: "https://accedi.esempio.org/takit-marca/sfondo-accesso.svg"', marchio)
+        self.assertIn("attributes:\n        settings:\n          theme:\n            base: dark", marchio)
+        # i colori stanno su una riga sola, tra virgolette: a capo e virgolette del file non rompono lo YAML
+        riga = next(x for x in marchio.splitlines() if "branding_custom_css" in x)
+        self.assertEqual(riga, '      branding_custom_css: ' + motore.json.dumps(CSS))
+        self.assertIn("path: default/default-brand.yaml\n      required: false", testo)
+        self.assertEqual(os.stat(os.path.join(self.esce, "login", motore.FILE_MARCA)).st_mode & 0o777, 0o644)
+        # sta in un file suo: quello delle pagine protette non cambia
+        self.assertNotIn("meta_icon", self.letto(os.path.join("login", motore.FILE_LOGIN)))
+        self.assertNotIn("brand", self.letto(os.path.join("login", motore.FILE_LOGIN)))
+
+    def test_ogni_applicazione_riceve_la_sua_figura(self):
+        self.banco()
+        with mock.patch.dict(motore.ICONE_DELLE_PAGINE, {"pannello": "console"}):
+            self.assertEqual(self.lancia("prepara")[0], 0)
+        testo = self.marca()
+        # prima le applicazioni (l'altro file), poi le figure; e solo se l'applicazione c'e'
+        prima = testo.index("path: takit/takit-pagine-protette.yaml\n      required: false")
+        figura = testo.index("model: authentik_core.application")
+        self.assertLess(prima, figura)
+        self.assertIn('    conditions:\n      - !Find [authentik_core.application, [slug, "takit-pannello-admin"]]\n'
+                      '    identifiers:\n      slug: "takit-pannello-admin"\n'
+                      '    attrs:\n      meta_icon: "https://accedi.esempio.org/takit-marca/icone/console.svg"\n', testo)
+        self.assertEqual(testo.count("model: authentik_core.application"), 1)
+
+    def test_senza_la_figura_l_applicazione_resta_com_e(self):
+        self.banco(icone=())
+        with mock.patch.dict(motore.ICONE_DELLE_PAGINE, {"pannello": "console"}):
+            self.assertEqual(self.lancia("prepara")[0], 0)
+        testo = self.marca()
+        self.assertNotIn("authentik_core.application", testo)
+        self.assertNotIn(motore.FILE_LOGIN, testo)
+        self.assertIn("model: authentik_brands.brand", testo)
+
+    def test_l_ingresso_pubblica_le_figure_sotto_l_indirizzo_del_login(self):
+        self.banco()
+        self.assertEqual(self.lancia("prepara")[0], 0)
+        blocco = self.letto("Caddyfile").split("accedi.esempio.org {\n")[1].split("\n}\n")[0]
+        self.assertEqual(blocco.splitlines(), [
+            "\thandle_path /takit-marca/* {",
+            "\t\troot * /srv/takit-marca",
+            "\t\t@altro not path *.svg *.png",
+            "\t\trespond @altro 404",
+            '\t\theader Cache-Control "public, max-age=3600"',
+            "\t\theader X-Content-Type-Options nosniff",
+            "\t\theader Content-Security-Policy \"default-src 'none'; style-src 'unsafe-inline'; sandbox\"",
+            "\t\tfile_server",
+            "\t}",
+            "\thandle {",
+            "\t\treverse_proxy 127.0.0.1:9000",
+            "\t}"])
+        # le altre pagine non cambiano
+        self.assertNotIn("takit-marca", self.letto("Caddyfile").split("admin.esempio.org {")[1])
+
+    def test_senza_la_cartella_tutto_resta_come_lo_fa_authentik(self):
+        self.banco(con_il_marchio=False)
+        self.assertEqual(self.lancia("prepara")[0], 0)
+        self.assertIn("accedi.esempio.org {\n\treverse_proxy 127.0.0.1:9000\n}", self.letto("Caddyfile"))
+        self.assertFalse(os.path.exists(os.path.join(self.esce, "login", motore.FILE_MARCA)))
+
+    def test_con_un_pezzo_mancante_il_marchio_non_si_applica(self):
+        imp = self.banco()
+        os.remove(os.path.join(imp.radice, "marca", "logo-light.svg"))
+        self.assertIsNone(motore.marchio(imp))
+        self.assertEqual(self.lancia("prepara")[0], 0)
+        self.assertNotIn("takit-marca", self.letto("Caddyfile"))
+
+    def test_un_aggiornamento_dello_stack_scrive_il_file_del_marchio(self):
+        self.banco()
+        for mid in ("ingresso", "identita"):
+            self.assertEqual(self.fai(mid, "installa")[0], 0, mid)
+        os.remove(os.path.join(self.esce, "login", motore.FILE_MARCA))          # come su un server di prima
+        codice, uscita = self.lancia("sistema")
+        self.assertEqual(codice, 0, uscita)
+        self.assertIn("model: authentik_brands.brand", self.marca())
+
+    def test_un_file_uguale_non_si_riscrive(self):
+        imp = self.banco()
+        self.assertEqual(self.lancia("prepara")[0], 0)
+        percorso = os.path.join(self.esce, "login", motore.FILE_MARCA)
+        os.utime(percorso, (1000, 1000))
+        s = lib.carica_stack(imp)
+        motore.scrivi_il_login(s, imp, self.esce)
+        self.assertEqual(os.stat(percorso).st_mtime, 1000)       # Authentik non lo rilegge per niente
+        with open(os.path.join(imp.radice, "marca", "authentik-custom.css"), "a") as f:
+            f.write("/* nuovo */\n")
+        motore.scrivi_il_login(s, imp, self.esce)
+        self.assertNotEqual(os.stat(percorso).st_mtime, 1000)
+        self.assertIn("/* nuovo */", self.marca())
+
+
+class FileVeri(unittest.TestCase):
+    """La cartella "marca" di questo repository e le schede vere."""
+
+    def setUp(self):
+        self.cartella = os.path.join(RADICE, "marca")
+
+    def test_ci_sono_tutti_i_pezzi(self):
+        for nome in motore.FILE_DEL_MARCHIO:
+            self.assertTrue(os.path.isfile(os.path.join(self.cartella, nome)), nome)
+
+    def test_ogni_pagina_con_una_figura_e_di_un_modulo_vero_e_la_figura_c_e(self):
+        s = controlla.carica(RADICE)
+        self.assertEqual(s.errori, [])
+        for mid, figura in motore.ICONE_DELLE_PAGINE.items():
+            self.assertIn(mid, s.moduli)
+            self.assertTrue(any(i["tipo"] == "sottodominio" and i["accesso"] in ("login", "login-amministratori")
+                                for i in s.moduli[mid]["indirizzi"]), mid)
+            self.assertTrue(motore.RE_NOME_ICONA.match(figura), figura)
+            self.assertTrue(os.path.isfile(os.path.join(self.cartella, "icone", figura + ".svg")), figura)
+
+    def test_le_figure_sono_disegni_senza_programmi_ne_cose_prese_da_fuori(self):
+        # l'ingresso le pubblica sotto l'indirizzo del login: dentro non ci deve essere niente che si esegue
+        quante = 0
+        for cartella, _, file in os.walk(self.cartella):
+            for nome in file:
+                if not nome.endswith(".svg"):
+                    continue
+                quante += 1
+                with open(os.path.join(cartella, nome), encoding="utf-8") as f:
+                    testo = f.read()
+                self.assertTrue(testo.startswith("<svg "), nome)
+                self.assertIsNone(re.search(r"<script|<foreignObject|\bon[a-z]+\s*=|href\s*=|url\(|<!ENTITY|<style", testo, re.I), nome)
+        self.assertGreaterEqual(quante, 9)
+
+    def test_i_colori_del_login_sono_solo_variabili(self):
+        with open(os.path.join(self.cartella, "authentik-custom.css"), encoding="utf-8") as f:
+            testo = f.read()
+        self.assertLess(len(testo), motore.CSS_MARCA_MAX)
+        senza_note = re.sub(r"/\*.*?\*/", "", testo, flags=re.S)
+        self.assertEqual(re.findall(r"^([^\s{}][^{]*)\{", senza_note, re.M), [":root ", 'html[data-theme="dark"] '])
+        for riga in re.findall(r"^[ \t]+(\S.*)$", senza_note, re.M):
+            self.assertRegex(riga, r"^--[a-zA-Z0-9-]+: #[0-9a-f]{6};$")
+        # niente che esca dalla pagina o che chiuda il foglio di stile in cui Authentik lo mette
+        self.assertIsNone(re.search(r"url\(|@import|</", testo, re.I))
+
+    def test_il_servizio_dell_ingresso_vede_la_cartella_in_sola_lettura(self):
+        with open(os.path.join(RADICE, "moduli", "ingresso", "servizi", "compose.yaml"), encoding="utf-8") as f:
+            self.assertIn("      - ${TAKIT_RADICE:?}/marca:" + motore.MARCA_NELL_INGRESSO + ":ro\n", f.read())
+
+    def test_il_file_per_authentik_con_i_file_veri(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        shutil.copytree(self.cartella, os.path.join(d, "marca"))
+        m = motore.marchio(mock.Mock(radice=d))
+        self.assertEqual(sorted(m["icone"]), ["aprs", "backup", "console", "icaro", "node-red", "posta", "rete-meshtastic",
+                                              "tak-portal", "tak-server"])
+        pagine = [{"sigla": "takit-console-admin", "nome": "Console takit", "modulo": "sistema"},
+                  {"sigla": "takit-portale-takportal", "nome": "Portale", "modulo": "portale"},
+                  {"sigla": "takit-rete-radio-meshtastic-casa", "nome": "Rete radio: casa", "modulo": "rete-radio", "elencata": True},
+                  {"sigla": "takit-meteo-meteo", "nome": "Meteo", "modulo": "meteo"}]
+        testo = motore.blueprint_del_marchio("https://authentik.esempio.org", pagine, m)
+        self.assertEqual(re.findall(r'meta_icon: "https://authentik\.esempio\.org/takit-marca/icone/([a-z-]+)\.svg"', testo),
+                         ["console", "tak-portal"])          # non le pagine dei gateway (nascoste) ne' i moduli senza figura
+        self.assertNotIn("\t", testo)
+        for riga in testo.splitlines():
+            self.assertFalse(riga.rstrip() != riga, riga)
+
+
+if __name__ == "__main__":
+    unittest.main()
