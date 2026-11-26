@@ -600,7 +600,12 @@ def _controlla_copia(s, imp: Impianto, cifrata: str, chiave: str, lavoro: str) -
         posto = os.path.join(dentro, v["posto"])
         scritta = voci.get(v["posto"], {})
         quanti, byte = _peso(posto) if os.path.exists(posto) else (0, 0)
-        if not os.path.exists(posto) or quanti == 0:
+        # Una cartella che sul server c'e' ma e' vuota (i certificati di Node-RED prima di dargliene uno) e' un dato
+        # copiato, non un dato che manca: la copia l'ha scritto cosi' nell'inventario ("copiato", 0 file). Fino alla
+        # alfa.47 la verifica la dava per mancante e non passava (visto sul laboratorio con il collaudo, 26/11).
+        if quanti == 0 and scritta.get("stato") == "copiato" and scritta.get("file") == 0 and not scritta.get("perche"):
+            print(f"  ✔ {v['modulo']}: {v['nome']} (vuoto: sul server non c'era ancora niente)")
+        elif not os.path.exists(posto) or quanti == 0:
             problemi.append(f"{v['modulo']}: {v['nome']}")
             print(f"  ! {v['modulo']}: {v['nome']} NON c'è nella copia" + (f" ({scritta['perche']})" if scritta.get("perche") else ""))
         elif (quanti, byte) != (scritta.get("file"), scritta.get("byte")):

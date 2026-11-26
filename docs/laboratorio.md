@@ -979,6 +979,24 @@ Mai visto con un Authentik vero: letto sul sorgente 2026.8.6 che cosa accetta (v
    vero del file `takit-registrazione.yaml` (com'e' dalla alfa.44) e dei file del login riscritti da
    `motore.py sistema` durante l'aggiornamento dello stack.
 
+**Il primo collaudo su un server vero (26/11/2026, stack alfa.47, `60664fe`).** Andrea ha mandato
+`takit-collaudo.txt`: 17 secondi, 10 prove passate su 11, 12 controlli del server a posto su 12.
+
+- Visti funzionare per la prima volta su un server: il collaudo stesso e il suo file scaricato anche se non passa
+  (alfa.42); l'allarme da fuori impostato e raggiunto (`hc-ping.com`, alfa.41); TAK Portal 2.0.43 installato dalla
+  console, che parla con login e TAK Server 5.8-RELEASE-103; la federazione accesa sulla 9001 con il certificato
+  di `takserver.lab.takit.org`; la rete radio con lo script 1.23.0 (nessun gateway registrato); Node-RED 5.0.10
+  (0 flussi, nessun certificato); il blocco dei tentativi sull'ingresso dal terminale; le scadenze (la piu'
+  vicina tra 720 giorni); l'elenco LDAP dalla memoria (7 utenti, canali PROVA Main e PROVA Squadra); "Fai un backup
+  adesso" (51,4 MB cifrati, 12 secondi; il database del login pesa 262,9 MB prima della compressione).
+- **Non passata: "Verifica l'ultimo backup"**, con "mancano 1 dati dichiarati dalle schede: flussi: certificati".
+  Errore dello stack, non del server: la cartella dei certificati di Node-RED c'e' ma e' vuota, la copia la scrive
+  come "copiato, 0 file" e la verifica trattava zero file come dato mancante. Il backup era buono. Corretto con la
+  alfa.48 (`copie._controlla_copia`); il ripristino non era toccato (guarda `completa` dell'inventario).
+- Da guardare, gia' note: posta non in uso; nessun archivio dei backup fuori dal server.
+- Le ore nel file sono quelle del server, che e' sull'ora universale: un'ora indietro rispetto all'Italia d'inverno.
+- Da rifare con la alfa.48: atteso "Collaudo passato: ... 11 prove passate su 11".
+
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.

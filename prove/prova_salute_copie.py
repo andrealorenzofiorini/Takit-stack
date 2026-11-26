@@ -350,6 +350,25 @@ class Copie(Banco):
         self.assertEqual(self.zitto(copie.stato, imp)[0], 0)
         self.assertEqual(self.posta.arrivate, [])
 
+    def test_una_cartella_vuota_e_un_dato_copiato_non_un_dato_che_manca(self):
+        """Dal laboratorio, 26/11: "flussi: certificati (0 file)" copiato bene, e la verifica diceva che mancava."""
+        imp = self.prepara_dati()
+        for nome in ("ca/ca.pem", "server.pem"):
+            os.remove(os.path.join(self.dati, "carte", "certs", nome))
+        os.rmdir(os.path.join(self.dati, "carte", "certs", "ca"))
+        self.assertEqual(os.listdir(os.path.join(self.dati, "carte", "certs")), [])
+        codice, testo = self.zitto(copie.fai_copia, imp)
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("carte: certificati (0 file, 0 byte)", testo)
+        voce = lib.leggi_json(os.path.join(self.apri_ultima(imp), "inventario.json"))["voci"][0]
+        self.assertEqual((voce["nome"], voce["stato"], voce["file"], voce["perche"]), ("certificati", "copiato", 0, ""))
+        codice, testo = self.zitto(copie.verifica, imp)
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("✔ carte: certificati (vuoto: sul server non c'era ancora niente)", testo)
+        self.assertNotIn("NON c'è nella copia", testo)
+        self.assertNotIn("ERRORE", testo)
+        self.assertEqual(self.zitto(copie.stato, imp)[0], 0)
+
     def test_la_copia_e_cifrata(self):
         imp = self.prepara_dati()
         self.zitto(copie.fai_copia, imp)
