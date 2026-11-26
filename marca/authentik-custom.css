@@ -1,0 +1,16 @@
+/* takit, versione A "Quota": CSS personalizzato del brand in Authentik */
+:root,
+html[data-theme="dark"] {
+  --ak-global--Color--100: #F2F4F6;
+  --ak-global--BackgroundColor--100: #14181D;
+}
+body {
+  background-color: var(--ak-global--BackgroundColor--100);
+  color: var(--ak-global--Color--100);
+}
+/* Da provare sul server di prova: colore dei pulsanti principali.
+   Non e' una variabile documentata, puo' cambiare con gli aggiornamenti. */
+:root {
+  --pf-global--primary-color--100: #FF7A1A;
+  --pf-global--primary-color--200: #E0660C;
+}

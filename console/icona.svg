@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Console takit">
-<rect width="128" height="128" rx="26" fill="#1f3a5f"/>
-<g fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-<rect x="26" y="30" width="76" height="52" rx="7"/>
-<path d="M40 50l11 9-11 9"/><path d="M60 68h22"/>
-<path d="M48 100h32"/><path d="M64 82v18"/>
+<rect width="128" height="128" rx="26" fill="#14181d"/>
+<g fill="none" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M22 100L64 28l42 72z" stroke="#ff7a1a"/>
+<path d="M43 100l21-36l21 36" stroke="#f2f4f6"/>
+<path d="M56 100l8-13l8 13" stroke="#f2f4f6"/>
 </g></svg>

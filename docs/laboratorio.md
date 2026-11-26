@@ -923,6 +923,15 @@ immagini), quanto resta fermo il TAK Server, che risponda alla domanda della ver
 4. Se dopo cinque minuti il collegamento non c'e': Sistema, "Rileggi gli indirizzi dei moduli", poi di nuovo il
    passo 2. Se ancora manca, serve il rapporto per l'assistenza (dice se Authentik ha applicato
    `takit-registrazione.yaml`).
+
+**La alfa.45 in laboratorio: colori e marchio nuovi (dal 26/11).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.45`. Nessuna installazione da rifare.
+2. Ricarica la pagina (sul computer Ctrl+F5): fondo grigio ardesia, pulsante principale e scheda attiva arancio,
+   avvisi gialli, icona nuova (triangolo arancio) nel menu e nella scheda del browser.
+3. "Tema chiaro": l'arancio diventa piu' scuro, per restare leggibile sul bianco.
+4. La pagina del login (Authentik) e le icone delle applicazioni NON cambiano ancora: i file sono pronti nella
+   cartella `marca/` del repository, lo stack non li applica da solo (vedi `marca/LEGGIMI.md`).
 5. Mai provato con un Authentik vero: il file e' controllato solo contro lo schema di Authentik 2026.8.3.
 
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**

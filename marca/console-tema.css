@@ -1,0 +1,15 @@
+:root {
+  /* takit, versione A "Quota" */
+  --takit-ardesia: #14181D;   /* sfondo delle pagine */
+  --takit-pannello: #1E242B;  /* riquadri, testata */
+  --takit-linea: #2E3640;     /* bordi */
+  --takit-segnale: #FF7A1A;   /* colore del marchio, pulsante principale, scheda attiva */
+  --takit-cielo: #5BA8E6;     /* stato regolare, informazioni */
+  --takit-neve: #F2F4F6;      /* testo */
+  --takit-grigio: #A9B4C0;    /* testo secondario */
+  --takit-attenzione: #FFC02E; /* avvisi */
+  --takit-errore: #FF6B5E;     /* errori */
+  --takit-raggio: 14px;
+  --takit-font-titoli: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --takit-font-testo: "Inter", system-ui, sans-serif;
+}

@@ -265,8 +265,8 @@ class Telefono(unittest.TestCase):
         self.assertIn('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">', self.t)
         self.assertIn("padding-top:max(8px,env(safe-area-inset-top));", self.t)
         self.assertIn("main{padding:14px 14px calc(64px + env(safe-area-inset-bottom));", self.telefono)
-        self.assertIn('<meta name="theme-color" content="#121a28">', self.t)
-        self.assertIn("""const colore=document.querySelector('meta[name="theme-color"]');if(colore)colore.content=nome==="chiaro"?"#ffffff":"#121a28";""", self.t)
+        self.assertIn('<meta name="theme-color" content="#1e242b">', self.t)
+        self.assertIn("""const colore=document.querySelector('meta[name="theme-color"]');if(colore)colore.content=nome==="chiaro"?"#ffffff":"#1e242b";""", self.t)
         # chi ha chiesto meno movimento non vede scorrere il cassetto
         self.assertIn("@media (prefers-reduced-motion:reduce){#lato{transition:none!important}}", self.t)
 

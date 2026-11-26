@@ -1015,6 +1015,17 @@ il controllo di Authentik su quel passo guarda soltanto le voci ricevute e, senz
 rifiuta l'intero file. Il file era stato controllato contro lo schema, che questo non lo dice: andava letto anche
 `stages/identification/api.py`. Ora il file scrive anche `user_fields` (email, username: i valori di fabbrica).
 
+**Marchio e colori (26/11).** Andrea, 25/11 sera: "Abbiamo poi bisogno di un po' di customizzazione e branding
+della console, comprese le icone della pagina di authentik". Tra sei proposte ha scelto la "A" (26/11, 09:00):
+fondo ardesia `#14181d`, arancio `#ff7a1a` per marchio, pulsante principale e scheda attiva, giallo `#ffc02e` solo
+per gli avvisi; marchio = cima a curve di livello; icone delle applicazioni a riquadro bordato. Nome sul marchio:
+"takit", senza stemmi del Soccorso Alpino (lo stack sara' pubblicato). Con la alfa.45 la console usa colori e icona
+nuovi; i file per Authentik (logo, favicon, sfondo, icone, CSS) stanno in `marca/` e per ora si mettono a mano:
+farli applicare allo stack chiede di leggere sul sorgente di Authentik dove vuole i file e che cosa controlla sul
+brand (lezione della alfa.43), ed e' il passo dopo. La pagina non carica caratteri da fuori (regola di sicurezza
+della console): restano quelli del sistema.
+
+
 hCaptcha sulla richiesta di accesso: Andrea, 25/11 alle 17:11, "Per ora non mettiamola". Il modulo delle richieste
 resta aperto a chiunque, e ogni richiesta va comunque approvata. Da riprendere se arrivano richieste fasulle (TAK
 Portal lo prevede: due chiavi nelle sue impostazioni, `HCAPTCHA_SITE_KEY` e `HCAPTCHA_SECRET_KEY`).
