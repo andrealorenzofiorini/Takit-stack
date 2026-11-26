@@ -139,7 +139,12 @@ def fai_zip(percorso, nome, versione, in_piu=()):
                               ("tak/TAKIgniteConfig.example.xml", "<ignite/>\n"), ("tak/configureInDocker.sh", "#!/bin/sh\n"),
                               ("tak/certs/cert-metadata.sh", "COUNTRY=US\nSTATE=${STATE}\n"), ("tak/certs/makeCert.sh", "#!/bin/sh\n"),
                               ("tak/db-utils/SchemaManager.jar", "jar " + versione + "\n"),
-                              ("tak/retention/retention-policy.yml", "dataRetentionMap: {}\n"), *in_piu):
+                              # come nel pacchetto vero (copyFullRetentionServiceSpec nel sorgente pubblico): le regole
+                              # in conf/retention, in retention solo gli script, e l'elenco degli archivi delle missioni
+                              ("tak/conf/retention/retention-policy.yml", "dataRetentionMap: {}\n"),
+                              ("tak/conf/retention/retention-service.yml", 'cronExpression: "-"\n'),
+                              ("tak/retention/takserver-retention.sh", "#!/bin/sh\n"),
+                              ("tak/mission-archive/mission-store.yml", "missionArchiveStoreEntries:\n"), *in_piu):
             z.writestr(f"{nome}/{dentro}", testo)
 
 
@@ -180,7 +185,9 @@ class Banco(unittest.TestCase):
         self.scrivi(os.path.join(tak, "UserAuthenticationFile.xml"), '<UserAuthenticationFile><User identifier="admin"/>'
                                                                      '</UserAuthenticationFile>\n')
         self.scrivi(os.path.join(tak, "TAKIgniteConfig.xml"), "<ignite vecchia/>\n")
-        self.scrivi(os.path.join(tak, "retention", "retention-policy.yml"), "dataRetentionMap: {cot: 30}\n")
+        self.scrivi(os.path.join(tak, "conf", "retention", "retention-policy.yml"), "dataRetentionMap: {cot: 2592000}\n")
+        self.scrivi(os.path.join(tak, "conf", "retention", "retention-service.yml"), 'cronExpression: "0 30 2 * * *"\n')
+        self.scrivi(os.path.join(tak, "mission-archive", "mission-store.yml"), "missionArchiveStoreEntries:\n- una\n")
         self.scrivi(os.path.join(tak, "mission-archive", "missione-1.zip"), "missione archiviata\n")
         self.scrivi(os.path.join(tak, "logs", "takserver-messaging.log"), "registro della 5.8\n")
         for p in ("messaging", "api"):
@@ -333,8 +340,14 @@ class Aggiornamento(Banco):
         configurazione = self.leggi(os.path.join(tak, "CoreConfig.xml"))
         self.assertIn("voce scritta su questo server", configurazione)
         self.assertIn(f'password="{SEGRETI["TAK_DB_PASSWORD"]}"', configurazione)      # scritta come all'installazione
-        self.assertEqual(self.leggi(os.path.join(tak, "retention", "retention-policy.yml")), "dataRetentionMap: {cot: 30}\n")
+        # le regole impostate su questo server restano, anche se il pacchetto nuovo porta le sue (tutto "per sempre")
+        self.assertEqual(self.leggi(os.path.join(tak, "conf", "retention", "retention-policy.yml")),
+                         "dataRetentionMap: {cot: 2592000}\n")
+        self.assertEqual(self.leggi(os.path.join(tak, "conf", "retention", "retention-service.yml")),
+                         'cronExpression: "0 30 2 * * *"\n')
+        self.assertTrue(os.path.isfile(os.path.join(tak, "retention", "takserver-retention.sh")))   # gli script: i nuovi
         self.assertTrue(os.path.isfile(os.path.join(tak, "mission-archive", "missione-1.zip")))
+        self.assertIn("- una", self.leggi(os.path.join(tak, "mission-archive", "mission-store.yml")))
         self.assertFalse(os.path.exists(os.path.join(tak, "TAKIgniteConfig.xml")))      # la versione nuova lo rifa'
         self.assertEqual(os.listdir(os.path.join(tak, "logs")), [])                     # i registri restano con la 5.8
         self.assertIn("COUNTRY=IT", self.leggi(os.path.join(tak, "certs", "cert-metadata.sh")))
@@ -965,7 +978,8 @@ class AttrezziDelPacchetto(unittest.TestCase):
         self.assertEqual(pt.versione_aperta(aperto), "5.9-RELEASE-7")
         self.assertTrue(os.path.isfile(os.path.join(aperto, "docker", "Dockerfile.hardened-takserver")))
         self.assertEqual(pacchetto.nomi_in_tak(z), {"version.txt", "CoreConfig.example.xml", "TAKIgniteConfig.example.xml",
-                                                    "configureInDocker.sh", "certs", "db-utils", "retention"})
+                                                    "configureInDocker.sh", "certs", "db-utils", "retention", "conf",
+                                                    "mission-archive"})
         with self.assertRaises(FileExistsError):
             pt.apri(z, aperto)                                                     # mai sopra una cartella che c'e'
 
@@ -1103,6 +1117,33 @@ class SchedaDelTakServer(unittest.TestCase):
             self.assertLessEqual(pacchetto.TEMPI[comando] + 120, a["minuti_massimi"] * 60, aid)
             with open(os.path.join(RADICE, "moduli", "nucleo-tak", a["file"])) as f:
                 self.assertIn(f"pacchetto.py\" {comando} --impianto", f.read())
+
+
+class LeRegoleDiConservazione(unittest.TestCase):
+    """Le regole impostate con "Imposta la conservazione dei dati" stanno in tak/conf/retention (sorgente pubblico:
+    `@PropertySource("file:conf/retention/retention-policy.yml")`, e /opt/tak e' la cartella di lavoro). Il backup e il
+    passaggio a un pacchetto nuovo devono guardare li': fino alla alfa.50 il primo non le salvava e il secondo cercava in
+    tak/retention, dove il pacchetto tiene solo gli script."""
+
+    def test_backup_e_pacchetto_nuovo_guardano_la_stessa_cartella(self):
+        with open(os.path.join(RADICE, "moduli", "nucleo-tak", "modulo.json"), encoding="utf-8") as f:
+            dati = [d for d in json.load(f)["dati"] if d["nome"] == "conservazione"]
+        self.assertEqual([(d["tipo"], d["percorso"]) for d in dati], [("cartella", "pacchetto-aperto/tak/conf/retention")])
+        self.assertEqual(sorted(q for q in pacchetto.DA_PORTARE if "retention" in q),
+                         ["conf/retention/mission-archiving-config.yml", "conf/retention/retention-policy.yml",
+                          "conf/retention/retention-service.yml"])
+        self.assertIn("mission-archive", pacchetto.DA_PORTARE)
+
+    def test_quello_che_passa_al_pacchetto_nuovo(self):
+        tak = os.path.join(finto.cartella_temporanea(self), "tak")
+        for nome in ("CoreConfig.xml", "conf/retention/retention-policy.yml", "conf/altro.txt", "retention/takserver-retention.sh",
+                     "mission-archive/missione-1.zip", "logs/x.log", "creato-dal-server/x"):
+            os.makedirs(os.path.dirname(os.path.join(tak, nome)), exist_ok=True)
+            with open(os.path.join(tak, nome), "w", encoding="utf-8") as f:
+                f.write("x")
+        nel_nuovo = {"CoreConfig.example.xml", "conf", "retention", "mission-archive", "certs", "db-utils"}
+        self.assertEqual(pacchetto.da_portare(tak, nel_nuovo),
+                         ["CoreConfig.xml", "conf/retention/retention-policy.yml", "mission-archive", "creato-dal-server"])
 
 
 if __name__ == "__main__":

@@ -1063,6 +1063,20 @@ scarico, riapertura con la chiave del server. Resta da sapere se Andrea ha scari
 6. Sul laboratorio non c'e' niente da cancellare (19 MB, dati di dieci giorni): che la pulizia cancelli davvero si
    vedra' quando ci saranno dati piu' vecchi di 30 giorni, guardando la grandezza del database nel collaudo.
 
+**Fatto, 26/11/2026 alle 20:32**: Andrea, "Ok grazie impostato". Le righe non le ha mandate: vale che il pulsante,
+se rileggendo non trova le regole chieste, finisce in errore. E' la prima volta contro un TAK Server 5.8 vero.
+
+**La alfa.51 in laboratorio: le regole di conservazione nei backup (dal 26/11 sera).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.51`. Nessuna installazione da rifare.
+2. Backup, "Fai un backup adesso". Atteso: completo, con una voce in piu' del TAK Server ("conservazione", tre file
+   piccoli). Se dice "incompleto ... non c'è .../tak/conf/retention", il pacchetto 5.8 vero tiene le regole altrove:
+   mandare la riga.
+3. "Rimetti un backup" (prova della beta), dopo il passo 2: alla fine "Controlla il database del TAK Server" deve
+   dire ancora "✔ Conservazione dei dati: posizioni 30 giorni, chat 30 giorni".
+4. La parte sul pacchetto nuovo si vede solo alla prova "Aggiorna il TAK Server al pacchetto caricato": dopo, lo
+   stesso controllo deve dire ancora 30 e 30.
+
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.

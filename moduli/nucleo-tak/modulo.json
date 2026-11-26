@@ -24,6 +24,7 @@
     {"nome": "certificati", "tipo": "cartella", "nota": "Certificati e chiavi della CA. Persi questi, tutti i dispositivi rifanno l'arruolamento.", "percorso": "pacchetto-aperto/tak/certs/files"},
     {"nome": "CoreConfig.xml", "tipo": "file", "nota": "Configurazione del server.", "percorso": "pacchetto-aperto/tak/CoreConfig.xml"},
     {"nome": "UserAuthenticationFile.xml", "tipo": "file", "nota": "Permessi dei certificati di servizio.", "percorso": "pacchetto-aperto/tak/UserAuthenticationFile.xml"},
+    {"nome": "conservazione", "tipo": "cartella", "nota": "Per quanti giorni il TAK Server tiene posizioni e chat (pulsante \"Imposta la conservazione dei dati\").", "percorso": "pacchetto-aperto/tak/conf/retention"},
     {"nome": "cot", "tipo": "database", "nota": "Dati TAK: posizioni, chat, missioni, pacchetti.", "esporta": "copie/esporta-db.sh", "rimetti": "copie/rimetti-db.sh"},
     {"nome": "programmi", "tipo": "cartella", "nota": "Quali programmi hanno un certificato, con il loro canale e che cosa possono fare: senza, la console non li elenca più (i certificati restano validi).", "esporta": "copie/esporta-programmi.sh", "rimetti": "copie/rimetti-programmi.sh"}
   ],

@@ -769,8 +769,8 @@ pacchetto caricato"**: da mezz'ora a un'ora, con il TAK Server fermo solo per lo
 2. **Un backup dello stack**, se i backup sono impostati.
 3. **La preparazione, mentre il TAK Server lavora.** Il pacchetto nuovo si apre accanto a quello in uso
    (`pacchetto-nuovo`) e riceve quello che è di questo server: `CoreConfig.xml`, `UserAuthenticationFile.xml`,
-   `certs/files`, le regole su quanto tenere i dati (`retention/*.yml`, si cambiano dalla pagina del TAK Server) e le
-   cartelle create dal TAK Server che il pacchetto nuovo non ha. Non i registri, che restano con il pacchetto di
+   `certs/files`, le regole su quanto tenere i dati (`conf/retention/*.yml`: le imposta "Imposta la conservazione dei
+   dati"), le missioni archiviate (`mission-archive`) e le cartelle create dal TAK Server che il pacchetto nuovo non ha. Non i registri, che restano con il pacchetto di
    prima, e non `TAKIgniteConfig.xml`, che la versione nuova rifà dal suo esempio. La configurazione si scrive come
    all'installazione; le due immagini si costruiscono da capo (`--pull --no-cache`, etichetta il nome del pacchetto).
    Poi si guarda che il database nuovo usi la stessa versione principale di PostgreSQL dei dati: se no, ci si ferma.

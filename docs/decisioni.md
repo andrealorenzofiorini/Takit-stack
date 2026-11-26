@@ -1115,5 +1115,21 @@ giorni per posizioni e chat, missioni e file per sempre. Andrea, alle 20:01: "Pe
   `/service/schedule`, pulizia ogni notte alle 02:30 dell'orologio del TAK Server): a cancellare e' il TAK Server;
 - e' l'unica aggiunta fatta dopo il blocco delle funzioni, oltre all'Hub ICARO: serve a un server che deve reggersi
   da solo. Pulsanti per modulo: da 12 a 16 al massimo (il TAK Server ne ha 13);
-- limite noto: le regole stanno in `conf/retention/*.yml` del pacchetto, che oggi non va nei backup. Dopo un
-  ripristino su un server nuovo il controllo del database dice di nuovo "per sempre" e il pulsante va ripremuto.
+- limite noto, **tolto con la alfa.51**: le regole stanno in `conf/retention/*.yml` del pacchetto, che non andava nei
+  backup.
+
+**Le regole di conservazione non si perdono (alfa.51, 26/11/2026).** Andrea, alle 20:32: "impostato" (30 e 30 sul
+laboratorio, con il TAK Server 5.8 vero: le domande lette sul sorgente 5.7 valgono anche li'). Guardando dove
+mettere le regole nei backup e' venuto fuori un errore piu' vecchio, della alfa.27:
+
+- **nei backup**: il TAK Server ha un dato in piu', "conservazione", la cartella `tak/conf/retention`. Un backup
+  fatto prima non ce l'ha e si rimette lo stesso (le regole restano quelle di adesso);
+- **a un pacchetto nuovo del TAK Server**: "Aggiorna il TAK Server al pacchetto caricato" cercava le regole in
+  `tak/retention/*.yml`. Li' il pacchetto tiene solo gli script; le regole sono in `tak/conf/retention` (sorgente
+  pubblico: `file:conf/retention/retention-policy.yml`, e la regola di costruzione `copyFullRetentionServiceSpec`).
+  Con il pacchetto vero le regole sarebbero tornate a "per sempre" senza dirlo, e le missioni archiviate
+  (`tak/mission-archive`, che il pacchetto nuovo ha gia' come cartella) sarebbero rimaste con il pacchetto di prima.
+  Ora passano tutte e due: sono i file che anche l'aggiornamento ufficiale mette da parte e rimette;
+- la prova non se n'era accorta perche' il pacchetto finto era fatto come lo immaginava il codice. Ora il pacchetto
+  finto ha la forma di quello vero, letta sul sorgente. **Lezione**: un finto costruito sulle stesse ipotesi del
+  codice non prova le ipotesi; la forma del pacchetto vero va letta (o chiesta al laboratorio) prima.

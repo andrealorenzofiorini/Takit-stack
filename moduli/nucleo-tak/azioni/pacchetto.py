@@ -79,9 +79,13 @@ IMMAGINI = (("takit/tak-db", "docker/Dockerfile.hardened-takserver-db", "l'immag
             ("takit/takserver", "docker/Dockerfile.hardened-takserver", "l'immagine del TAK Server"))
 # Quello che e' di questo server dentro la cartella del pacchetto e passa al pacchetto nuovo. La guida, per Docker:
 # i certificati (tak/certs/files) e UserAuthenticationFile.xml; poi la configurazione, e le regole su quanto tenere i
-# dati che l'amministratore puo' cambiare dalla pagina del TAK Server (retention).
-DA_PORTARE = ("CoreConfig.xml", "UserAuthenticationFile.xml", "certs/files", "retention/retention-policy.yml",
-              "retention/retention-service.yml", "retention/mission-archiving-config.yml")
+# dati che l'amministratore cambia dalla pagina del TAK Server o dal pulsante "Imposta la conservazione dei dati"
+# (conf/retention), con le missioni archiviate (mission-archive). Sono i file che anche l'aggiornamento ufficiale del
+# pacchetto di sistema mette da parte e rimette (takserver-package/build.gradle nel sorgente pubblico). Fino alla
+# 2.0.0-alfa.50 qui c'era scritto retention/*.yml: in quella cartella il pacchetto tiene solo gli script, e le regole
+# sarebbero tornate a "per sempre" a ogni pacchetto nuovo.
+DA_PORTARE = ("CoreConfig.xml", "UserAuthenticationFile.xml", "certs/files", "conf/retention/retention-policy.yml",
+              "conf/retention/retention-service.yml", "conf/retention/mission-archiving-config.yml", "mission-archive")
 # Le altre cose che il TAK Server ha creato lavorando (cartelle o file che nel pacchetto nuovo non ci sono) passano anche
 # loro, tranne queste: i registri restano con il pacchetto di prima, e TAKIgniteConfig.xml la versione nuova lo rifa'
 # dal suo esempio
