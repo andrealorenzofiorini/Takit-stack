@@ -76,6 +76,15 @@ class Schede(unittest.TestCase):
         self.assertTrue(os.access(os.path.join(RADICE, "moduli", "sistema", "azioni", "collaudo.sh"), os.X_OK))
 
 
+class Indirizzi(unittest.TestCase):
+    def test_gli_indirizzi_di_posta_si_accorciano_e_il_resto_no(self):
+        self.assertEqual(collaudo.senza_indirizzi("Arriva a: Anna.Bianchi+tak@posta.esempio.org, b@x.it."),
+                         "Arriva a: A…@posta.esempio.org, b…@x.it.")
+        for resta in ("https://utente@host/percorso", "root@127.0.0.1", "cn=adm_ldapservice,ou=users", "takit-20261126.tar.gz.gpg",
+                      "takserver.lab.takit.org:8089"):
+            self.assertEqual(collaudo.senza_indirizzi(resta), resta)
+
+
 class Verdetto(unittest.TestCase):
     def test_sotto_il_verdetto_ci_stanno_sei_righe_e_del_resto_si_dice_quanto_e(self):
         no, guarda = [f"✖ cosa {i}" for i in range(12)], [f"! nota {i}" for i in range(9)]
@@ -118,7 +127,8 @@ class IlCollaudo(Banco):
         grezzi = {
             "moduli/base/azioni/bene.sh": 'echo "utente $TAKIT_UTENTE, collaudo $TAKIT_COLLAUDO"\necho "== In breve"\necho "✔ La base risponde."\n',
             "moduli/base/azioni/altro.sh": "touch \"$TAKIT_DATI/NON-DOVEVA-PARTIRE\"\n",
-            "moduli/posta-finta/azioni/male.sh": ('echo "provo con la chiave un-segreto-da-non-mostrare"\necho "== In breve"\n'
+            "moduli/posta-finta/azioni/male.sh": ('echo "provo con la chiave un-segreto-da-non-mostrare"\n'
+                                                  'echo "  - Arriva a: mario.rossi@esempio.it"\necho "== In breve"\n'
                                                   'echo "ERRORE: il fornitore rifiuta il nome utente."\necho "  Controlla la chiave."\nexit 1\n'),
             "moduli/posta-finta/azioni/nota.sh": 'echo "== In breve"\necho "! Il certificato scade tra 40 giorni."\necho "✔ Gli altri sono a posto."\n',
             "moduli/assente/azioni/mai.sh": "touch \"$TAKIT_DATI/NON-DOVEVA-PARTIRE\"\n",
@@ -162,6 +172,9 @@ class IlCollaudo(Banco):
         self.assertNotIn("utente takit-collaudo", testo)
         self.assertIn("   | provo con la chiave", intero)
         self.assertNotIn("un-segreto-da-non-mostrare", intero + testo)
+        # il file si manda a chi cura lo stack: gli indirizzi di posta delle persone ci stanno accorciati
+        self.assertIn("   |   - Arriva a: m…@esempio.it", intero)
+        self.assertNotIn("mario.rossi", intero + testo)
         self.assertEqual(os.stat(file).st_mode & 0o777, 0o600)
 
     def test_passa_quando_tutto_risponde(self):

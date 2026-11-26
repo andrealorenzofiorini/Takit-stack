@@ -368,6 +368,12 @@ class Copie(Banco):
         self.assertNotIn("NON c'è nella copia", testo)
         self.assertNotIn("ERRORE", testo)
         self.assertEqual(self.zitto(copie.stato, imp)[0], 0)
+        # dentro il collaudo la verifica non ripete che manca l'archivio fuori: lo ha appena detto la copia
+        self.assertIn("Non c'è un archivio fuori dal server", testo)
+        with mock.patch.dict(os.environ, {"TAKIT_COLLAUDO": "1"}):
+            codice, testo = self.zitto(copie.verifica, imp)
+        self.assertEqual(codice, 0, testo)
+        self.assertNotIn("Non c'è un archivio fuori dal server", testo)
 
     def test_la_copia_e_cifrata(self):
         imp = self.prepara_dati()

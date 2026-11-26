@@ -1028,6 +1028,16 @@ lanciato dallo stack, `UserManager.jar certmod -og` e la preparazione dei file i
 che il TAK Server, con gli utenti letti dal login, faccia entrare quel certificato nel canale (lo dice "Controlla
 Node-RED", che prova il collegamento TLS da dentro Node-RED, e fino in fondo solo un flusso vero).
 
+**Terzo collaudo, con posta e certificato di Node-RED (26/11/2026, 18:02, alfa.48).** "✔ Collaudo passato: 12 moduli
+rispondono, 12 prove passate su 12", 19 secondi. Novita' rispetto al secondo: la posta risponde ("ultima email
+consegnata") e ha la sua prova ("consegnata a smtp-relay.brevo.com per 1 destinatario"); **"prova-flussi: ... da
+Node-RED il TAK Server lo accetta"**, cioe' il TAK Server 5.8, con gli utenti letti dal login, fa entrare il
+certificato di un programma registrato con `certmod -og` (era la voce rimasta aperta); nel backup "flussi:
+certificati" ha 3 file e il registro dei programmi 10 KB. Due cose corrette dopo aver letto il file (alfa.49):
+l'avviso sull'archivio fuori dal server usciva due volte (dalla copia e dalla verifica: nel collaudo la verifica
+non lo ripete); nel file c'era per intero l'indirizzo di posta a cui arrivano gli avvisi (il file si manda a chi
+cura lo stack: gli indirizzi di posta ci stanno accorciati, `a…@dominio`).
+
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.

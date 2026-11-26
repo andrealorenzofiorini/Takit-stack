@@ -676,7 +676,8 @@ def _verifica(imp: Impianto) -> int:
     else:
         print(f"✔ La copia {ultima} si riapre e contiene tutti i dati che le schede dichiarano.")
     if not a:
-        print("! Non c'è un archivio fuori dal server: se si perde il server, si perdono anche i backup.")
+        if os.environ.get("TAKIT_COLLAUDO") != "1":      # nel collaudo lo ha gia' detto la copia fatta un attimo prima
+            print("! Non c'è un archivio fuori dal server: se si perde il server, si perdono anche i backup.")
     elif errore_fuori:
         print(f"ERRORE: la copia fuori dal server{' ' + fuori if fuori else ''} non va: {errore_fuori}.")
         codice = 1

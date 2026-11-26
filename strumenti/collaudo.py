@@ -16,6 +16,7 @@ backup, un telefono vero) lo elenca.
 """
 import argparse
 import os
+import re
 import sys
 import time
 from typing import List, Optional, Tuple
@@ -87,6 +88,15 @@ def poche(non_va: List[str], da_guardare: List[str], spazio: int = RIGHE_DEL_VER
     quante = len(da_guardare) - len(mostrate)
     return righe + mostrate + [("! e altre " if mostrate else "! ") + (f"{quante} cose" if quante > 1 else "una cosa")
                                + " da guardare (nei dettagli e nel file)"]
+
+
+RE_INDIRIZZO_DI_POSTA = re.compile(r"\b([A-Za-z0-9])[A-Za-z0-9._%+-]*@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})\b")
+
+
+def senza_indirizzi(testo: str) -> str:
+    """Il file del collaudo si manda a chi cura lo stack: gli indirizzi di posta delle persone ci stanno accorciati
+    (a…@esempio.it). Chi amministra li vede per intero nel risultato del pulsante "Manda un'email di prova"."""
+    return RE_INDIRIZZO_DI_POSTA.sub(lambda m: f"{m.group(1)}…@{m.group(2)}", testo)
 
 
 def tante(n: int, di: int) -> str:
@@ -181,7 +191,7 @@ def collauda(imp: Impianto, consegna: Optional[str] = None) -> int:
                                         ambiente_azione(imp, mid, cartella, utente,
                                                         {"TAKIT_INTERFACCE_PRONTE": pronte, "TAKIT_COLLAUDO": "1"}),
                                         None, attesa=int(min(attesa, resta)), nascosti=segreti)
-        uscita = nascondi_segreti(uscita, segreti)
+        uscita = senza_indirizzi(nascondi_segreti(uscita, segreti))
         righe = in_breve(uscita)
         if codice == 0:
             passate += 1
