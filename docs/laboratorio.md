@@ -1038,6 +1038,15 @@ l'avviso sull'archivio fuori dal server usciva due volte (dalla copia e dalla ve
 non lo ripete); nel file c'era per intero l'indirizzo di posta a cui arrivano gli avvisi (il file si manda a chi
 cura lo stack: gli indirizzi di posta ci stanno accorciati, `a…@dominio`).
 
+**L'archivio dei backup fuori dal server, con Cloudflare R2 vero (26/11/2026, 19:44).** Andrea ha creato un
+contenitore apposta per il laboratorio (`takit-lab-backup`) e una chiave valida solo li' ("Object Read & Write"),
+poi "Imposta l'archivio fuori dal server": "Archivio impostato e provato ... (mandato, riscaricato e cancellato un
+file di prova)", cartella `copie/lab.takit.org/`, ultime 30 copie. E' la prima prova di `strumenti/archivio_s3.py`
+(firme, invio, scarico, cancellazione) contro R2 vero: finora solo contro un archivio finto e le firme d'esempio di
+AWS. La prima chiave e' andata persa prima di incollarla (il segreto si vede una volta sola): tolta e rifatta.
+Da fare subito dopo: "Fai un backup adesso", "Verifica l'ultimo backup" (deve riscaricare la copia da R2) e
+"Scarica la chiave dei backup".
+
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.
