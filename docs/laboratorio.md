@@ -995,7 +995,11 @@ Mai visto con un Authentik vero: letto sul sorgente 2026.8.6 che cosa accetta (v
   alfa.48 (`copie._controlla_copia`); il ripristino non era toccato (guarda `completa` dell'inventario).
 - Da guardare, gia' note: posta non in uso; nessun archivio dei backup fuori dal server.
 - Le ore nel file sono quelle del server, che e' sull'ora universale: un'ora indietro rispetto all'Italia d'inverno.
-- Da rifare con la alfa.48: atteso "Collaudo passato: ... 11 prove passate su 11".
+- **Rifatto con la alfa.48 (`97bf184`) il 26/11/2026 alle 16:30: "✔ Collaudo passato: 11 moduli rispondono, 11
+  prove passate su 11"**, 17 secondi. "Verifica l'ultimo backup" passa, con la riga "flussi: certificati (vuoto: sul
+  server non c'era ancora niente)". Restano le tre cose da guardare: posta non in uso, e due volte la stessa
+  (nessun archivio dei backup fuori dal server: lo dicono sia la copia sia la verifica; da unire in una riga sola).
+  E' il primo stato del laboratorio verificato tutto insieme: da qui si riparte per le prove a mano.
 
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
