@@ -1049,6 +1049,20 @@ completa, e "anche la copia fuori dal server piu' recente ... e' stata scaricata
 stesse dodici voci, 263,6 MB il database del login). Quindi il giro intero funziona con R2 vero: copia, invio,
 scarico, riapertura con la chiave del server. Resta da sapere se Andrea ha scaricato la chiave dei backup.
 
+**La alfa.50 in laboratorio: la conservazione dei dati (dal 26/11 sera).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.50`. Nessuna installazione da rifare.
+2. TAK Server, "Controlla il database del TAK Server". Atteso, in fondo: "! Conservazione dei dati: il TAK Server
+   tiene posizioni e chat per sempre ...". Se dice "non letta (...)", mandare la riga com'e'.
+3. TAK Server, "Imposta la conservazione dei dati": 30 e 30, conferma. Atteso: "prima: posizioni per sempre, chat per
+   sempre, pulizia mai", poi "✔ Il TAK Server tiene le posizioni per 30 giorni e le chat per 30 giorni".
+4. Di nuovo "Controlla il database": "✔ Conservazione dei dati: posizioni 30 giorni, chat 30 giorni; missioni e file
+   restano. La pulizia parte ogni notte." La stessa riga compare nel collaudo.
+5. Mai provato con un TAK Server vero: le domande sono lette sul sorgente 5.7 (`RetentionApi.java`). Se il 5.8
+   risponde diverso, il pulsante lo dice ("rileggendo le regole non sono quelle chieste") e non resta a meta'.
+6. Sul laboratorio non c'e' niente da cancellare (19 MB, dati di dieci giorni): che la pulizia cancelli davvero si
+   vedra' quando ci saranno dati piu' vecchi di 30 giorni, guardando la grandezza del database nel collaudo.
+
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.

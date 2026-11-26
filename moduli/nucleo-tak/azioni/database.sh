@@ -10,6 +10,7 @@
 # Copyright (C) 2026 Andreas Johansson, TAKWERX; AGPL-3.0-or-later): avviso a 25 GB, errore a 40 GB, pulizia
 # sopra un milione di righe morte. Riscritto il 19/11/2026 per un database che gira in un contenitore.
 # NON presi da li', apposta: la cancellazione a pezzi dei dati scaduti e la compattazione con pg_repack.
+# Dalla alfa.50 dice anche per quanto tempo il TAK Server tiene i dati (conservazione.py riga).
 set -uo pipefail
 D=${TAKIT_DOCKER:-docker}
 DB=${TAKIT_GUARDIA_DB:-takit-nucleo-tak-db-1}
@@ -54,4 +55,9 @@ case "$pulito" in
   fallita) echo "ERRORE: la pulizia ordinaria non e' riuscita ($morte righe cancellate da ripulire)."; codice=1 ;;
   *)       echo "  Righe cancellate da ripulire: $morte (la pulizia parte sopra un milione)." ;;
 esac
+# Per quanto tempo il TAK Server tiene i dati: di fabbrica per sempre. Una riga sola, che non fa mai fallire il
+# controllo (se il TAK Server non risponde lo dicono gia' gli altri controlli).
+if [ -n "${TAKIT_IMPIANTO:-}" ]; then
+  timeout 45 python3 "$(dirname "$0")/conservazione.py" riga --impianto "$TAKIT_IMPIANTO" 2>/dev/null || true
+fi
 exit "$codice"

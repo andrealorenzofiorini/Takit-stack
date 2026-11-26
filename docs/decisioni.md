@@ -1099,3 +1099,21 @@ beta. Andrea, alle 16:40: "Aprs lo possiamo fare dopo senza problemi, hub Icaro 
   certificato per un programma, aggiornamento del pacchetto del TAK Server, spegnimento con avviso) e una settimana
   di laboratorio acceso senza correzioni. Per la stabile: installazione da zero su un secondo server con ripristino,
   federazione con quel server, un telefono vero, un gateway radio vero, le cose "prima di un server vero".
+
+**La conservazione dei dati del TAK Server (alfa.50, 26/11/2026).** Andrea, alle 19:55: "sul server tak ufficiale e
+su infratak c'e' tutta una parte che serve a non far crescere i database all'infinito. Penso sarebbe una buona cosa
+sapere cosa fa e se e' utile". Letto sul sorgente pubblico 5.7 e su infra-TAK: il TAK Server ha uno strumento suo
+(Data Retention) che di fabbrica tiene tutto per sempre e non parte mai; infra-TAK aggiunge il controllo della
+grandezza e la pulizia ordinaria (gia' presi il 19/11), piu' la cancellazione a pezzi quando la pulizia ufficiale si
+blocca e la compattazione con pg_repack (non presi: servono a database di decine di GB e non si scrivono senza uno
+su cui provarli). Quello che mancava allo stack non e' di infra-TAK: e' impostare la regola. Proposta di Claude: 30
+giorni per posizioni e chat, missioni e file per sempre. Andrea, alle 20:01: "Per il momento va bene".
+
+- "Controlla il database del TAK Server" dice anche che cosa e' impostato, e lo segnala se e' "per sempre";
+- pulsante "Imposta la conservazione dei dati" (pagina del TAK Server): giorni per le posizioni, giorni per le chat
+  (0 = per sempre), con conferma. Lo stack imposta lo strumento ufficiale (`/Marti/api/retention/policy` e
+  `/service/schedule`, pulizia ogni notte alle 02:30 dell'orologio del TAK Server): a cancellare e' il TAK Server;
+- e' l'unica aggiunta fatta dopo il blocco delle funzioni, oltre all'Hub ICARO: serve a un server che deve reggersi
+  da solo. Pulsanti per modulo: da 12 a 16 al massimo (il TAK Server ne ha 13);
+- limite noto: le regole stanno in `conf/retention/*.yml` del pacchetto, che oggi non va nei backup. Dopo un
+  ripristino su un server nuovo il controllo del database dice di nuovo "per sempre" e il pulsante va ripremuto.

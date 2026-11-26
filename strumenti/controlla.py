@@ -74,7 +74,7 @@ RE_FILE_ELENCO = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,60}\.json$")
 RE_FILE_AZIONE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}(/[a-z0-9][a-z0-9._-]{0,60}){0,3}\.sh$")
 RE_ARGOMENTO = re.compile(r"^--[a-z0-9][a-z0-9-]{0,40}(=[A-Za-z0-9:/._-]{0,200})?$")
 RE_URL = re.compile(r"^https://[A-Za-z0-9.-]{1,120}(:[0-9]{1,5})?(/[A-Za-z0-9._~/?#&=%-]{0,200})?$")
-AZIONI_MASSIME = 12
+AZIONI_MASSIME = 16       # erano 12 fino alla alfa.49: il TAK Server ne ha 13 con la conservazione dei dati
 
 CHIAVI_MODULO = {
     "formato": int, "id": str, "nome": str, "descrizione": str, "tipo": str, "stato": str,

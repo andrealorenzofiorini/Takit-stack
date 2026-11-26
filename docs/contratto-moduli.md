@@ -105,7 +105,7 @@ I pulsanti del modulo nella console. Ogni pulsante lancia un file `.sh` che sta 
 | `conferma` | Facoltativa. La frase mostrata prima di procedere: il pulsante finisce tra le "Azioni delicate" |
 | `minuti_massimi` | Facoltativa, dal formato 9. Per quanti minuti il pulsante può lavorare, da 16 a 90 (senza, 15 come tutti). Per un lavoro lungo come rimettere un backup |
 
-Al massimo 12 pulsanti per modulo. In un pulsante una voce sconosciuta è un errore, non un avviso: gira come
+Al massimo 16 pulsanti per modulo (12 fino alla alfa.49). In un pulsante una voce sconosciuta è un errore, non un avviso: gira come
 amministratore, quindi niente si ignora in silenzio. Le regole complete sono in [console.md](console.md).
 
 #### Pulsanti che chiedono qualcosa, lasciano un file o ne ricevono uno (formati 4 e 11)
