@@ -50,5 +50,6 @@ La scritta "takit" del logo è in Inter Bold (licenza OFL), convertita in tracci
 
 - I colori del login passano da variabili che Authentik non documenta: una sua versione nuova può cambiarle. Se
   succede si vedono i colori di fabbrica, il login continua a funzionare.
-- Authentik 2026.8 tiene i file caricati dalla sua pagina in `/data/media`, cartella che lo stack non conserva:
-  per questo le figure non passano dal suo deposito ma dall'ingresso.
+- Le figure non passano dal deposito dei file di Authentik ma dall'ingresso: sullo stack il caricamento di file
+  dalla pagina di Authentik è con ogni probabilità spento (vedi `docs/decisioni.md`), e così il marchio arriva con
+  il repository, senza passi a mano.

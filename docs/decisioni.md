@@ -1029,9 +1029,14 @@ della console): restano quelli del sistema.
 - le figure non passano dal deposito dei file di Authentik: l'ingresso le pubblica dalla cartella `marca/` sotto
   l'indirizzo del login (`/takit-marca/`, solo `.svg` e `.png`), e ad Authentik si danno indirizzi `https://` interi.
   Letto sul sorgente 2026.8.6: `admin/files/validation.py` e `backends/passthrough.py` li accettano cosi' come sono,
-  e `%(theme)s` diventa `light` o `dark`. Il deposito di Authentik 2026.8 sta in `/data/media`, che lo stack non
-  conserva (monta `/media`, la posizione delle versioni di prima): **un file caricato dalla pagina di Authentik si
-  perde quando il contenitore viene rifatto.** Da decidere a parte se montare `/data`;
+  e `%(theme)s` diventa `light` o `dark`. Il deposito di Authentik 2026.8 e' `/data/media`, che nella sua immagine e' un
+  collegamento a `/media` (`lifecycle/container/Dockerfile`), la cartella che lo stack monta: i file restano sul
+  server. Pero' Authentik permette di caricare file dalla sua pagina solo se `/data` o `/data/media` e' una cartella
+  montata (`backends/file.py`, `manageable`), e un collegamento non conta: **sullo stack il caricamento dalla pagina
+  di Authentik e' quasi certamente spento** (non visto su un server). Niente si perde. (Corretto il 26/11 alle
+  10:20: la prima stesura diceva che i file caricati si perdevano, ed era sbagliato.) Per accenderlo servirebbe
+  montare `<dati>/identita/data` in `/data`, spostandoci dentro `media`: rifa' l'installazione del login, quindi
+  si fa solo se Andrea lo chiede;
 - un terzo file per Authentik, `login/takit-marca.yaml`: cambia il marchio di fabbrica (dominio `authentik-default`:
   titolo, logo, iconcina, sfondo, colori, tema scuro di partenza) e da' la figura alle applicazioni dello stack.
   Ogni voce ha una condizione: se l'oggetto non c'e' si salta. Non scrive la voce `default` del marchio, l'unica
