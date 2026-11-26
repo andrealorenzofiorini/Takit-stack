@@ -1009,6 +1009,17 @@ e' impostata" e' stata presa in carico alle 17:47:17 e consegnata alle 17:47:18.
 posta contro un fornitore vero (finora solo contro uno finto). Da qui il collaudo ha una prova in piu' (l'email di
 prova) e la riga "Posta di servizio non e' in uso" non deve piu' comparire.
 
+**"Prova l'arruolamento di un utente" sul TAK Server 5.8 vero (26/11/2026, 17:53, alfa.48).** Andrea ha mandato
+il risultato con `prova1lab`: tutte e quattro le righe a posto. Il TAK Server accetta nome e password dell'utente
+creato dal portale; firma il certificato con `takit-lab-intermedia`, valido fino al 25/11/2028; gli da' il canale
+"PROVA Squadra"; il certificato di prova viene tolto e la chiave cancellata. Passi: sulla 8446 certificato pubblico
+valido per `takserver.lab.takit.org`; dati chiesti nel certificato `O=CNSAS, OU=Stazione di Varese`; sulla 8443 il
+certificato appena firmato e' accettato. Chiude quattro voci di "Non ancora verificato sul server": le domande lette
+sul sorgente del 5.7 (`tls/config`, `tls/signClient/v2`, `groups/all`, `certadmin/cert` e la cancellazione)
+rispondono uguale nel 5.8; il TAK Server 5.8 accetta le voci `<auth>` e `<ldap>` scritte dallo stack; nome e
+password di un utente del portale passano dall'elenco del login; i gruppi `tak_` del portale diventano canali.
+Resta da vedere con un dispositivo vero: mappa, posizione, tenuta del collegamento, unita' di `updateinterval`.
+
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.
