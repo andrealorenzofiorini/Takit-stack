@@ -1200,6 +1200,14 @@ sono tornate dal backup. Nel passo del TAK Server: "✔ i file del diario vengon
 **La prova "Rimetti un backup" della beta e' fatta.** Resta da correggere: "Riavvia" di un modulo dice "✔" senza
 guardare che risponda (visto il 27/11 alle 10:10, con il database fermo).
 
+**Spegnimento brusco, 27/11/2026 verso le 10:30 UTC (alfa.54): meta' della prova.** Andrea ha spento e riacceso il
+server dal pannello di Hetzner dopo pochi minuti. Alla riaccensione i moduli sono tornati da soli, database del TAK
+Server compreso (e' il caso che prima lo lasciava a terra: nessun arresto con garbo, file rimasti, li toglie
+l'involucro). Collaudo delle 10:38: 12 moduli rispondono, 12 prove su 12, "Diario del database: 64 MB, viene smaltito",
+"posizioni 30 giorni, chat 30 giorni". E' arrivata l'email dello stack sul riavvio non chiesto (dall'indirizzo di
+servizio). **Non provato**: l'avviso di healthchecks.io, perche' il server e' rimasto spento meno dei venti minuti che
+gli servono (Period 5, Grace 15). Da rifare lasciandolo spento 25 minuti.
+
 **La alfa.54 in laboratorio (dal 27/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione". La prima volta dice che l'installazione del TAK Server cambia e
