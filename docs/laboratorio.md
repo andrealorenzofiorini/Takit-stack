@@ -1154,6 +1154,20 @@ log output", "stopped waiting", "pg_ctl: could not start server", "Examine the l
 attraverso `servizi/avvio-db.sh` parte, e all'arresto si ferma con garbo ("database system is shut down") senza
 lasciare file.
 
+**Quarto rapporto, 27/11/2026 alle 10:11 UTC: la conferma.** Lo stack era ancora alla alfa.53 (la alfa.54 non era
+stata messa). Alle 10:10 Andrea ha premuto "Riavvia" sul TAK Server: il database non e' ripartito, per la seconda
+volta. Stavolta il registro di PostgreSQL e' quello del giorno giusto:
+
+    05:10:19.901 EST [9] LOG:  starting PostgreSQL 18.7 ...
+    05:10:19.903 EST [9] FATAL:  lock file "/run/postgresql/.s.PGSQL.5432.lock" already exists
+    05:10:19.903 EST [9] HINT:  Is another postmaster (PID 10) using socket file "/run/postgresql/.s.PGSQL.5432"?
+
+E' la riga riprodotta in sessione: PostgreSQL con il numero 9, nel file il 10. Due partenze fallite su cinque dopo un
+arresto di forza (26/11 14:55 si', 21:14 si', 21:15 no, 22:00 si' ma senza file rimasti, 27/11 10:10 no). "Riavvia"
+ha detto "✔ TAK Server e' stato riavviato" in 11 secondi: guarda che i contenitori siano ripartiti, non che rispondano.
+Il rimedio per uscirne e' il passo 1 qui sotto: l'installazione rifatta dalla alfa.54 rifa' il contenitore del database
+con l'involucro.
+
 **La alfa.54 in laboratorio (dal 27/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione". La prima volta dice che l'installazione del TAK Server cambia e
