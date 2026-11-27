@@ -1,0 +1,40 @@
+{
+  "formato": 16,
+  "id": "hub-icaro",
+  "nome": "Hub di ICARO",
+  "icona": "telefono",
+  "descrizione": "La parte server di ICARO (carte, meteo, pianificazione, ICARO Web) su questo stesso server, al posto dell'Hub che gira altrove. Lo stack scarica una versione precisa dal repository del gestore di ICARO, la costruisce, le dà il login unico e la mette nei backup. Il codice di ICARO resta del suo gestore: qui non ce n'è.",
+  "tipo": "servizio",
+  "stato": "in-lavorazione",
+  "oggi": {"fornitore": "esterno", "nota": "L'Hub di ICARO gira su un Raspberry del suo gestore, raggiunto da fuori con un tunnel, e usa il login del server takit."},
+  "origine": {"progetto": "ICARO", "indirizzo": "https://github.com/drmauro82/icaro", "licenza": "da verificare", "uso": "sorgente-ufficiale",
+              "nota": "Repository privato, senza un file di licenza: si installa con il permesso del gestore, da una versione etichettata, con una chiave di sola lettura che nasce su questo server. Il file dei servizi ricalca deploy/docker/compose.takit.yml di ICARO."},
+  "richiede": ["ingresso", "identita", "nucleo-tak", "portale"],
+  "offre": [],
+  "usa": ["https", "oidc", "identita-gestione", "arruolamento-utenti", "tak-dati", "tak-api", "tak-arruolamento"],
+  "usa_se_presente": [],
+  "pagina": {"nome": "Apri ICARO", "sottodominio": "icaro"},
+  "indirizzi": [
+    {"tipo": "sottodominio", "valore": "icaro", "accesso": "pubblico", "porta_locale": 19520}
+  ],
+  "segreti": ["HUB_ICARO_DB_PASSWORD", "IDENTITA_TOKEN_GESTIONE"],
+  "dati": [
+    {"nome": "dati", "tipo": "cartella", "percorso": "dati", "nota": "Segreti dell'Hub, missioni, operazioni, geozone e i certificati TAK personali di chi usa ICARO Web (cifrati). Senza, chi usa ICARO Web rifà il collegamento a TAK."},
+    {"nome": "database", "tipo": "database", "esporta": "copie/esporta-db.sh", "rimetti": "copie/rimetti-db.sh", "nota": "Utenti locali, preferenze, progetti, missioni, dati SAR. Le carte OSM importate e l'altimetria non entrano nel backup: si importano di nuovo."}
+  ],
+  "controllo": {"tipo": "http", "bersaglio": "stato dell'Hub di ICARO", "porta": 19520, "percorso": "/api/health"},
+  "servizi": {
+    "file": "servizi/compose.yaml", "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh",
+    "chiede": [
+      {"id": "versione", "nome": "Versione di ICARO da installare", "tipo": "testo", "esempio": "0.2.0",
+       "descrizione": "Il numero della versione che il gestore di ICARO ha pubblicato per il server, senza la v davanti. Lo stack scarica quella e solo quella."},
+      {"id": "ruolo", "nome": "Ruolo in ICARO di chi non amministra", "tipo": "testo", "esempio": "user",
+       "descrizione": "user, oppure sar, dispatcher, geodata manager, guest. Chi amministra TAK Portal è admin; chi amministra un'agenzia, superuser."}
+    ]
+  },
+  "azioni": [
+    {"id": "controlla", "collaudo": true, "nome": "Controlla l'Hub di ICARO",
+     "descrizione": "Dice se l'Hub risponde e con che versione, se usa il login di questo server, se lavoratore e database sono accesi e quanto spazio occupano carte, meteo e dati. Non cambia nulla.",
+     "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true}
+  ]
+}

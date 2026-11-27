@@ -128,7 +128,7 @@ class RepositoryVero(unittest.TestCase):
             famiglie.setdefault(m["classe"], []).append(m["id"])
         self.assertEqual(famiglie, {"necessario": ["ingresso", "identita", "nucleo-tak", "portale"],
                                     "sistema": ["sistema", "sorveglianza", "accesso-server"],
-                                    "aggiuntivo": ["copie", "posta", "rete-radio", "icaro", "flussi", "federazione"]})
+                                    "aggiuntivo": ["copie", "posta", "rete-radio", "icaro", "hub-icaro", "flussi", "federazione"]})
 
     def test_i_moduli_necessari_sono_quelli_che_si_installano(self):
         """Necessario vuol dire "si installa con la prima installazione": ognuno deve avere i suoi servizi."""

@@ -62,7 +62,7 @@ class Schede(unittest.TestCase):
         self.assertEqual(s.errori, [])
         prove = {mid: [a["id"] for a in m.get("azioni", []) if a.get("collaudo")] for mid, m in s.moduli.items()}
         self.assertEqual({k: v for k, v in prove.items() if v},
-                         {"sistema": ["controlla"], "sorveglianza": ["campanello-prova"], "posta": ["prova"],
+                         {"sistema": ["controlla"], "sorveglianza": ["campanello-prova"], "posta": ["prova"], "hub-icaro": ["controlla"],
                           "copie": ["copia", "verifica"], "identita": ["controlla-elenco"], "nucleo-tak": ["scadenze", "database"],
                           "portale": ["controlla"], "flussi": ["controlla"], "icaro": ["verifica"], "federazione": ["elenco"],
                           "rete-radio": ["elenco"]})

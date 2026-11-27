@@ -1,0 +1,5 @@
+# Le impronte (sha256) dei file deploy/docker/compose.takit.yml di ICARO che questo stack ha letto e ricalcato in
+# servizi/compose.yaml. Una versione di ICARO con un file diverso non si installa finche' chi cura lo stack non l'ha
+# letta: potrebbe accendersi in un altro modo (un servizio in piu', una cartella nuova).
+# archivio del 27/11/2026 (commit 839c55e7, VERSION 0.2.0-dev): nessuna versione etichettata ancora
+62b931f2abd58f1db9979718fc63baa40b50c0d2e605e0fa3c2345a10de4f427

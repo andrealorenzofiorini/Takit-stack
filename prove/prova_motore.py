@@ -351,7 +351,7 @@ class Motore(Banco):
             comando = json.load(f)
         r = subprocess.run(comando + ["config", "--services"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(sorted(r.stdout.split()), ["flussi", "identita-db", "identita-ldap", "identita-server", "identita-worker", "ingresso", "nucleo-tak-db",
+        self.assertEqual(sorted(r.stdout.split()), ["flussi", "hub-icaro-api", "hub-icaro-db", "hub-icaro-lavoratore", "hub-icaro-pagine", "identita-db", "identita-ldap", "identita-server", "identita-worker", "ingresso", "nucleo-tak-db",
                                                    "nucleo-tak-server", "portale-db", "portale-lavoratore", "portale-web"])
         # il TAK Server risponde anche dentro lo stack al suo nome pubblico: e' cosi' che lo chiama il portale
         r = subprocess.run(comando + ["config"], capture_output=True, text=True)
