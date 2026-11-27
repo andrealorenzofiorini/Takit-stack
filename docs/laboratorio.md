@@ -1208,6 +1208,12 @@ l'involucro). Collaudo delle 10:38: 12 moduli rispondono, 12 prove su 12, "Diari
 servizio). **Non provato**: l'avviso di healthchecks.io, perche' il server e' rimasto spento meno dei venti minuti che
 gli servono (Period 5, Grace 15). Da rifare lasciandolo spento 25 minuti.
 
+**Spegnimento con l'avviso da fuori, 27/11/2026 a mezzogiorno: riuscito.** Andrea ha spento il server dal pannello di
+Hetzner e l'ha lasciato spento 25 minuti: sono arrivate le email di healthchecks.io, quella del server che non risponde
+e, dopo la riaccensione, quella del ritorno ("ok fatto tutto, gli avvisi sono arrivati da healthchecks", 13:02 ora
+italiana). **La prova "spegnimento con l'avviso" della beta e' fatta**, con il collaudo 12 su 12 delle 10:38 UTC dopo
+il primo spegnimento. Restano l'aggiornamento del pacchetto del TAK Server e la settimana senza correzioni.
+
 **La alfa.54 in laboratorio (dal 27/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione". La prima volta dice che l'installazione del TAK Server cambia e
