@@ -1168,6 +1168,25 @@ ha detto "✔ TAK Server e' stato riavviato" in 11 secondi: guarda che i conteni
 Il rimedio per uscirne e' il passo 1 qui sotto: l'installazione rifatta dalla alfa.54 rifa' il contenitore del database
 con l'involucro.
 
+**La alfa.54 sul laboratorio, 27/11/2026 tra le 10:13 e le 10:19 UTC: i passi da 1 a 4 riusciti.** Prima volta su un
+TAK Server vero. Dal risultato dell'installazione rifatta da sola (107 secondi) e dal quinto rapporto:
+
+- il contenitore del database e' stato rifatto ed e' partito attraverso l'involucro: primo programma `/bin/bash
+  /takit/avvio-db.sh`, sotto `/bin/bash /opt/tak/db-utils/configureInDocker.sh`, sotto PostgreSQL (numero 13);
+  montaggio `bind /opt/takit-stack/moduli/nucleo-tak/servizi/avvio-db.sh -> /takit/avvio-db.sh`;
+- "il database e' partito dopo il TAK Server: il TAK Server riparte", poi tutto il resto dell'installazione a posto;
+- "✔ tolto l'archivio del diario ... (prima il comando era: cp "%p" "/var/lib/postgresql/archivedir/%f")". Nel
+  registro di PostgreSQL: `parameter "archive_command" changed to "true"`; dopo: archiviati 3, falliti fermi a 9,
+  diario 4 file e 64 MB, "3 recycled";
+- **"Riavvia" alle 10:18: arresto con garbo.** `received fast shutdown request` ... `database system is shut down`, e
+  mezzo secondo dopo `database system was shut down at ...` (nessun "automatic recovery", nessun "another server might
+  be running"), pronto in 15 millesimi. "Controlla il database" subito dopo ha risposto (18 MB, "Diario del database:
+  64 MB, viene smaltito"); la conservazione "non letta" perche' il TAK Server stava ancora ripartendo: e' atteso;
+- nel registro del giovedi' c'e' la riga che mancava: `2026-11-26 16:15:56.037 EST [9] FATAL: lock file
+  "/run/postgresql/.s.PGSQL.5432.lock" already exists`. Le due partenze fallite hanno la stessa causa.
+
+Restano i passi 5 e 6 (backup, "Rimetti un backup", rapporto).
+
 **La alfa.54 in laboratorio (dal 27/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione". La prima volta dice che l'installazione del TAK Server cambia e
