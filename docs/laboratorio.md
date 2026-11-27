@@ -1258,6 +1258,11 @@ un pacchetto davvero diverso (non ce n'e' ancora uno).
    Server risponda), e alla fine "✔ TAK Server è stato riavviato e risponde (dopo circa N secondi)".
 3. Da qui parte la settimana senza correzioni.
 
+**La alfa.55 sul laboratorio, 27/11/2026 verso le 12:40 UTC: confermata.** Dalle righe incollate da Andrea: "Riavvia"
+del TAK Server, contenitori del database e del server riavviati, "aspetto che risponda...", poi "✔ TAK Server è stato
+riavviato e risponde (dopo circa 36 secondi)". **La settimana senza correzioni parte da qui: 27/11/2026; se non esce
+niente, finisce il 4/12/2026.**
+
 **La alfa.54 in laboratorio (dal 27/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione". La prima volta dice che l'installazione del TAK Server cambia e
