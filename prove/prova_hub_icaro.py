@@ -70,6 +70,31 @@ class Scheda(unittest.TestCase):
         self.assertEqual(scheda()["controllo"], {"tipo": "http", "bersaglio": "stato dell'Hub di ICARO", "porta": 19520,
                                                   "percorso": "/api/health"})
 
+    def test_dalla_console_si_aprono_icaro_e_la_sua_gestione(self):
+        sys.path.insert(0, os.path.join(RADICE, "console"))
+        import takit_console as c
+        base = finto.cartella_temporanea(self)
+        scrivi(os.path.join(base, "impianto.json"), json.dumps({"formato": 1, "profilo": "centrale", "dominio": "lab.esempio.org",
+               "radice": RADICE, "lavoro": os.path.join(base, "lavoro"), "segreti": os.path.join(base, "segreti.env"),
+               "dati": os.path.join(base, "dati")}))
+        imp = lib.leggi_impianto(os.path.join(base, "impianto.json"))
+        self.assertEqual(c._apri(imp, scheda()), {"nome": "Apri ICARO", "url": "https://icaro.lab.esempio.org/", "altre": [
+            {"nome": "Apri la gestione di ICARO", "url": "https://icaro.lab.esempio.org/hub-admin.html"}]})
+
+    def test_gli_altri_pulsanti_apri_scritti_male_non_passano(self):
+        def errori(altre, formato=17, **pagina):
+            m = dict(scheda(), formato=formato)
+            m["pagina"] = dict({"nome": "Apri", "sottodominio": "icaro", "altre": altre}, **pagina)
+            return [e for e in controlla.controlla_pagina("x", m) if "altre" in e]
+        buona = [{"nome": "Gestione", "percorso": "/hub-admin.html"}]
+        self.assertEqual(errori(buona), [])
+        self.assertTrue(any("formato 17" in e for e in errori(buona, formato=16)))
+        for cattive in ([], "x", [{}], [{"nome": "G"}], [{"nome": "G", "percorso": "gestione"}], [{"nome": "G", "percorso": "/"}],
+                        [{"nome": "G", "percorso": "//altro.example/x"}], [{"nome": "G", "percorso": "/a/../b"}],
+                        [{"nome": "G", "percorso": "/a b"}], [{"nome": "", "percorso": "/a"}], [{"nome": "G", "percorso": "/a", "url": "x"}],
+                        buona * 2, [{"nome": "G", "percorso": f"/p{i}"} for i in range(5)], [{"nome": "G", "percorso": "/a\"onclick"}]):
+            self.assertTrue(errori(cattive), cattive)
+
     def test_nei_backup_entrano_dati_e_database_non_carte_e_meteo(self):
         dati = {d["nome"]: d for d in scheda()["dati"]}
         self.assertEqual(sorted(dati), ["database", "dati"])

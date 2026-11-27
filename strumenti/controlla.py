@@ -25,8 +25,8 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 16               # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 17               # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)  # i formati che si leggono: le schede dei formati vecchi restano valide
 # dal formato 12 (21/11/2026) i servizi di un modulo possono dire in quali file scrivono i loro registri, oltre a quello
 # che mostrano Docker o systemd ("servizi.registri": file dentro la cartella dei dati del modulo, anche con * e ?). Li
 # legge "Mostra solo gli errori": il TAK Server scrive i suoi errori nei file, non nell'uscita del contenitore, e senza
@@ -57,6 +57,7 @@ MASSIMO_APERTI = 12
 # dal formato 16 una pagina dietro al login puo' dire qual e' il suo percorso dove chi non ha un account lo chiede
 # ("registrazione"): la pagina del login mostra il collegamento. Il percorso deve essere tra quelli aperti.
 RE_PERCORSO_REGISTRAZIONE = re.compile(r"^/[A-Za-z0-9._~/-]{1,80}$")
+MASSIMO_ALTRE_PAGINE = 4
 ACCESSI = ("pubblico", "login", "login-amministratori", "certificato", "chiave-ssh")
 TIPI_INDIRIZZO = ("sottodominio", "porta")
 TIPI_CONTROLLO = ("tcp", "http", "stato", "nessuno")
@@ -489,8 +490,33 @@ def controlla_pagina(dove: str, m: dict) -> List[str]:
             errori.append(f"{dove}: 'pagina.sottodominio' deve essere uno dei sottodomini scritti in 'indirizzi'")
     elif not isinstance(pagina["indirizzo"], str) or not RE_URL.match(pagina["indirizzo"]):
         errori.append(f"{dove}: 'pagina.indirizzo' deve essere un indirizzo https://")
+    # dal formato 17 la pagina di un modulo puo' avere altri pulsanti "Apri", ognuno verso un percorso dello stesso
+    # sottodominio ("altre": per esempio la pagina di gestione di un programma che ne ha una)
+    if "altre" in pagina:
+        altre = pagina["altre"]
+        if not almeno(m, 17):
+            errori.append(f"{dove}: voce 'altre' non prevista in 'pagina' (c'e' dal formato 17)")
+        elif not ha_sottodominio or ha_indirizzo:
+            errori.append(f"{dove}: 'pagina.altre' vale solo per una pagina con 'sottodominio'")
+        elif not isinstance(altre, list) or not 1 <= len(altre) <= MASSIMO_ALTRE_PAGINE:
+            errori.append(f"{dove}: 'pagina.altre' deve essere un elenco, da 1 a {MASSIMO_ALTRE_PAGINE} voci")
+        else:
+            visti = set()
+            for n, a in enumerate(altre):
+                qui = f"{dove}: 'pagina.altre' voce {n + 1}"
+                if not isinstance(a, dict) or sorted(a) != ["nome", "percorso"]:
+                    errori.append(f"{qui}: deve avere 'nome' e 'percorso', e nient'altro")
+                    continue
+                if not isinstance(a["nome"], str) or not a["nome"].strip() or len(a["nome"]) > 40:
+                    errori.append(f"{qui}: 'nome' deve essere il testo del pulsante (al massimo 40 caratteri)")
+                if (not isinstance(a["percorso"], str) or not RE_PERCORSO_WEB.match(a["percorso"]) or a["percorso"] == "/"
+                        or a["percorso"].startswith("//") or ".." in a["percorso"]):
+                    errori.append(f"{qui}: 'percorso' deve essere un percorso della pagina, come /gestione.html")
+                elif a["percorso"] in visti:
+                    errori.append(f"{qui}: il percorso {a['percorso']} e' scritto due volte")
+                visti.add(a.get("percorso"))
     for k in sorted(pagina):
-        if k not in ("nome", "sottodominio", "indirizzo") and not k.startswith(PREFISSO_LIBERO):
+        if k not in ("nome", "sottodominio", "indirizzo", "altre") and not k.startswith(PREFISSO_LIBERO):
             errori.append(f"{dove}: voce '{k}' non prevista in 'pagina'")
     return errori
 

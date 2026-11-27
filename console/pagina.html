@@ -1557,8 +1557,12 @@ function pannelloModulo(p,m){
   if(altre.length||m.apri){
     const z=el("div","gruppo");
     for(const a of altre)filaAzione(z,m,a);
-    if(m.apri){const a=el("a","fila");a.href=m.apri.url;a.target="_blank";a.rel="noopener noreferrer";
-      const x=el("span","testo");x.append(el("b",null,m.apri.nome));x.append(el("span","tenue mono",m.apri.url.replace(/^https:\/\//,"").replace(/\/$/,"")));a.append(x);
+    /* "Apri": la pagina del modulo e, se la scheda ne dice altre (formato 17), i suoi altri indirizzi: sempre in una
+       pagina nuova del browser, mai dentro la console */
+    for(const p of (m.apri?[m.apri].concat(Array.isArray(m.apri.altre)?m.apri.altre:[]):[])){
+      if(typeof p.url!=="string"||!/^https:\/\//.test(p.url))continue;
+      const a=el("a","fila");a.href=p.url;a.target="_blank";a.rel="noopener noreferrer";
+      const x=el("span","testo");x.append(el("b",null,p.nome));x.append(el("span","tenue mono",p.url.replace(/^https:\/\//,"").replace(/\/$/,"")));a.append(x);
       const f=el("span","freccia","↗");f.setAttribute("aria-hidden","true");a.append(f);inFila(z,a);}
     k.append(z);
   }

@@ -347,6 +347,13 @@ interfacce che nessuno usa ancora, voci sconosciute.
 - **`"sempre": true`** in `consegna` lascia scaricare il file anche quando il pulsante esce con un codice diverso
   da 0, se il file è stato scritto. Senza, vale la regola di prima: file solo se il pulsante riesce.
 
+### Altri pulsanti "Apri" (formato 17)
+
+Dentro `pagina`, con `sottodominio`, **`"altre": [{"nome": "Apri la gestione", "percorso": "/gestione.html"}]`** (da 1 a 4
+voci) aggiunge nella console altri pulsanti "Apri", verso percorsi dello stesso indirizzo: per un programma che ha una
+sua pagina di gestione. Si aprono in una pagina nuova del browser; chi può entrarci lo decide il programma (o
+l'accesso scritto in `indirizzi`), non la console.
+
 ### La pagina dove si chiede un account (formato 16)
 
 Su un indirizzo di tipo `sottodominio` con accesso `login`, **`"registrazione": "/percorso"`** dice che a quel

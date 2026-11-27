@@ -221,7 +221,13 @@ def _apri(imp: Impianto, m: dict) -> Optional[dict]:
         return {"nome": pagina["nome"], "url": pagina["indirizzo"]}
     if not imp.dominio:
         return None
-    return {"nome": pagina["nome"], "url": f"https://{nome_della_pagina(imp, m['id'], pagina['sottodominio'])}.{imp.dominio}/"}
+    base = f"https://{nome_della_pagina(imp, m['id'], pagina['sottodominio'])}.{imp.dominio}"
+    voce = {"nome": pagina["nome"], "url": base + "/"}
+    # dal formato 17: altri pulsanti "Apri" verso percorsi della stessa pagina (la gestione di un programma)
+    if controlla.almeno(m, 17) and isinstance(pagina.get("altre"), list):
+        voce["altre"] = [{"nome": a["nome"], "url": base + a["percorso"]} for a in pagina["altre"]
+                         if isinstance(a, dict) and isinstance(a.get("nome"), str) and isinstance(a.get("percorso"), str)]
+    return voce
 
 
 def chiede_di(m: dict, a: dict) -> List[dict]:

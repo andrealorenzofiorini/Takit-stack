@@ -1,5 +1,5 @@
 {
-  "formato": 16,
+  "formato": 17,
   "id": "hub-icaro",
   "nome": "Hub di ICARO",
   "icona": "telefono",
@@ -13,7 +13,8 @@
   "offre": [],
   "usa": ["https", "oidc", "identita-gestione", "arruolamento-utenti", "tak-dati", "tak-api", "tak-arruolamento"],
   "usa_se_presente": [],
-  "pagina": {"nome": "Apri ICARO", "sottodominio": "icaro"},
+  "pagina": {"nome": "Apri ICARO", "sottodominio": "icaro",
+             "altre": [{"nome": "Apri la gestione di ICARO", "percorso": "/hub-admin.html"}]},
   "indirizzi": [
     {"tipo": "sottodominio", "valore": "icaro", "accesso": "pubblico", "porta_locale": 19520}
   ],
