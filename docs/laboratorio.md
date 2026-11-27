@@ -1185,7 +1185,20 @@ TAK Server vero. Dal risultato dell'installazione rifatta da sola (107 secondi) 
 - nel registro del giovedi' c'e' la riga che mancava: `2026-11-26 16:15:56.037 EST [9] FATAL: lock file
   "/run/postgresql/.s.PGSQL.5432.lock" already exists`. Le due partenze fallite hanno la stessa causa.
 
-Restano i passi 5 e 6 (backup, "Rimetti un backup", rapporto).
+**Passi 5 e 6, 27/11/2026 tra le 10:21 e le 10:27 UTC: "Rimetti un backup" riuscito fino in fondo.** Backup
+`takit-20261127-102117` (51,8 MB, anche su R2), ripristino in 216 secondi, sei moduli, e alla fine:
+
+    == Controllo finale
+      ✔ Ingresso (Caddy) risponde ... ✔ Flussi di dati (Node-RED) risponde      (sei righe)
+
+Dal rapporto delle 10:26: ogni contenitore e' ripartito una volta sola, nel minuto del suo modulo (login 10:22-23, TAK
+Server 10:23-24, portale 10:25, Node-RED 10:25, ingresso 10:25): la rete radio non ha piu' riavviato niente. Il
+database del TAK Server si e' fermato con garbo anche qui ("takit: arresto chiesto ... PostgreSQL fermato", `database
+system was shut down at`), nessuna riga FATAL nuova. Dopo: "Controlla il database" 18 MB, "Diario del database: 64 MB,
+viene smaltito" (archiviati 5, falliti fermi a 9), "posizioni 30 giorni, chat 30 giorni": le regole di conservazione
+sono tornate dal backup. Nel passo del TAK Server: "✔ i file del diario vengono riusati (... e' gia' stato tolto)".
+**La prova "Rimetti un backup" della beta e' fatta.** Resta da correggere: "Riavvia" di un modulo dice "✔" senza
+guardare che risponda (visto il 27/11 alle 10:10, con il database fermo).
 
 **La alfa.54 in laboratorio (dal 27/11).**
 
