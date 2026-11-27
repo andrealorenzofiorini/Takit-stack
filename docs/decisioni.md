@@ -1221,3 +1221,19 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   senza le righe dell'archivio che fallisce.
 - **Da tenere a mente per il server vero** (non lo stack: infra-TAK): se il suo TAK Server e' in Docker con lo stesso
   pacchetto, ha con ogni probabilita' lo stesso archivio che fallisce. Da guardare quando si prepara il passaggio.
+
+**"Riavvia" aspetta che il modulo risponda; il rapporto non nasconde piu' "passato: 12" (alfa.55, 27/11/2026).**
+
+- Il 27/11 alle 10:10 UTC "Riavvia" del TAK Server aveva detto "✔ è stato riavviato" in 11 secondi, con il suo
+  database fermo: il motore guardava soltanto che Docker (o systemd) avesse eseguito il comando. Ora, dopo il
+  riavvio, misura il modulo con la stessa misura della sorveglianza (`salute.misura`, compreso il controllo in
+  piu' di ogni scheda: per il TAK Server il database visto da dentro) e aspetta fino a 300 secondi
+  (`aspetta_che_risponda` in `strumenti/motore.py`). Risponde: "✔ ... è stato riavviato e risponde". Non risponde:
+  errore, con il perche' e con che cosa fare. Un modulo senza controllo nella scheda passa subito. "Spegni" non
+  cambia.
+- Non scelto: far partire da li' il rimedio ("Fai ripartire"). Chi preme "Riavvia" deve sapere com'e' andata; i
+  rimedi restano della sorveglianza, che dopo tre giri li fa da sola.
+- Il rapporto toglieva tutto quello che segue una parola che comincia per "pass" e i due punti: "Collaudo passato:
+  ••• moduli rispondono". Ora "pass" da solo conta quando la parola finisce li' (`pass=`, `db_pass:`,
+  `keystorePass=`) o e' `password`, `passphrase`, `passwd`, `passcode`, `passkey` con quello che segue.
+- Nessun file sotto `servizi/`: l'aggiornamento dello stack non rifa' nessuna installazione.

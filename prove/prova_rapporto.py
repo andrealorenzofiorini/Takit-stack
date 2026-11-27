@@ -44,7 +44,8 @@ case "$1" in
   ps) if [ "$2" = "-aq" ]; then echo abc123; else echo "takit-nucleo-tak-server-1 Up 2 hours"; fi ;;
   inspect) echo "/takit-nucleo-tak-server-1 riavvii=3 fermato-per-memoria=true indirizzo=172.18.0.4" ;;
   stats) echo "takit-nucleo-tak-server-1 3% 3.1GiB / 7.6GiB" ;;
-  logs) echo "registro: chiave-del-login"; echo 'password="pippo-123456" Authorization: Bearer abcdefghij0123456789' ;;
+  logs) echo "registro: chiave-del-login"; echo 'password="pippo-123456" Authorization: Bearer abcdefghij0123456789'
+        echo 'db_pass=zucca-987654 PASSWORDS: rapa-987654 passcode: cece-987654 keystorePass="fava-987654" PGPASSWORD=orzo-987654' ;;
   exec) case "$*" in
           *Thread.print*) printf '{FILI}' ;;
           *node*) cat > /dev/null; echo "1. come la prova dei collegamenti: 0.0s porta aperta; 25.0s nessuna risposta, mi fermo" ;;
@@ -68,7 +69,8 @@ exit 0
             json.dump({"nucleo-tak": {"quando": int(time.time()) - 3600, "acceso": True},
                        "identita": {"quando": int(time.time()) - 30 * 86400, "acceso": True}}, f)
         for nome, e in (("000000000000001-aa.json", {"nome": "identita: controlla-elenco", "utente": "andrea", "inizio": 1000, "fine": 1003, "codice": 0,
-                                                     "uscita": "== Dettagli\nmolte righe\n== In breve\n✔ L'elenco di utenti e gruppi risponde: 6 utenti.\n"}),
+                                                     "uscita": "== Dettagli\nmolte righe\n== In breve\n✔ L'elenco di utenti e gruppi risponde: 6 utenti.\n"
+                                                               "✔ Collaudo passato: 12 moduli rispondono.\n"}),
                         ("000000000000002-bb.json", {"nome": "identita: riavvia-elenco", "utente": "takit-di-guardia", "inizio": 2000, "fine": 2040, "codice": 1,
                                                      "uscita": "== In breve\nERRORE: l'elenco risponde, ma non accetta l'utente di servizio (segreto-dei-certificati).\n"})):
             with open(os.path.join(esiti, nome), "w") as f:
@@ -111,8 +113,11 @@ exit 0
         self.assertLess(testo.index("com.sun.jndi.ldap.Connection.readReply"), testo.index("TaskQueue.take"))
         self.assertNotIn('"main"', testo)
         # nessun segreto: ne' quelli del file dei segreti, ne' cio' che somiglia a una password o a una chiave
-        for segreto in ("segreto-dei-certificati", "chiave-del-login", "pippo-123456", "abcdefghij0123456789", "un-segreto-non-in-elenco"):
+        for segreto in ("segreto-dei-certificati", "chiave-del-login", "pippo-123456", "abcdefghij0123456789", "un-segreto-non-in-elenco",
+                        "zucca-987654", "rapa-987654", "cece-987654", "fava-987654", "orzo-987654"):
             self.assertNotIn(segreto, testo + r.stdout + r.stderr)
+        # ...ma una parola italiana che comincia per "pass" non e' una password (fino alla alfa.54: "passato: ••• moduli")
+        self.assertIn("Collaudo passato: 12 moduli rispondono.", testo)
         self.assertIn("exception connecting to LDAP con •••", testo)
         self.assertIn('serviceAccountCredential=•••', testo)
         # non resta niente in giro accanto al file consegnato

@@ -386,7 +386,9 @@ except OSError:
     pass
 for valore in sorted(segreti, key=len, reverse=True):
     testo = testo.replace(valore, "•••")
-testo = re.sub(r'(?i)((?:pass(?:word|phrase)?|credential|secret|token|keystorePass|truststorePass)\w*\s*[=:]\s*)("[^"\n]*"|\'[^\'\n]*\'|[^\s,;&]+)', r"\1•••", testo)
+# "pass" da solo conta quando finisce li' (pass=, db_pass:, keystorePass=), non dentro una parola italiana: fino alla
+# alfa.54 il rapporto diceva "Collaudo passato: ••• moduli rispondono".
+testo = re.sub(r'(?i)((?:pass(?:word|phrase|wd|code|key)\w*|pass(?![a-z])\w*|credential\w*|secret\w*|token\w*)\s*[=:]\s*)("[^"\n]*"|\'[^\'\n]*\'|[^\s,;&]+)', r"\1•••", testo)
 testo = re.sub(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]{8,}", r"\1•••", testo)
 # dal registro di un database: "PASSWORD 'md5...'" e le impronte md5 delle password di PostgreSQL
 testo = re.sub(r"(?i)(password\s+)'[^'\n]*'", r"\1•••", testo)

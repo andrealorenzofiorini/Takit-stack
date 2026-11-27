@@ -887,7 +887,7 @@ backup grande è meglio tenerlo su un computer). Passi:
 Da guardare soprattutto: che l'ingresso (Caddy) e il login lascino passare un file di qualche centinaio di MB in tutte
 e due le direzioni senza tagliarlo (nessun limite scritto, ma non è mai stato provato), e quanto ci mette.
 
-**Aggiornare il pacchetto del TAK Server (dal 20/11, da fare).** In laboratorio c'è un pacchetto solo, la
+**Aggiornare il pacchetto del TAK Server (dal 20/11; passi da 1 a 4 fatti il 27/11, vedi il diario).** In laboratorio c'è un pacchetto solo, la
 5.8-RELEASE-103: con quello il pulsante rifà le immagini da capo e fa tutto il giro di un aggiornamento (backup,
 costruzione, copia del database, scambio, controllo della versione), e dopo si può tornare indietro. Servono circa 8 GB
 liberi sul disco, più la grandezza del database. Passi:
@@ -898,7 +898,7 @@ liberi sul disco, più la grandezza del database. Passi:
 3. Un telefono collegato, e un punto o una chat sulla mappa: servono a vedere quanto resta scollegato e che dopo i dati
    ci sono ancora.
 4. Azioni delicate, "Aggiorna il TAK Server al pacchetto caricato" (il pacchetto caricato è già quello: non serve
-   caricarlo di nuovo). Atteso, dopo 20-40 minuti: "✔ Immagini del TAK Server rifatte dal pacchetto 5.8-RELEASE-103",
+   caricarlo di nuovo). Atteso, dopo 6-10 minuti (misurato il 27/11: 377 secondi): "✔ Immagini del TAK Server rifatte dal pacchetto 5.8-RELEASE-103",
    "È rimasto fermo circa N minuti", il nome del backup fatto prima e (dalla `alfa.28`) "Il punto di ritorno adesso è
    la 5.8-RELEASE-103, che funzionava". Il telefono rientra da solo, senza rifare l'arruolamento; il punto e la chat
    di prima ci sono. Se invece il risultato è un errore, deve dire "Il punto di ritorno non è cambiato" (o che non
@@ -1213,6 +1213,50 @@ Hetzner e l'ha lasciato spento 25 minuti: sono arrivate le email di healthchecks
 e, dopo la riaccensione, quella del ritorno ("ok fatto tutto, gli avvisi sono arrivati da healthchecks", 13:02 ora
 italiana). **La prova "spegnimento con l'avviso" della beta e' fatta**, con il collaudo 12 su 12 delle 10:38 UTC dopo
 il primo spegnimento. Restano l'aggiornamento del pacchetto del TAK Server e la settimana senza correzioni.
+
+**Correzione alla voce qui sopra, dal rapporto delle 12:11 UTC.** Il 27/11 il server e' stato acceso una volta sola,
+alle 10:36 UTC (`uptime` 1:35 alle 12:11, una sola riga "server acceso", i contenitori non toccati partiti tutti alle
+10:36:24): tra le 10:36 e le 12:11 non e' mai stato spento, quindi i "25 minuti" li ho scritti io sulla parola, senza
+riscontro. Le email di healthchecks.io ci sono state (lo dice Andrea), e la spiegazione che torna con i tempi e'
+un'altra: il campanello suona solo nei giri in cui tutto risponde; dalle 10:15 alle 10:27 c'erano installazione,
+"Riavvia" e "Rimetti un backup", poi lo spegnimento, e dopo l'accensione il primo giro buono e' arrivato qualche
+minuto dopo le 10:39. Piu' di venti minuti di silenzio in tutto: healthchecks ha avvisato, e poi ha detto che era
+tornato. **Che cosa e' provato**: server zitto, email da fuori che arriva ad Andrea, email del ritorno. **Che cosa
+non e' misurato**: quanto dopo uno spegnimento secco e senza lavori prima (atteso: venti minuti circa). Da chiedere ad
+Andrea, senza rifare la prova: l'ora scritta nelle due email di healthchecks.
+
+**Aggiornamento del pacchetto del TAK Server, 27/11/2026 dalle 12:04 alle 12:10 UTC (alfa.54): riuscito.** Prima volta
+con il pacchetto vero. "Aggiorna il TAK Server al pacchetto caricato", 377 secondi in tutto (ne avevo previsti 20-40
+minuti: la costruzione da capo delle due immagini dura pochi minuti), TAK Server fermo circa 2 minuti. Backup prima
+(`takit-20261127-120404`), immagini nuove davvero (`...-5.8-RELEASE-103-r20261127120403`, strati esportati nei due
+registri di costruzione), contenitori del database e del server rifatti alle 12:09:12, ingresso ripartito una volta
+(con il suo file). Dopo: il TAK Server risponde "5.8-RELEASE-103-HEAD" al certificato dei moduli, il portale lo
+raggiunge in tutti e sette i modi, "Controlla il database" 18 MB, "Diario del database: 64 MB, viene smaltito",
+**"posizioni 30 giorni, chat 30 giorni"** (la correzione della alfa.51 tiene: le regole passano da un pacchetto
+all'altro). Il database e' ancora avviato dall'involucro, `archive_command=true` e' rimasto (sta nella cartella dei
+dati, copiata), l'arresto per lo scambio e' stato con garbo ("was shut down at"), nessuna riga FATAL nuova. Nel
+registro di PostgreSQL si vede anche lo spegnimento brusco delle 10:36: "was not properly shut down; automatic
+recovery", e riparte da solo. Punto di ritorno scritto: 5.8-RELEASE-103. **Non provato in questo giro**: un telefono
+collegato durante l'aggiornamento (passo 3), e "Torna al pacchetto di prima" (passo 5), chiesto ad Andrea subito dopo.
+Due cose piccole viste nel rapporto: "Collaudo passato: ••• moduli" (il rapporto nascondeva "12": corretto nella
+alfa.55) e "SecretsUsedInArgOrEnv: •••" nell'avviso di Docker (innocuo, lasciato).
+
+**"Torna al pacchetto di prima", 27/11/2026 verso le 12:20 UTC (alfa.54): riuscito.** L'altra meta' della prova,
+dalle righe incollate da Andrea. Backup di com'era (`takit-20261127-121933`, mandato anche fuori), certificati e
+utenti di adesso portati nel pacchetto di prima, database rimesso com'era alle 12:09, contenitori del database e del
+server rifatti, "risponde sulla porta 8443", "i file del diario vengono riusati (... gia' stato tolto)" (l'impostazione
+dell'archivio e' tornata con i dati di prima), il TAK Server risponde 5.8-RELEASE-103-HEAD al certificato dei moduli.
+"✔ Il TAK Server è tornato alla 5.8-RELEASE-103, con il database del 27/11/2026 alle 12:09". Dopo, "Controlla il
+database": 18 MB, diario smaltito, "posizioni 30 giorni, chat 30 giorni". **La prova "aggiornamento del pacchetto"
+della beta e' fatta, andata e ritorno.** Non provato: un telefono collegato durante i due passaggi, e il passaggio a
+un pacchetto davvero diverso (non ce n'e' ancora uno).
+
+**La alfa.55 in laboratorio (dal 27/11).** Nessuna installazione da rifare: "Aggiorna lo stack" basta una volta.
+
+1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.55`.
+2. TAK Server, Manutenzione, "Riavvia". Atteso: dura uno o due minuti invece di dieci secondi (aspetta che il TAK
+   Server risponda), e alla fine "✔ TAK Server è stato riavviato e risponde (dopo circa N secondi)".
+3. Da qui parte la settimana senza correzioni.
 
 **La alfa.54 in laboratorio (dal 27/11).**
 

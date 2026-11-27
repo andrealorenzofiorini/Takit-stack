@@ -6,10 +6,12 @@ import json
 import os
 import re
 import shutil
+import socket
 import stat
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE = os.path.dirname(QUI)
@@ -438,6 +440,48 @@ class UnModulo(Banco):
         self.assertEqual(self.fai("ingresso", "riavvia")[0], 0)
         self.assertTrue(self.chiamate()[-1].endswith(" restart"))
         self.assertTrue(lib.leggi_installati(self.imp)["ingresso"]["acceso"])
+
+    def con_una_porta(self, aperta):
+        """L'ingresso con un controllo vero su una porta di questa macchina: aperta e tenuta, oppure chiusa."""
+        k = socket.socket()
+        k.bind(("127.0.0.1", 0))
+        porta = k.getsockname()[1]
+        if aperta:
+            k.listen(8)
+            self.addCleanup(k.close)
+        else:
+            k.close()
+        scheda = os.path.join(self.radice, "moduli", "ingresso", "modulo.json")
+        with open(scheda) as f:
+            m = json.load(f)
+        m["controllo"] = {"tipo": "tcp", "porta": porta, "bersaglio": "la porta di prova"}
+        with open(scheda, "w") as f:
+            json.dump(m, f)
+        self.fai("ingresso", "installa")
+
+    def test_riavviato_vuol_dire_riavviato_e_che_risponde(self):
+        # Laboratorio, 27/11/2026: "✔ TAK Server è stato riavviato" con il suo database che non era ripartito.
+        self.con_una_porta(aperta=True)
+        codice, testo = self.fai("ingresso", "riavvia")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("✔ Ingresso è stato riavviato e risponde.", testo.replace(self.nome("ingresso"), "Ingresso"))
+
+    def test_un_modulo_che_dopo_il_riavvio_non_risponde_non_passa_per_riuscito(self):
+        self.con_una_porta(aperta=False)
+        with mock.patch.dict(os.environ, {"TAKIT_ATTESA_RISPOSTA": "1"}):
+            codice, testo = self.fai("ingresso", "riavvia")
+        self.assertEqual(codice, 1, testo)
+        self.assertIn("aspetto che risponda", testo)
+        breve = testo.split("== In breve")[1]
+        self.assertIn("ERRORE: ", breve)
+        self.assertIn("è stato riavviato, ma dopo", breve)
+        self.assertIn("non accetta collegamenti.", breve)
+        self.assertNotIn("✔", breve)
+        self.assertTrue(lib.leggi_installati(self.imp)["ingresso"]["acceso"])      # Docker l'ha riacceso: resta "acceso"
+        self.assertEqual(self.fai("ingresso", "spegni")[0], 0)                      # spegnere non aspetta nessuno
+
+    def nome(self, mid):
+        return lib.carica_stack(self.imp).moduli[mid]["nome"]
 
     def test_se_docker_non_riesce_il_modulo_non_risulta_installato(self):
         open(self.guasto, "w").close()

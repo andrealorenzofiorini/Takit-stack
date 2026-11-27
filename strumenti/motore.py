@@ -1286,6 +1286,36 @@ def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool
     return 0
 
 
+ATTESA_DOPO_IL_RIAVVIO = 300      # secondi: il TAK Server ci mette uno o due minuti (TAKIT_ATTESA_RISPOSTA per le prove)
+
+
+def aspetta_che_risponda(s, imp: Impianto, mid: str) -> Tuple[int, str]:
+    """Dopo un riavvio: aspetta che il modulo risponda. Restituisce (secondi passati, perche' no oppure "").
+
+    Un modulo senza controllo nella scheda ("ignoto") passa subito: non c'e' niente da misurare."""
+    import salute       # qui e non in cima: al resto del motore non serve
+    try:
+        attesa = float(os.environ.get("TAKIT_ATTESA_RISPOSTA", ATTESA_DOPO_IL_RIAVVIO))
+    except ValueError:
+        attesa = ATTESA_DOPO_IL_RIAVVIO
+    inizio = time.time()
+    detto = False
+    while True:
+        try:
+            esito = salute.misura(s, imp, mid)
+        except Exception as e:      # una misura che si rompe e' un "non so", detto come errore: meglio di un "✔" a caso
+            esito = {"tipo": "errore", "testo": f"la misura non è riuscita: {str(e)[:120]}"}
+        passati = int(time.time() - inizio)
+        if esito.get("tipo") != "errore":
+            return passati, ""
+        if time.time() - inizio >= attesa:
+            return passati, " ".join((esito.get("testo") or "non risponde").split()).rstrip(".")[:240]
+        if not detto:
+            print("  aspetto che risponda...", flush=True)
+            detto = True
+        time.sleep(min(5.0, max(0.2, attesa - (time.time() - inizio))))
+
+
 def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     """Installa, spegne, riavvia, disinstalla un solo modulo, o ne mostra il registro. Gli altri moduli non
     vengono toccati."""
@@ -1604,8 +1634,20 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         return 1
     installati[mid] = dict(installati[mid], acceso=fai != "spegni")
     scrivi_json(imp.p("installati.json"), installati, 0o644)
+    if fai == "riavvia":
+        # "Riavviato" deve voler dire "riavviato e risponde". Laboratorio, 27/11/2026: "✔ TAK Server è stato riavviato"
+        # in 11 secondi, con il suo database che non era ripartito. La misura e' quella della sorveglianza.
+        secondi, perche = aspetta_che_risponda(s, imp, mid)
+        print("\n== In breve")
+        if perche:
+            print(f"ERRORE: {m['nome']} è stato riavviato, ma dopo {secondi} secondi non risponde: {perche}.")
+            print("  Riguarda la sua pagina tra qualche minuto: se resta così, prepara un rapporto per l'assistenza "
+                  "(pagina Sistema) e mandalo a chi cura lo stack.")
+            return 1
+        print(f"✔ {m['nome']} è stato riavviato e risponde" + (f" (dopo circa {secondi} secondi)." if secondi >= 5 else "."))
+        return 0
     print("\n== In breve")
-    print(f"✔ {m['nome']} è stato " + ("spento. I suoi dati restano dove sono." if fai == "spegni" else "riavviato."))
+    print(f"✔ {m['nome']} è stato spento. I suoi dati restano dove sono.")
     return 0
 
 
