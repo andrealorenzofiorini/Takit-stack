@@ -21,6 +21,7 @@ D=${TAKIT_DOCKER:-docker}
 APERTO="$TAKIT_DATI/nucleo-tak/pacchetto-aperto"
 FILES="$APERTO/tak/certs/files"
 SERVER=takit-nucleo-tak-server-1
+DB=takit-nucleo-tak-db-1
 # Il diario di un aggiornamento del pacchetto in corso (azioni/pacchetto.py): finche' c'e', il pacchetto non si tocca
 DIARIO_AGGIORNAMENTO="$TAKIT_DATI/nucleo-tak/aggiornamento.json"
 # Il nome con cui i dispositivi raggiungono il server. Il certificato del server porta questo nome (cosi' chi
@@ -451,4 +452,48 @@ federazione_mai_vuota() {
   echo "    non parte. Ci ho messo un segnaposto, che non fa entrare nessuno nella federazione"
   # a server acceso il deposito nuovo vale solo dopo un riavvio: lo fa il passo dopo l'accensione
   if [ "$("$D" inspect -f '{{.State.Running}}' "$SERVER" 2>/dev/null)" = "true" ]; then : > "$DA_RIAVVIARE"; fi
+}
+
+# Il diario di PostgreSQL (dalla alfa.54). Il pacchetto 5.8 accende l'archivio del diario (archive_mode = on) con un
+# comando che copia ogni file in /var/lib/postgresql/archivedir, cartella che nel contenitore non esiste: il comando
+# fallisce ogni minuto dal giorno dell'installazione (visto in laboratorio il 27/11/2026, nel registro di PostgreSQL)
+# e finche' fallisce PostgreSQL non butta via nessun file del diario. Con un server solo l'archivio non serve a niente
+# (serve alle copie in piu' del database e al ritorno a un istante preciso: lo stack non usa ne' le une ne' l'altro,
+# i suoi backup sono esportazioni complete). Il comando diventa "true": ogni file risulta archiviato e viene
+# riusato. Scritto con ALTER SYSTEM, cioe' in postgresql.auto.conf dentro la cartella dei dati: resta anche se il
+# contenitore viene rifatto, e si toglie con "ALTER SYSTEM RESET archive_command".
+# Non fa mai fallire l'installazione: se non ci riesce lo dice, e lo ripete "Controlla il database del TAK Server".
+chiedi_al_database() { timeout 30 "$D" exec "$DB" psql -U postgres -d postgres -AXqtc "$1" 2>/dev/null | tr -d '\r' | head -n 1; }
+sistema_il_diario() {
+  local modo comando
+  modo=$(chiedi_al_database "show archive_mode")
+  comando=$(chiedi_al_database "show archive_command")
+  case "$modo" in
+    "")  echo "  non sono riuscito a chiedere al database come tratta il suo diario: lo riguarda \"Controlla il database del TAK Server\"."; return 0 ;;
+    off) echo "  ✔ l'archivio del diario e' spento: i file del diario vengono riusati"; return 0 ;;
+  esac
+  if [ "$comando" = true ]; then
+    echo "  ✔ i file del diario vengono riusati (l'archivio del pacchetto, che non ha dove scrivere, e' gia' stato tolto)"
+    return 0
+  fi
+  chiedi_al_database "ALTER SYSTEM SET archive_command = 'true'" >/dev/null
+  chiedi_al_database "SELECT pg_reload_conf()" >/dev/null
+  sleep "${TAKIT_ATTESA_DIARIO:-2}"
+  if [ "$(chiedi_al_database "show archive_command")" = true ]; then
+    echo "  ✔ tolto l'archivio del diario che il pacchetto accende senza dargli una cartella: da adesso i file del diario"
+    echo "    vengono riusati, invece di accumularsi (prima il comando era: ${comando:0:120})"
+  else
+    echo "! Non sono riuscito a togliere l'archivio del diario del database: i file del diario continuano ad accumularsi."
+    echo "    Non e' urgente su un server con pochi telefoni. Va detto a chi cura lo stack, con un rapporto per l'assistenza."
+  fi
+  return 0
+}
+
+# Il TAK Server deve essere partito dopo il suo database: se il contenitore del database e' stato rifatto o fatto
+# ripartire dopo di lui, i collegamenti che il TAK Server teneva aperti non valgono piu'.
+database_partito_dopo() {
+  local db srv
+  db=$("$D" inspect -f '{{.State.StartedAt}}' "$DB" 2>/dev/null)
+  srv=$("$D" inspect -f '{{.State.StartedAt}}' "$SERVER" 2>/dev/null)
+  [ -n "$db" ] && [ -n "$srv" ] && [[ "$db" > "$srv" ]]
 }

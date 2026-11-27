@@ -1130,6 +1130,47 @@ un database che non c'e').
    "Aggiorna l'installazione" del TAK Server**), "i file rimasti da un arresto", "il registro di PostgreSQL".
 5. Poi: rifare "Rimetti un backup" con la alfa.53.
 
+**Terzo rapporto, 27/11/2026 alle 07:55 UTC (alfa.53 appena messa).** Il TAK Server era tornato su da solo la sera
+prima: alle 22:00 UTC la sorveglianza ha premuto il rimedio della alfa.52, che ha fatto ripartire il database
+(PostgreSQL di nuovo con il numero 10) e poi il TAK Server; alle 22:03 Andrea ha premuto "Controlla il database":
+18 MB, "posizioni 30 giorni, chat 30 giorni". Il passo 2 della alfa.53 non e' servito e non e' stato fatto. Dal rapporto:
+
+- la cartella dei dati e' nel volume: `volume takit_nucleo-tak-db ... -> /var/lib/postgresql/data`, `PGDATA` e
+  `show data_directory` dicono lo stesso percorso. Rifare il contenitore del database non perde i dati;
+- i file "sono acceso" ci sono tutti e portano il numero 10: `postmaster.pid`, e `.s.PGSQL.5432.lock` in
+  `/run/postgresql` (che e' anche `/var/run/postgresql`) e in `/tmp`;
+- il registro di PostgreSQL e' uno per giorno della settimana (`postgresql-Fri.log`...), circa 1,7 MB al giorno, quasi
+  tutto di una riga sola ripetuta: `archive command failed with exit code 1` /
+  `cp: cannot create regular file '/var/lib/postgresql/archivedir/000000010000000000000001'`. Nel contenitore:
+  `postgres: archiver failed on 000000010000000000000001`. **L'archivio del diario e' acceso dal pacchetto e non ha dove
+  scrivere: fallisce dal 17/11**, e finche' fallisce PostgreSQL non butta via nessun file del diario;
+- la riga FATAL della partenza fallita non c'e': sta nel registro di giovedi', il rapporto ha preso quello di venerdi'.
+- di notte, alle 02:30, la pulizia della conservazione e' partita per la prima volta ("Reaper Service Running").
+
+**Il guasto riprodotto su un PostgreSQL vero, in sessione, il 27/11.** Un file `.s.PGSQL.<porta>.lock` con dentro il
+numero di un programma acceso, poi `pg_ctl start` con il registro su file: stesse righe del laboratorio ("redirecting
+log output", "stopped waiting", "pg_ctl: could not start server", "Examine the log output") e nel registro
+`FATAL: lock file ".s.PGSQL.<porta>.lock" already exists` / `Is another postmaster (PID n) using socket file`. Lanciato
+attraverso `servizi/avvio-db.sh` parte, e all'arresto si ferma con garbo ("database system is shut down") senza
+lasciare file.
+
+**La alfa.54 in laboratorio (dal 27/11).**
+
+1. Sistema, "Aggiorna lo stack all'ultima versione". La prima volta dice che l'installazione del TAK Server cambia e
+   che i telefoni si scollegano per qualche minuto: premere di nuovo. Poi `2.0.0-alfa.54`, e lo stack rifa' da solo
+   l'installazione del TAK Server (il contenitore del database viene rifatto: e' l'ultimo arresto di forza).
+2. Nel risultato di "TAK Server: Aggiorna l'installazione" (lo stack, da solo), atteso: "== Diario del database",
+   "✔ tolto l'archivio del diario che il pacchetto accende senza dargli una cartella".
+3. TAK Server, "Controlla il database del TAK Server": dopo un minuto, "Diario del database: N MB, viene smaltito" e
+   "posizioni 30 giorni, chat 30 giorni".
+4. TAK Server, Manutenzione, "Riavvia": e' la prova dell'arresto con garbo. Dopo, "Controlla il database" deve
+   rispondere subito.
+5. Backup, "Fai un backup adesso", poi "Rimetti un backup" (`ultimo`): alla fine "== Controllo finale" con una riga
+   per modulo.
+6. Sistema, "Prepara un rapporto per l'assistenza". Da leggere: "le ultime righe FATAL" (la conferma del 26/11),
+   "il diario (pg_wal) e il suo archivio" (falliti fermi, archiviati che salgono), nel registro del contenitore del
+   database le righe "takit: ...", e in "che cosa e' cambiato" ogni contenitore ripartito una volta sola.
+
 **La alfa.42 in laboratorio: il collaudo (dal 25/11).**
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.42`. Non cambia l'installazione di nessun modulo.

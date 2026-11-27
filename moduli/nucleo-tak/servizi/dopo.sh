@@ -12,6 +12,11 @@ source "$QUI_SERVIZI/per-i-servizi.sh"
 
 # la configurazione e' stata cambiata a server acceso (lo dice prepara.sh): va riletta
 if [ -e "$DA_RIAVVIARE" ]; then TAKIT_RIAVVIA=si; fi
+# il database e' ripartito (o e' stato rifatto) dopo il TAK Server: il TAK Server va fatto ripartire dopo di lui
+if [ -z "${TAKIT_RIAVVIA:-}" ] && database_partito_dopo; then
+  echo "  il database e' partito dopo il TAK Server: il TAK Server riparte, per collegarsi a quello di adesso"
+  TAKIT_RIAVVIA=si
+fi
 
 # In una installazione il server sta partendo proprio adesso: lo si lascia finire prima di qualunque riavvio.
 # Chi ha appena cambiato i certificati (TAKIT_RIAVVIA) lo riavvia comunque: inutile aspettarlo due volte.
@@ -47,6 +52,9 @@ if elenco_in_uso; then
     echo "    Nella pagina del login premi \"Controlla l'elenco di utenti e gruppi\"."
   fi
 fi
+
+echo "== Diario del database"
+sistema_il_diario
 
 echo "== Amministratore"
 sleep "${TAKIT_ATTESA_PARTI:-20}"     # le parti del server partono una dopo l'altra: quella degli utenti e' tra le ultime

@@ -11,6 +11,9 @@
 # sopra un milione di righe morte. Riscritto il 19/11/2026 per un database che gira in un contenitore.
 # NON presi da li', apposta: la cancellazione a pezzi dei dati scaduti e la compattazione con pg_repack.
 # Dalla alfa.50 dice anche per quanto tempo il TAK Server tiene i dati (conservazione.py riga).
+# Dalla alfa.54 guarda anche il diario di PostgreSQL (pg_wal): il pacchetto 5.8 accende un archivio del diario che non
+# ha dove scrivere, e finche' fallisce i file del diario si accumulano senza limite (servizi/comune.sh,
+# sistema_il_diario, lo toglie a ogni installazione). Qui si vede se sta succedendo.
 set -uo pipefail
 D=${TAKIT_DOCKER:-docker}
 DB=${TAKIT_GUARDIA_DB:-takit-nucleo-tak-db-1}
@@ -34,11 +37,15 @@ if [ -z "$byte" ] || [ -z "$morte" ]; then
 fi
 gb=$(( byte / 1073741824 )); mb=$(( byte / 1048576 ))
 pulito=""; codice=0
+# il diario: quanto occupa, e se l'ultimo tentativo di archiviarlo e' fallito (vuoto = il database non l'ha detto)
+diario=$(numero "$(chiedi "SELECT COALESCE(SUM(size),0)::bigint FROM pg_ls_waldir()")")
+fermo=$(numero "$(chiedi "SELECT (last_failed_time IS NOT NULL AND (last_archived_time IS NULL OR last_failed_time > last_archived_time))::int FROM pg_stat_archiver")")
+diario_mb=""; [ -n "$diario" ] && diario_mb=$(( diario / 1048576 ))
 if [ "$morte" -ge "$MORTE" ]; then
   [ -z "$NOTTE" ] && echo "  $morte righe cancellate da ripulire: faccio la pulizia ordinaria (puo' durare alcuni minuti)..."
   if timeout 3000 "$D" exec "$DB" psql -U postgres -d cot -qc "VACUUM ANALYZE" >/dev/null 2>&1; then pulito=fatta; else pulito=fallita; fi
 fi
-if [ -n "$NOTTE" ] && [ -z "$pulito" ] && [ "$gb" -lt "$AVVISO_GB" ]; then exit 0; fi
+if [ -n "$NOTTE" ] && [ -z "$pulito" ] && [ "$gb" -lt "$AVVISO_GB" ] && [ "${fermo:-0}" != 1 ]; then exit 0; fi
 echo "== In breve"
 if [ "$gb" -ge "$ERRORE_GB" ]; then
   echo "ERRORE: il database del TAK Server occupa $gb GB (oltre $ERRORE_GB). Va accorciata la conservazione dei dati nella"
@@ -55,6 +62,13 @@ case "$pulito" in
   fallita) echo "ERRORE: la pulizia ordinaria non e' riuscita ($morte righe cancellate da ripulire)."; codice=1 ;;
   *)       echo "  Righe cancellate da ripulire: $morte (la pulizia parte sopra un milione)." ;;
 esac
+if [ "${fermo:-0}" = 1 ]; then
+  echo "! Il diario del database non viene smaltito${diario_mb:+ (ora occupa $diario_mb MB)}: l'archivio che il pacchetto del TAK Server"
+  echo "  accende non ha dove scrivere, e finche' fallisce i file si accumulano. Rimedio: nella pagina del TAK Server,"
+  echo "  Manutenzione, \"Aggiorna l'installazione\" (lo toglie da sola)."
+elif [ -n "$diario_mb" ]; then
+  echo "  Diario del database: $diario_mb MB, viene smaltito."
+fi
 # Per quanto tempo il TAK Server tiene i dati: di fabbrica per sempre. Una riga sola, che non fa mai fallire il
 # controllo (se il TAK Server non risponde lo dicono gia' gli altri controlli).
 if [ -n "${TAKIT_IMPIANTO:-}" ]; then

@@ -329,10 +329,20 @@ prova "database del TAK Server: i file rimasti da un arresto (postmaster.pid, .l
   for f in "$PGDATA/postmaster.pid" /run/postgresql/.s.PGSQL.*.lock /var/run/postgresql/.s.PGSQL.*.lock /tmp/.s.PGSQL.*.lock; do
     [ -e "$f" ] && { ls -la --time-style=long-iso "$f"; echo "   numero scritto dentro: $(head -n 1 "$f")"; }
   done; echo "(fine elenco)"'
+# Dalla alfa.54: il motivo di una partenza fallita e' una riga FATAL, e il registro di PostgreSQL e' uno per giorno
+# della settimana (quello di oggi puo' non averla). E il diario: quanto occupa e se l'archivio fallisce.
+prova "database del TAK Server: le ultime righe FATAL o PANIC di tutti i registri di PostgreSQL" 30 "$D" exec "$DB_TAK" sh -c '
+  for f in $(ls -tr "$PGDATA"/log/* 2>/dev/null); do grep -H -E "FATAL|PANIC" "$f" | grep -v "terminating connection due to administrator command"; done | tail -n 25
+  echo "(fine elenco)"'
+prova "database del TAK Server: il diario (pg_wal) e il suo archivio" 30 "$D" exec "$DB_TAK" psql -U postgres -d postgres -AXqtc \
+  "SELECT 'file nel diario: ' || count(*) || ', MB: ' || (COALESCE(sum(size),0)/1048576)::bigint FROM pg_ls_waldir()
+   UNION ALL SELECT 'archive_mode=' || current_setting('archive_mode') || '  archive_command=' || current_setting('archive_command')
+   UNION ALL SELECT 'archiviati: ' || archived_count || ' (ultimo ' || COALESCE(last_archived_time::text,'mai') || '), falliti: ' || failed_count || ' (ultimo ' || COALESCE(last_failed_time::text,'mai') || ')' FROM pg_stat_archiver"
 prova "database del TAK Server: il registro di PostgreSQL (ultime righe)" 30 "$D" exec "$DB_TAK" sh -c '
   ls -la --time-style=long-iso "$PGDATA/log" 2>&1 | tail -n 8
   f=$(ls -t "$PGDATA"/log/* 2>/dev/null | head -n 1); [ -n "$f" ] || { echo "nessun registro in $PGDATA/log"; exit 0; }
-  echo "== $f"; tail -n 70 "$f"'
+  echo "== $f (senza le righe dell archivio del diario che fallisce: $(grep -c "archive command failed" "$f"))"
+  grep -v -E "archive command failed|The failed archive command was|archivedir|failed too many times" "$f" | tail -n 70'
 # Quando PostgreSQL non parte lo script scrive due righe ogni due secondi ("postgres server is not ready", "no response"):
 # si contano e si tolgono, altrimenti in mezz'ora coprono il motivo. Due giorni di registro, con l'ora di ogni riga.
 prova "database del TAK Server: quante volte ha scritto che PostgreSQL non e' pronto (ultime 48 ore)" 40 bash -c \

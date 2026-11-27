@@ -480,7 +480,8 @@ case "$1" in
   inspect) [ -f "$Q/manca" ] && exit 1; cat "$Q/partito" 2>/dev/null || date -u -d '2 hours ago' +%Y-%m-%dT%H:%M:%SZ ;;
   exec) case "$*" in *pg_isready*) [ ! -f "$Q/db-giu" ] && [ ! -f "$Q/db-da-riavviare" ] ;; *VACUUM*) echo vacuum >> "$Q/fatto"; [ ! -f "$Q/pulizia-rotta" ] ;;
           *pg_database_size*) cat "$Q/byte" ;; *n_dead_tup*) cat "$Q/morte" ;;
-          *PGSQL*postmaster.pid*) echo "toglie i segni" >> "$Q/fatto" ;; esac ;;
+          *PGSQL*postmaster.pid*) echo "toglie i segni" >> "$Q/fatto" ;;
+          *pg_ls_waldir*) cat "$Q/diario" 2>/dev/null; true ;; *pg_stat_archiver*) cat "$Q/fermo" 2>/dev/null; true ;; esac ;;
   top) case "$*" in *-db-1*) cat "$Q/processi-db" 2>/dev/null; true ;; *) cat "$Q/processi" ;; esac ;;
   restart) case "$*" in *-db-1*) echo "restart database" >> "$Q/fatto"; rm -f "$Q/db-da-riavviare" ;;
              *) echo restart >> "$Q/fatto" ;; esac ;;
@@ -631,6 +632,27 @@ class TakServer(unittest.TestCase):
         os.unlink(os.path.join(self.t, "db-giu"))                       # intanto ha finito
         codice, testo = self.lancia("azioni/riparti.sh", TAKIT_ATTESA_RIPARTENZA="0")
         self.assertEqual(self.fatto(), ["restart"])
+
+    def test_il_controllo_del_database_guarda_anche_il_diario(self):
+        """Pacchetto 5.8: l'archivio del diario non ha dove scrivere, e finche' fallisce i file si accumulano."""
+        scrivi(os.path.join(self.t, "byte"), str(3 * 2 ** 30))
+        scrivi(os.path.join(self.t, "morte"), "5000")
+        codice, testo = self.lancia("azioni/database.sh")                  # il database non dice niente del diario
+        self.assertEqual(codice, 0)
+        self.assertNotIn("iario", testo)
+        scrivi(os.path.join(self.t, "diario"), str(48 * 1024 * 1024) + "\n")
+        scrivi(os.path.join(self.t, "fermo"), "0\n")
+        codice, testo = self.lancia("azioni/database.sh")
+        self.assertEqual(codice, 0)
+        self.assertIn("  Diario del database: 48 MB, viene smaltito.", testo)
+        self.assertEqual(self.lancia("azioni/database.sh", TAKIT_DI_NOTTE="1"), (0, ""))
+        scrivi(os.path.join(self.t, "fermo"), "1\n")
+        codice, testo = self.lancia("azioni/database.sh")
+        self.assertEqual(codice, 0, "e' una cosa da guardare, non un database rotto")
+        self.assertIn("! Il diario del database non viene smaltito (ora occupa 48 MB)", testo)
+        self.assertIn("\"Aggiorna l'installazione\"", testo)
+        codice, testo = self.lancia("azioni/database.sh", TAKIT_DI_NOTTE="1")
+        self.assertIn("non viene smaltito", testo, "di notte lo dice: e' il modo in cui arriva per posta")
 
     def test_il_database_di_notte_tace_se_non_c_e_niente_da_dire(self):
         scrivi(os.path.join(self.t, "byte"), str(3 * 2 ** 30))

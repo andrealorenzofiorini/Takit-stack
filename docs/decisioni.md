@@ -1186,3 +1186,38 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   versione; il pacchetto 5.8 usa PostgreSQL 18 e uno script d'avvio diverso da quello del sorgente 5.7).
 - Il rimedio di prima aveva detto "✔ ripartito" con il database fermo: guardava che le porte cominciassero un
   collegamento cifrato. Ora guarda il database prima di toccare il TAK Server.
+
+**Il database del TAK Server parte e si ferma attraverso un involucro dello stack; tolto l'archivio del diario
+(alfa.54, 27/11/2026).** Dal terzo rapporto di Andrea (righe in `docs/laboratorio.md`).
+
+- **La causa del 26/11 e' riprodotta**, su un PostgreSQL vero: un file `.s.PGSQL.5432.lock` rimasto da un arresto di
+  forza, con dentro un numero di processo che alla partenza dopo e' di un altro programma. Nel contenitore i numeri
+  ricominciano da capo a ogni avvio: PostgreSQL parte di solito con il 10 (il file porta 10, e' "lui", lo ignora); il
+  26/11 e' partito con il 9, il suo programma dei registri ha preso il 10, e PostgreSQL ha concluso che un altro era
+  gia' in funzione. Una volta su quattro delle ultime partenze dopo un arresto di forza. La riga FATAL del laboratorio
+  manca ancora (sta nel registro del giovedi'): il rapporto ora la cerca in tutti i registri.
+- **Perche' ogni arresto era di forza**: lo script ufficiale del contenitore lancia PostgreSQL e resta in `tail -f
+  /dev/null`; il segnale di arresto di Docker non arriva a PostgreSQL, e dopo 10 secondi Docker spegne tutto.
+- **Cura**: `moduli/nucleo-tak/servizi/avvio-db.sh`, montato in sola lettura e messo come primo programma del
+  contenitore del database (`entrypoint`). Toglie `postmaster.pid` e i `.s.PGSQL.*.lock` (all'avvio del contenitore
+  nessun PostgreSQL puo' essere acceso, e la cartella dei dati la usa quel contenitore soltanto), lancia lo script
+  ufficiale senza cambiarlo, e al segnale di arresto fa `pg_ctl stop -m fast`. `stop_grace_period: 90s`. E' una
+  differenza voluta dalle istruzioni ufficiali, scritta in testa a `compose.yaml`: lo script ufficiale resta quello.
+  Il rimedio della alfa.53 resta, per i contenitori nati prima.
+- **Verificato sul laboratorio prima di rifare il contenitore**: la cartella dei dati e' nel volume
+  (`/var/lib/postgresql/data` = `PGDATA` = `show data_directory`).
+- **Archivio del diario**: il pacchetto 5.8 ha `archive_mode = on` e `archive_command = cp "%p"
+  "/var/lib/postgresql/archivedir/%f"`, cartella che nel contenitore non c'e'. Nel sorgente pubblico 5.7 quelle righe
+  stanno solo nella variante a piu' database (`docker/hardened/full`, con pgpool). Con un database solo l'archivio non
+  serve; fallendo, tiene tutti i file del diario per sempre: su un server con molti telefoni riempie il disco. Lo
+  stack mette `archive_command = 'true'` con `ALTER SYSTEM` (file `postgresql.auto.conf` nella cartella dei dati, resta
+  se il contenitore si rifa'; si toglie con `ALTER SYSTEM RESET archive_command`) a ogni installazione del TAK
+  Server (`servizi/comune.sh`, `sistema_il_diario`); non spegne `archive_mode`, che vorrebbe un riavvio del database.
+  Provato su un PostgreSQL vero: dopo dieci secondi l'archivio non risulta piu' fermo e i file vengono riusati. Non
+  scelto: creare la cartella (si riempirebbe lei, e nessuno la svuota). "Controlla il database del TAK Server" dice
+  quanto occupa il diario e avvisa se l'archivio e' fermo (anche di notte, cioe' per posta).
+- Il TAK Server riparte se il suo database e' partito dopo di lui (`database_partito_dopo` in `dopo.sh`).
+- Il rapporto: righe FATAL di tutti i registri di PostgreSQL, stato del diario e dell'archivio, registro di oggi
+  senza le righe dell'archivio che fallisce.
+- **Da tenere a mente per il server vero** (non lo stack: infra-TAK): se il suo TAK Server e' in Docker con lo stesso
+  pacchetto, ha con ogni probabilita' lo stesso archivio che fallisce. Da guardare quando si prepara il passaggio.

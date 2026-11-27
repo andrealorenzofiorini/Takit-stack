@@ -679,7 +679,7 @@ class Pagina(unittest.TestCase):
         self.assertIn("if(a.riceve){zonaFile(zona,m,a,b,true);return;}", self.t)
 
     def test_la_console_e_la_pagina_hanno_la_stessa_versione(self):
-        self.assertEqual(c.VERSIONE, "2.0.0-alfa.53")
+        self.assertEqual(c.VERSIONE, "2.0.0-alfa.54")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,9 @@
 #  - la cartella tak/ del pacchetto aperto e' montata in /opt/tak, cosi' configurazione, certificati,
 #    utenti e registri restano sul server e finiscono nelle copie (le istruzioni la tengono dentro l'immagine);
 #  - i dati del database stanno in un volume con nome;
-#  - il controllo di salute del database e' ridotto alla sola risposta del database (vedi sotto perche').
+#  - il controllo di salute del database e' ridotto alla sola risposta del database (vedi sotto perche');
+#  - il database parte attraverso servizi/avvio-db.sh, che lancia lo script ufficiale cosi' com'e' ma prima toglie
+#    i file rimasti da un arresto di forza e, all'arresto, ferma PostgreSQL con garbo (dalla alfa.54, vedi li').
 
 # Un limite ai registri di ogni contenitore: senza, Docker li tiene per sempre e prima o poi riempiono il disco
 # (l'elenco del login scrive una riga per ogni domanda del TAK Server). Restano le ultime tre parti da 20 MB.
@@ -24,8 +26,15 @@ services:
       default:
         aliases:
           - tak-database        # e' il nome che il file di configurazione di esempio si aspetta
+    # Lo script ufficiale (/opt/tak/db-utils/configureInDocker.sh) lo lancia l'involucro, senza cambiarlo.
+    entrypoint: ["/bin/bash", "/takit/avvio-db.sh"]
+    # Il tempo per fermare PostgreSQL con garbo (di solito pochi secondi). Senza, Docker spegne di forza dopo 10.
+    stop_grace_period: 90s
     volumes:
+      # La cartella dei dati di PostgreSQL: e' quella che l'immagine dichiara in PGDATA (verificato sul pacchetto
+      # 5.8-RELEASE-103 il 27/11/2026 con "show data_directory": /var/lib/postgresql/data).
       - nucleo-tak-db:/var/lib/postgresql/data
+      - ${TAKIT_RADICE:?}/moduli/nucleo-tak/servizi/avvio-db.sh:/takit/avvio-db.sh:ro
     # Il controllo di salute ufficiale di questo contenitore, oltre a chiedere al database se risponde, verifica
     # una lista di file. Nell'immagine costruita dal pacchetto 5.8-RELEASE-103 un file della lista non esiste
     # (/usr/share/crypto-policies/back-ends/FUTURE/openssl.config): il controllo fallisce sempre e il

@@ -1282,7 +1282,8 @@ exit 0
         # (Il certificato per gli altri moduli, che viene dopo, ha le sue prove: qui non si conta.)
         return r, [nome for riga in self.docker_chiamato().splitlines()
                    for inizio, nome in (("run --rm ", "run keytool"), ("restart ", "restart"), ("exec takit-", "exec certmod"))
-                   if riga.startswith(inizio) and "-e CAPASS" not in riga and "takit-servizi.pem" not in riga]
+                   if riga.startswith(inizio) and "-e CAPASS" not in riga and "takit-servizi.pem" not in riga
+                   and " psql " not in riga]        # le domande al database sul suo diario (alfa.54): prova_database_tak
 
     def dopo(self, **in_piu):
         """Il passo dopo l'accensione."""
@@ -1360,6 +1361,10 @@ exit 0
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("non c'e' ancora", r.stdout)
         self.assertEqual(chiamate, ["exec certmod"])
+        # dalla alfa.54 guarda anche come il database tratta il suo diario; se il database non lo dice va avanti lo stesso
+        self.assertIn("== Diario del database", r.stdout)
+        self.assertIn("exec takit-nucleo-tak-db-1 psql -U postgres -d postgres -AXqtc show archive_mode", self.docker_chiamato())
+        self.assertLess(r.stdout.index("== Diario del database"), r.stdout.index("== Amministratore"))
         # arriva il certificato: deposito, un riavvio, poi l'amministratore
         self.certificato_dell_ingresso()
         r, chiamate = self.dopo()
