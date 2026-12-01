@@ -30,7 +30,7 @@
      "descrizione": "Quali gateway sono registrati, la porta del loro tunnel e se il tunnel è collegato adesso. Non cambia niente.",
      "file": "azioni/elenco.sh", "argomenti": []},
     {"id": "certificato-ascolto", "nome": "Certificato per i gateway in ascolto",
-     "descrizione": "Serve una volta, prima di approvare nella pagina della rete un gateway che lavora per un altro server e qui manda solo una copia di ciò che riceve dalla radio (mesh2tak dalla 1.23.0). Crea un programma che scrive in un solo canale, senza leggere, e lo dà alla rete radio. Ripremuto, cambia canale.",
+     "descrizione": "Serve una volta, prima di approvare nella pagina della rete un gateway che lavora per un altro server e qui manda solo una copia di ciò che riceve dalla radio (mesh2tak dalla 1.23.0). Crea un programma che scrive e legge in un solo canale e lo dà alla rete radio: legge per non ripetere dalla radio chi è già collegato via internet. Ripremuto, cambia canale.",
      "file": "azioni/certificato-ascolto.sh", "argomenti": [],
      "chiede": [
        {"id": "canale", "nome": "Canale", "tipo": "testo",

@@ -5,9 +5,14 @@
 # Un gateway in ascolto lavora per un altro server (converte e parla con quel TAK Server) e a questo manda solo una
 # copia dei pacchetti che riceve dalla radio: qui li converte la rete radio, che per scriverli sulla mappa ha
 # bisogno di un certificato suo. Lo crea e lo registra il TAK Server come con "Crea il certificato per un programma"
-# (moduli/nucleo-tak/servizi/programmi.sh): script ufficiale del pacchetto, un solo canale, solo scrittura, mai
-# amministratore. Poi lo passa a mesh2tak con il suo comando (certificato-convertitore), che lo mette dove lo legge
-# solo il servizio dei gateway in ascolto. Si puo' premere di nuovo: rimette il canale scritto adesso.
+# (moduli/nucleo-tak/servizi/programmi.sh): script ufficiale del pacchetto, un solo canale, mai amministratore.
+# Poi lo passa a mesh2tak con il suo comando (certificato-convertitore), che lo mette dove lo legge solo il servizio
+# dei gateway in ascolto. Si puo' premere di nuovo: rimette il canale scritto adesso.
+#
+# Nel canale scrive e legge. Legge perche' il convertitore deve sapere chi e' gia' collegato al TAK Server via
+# internet: di quelle persone non ripete la copia arrivata dalla radio (un solo segnaposto per persona, e il loro
+# telefono non si vede tornare indietro la propria posizione). Con la sola scrittura, com'era fino alla alfa.55,
+# non lo sapeva e le ripeteva tutte. Leggere non fa trasmettere niente: un convertitore non parla alle radio.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}" "${TAKIT_SEGRETI:?}" "${TAKIT_DOMINIO:?}"
 QUI=$(cd "$(dirname "$0")" && pwd)
@@ -37,8 +42,8 @@ if certificato_del_programma_presente "$NOME" && [ -f "$PROGRAMMI/$NOME" ]; then
   echo "  il programma esiste già: gli rimetto il canale e ridò il certificato alla rete radio"
 fi
 crea_il_programma "$NOME" || fine "$PROGRAMMA_DIFETTO"
-echo "  lo registro nel TAK Server, nel canale \"$CANALE\": scrive (senza leggere)..."
-registra_il_programma "$NOME" "$CANALE" scrive rete-radio || fine "$PROGRAMMA_DIFETTO" \
+echo "  lo registro nel TAK Server, nel canale \"$CANALE\": scrive e legge..."
+registra_il_programma "$NOME" "$CANALE" entrambi rete-radio || fine "$PROGRAMMA_DIFETTO" \
   "Premi di nuovo il pulsante: il certificato c'è già, riprova solo la registrazione."
 
 echo "  lo passo alla rete radio..."
@@ -71,7 +76,8 @@ fi
 echo
 echo "== In breve"
 echo "✔ La rete radio ha il certificato per i gateway in ascolto, valido fino al $(scadenza "$FILES/$NOME.pem")."
-echo "✔ Nel TAK Server il programma \"$NOME\" scrive (senza leggere) nel solo canale \"$CANALE\". Non è amministratore."
+echo "✔ Nel TAK Server il programma \"$NOME\" scrive e legge nel solo canale \"$CANALE\". Non è amministratore."
+echo "  Legge per sapere chi è già collegato via internet: di quelle persone non ripete la copia arrivata dalla radio."
 echo "== Come si usa"
 echo "  Adesso, nella pagina della rete, si può approvare un gateway che \"chiede solo di essere ascoltato\"."
 echo "  Le radio che sente compaiono sulla mappa di chi, nel portale, è in un gruppo che porta a \"$CANALE\"."

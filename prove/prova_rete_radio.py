@@ -250,7 +250,8 @@ print("certificato preso")
 @unittest.skipUnless(shutil.which("openssl"), "serve openssl")
 class CertificatoPerIGatewayInAscolto(prova_flussi.CertificatoPerNodeRed):
     """Il pulsante "Certificato per i gateway in ascolto" (mesh2tak dalla 1.23.0): crea il programma come il pulsante
-    del TAK Server, in sola scrittura, e lo passa a mesh2tak con il suo comando."""
+    del TAK Server e lo passa a mesh2tak con il suo comando. Dalla alfa successiva alla .55 il programma scrive e
+    legge: il convertitore deve sapere chi e' collegato via internet, per non ripeterlo dalla radio."""
 
     def setUp(self):
         super().setUp()
@@ -263,13 +264,13 @@ class CertificatoPerIGatewayInAscolto(prova_flussi.CertificatoPerNodeRed):
         return subprocess.run(["bash", os.path.join(RADICE, "moduli", "rete-radio", "azioni", "certificato-ascolto.sh")],
                               input=canale + "\n", env=self.ambiente, capture_output=True, text=True)
 
-    def test_scrive_solo_e_mesh2tak_riceve_certificato_chiave_senza_password_e_autorita(self):
+    def test_scrive_e_legge_e_mesh2tak_riceve_certificato_chiave_senza_password_e_autorita(self):
         r = self.premi()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn('UserManager.jar certmod -ig "$CANALE" "certs/files/$NOME.pem"', self.registrato())
+        self.assertIn('UserManager.jar certmod -g "$CANALE" "certs/files/$NOME.pem"', self.registrato())
         self.assertIn("CANALE=Squadra", self.registrato())
         with open(os.path.join(self.programmi, "rete-radio-ascolto")) as f:
-            self.assertEqual(f.read(), "Squadra\nscrive\nrete-radio\n")
+            self.assertEqual(f.read(), "Squadra\nentrambi\nrete-radio\n")
         with zipfile.ZipFile(self.programma + ".ricevuto.zip") as z:
             self.assertEqual(sorted(z.namelist()), ["README.txt", "ca.pem", "rete-radio-ascolto.key", "rete-radio-ascolto.pem"])
             self.assertEqual(z.read("README.txt").decode(), "Server: takserver.lab.esempio.org\nPort: 8089\n")
@@ -277,7 +278,7 @@ class CertificatoPerIGatewayInAscolto(prova_flussi.CertificatoPerNodeRed):
             self.assertIn("BEGIN PRIVATE KEY", chiave)                      # senza password: la legge il convertitore
             self.assertNotIn("ENCRYPTED", chiave)
         self.assertNotIn(self.SEGRETO, r.stdout + r.stderr)
-        self.assertIn("scrive (senza leggere) nel solo canale \"Squadra\"", r.stdout)
+        self.assertIn("scrive e legge nel solo canale \"Squadra\"", r.stdout)
 
     def test_con_un_mesh2tak_di_prima_si_ferma_senza_creare_niente(self):
         with open(self.programma, "w") as f:

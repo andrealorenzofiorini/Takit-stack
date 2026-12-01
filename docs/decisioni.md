@@ -1070,6 +1070,14 @@ era convertire sul Raspberry e mandare il risultato, peggiore per i doppioni tra
 si approva il primo gateway in ascolto. Restano: due gateway sullo stesso server senza doppioni, il ritorno verso
 le radio, e solo alla fine se anche il server principale passa alla conversione nel server.
 
+**Il certificato dei gateway in ascolto legge oltre che scrivere (ramo `rete-radio-ascolto-legge`, 1/12, da unire
+dopo la settimana senza correzioni).** Nella revisione del 1/12 e' emerso che con la sola scrittura il convertitore
+non riceve niente dal TAK Server, quindi non sa chi e' collegato via internet e porta sulla mappa anche la copia
+arrivata dalla radio di quelle persone (il loro telefono si vede tornare indietro la propria posizione; con l'app
+ICARO, che si presenta con l'identificativo della sua radio, le due fonti si alternano sullo stesso segnaposto).
+Con lettura e scrittura vale la stessa regola del gateway. Leggere non fa trasmettere niente: un convertitore non
+parla alle radio. Dopo l'unione, chi ha gia' premuto "Certificato per i gateway in ascolto" lo preme di nuovo.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede
