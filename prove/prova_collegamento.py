@@ -20,6 +20,11 @@ ADESSO = 1_800_000_000
 NOMI = ("lab.takit.org", "admin.lab.takit.org", "takserver.lab.takit.org")
 
 
+def leggi(file):
+    with open(file, encoding="utf-8") as f:
+        return f.read()
+
+
 def fatti(**cambia):
     """Un server in un centro dati con l'indirizzo pubblico sulla sua scheda, tutto a posto: come il laboratorio."""
     f = {"indirizzi": ["203.0.113.7"], "router": "172.31.1.1", "fuori": "203.0.113.7", "centro_dati": True,
@@ -253,6 +258,86 @@ class IlRelay(unittest.TestCase):
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn(atteso, r.stdout)
             self.assertFalse(os.path.exists(os.path.join(dove, "collegamento")))        # niente chiave prima dei controlli
+
+    def impianto_con_relay(self, dove, **voce):
+        imp = {"formato": 1, "profilo": "centrale", "dominio": "lab.takit.org", "radice": RADICE,
+               "lavoro": dove, "segreti": os.path.join(dove, "s"), "dati": dove, "motore": dove, "accesso": dove}
+        if voce:
+            imp["collegamento"] = dict({"relay": "9.9.9.9", "utente": "ubuntu", "porta": 51820}, **voce)
+        file = os.path.join(dove, "impianto.json")
+        with open(file, "w") as f:
+            json.dump(imp, f)
+        return file
+
+    def test_il_relay_va_aggiornato_quando_cambiano_le_porte_o_lo_script(self):
+        import impianto as lib
+        with tempfile.TemporaryDirectory() as dove:
+            imp = lib.leggi_impianto(self.impianto_con_relay(dove))
+            self.assertEqual(collegamento.da_aggiornare(imp), "")                     # senza relay non c'e' niente da fare
+            giusto = collegamento.com_e_il_relay(imp)
+            imp = lib.leggi_impianto(self.impianto_con_relay(dove, **giusto))
+            self.assertEqual(collegamento.da_aggiornare(imp), "")
+            imp = lib.leggi_impianto(self.impianto_con_relay(dove, porte=[80], script=giusto["script"]))
+            self.assertIn("porte nuove da girare: 443", collegamento.da_aggiornare(imp))
+            imp = lib.leggi_impianto(self.impianto_con_relay(dove, porte=giusto["porte"] + [9999], script=giusto["script"]))
+            self.assertEqual(collegamento.da_aggiornare(imp), "porte che non servono più: 9999")
+            imp = lib.leggi_impianto(self.impianto_con_relay(dove, porte=giusto["porte"], script="vecchio"))
+            self.assertIn("lo script del relay è cambiato", collegamento.da_aggiornare(imp))
+            # un relay collegato da una versione che non annotava niente: va aggiornato una volta
+            imp = lib.leggi_impianto(self.impianto_con_relay(dove, dal=1))
+            self.assertIn("porte nuove da girare", collegamento.da_aggiornare(imp))
+
+    def lancia(self, comando, file, ambiente=None):
+        return subprocess.run([sys.executable, os.path.join(RADICE, "strumenti", "collegamento.py"), comando,
+                               "--impianto", file], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                              env=dict(os.environ, **(ambiente or {})))
+
+    def test_aggiorna_non_fa_niente_se_il_relay_e_a_posto_e_non_tocca_le_chiavi(self):
+        import impianto as lib
+        with tempfile.TemporaryDirectory() as dove:
+            file = self.impianto_con_relay(dove)
+            r = self.lancia("aggiorna", file)
+            self.assertEqual(r.returncode, 0)
+            self.assertIn("Nessun relay collegato", r.stdout)
+            giusto = collegamento.com_e_il_relay(lib.leggi_impianto(file))
+            file = self.impianto_con_relay(dove, **giusto)
+            # un "ssh" che fallisce sempre: se venisse chiamato, il comando uscirebbe con un errore
+            r = self.lancia("aggiorna", file, {"TAKIT_SSH": "/bin/false"})
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn("è già a posto", r.stdout)
+            # il relay non risponde: lo dice, e l'impianto resta com'era (al prossimo giro riprova)
+            file = self.impianto_con_relay(dove, porte=[80], script=giusto["script"])
+            prima = leggi(file)
+            r = self.lancia("aggiorna", file, {"TAKIT_SSH": "/bin/false"})
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("non si è lasciato aggiornare", r.stdout)
+            self.assertEqual(leggi(file), prima)
+
+    def test_aggiorna_con_un_relay_che_risponde_annota_le_porte_nuove(self):
+        with tempfile.TemporaryDirectory() as dove:
+            file = self.impianto_con_relay(dove, porte=[80], script="vecchio")
+            finto = os.path.join(dove, "ssh-finto")
+            with open(finto, "w") as f:
+                # scrive su un file quello che gli arriva (comando e script) e risponde come relay.sh
+                f.write('#!/bin/bash\necho "$@" > "%s/comando"; cat > "%s/script"\n'
+                        'echo "CHIAVE_DEL_RELAY=%s"\n' % (dove, dove, "A" * 43 + "="))
+            os.chmod(finto, 0o755)
+            r = self.lancia("aggiorna", file, {"TAKIT_SSH": finto})
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("aggiornato: ora gira le porte 80, 443", r.stdout)
+            comando = leggi(os.path.join(dove, "comando"))
+            self.assertIn("ubuntu@9.9.9.9 sudo -n env RELAY_PORTA=51820 RELAY_TCP='80 443' bash -s -- prepara", comando)
+            self.assertIn("Adattato da infra-TAK", leggi(os.path.join(dove, "script")))   # lo script arriva da qui
+            with open(file) as f:
+                voce = json.load(f)["collegamento"]
+            self.assertEqual(voce["porte"], [80, 443])
+            self.assertEqual((voce["relay"], voce["utente"], voce["porta"]), ("9.9.9.9", "ubuntu", 51820))
+            self.assertEqual(len(voce["script"]), 16)
+
+    def test_il_motore_avvisa_il_relay_dopo_installazione_e_disinstallazione(self):
+        with open(os.path.join(RADICE, "strumenti", "motore.py"), encoding="utf-8") as f:
+            testo = f.read()
+        self.assertEqual(testo.count("        avvisa_il_relay(imp)\n        print(\"\\n== In breve\")"), 2)
 
     def test_lo_script_del_relay(self):
         file = os.path.join(RADICE, "moduli", "collegamento", "relay", "relay.sh")

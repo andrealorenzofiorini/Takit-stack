@@ -183,17 +183,27 @@ jobs:
           echo "dal relay: $risposta"
           test "$risposta" = "takit: ingresso acceso"
 
-      - name: La sorveglianza vede il tunnel, anche quando cade
+      - name: La sorveglianza vede il tunnel
         run: |
           $PREMI sorveglianza giro | tee /tmp/giro2.txt
           ! grep -q '^ERRORE' /tmp/giro2.txt
-          sudo docker stop -t 1 relay-finto >/dev/null
-          sudo python3 /opt/takit-stack/strumenti/collegamento.py stato --impianto "$IMPIANTO" || echo "stato: fermo? non ancora (il tunnel si dichiara fermo dopo tre minuti senza scambi)"
-          sudo docker start relay-finto >/dev/null
-          sudo docker exec relay-finto bash -c '/usr/sbin/sshd; wg-quick up takitrelay 2>&1 | tail -1'
-          # un relay riavviato senza systemd perde le regole: "Collega il relay" di nuovo le rifa'
-          $PREMI collegamento attiva --campo relay=172.30.77.10 --campo utente=root --campo porta=51820 | tail -3
-          $PREMI collegamento prova | tail -2
+          grep -q 'Collegamento: ' /tmp/giro2.txt
+
+      # Un relay che ha perso le regole (riavviato, o rifatto): la prova delle porte deve dire rosso davvero, e
+      # "Aggiorna il relay" deve rimetterle senza toccare le chiavi del tunnel.
+      - name: Un relay senza regole si vede, e si rimette a posto
+        run: |
+          prima=$(sudo wg show takitrelay public-key)
+          sudo docker exec relay-finto iptables -t nat -F TAKIT_RELAY
+          if $PREMI collegamento prova > /tmp/prova-rossa.txt; then cat /tmp/prova-rossa.txt; echo "doveva fallire"; exit 1; fi
+          cat /tmp/prova-rossa.txt
+          grep -q '✖ 443 ' /tmp/prova-rossa.txt
+          grep -q '^ERRORE: passando dal relay non si raggiungono le porte' /tmp/prova-rossa.txt
+          $PREMI collegamento aggiorna | tee /tmp/aggiorna-relay.txt
+          grep -q '^✔ Relay 172.30.77.10 aggiornato' /tmp/aggiorna-relay.txt
+          $PREMI collegamento prova | tail -2 | tee /tmp/prova-verde.txt
+          grep -q '^✔ Passando dal relay si raggiungono tutte le porte' /tmp/prova-verde.txt
+          test "$prima" = "$(sudo wg show takitrelay public-key)"
 
       # "Aggiorna lo stack": esce una versione che cambia l'installazione dell'ingresso. Lo stack deve scaricarla,
       # ripartire e rifare da solo quell'installazione (24/11/2026), e dopo deve funzionare tutto come prima.
@@ -225,6 +235,25 @@ jobs:
                       sys.exit(0 if e.get("codice") == 0 else 1)
               time.sleep(3)
           print("ERRORE: dopo l'aggiornamento nessuno ha rifatto l'installazione dell'ingresso")
+          sys.exit(1)
+          PY
+
+      # Dopo un aggiornamento dello stack il relay viene ricontrollato da solo (lo script puo' essere cambiato).
+      - name: Anche il relay viene rimesso a posto da solo
+        run: |
+          sudo python3 - <<'PY'
+          import glob, json, sys, time
+          fine = time.time() + 240
+          while time.time() < fine:
+              for f in sorted(glob.glob("/var/lib/takit-stack/console/pubblico/esiti/*.json")):
+                  with open(f, encoding="utf-8") as g:
+                      e = json.load(g)
+                  if e.get("utente") == "takit-dopo-aggiornamento" and e.get("modulo") == "collegamento":
+                      print(e.get("nome"), "- codice", e.get("codice"))
+                      print(e.get("uscita", "")[-600:])
+                      sys.exit(0 if e.get("codice") == 0 else 1)
+              time.sleep(3)
+          print("ERRORE: dopo l'aggiornamento nessuno ha ricontrollato il relay")
           sys.exit(1)
           PY
 

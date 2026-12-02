@@ -1192,6 +1192,12 @@ def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
     if "sistema" in s.moduli and any(a["id"] == "aggiornamenti" for a in s.moduli["sistema"].get("azioni", [])):
         metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DOPO_L_AGGIORNAMENTO,
                             "modulo": "sistema", "azione": "aggiornamenti"})
+    # (2/12/2026) una macchina che passa da un relay: la versione nuova puo' aver cambiato lo script del relay o le
+    # porte dei moduli. Il pulsante guarda da se' se c'e' qualcosa da fare; se non c'e', lo dice e basta.
+    if imp.collegamento and "collegamento" in s.moduli and any(
+            a["id"] == "aggiorna" for a in s.moduli["collegamento"].get("azioni", [])):
+        metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DOPO_L_AGGIORNAMENTO,
+                            "modulo": "collegamento", "azione": "aggiorna"})
     return fatti
 
 

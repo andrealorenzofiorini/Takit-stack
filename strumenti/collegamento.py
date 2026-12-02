@@ -12,6 +12,8 @@ accende un modulo che la rende raggiungibile). Fatto come il "Connectivity" di i
   prova    le porte dello stack, una per una, raggiunte passando dall'indirizzo pubblico del relay: la strada dei
            telefoni;
   stato    il tunnel e' vivo? (per la sorveglianza)
+  aggiorna ridice al relay le porte da girare, se sono cambiate (un modulo installato o tolto) o se e' cambiato lo
+           script: lo lancia il motore dopo ogni installazione, e la console dopo un aggiornamento dello stack;
   scollega spegne il tunnel su questa macchina;
   guarda   la sintesi in poche righe, per la pagina Sistema e per installa.sh.
 
@@ -26,6 +28,7 @@ privata da caricare, lo script del relay mandato da qui e non scaricato da inter
   python3 strumenti/collegamento.py misura --impianto /etc/takit-stack/impianto.json
 """
 import argparse
+import hashlib
 import ipaddress
 import json
 import os
@@ -501,10 +504,14 @@ def _da_amministratore(utente: str, comando: str) -> str:
     return comando if utente == "root" else "sudo -n " + comando
 
 
+def script_del_relay(imp: Impianto) -> str:
+    with open(os.path.join(imp.radice, "moduli", "collegamento", "relay", "relay.sh"), encoding="utf-8") as f:
+        return f.read()
+
+
 def prepara_il_relay(imp: Impianto, relay: str, utente: str, porta: int) -> Tuple[str, str]:
     """Manda relay.sh al relay e lo lancia. Restituisce (chiave pubblica del tunnel del relay, "") o ("", perche' no)."""
-    with open(os.path.join(imp.radice, "moduli", "collegamento", "relay", "relay.sh"), encoding="utf-8") as f:
-        script = f.read()
+    script = script_del_relay(imp)
     tcp = " ".join(str(p) for p in porte_dello_stack(imp))
     codice, testo = _ssh(imp, relay, utente, _da_amministratore(
         utente, f"env RELAY_PORTA={int(porta)} RELAY_TCP='{tcp}' bash -s -- prepara"), script)
@@ -512,6 +519,36 @@ def prepara_il_relay(imp: Impianto, relay: str, utente: str, porta: int) -> Tupl
     if codice != 0 or not trovata or not RE_CHIAVE_WG.match(trovata.group(1)):
         return "", (testo.splitlines() or ["nessuna risposta"])[-1][:300]
     return trovata.group(1), ""
+
+
+def impronta_dello_script(imp: Impianto) -> str:
+    with open(os.path.join(imp.radice, "moduli", "collegamento", "relay", "relay.sh"), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:16]
+
+
+def com_e_il_relay(imp: Impianto) -> Dict[str, object]:
+    """Quello che il relay deve avere adesso: le porte dello stack e lo script di questa versione."""
+    return {"porte": list(porte_dello_stack(imp)), "script": impronta_dello_script(imp)}
+
+
+def da_aggiornare(imp: Impianto) -> str:
+    """Perche' il relay va aggiornato, oppure "". Confronta quello che gli e' stato dato l'ultima volta (scritto nella
+    voce dell'impianto) con quello che serve adesso."""
+    voce = imp.collegamento or {}
+    if not voce:
+        return ""
+    serve = com_e_il_relay(imp)
+    aveva = [int(p) for p in voce.get("porte") or [] if str(p).isdigit()]
+    nuove = [p for p in serve["porte"] if p not in aveva]
+    tolte = [p for p in aveva if p not in serve["porte"]]
+    perche = []
+    if nuove:
+        perche.append("porte nuove da girare: " + ", ".join(str(p) for p in nuove))
+    if tolte:
+        perche.append("porte che non servono più: " + ", ".join(str(p) for p in tolte))
+    if voce.get("script") != serve["script"]:
+        perche.append("lo script del relay è cambiato con questa versione dello stack")
+    return "; ".join(perche)
 
 
 def testo_del_tunnel(chiave_privata: str, chiave_del_relay: str, relay: str, porta: int) -> str:
@@ -644,13 +681,14 @@ def cmd_collega(imp: Impianto) -> int:
         f.write(testo_del_tunnel(privata, chiave_del_relay, relay, porta_n))
     os.replace(file + ".nuovo", file)
     codice, testo = _ssh(imp, relay, utente, _da_amministratore(utente, f"bash -s -- macchina {pubblica}"),
-                         open(os.path.join(imp.radice, "moduli", "collegamento", "relay", "relay.sh"), encoding="utf-8").read())
+                         script_del_relay(imp))
     if codice != 0 or "MACCHINA_AUTORIZZATA=" not in testo:
         return errore(f"il relay non ha accettato questa macchina: {(testo.splitlines() or ['nessuna risposta'])[-1][:200]}")
     codice, testo = _accendi_il_tunnel()
     if codice != 0:
         return errore(f"il tunnel su questa macchina non si accende: {testo[:200]}")
-    scrivi_la_voce(imp, {"relay": relay, "utente": utente, "porta": porta_n, "dal": int(time.time())})
+    scrivi_la_voce(imp, dict({"relay": relay, "utente": utente, "porta": porta_n, "dal": int(time.time())},
+                             **com_e_il_relay(imp)))
     stato = {"vivo": False, "perche": ""}
     for _ in range(15):
         _lancia(["ping", "-c", "1", "-W", "1", TUNNEL_RELAY], attesa=5)
@@ -670,6 +708,32 @@ def cmd_collega(imp: Impianto) -> int:
     print(f"  Adesso: 1) dove gestisci il dominio, fai portare a {relay} il nome {imp.dominio} e il nome *.{imp.dominio}; "
           "2) dal fornitore del relay apri in entrata le porte TCP " + ", ".join(str(p) for p in porte_dello_stack(imp))
           + "; 3) premi \"Prova le porte da fuori\".")
+    return 0
+
+
+def cmd_aggiorna(imp: Impianto) -> int:
+    """Ridice al relay le porte da girare. Non tocca le chiavi e non spegne il tunnel: riscrive le regole."""
+    print("== Relay", flush=True)
+    voce = dict(imp.collegamento or {})
+    if not voce:
+        print("\n== In breve\n✔ Nessun relay collegato: niente da aggiornare.")
+        return 0
+    perche = da_aggiornare(imp)
+    if not perche and os.environ.get("TAKIT_RELAY_COMUNQUE") != "1":
+        print("\n== In breve")
+        print(f"✔ Il relay {voce['relay']} è già a posto: gira le porte " + ", ".join(str(p) for p in porte_dello_stack(imp)) + ".")
+        return 0
+    print(f"  {perche or 'rifaccio le regole del relay'}", flush=True)
+    chiave, errore = prepara_il_relay(imp, voce["relay"], voce["utente"], int(voce["porta"]))
+    if not chiave:
+        print("\n== In breve")
+        print(f"ERRORE: il relay {voce['relay']} non si è lasciato aggiornare ({errore}): per ora gira ancora le porte di "
+              "prima. Riprova con \"Aggiorna il relay\"; se non entra più, \"Collega il relay\".")
+        return 1
+    scrivi_la_voce(imp, dict(voce, **com_e_il_relay(imp)))
+    print("\n== In breve")
+    print(f"✔ Relay {voce['relay']} aggiornato: ora gira le porte " + ", ".join(str(p) for p in porte_dello_stack(imp))
+          + ". Ricorda di aprirle anche dal fornitore del relay, in entrata (TCP).")
     return 0
 
 
@@ -697,7 +761,9 @@ def cmd_stato(imp: Impianto) -> int:
         return 0
     stato = stato_del_tunnel()
     if stato["vivo"]:
-        print(f"tunnel vivo verso il relay {imp.collegamento['relay']} (ultimo scambio {stato['eta']} secondi fa)")
+        resta = da_aggiornare(imp)
+        print(f"tunnel vivo verso il relay {imp.collegamento['relay']} (ultimo scambio {stato['eta']} secondi fa)"
+              + (f"; da aggiornare ({resta}): premi \"Aggiorna il relay\"" if resta else ""))
         return 0
     print(f"il tunnel verso il relay {imp.collegamento['relay']} è fermo: {stato['perche']}. Da fuori questa macchina non si raggiunge")
     return 1
@@ -772,7 +838,7 @@ def cmd_prova(imp: Impianto) -> int:
 
 
 COMANDI = {"misura": cmd_misura, "guarda": cmd_guarda, "chiave": cmd_chiave, "collega": cmd_collega,
-           "scollega": cmd_scollega, "stato": cmd_stato, "prova": cmd_prova}
+           "aggiorna": cmd_aggiorna, "scollega": cmd_scollega, "stato": cmd_stato, "prova": cmd_prova}
 
 
 def main(argomenti=None) -> int:

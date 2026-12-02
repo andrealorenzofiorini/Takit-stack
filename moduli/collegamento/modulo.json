@@ -36,6 +36,9 @@
        {"id": "porta", "nome": "Porta del tunnel", "tipo": "riga", "esempio": "51820",
         "descrizione": "51820 va bene quasi sempre, anche sulle reti cellulari. 443 solo se la rete lascia passare solo quella."}
      ]},
+    {"id": "aggiorna", "nome": "Aggiorna il relay",
+     "descrizione": "Ridice al relay quali porte girare e rifà le sue regole, senza toccare le chiavi e senza spegnere il tunnel. Lo stack lo fa da solo dopo aver installato o tolto un modulo e dopo un aggiornamento: a mano serve se il relay è stato riavviato o non era raggiungibile in quel momento.",
+     "file": "azioni/aggiorna.sh", "argomenti": []},
     {"id": "prova", "nome": "Prova le porte da fuori",
      "descrizione": "Una riga per ogni porta dello stack: con un relay ci si collega al suo indirizzo pubblico, cioè si fa la strada dei telefoni. Dice anche se su questa macchina qualcuno ascolta. Non cambia nulla.",
      "file": "azioni/prova.sh", "argomenti": []},

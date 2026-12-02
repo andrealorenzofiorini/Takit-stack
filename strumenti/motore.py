@@ -1322,6 +1322,25 @@ def aspetta_che_risponda(s, imp: Impianto, mid: str) -> Tuple[int, str]:
         time.sleep(min(5.0, max(0.2, attesa - (time.time() - inizio))))
 
 
+def avvisa_il_relay(imp: Impianto) -> None:
+    """Dopo che un modulo e' stato installato o tolto le porte dello stack possono essere cambiate: se questa macchina
+    passa da un relay (modulo Collegamento), gli si dicono quelle di adesso. Una riga sola, e mai un errore
+    dell'installazione: se il relay non risponde lo dice, e resta il pulsante "Aggiorna il relay"."""
+    try:
+        if not leggi_impianto(imp.file).collegamento:
+            return
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "collegamento.py"), "aggiorna", "--impianto", imp.file],
+                           capture_output=True, text=True, timeout=300)
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError) as e:
+        print(f"  ! non sono riuscito ad aggiornare il relay ({str(e)[:120]}): premi \"Aggiorna il relay\" nel modulo Collegamento")
+        return
+    ultima = (r.stdout.split("== In breve")[-1].strip().splitlines() or [""])[0]
+    if r.returncode == 0:
+        print("  " + ultima.replace("✔ ", "✔ relay: ", 1))
+    else:
+        print("  ! " + ultima.replace("ERRORE: ", "", 1))
+
+
 def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     """Installa, spegne, riavvia, disinstalla un solo modulo, o ne mostra il registro. Gli altri moduli non
     vengono toccati."""
@@ -1504,6 +1523,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         codice, _ = prepara(imp, esce, zitto=True, solo=set(installati) | {x for x in moduli_in_uso(s, imp)
                                                                             if s.moduli[x]["origine"]["uso"] == "interno"})
         ricarica_ingresso()
+        avvisa_il_relay(imp)
         print("\n== In breve")
         print(f"✔ {m['nome']} è disinstallato: i suoi servizi sono stati tolti.")
         if codice:
@@ -1627,6 +1647,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             print(f"ERRORE: {m['nome']} è acceso, ma l'ultima parte dell'installazione non è riuscita.")
             return 1
         annota_i_servizi(imp, s, mid)
+        avvisa_il_relay(imp)
         print("\n== In breve")
         print(f"✔ {m['nome']} è installato e acceso.")
         return 0
