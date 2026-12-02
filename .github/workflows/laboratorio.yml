@@ -31,6 +31,14 @@ jobs:
         run: |
           nproc; free -m; df -h /; docker --version; docker compose version; docker buildx version
 
+      # La macchina di GitHub arriva con 16 GB liberi: il login ne prende 5, il TAK Server ne vorra' di piu'.
+      # Si tolgono programmi e immagini che lo stack non usa (misurato il 2/12/2026: vedi docs/tre-zero.md).
+      - name: Spazio sul disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af >/dev/null
+          df -h /
+
       - name: Lo stack al suo posto
         run: |
           sudo cp -a "$GITHUB_WORKSPACE" /opt/takit-stack
@@ -76,28 +84,31 @@ jobs:
       - name: Login unico
         run: $PREMI identita sistema-installa
 
-      - name: Un giro di sorveglianza
-        run: $PREMI sorveglianza giro
-
       - name: Backup, attivato, fatto e verificato
         run: |
           $PREMI copie attiva
           $PREMI copie copia
           $PREMI copie verifica
 
-      # Senza il pacchetto del TAK Server il collaudo non puo' passare intero: per ora si guarda che cosa dice.
-      - name: Collaudo (per ora solo da leggere)
-        continue-on-error: true
+      # Dopo il primo backup il giro non deve avere piu' niente da dire sui moduli installati.
+      - name: Un giro di sorveglianza, senza errori
         run: |
-          $PREMI sistema collaudo
-          sudo find /var/lib/takit-stack/console -name 'takit-collaudo*' -newer "$IMPIANTO" -exec cat {} \; | head -200
+          $PREMI sorveglianza giro | tee /tmp/giro.txt
+          ! grep -q '^ERRORE' /tmp/giro.txt
+
+      # Senza il pacchetto del TAK Server si collaudano i moduli che ci sono: devono passare tutti.
+      - name: Collaudo
+        run: |
+          $PREMI sistema collaudo | tee /tmp/collaudo.txt
+          grep -q '^✔ Collaudo passato' /tmp/collaudo.txt
+          sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*/takit-collaudo.txt 2>/dev/null || find /var/lib/takit-stack/console/pubblico/consegne -type f | head' | head -150
 
       - name: Rapporto per l'assistenza
         if: always()
         continue-on-error: true
         run: |
           $PREMI sistema rapporto
-          sudo find /var/lib/takit-stack/console -name 'takit-rapporto*' -newer "$IMPIANTO" -exec cat {} \; | head -600
+          sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*/takit-rapporto.txt 2>/dev/null || find /var/lib/takit-stack/console/pubblico/consegne -type f | head' | head -500
 
       - name: Com'e' finita
         if: always()
