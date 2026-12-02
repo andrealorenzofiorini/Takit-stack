@@ -99,15 +99,15 @@ regole() {
 }
 
 accendi() {
-  if con_systemd; then
-    systemctl enable "wg-quick@$SCHEDA" >/dev/null 2>&1 || true
-    if ip link show "$SCHEDA" >/dev/null 2>&1; then
-      wg syncconf "$SCHEDA" <(wg-quick strip "$SCHEDA")
-    else
-      systemctl restart "wg-quick@$SCHEDA"
-    fi
+  con_systemd && { systemctl enable "wg-quick@$SCHEDA" >/dev/null 2>&1 || true; }
+  if ip link show "$SCHEDA" >/dev/null 2>&1; then
+    # Il tunnel c'e' gia': gli si danno le impostazioni nuove senza spegnerlo. Spento e riacceso, il relay non
+    # saprebbe piu' dove sta la macchina finche' non e' lei a farsi sentire (fino a 25 secondi), e intanto da fuori
+    # non passerebbe niente: visto nel laboratorio automatico il 2/12/2026.
+    wg syncconf "$SCHEDA" <(wg-quick strip "$SCHEDA")
+  elif con_systemd; then
+    systemctl restart "wg-quick@$SCHEDA"
   else
-    ip link show "$SCHEDA" >/dev/null 2>&1 && wg-quick down "$SCHEDA" >/dev/null 2>&1 || true
     wg-quick up "$SCHEDA" >/dev/null 2>&1 || errore "il tunnel non si accende"
   fi
 }

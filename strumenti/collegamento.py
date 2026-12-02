@@ -595,6 +595,23 @@ def _accendi_il_tunnel() -> Tuple[int, str]:
     return _lancia([systemctl, "restart", f"wg-quick@{SCHEDA}"])
 
 
+def _aspetta_il_tunnel(secondi: int) -> Dict[str, object]:
+    """Aspetta che il relay risponda dentro il tunnel: un colpetto al secondo, perche' il tunnel si sveglia col traffico."""
+    stato: Dict[str, object] = {"vivo": False, "perche": ""}
+    try:
+        secondi = int(os.environ.get("TAKIT_ATTESA_TUNNEL", secondi))
+    except ValueError:
+        pass
+    for _ in range(max(1, secondi)):
+        risponde = _lancia([os.environ.get("TAKIT_PING", "ping"), "-c", "1", "-W", "1", TUNNEL_RELAY], attesa=5)[0] == 0
+        stato = stato_del_tunnel()
+        if stato["vivo"] and risponde:
+            break
+        stato = dict(stato, vivo=False, perche=stato["perche"] or "il relay non risponde dentro il tunnel")
+        time.sleep(1)
+    return stato
+
+
 def cmd_misura(imp: Impianto) -> int:
     print("== La rete intorno a questa macchina", flush=True)
     giudizio = giudica(raccogli(imp))
@@ -689,13 +706,7 @@ def cmd_collega(imp: Impianto) -> int:
         return errore(f"il tunnel su questa macchina non si accende: {testo[:200]}")
     scrivi_la_voce(imp, dict({"relay": relay, "utente": utente, "porta": porta_n, "dal": int(time.time())},
                              **com_e_il_relay(imp)))
-    stato = {"vivo": False, "perche": ""}
-    for _ in range(15):
-        _lancia(["ping", "-c", "1", "-W", "1", TUNNEL_RELAY], attesa=5)
-        stato = stato_del_tunnel()
-        if stato["vivo"]:
-            break
-        time.sleep(1)
+    stato = _aspetta_il_tunnel(15)
     if not stato["vivo"]:
         altra = PORTE_DEL_TUNNEL[1] if porta_n == PORTE_DEL_TUNNEL[0] else PORTE_DEL_TUNNEL[0]
         return errore(f"relay preparato e tunnel acceso, ma il relay non risponde sulla porta {porta_n} ({stato['perche']}). "
@@ -731,6 +742,12 @@ def cmd_aggiorna(imp: Impianto) -> int:
               "prima. Riprova con \"Aggiorna il relay\"; se non entra più, \"Collega il relay\".")
         return 1
     scrivi_la_voce(imp, dict(voce, **com_e_il_relay(imp)))
+    stato = _aspetta_il_tunnel(10)
+    if not stato["vivo"]:
+        print("\n== In breve")
+        print(f"ERRORE: il relay {voce['relay']} ha preso le regole nuove, ma il tunnel non risponde ({stato['perche']}). "
+              "Aspetta un minuto e premi \"Prova le porte da fuori\"; se resta fermo, \"Collega il relay\".")
+        return 1
     print("\n== In breve")
     print(f"✔ Relay {voce['relay']} aggiornato: ora gira le porte " + ", ".join(str(p) for p in porte_dello_stack(imp))
           + ". Ricorda di aprirle anche dal fornitore del relay, in entrata (TCP).")

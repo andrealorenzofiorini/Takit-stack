@@ -20,7 +20,8 @@ coda della console e dagli stessi controlli della pagina.
 7. **Il modulo Collegamento con un relay finto**: un contenitore sulla stessa macchina, con un suo indirizzo e SSH
    acceso, come una macchina in affitto. Lo stack ci entra con la sua chiave, lo prepara, apre il tunnel; poi prova le
    porte passando dal relay e chiede la pagina dell'ingresso al nome risolto sull'indirizzo del relay. Tunnel vero e
-   inoltro vero; quello che non c'è è internet in mezzo.
+   inoltro vero; quello che non c'è è internet in mezzo. Poi al relay si tolgono le regole: la prova delle porte
+   deve dire rosso, e "Aggiorna il relay" deve rimetterle senza cambiare le chiavi e senza spegnere il tunnel.
 8. "Aggiorna lo stack" verso una versione finta che cambia il file dei servizi dell'ingresso: l'installazione
    cambiata deve rifarsi da sola, e il collaudo deve passare ancora.
 9. "Scollega il relay"; rapporto per l'assistenza, stampato nel registro.

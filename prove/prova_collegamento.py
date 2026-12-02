@@ -322,7 +322,18 @@ class IlRelay(unittest.TestCase):
                 f.write('#!/bin/bash\necho "$@" > "%s/comando"; cat > "%s/script"\n'
                         'echo "CHIAVE_DEL_RELAY=%s"\n' % (dove, dove, "A" * 43 + "="))
             os.chmod(finto, 0o755)
-            r = self.lancia("aggiorna", file, {"TAKIT_SSH": finto})
+            vivo = os.path.join(dove, "wg-finto")           # un tunnel che ha appena parlato con il relay
+            with open(vivo, "w") as f:
+                f.write('#!/bin/bash\necho "chiave-del-relay $(date +%s)"\n')
+            os.chmod(vivo, 0o755)
+            # il relay prende le regole ma il tunnel tace: non si dice "aggiornato"
+            r = self.lancia("aggiorna", file, {"TAKIT_SSH": finto, "TAKIT_WG": "/bin/false", "TAKIT_PING": "/bin/false",
+                                               "TAKIT_ATTESA_TUNNEL": "1"})
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("ha preso le regole nuove, ma il tunnel non risponde", r.stdout)
+            with open(file, "w") as f:                       # da capo, con il relay da aggiornare
+                json.dump(dict(json.loads(leggi(self.impianto_con_relay(dove, porte=[80], script="vecchio")))), f)
+            r = self.lancia("aggiorna", file, {"TAKIT_SSH": finto, "TAKIT_WG": vivo, "TAKIT_PING": "/bin/true"})
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("aggiornato: ora gira le porte 80, 443", r.stdout)
             comando = leggi(os.path.join(dove, "comando"))
