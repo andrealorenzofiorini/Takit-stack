@@ -26,6 +26,8 @@ jobs:
       PREMI: sudo python3 /opt/takit-stack/strumenti/premi.py --impianto /etc/takit-stack/impianto.json
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # tutta la storia: lo stack sulla macchina e' una copia di git vera, con un'origine
 
       - name: La macchina
         run: |
@@ -41,8 +43,13 @@ jobs:
 
       - name: Lo stack al suo posto
         run: |
-          sudo cp -a "$GITHUB_WORKSPACE" /opt/takit-stack
-          sudo chown -R root:root /opt/takit-stack
+          # Un'origine finta sulla macchina stessa, da cui lo stack e' scaricato come da GitHub: piu' avanti ci si
+          # pubblica una versione nuova, per provare "Aggiorna lo stack".
+          sudo git config --system --add safe.directory '*'
+          sudo git init -q --bare /srv/takit-origine.git
+          sudo git -C "$GITHUB_WORKSPACE" push -q /srv/takit-origine.git HEAD:refs/heads/prova
+          sudo git clone -q --branch prova /srv/takit-origine.git /opt/takit-stack
+          sudo git -C /opt/takit-stack log --oneline -1
 
       - name: installa.sh, senza domande
         run: |
@@ -125,6 +132,44 @@ jobs:
           $PREMI sistema collaudo | tee /tmp/collaudo.txt
           grep -q '^✔ Collaudo passato' /tmp/collaudo.txt
           sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*/takit-collaudo.txt 2>/dev/null || find /var/lib/takit-stack/console/pubblico/consegne -type f | head' | head -150
+
+      # "Aggiorna lo stack": esce una versione che cambia l'installazione dell'ingresso. Lo stack deve scaricarla,
+      # ripartire e rifare da solo quell'installazione (24/11/2026), e dopo deve funzionare tutto come prima.
+      - name: Esce una versione nuova (finta)
+        run: |
+          sudo git clone -q --branch prova /srv/takit-origine.git /tmp/nuova
+          sudo sed -i '1i # riga aggiunta dalla prova automatica: cambia il file dei servizi' /tmp/nuova/moduli/ingresso/servizi/compose.yaml
+          sudo git -C /tmp/nuova -c user.name=prova -c user.email=prova@prova.test commit -qam "Versione finta per la prova di aggiornamento"
+          sudo git -C /tmp/nuova push -q origin prova
+          sudo git -C /tmp/nuova log --oneline -2
+
+      - name: Aggiorna lo stack
+        run: |
+          $PREMI sistema aggiorna-stack | tee /tmp/aggiorna.txt
+          grep -q '^✔ Stack aggiornato dalla versione' /tmp/aggiorna.txt
+
+      - name: L'installazione cambiata si rifa' da sola
+        run: |
+          sudo python3 - <<'PY'
+          import glob, json, sys, time
+          fine = time.time() + 300
+          while time.time() < fine:
+              for f in sorted(glob.glob("/var/lib/takit-stack/console/pubblico/esiti/*.json")):
+                  with open(f, encoding="utf-8") as g:
+                      e = json.load(g)
+                  if e.get("utente") == "takit-dopo-aggiornamento" and e.get("modulo") == "ingresso":
+                      print(e.get("nome"), "- codice", e.get("codice"))
+                      print(e.get("uscita", "")[-1200:])
+                      sys.exit(0 if e.get("codice") == 0 else 1)
+              time.sleep(3)
+          print("ERRORE: dopo l'aggiornamento nessuno ha rifatto l'installazione dell'ingresso")
+          sys.exit(1)
+          PY
+
+      - name: Collaudo dopo l'aggiornamento
+        run: |
+          $PREMI sistema collaudo | tee /tmp/collaudo2.txt
+          grep -q '^✔ Collaudo passato' /tmp/collaudo2.txt
 
       - name: Rapporto per l'assistenza
         if: always()
