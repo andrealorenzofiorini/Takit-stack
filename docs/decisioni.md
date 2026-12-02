@@ -1262,8 +1262,16 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
     (a loro è successo più volte di dimenticarne una), mai la 22; lo script del relay non si scarica da internet;
     niente pacchetti Python in più; regole del relay in catene proprie, riscritte per intero a ogni passaggio.
   - Lasciato fuori per ora: gestione del Wi-Fi e Wi-Fi di servizio, DDNS con apertura delle porte, NetBird; il
-    programma di prova sul relay; l'aggiornamento automatico del relay quando si installa un modulo con una porta
-    nuova (oggi: premere di nuovo "Collega il relay").
+    programma di prova sul relay.
+  - **Il relay si aggiorna da solo** (2/12/2026, sera; commit `f587476` e `bcfdda9`): quando si installa o si toglie
+    un modulo e dopo "Aggiorna lo stack", lo stack confronta le porte e lo script con quelli che il relay ha avuto
+    l'ultima volta e, se sono cambiati, rimanda lo script e rifà le regole. C'è anche il pulsante "Aggiorna il
+    relay", che lo fa comunque. Le chiavi del tunnel non cambiano e il tunnel non si spegne: la prima versione,
+    dove non c'è systemd, lo spegneva e riaccendeva, e per una ventina di secondi da fuori non passava niente
+    (trovato dal laboratorio automatico, che ora toglie le regole al relay e controlla che tornino). Il muro del
+    fornitore resta a mano: lo stack non lo può toccare, e lo ricorda a ogni aggiornamento.
+  - Guida passo passo per creare il relay: `docs/relay-guida.md`. I passi nel pannello del fornitore vengono dalla
+    sua documentazione, non da una prova fatta.
   - Il primo accesso su una macchina non raggiungibile è il **secondo accesso** della console (porta 19392, con
     password), che c'è già: l'idea dei certificati interni per questo era sbagliata (in locale i nomi non portano
     alla macchina).
