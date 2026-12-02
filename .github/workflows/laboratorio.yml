@@ -22,6 +22,8 @@ jobs:
     env:
       IMPIANTO: /etc/takit-stack/impianto.json
       MOTORE: /opt/takit-stack/strumenti/motore.py
+      # i pulsanti si premono come dalla pagina: stessa coda, stessi controlli (strumenti/premi.py)
+      PREMI: sudo python3 /opt/takit-stack/strumenti/premi.py --impianto /etc/takit-stack/impianto.json
     steps:
       - uses: actions/checkout@v4
 
@@ -56,7 +58,7 @@ jobs:
           echo "127.0.0.1 $nomi" | sudo tee -a /etc/hosts
 
       - name: Ingresso
-        run: sudo python3 "$MOTORE" modulo --impianto "$IMPIANTO" --modulo ingresso --fai installa </dev/null
+        run: $PREMI ingresso sistema-installa
 
       - name: La macchina si fida dei certificati interni
         run: |
@@ -72,7 +74,30 @@ jobs:
           test "$risposta" = "takit: ingresso acceso"
 
       - name: Login unico
-        run: sudo python3 "$MOTORE" modulo --impianto "$IMPIANTO" --modulo identita --fai installa </dev/null
+        run: $PREMI identita sistema-installa
+
+      - name: Un giro di sorveglianza
+        run: $PREMI sorveglianza giro
+
+      - name: Backup, attivato, fatto e verificato
+        run: |
+          $PREMI copie attiva
+          $PREMI copie copia
+          $PREMI copie verifica
+
+      # Senza il pacchetto del TAK Server il collaudo non puo' passare intero: per ora si guarda che cosa dice.
+      - name: Collaudo (per ora solo da leggere)
+        continue-on-error: true
+        run: |
+          $PREMI sistema collaudo
+          sudo find /var/lib/takit-stack/console -name 'takit-collaudo*' -newer "$IMPIANTO" -exec cat {} \; | head -200
+
+      - name: Rapporto per l'assistenza
+        if: always()
+        continue-on-error: true
+        run: |
+          $PREMI sistema rapporto
+          sudo find /var/lib/takit-stack/console -name 'takit-rapporto*' -newer "$IMPIANTO" -exec cat {} \; | head -600
 
       - name: Com'e' finita
         if: always()
