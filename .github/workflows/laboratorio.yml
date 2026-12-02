@@ -96,6 +96,29 @@ jobs:
           $PREMI sorveglianza giro | tee /tmp/giro.txt
           ! grep -q '^ERRORE' /tmp/giro.txt
 
+      # "Rimetti un backup" deve riportare davvero i dati di prima: dopo il backup si lascia un segno nel database
+      # del login, e dopo il ripristino il segno non deve esserci piu'.
+      - name: Un segno nel login, dopo il backup
+        run: |
+          sudo docker exec takit-identita-db-1 psql -U authentik -d authentik -qc \
+            "create table takit_prova_segno (quando timestamptz default now())"
+
+      - name: Rimetti un backup
+        run: |
+          # la chiave dei backup resta sulla macchina, in un file che legge solo l'amministratore: non passa dal registro
+          sudo sh -c "sed -n 's/^COPIE_CHIAVE_CIFRATURA=//p' /etc/takit-stack/segreti.env > /root/chiave-prova; chmod 600 /root/chiave-prova"
+          sudo test -s /root/chiave-prova
+          $PREMI copie rimetti --campo quale=ultimo --campo-da-file chiave=/root/chiave-prova | tee /tmp/rimetti.txt
+          grep -q '^== Controllo finale' /tmp/rimetti.txt
+          ! grep -q '^ERRORE' /tmp/rimetti.txt
+
+      - name: Il segno non c'e' piu'
+        run: |
+          quanti=$(sudo docker exec takit-identita-db-1 psql -U authentik -d authentik -Atqc \
+            "select count(*) from pg_tables where tablename = 'takit_prova_segno'")
+          echo "tabelle con il segno: $quanti"
+          test "$quanti" = "0"
+
       # Senza il pacchetto del TAK Server si collaudano i moduli che ci sono: devono passare tutti.
       - name: Collaudo
         run: |

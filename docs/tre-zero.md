@@ -44,14 +44,18 @@ Fino ad allora qui si prepara soltanto.
    - **Nessun addebito a sorpresa**: senza un metodo di pagamento sul conto GitHub, finiti i minuti le prove si
      fermano fino al mese dopo; con un metodo di pagamento va tenuto un tetto di spesa a zero. Da far controllare ad
      Andrea prima di cominciare.
-   **Stato al 2/12/2026 (commit `b55bbac`, giro 46867374703): il primo pezzo gira.** Su una macchina di GitHub, in
-   quattro minuti e mezzo e senza nessuno davanti: `installa.sh` senza domande, ingresso con certificati interni
-   (voce `certificati` dell'impianto), login unico, backup attivato fatto e verificato, giro di sorveglianza,
-   collaudo ("6 moduli rispondono, 5 prove passate su 5"), rapporto. I pulsanti si premono con `strumenti/premi.py`,
-   che passa dalla coda della console come la pagina. Misurato: 2 processori, 7,8 GB di memoria, 16 GB di disco
-   liberi all'inizio e 10,8 dopo il login (la sorveglianza lo segnala: "pieno all'86%"); installare il login dura tre
-   minuti. **Manca**: TAK Server e portale (aspettano il pacchetto in un deposito privato), "Rimetti un backup",
-   la prova dopo un aggiornamento dello stack.
+   **Stato al 2/12/2026: il primo pezzo gira** (tre giri riusciti su GitHub, l'ultimo 46868734350). Su una macchina
+   che nasce e sparisce, in cinque minuti e senza nessuno davanti: `installa.sh` senza domande, ingresso con
+   certificati interni (voce `certificati` dell'impianto), login unico, backup attivato fatto e verificato, giro di
+   sorveglianza senza errori, collaudo passato ("6 moduli rispondono, 5 prove passate su 5"), rapporto. I pulsanti
+   si premono con `strumenti/premi.py`, che passa dalla coda della console come la pagina. Misurato: 2 processori,
+   7,8 GB di memoria; disco con 16 GB liberi all'arrivo e 41 dopo aver tolto programmi che lo stack non usa;
+   installare il login dura tre minuti. **Manca**: TAK Server e portale (aspettano il pacchetto in un deposito
+   privato) e la prova dopo un aggiornamento dello stack.
+
+   Il messaggio del commit decide che cosa gira su questo ramo: senza segni, le prove normali; con `[laboratorio]`
+   anche la prova di installazione; con `[solo-laboratorio]` soltanto quella. I due segni contano anche se scritti
+   nel corpo del messaggio.
 
 2. **Un file solo, due forme.** Server fisso e valigetta: progetto in `claude/takit-nodo-da-campo-progetto.md` (nei
    documenti del progetto). Tutto quello che oggi pretende internet deve saper aspettare.
