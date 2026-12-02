@@ -1,0 +1,85 @@
+name: Laboratorio automatico
+
+# Installa lo stack da zero su una macchina di GitHub, che alla fine sparisce. Nessun server in piu', nessun costo
+# fisso (deciso con Andrea il 2/12/2026). Consuma minuti: gira solo quando il messaggio del commit lo chiede, con
+# [laboratorio] (insieme alle prove normali) o [solo-laboratorio] (senza). Vedi docs/tre-zero.md.
+#
+# Che cosa non puo' provare, e resta sul laboratorio vero: certificato pubblico e arruolamento con un telefono,
+# spegnimento brusco e riavvio, allarme da fuori.
+
+on:
+  push:
+    branches: [tre-zero]
+
+permissions:
+  contents: read
+
+jobs:
+  installazione:
+    if: contains(github.event.head_commit.message, '[laboratorio]') || contains(github.event.head_commit.message, '[solo-laboratorio]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      IMPIANTO: /etc/takit-stack/impianto.json
+      MOTORE: /opt/takit-stack/strumenti/motore.py
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: La macchina
+        run: |
+          nproc; free -m; df -h /; docker --version; docker compose version; docker buildx version
+
+      - name: Lo stack al suo posto
+        run: |
+          sudo cp -a "$GITHUB_WORKSPACE" /opt/takit-stack
+          sudo chown -R root:root /opt/takit-stack
+
+      - name: installa.sh, senza domande
+        run: |
+          sudo TAKIT_SENZA_DOMANDE=1 TAKIT_DOMINIO=prova.test TAKIT_PROFILO=centrale TAKIT_CERTIFICATI=interni \
+            bash /opt/takit-stack/installa.sh
+          sudo cat "$IMPIANTO"
+          systemctl is-active takit-console.service takit-console-lavori.path || true
+
+      - name: I nomi delle pagine portano a questa macchina
+        run: |
+          nomi=$(sudo python3 - <<'PY'
+          import re, sys
+          sys.path.insert(0, "/opt/takit-stack/strumenti")
+          import impianto as lib, motore
+          imp = lib.leggi_impianto("/etc/takit-stack/impianto.json")
+          testo, _ = motore.caddyfile(lib.carica_stack(imp), imp)
+          print(" ".join(sorted(set(re.findall(r"^([a-z0-9.-]+) \{$", testo, re.M)))))
+          PY
+          )
+          echo "nomi: $nomi"
+          echo "127.0.0.1 $nomi" | sudo tee -a /etc/hosts
+
+      - name: Ingresso
+        run: sudo python3 "$MOTORE" modulo --impianto "$IMPIANTO" --modulo ingresso --fai installa </dev/null
+
+      - name: La macchina si fida dei certificati interni
+        run: |
+          for i in $(seq 1 30); do
+            sudo docker exec takit-ingresso-1 test -s /data/caddy/pki/authorities/local/root.crt && break
+            sleep 2
+          done
+          sudo docker exec takit-ingresso-1 cat /data/caddy/pki/authorities/local/root.crt \
+            | sudo tee /usr/local/share/ca-certificates/takit-prova.crt >/dev/null
+          sudo update-ca-certificates >/dev/null
+          risposta=$(curl -sS --max-time 20 https://prova.test/)
+          echo "$risposta"
+          test "$risposta" = "takit: ingresso acceso"
+
+      - name: Login unico
+        run: sudo python3 "$MOTORE" modulo --impianto "$IMPIANTO" --modulo identita --fai installa </dev/null
+
+      - name: Com'e' finita
+        if: always()
+        run: |
+          echo "== stato"; sudo python3 "$MOTORE" stato --impianto "$IMPIANTO" || true
+          echo "== contenitori"; sudo docker ps -a --format '{{.Names}}\t{{.Status}}' || true
+          echo "== memoria e disco"; free -m; df -h /
+          echo "== immagini"; sudo docker images --format '{{.Repository}}:{{.Tag}}\t{{.Size}}' || true
+          echo "== servizi"; systemctl --no-pager --plain list-units 'takit-*' || true
+          echo "== registro dei servizi"; sudo journalctl --no-pager -n 80 -u 'takit-*' || true

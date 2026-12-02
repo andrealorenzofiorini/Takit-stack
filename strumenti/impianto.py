@@ -48,7 +48,11 @@ ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
 INGRESSO_MAX = 4096         # quello che un'azione riceve "da tastiera": poche righe
 CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
                    "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta", "github", "icaro",
-                   "federazione", "nomi")
+                   "federazione", "nomi", "certificati")
+# Da dove vengono i certificati delle pagine (dal 2/12/2026, ramo tre-zero). "pubblici": Let's Encrypt, serve un nome
+# vero su internet (ogni server in uso). "interni": l'ingresso se li firma da solo; serve dove il nome non esiste fuori
+# dalla macchina, cioe' nella prova automatica di installazione da zero. Con "interni" telefoni e browser non si fidano.
+CERTIFICATI = ("pubblici", "interni")
 # I nomi delle pagine (dal 20/11/2026, Andrea: "caddy dovrebbe mostrare tutti gli indirizzi degli altri moduli,
 # eventualmente modificabili"). Nell'impianto, voce "nomi": per una pagina ("modulo/nome scritto nella sua scheda") il
 # nome scelto qui, la parte prima del dominio. Si cambiano solo queste tre: il loro nome lo usa soltanto chi le apre
@@ -138,6 +142,7 @@ class Impianto:
         self.icaro: Optional[dict] = None    # {"hub": "https://...", "ruolo": "user"} quando ICARO e' collegato al login
         self.federazione: Optional[dict] = None   # {"accesa": True, "server": [...]} da quando la federazione e' stata accesa
         self.nomi: Dict[str, str] = {}   # {"sistema/admin": "console"}: i nomi delle pagine scelti qui (NOMI_CHE_SI_CAMBIANO)
+        self.certificati = "pubblici"    # oppure "interni": vedi CERTIFICATI
 
     def p(self, *pezzi: str) -> str:
         return os.path.join(self.lavoro, *pezzi)
@@ -248,6 +253,10 @@ def leggi_impianto(percorso: str) -> Impianto:
             raise ValueError(f"{percorso}: 'nomi' dice il nome scelto per le pagine che si possono rinominare "
                              f"({', '.join(NOMI_CHE_SI_CAMBIANO)}): lettere minuscole, cifre e trattini, uno diverso per pagina")
         imp.nomi = {k: v for k, v in nomi.items() if v != k.split("/", 1)[1]}
+    certificati = d.get("certificati", "pubblici")
+    if certificati not in CERTIFICATI:
+        raise ValueError(f"{percorso}: 'certificati' deve essere uno tra {', '.join(CERTIFICATI)}")
+    imp.certificati = certificati
     imp.file = os.path.abspath(percorso)
     return imp
 

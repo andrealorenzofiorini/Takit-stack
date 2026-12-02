@@ -155,7 +155,13 @@ def caddyfile(s, imp: Impianto, solo=None, prova: str = "") -> Tuple[str, List[s
                         if con_servizi(s, m) and "accesso_protetto" in s.moduli[m]["servizi"]
                         and (solo is None or m in solo)), None)
     r = ["# Scritto dal motore di takit-stack leggendo le schede dei moduli. Non modificare a mano:",
-         "# alla prossima preparazione viene riscritto.", "",
+         "# alla prossima preparazione viene riscritto.", ""]
+    if getattr(imp, "certificati", "pubblici") == "interni":
+        # Solo per la prova automatica di installazione: il nome non esiste su internet, quindi nessuno puo' dare un
+        # certificato pubblico. L'ingresso firma da se' (local_certs) e non tocca i certificati fidati della macchina.
+        r += ["# Certificati interni: questa macchina e' una prova, il suo nome non esiste su internet.",
+              "{", "\tlocal_certs", "\tskip_install_trust", "}", ""]
+    r += [
          "# L'indirizzo di base dice solo che l'ingresso e' acceso: cosi' la porta 443 risponde anche",
          "# quando nessun modulo ha ancora una pagina sua, e si vede subito se nome e certificato funzionano.",
          f"{imp.dominio} {{", '\trespond "takit: ingresso acceso" 200', "}", ""]

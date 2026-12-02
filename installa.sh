@@ -8,7 +8,12 @@
 # Si può rilanciare senza danni: non tocca quello che c'è già (impianto, segreti, dati) e alla fine
 # chiede di nuovo la password del secondo accesso.
 #
-# NON ANCORA PROVATO SU UNA MACCHINA: è scritto per Ubuntu 24.04 e va lanciato la prima volta in laboratorio.
+# Scritto per Ubuntu 24.04.
+#
+# Senza domande (solo per la prova automatica di installazione da zero, mai su un server in uso):
+#   TAKIT_SENZA_DOMANDE=1 TAKIT_DOMINIO=prova.test TAKIT_PROFILO=centrale TAKIT_CERTIFICATI=interni bash installa.sh
+# Non chiede niente, non apre il secondo accesso (la prova non usa la pagina) e, con TAKIT_CERTIFICATI=interni,
+# l'ingresso si firma i certificati da solo: quel nome non esiste su internet.
 set -euo pipefail
 
 QUI=$(cd "$(dirname "$0")" && pwd)
@@ -23,13 +28,20 @@ errore() { printf 'ERRORE: %s\n' "$*" >&2; exit 1; }
 
 umask 022    # i permessi li decide ogni comando: non devono dipendere da come e' impostato il terminale
 [ "$(id -u)" -eq 0 ] || errore "va lanciato come amministratore: sudo bash $0"
-[ -t 0 ] || errore "va lanciato da un terminale: fa due domande e chiede di scegliere una password"
+SENZA_DOMANDE=${TAKIT_SENZA_DOMANDE:-}
+[ -t 0 ] || [ -n "$SENZA_DOMANDE" ] || errore "va lanciato da un terminale: fa due domande e chiede di scegliere una password"
 [ -f "$QUI/console/takit_console.py" ] || errore "non trovo la console accanto a questo file"
 
 dici "== Programmi che servono"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq python3 git gnupg openssl ca-certificates docker.io docker-compose-v2 docker-buildx >/dev/null
+# Docker si installa solo se manca: su una macchina che ne ha gia' uno completo (un altro pacchetto, un'altra
+# provenienza) quello di Ubuntu si scontrerebbe con il suo.
+if docker compose version >/dev/null 2>&1 && docker buildx version >/dev/null 2>&1; then
+  apt-get install -y -qq python3 git gnupg openssl ca-certificates >/dev/null
+else
+  apt-get install -y -qq python3 git gnupg openssl ca-certificates docker.io docker-compose-v2 docker-buildx >/dev/null
+fi
 systemctl enable --now docker >/dev/null 2>&1 || true
 docker compose version >/dev/null 2>&1 || errore "Docker Compose non risponde dopo l'installazione"
 docker buildx version >/dev/null 2>&1 || errore "il costruttore di immagini (docker-buildx) non risponde dopo l'installazione"
@@ -49,10 +61,23 @@ if [ -f "$IMPIANTO" ]; then
   fatto "c'è già, non lo tocco: $IMPIANTO"
 else
   dominio=""
+  profilo=""
+  certificati=""
+  if [ -n "$SENZA_DOMANDE" ]; then
+    dominio=${TAKIT_DOMINIO:-}
+    profilo=${TAKIT_PROFILO:-centrale}
+    printf '%s' "$dominio" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' \
+      || errore "senza domande serve TAKIT_DOMINIO, scritto come un dominio (per esempio prova.test)"
+    [ -f "$QUI/profili/$profilo.json" ] || errore "il profilo $profilo non esiste"
+    case "${TAKIT_CERTIFICATI:-pubblici}" in
+      pubblici) ;;
+      interni) certificati='  "certificati": "interni",' ;;
+      *) errore "TAKIT_CERTIFICATI puo' essere pubblici o interni" ;;
+    esac
+  fi
   until printf '%s' "$dominio" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'; do
     read -r -p "  Dominio di questo server (per esempio lab.takit.org): " dominio
   done
-  profilo=""
   until [ -f "$QUI/profili/$profilo.json" ]; do
     read -r -p "  Profilo (centrale o campo) [centrale]: " profilo
     profilo=${profilo:-centrale}
@@ -62,6 +87,7 @@ else
   "formato": 1,
   "profilo": "$profilo",
   "dominio": "$dominio",
+$certificati
   "estensioni": [],
   "radice": "$QUI",
   "lavoro": "$VAR/console",
@@ -98,6 +124,13 @@ if bash "$QUI/moduli/sistema/azioni/memoria-di-scambio.sh" >/dev/null 2>&1; then
   fatto "memoria di scambio a posto"
 else
   dici "  ! memoria di scambio non creata: si fa dopo, dalla console (pagina \"Console takit\")"
+fi
+
+if [ -n "$SENZA_DOMANDE" ]; then
+  dici ""
+  dici "== In breve"
+  dici "✔ La console è installata, senza domande: il secondo accesso non è aperto (questa è una prova automatica)."
+  exit 0
 fi
 
 # La password del secondo accesso la sceglie chi installa, qui, scrivendola due volte.
