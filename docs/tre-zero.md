@@ -27,10 +27,23 @@ Fino ad allora qui si prepara soltanto.
 
 ## I lavori, in ordine di valore
 
-1. **Laboratorio automatico.** A ogni versione una macchina usa-e-getta: installazione da zero, collaudo, "Rimetti
-   un backup", cancellazione. Oggi lo fa una persona premendo pulsanti. Da decidere prima: dove tenere il pacchetto
-   del TAK Server (non può stare nel repository), chi paga le macchine di prova, dove stanno le chiavi (nei segreti di
-   GitHub, messe da chi amministra, mai in una conversazione).
+1. **Laboratorio automatico, senza macchine in più.** Deciso con Andrea il 2/12/2026: niente server a noleggio e
+   nessun costo fisso. La prova gira sulle macchine di GitHub, le stesse delle prove di ogni pubblicazione:
+   installazione da zero, collaudo, "Rimetti un backup", poi la macchina sparisce.
+   - **Quando gira**: a richiesta e prima di ogni versione da mettere in laboratorio, non a ogni modifica. Dal 16/11
+     al 2/12/2026 le prove normali hanno usato circa 580 minuti (130 giri); il piano gratuito ne dà 2.000 al mese
+     per un repository privato. Una prova completa è stimata in mezz'ora: una ventina al mese ci stanno, cinquanta no.
+   - **La macchina**: 2 processori, 8 GB di memoria, 14 GB di disco (repository privato). La memoria è quella del
+     laboratorio; il disco è da provare (sul laboratorio lo stack con backup e immagini vecchie occupa 50 GB).
+   - **Che cosa non può provare** (resta sul laboratorio, a mano): certificato pubblico e arruolamento con un
+     telefono, spegnimento brusco e riavvio, allarme da fuori. Serve quindi un modo di installare lo stack senza nome
+     pubblico, con certificati interni: è il primo pezzo di codice da scrivere.
+   - **Il pacchetto del TAK Server**: non nel repository. In un deposito privato su Cloudflare R2 (la parte gratuita
+     copre 10 GB), letto con una chiave di sola lettura che Andrea mette nei segreti di GitHub; mai in una
+     conversazione.
+   - **Nessun addebito a sorpresa**: senza un metodo di pagamento sul conto GitHub, finiti i minuti le prove si
+     fermano fino al mese dopo; con un metodo di pagamento va tenuto un tetto di spesa a zero. Da far controllare ad
+     Andrea prima di cominciare.
 2. **Un file solo, due forme.** Server fisso e valigetta: progetto in `claude/takit-nodo-da-campo-progetto.md` (nei
    documenti del progetto). Tutto quello che oggi pretende internet deve saper aspettare.
 3. **La radio dentro lo stack.** Conversione nel server come strada principale (deciso il 2/12/2026), gateway senza
