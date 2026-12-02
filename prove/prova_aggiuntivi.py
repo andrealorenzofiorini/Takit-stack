@@ -154,7 +154,7 @@ class RepositoryVero(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(RADICE, "moduli", "console")), "il modulo si chiama sistema")
         # prima quello che serve a chi amministra, in fondo gli attrezzi di chi cura lo stack; nessuno in evidenza
         self.assertEqual([a["id"] for a in m["azioni"]], ["aggiorna-stack", "aggiornamenti", "collaudo", "rapporto", "memoria-di-scambio", "libera-spazio",
-                                                         "rileggi-indirizzi", "controlla", "piano", "riavvia-server"])
+                                                         "rileggi-indirizzi", "collegamento", "controlla", "piano", "riavvia-server"])
         self.assertFalse([a["id"] for a in m["azioni"] if a.get("evidenza")])
         for a in m["azioni"]:
             self.assertTrue(os.path.isfile(os.path.join(RADICE, "moduli", "sistema", a["file"])), a["file"])

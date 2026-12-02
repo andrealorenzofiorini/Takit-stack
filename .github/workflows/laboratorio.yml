@@ -51,6 +51,14 @@ jobs:
           # Come su un server vero: i file li puo' cambiare solo l'amministratore. Con i permessi larghi di questa
           # macchina lo stack si rifiuta, giustamente, di lanciare i suoi file ("puo' essere cambiato da altri").
           sudo sh -c 'umask 022; git clone -q --branch prova /srv/takit-origine.git /opt/takit-stack'
+          echo "permessi di chi lancia: $(umask), dell'amministratore: $(sudo sh -c umask)"
+          sudo stat -c '%a %U:%G %n' /opt/takit-stack /opt/takit-stack/moduli/sistema/azioni /opt/takit-stack/moduli/sistema/azioni/rapporto.sh
+          sudo getfacl -p /opt /opt/takit-stack/moduli/sistema/azioni/rapporto.sh 2>/dev/null | head -20 || true
+          sudo git config --show-origin --get-all core.sharedRepository || true
+          # qualunque sia il motivo dei permessi larghi su questa macchina, qui si tolgono: regole ereditate comprese
+          sudo setfacl -Rbk /opt/takit-stack 2>/dev/null || true
+          sudo chmod -R go-w /opt/takit-stack
+          sudo stat -c '%a %U:%G %n' /opt/takit-stack/moduli/sistema/azioni/rapporto.sh
           sudo git -C /opt/takit-stack log --oneline -1
 
       - name: installa.sh, senza domande
