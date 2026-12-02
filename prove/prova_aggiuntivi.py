@@ -92,7 +92,7 @@ class Regole(unittest.TestCase):
         self.assertEqual(self.carica(interni, aggiuntivi=["copie"]).errori, [])
         self.assert_un_errore_con(self.carica(interni, aggiuntivi=["meteo"]).errori,
                                   "'meteo' fa parte dello stack e non se ne fa a meno: non puo' essere aggiuntivo")
-        self.assertEqual(controlla.SI_PUO_FARE_SENZA, ("posta", "copie", "icaro", "federazione"))
+        self.assertEqual(controlla.SI_PUO_FARE_SENZA, ("posta", "copie", "icaro", "federazione", "collegamento"))
 
     def test_un_profilo_che_ne_estende_un_altro_ne_prende_anche_gli_aggiuntivi(self):
         def figlio(stack):
@@ -128,7 +128,8 @@ class RepositoryVero(unittest.TestCase):
             famiglie.setdefault(m["classe"], []).append(m["id"])
         self.assertEqual(famiglie, {"necessario": ["ingresso", "identita", "nucleo-tak", "portale"],
                                     "sistema": ["sistema", "sorveglianza", "accesso-server"],
-                                    "aggiuntivo": ["copie", "posta", "rete-radio", "icaro", "flussi", "federazione"]})
+                                    "aggiuntivo": ["copie", "posta", "rete-radio", "icaro", "flussi", "federazione",
+                                                   "collegamento"]})
 
     def test_i_moduli_necessari_sono_quelli_che_si_installano(self):
         """Necessario vuol dire "si installa con la prima installazione": ognuno deve avere i suoi servizi."""

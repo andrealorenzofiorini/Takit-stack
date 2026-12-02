@@ -150,6 +150,51 @@ jobs:
           grep -q '^✔ Collaudo passato' /tmp/collaudo.txt
           sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*/takit-collaudo.txt 2>/dev/null || find /var/lib/takit-stack/console/pubblico/consegne -type f | head' | head -150
 
+      # Il modulo Collegamento con un relay finto: un contenitore su questa stessa macchina, con un suo indirizzo, in
+      # cui lo stack entra via SSH come entrerebbe in una macchina in affitto. Tunnel vero, inoltro vero.
+      - name: Un relay finto, pronto come lo lascia un fornitore
+        run: |
+          sudo modprobe wireguard
+          $PREMI collegamento misura
+          $PREMI collegamento chiave | tee /tmp/chiave.txt
+          grep '^ssh-ed25519 ' /tmp/chiave.txt > /tmp/chiave.pub
+          sudo docker network create --subnet 172.30.77.0/24 relay-finto >/dev/null
+          sudo docker run -d --name relay-finto --network relay-finto --ip 172.30.77.10 \
+            --cap-add NET_ADMIN --sysctl net.ipv4.ip_forward=1 ubuntu:24.04 sleep infinity >/dev/null
+          # sul relay vero queste cose ci sono gia': un sistema con SSH acceso e la chiave messa dal fornitore
+          sudo docker exec relay-finto bash -c 'apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server >/dev/null && mkdir -p /run/sshd /root/.ssh && chmod 700 /root/.ssh'
+          sudo docker cp /tmp/chiave.pub relay-finto:/root/.ssh/authorized_keys
+          sudo docker exec relay-finto bash -c 'chown root:root /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && /usr/sbin/sshd'
+
+      - name: Collega il relay
+        run: |
+          $PREMI collegamento attiva --campo relay=172.30.77.10 --campo utente=root --campo porta=51820 | tee /tmp/collega.txt
+          grep -q '^✔ Questa macchina è collegata al relay 172.30.77.10' /tmp/collega.txt
+          sudo wg show takitrelay | grep -v 'private key'
+          sudo docker exec relay-finto bash -c 'wg show takitrelay | grep -v "private key"; iptables -t nat -S TAKIT_RELAY'
+
+      - name: Le porte, provate passando dal relay
+        run: |
+          $PREMI collegamento prova | tee /tmp/prova.txt
+          grep -q '✔ 443 ' /tmp/prova.txt
+          grep -q '^✔ Passando dal relay si raggiungono tutte le porte' /tmp/prova.txt
+          # la strada intera, come la farebbe un telefono: il nome della pagina, risolto all'indirizzo del relay
+          risposta=$(curl -sS --max-time 20 --resolve prova.test:443:172.30.77.10 https://prova.test/)
+          echo "dal relay: $risposta"
+          test "$risposta" = "takit: ingresso acceso"
+
+      - name: La sorveglianza vede il tunnel, anche quando cade
+        run: |
+          $PREMI sorveglianza giro | tee /tmp/giro2.txt
+          ! grep -q '^ERRORE' /tmp/giro2.txt
+          sudo docker stop -t 1 relay-finto >/dev/null
+          sudo python3 /opt/takit-stack/strumenti/collegamento.py stato --impianto "$IMPIANTO" || echo "stato: fermo? non ancora (il tunnel si dichiara fermo dopo tre minuti senza scambi)"
+          sudo docker start relay-finto >/dev/null
+          sudo docker exec relay-finto bash -c '/usr/sbin/sshd; wg-quick up takitrelay 2>&1 | tail -1'
+          # un relay riavviato senza systemd perde le regole: "Collega il relay" di nuovo le rifa'
+          $PREMI collegamento attiva --campo relay=172.30.77.10 --campo utente=root --campo porta=51820 | tail -3
+          $PREMI collegamento prova | tail -2
+
       # "Aggiorna lo stack": esce una versione che cambia l'installazione dell'ingresso. Lo stack deve scaricarla,
       # ripartire e rifare da solo quell'installazione (24/11/2026), e dopo deve funzionare tutto come prima.
       - name: Esce una versione nuova (finta)
@@ -187,6 +232,13 @@ jobs:
         run: |
           $PREMI sistema collaudo | tee /tmp/collaudo2.txt
           grep -q '^✔ Collaudo passato' /tmp/collaudo2.txt
+
+      - name: Scollega il relay
+        run: |
+          $PREMI collegamento disattiva | tee /tmp/scollega.txt
+          grep -q '^✔ Tunnel spento' /tmp/scollega.txt
+          ! sudo wg show takitrelay 2>/dev/null
+          ! sudo grep -q '"collegamento"' "$IMPIANTO"
 
       - name: Rapporto per l'assistenza
         if: always()

@@ -1244,17 +1244,33 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   cancellato ("cancelliamo tutto quello che è legato alla versione 3.0") tenendo il codice già provato: il piano e
   il nome non esistono più, il ramo si chiama `collegamento`.
 - **Collegamento** (Andrea: "un modulo come il Connectivity di infra-TAK, attivabile secondo necessità: così il
-  pacchetto è sempre pronto indipendentemente dalla macchina"). Un solo stack e un solo file di installazione;
-  nessuna domanda sul tipo di macchina e nessun profilo a parte. Due pezzi:
-  - la parte che **guarda** sta nella pagina Sistema ("Guarda il collegamento a internet",
-    `strumenti/collegamento.py`) e la lancia anche `installa.sh`: serve prima di decidere se il modulo serve, quindi
-    non può stare dentro un modulo ancora da accendere;
-  - il **modulo** (`moduli/collegamento`, stato "previsto") sarà il ponte verso un indirizzo pubblico fisso. Non è
-    scritto: aspetta la scelta di dove sta il ponte (un indirizzo pubblico sempre acceso serve per forza) e una
-    macchina di prova dietro un router.
-- La parte che guarda non prova le porte del TAK Server da fuori: da dentro non si può. Dice l'indirizzo con cui la
-  macchina esce (chiesto a due servizi su internet), se è suo, se i nomi delle pagine portano lì (chiesto a un elenco
-  dei nomi fuori dalla macchina) e se c'è il certificato pubblico, che è l'unica prova "da fuori" già in mano.
+  pacchetto è sempre pronto indipendentemente dalla macchina"; e dopo aver visto il primo pezzo: "il loro modo mi
+  sembra migliore: studia bene come fanno e facciamo qualcosa come il loro, anche prendendo parti del loro lavoro o
+  qualcosa di migliore"). Un solo stack e un solo file di installazione; nessuna domanda sul tipo di macchina. Studiato
+  il codice di infra-TAK 10.4.8-alpha e rifatto come il loro:
+  - **modulo aggiuntivo** `collegamento` (spento di fabbrica; in uso quando l'impianto ha la voce `collegamento`), con
+    cinque pulsanti: "Misura la rete", "Prepara la chiave per il relay", "Collega il relay", "Prova le porte da
+    fuori", "Scollega il relay"; e il controllo del tunnel per la sorveglianza;
+  - **misura**: indirizzo con cui si esce (STUN, e due servizi HTTPS di riserva), primi sei salti verso internet,
+    classe A / B / C come loro (router solo, doppio router, rete di un operatore), con il caso della strada "muta";
+  - **relay**: una macchinetta con indirizzo pubblico fisso. Lo stack ci entra via SSH con una chiave sua, manda
+    `moduli/collegamento/relay/relay.sh` (adattato dal loro), genera sul posto le chiavi del tunnel, lo apre;
+  - **prova delle porte**: collegandosi all'indirizzo pubblico del relay, cioè facendo la strada dei telefoni;
+    senza relay un collegamento fallito non si chiama rosso ma "non si può dire da qui".
+  - Diverso dal loro, apposta: nessuna chiave privata da caricare (lo stack mostra la sua chiave pubblica, da
+    incollare dal fornitore quando si crea il relay); le porte girate sono quelle dichiarate dalle schede dei moduli
+    (a loro è successo più volte di dimenticarne una), mai la 22; lo script del relay non si scarica da internet;
+    niente pacchetti Python in più; regole del relay in catene proprie, riscritte per intero a ogni passaggio.
+  - Lasciato fuori per ora: gestione del Wi-Fi e Wi-Fi di servizio, DDNS con apertura delle porte, NetBird; il
+    programma di prova sul relay; l'aggiornamento automatico del relay quando si installa un modulo con una porta
+    nuova (oggi: premere di nuovo "Collega il relay").
+  - Il primo accesso su una macchina non raggiungibile è il **secondo accesso** della console (porta 19392, con
+    password), che c'è già: l'idea dei certificati interni per questo era sbagliata (in locale i nomi non portano
+    alla macchina).
+  - "Guarda il collegamento a internet" resta nella pagina Sistema e in `installa.sh`: è la sintesi della misura,
+    senza i salti.
+- La prova delle porte da fuori senza relay non si può fare da dentro: lo si dice, e si indica la prova vera (un
+  telefono in rete cellulare). Il certificato pubblico resta la prova che le porte 80 e 443 si raggiungono.
 - **Certificati interni** (`"certificati": "interni"` nell'impianto): l'ingresso se li firma da solo. Nati per il
   laboratorio automatico; saranno anche il primo accesso alla console su una macchina che internet non raggiunge.
 - **Laboratorio automatico**: vedi `docs/laboratorio-automatico.md`.

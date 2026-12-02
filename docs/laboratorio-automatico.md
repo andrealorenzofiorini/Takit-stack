@@ -17,9 +17,13 @@ coda della console e dagli stessi controlli della pagina.
 5. "Rimetti un backup": dopo il backup si lascia un segno nel database del login, e dopo il ripristino non deve
    esserci più.
 6. Collaudo, che deve passare.
-7. "Aggiorna lo stack" verso una versione finta che cambia il file dei servizi dell'ingresso: l'installazione
+7. **Il modulo Collegamento con un relay finto**: un contenitore sulla stessa macchina, con un suo indirizzo e SSH
+   acceso, come una macchina in affitto. Lo stack ci entra con la sua chiave, lo prepara, apre il tunnel; poi prova le
+   porte passando dal relay e chiede la pagina dell'ingresso al nome risolto sull'indirizzo del relay. Tunnel vero e
+   inoltro vero; quello che non c'è è internet in mezzo.
+8. "Aggiorna lo stack" verso una versione finta che cambia il file dei servizi dell'ingresso: l'installazione
    cambiata deve rifarsi da sola, e il collaudo deve passare ancora.
-8. Rapporto per l'assistenza, stampato nel registro.
+9. "Scollega il relay"; rapporto per l'assistenza, stampato nel registro.
 
 ## Che cosa non può provare
 

@@ -9,6 +9,7 @@ dall'amministratore.
 Solo libreria standard di Python.
 """
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -48,7 +49,7 @@ ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
 INGRESSO_MAX = 4096         # quello che un'azione riceve "da tastiera": poche righe
 CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
                    "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta", "github", "icaro",
-                   "federazione", "nomi", "certificati")
+                   "federazione", "nomi", "certificati", "collegamento")
 # Da dove vengono i certificati delle pagine (dal 2/12/2026). "pubblici": Let's Encrypt, serve un nome
 # vero su internet (ogni server in uso). "interni": l'ingresso se li firma da solo; serve dove il nome non esiste fuori
 # dalla macchina, cioe' nella prova automatica di installazione da zero. Con "interni" telefoni e browser non si fidano.
@@ -84,6 +85,23 @@ RE_CANALE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,62}$")
 RE_OSPITE_FEDERATO = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$")
 DIREZIONI_FEDERAZIONE = ("entrambe", "manda", "riceve")
 FEDERATI_MASSIMI = 20
+
+
+RE_UTENTE_DEL_RELAY = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+PORTE_DEL_TUNNEL = (51820, 443)
+
+
+def collegamento_buono(c) -> bool:
+    """La voce "collegamento" del file dell'impianto e' scritta bene? C'e' da quando la macchina e' collegata a un
+    relay (modulo Collegamento): l'indirizzo del relay, l'utente con cui lo stack ci entra, la porta del tunnel."""
+    if not isinstance(c, dict) or not isinstance(c.get("relay"), str) or not isinstance(c.get("utente"), str):
+        return False
+    try:
+        if ipaddress.ip_address(c["relay"]).version != 4:
+            return False
+    except ValueError:
+        return False
+    return bool(RE_UTENTE_DEL_RELAY.match(c["utente"])) and c.get("porta") in PORTE_DEL_TUNNEL
 
 
 def federazione_buona(f) -> bool:
@@ -143,6 +161,7 @@ class Impianto:
         self.federazione: Optional[dict] = None   # {"accesa": True, "server": [...]} da quando la federazione e' stata accesa
         self.nomi: Dict[str, str] = {}   # {"sistema/admin": "console"}: i nomi delle pagine scelti qui (NOMI_CHE_SI_CAMBIANO)
         self.certificati = "pubblici"    # oppure "interni": vedi CERTIFICATI
+        self.collegamento: Optional[dict] = None   # {"relay": "1.2.3.4", "utente": "ubuntu", "porta": 51820} da quando c'e' un relay
 
     def p(self, *pezzi: str) -> str:
         return os.path.join(self.lavoro, *pezzi)
@@ -253,6 +272,12 @@ def leggi_impianto(percorso: str) -> Impianto:
             raise ValueError(f"{percorso}: 'nomi' dice il nome scelto per le pagine che si possono rinominare "
                              f"({', '.join(NOMI_CHE_SI_CAMBIANO)}): lettere minuscole, cifre e trattini, uno diverso per pagina")
         imp.nomi = {k: v for k, v in nomi.items() if v != k.split("/", 1)[1]}
+    collegamento = d.get("collegamento")
+    if collegamento is not None:
+        if not collegamento_buono(collegamento):
+            raise ValueError(f"{percorso}: 'collegamento' deve avere 'relay' (un indirizzo IPv4), 'utente' e 'porta' "
+                             "(51820 o 443)")
+        imp.collegamento = json.loads(json.dumps(collegamento))
     certificati = d.get("certificati", "pubblici")
     if certificati not in CERTIFICATI:
         raise ValueError(f"{percorso}: 'certificati' deve essere uno tra {', '.join(CERTIFICATI)}")
@@ -557,6 +582,8 @@ def in_uso(s, imp: Impianto, mid: str, installati: Optional[Dict[str, dict]] = N
             return bool(imp.icaro)
         if mid == "federazione":
             return federazione_accesa(imp)
+        if mid == "collegamento":
+            return bool(imp.collegamento)
     return True
 
 

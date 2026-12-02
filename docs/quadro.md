@@ -8,7 +8,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 |---|---|---|---|---|
 | Accesso al server (`accesso-server`) | Come si entra nel server dal terminale (SSH), per i lavori che la console non fa. Qui si accende il blocco dei tentativi, che ferma chi prova a indovinare la password, e si creano le chiavi che possono prenderne il posto. Riguarda l'amministratore del server (root). | nessuno | takit-stack | in-lavorazione |
 | Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | nessuno | takit-stack | previsto |
-| Collegamento (`collegamento`) | Rende raggiungibile da internet una macchina che da sola non lo è: dietro il router di casa o di una sede, dietro Starlink, dietro la rete di un operatore cellulare. Dove la macchina ha già un indirizzo pubblico non serve e resta spento. Oggi esiste solo la parte che guarda (pagina Sistema, "Guarda il collegamento a internet"); il ponte verso un indirizzo pubblico fisso è da scrivere. | nessuno | takit-stack | previsto |
+| Collegamento (`collegamento`) | Rende raggiungibile da internet una macchina che da sola non lo è: dietro un router, dietro Starlink, dietro la rete di un operatore cellulare, o che si sposta. La macchina apre un tunnel cifrato verso un relay, una macchinetta in affitto con un indirizzo pubblico fisso, che le gira tutto quello che arriva. Dove c'è già un indirizzo pubblico non serve. | nessuno | takit-stack | in-lavorazione |
 | Backup (`copie`) | Ogni notte copia i dati di tutti i moduli (utenti, certificati, database), li cifra e li mette al sicuro, anche fuori dal server. Se a una copia manca qualcosa lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit | takit-stack | in-lavorazione |
 | Federazione (`federazione`) | Collega questo TAK Server ad altri server TAK (un nodo da campo, un'altra stazione, un altro ente): i canali scelti passano da un server all'altro, nelle due direzioni o in una sola. È la federazione del TAK Server, versione 2, sulla porta 9001. | nessuno | takit-stack | in-lavorazione |
 | Flussi di dati (Node-RED) (`flussi`) | Node-RED: flussi disegnati dalla sua pagina per portare sulla mappa i dati di altri sistemi, o i dati della mappa altrove. | infra-TAK | Node-RED | in-lavorazione |
@@ -65,7 +65,7 @@ Lo stack completo su un server sempre collegato a internet. Corrisponde a quello
 
 Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, sorveglianza, accesso-server.
 
-Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, icaro, flussi, federazione.
+Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, icaro, flussi, federazione, collegamento.
 
 Servizi esterni: smtp-esterno, archivio-s3.
 
@@ -75,7 +75,6 @@ Domande aperte:
 
 ## Da guardare
 
-- collegamento: non e' in nessun profilo
 - video: non e' in nessun profilo
 - interfaccia 'carte-pacchetti': nessun modulo la usa ancora
 - interfaccia 'video-rtsp': nessun modulo la usa ancora

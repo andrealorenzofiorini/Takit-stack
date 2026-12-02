@@ -2,9 +2,12 @@
 Il giudizio si prova sui fatti, dati a mano: la rete vera la guarda la prova di installazione su GitHub."""
 import json
 import os
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -36,8 +39,9 @@ class IlGiudizio(unittest.TestCase):
         g, breve = self.giudica()
         self.assertEqual((g["rete"], g["raggiungibile"]), ("pubblica", True))
         self.assertTrue(breve.startswith("✔ Questa macchina è raggiungibile da internet: ha un indirizzo pubblico suo (203.0.113.7)"))
-        self.assertIn("Il modulo Collegamento non serve.", breve)
-        self.assertIn("(8089, 8443, 8446) da qui dentro non si possono provare", breve)
+        self.assertIn("Il relay non serve.", breve)
+        self.assertEqual(g["consiglio"], "niente")
+        self.assertIn("Senza un relay le porte (8089, 8443, 8446) da qui dentro non si possono provare", breve)
         self.assertIn("  certificato pubblico: c'è, vale fino al ", "\n".join(g["righe"]))
 
     def test_un_centro_dati_che_gira_l_indirizzo(self):
@@ -52,6 +56,8 @@ class IlGiudizio(unittest.TestCase):
         self.assertTrue(breve.startswith("! Questa macchina sta dietro un router (su internet esce come 203.0.113.7, "
                                          "ma i suoi indirizzi sono 192.168.1.20)"))
         self.assertIn("si possono aprire le porte sul router", breve)
+        self.assertIn("se si sposta serve un relay", breve)
+        self.assertEqual(g["consiglio"], "porte-o-relay")
         self.assertNotIn("✔", breve)
 
     def test_dietro_la_rete_di_un_operatore_le_porte_non_si_aprono(self):
@@ -61,6 +67,8 @@ class IlGiudizio(unittest.TestCase):
             g, breve = self.giudica(centro_dati=False, **dove)
             self.assertEqual((g["rete"], g["raggiungibile"]), ("operatore", False), dove)
             self.assertIn("aprire le porte non si può", breve)
+            self.assertIn("Serve un relay", breve)
+            self.assertEqual(g["consiglio"], "relay")
             self.assertNotIn("sul router", breve)
 
     def test_senza_internet_non_giudica(self):
@@ -96,6 +104,177 @@ class IlGiudizio(unittest.TestCase):
         self.assertEqual([collegamento.tipo_di(i) for i in ("203.0.113.7", "8.8.8.8", "192.168.1.1", "10.1.2.3",
                                                             "100.64.0.1", "100.127.255.254", "100.128.0.1", "ciao")],
                          ["privato", "pubblico", "privato", "privato", "operatore", "operatore", "pubblico", ""])
+
+
+class LeClassiDallaStrada(unittest.TestCase):
+    """Le tre classi di rete di infra-TAK, riconosciute dai primi salti verso internet."""
+
+    def test_un_router_solo_poi_internet(self):
+        c = collegamento.classe_della_rete("8.8.4.4", ["192.168.1.1", "8.8.8.8"])
+        self.assertEqual((c["classe"], c["operatore"], c["doppio_router"], c["muta"]), ("A", False, False, False))
+
+    def test_due_router_privati_di_fila(self):
+        c = collegamento.classe_della_rete("8.8.4.4", ["192.168.1.1", "10.0.0.1", "8.8.8.8"])
+        self.assertEqual((c["classe"], c["doppio_router"]), ("B", True))
+        self.assertIn("192.168.1.1 → 10.0.0.1", c["perche"])
+
+    def test_un_salto_nella_rete_di_un_operatore(self):
+        c = collegamento.classe_della_rete("8.8.4.4", ["192.168.1.1", "100.64.0.1", "8.8.8.8"])
+        self.assertEqual((c["classe"], c["operatore"], c["doppio_router"]), ("C", True, False))
+        self.assertIn("100.64.0.1", c["perche"])
+
+    def test_i_privati_dopo_il_primo_pubblico_non_contano(self):
+        # dentro la rete di un fornitore, dopo un salto pubblico, ci sono spesso indirizzi privati: non e' doppio router
+        c = collegamento.classe_della_rete("8.8.4.4", ["192.168.1.1", "8.8.8.8", "10.5.5.5", "10.6.6.6"])
+        self.assertEqual(c["classe"], "A")
+
+    def test_una_strada_tutta_muta_e_un_indirizzo_pubblico_da_prendere_con_riserva(self):
+        c = collegamento.classe_della_rete("8.8.4.4", ["192.168.1.1", "", "", "8.8.8.8"])
+        self.assertEqual((c["classe"], c["muta"]), ("A", True))
+        g = collegamento.giudica(fatti(indirizzi=["192.168.1.20"], router="192.168.1.1", centro_dati=False, fuori="8.8.4.4",
+                                       nomi={n: ["8.8.4.4"] for n in NOMI}, salti=["192.168.1.1", "", "", "8.8.8.8"]))
+        self.assertIn("i salti verso internet tacciono tutti", "\n".join(g["breve"]))
+
+    def test_due_router_nel_giudizio(self):
+        g = collegamento.giudica(fatti(indirizzi=["192.168.1.20"], router="192.168.1.1", centro_dati=False, fuori="8.8.4.4",
+                                       nomi={n: ["8.8.4.4"] for n in NOMI}, salti=["192.168.1.1", "10.0.0.1", "8.8.8.8"]))
+        self.assertEqual((g["rete"], g["classe"], g["consiglio"]), ("doppio", "B", "bridge-o-relay"))
+        self.assertIn("in bridge", "\n".join(g["breve"]))
+        self.assertIn("primi salti verso internet: 192.168.1.1 (privato) → 10.0.0.1 (privato) → 8.8.8.8 (pubblico)",
+                      "\n".join(g["righe"]))
+
+    def test_senza_salti_non_si_inventa_niente(self):
+        self.assertEqual(collegamento.classe_della_rete("8.8.4.4", None)["classe"], "A")
+        self.assertEqual(collegamento.classe_della_rete("", [])["classe"], "")
+
+
+class Stun(unittest.TestCase):
+    """Il server STUN finto risponde come uno vero: con l'indirizzo mascherato (quello di oggi) o in chiaro (vecchio)."""
+
+    def servi(self, mascherato=True, rovina=False):
+        presa = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        presa.bind(("127.0.0.1", 0))
+        presa.settimeout(5)
+        self.addCleanup(presa.close)
+
+        def rispondi():
+            try:
+                dati, chi = presa.recvfrom(2048)
+            except OSError:
+                return
+            biscotto, numero = dati[4:8], (b"x" * 12 if rovina else dati[8:20])
+            ip = socket.inet_aton("198.51.100.23")
+            if mascherato:
+                valore = b"\x00\x01" + struct.pack("!H", 4242 ^ 0x2112) + bytes(a ^ b for a, b in zip(ip, biscotto))
+                attributo = struct.pack("!HH", 0x0020, 8) + valore
+            else:
+                attributo = struct.pack("!HH", 0x0001, 8) + b"\x00\x01" + struct.pack("!H", 4242) + ip
+            # prima un attributo che non interessa, lungo 5: mette alla prova il salto ai multipli di quattro
+            altro = struct.pack("!HH", 0x8022, 5) + b"takit" + b"\x00" * 3
+            corpo = altro + attributo
+            presa.sendto(struct.pack("!HH", 0x0101, len(corpo)) + biscotto + numero + corpo, chi)
+        threading.Thread(target=rispondi, daemon=True).start()
+        return presa.getsockname()[1]
+
+    def test_l_indirizzo_mascherato(self):
+        self.assertEqual(collegamento.stun("127.0.0.1", self.servi()), "198.51.100.23")
+
+    def test_l_indirizzo_in_chiaro_dei_server_vecchi(self):
+        self.assertEqual(collegamento.stun("127.0.0.1", self.servi(mascherato=False)), "198.51.100.23")
+
+    def test_una_risposta_che_non_e_la_nostra_non_vale(self):
+        self.assertEqual(collegamento.stun("127.0.0.1", self.servi(rovina=True)), "")
+
+    def test_nessuno_risponde(self):
+        presa = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        presa.bind(("127.0.0.1", 0))
+        self.addCleanup(presa.close)
+        self.assertEqual(collegamento.stun("127.0.0.1", presa.getsockname()[1], attesa=0.3), "")
+
+
+class IlRelay(unittest.TestCase):
+    def test_il_giudizio_con_un_relay_guarda_il_tunnel_e_i_nomi_verso_il_relay(self):
+        base = dict(indirizzi=["192.168.1.20"], router="192.168.1.1", centro_dati=False, fuori="8.8.4.4", relay="9.9.9.9")
+        g = collegamento.giudica(fatti(nomi={n: ["9.9.9.9"] for n in NOMI}, tunnel={"vivo": True, "eta": 12, "perche": ""}, **base))
+        self.assertTrue(g["raggiungibile"])
+        self.assertIn("attraverso il relay 9.9.9.9", g["breve"][0])
+        self.assertEqual(len(g["breve"]), 1)                           # con il relay le porte si provano: nessuna riserva
+        g = collegamento.giudica(fatti(nomi={n: ["8.8.4.4"] for n in NOMI}, tunnel={"vivo": True, "eta": 12, "perche": ""}, **base))
+        self.assertEqual((g["raggiungibile"], g["consiglio"]), (False, "nomi"))
+        self.assertIn("devono portare tutti al relay (9.9.9.9)", g["breve"][0])
+        g = collegamento.giudica(fatti(nomi={n: ["9.9.9.9"] for n in NOMI},
+                                       tunnel={"vivo": False, "eta": 900, "perche": "nessuno scambio con il relay da 900 secondi"}, **base))
+        self.assertFalse(g["raggiungibile"])
+        self.assertTrue(g["breve"][0].startswith("ERRORE: questa macchina è collegata al relay 9.9.9.9, ma il tunnel è fermo"))
+
+    def test_il_file_del_tunnel(self):
+        testo = collegamento.testo_del_tunnel("PRIVATA", "PUBBLICA-DEL-RELAY", "9.9.9.9", 51820)
+        for riga in ("Address = 172.31.99.2/24", "MTU = 1280", "PrivateKey = PRIVATA", "PublicKey = PUBBLICA-DEL-RELAY",
+                     "Endpoint = 9.9.9.9:51820", "AllowedIPs = 172.31.99.1/32", "PersistentKeepalive = 25"):
+            self.assertIn(riga + "\n", testo)
+        self.assertNotIn("0.0.0.0/0", testo)                           # il tunnel non porta via il resto del traffico
+
+    def test_la_prova_delle_porte(self):
+        porte = {80: "Ingresso", 443: "Ingresso", 8089: "TAK Server", 8446: "TAK Server"}
+        ascolta = lambda p: p != 8446                                   # noqa: E731
+        con_relay = collegamento.prova_le_porte(porte, "9.9.9.9", "lab.takit.org",
+                                                prova=lambda dove, p: (p != 8089, 7), ascolta=ascolta)
+        self.assertEqual((con_relay["verdi"], con_relay["rossi"], con_relay["incerte"], con_relay["vuote"]),
+                         ([80, 443], [8089], [], [8446]))
+        testo = "\n".join(con_relay["righe"])
+        self.assertIn("✔ 443   Ingresso: raggiunta passando dal relay (7 ms)", testo)
+        self.assertIn("✖ 8089  TAK Server: qui ascolta, ma passando dal relay non si raggiunge", testo)
+        self.assertIn("· 8446  TAK Server: su questa macchina nessuno ascolta", testo)
+        # senza relay un collegamento fallito non prova niente: mai rosso
+        senza = collegamento.prova_le_porte(porte, "", "lab.takit.org", prova=lambda dove, p: (False, 0), ascolta=ascolta)
+        self.assertEqual((senza["rossi"], senza["incerte"]), ([], [80, 443, 8089]))
+
+    def test_la_voce_dell_impianto(self):
+        import impianto as lib
+        self.assertTrue(lib.collegamento_buono({"relay": "9.9.9.9", "utente": "ubuntu", "porta": 51820, "dal": 1}))
+        for guasta in ({"relay": "relay.example.org", "utente": "ubuntu", "porta": 51820},
+                       {"relay": "9.9.9.9", "utente": "ubuntu; rm -rf /", "porta": 51820},
+                       {"relay": "9.9.9.9", "utente": "ubuntu", "porta": 22},
+                       {"relay": "2001:db8::1", "utente": "ubuntu", "porta": 443}, "9.9.9.9", {}):
+            self.assertFalse(lib.collegamento_buono(guasta), guasta)
+
+    def test_collega_rifiuta_quello_che_non_e_un_indirizzo_un_utente_o_una_porta(self):
+        with tempfile.TemporaryDirectory() as dove:
+            imp = {"formato": 1, "profilo": "centrale", "dominio": "lab.takit.org", "radice": RADICE,
+                   "lavoro": dove, "segreti": os.path.join(dove, "s"), "dati": dove, "motore": dove, "accesso": dove}
+            with open(os.path.join(dove, "impianto.json"), "w") as f:
+                json.dump(imp, f)
+            for righe, atteso in (("relay.example.org\nubuntu\n51820\n", "quattro numeri"),
+                                  ("9.9.9.9\nUbuntu Uno\n51820\n", "una parola sola"),
+                                  ("9.9.9.9\nubuntu\n8089\n", "51820")):
+                r = subprocess.run([sys.executable, os.path.join(RADICE, "strumenti", "collegamento.py"), "collega",
+                                    "--impianto", os.path.join(dove, "impianto.json")], input=righe, capture_output=True,
+                                   text=True, env=dict(os.environ, TAKIT_SSH="/bin/false", TAKIT_SSH_KEYGEN="/bin/false"))
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(atteso, r.stdout)
+            self.assertFalse(os.path.exists(os.path.join(dove, "collegamento")))        # niente chiave prima dei controlli
+
+    def test_lo_script_del_relay(self):
+        file = os.path.join(RADICE, "moduli", "collegamento", "relay", "relay.sh")
+        self.assertEqual(subprocess.run(["bash", "-n", file]).returncode, 0)
+        with open(file, encoding="utf-8") as f:
+            testo = f.read()
+        for pezzo in ("MTU = 1280", "RETE_MACCHINA=172.31.99.2", 'la porta 22 e\' quella da cui si entra nel relay',
+                      '! -i "$SCHEDA" -p tcp --dport "$p" -j DNAT', "Adattato da infra-TAK", "AGPL-3.0-or-later",
+                      'iptables -t "$tabella" -F "$CATENA"'):
+            self.assertIn(pezzo, testo)
+
+    def test_le_porte_vengono_dalle_schede_e_la_22_non_c_e_mai(self):
+        with tempfile.TemporaryDirectory() as dove:
+            imp = {"formato": 1, "profilo": "centrale", "dominio": "lab.takit.org", "radice": RADICE,
+                   "lavoro": dove, "segreti": os.path.join(dove, "s"), "dati": dove, "motore": dove, "accesso": dove}
+            with open(os.path.join(dove, "impianto.json"), "w") as f:
+                json.dump(imp, f)
+            import impianto as lib
+            porte = collegamento.porte_dello_stack(lib.leggi_impianto(os.path.join(dove, "impianto.json")))
+        self.assertIn(80, porte)
+        self.assertIn(443, porte)
+        self.assertNotIn(22, porte)
 
 
 class IlComando(unittest.TestCase):
