@@ -126,6 +126,11 @@ else
   dici "  ! memoria di scambio non creata: si fa dopo, dalla console (pagina \"Console takit\")"
 fi
 
+# Come e' collegata questa macchina a internet: si dice subito, perche' decide che cosa fare dopo. Guarda soltanto
+# (strumenti/collegamento.py); se non riesce a guardare, l'installazione va avanti lo stesso.
+dici ""
+python3 "$QUI/strumenti/collegamento.py" guarda --impianto "$IMPIANTO" 2>/dev/null | sed 's/^/  /' || true
+
 if [ -n "$SENZA_DOMANDE" ]; then
   dici ""
   dici "== In breve"

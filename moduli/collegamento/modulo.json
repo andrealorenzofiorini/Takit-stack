@@ -1,0 +1,28 @@
+{
+  "formato": 16,
+  "id": "collegamento",
+  "nome": "Collegamento",
+  "descrizione": "Rende raggiungibile da internet una macchina che da sola non lo è: dietro il router di casa o di una sede, dietro Starlink, dietro la rete di un operatore cellulare. Dove la macchina ha già un indirizzo pubblico non serve e resta spento. Oggi esiste solo la parte che guarda (pagina Sistema, \"Guarda il collegamento a internet\"); il ponte verso un indirizzo pubblico fisso è da scrivere.",
+  "tipo": "servizio",
+  "stato": "previsto",
+  "oggi": {
+    "fornitore": "nessuno",
+    "nota": "Deciso con Andrea il 2/12/2026: lo stesso stack e lo stesso file di installazione per un server fisso e per una macchina portatile; questo modulo si accende solo dove serve. Corrisponde al Connectivity di infra-TAK (relay): da lì si prendono le idee. Progetto in claude/takit-nodo-da-campo-progetto.md."
+  },
+  "origine": {
+    "progetto": "takit-stack",
+    "indirizzo": "",
+    "licenza": "AGPL-3.0",
+    "uso": "da-scrivere"
+  },
+  "richiede": ["ingresso"],
+  "offre": [],
+  "usa": [],
+  "usa_se_presente": [],
+  "indirizzi": [],
+  "segreti": [],
+  "dati": [],
+  "controllo": {
+    "tipo": "nessuno"
+  }
+}

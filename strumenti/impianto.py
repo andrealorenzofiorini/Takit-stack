@@ -49,7 +49,7 @@ INGRESSO_MAX = 4096         # quello che un'azione riceve "da tastiera": poche r
 CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
                    "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta", "github", "icaro",
                    "federazione", "nomi", "certificati")
-# Da dove vengono i certificati delle pagine (dal 2/12/2026, ramo tre-zero). "pubblici": Let's Encrypt, serve un nome
+# Da dove vengono i certificati delle pagine (dal 2/12/2026). "pubblici": Let's Encrypt, serve un nome
 # vero su internet (ogni server in uso). "interni": l'ingresso se li firma da solo; serve dove il nome non esiste fuori
 # dalla macchina, cioe' nella prova automatica di installazione da zero. Con "interni" telefoni e browser non si fidano.
 CERTIFICATI = ("pubblici", "interni")

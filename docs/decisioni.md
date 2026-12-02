@@ -1237,3 +1237,24 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   ••• moduli rispondono". Ora "pass" da solo conta quando la parola finisce li' (`pass=`, `db_pass:`,
   `keystorePass=`) o e' `password`, `passphrase`, `passwd`, `passcode`, `passkey` con quello che segue.
 - Nessun file sotto `servizi/`: l'aggiornamento dello stack non rifa' nessuna installazione.
+
+**Niente "versione 3.0"; il modulo Collegamento; il laboratorio automatico (2/12/2026).**
+
+- Il 2/12 era stato scritto un piano per una "3.0" in sei lavori, su un ramo `tre-zero`. Lo stesso giorno Andrea l'ha
+  cancellato ("cancelliamo tutto quello che è legato alla versione 3.0") tenendo il codice già provato: il piano e
+  il nome non esistono più, il ramo si chiama `collegamento`.
+- **Collegamento** (Andrea: "un modulo come il Connectivity di infra-TAK, attivabile secondo necessità: così il
+  pacchetto è sempre pronto indipendentemente dalla macchina"). Un solo stack e un solo file di installazione;
+  nessuna domanda sul tipo di macchina e nessun profilo a parte. Due pezzi:
+  - la parte che **guarda** sta nella pagina Sistema ("Guarda il collegamento a internet",
+    `strumenti/collegamento.py`) e la lancia anche `installa.sh`: serve prima di decidere se il modulo serve, quindi
+    non può stare dentro un modulo ancora da accendere;
+  - il **modulo** (`moduli/collegamento`, stato "previsto") sarà il ponte verso un indirizzo pubblico fisso. Non è
+    scritto: aspetta la scelta di dove sta il ponte (un indirizzo pubblico sempre acceso serve per forza) e una
+    macchina di prova dietro un router.
+- La parte che guarda non prova le porte del TAK Server da fuori: da dentro non si può. Dice l'indirizzo con cui la
+  macchina esce (chiesto a due servizi su internet), se è suo, se i nomi delle pagine portano lì (chiesto a un elenco
+  dei nomi fuori dalla macchina) e se c'è il certificato pubblico, che è l'unica prova "da fuori" già in mano.
+- **Certificati interni** (`"certificati": "interni"` nell'impianto): l'ingresso se li firma da solo. Nati per il
+  laboratorio automatico; saranno anche il primo accesso alla console su una macchina che internet non raggiunge.
+- **Laboratorio automatico**: vedi `docs/laboratorio-automatico.md`.

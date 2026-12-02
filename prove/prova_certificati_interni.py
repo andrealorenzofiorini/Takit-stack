@@ -1,4 +1,4 @@
-"""I certificati interni (2/12/2026, ramo tre-zero): servono alla prova automatica di installazione da zero, su una
+"""I certificati interni (2/12/2026): servono alla prova automatica di installazione da zero, su una
 macchina il cui nome non esiste su internet. Qui: la voce "certificati" dell'impianto, il file dell'ingresso che ne
 segue, e il file di installazione che sa lavorare senza domande."""
 import json

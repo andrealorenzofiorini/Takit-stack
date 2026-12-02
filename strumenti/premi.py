@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Preme un pulsante della console dal terminale, come lo premerebbe la pagina.
 
-Serve alla prova automatica di installazione da zero (docs/tre-zero.md): su quella macchina non c'e' nessuno davanti a
+Serve alla prova automatica di installazione da zero (docs/laboratorio-automatico.md): su quella macchina non c'e' nessuno davanti a
 un browser. La richiesta passa dalla stessa coda della pagina e la esegue lo stesso programma, con gli stessi
 controlli: quello che riesce da qui riesce anche dalla pagina.
 

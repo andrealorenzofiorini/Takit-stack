@@ -1,0 +1,54 @@
+# Il laboratorio automatico
+
+Una macchina di GitHub che nasce, installa lo stack da zero, lo prova e sparisce. Nessun server in più e nessun costo
+fisso (deciso con Andrea il 2/12/2026: sul conto GitHub non c'è un metodo di pagamento, quindi finiti i minuti
+gratuiti le prove si fermano e basta).
+
+Sta in `.github/workflows/laboratorio.yml`. I pulsanti si premono con `strumenti/premi.py`, che passa dalla stessa
+coda della console e dagli stessi controlli della pagina.
+
+## Che cosa prova
+
+1. `installa.sh` senza domande (`TAKIT_SENZA_DOMANDE=1`), con i **certificati interni** (`"certificati": "interni"`
+   nel file dell'impianto): il nome `prova.test` non esiste su internet.
+2. "Guarda il collegamento a internet": deve accorgersi che da fuori questa macchina non si raggiunge.
+3. Ingresso e login unico installati dalla coda della console.
+4. Backup attivato, fatto e verificato; giro di sorveglianza senza errori.
+5. "Rimetti un backup": dopo il backup si lascia un segno nel database del login, e dopo il ripristino non deve
+   esserci più.
+6. Collaudo, che deve passare.
+7. "Aggiorna lo stack" verso una versione finta che cambia il file dei servizi dell'ingresso: l'installazione
+   cambiata deve rifarsi da sola, e il collaudo deve passare ancora.
+8. Rapporto per l'assistenza, stampato nel registro.
+
+## Che cosa non può provare
+
+Resta sul laboratorio vero (`lab.takit.org`), a mano: certificato pubblico e arruolamento con un telefono,
+spegnimento brusco e riavvio, allarme da fuori.
+
+Manca ancora: TAK Server e portale. Serve il pacchetto di tak.gov in un deposito privato (non nel repository) e una
+chiave di sola lettura nei segreti di GitHub, messa da chi amministra: mai in una conversazione.
+
+## Quando gira
+
+I minuti gratuiti sono 2.000 al mese (repository privato). Sul ramo di lavoro il messaggio del commit decide:
+
+| Nel messaggio | Che cosa gira | Minuti circa |
+|---|---|---|
+| niente | le prove normali (`prove.yml`) | 8 |
+| `[laboratorio]` | prove normali e laboratorio automatico | 8 + 10 |
+| `[solo-laboratorio]` | soltanto il laboratorio automatico | 10 |
+
+I due segni contano anche se scritti nel corpo del messaggio.
+
+## I rami
+
+- `main` è lo stack in uso: lo seguono il laboratorio vero e ogni server installato. Ogni commit su `main` fa
+  comparire "c'è una versione nuova" sulle console.
+- Il lavoro nuovo si fa su un ramo (oggi `collegamento`), che nessun server segue. Le correzioni fatte su `main` si
+  portano sul ramo con `git merge main`. Il ramo entra in `main` quando quello che contiene è provato.
+
+## Misure (2/12/2026)
+
+Macchina di GitHub: 2 processori, 7,8 GB di memoria, 16 GB di disco liberi all'arrivo e 41 dopo aver tolto programmi
+che lo stack non usa. Installare il login: tre minuti. "Rimetti un backup" di ingresso e login: 53 secondi.
