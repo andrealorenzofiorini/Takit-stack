@@ -321,7 +321,7 @@ exit 1
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         cartella = os.path.join(base, "dati", "revisione")
         self.assertEqual(sorted(os.listdir(os.path.join(cartella, "programma"))),
-                         sorted(os.listdir(os.path.join(MODULO, "servizi", "app"))))
+                         sorted(n for n in os.listdir(os.path.join(MODULO, "servizi", "app")) if n != "__pycache__"))
         self.assertEqual(os.stat(os.path.join(cartella, "interventi")).st_mode & 0o777, 0o700)
         with open(os.path.join(cartella, "impostazioni.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f), {"fuso_del_tak": 0})
