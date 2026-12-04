@@ -21,7 +21,7 @@
   "azioni": [
     {"id": "aggiorna-tutto", "nome": "Aggiorna tutto",
      "descrizione": "Un backup, poi lo stack, poi i moduli che hanno una versione nuova compatibile, poi il collaudo: un passo alla volta, con un riepilogo alla fine. Quello che non è compatibile non viene toccato. Il pacchetto del TAK Server resta a parte.",
-     "file": "azioni/aggiorna-tutto.sh", "argomenti": [], "evidenza": true,
+     "file": "azioni/aggiorna-tutto.sh", "argomenti": [],
      "conferma": "Aggiornare tutto? Faccio un backup, aggiorno lo stack e i moduli che hanno una versione nuova, poi il collaudo. I moduli aggiornati ripartono; se tocca al TAK Server i telefoni si scollegano per qualche minuto e rientrano da soli. Fallo quando non c'è un intervento in corso."},
     {"id": "aggiorna-stack", "nome": "Aggiorna lo stack all'ultima versione",
      "descrizione": "Scarica l'ultima versione dello stack e riavvia la console, come aggiorna.sh dal terminale. Non tocca dati e password. Se la versione nuova cambia come si installa un modulo acceso, subito dopo la console ne rifà da sola l'installazione: per il TAK Server, 2-5 minuti con i telefoni scollegati.",
