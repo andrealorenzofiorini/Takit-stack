@@ -11,12 +11,12 @@
     "nota": "Sul server takit non c'è: le posizioni restano nel database del TAK Server e nessuno le riguarda."
   },
   "origine": {
-    "progetto": "Python (immagine ufficiale)",
-    "indirizzo": "https://hub.docker.com/_/python",
-    "licenza": "PSF-2.0",
-    "uso": "immagine-ufficiale"
+    "progetto": "After action review (takit)",
+    "indirizzo": "https://github.com/andrealorenzofiorini/After-action-review-",
+    "licenza": "AGPL-3.0-or-later",
+    "uso": "richiamato"
   },
-  "x-programma": "Il programma è di questo repository (servizi/app, AGPL-3.0-or-later come lo stack) e usa solo la libreria di Python: l'immagine ufficiale serve a farlo girare, senza costruire niente. L'idea della linea del tempo con le chat viene da Pinecone (MilUX), di cui non è stato preso codice.",
+  "x-programma": "Il programma vive nel suo repository: qui c'è solo l'installazione, che ne scarica la release e la controlla (servizi/scarica.py). Usa solo la libreria di Python e gira nell'immagine ufficiale python:3.13-alpine, senza costruire niente.",
   "richiede": [
     "ingresso",
     "identita",
@@ -57,6 +57,17 @@
     "bersaglio": "pagina della revisione",
     "porta": 19520,
     "percorso": "/api/salute"
+  },
+  "versione": {
+    "variabile": "REVISIONE_VERSIONE",
+    "provata": "1.0.0",
+    "novita": {
+      "github": "andrealorenzofiorini/After-action-review-"
+    },
+    "prova": {
+      "file": "prova/prova-versione.sh",
+      "minuti": 3
+    }
   },
   "servizi": {
     "file": "servizi/compose.yaml",

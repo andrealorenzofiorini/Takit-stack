@@ -1,14 +1,15 @@
 # Revisione degli interventi: la pagina che fa rivedere posizioni e chat su una mappa e una linea del tempo.
 #
-# Il programma e' dello stack (moduli/revisione/servizi/app) e usa solo la libreria di Python: gira nell'immagine
-# ufficiale di Python cosi' com'e', senza costruire immagini e senza scaricare altro.
+# Il programma vive nel suo repository (github.com/andrealorenzofiorini/After-action-review-): servizi/prepara.sh ne
+# scarica la release, la controlla e ne mette una copia in <dati>/revisione/programma. Usa solo la libreria di Python:
+# gira nell'immagine ufficiale di Python cosi' com'e', senza costruire immagini.
 #   - la pagina e' aperta solo su questo server (127.0.0.1): da fuori ci si arriva dall'ingresso dello stack, dietro
 #     al login, solo per gli amministratori;
 #   - il contenitore gira con un utente senza privilegi, non puo' scrivere su se stesso (read_only) e ha un limite
 #     di memoria;
 #   - il programma e' una copia di sola lettura fatta da servizi/prepara.sh (<dati>/revisione/programma);
 #   - legge il database del TAK Server (nome "tak-database" dentro lo stack) con un utente che puo' solo leggere tre
-#     tabelle (servizi/utente.sql), la cui password e' un segreto dello stack;
+#     tabelle (utente.sql del pacchetto), la cui password e' un segreto dello stack;
 #   - scrive solo in <dati>/revisione/interventi: gli interventi salvati, che entrano nei backup.
 
 # Un limite ai registri: senza, Docker li tiene per sempre e prima o poi riempiono il disco.

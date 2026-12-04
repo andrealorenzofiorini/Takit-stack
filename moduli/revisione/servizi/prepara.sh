@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Prima di accendere la pagina della revisione:
-#   1. le cartelle: <dati>/revisione/programma (una copia di sola lettura del programma, servizi/app) e
+#   0. il programma: scaricato dalla sua release su GitHub e controllato (servizi/scarica.py), nella versione da
+#      installare (REVISIONE_VERSIONE), in <dati>/revisione/scaricate/<versione>;
+#   1. le cartelle: <dati>/revisione/programma (la copia di sola lettura che il contenitore usa) e
 #      <dati>/revisione/interventi (gli interventi salvati, dell'utente del contenitore);
-#   2. nel database del TAK Server, l'utente che puo' solo leggere tre tabelle (servizi/utente.sql), con la password
+#   2. nel database del TAK Server, l'utente che puo' solo leggere tre tabelle (utente.sql del pacchetto), con la password
 #      del segreto REVISIONE_DB_PASSWORD. Si fa da dentro il contenitore del database, come gli altri controlli dello
 #      stack. Non tocca dati, tabelle o impostazioni del TAK Server;
 #   3. con che orologio il TAK Server scrive gli orari (di solito l'ora universale): finisce in impostazioni.json.
@@ -12,10 +14,15 @@ set -uo pipefail
 QUI=$(cd "$(dirname "$0")" && pwd)
 source "$QUI/comune.sh"
 
+echo "== Programma della revisione"
+: "${REVISIONE_VERSIONE:?manca REVISIONE_VERSIONE: questo file lo lancia il motore}"
+python3 -I "$QUI/scarica.py" || exit 1
+SCARICATA="$CARTELLA/scaricate/$REVISIONE_VERSIONE"
+
 echo "== Cartelle della revisione"
 mkdir -p "$CARTELLA/interventi" || { echo "ERRORE: non riesco a creare $CARTELLA."; exit 1; }
 nuovo="$CARTELLA/.programma.nuovo"
-rm -rf "$nuovo" && mkdir -p "$nuovo" && find "$QUI/app" -maxdepth 1 -type f -exec cp {} "$nuovo"/ \; \
+rm -rf "$nuovo" && mkdir -p "$nuovo" && find "$SCARICATA/app" -maxdepth 1 -type f -exec cp {} "$nuovo"/ \; \
   && [ -f "$nuovo/revisione.py" ] && chmod 755 "$nuovo" && chmod 644 "$nuovo"/* \
   || { echo "ERRORE: non riesco a copiare il programma della revisione."; exit 1; }
 rm -rf "$CARTELLA/programma" && mv "$nuovo" "$CARTELLA/programma" \
@@ -37,7 +44,7 @@ if ! "$D" exec "$DB" pg_isready -U postgres >/dev/null 2>&1; then
   echo "ERRORE: il database del TAK Server non risponde: il TAK Server deve essere installato e acceso."
   exit 1
 fi
-sql=$(<"$QUI/utente.sql")
+sql=$(<"$SCARICATA/utente.sql")
 if ! uscita=$(printf '%s\n' "${sql//@PASSWORD@/$password}" | timeout 120 "$D" exec -i "$DB" psql -U postgres -d cot -v ON_ERROR_STOP=1 -q -f - 2>&1); then
   echo "ERRORE: non riesco a creare nel database l'utente di sola lettura. Risposta del database:"
   printf '%s\n' "$uscita" | sed "s/$password/•••/g" | tail -n 8 | cut -c1-220 | sed 's/^/    /'

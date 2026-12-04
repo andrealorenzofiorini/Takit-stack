@@ -1,0 +1,4 @@
+# Le versioni della Revisione degli interventi (github.com/andrealorenzofiorini/After-action-review-) con l'impronta
+# (sha256) del loro takit-revisione.tar.gz. Per queste il pacchetto deve essere proprio questo; per una versione nuova
+# l'impronta e' quella del SHA256SUMS della sua release: viene annotata la prima volta e pretesa uguale le volte dopo.
+1.0.0 c9336de8495a3883259487da489dc3da8c2eb06b68885aaa2b3d66e9560d998d
