@@ -1,0 +1,77 @@
+{
+  "formato": 16,
+  "id": "revisione",
+  "nome": "Revisione degli interventi",
+  "icona": "mappa",
+  "descrizione": "Fa rivedere un intervento finito: su una mappa e una linea del tempo, chi era dove e che cosa si è scritto in chat. Legge il database del TAK Server senza poterlo cambiare e conserva gli interventi che si sceglie di salvare.",
+  "tipo": "servizio",
+  "stato": "in-lavorazione",
+  "oggi": {
+    "fornitore": "nessuno",
+    "nota": "Sul server takit non c'è: le posizioni restano nel database del TAK Server e nessuno le riguarda."
+  },
+  "origine": {
+    "progetto": "Python (immagine ufficiale)",
+    "indirizzo": "https://hub.docker.com/_/python",
+    "licenza": "PSF-2.0",
+    "uso": "immagine-ufficiale"
+  },
+  "x-programma": "Il programma è di questo repository (servizi/app, AGPL-3.0-or-later come lo stack) e usa solo la libreria di Python: l'immagine ufficiale serve a farlo girare, senza costruire niente. L'idea della linea del tempo con le chat viene da Pinecone (MilUX), di cui non è stato preso codice.",
+  "richiede": [
+    "ingresso",
+    "identita",
+    "nucleo-tak"
+  ],
+  "offre": [],
+  "usa": [
+    "https",
+    "accesso-protetto",
+    "tak-archivio"
+  ],
+  "usa_se_presente": [],
+  "pagina": {
+    "nome": "Apri la revisione",
+    "sottodominio": "revisione"
+  },
+  "indirizzi": [
+    {
+      "tipo": "sottodominio",
+      "valore": "revisione",
+      "accesso": "login-amministratori",
+      "porta_locale": 19520
+    }
+  ],
+  "segreti": [
+    "REVISIONE_DB_PASSWORD"
+  ],
+  "dati": [
+    {
+      "nome": "interventi salvati",
+      "tipo": "cartella",
+      "percorso": "interventi",
+      "nota": "Gli interventi salvati dalla pagina: posizioni, chat, segnalibri e note. Senza, restano solo gli ultimi giorni che il TAK Server non ha ancora cancellato."
+    }
+  ],
+  "controllo": {
+    "tipo": "http",
+    "bersaglio": "pagina della revisione",
+    "porta": 19520,
+    "percorso": "/api/salute"
+  },
+  "servizi": {
+    "file": "servizi/compose.yaml",
+    "prepara": "servizi/prepara.sh",
+    "dopo": "servizi/dopo.sh"
+  },
+  "azioni": [
+    {
+      "id": "controlla",
+      "collaudo": true,
+      "nome": "Controlla la revisione",
+      "descrizione": "Dice se la pagina risponde, se legge il database del TAK Server, da quando a quando ci sono posizioni da rivedere e quanti interventi sono salvati. Non cambia nulla.",
+      "file": "azioni/controlla.sh",
+      "argomenti": [],
+      "evidenza": true
+    }
+  ]
+}

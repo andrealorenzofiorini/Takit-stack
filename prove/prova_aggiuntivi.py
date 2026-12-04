@@ -129,7 +129,7 @@ class RepositoryVero(unittest.TestCase):
         self.assertEqual(famiglie, {"necessario": ["ingresso", "identita", "nucleo-tak", "portale"],
                                     "sistema": ["sistema", "sorveglianza", "accesso-server"],
                                     "aggiuntivo": ["copie", "posta", "rete-radio", "icaro", "flussi", "federazione",
-                                                   "collegamento"]})
+                                                   "collegamento", "revisione"]})
 
     def test_i_moduli_necessari_sono_quelli_che_si_installano(self):
         """Necessario vuol dire "si installa con la prima installazione": ognuno deve avere i suoi servizi."""
@@ -176,15 +176,16 @@ class RepositoryVero(unittest.TestCase):
         imp = self.impianto()
         solo = {"ingresso", "identita", "sistema"}
         tolte = motore.pagine_tolte(s, imp, solo)
-        self.assertEqual([p["sigla"] for p in tolte], ["takit-rete-radio-meshtastic", "takit-flussi-flussi"])
+        self.assertEqual([p["sigla"] for p in tolte], ["takit-rete-radio-meshtastic", "takit-flussi-flussi",
+                                                         "takit-revisione-revisione"])
         testo = motore.blueprint_del_login(motore.pagine_protette(s, imp, solo), "https://authentik.lab.esempio.org", tolte)
-        self.assertEqual(testo.count("state: absent"), 4)              # applicazione e fornitore, per ognuna
+        self.assertEqual(testo.count("state: absent"), 6)              # applicazione e fornitore, per ognuna
         self.assertIn('slug: "takit-rete-radio-meshtastic"', testo)
         self.assertIn('slug: "takit-flussi-flussi"', testo)
         # installata, la sua pagina c'e' ed e' solo per gli amministratori
         pagine = {p["indirizzo"]: p for p in motore.pagine_protette(s, imp)}
         self.assertTrue(pagine["https://meshtastic.lab.esempio.org"]["solo_amministratori"])
-        self.assertEqual(motore.pagine_tolte(s, imp, {"ingresso", "identita", "sistema", "rete-radio", "flussi"}), [])
+        self.assertEqual(motore.pagine_tolte(s, imp, {"ingresso", "identita", "sistema", "rete-radio", "flussi", "revisione"}), [])
         self.assertTrue(pagine["https://flussi.lab.esempio.org"]["solo_amministratori"])      # anche l'editor di Node-RED
 
     def test_i_risultati_salvati_quando_si_chiamava_console_restano_suoi(self):

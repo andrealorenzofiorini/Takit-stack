@@ -1657,3 +1657,35 @@ contenitore dell'elenco si colleghi; che il TAK Server 5.8 accetti nome e passwo
 Se qualcosa non va, le righe che servono:
 `docker logs --tail 30 takit-identita-ldap-1` e
 `docker logs takit-identita-worker-1 2>&1 | grep -i -E "takit-elenco|blueprint" | tail -20`.
+
+## La Revisione degli interventi in laboratorio (modulo `revisione`, 4/12/2026)
+
+Modulo aggiuntivo nuovo: una pagina (`revisione.<dominio>`, dietro al login, solo amministratori) che fa rivedere un
+intervento su una mappa e una linea del tempo, con le chat. Legge il database del TAK Server con un utente di sola
+lettura; gli interventi che si vogliono tenere si salvano dalla pagina e finiscono in `<dati>/revisione/interventi`
+(nei backup). **Mai acceso su un server.**
+
+Passi:
+
+1. "Aggiorna lo stack", poi Catalogo dei moduli, "Revisione degli interventi", "Installa".
+   Atteso: "utente takit_revisione: può solo leggere posizioni, chat e canali", "il TAK Server scrive gli orari in ora
+   universale", "Legge il database del TAK Server, in sola lettura".
+2. "Apri la revisione". Senza telefoni collegati la pagina dice che il TAK Server non ha ancora posizioni: è giusto.
+3. Con dei dati (un telefono, o un flusso di Node-RED che scrive posizioni): giorno, orario, "Carica", ▶.
+
+Che cosa questa prova dice, che in sessione non si poteva sapere:
+
+- **se il database del TAK Server 5.8 accetta l'utente dalla rete dello stack.** Nel sorgente pubblico 5.7 il file delle
+  regole (`pg_hba.conf`) lascia entrare con la password qualunque utente da qualunque indirizzo; se il pacchetto 5.8
+  hardened è più stretto, l'installazione si ferma con "non legge il database" e il motivo;
+- **con che orologio il TAK Server scrive `servertime`** in `cot_router` (colonna senza fuso). L'installazione chiede
+  l'ora al contenitore del TAK Server e la pagina ne tiene conto; se sulla linea del tempo gli orari delle posizioni
+  sono spostati di ore rispetto a quelli delle chat (che hanno il fuso), l'ipotesi è sbagliata e va detto;
+- che le tabelle del 5.8 siano ancora quelle lette sul sorgente 5.7 (`cot_router`, `cot_router_chat`, `groups`);
+- che il server scarichi l'immagine `python:3.13-alpine`.
+
+Provato in sessione: il programma contro un PostgreSQL 16 vero (presentazione con SCRAM e con md5, utente che non può
+scrivere né leggere altre tabelle, canali con vettori da 64 e da 32768 bit, orologio spostato), la pagina in un
+browser vero su schermo da computer e da telefono con le regole di sicurezza accese, Docker Compose che legge il
+progetto. Le carte di fondo (OpenTopoMap, OpenStreetMap) le scarica il browser di chi guarda: in sessione non c'era
+rete, quindi **le carte non le ho viste**.

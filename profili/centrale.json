@@ -18,9 +18,10 @@
     "icaro",
     "flussi",
     "federazione",
-    "collegamento"
+    "collegamento",
+    "revisione"
   ],
-  "aggiuntivi": ["copie", "posta", "rete-radio", "icaro", "flussi", "federazione", "collegamento"],
+  "aggiuntivi": ["copie", "posta", "rete-radio", "icaro", "flussi", "federazione", "collegamento", "revisione"],
   "esterni": ["smtp-esterno", "archivio-s3"],
   "domande_aperte": [
     "Il modulo video serve davvero? Dipende dall'uso dei droni."
