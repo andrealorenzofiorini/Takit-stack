@@ -698,9 +698,11 @@ exit {codice}
         self.assertNotIn("caddy:2\n", testo)
         with open(os.path.join(RADICE, "moduli", "portale", "servizi", "versioni-provate.txt"), encoding="utf-8") as f:
             codici = dict(r.split() for r in f.read().split("\n") if r and not r.startswith("#"))
-        self.assertEqual(sorted(codici), ["2.0.36", "2.0.37", "2.0.40"])
+        self.assertEqual(sorted(codici), ["2.0.36", "2.0.37", "2.0.40", "2.1.4"])
         self.assertEqual(codici["2.0.37"], "0b9d5781d430c97e9718c8e03b89009c1f780fec")
         self.assertEqual(codici["2.0.40"], "f2a784f8aefd8d27e46fae0c9b18142f1f0fa1c0")
+        # la 2.1.4: provata sul laboratorio il 4/12/2026 come aggiornamento dalla 2.0.43; la scheda parte ancora dalla 2.0.40
+        self.assertEqual(codici["2.1.4"], "5f3efeb564949f4c77e0e09e1c785178a385e751")
         with open(os.path.join(RADICE, "moduli", "identita", "servizi", "compose.yaml"), encoding="utf-8") as f:
             testo = f.read()
         self.assertEqual(testo.count("${IDENTITA_VERSIONE:-2026.8.6}"), 3)

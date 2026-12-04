@@ -1251,6 +1251,31 @@ database": 18 MB, diario smaltito, "posizioni 30 giorni, chat 30 giorni". **La p
 della beta e' fatta, andata e ritorno.** Non provato: un telefono collegato durante i due passaggi, e il passaggio a
 un pacchetto davvero diverso (non ce n'e' ancora uno).
 
+**La beta.1 in laboratorio e TAK Portal 2.1.4, 4/12/2026: confermati.** Dal file del collaudo delle 08:47 UTC e dal
+risultato dell'aggiornamento incollato da Andrea:
+
+- **Stack `1c66912`** (la `2.0.0-beta.1`): collaudo 12 moduli, 12 prove su 12, in 26 secondi.
+- **TAK Portal dalla 2.0.43 alla 2.1.4**, dalla console ("Aggiorna alla versione nuova"), dopo che il controllo di
+  compatibilita' aveva detto di si': codice `5f3efeb56494`, immagine costruita (Node 26), copia di database e
+  impostazioni messa da parte in `dati/portale/prima-di-aggiornare`, "impostazioni gia' a posto", portale ripartito,
+  i quattro collegamenti a posto (login, TAK Server 5.8-RELEASE-103-HEAD con il certificato del portale, certificato
+  di un amministratore, canali in memoria). Nel collaudo: "TAK Portal 2.1.4".
+- **L'amministratore entra nel portale dal browser e vede gli utenti**: detto da Andrea (nessun file lo mostra). Era
+  il punto da guardare a mano: la 2.1.3 ha cambiato il modo in cui il portale decide chi amministra (non si fida
+  dell'intestazione dei gruppi se un gruppo ha `;`, `|` o `,` nel nome; i gruppi del laboratorio non ne hanno).
+- Prima dell'aggiornamento il sorgente e' stato letto dalla 2.0.43 alla 2.1.4 (70 commit, 101 file): le voci di
+  `settings.json` che lo stack scrive ci sono tutte, `/api/system/health` c'e', `docker-compose.yml` identico,
+  nessun file di struttura del database. Il controllo di compatibilita' dello stack guarda solo come si accende e
+  il numero di versione: il resto va letto.
+- **Novita' utile, non provata**: con il TAK Server dal 5.6 il portale firma i certificati delle integrazioni e
+  costruisce le autorita' del pacchetto di arruolamento chiedendole al TAK Server (porta 8446 e porta 8443), senza
+  SSH. Sullo stack l'SSH verso il TAK Server non c'e': con la 2.0.43 quelle due funzioni non potevano andare. La
+  2.1.2 corregge proprio il caso del certificato pubblico sulla 8446, che e' il nostro.
+- **Rete radio**: nel collaudo delle 08:11 UTC lo script era 1.24.0, in quello delle 08:47 e' 1.28.0. La pagina
+  risponde; nessun gateway registrato, quindi di quella versione e' provato solo che si accende.
+- La 2.1.4 e' in `moduli/portale/servizi/versioni-provate.txt` con il suo codice. La scheda parte ancora dalla
+  2.0.40 per un server nuovo: una prima installazione con la 2.1.4 non e' stata vista.
+
 **La settimana senza correzioni e' finita: collaudo e rapporto del 4/12/2026, poi la `2.0.0-beta.1`.** Dai due file
 mandati da Andrea (collaudo delle 08:11 UTC, rapporto delle 08:12 UTC; stack `de2c7e1`, alfa.55):
 
