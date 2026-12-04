@@ -1332,3 +1332,24 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   prova con un relay vero resta da fare.
 - **Non provato**: una prima installazione vera di TAK Portal, rete radio e Node-RED con la scelta della versione (il
   laboratorio automatico installa solo ingresso e login); "Aggiorna tutto" su un server con il TAK Server.
+
+**Fuori dalla beta: `2.0.0`, e numerazione progressiva (4/12/2026).**
+
+- Andrea, dopo il giro di "Aggiorna tutto" riuscito sul laboratorio vero (12 su 12): "vorrei uscire dalla beta e
+  iniziare con le versioni con la numerazione progressiva".
+- La `2.0.0` e' la beta.2 con il modulo Revisione degli interventi (entrato poco prima da un'altra sessione) e il
+  numero cambiato. Nessun altro file di codice.
+- **Numerazione delle versioni** (regola per chi pubblica su `main`), tre numeri:
+  - il terzo sale di uno a ogni pubblicazione che cambia qualcosa che gira su un server: una correzione, un
+    ritocco (`2.0.0` -> `2.0.1`);
+  - il secondo sale di uno, e il terzo torna a zero, quando entra un modulo nuovo o una funzione nuova per chi
+    amministra (`2.0.4` -> `2.1.0`);
+  - il primo sale solo se un server non potesse piu' aggiornarsi con il pulsante: da evitare;
+  - un commit che cambia solo documenti o prove non cambia il numero;
+  - il numero si cambia nello stesso commit della modifica: la riga `VERSIONE` in `console/takit_console.py`. Niente
+    piu' "alfa", "beta" o altro dopo il numero.
+- Che cosa dice "2.0.0", e che cosa no (detto ad Andrea): tutte le prove passano, il laboratorio vero ha retto una
+  settimana e "Aggiorna tutto" ci funziona. Non dice che sia stato usato in un intervento: nessun telefono vero,
+  nessun gateway vero, nessun relay vero, nessuna installazione fatta da un'altra persona; Collegamento e Revisione
+  sono entrati lo stesso giorno. Il repository e' ancora privato e l'unico server e' il laboratorio: il numero non
+  espone nessuno. Prima di renderlo pubblico quelle prove vanno fatte.
