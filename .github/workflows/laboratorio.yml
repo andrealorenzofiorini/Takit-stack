@@ -146,7 +146,7 @@ jobs:
           grep -q "✔ c'è: si chiama akadmin e ha la password di fabbrica" /tmp/identita.txt
           grep -q '^✔ Pronta da scaricare' /tmp/primo.txt
           echo "righe con la password nel file consegnato (deve essere 1):"
-          sudo sh -c 'grep -c "^Password:     ...................." /var/lib/takit-stack/console/pubblico/consegne/*/takit-primo-amministratore.txt'
+          sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*.dato | grep -ac "^Password:     ...................."'
           echo "== che cosa offre la pagina della prima impostazione a chi arriva senza essere nessuno"
           curl -sS -L --max-time 40 -c /tmp/biscotti -b /tmp/biscotti \
             'https://authentik.prova.test/api/v3/flows/executor/initial-setup/?query=' | head -c 400 | tee /tmp/prima-impostazione.txt; echo
