@@ -3,6 +3,11 @@ import json
 import os
 import tempfile
 
+# Un modulo che si installa per la prima volta chiede a GitHub qual e' l'ultima versione (4/12/2026). Le prove non
+# devono dipendere da quello che esce nel mondo: parte da quella scritta nella scheda. Le prove di quella scelta
+# tolgono questa variabile e usano un GitHub finto.
+os.environ.setdefault("TAKIT_SENZA_ULTIME", "1")
+
 INTERFACCE = {
     "formato": 1,
     "interfacce": [

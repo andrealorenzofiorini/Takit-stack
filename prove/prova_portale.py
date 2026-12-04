@@ -312,7 +312,7 @@ exit 0
     def test_scarica_il_codice_provato_lo_costruisce_e_scrive_i_collegamenti(self):
         r = self.prepara()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("versione 9.9.1 scaricata: e' il codice provato con lo stack", r.stdout)
+        self.assertIn("  ✔ versione 9.9.1 scaricata (codice ", r.stdout)
         with open(self.portale("sorgente", "9.9.1.commit")) as f:
             self.assertEqual(f.read().strip(), self.codice)
         self.assertFalse(os.path.exists(self.portale("sorgente", "9.9.1", ".git")))
@@ -359,7 +359,9 @@ exit 0
         r = self.prepara()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         # (23/11/2026) si installa perche' la prova di compatibilita' su questo server e' passata
-        self.assertIn("non e' tra quelle provate da chi cura lo stack: si installa perche' ha passato il", r.stdout)
+        # (4/12/2026) senza piu' l'avviso "non e' tra quelle provate da chi cura lo stack": l'elenco a mano non c'e' piu'
+        self.assertIn("  ✔ versione 9.9.2 scaricata (codice ", r.stdout)
+        self.assertNotIn("chi cura lo stack", r.stdout)
         self.assertIn(nuovo[:12], r.stdout)
         with open(self.portale("sorgente", "9.9.2.commit")) as f:
             self.assertEqual(f.read().strip(), nuovo)

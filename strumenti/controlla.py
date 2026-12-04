@@ -91,7 +91,7 @@ CHIAVI_PROFILO_FACOLTATIVE = ("estende", "domande_aperte", "aggiuntivi")
 # I pezzi dello stack di cui si puo' fare a meno: un profilo li puo' mettere tra gli aggiuntivi. Non hanno
 # servizi da installare: "in uso" vuol dire che nel file dell'impianto c'e' la loro voce (impianto.in_uso).
 # Degli altri pezzi dello stack (la console, la sorveglianza) non si fa a meno.
-SI_PUO_FARE_SENZA = ("posta", "copie", "icaro", "federazione")
+SI_PUO_FARE_SENZA = ("posta", "copie", "icaro", "federazione", "collegamento")
 CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina", "icona")   # facoltative, dal formato 2
 # i disegni che la console sa fare: la scheda ne sceglie uno per nome
 ICONE = ("porta", "chiave", "server", "persone", "busta", "schermo", "archivio", "occhio", "antenna", "telefono",

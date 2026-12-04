@@ -1238,6 +1238,51 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   `keystorePass=`) o e' `password`, `passphrase`, `passwd`, `passcode`, `passkey` con quello che segue.
 - Nessun file sotto `servizi/`: l'aggiornamento dello stack non rifa' nessuna installazione.
 
+**Niente "versione 3.0"; il modulo Collegamento; il laboratorio automatico (2/12/2026).**
+
+- Il 2/12 era stato scritto un piano per una "3.0" in sei lavori, su un ramo `tre-zero`. Lo stesso giorno Andrea l'ha
+  cancellato ("cancelliamo tutto quello che è legato alla versione 3.0") tenendo il codice già provato: il piano e
+  il nome non esistono più, il ramo si chiama `collegamento`.
+- **Collegamento** (Andrea: "un modulo come il Connectivity di infra-TAK, attivabile secondo necessità: così il
+  pacchetto è sempre pronto indipendentemente dalla macchina"; e dopo aver visto il primo pezzo: "il loro modo mi
+  sembra migliore: studia bene come fanno e facciamo qualcosa come il loro, anche prendendo parti del loro lavoro o
+  qualcosa di migliore"). Un solo stack e un solo file di installazione; nessuna domanda sul tipo di macchina. Studiato
+  il codice di infra-TAK 10.4.8-alpha e rifatto come il loro:
+  - **modulo aggiuntivo** `collegamento` (spento di fabbrica; in uso quando l'impianto ha la voce `collegamento`), con
+    cinque pulsanti: "Misura la rete", "Prepara la chiave per il relay", "Collega il relay", "Prova le porte da
+    fuori", "Scollega il relay"; e il controllo del tunnel per la sorveglianza;
+  - **misura**: indirizzo con cui si esce (STUN, e due servizi HTTPS di riserva), primi sei salti verso internet,
+    classe A / B / C come loro (router solo, doppio router, rete di un operatore), con il caso della strada "muta";
+  - **relay**: una macchinetta con indirizzo pubblico fisso. Lo stack ci entra via SSH con una chiave sua, manda
+    `moduli/collegamento/relay/relay.sh` (adattato dal loro), genera sul posto le chiavi del tunnel, lo apre;
+  - **prova delle porte**: collegandosi all'indirizzo pubblico del relay, cioè facendo la strada dei telefoni;
+    senza relay un collegamento fallito non si chiama rosso ma "non si può dire da qui".
+  - Diverso dal loro, apposta: nessuna chiave privata da caricare (lo stack mostra la sua chiave pubblica, da
+    incollare dal fornitore quando si crea il relay); le porte girate sono quelle dichiarate dalle schede dei moduli
+    (a loro è successo più volte di dimenticarne una), mai la 22; lo script del relay non si scarica da internet;
+    niente pacchetti Python in più; regole del relay in catene proprie, riscritte per intero a ogni passaggio.
+  - Lasciato fuori per ora: gestione del Wi-Fi e Wi-Fi di servizio, DDNS con apertura delle porte, NetBird; il
+    programma di prova sul relay.
+  - **Il relay si aggiorna da solo** (2/12/2026, sera; commit `f587476` e `bcfdda9`): quando si installa o si toglie
+    un modulo e dopo "Aggiorna lo stack", lo stack confronta le porte e lo script con quelli che il relay ha avuto
+    l'ultima volta e, se sono cambiati, rimanda lo script e rifà le regole. C'è anche il pulsante "Aggiorna il
+    relay", che lo fa comunque. Le chiavi del tunnel non cambiano e il tunnel non si spegne: la prima versione,
+    dove non c'è systemd, lo spegneva e riaccendeva, e per una ventina di secondi da fuori non passava niente
+    (trovato dal laboratorio automatico, che ora toglie le regole al relay e controlla che tornino). Il muro del
+    fornitore resta a mano: lo stack non lo può toccare, e lo ricorda a ogni aggiornamento.
+  - Guida passo passo per creare il relay: `docs/relay-guida.md`. I passi nel pannello del fornitore vengono dalla
+    sua documentazione, non da una prova fatta.
+  - Il primo accesso su una macchina non raggiungibile è il **secondo accesso** della console (porta 19392, con
+    password), che c'è già: l'idea dei certificati interni per questo era sbagliata (in locale i nomi non portano
+    alla macchina).
+  - "Guarda il collegamento a internet" resta nella pagina Sistema e in `installa.sh`: è la sintesi della misura,
+    senza i salti.
+- La prova delle porte da fuori senza relay non si può fare da dentro: lo si dice, e si indica la prova vera (un
+  telefono in rete cellulare). Il certificato pubblico resta la prova che le porte 80 e 443 si raggiungono.
+- **Certificati interni** (`"certificati": "interni"` nell'impianto): l'ingresso se li firma da solo. Nati per il
+  laboratorio automatico; saranno anche il primo accesso alla console su una macchina che internet non raggiunge.
+- **Laboratorio automatico**: vedi `docs/laboratorio-automatico.md`.
+
 **La beta: `2.0.0-beta.1` (4/12/2026).**
 
 - Le due condizioni scritte il 26 e 27/11 sono soddisfatte: una settimana senza correzioni sul ramo `main` (dal 27/11
@@ -1254,3 +1299,36 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   zero). Nessun programma di trasloco.
 - Il ramo `collegamento` (modulo Collegamento, laboratorio automatico) resta fuori da `main` finche' Andrea non
   decide di farlo entrare.
+
+**"Aggiorna tutto"; le nuove installazioni partono dalle versioni piu' recenti; il ramo `collegamento` entra in `main`
+(4/12/2026, `2.0.0-beta.2`).**
+
+- Andrea, dopo l'aggiornamento di TAK Portal alla 2.1.4 (un commit per segnarla "provata", un altro "Aggiorna lo
+  stack", il portale reinstallato): "le nuove installazioni devono sempre partire dalle versioni piu' recenti
+  pubblicate, tutto il sistema degli aggiornamenti e' un po' macchinoso". Alla proposta in tre punti ha risposto
+  "B, vai con tutti e tre i punti e fai entrare il ramo collegamento".
+- **Prima installazione** (punto 1, scelta B: "l'ultima pubblicata da almeno tre giorni"). Realizzata come "l'ultima
+  rimasta senza correzioni per tre giorni": con la regola alla lettera, il 4/12 pomeriggio un server nuovo avrebbe
+  preso TAK Portal 2.1.0, cioe' la versione corretta quattro volte nei due giorni dopo. Detto ad Andrea. Deve
+  passare il controllo di compatibilita' del modulo; altrimenti vale la versione di riserva della scheda, e
+  l'installazione dice perche'. `aggiornamenti.assestata`, `aggiornamenti.per_una_installazione_nuova`,
+  `motore.versione_per_una_installazione_nuova`.
+- **Che cosa non e' cambiato, apposta**: le versioni nuove di un modulo gia' installato si propongono appena escono
+  (Andrea, 19/11: dopo una release di mesh2tak deve poter aggiornare subito). I tre giorni valgono solo per chi
+  installa da zero, che non ha scelto niente.
+- **L'elenco a mano delle versioni provate non si allunga piu'** (punto 3): via l'avviso "non e' tra quelle provate da
+  chi cura lo stack". Il controllo di compatibilita' sul server e il codice annotato la prima volta bastano; chi cura
+  lo stack non deve essere nel giro per ogni versione che esce (Andrea, 23/11: il server deve essere autonomo).
+- **"Aggiorna tutto"** (punto 2): backup, stack, controllo, moduli compatibili, collaudo, riepilogo. E' una fila di
+  pulsanti gia' esistenti messi in coda uno alla volta (`strumenti/aggiorna_tutto.py`), non un secondo modo di
+  aggiornare: quello che riesce a mano riesce da li', e viceversa. Scelte:
+  - se il backup non riesce si ferma; senza backup attivi va avanti e lo scrive nel riepilogo;
+  - un modulo che non si aggiorna non ferma gli altri: il collaudo si fa comunque e il giro finisce con un errore;
+  - l'avviso dello stack "ripartira' il TAK Server, premi di nuovo" viene premuto la seconda volta dal giro: la
+    conferma di "Aggiorna tutto" dice gia' che i telefoni possono scollegarsi;
+  - non parte mai da solo, e il pacchetto del TAK Server resta fuori (va scaricato da tak.gov).
+- **Il ramo `collegamento` in `main`**: modulo Collegamento (provato solo con un relay finto), laboratorio automatico
+  (ora gira anche su `main`, con `[laboratorio]` nel messaggio), certificati interni per le prove, `premi.py`. La
+  prova con un relay vero resta da fare.
+- **Non provato**: una prima installazione vera di TAK Portal, rete radio e Node-RED con la scelta della versione (il
+  laboratorio automatico installa solo ingresso e login); "Aggiorna tutto" su un server con il TAK Server.

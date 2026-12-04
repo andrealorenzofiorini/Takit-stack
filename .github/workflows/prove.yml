@@ -9,6 +9,8 @@ permissions:
 
 jobs:
   prove:
+    # [solo-laboratorio] nel messaggio: gira solo la prova di installazione (laboratorio.yml), per non spendere minuti
+    if: "!contains(github.event.head_commit.message, '[solo-laboratorio]')"
     runs-on: ubuntu-latest
     strategy:
       matrix:

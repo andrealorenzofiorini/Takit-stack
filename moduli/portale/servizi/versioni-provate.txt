@@ -1,8 +1,11 @@
-# Le versioni di TAK Portal provate con questo stack, con il codice a cui corrisponde ognuna: il nome di una
-# versione, su GitHub, si puo' spostare su un altro codice; questo numero no. Se il codice scaricato per una
-# di queste versioni non e' quello scritto qui, prepara.sh si ferma.
-# Una versione che non e' in questo elenco (un aggiornamento autorizzato dalla console) si installa lo
-# stesso: il suo codice viene annotato la prima volta e ricontrollato le volte dopo.
+# Le versioni di TAK Portal provate a mano con questo stack fino al 4/12/2026, con il codice a cui corrisponde
+# ognuna: il nome di una versione, su GitHub, si puo' spostare su un altro codice; questo numero no. Se il codice
+# scaricato per una di queste versioni non e' quello scritto qui, prepara.sh si ferma.
+# DAL 4/12/2026 QUESTO ELENCO NON SI ALLUNGA PIU': ogni server sceglie da solo la versione (l'ultima pubblicata e
+# assestata che passa il controllo di compatibilita'), ne annota il codice la prima volta che la vede e lo
+# ricontrolla le volte dopo. Aggiungere una riga qui obbligava a un aggiornamento dello stack e a una
+# reinstallazione del portale per ogni versione uscita (Andrea: "tutto il sistema degli aggiornamenti e' un po'
+# macchinoso").
 # versione  codice (commit)
 2.0.36 393fc48e44bba2bca683e1b790c94d59254bb9f0
 # 2.0.37 (uscita il 18/11/2026): letta sul sorgente il 19/11, installata sul laboratorio dalla console lo stesso

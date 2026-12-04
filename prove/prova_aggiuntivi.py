@@ -92,7 +92,7 @@ class Regole(unittest.TestCase):
         self.assertEqual(self.carica(interni, aggiuntivi=["copie"]).errori, [])
         self.assert_un_errore_con(self.carica(interni, aggiuntivi=["meteo"]).errori,
                                   "'meteo' fa parte dello stack e non se ne fa a meno: non puo' essere aggiuntivo")
-        self.assertEqual(controlla.SI_PUO_FARE_SENZA, ("posta", "copie", "icaro", "federazione"))
+        self.assertEqual(controlla.SI_PUO_FARE_SENZA, ("posta", "copie", "icaro", "federazione", "collegamento"))
 
     def test_un_profilo_che_ne_estende_un_altro_ne_prende_anche_gli_aggiuntivi(self):
         def figlio(stack):
@@ -128,7 +128,8 @@ class RepositoryVero(unittest.TestCase):
             famiglie.setdefault(m["classe"], []).append(m["id"])
         self.assertEqual(famiglie, {"necessario": ["ingresso", "identita", "nucleo-tak", "portale"],
                                     "sistema": ["sistema", "sorveglianza", "accesso-server"],
-                                    "aggiuntivo": ["copie", "posta", "rete-radio", "icaro", "flussi", "federazione"]})
+                                    "aggiuntivo": ["copie", "posta", "rete-radio", "icaro", "flussi", "federazione",
+                                                   "collegamento"]})
 
     def test_i_moduli_necessari_sono_quelli_che_si_installano(self):
         """Necessario vuol dire "si installa con la prima installazione": ognuno deve avere i suoi servizi."""
@@ -153,8 +154,8 @@ class RepositoryVero(unittest.TestCase):
         self.assertEqual((m["id"], m["nome"]), ("sistema", "Sistema"))
         self.assertFalse(os.path.exists(os.path.join(RADICE, "moduli", "console")), "il modulo si chiama sistema")
         # prima quello che serve a chi amministra, in fondo gli attrezzi di chi cura lo stack; nessuno in evidenza
-        self.assertEqual([a["id"] for a in m["azioni"]], ["aggiorna-stack", "aggiornamenti", "collaudo", "rapporto", "memoria-di-scambio", "libera-spazio",
-                                                         "rileggi-indirizzi", "controlla", "piano", "riavvia-server"])
+        self.assertEqual([a["id"] for a in m["azioni"]], ["aggiorna-tutto", "aggiorna-stack", "aggiornamenti", "collaudo", "rapporto", "memoria-di-scambio", "libera-spazio",
+                                                         "rileggi-indirizzi", "collegamento", "controlla", "piano", "riavvia-server"])
         self.assertFalse([a["id"] for a in m["azioni"] if a.get("evidenza")])
         for a in m["azioni"]:
             self.assertTrue(os.path.isfile(os.path.join(RADICE, "moduli", "sistema", a["file"])), a["file"])

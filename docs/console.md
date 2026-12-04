@@ -626,6 +626,45 @@ stesso nome c'è sia qui sia caricato sia fuori, vale quello più vicino: su que
 
 ## Gli aggiornamenti
 
+**Un pulsante solo: "Aggiorna tutto"** (pagina Sistema, dal 4/12/2026; Andrea: "tutto il sistema degli aggiornamenti
+è un po' macchinoso"). Fa, uno alla volta, quello che prima si faceva in tre posti:
+
+1. "Fai un backup adesso", se i backup sono attivi. Se non riesce **si ferma**: niente aggiornamenti senza una copia.
+2. "Aggiorna lo stack all'ultima versione". Se la versione nuova cambia come è installato un modulo, la console ne
+   rifà da sola l'installazione, e il giro aspetta che abbia finito. Se lo stack avvisa che ripartirà il TAK Server,
+   lo preme la seconda volta da solo: la conferma di "Aggiorna tutto" lo dice già.
+3. "Controlla gli aggiornamenti", con il controllo di compatibilità delle versioni nuove.
+4. "Aggiorna alla versione nuova" per ogni modulo che ne ha una **compatibile**. Le altre non le tocca.
+5. "Fai il collaudo del server".
+6. Il riepilogo: una riga per ogni cosa fatta, con ✔ o ✖, e quello che non ha installato con il perché.
+
+Non fa niente di suo: mette in coda gli stessi pulsanti che si premerebbero a mano (`strumenti/aggiorna_tutto.py`), e
+tra un passo e l'altro si rimette in coda in fondo. A che punto è sta in `aggiorna-tutto.json`, tra i file di lavoro:
+regge anche la ripartenza della console dopo l'aggiornamento dello stack. Ogni passo compare tra le ultime
+operazioni; l'ultimo "Aggiorna tutto" è il riepilogo. **Non parte mai da solo.** Il pacchetto del TAK Server resta a
+parte (va scaricato da tak.gov). I pulsanti di prima restano, per chi vuole fare un passo solo.
+
+**Da quale versione parte un modulo che si installa per la prima volta** (dal 4/12/2026; Andrea: "le nuove
+installazioni devono sempre partire dalle versioni più recenti pubblicate"). Dall'ultima versione pubblicata **rimasta
+senza correzioni per tre giorni**, se passa il controllo di compatibilità del modulo; altrimenti da quella di riserva
+scritta nella scheda (`versione.provata`), e il risultato dell'installazione dice perché:
+
+- "senza correzioni per tre giorni" vuol dire: pubblicata da almeno tre giorni, e senza che nei tre giorni dopo ne sia
+  uscita una più alta (della stessa versione principale, dove la scheda dice quanti numeri la fanno). Non basta
+  "pubblicata da tre giorni": TAK Portal tra l'1 e il 3/12/2026 ha pubblicato cinque versioni, ognuna per correggere la
+  precedente, e il 4/12 "la più nuova con tre giorni" sarebbe stata la 2.1.0, quella con i difetti;
+- se l'ultima è di una versione principale nuova che il controllo leggero non sa giudicare (Authentik), si prova
+  anche l'ultima della principale della riserva;
+- se GitHub non risponde, o non dice le date, vale la riserva;
+- un ripristino tiene le versioni del backup; un modulo già installato non cambia versione da solo;
+- con `TAKIT_SENZA_ULTIME=1` nell'ambiente non si chiede niente a nessuno (lo usano le prove).
+
+La versione di riserva della scheda non va più alzata a ogni uscita, e l'elenco `versioni-provate.txt` del portale non
+si allunga più a mano: ogni server annota da solo il codice della versione che installa. Le versioni nuove di un modulo
+**già installato** vengono proposte appena escono, come prima: i tre giorni valgono solo per la prima installazione.
+Dal 4/12/2026 "Controlla gli aggiornamenti" guarda solo i moduli installati: di uno non installato non c'è niente da
+aggiornare (prima lo confrontava con la versione della scheda, e ogni uscita sarebbe diventata un avviso per niente).
+
 Ogni giorno, e quando si preme "Controlla gli aggiornamenti" nella pagina Sistema, lo stack guarda se è
 uscita una versione nuova di ogni modulo che dice dove guardare (voce `versione` della scheda). **Non installa
 mai nulla da solo.** Se trova una versione nuova:
