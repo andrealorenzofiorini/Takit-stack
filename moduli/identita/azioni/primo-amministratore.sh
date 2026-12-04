@@ -36,6 +36,10 @@ case "$PRIMO_AMMINISTRATORE" in
   MANCA)
     echo "! Nel login non c'è l'utente akadmin: non c'è niente da scaricare."
     exit 1 ;;
+  PRESTO)
+    echo "! Il login non ha ancora creato il primo amministratore: al primo avvio gli servono alcuni minuti. Riprova"
+    echo "  tra un paio di minuti."
+    exit 1 ;;
   *)
     echo "ERRORE: il login non mi ha risposto, quindi non so com'è messo il primo amministratore. Controlla che Login unico"
     echo "  sia acceso e riprova tra un minuto."

@@ -17,9 +17,10 @@ primo_amministratore_detto() {
   echo "== Primo amministratore del login"
   for ((i = 0; i < tenta; i++)); do
     stato_del_primo_amministratore
-    # al primo avvio Authentik ci mette qualche minuto a preparare il suo database: finche' non risponde si aspetta.
-    # Se risponde che akadmin non c'e', e' un server dove e' stato tolto o rinominato: non c'e' niente da aspettare.
-    [ "$PRIMO_AMMINISTRATORE" = "NON-SO" ] || break
+    # al primo avvio Authentik ci mette qualche minuto a prepararsi, e akadmin lo crea per ultimo: finche' non risponde,
+    # o risponde che non c'e' ancora nessun amministratore, si aspetta. Se akadmin non c'e' ma c'e' un altro
+    # amministratore, e' un server dove e' stato tolto o rinominato: non c'e' niente da aspettare.
+    [ "$PRIMO_AMMINISTRATORE" = "NON-SO" ] || [ "$PRIMO_AMMINISTRATORE" = "PRESTO" ] || break
     sleep "${TAKIT_PAUSA_PRIMO:-5}"
   done
   case "$PRIMO_AMMINISTRATORE" in
@@ -34,6 +35,9 @@ primo_amministratore_detto() {
       echo "    Aprila tu adesso e scegline una: ${TAKIT_PAGINA:-https://authentik.${TAKIT_DOMINIO:-}}/if/flow/initial-setup/" ;;
     MANCA)
       echo "  ✔ nel login non c'è un utente akadmin: gli amministratori sono quelli che avete creato voi" ;;
+    PRESTO)
+      echo "  ! il login non ha ancora creato il primo amministratore: tra qualche minuto premi \"Scarica la password"
+      echo "    del primo amministratore\" in questa pagina, che lo ricontrolla." ;;
     *)
       echo "  ! il login non ha ancora detto com'è messo il primo amministratore: tra qualche minuto premi \"Scarica la"
       echo "    password del primo amministratore\" in questa pagina, che lo ricontrolla." ;;

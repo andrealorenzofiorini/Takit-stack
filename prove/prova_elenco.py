@@ -315,6 +315,7 @@ esac
         for parola, atteso in (("CAMBIATA", "! Non c'è niente da scaricare: il primo amministratore (akadmin) ha già una password sua"),
                                ("SENZA", "aperta a chiunque. Aprila tu adesso e scegline una: https://authentik.esempio.it/if/flow/initial-setup/"),
                                ("MANCA", "! Nel login non c'è l'utente akadmin"),
+                               ("PRESTO", "! Il login non ha ancora creato il primo amministratore"),
                                ("", "ERRORE: il login non mi ha risposto"), ("ALTRO", "ERRORE: il login non mi ha risposto")):
             with self.subTest(parola=parola):
                 self.primo(parola)
@@ -330,6 +331,7 @@ esac
                                ("CAMBIATA", "  ✔ c'è (akadmin), con una password sua"),
                                ("SENZA", "  ! akadmin non ha ancora una password: la pagina della prima impostazione del login è aperta a chiunque"),
                                ("MANCA", "  ✔ nel login non c'è un utente akadmin"),
+                               ("PRESTO", "  ! il login non ha ancora creato il primo amministratore"),
                                ("", "  ! il login non ha ancora detto com'è messo il primo amministratore")):
             with self.subTest(parola=parola):
                 self.primo(parola)

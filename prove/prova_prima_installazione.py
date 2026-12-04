@@ -120,7 +120,7 @@ class DaSola(Banco):
         self.assertEqual(self.coda(), [])
         stato = c.genera_stato(self.imp)["prima_installazione"]
         self.assertEqual(stato["aspetta"], "nucleo-tak")
-        self.assertEqual(stato["serve"], ["carica il file " + self.s.moduli["nucleo-tak"]["pacchetto"]["nome"],
+        self.assertEqual(stato["serve"], ["carica il file che chiede (Pacchetto di TAK Server)",
                                           "premi Installa e rispondi alle domande"])
         self.assertNotIn("fermo", stato)
         # chiamata di nuovo non cambia niente (chi lavora la chiama ogni volta che la coda e' vuota)

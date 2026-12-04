@@ -1259,7 +1259,7 @@ def che_cosa_aspetta(imp: Impianto, mid: str, m: dict) -> List[str]:
     if controlla.almeno(m, 3) and isinstance(m.get("pacchetto"), dict):
         caricati = leggi_json(imp.p(*PACCHETTI)) or {}
         if not isinstance(caricati.get(mid), dict):
-            passi.append("carica il file " + str(m["pacchetto"]["nome"]))
+            passi.append("carica il file che chiede (" + str(m["pacchetto"]["nome"]) + ")")
     presenti = leggi_segreti(imp)
     if [n for n in m.get("segreti_forniti", []) if not presenti.get(n)]:
         passi.append("scrivi i dati che chiede")

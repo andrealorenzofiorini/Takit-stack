@@ -142,8 +142,8 @@ jobs:
       - name: Il primo amministratore lo crea lo stack
         run: |
           grep -A3 '^== Primo amministratore del login' /tmp/identita.txt
+          $PREMI identita primo-amministratore | tee /tmp/primo.txt || true
           grep -q "✔ c'è: si chiama akadmin e ha la password di fabbrica" /tmp/identita.txt
-          $PREMI identita primo-amministratore | tee /tmp/primo.txt
           grep -q '^✔ Pronta da scaricare' /tmp/primo.txt
           echo "righe con la password nel file consegnato (deve essere 1):"
           sudo sh -c 'grep -c "^Password:     ...................." /var/lib/takit-stack/console/pubblico/consegne/*/takit-primo-amministratore.txt'
