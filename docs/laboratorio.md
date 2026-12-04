@@ -1251,6 +1251,62 @@ database": 18 MB, diario smaltito, "posizioni 30 giorni, chat 30 giorni". **La p
 della beta e' fatta, andata e ritorno.** Non provato: un telefono collegato durante i due passaggi, e il passaggio a
 un pacchetto davvero diverso (non ce n'e' ancora uno).
 
+**La beta.1 in laboratorio e TAK Portal 2.1.4, 4/12/2026: confermati.** Dal file del collaudo delle 08:47 UTC e dal
+risultato dell'aggiornamento incollato da Andrea:
+
+- **Stack `1c66912`** (la `2.0.0-beta.1`): collaudo 12 moduli, 12 prove su 12, in 26 secondi.
+- **TAK Portal dalla 2.0.43 alla 2.1.4**, dalla console ("Aggiorna alla versione nuova"), dopo che il controllo di
+  compatibilita' aveva detto di si': codice `5f3efeb56494`, immagine costruita (Node 26), copia di database e
+  impostazioni messa da parte in `dati/portale/prima-di-aggiornare`, "impostazioni gia' a posto", portale ripartito,
+  i quattro collegamenti a posto (login, TAK Server 5.8-RELEASE-103-HEAD con il certificato del portale, certificato
+  di un amministratore, canali in memoria). Nel collaudo: "TAK Portal 2.1.4".
+- **L'amministratore entra nel portale dal browser e vede gli utenti**: detto da Andrea (nessun file lo mostra). Era
+  il punto da guardare a mano: la 2.1.3 ha cambiato il modo in cui il portale decide chi amministra (non si fida
+  dell'intestazione dei gruppi se un gruppo ha `;`, `|` o `,` nel nome; i gruppi del laboratorio non ne hanno).
+- Prima dell'aggiornamento il sorgente e' stato letto dalla 2.0.43 alla 2.1.4 (70 commit, 101 file): le voci di
+  `settings.json` che lo stack scrive ci sono tutte, `/api/system/health` c'e', `docker-compose.yml` identico,
+  nessun file di struttura del database. Il controllo di compatibilita' dello stack guarda solo come si accende e
+  il numero di versione: il resto va letto.
+- **Novita' utile, non provata**: con il TAK Server dal 5.6 il portale firma i certificati delle integrazioni e
+  costruisce le autorita' del pacchetto di arruolamento chiedendole al TAK Server (porta 8446 e porta 8443), senza
+  SSH. Sullo stack l'SSH verso il TAK Server non c'e': con la 2.0.43 quelle due funzioni non potevano andare. La
+  2.1.2 corregge proprio il caso del certificato pubblico sulla 8446, che e' il nostro.
+- **Rete radio**: nel collaudo delle 08:11 UTC lo script era 1.24.0, in quello delle 08:47 e' 1.28.0. La pagina
+  risponde; nessun gateway registrato, quindi di quella versione e' provato solo che si accende.
+- La 2.1.4 e' in `moduli/portale/servizi/versioni-provate.txt` con il suo codice. La scheda parte ancora dalla
+  2.0.40 per un server nuovo: una prima installazione con la 2.1.4 non e' stata vista.
+
+**La settimana senza correzioni e' finita: collaudo e rapporto del 4/12/2026, poi la `2.0.0-beta.1`.** Dai due file
+mandati da Andrea (collaudo delle 08:11 UTC, rapporto delle 08:12 UTC; stack `de2c7e1`, alfa.55):
+
+- **Collaudo**: 12 moduli rispondono, 12 prove passate su 12, in 24 secondi. Dentro: backup fatto, mandato fuori dal
+  server, riscaricato e riaperto; email accettata dal fornitore; allarme da fuori che risponde; scadenza piu' vicina
+  tra 713 giorni; database del TAK Server 18 MB, diario 64 MB "viene smaltito", conservazione 30 e 30.
+- **Rapporto, la settimana**: server acceso da 6 giorni e 21 ore (dal 27/11 alle 10:36 UTC, lo spegnimento di prova):
+  nessun riavvio. Tutti i contenitori con `riavvii=0`, nessuno fermato per memoria. Nessun rimedio della
+  sorveglianza tra le operazioni. Registri di PostgreSQL vuoti per tutti e sette i giorni, nessuna riga FATAL,
+  archivio del diario "falliti: 0". Nei registri del TAK Server due soli errori, del 4/12: due indirizzi di internet
+  che bussano alla 8089 senza certificato, rifiutati (e' il comportamento voluto). Pulizia dei dati partita ogni
+  notte alle 02:30.
+- **Risorse**: memoria 7,7 GB, disponibili 2,2 GB, memoria di scambio usata 659 MB su 4 GB (il TAK Server ne tiene
+  3,1 GB); disco al 32%. Regge, ma con 8 GB non c'e' margine per moduli pesanti in piu'.
+- **Che cosa e' cambiato sul laboratorio nella settimana** (non e' rimasto fermo): il 28/11 alle 23:37 UTC Andrea ha
+  aggiornato dalla console la rete radio (mesh2tak) alla 1.24.0, in 2 secondi, e l'impostazione dell'ingresso e'
+  stata riscritta; ogni mattina il sistema ha messo da solo gli aggiornamenti di sicurezza (tra gli altri openssl il
+  4/12 e python3.12 il 3/12), senza riavvii. Lo stack e' rimasto `de2c7e1`.
+- **Registro del portale**: molte righe "ECONNREFUSED" verso il TAK Server, senza data. Stanno prima dei cinque avvisi
+  "2.0.43 → 2.1.0 ... 2.1.4 available": attribuite alle tre fermate del TAK Server del 27/11 (aggiornamento del
+  pacchetto, ritorno, "Riavvia"). E' una deduzione dall'ordine delle righe, non una data letta. Oggi "Controlla i
+  collegamenti del portale" passa.
+- **TAK Portal 2.1.0 - 2.1.4 sono uscite**: non installate. Da guardare prima di premere l'aggiornamento (salto dalla
+  2.0 alla 2.1).
+- **Non misurato in questa settimana**: nessun telefono collegato, nessun gateway registrato, zero server federati. La
+  settimana prova che lo stack sta in piedi da solo, non che regge il carico.
+
+Con questo la `2.0.0-beta.1` e' la alfa.55 con il nome cambiato: nessun file di codice diverso, nessun file sotto
+`servizi/`. In laboratorio: Sistema, "Aggiorna lo stack all'ultima versione", una volta; non rifa' nessuna
+installazione. Atteso in alto nella pagina: `2.0.0-beta.1`.
+
 **La alfa.55 in laboratorio (dal 27/11).** Nessuna installazione da rifare: "Aggiorna lo stack" basta una volta.
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.55`.
