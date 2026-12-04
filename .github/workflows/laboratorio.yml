@@ -134,9 +134,12 @@ jobs:
         run: |
           $PREMI sistema controlla >/dev/null || true       # un lavoro qualsiasi: dopo, la coda e' vuota e lo stato e' scritto
           sudo python3 - <<'PY'
-          import json
-          stato = json.load(open("/var/lib/takit-stack/console/pubblico/stato.json"))
-          prima = stato["prima_installazione"]
+          import json, time
+          for _ in range(45):
+              prima = json.load(open("/var/lib/takit-stack/console/pubblico/stato.json"))["prima_installazione"]
+              if (prima or {}).get("aspetta"):
+                  break
+              time.sleep(2)
           print("prima installazione:", prima)
           assert prima["aspetta"] == "nucleo-tak" and len(prima["serve"]) == 2 and "fermo" not in prima, prima
           installati = sorted(json.load(open("/var/lib/takit-stack/console/installati.json")))
@@ -147,9 +150,14 @@ jobs:
           $PREMI nucleo-tak sistema-risposte --campo organizzazione="Soccorso Prova" --campo unita=Stazione --campo citta=Varese \
             --campo regione=Lombardia --campo paese=IT --campo radice=prova-radice --campo intermedia=prova-intermedia
           $PREMI sistema controlla >/dev/null || true
+          # lo stato lo riscrive chi lavora dopo aver chiuso il lavoro: il pulsante torna un attimo prima, quindi si aspetta
           sudo python3 - <<'PY'
-          import json
-          prima = json.load(open("/var/lib/takit-stack/console/pubblico/stato.json"))["prima_installazione"]
+          import json, time
+          for _ in range(45):
+              prima = json.load(open("/var/lib/takit-stack/console/pubblico/stato.json"))["prima_installazione"]
+              if prima.get("serve") == ["il file da caricare (Pacchetto di TAK Server)"]:
+                  break
+              time.sleep(2)
           print("prima installazione:", prima)
           assert prima["aspetta"] == "nucleo-tak" and prima["serve"] == ["il file da caricare (Pacchetto di TAK Server)"], prima
           PY
