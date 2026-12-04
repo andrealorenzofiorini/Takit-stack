@@ -267,7 +267,7 @@ class ControlloDellElenco(unittest.TestCase):
         with open(self.docker, "w") as f:
             f.write(f"""#!/bin/bash
 # il primo amministratore (4/12/2026): una domanda a parte, che non entra nel conto delle altre
-case "$*" in *"ak shell"*) echo "primo: P=${{P:-niente}}" >> {base}/primo.txt; cat {base}/primo 2>/dev/null; exit 0 ;; esac
+case "$*" in *"ak shell"*) echo "primo: P=${{P:-niente}} H=${{H:-niente}}" >> {base}/primo.txt; cat {base}/primo 2>/dev/null; exit 0 ;; esac
 echo "$*" | head -n 1 >> {self.registro}
 case "$1" in
   exec) cat > {base}/programma; echo "ambiente: P=${{P:+c-e}}" >> {self.registro}; cat {self.risposta} 2>/dev/null ;;
@@ -282,71 +282,105 @@ esac
         with open(self.risposta, "w") as f:
             f.write(riga + "\n")
 
-    # ---- (4/12/2026) il primo amministratore del login lo crea lo stack: la pagina della prima impostazione non resta aperta
-    def primo(self, parola):
+    # ---- (4/12/2026) il primo amministratore del login lo crea lo stack, con una password provvisoria; quella vera la
+    # sceglie chi amministra nel terminale, e al login ne arriva solo l'impronta
+    IMPRONTA = "pbkdf2_sha256$600000$abcdefghijklmnopqrstuv$" + "A" * 43 + "="
+
+    def primo(self, parola, scelta=""):
         with open(os.path.join(self.base, "primo"), "w") as f:
-            f.write("una riga che Authentik scrive da se'\nTAKIT-PRIMO " + parola + "\n" if parola else "")
+            f.write("una riga che Authentik scrive da se'\n" + ("TAKIT-PRIMO " + parola + "\n" if parola else "")
+                    + ("TAKIT-SCELTA " + scelta + "\n" if scelta else ""))
 
-    def scarica(self):
-        dove = os.path.join(self.base, "consegna.dato")
-        if os.path.exists(dove):
-            os.unlink(dove)
-        with open(self.segreti, "a") as f:
-            f.write("IDENTITA_PRIMA_PASSWORD=parola-di-fabbrica-lunga\n")
-        r = self.lancia("azioni", "primo-amministratore.sh", TAKIT_CONSEGNA=dove, TAKIT_PAGINA="https://authentik.esempio.it")
-        if not os.path.exists(dove):
-            return r, None
-        with open(dove) as f:
-            return r, f.read()
+    def in_attesa(self, impronta=None):
+        """Il file con l'impronta della password scelta, accanto ai segreti; restituisce dov'e'."""
+        dove = os.path.join(self.base, "primo-amministratore.impronta")
+        if impronta is None:
+            if os.path.exists(dove):
+                os.unlink(dove)
+        else:
+            with open(dove, "w") as f:
+                f.write(impronta + "\n")
+        with open(self.segreti) as f:
+            if "IDENTITA_PRIMA_PASSWORD" not in f.read():
+                with open(self.segreti, "a") as g:
+                    g.write("IDENTITA_PRIMA_PASSWORD=parola-provvisoria-lunga\n")
+        return dove
 
-    def test_il_pulsante_consegna_la_password_di_fabbrica_solo_finche_vale(self):
-        self.primo("FABBRICA")
-        r, file = self.scarica()
+    def applica(self):
+        return self.lancia("servizi", "applica-password.sh", TAKIT_PAGINA="https://authentik.esempio.it")
+
+    def test_la_password_scelta_arriva_al_login_come_impronta_e_il_file_si_toglie(self):
+        dove = self.in_attesa(self.IMPRONTA)
+        self.primo("FABBRICA", "FATTO")
+        r = self.applica()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("✔ Pronta da scaricare: nome utente akadmin e la password di fabbrica. Entra da https://authentik.esempio.it/", r.stdout)
-        self.assertIn("Nome utente:  akadmin\nPassword:     parola-di-fabbrica-lunga\n", file)
-        self.assertIn("Cambiala subito", file)
-        self.assertNotIn("parola-di-fabbrica-lunga", r.stdout + r.stderr)             # la password sta solo nel file
+        self.assertIn("✔ Il primo amministratore del login (akadmin) ha la password che hai scelto. Si entra da https://authentik.esempio.it/", r.stdout)
+        self.assertFalse(os.path.exists(dove))                                       # applicata: l'impronta non resta
+        self.assertNotIn("pbkdf2", r.stdout + r.stderr)
         with open(os.path.join(self.base, "primo.txt")) as f:
-            self.assertIn("primo: P=parola-di-fabbrica-lunga", f.read())               # passata al login dall'ambiente
+            detto = f.read()
+        self.assertIn("primo: P=parola-provvisoria-lunga H=" + self.IMPRONTA, detto)  # dall'ambiente, mai sulla riga di comando
         with open(os.path.join(LOGIN, "servizi", "primo-amministratore.sh")) as f:
             programma = f.read()
-        self.assertIn('"$D" exec -e P "$LOGIN_PRIMO" ak shell -c', programma)           # mai sulla riga di comando
-        for parola, atteso in (("CAMBIATA", "! Non c'è niente da scaricare: il primo amministratore (akadmin) ha già una password sua"),
-                               ("SENZA", "aperta a chiunque. Aprila tu adesso e scegline una: https://authentik.esempio.it/"),
-                               ("MANCA", "! Nel login non c'è l'utente akadmin"),
-                               ("PRESTO", "! Il login non ha ancora creato il primo amministratore"),
-                               ("", "ERRORE: il login non mi ha risposto"), ("ALTRO", "ERRORE: il login non mi ha risposto")):
+        self.assertIn('"$D" exec -e H -e P "$LOGIN_PRIMO" ak shell -c', programma)
+        # una password gia' sua non si tocca: lo decide il programma che gira dentro Authentik
+        self.assertIn("elif u.has_usable_password() and not (p and u.check_password(p)):\n    print(\"TAKIT-SCELTA CAMBIATA\")", programma)
+
+    def test_quando_non_si_puo_applicare_lo_dice_e_tiene_o_butta_la_scelta(self):
+        for parola, codice, atteso, resta in (
+                ("CAMBIATA", 1, "! akadmin ha già una password sua: non l'ho toccata.", False),
+                ("NO", 1, "ERRORE: il login non ha preso la password scelta.", False),
+                ("MANCA", 1, "! Nel login non c'è l'utente akadmin", False),
+                ("PRESTO", 3, "! Il login non è ancora pronto: la password scelta resta in attesa", True),
+                ("", 3, "! Il login non è ancora pronto: la password scelta resta in attesa", True)):
             with self.subTest(parola=parola):
-                self.primo(parola)
-                r, file = self.scarica()
-                self.assertEqual(r.returncode, 1, r.stdout)
+                dove = self.in_attesa(self.IMPRONTA)
+                self.primo("FABBRICA", parola)
+                r = self.applica()
+                self.assertEqual(r.returncode, codice, r.stdout)
                 self.assertIn(atteso, r.stdout)
-                self.assertIsNone(file)
+                self.assertEqual(os.path.exists(dove), resta)
+        # niente in attesa; e un file che non e' un'impronta si butta senza darlo al login
+        self.in_attesa(None)
+        r = self.applica()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("! Non c'è nessuna password scelta in attesa", r.stdout)
+        dove = self.in_attesa("password-in-chiaro-finita-qui-per-sbaglio")
+        r = self.applica()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERRORE: il login non ha preso la password scelta.", r.stdout)
+        self.assertFalse(os.path.exists(dove))
 
     def test_dopo_l_installazione_dice_come_entra_il_primo_amministratore(self):
         self.risponde("PRONTO 3 Varese")
-        for parola, atteso in (("FABBRICA", "  ✔ c'è: si chiama akadmin e ha la password di fabbrica, che conosce solo questo server\n"
-                                            '  ! Per entrare la prima volta: in questa pagina, tra le azioni delicate, "Scarica la password del primo'),
-                               ("CAMBIATA", "  ✔ c'è (akadmin), con una password sua"),
-                               ("SENZA", "  ! akadmin non ha ancora una password: la pagina della prima impostazione del login è aperta a chiunque"),
-                               ("MANCA", "  ✔ nel login non c'è un utente akadmin"),
-                               ("PRESTO", "  ! il login non ha ancora creato il primo amministratore"),
-                               ("", "  ! il login non ha ancora detto com'è messo il primo amministratore")):
-            with self.subTest(parola=parola):
-                self.primo(parola)
+        for parola, scelta, atteso in (
+                ("FABBRICA", "FATTO", "  ✔ c'è: si chiama akadmin e ha la password che hai scelto\n"),
+                ("FABBRICA", "", "  ✔ c'è: si chiama akadmin, con una password provvisoria che nessuno conosce: l'indirizzo del login non\n"
+                                 "    lascia scegliere la password al primo che passa\n"
+                                 '  ! Scegli la sua password dal Riepilogo della console, nella carta "Prima installazione".'),
+                ("CAMBIATA", "", "  ✔ c'è (akadmin), con una password sua"),
+                ("SENZA", "FATTO", "  ✔ c'è: si chiama akadmin e ha la password che hai scelto\n"),
+                ("SENZA", "", "  ! akadmin non ha ancora una password: la pagina della prima impostazione del login è aperta a chiunque"),
+                ("MANCA", "", "  ✔ nel login non c'è un utente akadmin"),
+                ("PRESTO", "", "  ! il login non ha ancora creato il primo amministratore"),
+                ("", "", "  ! il login non ha ancora detto com'è messo il primo amministratore")):
+            with self.subTest(parola=parola, scelta=scelta):
+                dove = self.in_attesa(self.IMPRONTA if scelta else None)
+                self.primo(parola, scelta)
                 r = self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached")))
                 self.assertIn("== Primo amministratore del login\n" + atteso, r.stdout)
                 self.assertLess(r.stdout.index("== Primo amministratore del login"), r.stdout.index("== Elenco di utenti e gruppi"))
+                self.assertFalse(os.path.exists(dove))
+                self.assertNotIn("Scarica la password", r.stdout)
 
     def test_la_scheda_e_il_file_dei_servizi_passano_la_password_solo_al_primo_avvio(self):
         import json
         with open(os.path.join(LOGIN, "modulo.json"), encoding="utf-8") as f:
             scheda = json.load(f)
         self.assertIn("IDENTITA_PRIMA_PASSWORD", scheda["segreti"])
-        azione = next(a for a in scheda["azioni"] if a["id"] == "primo-amministratore")
-        self.assertEqual(azione["consegna"]["minuti"], 10)
-        self.assertTrue(azione["conferma"])
+        # la password provvisoria non la vede nessuno: nessun pulsante la consegna
+        self.assertFalse([a for a in scheda["azioni"] if "consegna" in a or "password" in a["id"]])
+        self.assertFalse(os.path.exists(os.path.join(LOGIN, "azioni", "primo-amministratore.sh")))
         with open(os.path.join(LOGIN, "servizi", "compose.yaml"), encoding="utf-8") as f:
             servizi = f.read()
         # su tutti e due i contenitori (il database lo prepara il primo che parte), presa dai segreti e mai scritta in chiaro

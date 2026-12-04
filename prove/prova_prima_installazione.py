@@ -6,7 +6,9 @@ mette in coda l'installazione del prossimo modulo necessario. Si ferma dove serv
 
 Qui con le schede vere e un impianto in una cartella temporanea. Chi lavora e' finto: la prova guarda che cosa c'e' in
 coda, lo toglie e scrive lei quello che un'installazione avrebbe lasciato."""
+import base64
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -42,6 +44,14 @@ class Banco(unittest.TestCase):
         self.s = c.carica_stack(self.imp)
         self.assertEqual(self.s.errori, [])
         self.stato = self.imp.p(*c.PRIMA_INSTALLAZIONE)
+        self.scelta = c.file_della_scelta(self.imp)             # accanto ai segreti: qui, nella cartella temporanea
+
+    def scegli(self, *scritte, da_file=""):
+        """Lancia "scegli-password" come dal terminale: le password scritte, una per domanda."""
+        date, testo = list(scritte), io.StringIO()
+        with contextlib.redirect_stdout(testo):
+            codice = c.cmd_scegli_password(self.imp, chiedi=(lambda _: date.pop(0)) if scritte else None, da_file=da_file)
+        return codice, testo.getvalue()
 
     def parte(self):
         testo = io.StringIO()
@@ -98,6 +108,8 @@ class DaSola(Banco):
         self.assertEqual(c.necessari_da_installare(self.imp), ["identita", "nucleo-tak"])
 
     def test_il_giro_intero_si_ferma_solo_al_tak_server(self):
+        self.assertEqual(self.scegli("Una-frase-lunga-7", "Una-frase-lunga-7")[0], 0)   # installa.sh la chiede prima
+        os.unlink(self.scelta)                                   # ...e l'installazione del login l'ha messa ad akadmin
         codice, detto = self.parte()
         self.assertEqual(codice, 0)
         self.assertIn("✔ i moduli necessari si installano da soli", detto)
@@ -120,8 +132,7 @@ class DaSola(Banco):
         self.assertEqual(self.coda(), [])
         stato = c.genera_stato(self.imp)["prima_installazione"]
         self.assertEqual(stato["aspetta"], "nucleo-tak")
-        self.assertEqual(stato["serve"], ["carica il file che chiede (Pacchetto di TAK Server)",
-                                          "premi Installa e rispondi alle domande"])
+        self.assertEqual(stato["serve"], ["il file da caricare (Pacchetto di TAK Server)", "i dati che chiede l'installazione"])
         self.assertNotIn("fermo", stato)
         # chiamata di nuovo non cambia niente (chi lavora la chiama ogni volta che la coda e' vuota)
         prima = os.stat(self.stato).st_mtime_ns
@@ -134,11 +145,13 @@ class DaSola(Banco):
         self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "portale")
         self.assertEqual([x["modulo"] for x in self.coda()], ["portale"])
         self.installato("portale")
-        # finita: il file si toglie, e gli aggiuntivi non li tocca nessuno
+        # finita (i moduli ci sono e la password di akadmin e' stata scelta): il file si toglie, e gli aggiuntivi
+        # non li tocca nessuno
         self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "")
         self.assertFalse(os.path.exists(self.stato))
         self.assertIsNone(c.prima_installazione(self.imp))
         self.assertEqual(self.coda(), [])
+        self.assertEqual(os.listdir(self.imp.p(*c.LAVORI)), [])
         self.assertEqual(sorted(leggi_json(self.imp.p("installati.json"))), ["identita", "ingresso", "nucleo-tak", "portale"])
 
     def test_con_risposte_e_pacchetto_gia_dati_anche_il_tak_server_parte_da_solo(self):
@@ -184,6 +197,207 @@ class DaSola(Banco):
         self.assertEqual(c.prima_installazione(self.imp), {"fermo": "nucleo-tak"})
 
 
+class PasswordDiAkadmin(Banco):
+    """(4/12/2026, Andrea: "il terminale deve chiedere la password da dare ad akadmin") Sul server resta solo
+    l'impronta, nel formato di Django, finche' il login non l'ha presa."""
+    BUONA = "Monte-Rosa-4634-metri"
+
+    def test_l_impronta_e_quella_che_django_sa_controllare(self):
+        impronta = c.impronta_django(self.BUONA)
+        self.assertRegex(impronta, c.RE_IMPRONTA_DJANGO)
+        nome, giri, sale, valore = impronta.split("$")
+        self.assertEqual((nome, giri), ("pbkdf2_sha256", "600000"))
+        # il conto rifatto come lo fa Django (PBKDF2PasswordHasher): stessa password, stesso sale, stessi giri
+        rifatta = base64.b64encode(hashlib.pbkdf2_hmac("sha256", self.BUONA.encode(), sale.encode(), int(giri))).decode()
+        self.assertEqual(valore, rifatta)
+        self.assertNotEqual(c.impronta_django(self.BUONA), impronta)              # il sale cambia ogni volta
+        # che Authentik la accetti davvero lo prova il laboratorio automatico, entrando con quella password
+
+    def test_scritta_due_volte_lascia_solo_l_impronta(self):
+        codice, detto = self.scegli(self.BUONA, self.BUONA)
+        self.assertEqual(codice, 0, detto)
+        self.assertIn("== Primo amministratore del login", detto)
+        self.assertIn("✔ password scelta: la riceve akadmin quando il login si installa", detto)
+        with open(self.scelta) as f:
+            scritto = f.read()
+        self.assertRegex(scritto.strip(), c.RE_IMPRONTA_DJANGO)
+        self.assertEqual(os.stat(self.scelta).st_mode & 0o777, 0o600)
+        self.assertEqual(os.path.dirname(self.scelta), os.path.dirname(self.imp.segreti))
+        # la password in chiaro non e' in nessun file di questo server finto, ne' in quello che il comando ha detto
+        self.assertNotIn(self.BUONA, detto)
+        for cartella, _, nomi in os.walk(self.t):
+            for n in nomi:
+                with open(os.path.join(cartella, n), "rb") as f:
+                    self.assertNotIn(self.BUONA.encode(), f.read(), n)
+        self.assertEqual(self.coda(), [])                                         # il login non c'e' ancora: niente da fare adesso
+        self.assertIsInstance(leggi_json(self.imp.p(*c.PASSWORD_SCELTA)), dict)
+
+    def test_una_password_che_non_va_si_richiede_tre_volte_e_poi_si_lascia(self):
+        codice, detto = self.scegli("corta", "password-lunga-ma-ovvia", "Monte-Rosa-4634-metrì")
+        self.assertEqual(codice, 1)
+        self.assertEqual(detto.count("! Questa password non va bene"), 3)
+        self.assertIn("ERRORE: password non scelta. Si può scegliere dopo, rilanciando:", detto)
+        self.assertIn("scegli-password --impianto " + self.file, detto)
+        self.assertFalse(os.path.exists(self.scelta))
+        self.assertIsNone(leggi_json(self.imp.p(*c.PASSWORD_SCELTA)))
+        # due scritture diverse, poi giuste
+        codice, detto = self.scegli(self.BUONA, self.BUONA + "x", self.BUONA, self.BUONA)
+        self.assertEqual(codice, 0)
+        self.assertIn("! Le due password non sono uguali.", detto)
+
+    def test_dal_file_per_le_prove_automatiche(self):
+        dove = os.path.join(self.t, "pw")
+        with open(dove, "w") as f:
+            f.write(self.BUONA + "\n")
+        self.assertEqual(self.scegli(da_file=dove)[0], 0)
+        self.assertTrue(os.path.exists(self.scelta))
+        with open(dove, "w") as f:
+            f.write("corta\n")
+        codice, detto = self.scegli(da_file=dove)
+        self.assertEqual(codice, 1)
+        self.assertIn("ERRORE: la password nel file non va bene", detto)
+
+    def test_scelta_a_login_gia_installato_si_applica_subito_con_un_lavoro_senza_dati(self):
+        self.installato("ingresso", "identita")
+        codice, detto = self.scegli(self.BUONA, self.BUONA)
+        self.assertEqual(codice, 0)
+        self.assertIn("il login è già installato, la metto ad akadmin adesso", detto)
+        lavori = [c.leggi_lavoro(self.imp.p(*c.LAVORI, n)) for n in sorted(os.listdir(self.imp.p(*c.LAVORI)))]
+        self.assertEqual([(x["tipo"], x["utente"]) for x in lavori], [("primo-amministratore", "takit-prima-installazione")])
+        self.assertEqual(set(lavori[0]), {"tipo", "id", "utente"})                # nessun dato: l'impronta sta nel suo file
+        self.assertTrue(c.lavoro_valido(lavori[0]))
+        self.assertFalse(c.lavoro_valido(dict(lavori[0], impronta=c.impronta_django(self.BUONA))))
+        self.assertFalse(c.lavoro_valido(dict(lavori[0], password=self.BUONA)))
+
+    def applica_finto(self, codice, uscita="== In breve\n✔ fatto"):
+        """Chi lavora esegue il lavoro, con il programma del login finto: restituisce il risultato e il comando lanciato."""
+        lanciati = []
+
+        def finto_lancio(comando, cartella, ambiente, vivo, attesa=0, **_):
+            lanciati.append((comando, ambiente))
+            return codice, uscita
+
+        vero = c.lancia_e_segui
+        c.lancia_e_segui = finto_lancio
+        try:
+            esito = c.esegui_lavoro(self.imp, {"tipo": "primo-amministratore", "id": "0123456789abcdef", "utente": "takit-prima-installazione"})
+        finally:
+            c.lancia_e_segui = vero
+        return esito, lanciati
+
+    def test_chi_lavora_la_fa_mettere_dal_modulo_del_login(self):
+        self.installato("ingresso", "identita")
+        self.scegli(self.BUONA, self.BUONA)
+        self.coda()
+        esito, lanciati = self.applica_finto(0)
+        self.assertEqual((esito["codice"], esito["modulo"], esito["nome"]),
+                         (0, "identita", "Login unico: Scegli la password del primo amministratore"))
+        comando, ambiente = lanciati[0]
+        self.assertEqual(comando, ["/bin/bash", os.path.join(RADICE, "moduli", "identita", "servizi", "applica-password.sh")])
+        self.assertEqual(ambiente["TAKIT_SEGRETI"], self.imp.segreti)
+        self.assertNotIn(self.BUONA, json.dumps(ambiente))
+        self.assertIsInstance(leggi_json(self.imp.p(*c.PASSWORD_SCELTA)), dict)
+        # il login non e' pronto (codice 3): non e' un errore, e la scelta resta; rifiutata (1): la scelta non vale piu'
+        esito, _ = self.applica_finto(3, "== In breve\n! Il login non è ancora pronto")
+        self.assertEqual(esito["codice"], 0)
+        self.assertIsInstance(leggi_json(self.imp.p(*c.PASSWORD_SCELTA)), dict)
+        esito, _ = self.applica_finto(1, "== In breve\n! akadmin ha già una password sua")
+        self.assertEqual(esito["codice"], 1)
+        self.assertIsNone(leggi_json(self.imp.p(*c.PASSWORD_SCELTA)))
+        # senza login installato, o senza niente in attesa, non lancia niente
+        os.unlink(self.scelta)
+        esito, lanciati = self.applica_finto(0)
+        self.assertEqual(lanciati, [])
+        self.assertIn("Non c'è nessuna password scelta in attesa", esito["uscita"])
+
+    def test_la_guida_non_finisce_finche_la_password_non_e_scelta_e_messa(self):
+        self.parte()
+        self.coda()
+        self.installato("ingresso", "identita", "nucleo-tak", "portale")
+        # i moduli ci sono tutti, la password no: la guida resta e lo dice
+        self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "")
+        self.assertEqual(c.prima_installazione(self.imp), {"manca_password": True})
+        self.assertTrue(os.path.exists(self.stato))
+        # scelta dal terminale: il comando mette in coda il lavoro; se il login non era pronto, chi lavora riprova
+        # da solo, al massimo tre volte
+        self.scegli(self.BUONA, self.BUONA)
+        self.assertEqual([x for x in self.coda()], [])            # (coda() mostra solo i pulsanti: il lavoro e' di un altro tipo)
+        for giro in range(3):
+            self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "identita", giro)
+            nomi = os.listdir(self.imp.p(*c.LAVORI))
+            self.assertEqual(len(nomi), 1)
+            self.assertEqual(c.leggi_lavoro(self.imp.p(*c.LAVORI, nomi[0]))["tipo"], "primo-amministratore")
+            self.coda()
+        self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "")
+        self.assertTrue(os.path.exists(self.stato))
+        # il login l'ha presa (il file dell'impronta non c'e' piu'): finita
+        os.unlink(self.scelta)
+        self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "")
+        self.assertFalse(os.path.exists(self.stato))
+
+
+class LaGuida(Banco):
+    """La guida nel Riepilogo: i passi si danno anche mentre un modulo si installa, e lo stato si legge dal vivo."""
+
+    def servizio(self):
+        c.scrivi_stato(self.imp)
+        return c.Servizio(self.imp)
+
+    CAMPI = {"organizzazione": "Soccorso Prova", "unita": "Stazione", "citta": "Varese", "regione": "Lombardia", "paese": "IT",
+             "radice": "prova-radice", "intermedia": "prova-intermedia"}
+
+    def test_senza_prima_installazione_non_c_e_e_i_pulsanti_aspettano_come_sempre(self):
+        s = self.servizio()
+        self.assertIsNone(s.stato("anna")["guida"])
+        c.scrivi_json(self.imp.p(*c.IN_CORSO), {"id": "x", "nome": "x", "utente": "x", "inizio": int(time.time())})
+        campi = dict(self.CAMPI)
+        codice, risposta = s.azione({"modulo": "nucleo-tak", "azione": "sistema-risposte", "campi": campi}, "anna")
+        self.assertEqual((codice, risposta["errore"]), (409, "c'e' gia' un lavoro in corso: aspetta che finisca"))
+
+    def test_i_dati_si_danno_anche_mentre_un_modulo_si_installa(self):
+        self.parte()
+        s = self.servizio()
+        guida = s.stato("anna")["guida"]
+        self.assertEqual((guida["passi"], guida["installati"], guida["aspetta"]), ({"password": ""}, [], ""))
+        # l'ingresso si sta installando: i dati del TAK Server si possono mandare lo stesso
+        c.scrivi_json(self.imp.p(*c.IN_CORSO), {"id": "f" * 16, "nome": "Ingresso: Installa", "utente": "takit-prima-installazione",
+                                               "inizio": int(time.time())})
+        campi = dict(self.CAMPI)
+        self.assertEqual(sorted(campi), sorted(d["id"] for d in domande_di(self.s.moduli["nucleo-tak"])))
+        codice, risposta = s.azione({"modulo": "nucleo-tak", "azione": "sistema-risposte", "campi": campi}, "anna")
+        self.assertEqual(codice, 200, risposta)
+        guida = s.stato("anna")["guida"]
+        self.assertEqual(guida["passi"]["risposte:nucleo-tak"], "in_coda")
+        self.assertEqual(guida["mandati"], {"risposte:nucleo-tak": risposta["id"]})
+        # un altro pulsante, intanto, aspetta come sempre
+        codice, _ = s.azione({"modulo": "sistema", "azione": "collaudo"}, "anna")
+        self.assertEqual(codice, 409)
+        # chi lavora ci arriva: i dati sono salvati, il passo e' fatto
+        os.unlink(self.imp.p(*c.IN_CORSO))
+        for nome in sorted(os.listdir(self.imp.p(*c.LAVORI))):
+            lavoro = c.leggi_lavoro(self.imp.p(*c.LAVORI, nome))
+            os.unlink(self.imp.p(*c.LAVORI, nome))
+            if lavoro and lavoro.get("tipo") == "azione":
+                self.assertEqual(c.esegui_lavoro(self.imp, lavoro)["codice"], 0)
+        guida = s.stato("anna")["guida"]
+        self.assertEqual(guida["passi"]["risposte:nucleo-tak"], "fatta")
+        self.assertEqual(leggi_json(self.imp.p("risposte.json"))["nucleo-tak"]["citta"], "Varese")
+        # con il pacchetto caricato e la password scelta nel terminale, la guida li da' per fatti
+        scrivi_json(self.imp.p(*c.PACCHETTI), {"nucleo-tak": {"nome": "takserver-docker-hardened-5.8.zip", "quando": 1}})
+        self.scegli("Monte-Rosa-4634-metri", "Monte-Rosa-4634-metri")
+        self.installato("ingresso")
+        guida = s.stato("anna")["guida"]
+        self.assertEqual(guida["passi"], {"password": "fatta", "risposte:nucleo-tak": "fatta", "pacchetto:nucleo-tak": "fatta"})
+        self.assertEqual(guida["installati"], ["ingresso"])
+
+    def test_il_servizio_web_non_riceve_mai_la_password_di_akadmin(self):
+        with open(os.path.join(RADICE, "console", "takit_console.py"), encoding="utf-8") as f:
+            console = f.read()
+        self.assertNotIn("/api/primo-amministratore", console)
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            self.assertNotIn("/api/primo-amministratore", f.read())
+
+
 class ChiLavora(Banco):
     def test_chi_lavora_la_manda_avanti_quando_la_coda_e_vuota(self):
         """Con chi lavora vero e un'installazione finta: parte dalla sveglia di installa.sh e arriva fino al TAK Server."""
@@ -226,20 +440,36 @@ class Intorno(unittest.TestCase):
     def test_installa_sh_la_fa_partire_solo_su_un_server_nuovo(self):
         testo = self.leggi("installa.sh")
         nuovo, comando = testo.index("  NUOVO=1\n"), testo.index('takit_console.py" prima-installazione --impianto')
+        # (4/12/2026) la password di akadmin la chiede il terminale, prima che l'installazione automatica parta
+        scelta = testo.index('takit_console.py" scegli-password --impianto "$IMPIANTO" \\\n')
+        self.assertLess(testo.index("systemctl enable --now $(cat"), scelta)
+        self.assertLess(scelta, comando)
+        self.assertIn('--da-file "$TAKIT_PASSWORD_AKADMIN_FILE"', testo)
+        self.assertIn("Nel login e nella console entrerai come akadmin, con la password scelta qui sopra.", testo)
         # NUOVO=1 sta nel ramo che scrive il file dell'impianto; il comando viene dopo che i servizi sono accesi
         self.assertLess(testo.index('if [ -f "$IMPIANTO" ]; then'), nuovo)
         self.assertLess(nuovo, testo.index('cat > "$IMPIANTO" <<JSON'))
         self.assertLess(testo.index("systemctl enable --now $(cat"), comando)
-        self.assertIn('if [ -n "$NUOVO" ]; then\n  dici "== Prima installazione"', testo)
+        self.assertIn('  dici "== Prima installazione"\n  python3 "$QUI/console/takit_console.py" prima-installazione', testo)
         self.assertIn("Ingresso e Login si stanno già installando da soli", testo)
 
     def test_la_pagina_dice_a_che_punto_e_e_da_chi(self):
         pagina = self.leggi("console", "pagina.html")
-        for atteso in ('u==="takit-prima-installazione"?"la prima installazione"', "const daSola=stato.prima_installazione",
-                       "La console li installa da sola, uno alla volta, in quest'ordine.",
-                       "Aspetta te: apri la sua pagina, ", "Si sta installando da solo: non serve fare niente",
-                       "L'installazione non è riuscita e non riprova da sola", ": parte da solo"):
+        for atteso in ('u==="takit-prima-installazione"?"la prima installazione"', "function cartaGuida(daAvere){",
+                       "if(stato.guida&&!stato.errori.length)p.append(cartaGuida(daAvere));",
+                       "A te chiede solo le cose qui sotto: puoi darle subito, una dopo l'altra, anche mentre l'installazione va avanti.",
+                       "Scelta nel terminale, durante l'installazione.", "/console/takit_console.py scegli-password --impianto ",
+                       "Ricevuto: lo sistemo appena finisce l'installazione in corso.",
+                       'manda:c=>chiedi("/api/azione",{modulo:m.id,azione:"sistema-risposte",campi:c})',
+                       "caricaFile(m,scelta.files[0],null,true)", "Si sta installando da solo: non serve fare niente.",
+                       "L'installazione non è riuscita e non riprova da sola", ": parte da solo.",
+                       "Quello che fa la console"):
             self.assertIn(atteso, pagina)
+        # la guida viene prima delle cose da fare, e i suoi pulsanti non aspettano che la console sia libera
+        self.assertLess(pagina.index("p.append(cartaGuida(daAvere));"), pagina.index('z.id="da-fare"'))
+        guida = pagina[pagina.index("function cartaGuida(daAvere){"):pagina.index("function cartaPacchetto(m){")]
+        self.assertNotIn("fermi()", guida)
+        self.assertNotIn("pulsante(", guida)
 
 
 if __name__ == "__main__":

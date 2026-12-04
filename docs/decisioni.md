@@ -1417,3 +1417,32 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   giro del laboratorio ha fatto scoprire che al primo avvio il login risponde un paio di minuti prima che `akadmin`
   ci sia: il controllo adesso aspetta. Non provato: TAK Server e
   portale nel giro automatico (manca il pacchetto), e tutto questo su un server nuovo vero.
+
+**La prima installazione e' guidata, e la password di akadmin la chiede il terminale: `2.1.1` (4/12/2026).**
+
+- Andrea, un'ora dopo la 2.1.0: "L'installazione deve essere automatica ma guidata passo passo sulle parti che
+  richiedono l'intervento del futuro amministratore, la prima password per akadmin deve essere scelta durante il
+  processo di installazione". Claude l'aveva letta come "tutto nella pagina"; Andrea ha precisato: "Si' il terminale
+  deve chiedere la password da dare ad akadmin".
+- Che cosa cambia rispetto alla 2.1.0:
+  - `installa.sh` chiede la password di `akadmin` (due volte), prima di far partire l'installazione automatica. Via il
+    pulsante "Scarica la password del primo amministratore": la password a caso resta, ma e' solo provvisoria e non
+    la vede nessuno (serve a non lasciare il login aperto al primo che passa nei minuti prima che arrivi quella vera);
+  - nel Riepilogo la carta "Prima installazione" e' una guida: i passi di chi amministra si fanno li' (caricare il
+    pacchetto, scrivere i dati dei certificati), anche mentre un modulo si installa; dati quelli, il TAK Server
+    parte da solo. Nessun "Installa" da premere.
+- Scelte fatte scrivendola:
+  - della password sul server va solo l'impronta, nel formato in cui Authentik le conserva; la calcola il comando del
+    terminale. Scartato: passarla ad Authentik in chiaro come `AUTHENTIK_BOOTSTRAP_PASSWORD` (resterebbe nel file dei
+    segreti, nei backup e nell'ambiente dei contenitori); scartato anche `AUTHENTIK_BOOTSTRAP_PASSWORD_HASH`
+    (l'impronta contiene `$`, che nei file letti da Docker Compose vuol dire altro);
+  - l'impronta si applica solo se `akadmin` ha ancora la password provvisoria o nessuna: una password gia' sua non
+    si tocca. Quindi il comando `scegli-password` non e' un modo per rientrare se la si dimentica;
+  - se chi installa non sceglie la password (tre tentativi sbagliati), l'installazione va avanti lo stesso e la
+    guida resta aperta con il comando da lanciare;
+  - la password scelta deve stare alle regole delle password nuove della console: almeno 12 caratteri, solo
+    caratteri della tastiera senza accenti (un'impronta calcolata qui e una calcolata da Authentik devono dare lo
+    stesso risultato).
+- Provato: prove al banco; laboratorio automatico, dove la password (a caso, in un file) arriva ad Authentik vero e
+  Authentik stesso conferma che apre `akadmin` e che quella provvisoria non vale piu'. Non provato: la domanda nel
+  terminale fatta a una persona, e la carta della guida usata da un browser su un server nuovo.

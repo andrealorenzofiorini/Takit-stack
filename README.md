@@ -74,7 +74,7 @@ senza modificare lo stack, anche da un altro repository.
 
 ## Le versioni
 
-Tre numeri (`2.1.0`): il terzo sale a ogni correzione, il secondo quando entra un modulo o una funzione nuova. Sulla
+Tre numeri (`2.1.1`): il terzo sale a ogni correzione, il secondo quando entra un modulo o una funzione nuova. Sulla
 console il numero è in alto nella pagina; "Aggiorna tutto" porta il server all'ultima.
 
 ## Per chi ci lavora

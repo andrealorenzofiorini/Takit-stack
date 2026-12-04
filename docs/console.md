@@ -57,11 +57,31 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
   lui e niente è installato); finché c'è, chi lavora per la console, ogni volta che la coda è vuota, mette in coda
   "Installa" del prossimo modulo necessario, a nome di `takit-prima-installazione` ("la prima installazione" tra le
   ultime operazioni). Tre regole:
-  - **aspetta** dove serve chi amministra: risposte non date, pacchetto non caricato (il TAK Server). La carta dice
-    che cosa serve. Appena c'è tutto ed è installato, va avanti con il modulo dopo;
+  - **aspetta** dove serve chi amministra: dati non scritti, pacchetto non caricato (il TAK Server). Appena c'è tutto
+    lo installa da sola, senza che nessuno prema "Installa", e va avanti con il modulo dopo;
   - **si ferma** dove un'installazione non riesce (la sua, o una premuta a mano): non riprova da sola. Riparte
     quando quel modulo risulta installato;
-  - **finisce** quando i necessari ci sono tutti: il file si toglie. I moduli aggiuntivi non li tocca mai.
+  - **finisce** quando i necessari ci sono tutti e `akadmin` ha la password scelta: il file si toglie. I moduli
+    aggiuntivi non li tocca mai.
+
+  **La guida** (`2.1.1`; Andrea, 4/12/2026: "l'installazione deve essere automatica ma guidata passo passo sulle parti
+  che richiedono l'intervento del futuro amministratore, la prima password per akadmin deve essere scelta durante il
+  processo di installazione"; "il terminale deve chiedere la password da dare ad akadmin"). Finché la prima
+  installazione è in corso, in cima al Riepilogo c'è la carta "Prima installazione":
+  - i passi di chi amministra, numerati: la password di `akadmin` (scelta nel terminale: qui si dice solo se c'è, e
+    se manca si dà il comando `scegli-password`), il pacchetto e i dati che i moduli necessari chiedono. Si fanno
+    sul posto. Si possono mandare **anche mentre un modulo si installa**: il caricamento va comunque in coda, e
+    "Scrivi i dati" (`sistema-risposte`) in questo periodo non aspetta che la console sia libera. La carta dice
+    "Ricevuto" finché chi lavora non ci arriva;
+  - "Quello che fa la console": i moduli necessari e a che punto sono;
+  - lo stato della carta è letto dal vivo dal servizio web (`guida` nello stato): quello scritto da chi lavora
+    resta fermo per tutta la durata di un'installazione.
+
+  **La password di `akadmin`**: `installa.sh` lancia `takit_console.py scegli-password` prima di far partire
+  l'installazione. La password si scrive due volte, non si vede e non viene scritta: sul server va la sua impronta
+  (PBKDF2 di Django, il formato di Authentik) in `/etc/takit-stack/primo-amministratore.impronta`, che legge solo
+  l'amministratore. L'installazione del login la mette ad `akadmin` (solo se ha ancora la password provvisoria, o
+  nessuna) e toglie il file. Se `akadmin` non c'era ancora, chi lavora riprova da solo, fino a tre volte.
 
   Su un server installato prima della 2.1.0 il file non c'è: non cambia niente.
 - **Aiuto**: che cosa fare se qualcosa non funziona, come entrare se il login è fermo, come si aggiorna, che

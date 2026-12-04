@@ -87,7 +87,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.1.0"
+VERSIONE = "2.1.1"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -731,6 +731,10 @@ def file_del_lavoro_valido(lavoro: dict) -> bool:
 
 
 def lavoro_valido(lavoro: dict) -> bool:
+    if lavoro.get("tipo") == "primo-amministratore":
+        # "metti ad akadmin la password scelta": non porta nessun dato (l'impronta sta nel suo file, sul server)
+        return (set(lavoro) <= {"tipo", "id", "utente", "ora"} and all(isinstance(lavoro.get(k), str) for k in ("id", "utente"))
+                and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"])))
     if lavoro.get("tipo") == "pacchetto":
         return (file_del_lavoro_valido(lavoro) and all(isinstance(lavoro.get(k), str) for k in ("id", "utente", "modulo"))
                 and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"]))
@@ -858,6 +862,8 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     """Esegue una richiesta e ne salva il risultato. Qui si ricontrolla tutto: della pagina non ci si fida."""
     if not lavoro_valido(lavoro):
         return None
+    if lavoro["tipo"] == "primo-amministratore":
+        return esegui_primo_amministratore(imp, lavoro)
     if lavoro["tipo"] == "pacchetto":
         scrivi_json(imp.p(*IN_CORSO), {"id": lavoro["id"], "nome": "Controllo il file caricato", "utente": lavoro["utente"],
                                        "inizio": int(time.time())})
@@ -1240,6 +1246,69 @@ def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
 UTENTE_PRIMA_INSTALLAZIONE = "takit-prima-installazione"
 PRIMA_INSTALLAZIONE = ("prima-installazione.json",)
 
+# (4/12/2026, Andrea: "l'installazione deve essere automatica ma guidata passo passo sulle parti che richiedono
+# l'intervento del futuro amministratore, la prima password per akadmin deve essere scelta durante il processo di
+# installazione"; e poi: "il terminale deve chiedere la password da dare ad akadmin") Due pezzi:
+#   - la password del primo amministratore del login la chiede installa.sh, nel terminale (comando "scegli-password"):
+#     sul server se ne scrive solo l'impronta, nel formato con cui Authentik conserva le password (PBKDF2 di Django);
+#     la mette ad akadmin l'installazione del login. In chiaro non viene scritta da nessuna parte;
+#   - il resto (il pacchetto del TAK Server, i dati dei certificati) si da' dalla guida nel Riepilogo, in qualunque
+#     momento, anche mentre un modulo si sta installando.
+MODULO_DEL_LOGIN = "identita"
+PASSWORD_SCELTA = ("primo-amministratore.json",)          # il segno che la scelta e' stata fatta, per la guida
+RE_IMPRONTA_DJANGO = re.compile(r"^pbkdf2_sha256\$[0-9]{5,8}\$[A-Za-z0-9]{12,32}\$[A-Za-z0-9+/]{43}=$")
+
+
+def impronta_django(password: str, giri: int = 600000) -> str:
+    """L'impronta di una password come la scrive Django (e quindi Authentik): pbkdf2_sha256$giri$sale$impronta."""
+    sale = "".join(secrets.choice("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") for _ in range(22))
+    grezza = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), sale.encode("ascii"), giri)
+    return f"pbkdf2_sha256${giri}${sale}${base64.b64encode(grezza).decode('ascii')}"
+
+
+def file_della_scelta(imp: Impianto) -> str:
+    """Dove l'impronta aspetta di essere messa ad akadmin: accanto ai segreti, la legge solo l'amministratore del
+    server. Lo stesso posto lo conosce il modulo del login (servizi/primo-amministratore.sh)."""
+    return os.path.join(os.path.dirname(imp.segreti), "primo-amministratore.impronta")
+
+
+def esegui_primo_amministratore(imp: Impianto, lavoro: dict) -> dict:
+    """La password del primo amministratore del login, scelta nel terminale: l'impronta e' gia' nel suo file; qui la si
+    fa mettere ad akadmin dal modulo del login. Di solito lo fa l'installazione del login: questo lavoro serve quando
+    la password viene scelta a login gia' installato, o quando akadmin non c'era ancora (nasce un paio di minuti dopo)."""
+    esito = {"id": lavoro["id"], "tipo": "azione", "modulo": MODULO_DEL_LOGIN, "azione": "primo-amministratore",
+             "nome": "Login unico: Scegli la password del primo amministratore", "utente": lavoro["utente"],
+             "inizio": int(time.time())}
+
+    def chiudi(codice: int, uscita: str) -> dict:
+        esito.update(fine=int(time.time()), codice=codice, uscita=uscita)
+        salva_esito(imp, esito)
+        return esito
+
+    s = carica_stack(imp)
+    if s.errori or MODULO_DEL_LOGIN not in s.moduli:
+        return chiudi(2, "ERRORE: su questo server non c'è il modulo del login.")
+    if not os.path.exists(file_della_scelta(imp)):
+        return chiudi(0, "== In breve\n✔ Non c'è nessuna password scelta in attesa.")
+    if not (leggi_installati(imp).get(MODULO_DEL_LOGIN) or {}).get("acceso"):
+        return chiudi(0, "== In breve\n✔ La password scelta la metto al primo amministratore (akadmin) appena il login è installato.")
+    cartella = s.cartella_di[MODULO_DEL_LOGIN]
+    percorso, perche = file_sicuro(cartella, "servizi/applica-password.sh")
+    if perche:
+        return chiudi(2, f"ERRORE: {perche}.")
+    scrivi_json(imp.p(*IN_CORSO), {"id": esito["id"], "nome": esito["nome"], "utente": lavoro["utente"], "inizio": esito["inizio"]})
+    try:
+        codice, uscita = lancia_e_segui(["/bin/bash", percorso], cartella,
+                                        ambiente_azione(imp, MODULO_DEL_LOGIN, cartella, lavoro["utente"], None),
+                                        imp.p(*IN_CORSO_TESTO), attesa=ATTESA_SCRIPT, nascosti=leggi_segreti(imp))
+    except OSError as e:
+        return chiudi(2, f"ERRORE: non riesco a lanciare il programma del login: {e}")
+    if codice not in (0, 3):
+        # non e' andata (akadmin ha gia' una password sua, o Authentik non l'ha presa): la scelta non vale, e la
+        # guida dice di rifarla. Con il 3 il login non e' ancora pronto: l'impronta resta in attesa, e si riprova da soli.
+        togli(imp.p(*PASSWORD_SCELTA))
+    return chiudi(0 if codice == 3 else codice, nascondi_segreti(uscita, leggi_segreti(imp)))
+
 
 def necessari_da_installare(imp: Impianto, s=None) -> List[str]:
     """I moduli necessari con i loro servizi che non sono ancora installati, nell'ordine in cui vanno installati."""
@@ -1253,18 +1322,18 @@ def necessari_da_installare(imp: Impianto, s=None) -> List[str]:
 
 
 def che_cosa_aspetta(imp: Impianto, mid: str, m: dict) -> List[str]:
-    """Che cosa deve fare chi amministra prima che questo modulo si possa installare: i passi, nell'ordine in cui
-    farli, scritti per essere letti uno dopo l'altro ("apri la sua pagina, carica il file ..., poi premi Installa ...")."""
+    """Che cosa deve dare chi amministra prima che questo modulo si possa installare: una voce per cosa, da leggere.
+    Sono i passi della guida nel Riepilogo: dati quelli, l'installazione parte da sola."""
     passi = []
     if controlla.almeno(m, 3) and isinstance(m.get("pacchetto"), dict):
         caricati = leggi_json(imp.p(*PACCHETTI)) or {}
         if not isinstance(caricati.get(mid), dict):
-            passi.append("carica il file che chiede (" + str(m["pacchetto"]["nome"]) + ")")
+            passi.append("il file da caricare (" + str(m["pacchetto"]["nome"]) + ")")
     presenti = leggi_segreti(imp)
     if [n for n in m.get("segreti_forniti", []) if not presenti.get(n)]:
-        passi.append("scrivi i dati che chiede")
+        passi.append("un dato da scrivere nella sua pagina")
     if domande_senza_risposta(imp, mid, m):
-        passi.append("premi Installa e rispondi alle domande")
+        passi.append("i dati che chiede l'installazione")
     return passi
 
 
@@ -1275,7 +1344,7 @@ def prima_installazione(imp: Impianto) -> Optional[dict]:
     stato = leggi_json(imp.p(*PRIMA_INSTALLAZIONE))
     if not isinstance(stato, dict) or not stato.get("attiva"):
         return None
-    return {k: stato[k] for k in ("aspetta", "serve", "fermo") if stato.get(k)}
+    return {k: stato[k] for k in ("aspetta", "serve", "fermo", "manca_password") if stato.get(k)}
 
 
 def avanti_con_la_prima_installazione(imp: Impianto) -> str:
@@ -1289,10 +1358,27 @@ def avanti_con_la_prima_installazione(imp: Impianto) -> str:
     if s.errori:
         return ""
     mancano = necessari_da_installare(imp, s)
+    nuovo = {"attiva": True, "da": stato.get("da") or int(time.time())}
+    riprovata = int(stato.get("riprovata") or 0)
+    if riprovata:
+        nuovo["riprovata"] = riprovata
+    # la password scelta per akadmin quando il login non c'era ancora, o non era pronto: la mette l'installazione del
+    # login; se non ci e' riuscita (akadmin nasce un paio di minuti dopo la prima accensione) si riprova da qui
+    if (os.path.exists(file_della_scelta(imp)) and (leggi_installati(imp).get(MODULO_DEL_LOGIN) or {}).get("acceso")
+            and riprovata < 3):
+        scrivi_json(percorso, dict(stato, riprovata=riprovata + 1), 0o644)
+        metti_in_coda(imp, {"tipo": "primo-amministratore", "id": secrets.token_hex(8), "utente": UTENTE_PRIMA_INSTALLAZIONE})
+        return MODULO_DEL_LOGIN
     if not mancano:
-        togli(percorso)                 # finita: da qui in poi il server si comporta come tutti gli altri
+        if isinstance(leggi_json(imp.p(*PASSWORD_SCELTA)), dict) and not os.path.exists(file_della_scelta(imp)):
+            togli(percorso)             # finita: da qui in poi il server si comporta come tutti gli altri
+            return ""
+        # i moduli ci sono tutti, ma la password del primo amministratore non e' stata scelta: la guida resta
+        nuovo["manca_password"] = True
+        if nuovo != stato:
+            scrivi_json(percorso, nuovo, 0o644)
         return ""
-    mid, nuovo = mancano[0], {"attiva": True, "da": stato.get("da") or int(time.time())}
+    mid = mancano[0]
     serve = che_cosa_aspetta(imp, mid, s.moduli[mid])
     ultima = next((e for e in elenco_esiti(imp) if e.get("modulo") == mid and e.get("azione") == "sistema-installa"), None)
     if serve:
@@ -1311,6 +1397,60 @@ def avanti_con_la_prima_installazione(imp: Impianto) -> str:
     metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_PRIMA_INSTALLAZIONE,
                         "modulo": mid, "azione": "sistema-installa"})
     return mid
+
+
+def cmd_scegli_password(imp: Impianto, chiedi=None, da_file: str = "") -> int:
+    """La password del primo amministratore del login (akadmin). Lo lancia installa.sh su un server nuovo, prima che
+    parta l'installazione automatica; si puo' lanciare anche dopo, finche' akadmin ha ancora la password provvisoria.
+    La password si scrive due volte nel terminale e non viene mostrata; sul server ne resta solo l'impronta, in un
+    file che legge solo l'amministratore, finche' il login non l'ha presa. (da_file: per le prove automatiche.)"""
+    if da_file:
+        try:
+            with open(da_file, encoding="utf-8") as f:
+                password = f.read().rstrip("\n")
+        except OSError as e:
+            print(f"ERRORE: non riesco a leggere il file della password: {e}")
+            return 2
+        perche = difetto_del_campo("password-nuova", password)
+        if perche:
+            print(f"ERRORE: la password nel file non va bene: {perche}.")
+            return 1
+    else:
+        if chiedi is None:
+            if not sys.stdin.isatty():
+                print("ERRORE: questo comando va lanciato da un terminale: chiede di scegliere una password.")
+                return 2
+            chiedi = getpass.getpass
+        print("== Primo amministratore del login")
+        print("  Si chiama akadmin: con questo nome e la password che scegli adesso entrerai nel login e nella console.")
+        print(f"  Almeno {PASSWORD_MINIMA} caratteri, non ovvia, senza lettere accentate. Mentre scrivi non si vede nulla: è normale.")
+        password = ""
+        for _ in range(3):
+            prima = chiedi("  Password di akadmin: ")
+            perche = difetto_del_campo("password-nuova", prima)
+            if perche:
+                print(f"  ! Questa password non va bene: {perche}.")
+                continue
+            if chiedi("  Ripetila: ") != prima:
+                print("  ! Le due password non sono uguali.")
+                continue
+            password = prima
+            break
+        if not password:
+            print("ERRORE: password non scelta. Si può scegliere dopo, rilanciando:")
+            print(f"  sudo python3 {os.path.join(RADICE_STACK, 'console', 'takit_console.py')} scegli-password --impianto {imp.file}")
+            return 1
+    scrivi(file_della_scelta(imp), impronta_django(password) + "\n", 0o600)
+    scrivi_json(imp.p(*PASSWORD_SCELTA), {"quando": int(time.time())}, 0o644)
+    if (leggi_installati(imp).get(MODULO_DEL_LOGIN) or {}).get("acceso"):
+        for d in (LAVORI, TMP):
+            os.makedirs(imp.p(*d), exist_ok=True)
+        metti_in_coda(imp, {"tipo": "primo-amministratore", "id": secrets.token_hex(8), "utente": UTENTE_PRIMA_INSTALLAZIONE})
+        print("  ✔ password scelta: il login è già installato, la metto ad akadmin adesso (il risultato è tra le ultime")
+        print("    operazioni della console). Se akadmin ha già una password sua, resta quella.")
+    else:
+        print("  ✔ password scelta: la riceve akadmin quando il login si installa. Sul server ne resta solo l'impronta.")
+    return 0
 
 
 def cmd_prima_installazione(imp: Impianto) -> int:
@@ -1617,10 +1757,43 @@ def e_lavoro_vero(nome: str) -> bool:
     return not any(nome.endswith(f"-{t}.json") for t in SENZA_ATTESA)
 
 
+def guida_dal_vivo(imp: Impianto, coda: List[str], corso: Optional[dict], mandati: Dict[str, str]) -> Optional[dict]:
+    """La guida della prima installazione, letta adesso (lo stato scritto da chi lavora resta fermo per tutta la
+    durata di un'installazione): che cosa e' gia' stato dato, che cosa e' in attesa, che cosa e' installato. Per
+    ogni passo: "fatta", "in_coda" (ricevuta, chi lavora ci arriva appena finisce) oppure "". None se non e' attiva."""
+    stato = leggi_json(imp.p(*PRIMA_INSTALLAZIONE))
+    if not isinstance(stato, dict) or not stato.get("attiva"):
+        return None
+
+    def aspetta(chiave: str) -> bool:
+        ident = mandati.get(chiave)
+        return bool(ident) and (any(n.endswith(f"-{ident}.json") for n in coda) or (corso or {}).get("id") == ident)
+
+    caricati, risposte = leggi_json(imp.p(*PACCHETTI)), leggi_json(imp.p(*RISPOSTE))
+    caricati, risposte = (x if isinstance(x, dict) else {} for x in (caricati, risposte))
+    # la password di akadmin si sceglie nel terminale (installa.sh): qui si dice solo se e' stata scelta
+    passi = {"password": "fatta" if isinstance(leggi_json(imp.p(*PASSWORD_SCELTA)), dict) else ""}
+    passi.update({chiave: "in_coda" if aspetta(chiave) else "" for chiave in mandati})
+    passi.update({f"pacchetto:{mid}": "fatta" for mid, v in caricati.items() if isinstance(v, dict)})
+    passi.update({f"risposte:{mid}": "fatta" for mid, v in risposte.items() if isinstance(v, dict) and v
+                  and not aspetta(f"risposte:{mid}")})
+    return {"passi": passi, "mandati": dict(mandati), "installati": sorted(leggi_installati(imp)),
+            "aspetta": str(stato.get("aspetta") or ""), "fermo": str(stato.get("fermo") or ""),
+            "manca_password": bool(stato.get("manca_password"))}
+
+
+def guida_attiva(imp: Impianto) -> bool:
+    stato = leggi_json(imp.p(*PRIMA_INSTALLAZIONE))
+    return isinstance(stato, dict) and bool(stato.get("attiva"))
+
+
 class Servizio:
     def __init__(self, imp: Impianto):
         self.imp = imp
         self.blocco = threading.Lock()
+        # i passi della guida della prima installazione mandati da questa pagina: {"pacchetto:<modulo>" |
+        # "risposte:<modulo>": id del lavoro}. Servono a dire "ricevuto, in attesa" finche' chi lavora non ci arriva
+        self.passi: Dict[str, str] = {}
         self.blocco_carico = threading.Lock()      # un file alla volta
         self.misuratore = macchina.Misuratore()
 
@@ -1648,6 +1821,9 @@ class Servizio:
     def accoda(self, lavoro: dict) -> None:
         metti_in_coda(self.imp, lavoro)
 
+    def guida(self, coda: List[str], corso: Optional[dict]) -> Optional[dict]:
+        return guida_dal_vivo(self.imp, coda, corso, self.passi)
+
     def ricevi_pacchetto(self, mid: str, nome: str, lunga: int, flusso, utente: str) -> Tuple[int, dict]:
         """Riceve il pacchetto che un modulo aspetta (formato 3) e lo lascia, con la sua impronta, a chi lavora."""
         stato = leggi_json(self.imp.p(*STATO), {}) or {}
@@ -1655,7 +1831,10 @@ class Servizio:
         regole = (m or {}).get("pacchetto")
         if not regole or stato.get("fermo"):
             return 404, {"errore": "questo modulo non aspetta nessun file"}
-        return self._ricevi(regole, nome, lunga, flusso, {"tipo": "pacchetto", "utente": utente, "modulo": mid})
+        codice, risposta = self._ricevi(regole, nome, lunga, flusso, {"tipo": "pacchetto", "utente": utente, "modulo": mid})
+        if codice == 200:
+            self.passi[f"pacchetto:{mid}"] = risposta["id"]
+        return codice, risposta
 
     def ricevi_file(self, mid: str, aid: str, nome: str, lunga: int, flusso, utente: str) -> Tuple[int, dict]:
         """Riceve il file di un pulsante che ne riceve uno (formato 11, per esempio un backup) e mette in coda il
@@ -1742,6 +1921,7 @@ class Servizio:
         if corso:
             corso["uscita"] = leggi(self.imp.p(*IN_CORSO_TESTO))[-3000:]
         stato["in_corso"] = corso
+        stato["guida"] = self.guida(coda, corso)
         stato["in_coda"] = not corso and any(e_lavoro_vero(n) for n in coda)
         stato["aggiorno"] = bool(coda)
         return stato
@@ -1787,14 +1967,19 @@ class Servizio:
             difetto = difetto_dei_campi(list((a or {}).get("chiede") or []), campi)
         if difetto:
             return 400, {"errore": difetto}
+        # durante la prima installazione i dati che un modulo chiede si possono dare anche mentre se ne installa un
+        # altro: e' solo un salvataggio, e chi lavora ci arriva appena ha finito (la guida dice "ricevuto")
+        della_guida = aid == "sistema-risposte" and guida_attiva(self.imp)
         with self.blocco:
-            if self.in_corso() or any(e_lavoro_vero(n) for n in self.coda()):
+            if not della_guida and (self.in_corso() or any(e_lavoro_vero(n) for n in self.coda())):
                 return 409, {"errore": "c'e' gia' un lavoro in corso: aspetta che finisca"}
             lavoro = {"tipo": "azione", "id": secrets.token_hex(8), "utente": utente, "modulo": mid, "azione": aid,
                       "ora": int(time.time())}
             if campi:
                 lavoro["campi"] = campi
             self.accoda(lavoro)
+            if della_guida:
+                self.passi[f"risposte:{mid}"] = lavoro["id"]
         return 200, {"id": lavoro["id"]}
 
     def consegna_pronta(self, gettone: str) -> bool:
@@ -2278,7 +2463,8 @@ def cmd_chiudi_accesso(imp: Impianto) -> int:
 def anteprima(imp: Impianto, utente: str = "anteprima") -> str:
     """La pagina con dentro lo stato di adesso. I pulsanti si vedono ma non fanno nulla."""
     stato = genera_stato(imp)
-    stato.update(utente=utente, diretto=False, in_corso=None, in_coda=False, aggiorno=False)
+    stato.update(utente=utente, diretto=False, in_corso=None, in_coda=False, aggiorno=False,
+                 guida=guida_dal_vivo(imp, [], None, {}))
     esiti = {}
     for e in stato["esiti"]:
         for n in os.listdir(imp.p(*ESITI)):
@@ -2301,6 +2487,7 @@ def main(argomenti: Optional[List[str]] = None) -> int:
                         ("apri-accesso", "apre il secondo accesso: chiede di scegliere la password"),
                         ("chiudi-accesso", "chiude il secondo accesso"),
                         ("prima-installazione", "su un server nuovo: i moduli necessari si installano da soli"),
+                        ("scegli-password", "sceglie la password del primo amministratore del login (akadmin)"),
                         ("chiedi", "per i programmi dei moduli: mette in coda un pulsante della console")):
         c = sotto.add_parser(nome, help=aiuto)
         c.add_argument("--impianto", required=True, help="il file che dice profilo ed estensioni di questo server")
@@ -2310,6 +2497,8 @@ def main(argomenti: Optional[List[str]] = None) -> int:
             c.add_argument("--utente", required=True, help="chi l'ha chiesto, come lo dice il login")
         if nome == "lavora":
             c.add_argument("--sempre", action="store_true", help="resta in attesa di nuove richieste")
+        if nome == "scegli-password":
+            c.add_argument("--da-file", default="", help="per le prove automatiche: la password sta in questo file")
         if nome == "anteprima":
             c.add_argument("--esce", required=True, help="il file da scrivere")
     a = ap.parse_args(argomenti)
@@ -2328,6 +2517,8 @@ def main(argomenti: Optional[List[str]] = None) -> int:
         return cmd_lavora(imp, a.sempre)
     if a.comando == "prima-installazione":
         return cmd_prima_installazione(imp)
+    if a.comando == "scegli-password":
+        return cmd_scegli_password(imp, da_file=a.da_file)
     if a.comando == "notte":
         return cmd_notte(imp)
     if a.comando == "guardia":

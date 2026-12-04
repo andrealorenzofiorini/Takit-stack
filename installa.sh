@@ -30,7 +30,7 @@ umask 022    # i permessi li decide ogni comando: non devono dipendere da come e
 [ "$(id -u)" -eq 0 ] || errore "va lanciato come amministratore: sudo bash $0"
 SENZA_DOMANDE=${TAKIT_SENZA_DOMANDE:-}
 NUOVO=""                 # diventa 1 se questo comando scrive il file dell'impianto: il server e' nuovo
-[ -t 0 ] || [ -n "$SENZA_DOMANDE" ] || errore "va lanciato da un terminale: fa due domande e chiede di scegliere una password"
+[ -t 0 ] || [ -n "$SENZA_DOMANDE" ] || errore "va lanciato da un terminale: fa due domande e chiede di scegliere due password"
 [ -f "$QUI/console/takit_console.py" ] || errore "non trovo la console accanto a questo file"
 
 dici "== Programmi che servono"
@@ -123,7 +123,17 @@ fatto "console, sorveglianza, copie e giro di ogni notte installati"
 # (4/12/2026) Su un server nuovo i moduli necessari si installano da soli, uno alla volta: ingresso, login, e dopo il
 # TAK Server (che aspetta il suo pacchetto e le risposte di chi amministra) il portale. Gli aggiuntivi restano una
 # scelta di chi amministra. Rilanciando questo comando su un server gia' in uso non parte niente.
+# (4/12/2026, Andrea: "il terminale deve chiedere la password da dare ad akadmin") Prima che parta, qui si sceglie la
+# password del primo amministratore del login: scritta due volte, non si vede, e sul server ne resta solo l'impronta.
+# La riceve akadmin quando il login si installa. Se non viene scelta l'installazione va avanti lo stesso: akadmin
+# resta con una password provvisoria che nessuno conosce, e il Riepilogo della console dice come sceglierla dopo.
 if [ -n "$NUOVO" ]; then
+  if [ -z "$SENZA_DOMANDE" ]; then
+    python3 "$QUI/console/takit_console.py" scegli-password --impianto "$IMPIANTO" \
+      || dici "  ! password di akadmin non scelta: si sceglie dopo, il Riepilogo della console dice come"
+  elif [ -n "${TAKIT_PASSWORD_AKADMIN_FILE:-}" ]; then
+    python3 "$QUI/console/takit_console.py" scegli-password --impianto "$IMPIANTO" --da-file "$TAKIT_PASSWORD_AKADMIN_FILE"
+  fi
   dici "== Prima installazione"
   python3 "$QUI/console/takit_console.py" prima-installazione --impianto "$IMPIANTO" || true
 fi
@@ -164,9 +174,10 @@ dici "✔ La console è installata. Aprila nel browser: https://${indirizzo:-IND
 dici "! Il browser avvisa del certificato: è previsto. Entra con la password che hai appena scelto."
 dici "! Se usi il firewall di Hetzner, apri lì la porta 19392 (meglio se solo per il tuo indirizzo)."
 if [ -n "$NUOVO" ]; then
-  dici "  Ingresso e Login si stanno già installando da soli: dal Riepilogo si vede a che punto sono."
-  dici "  A te restano due cose, nella pagina del TAK Server: caricare il suo pacchetto e rispondere alle domande."
-  dici "  Il portale parte da solo subito dopo. Quando il login funziona, chiudi il secondo accesso dal Riepilogo."
+  dici "  Ingresso e Login si stanno già installando da soli. Nel Riepilogo c'è la guida: ti chiede due cose, il"
+  dici "  pacchetto del TAK Server e i dati dei certificati; dati quelli, il resto va da solo."
+  dici "  Nel login e nella console entrerai come akadmin, con la password scelta qui sopra."
+  dici "  Quando il login funziona, chiudi il secondo accesso dal Riepilogo."
 else
   dici "  Quando il login funziona, chiudi il secondo accesso dal Riepilogo."
 fi

@@ -25,22 +25,33 @@ primo_amministratore_detto() {
   done
   case "$PRIMO_AMMINISTRATORE" in
     FABBRICA)
-      echo "  ✔ c'è: si chiama akadmin e ha la password di fabbrica, che conosce solo questo server"
-      echo "  ! Per entrare la prima volta: in questa pagina, tra le azioni delicate, \"Scarica la password del primo"
-      echo "    amministratore\". Entra e cambiala subito." ;;
+      # la password scelta nella guida della prima installazione, se e' gia' arrivata, si mette adesso
+      applica_la_password_scelta
+      if [ "$SCELTA_APPLICATA" = "FATTO" ]; then
+        echo "  ✔ c'è: si chiama akadmin e ha la password che hai scelto"
+      else
+        echo "  ✔ c'è: si chiama akadmin, con una password provvisoria che nessuno conosce: l'indirizzo del login non"
+        echo "    lascia scegliere la password al primo che passa"
+        echo "  ! Scegli la sua password dal Riepilogo della console, nella carta \"Prima installazione\"."
+      fi ;;
     CAMBIATA)
       echo "  ✔ c'è (akadmin), con una password sua" ;;
     SENZA)
+      applica_la_password_scelta
+      if [ "$SCELTA_APPLICATA" = "FATTO" ]; then
+        echo "  ✔ c'è: si chiama akadmin e ha la password che hai scelto"
+        return 0
+      fi
       echo "  ! akadmin non ha ancora una password: la pagina della prima impostazione del login è aperta a chiunque."
       echo "    Aprila tu adesso e scegline una: ${TAKIT_PAGINA:-https://authentik.${TAKIT_DOMINIO:-}}" ;;
     MANCA)
       echo "  ✔ nel login non c'è un utente akadmin: gli amministratori sono quelli che avete creato voi" ;;
     PRESTO)
-      echo "  ! il login non ha ancora creato il primo amministratore: tra qualche minuto premi \"Scarica la password"
-      echo "    del primo amministratore\" in questa pagina, che lo ricontrolla." ;;
+      echo "  ! il login non ha ancora creato il primo amministratore: la sua password si sceglie dal Riepilogo della"
+      echo "    console, e viene messa appena akadmin c'è." ;;
     *)
-      echo "  ! il login non ha ancora detto com'è messo il primo amministratore: tra qualche minuto premi \"Scarica la"
-      echo "    password del primo amministratore\" in questa pagina, che lo ricontrolla." ;;
+      echo "  ! il login non ha ancora detto com'è messo il primo amministratore: la sua password si sceglie dal"
+      echo "    Riepilogo della console, e viene messa appena il login risponde." ;;
   esac
 }
 primo_amministratore_detto

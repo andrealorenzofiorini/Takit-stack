@@ -9,7 +9,7 @@ name: Laboratorio automatico
 
 on:
   push:
-    branches: [main, collegamento, rifiniture, due-uno]
+    branches: [main, collegamento, rifiniture, due-uno, guida]
 
 permissions:
   contents: read
@@ -61,10 +61,17 @@ jobs:
           sudo stat -c '%a %U:%G %n' /opt/takit-stack/moduli/sistema/azioni/rapporto.sh
           sudo git -C /opt/takit-stack log --oneline -1
 
+      # (2.1.0, Andrea: "il terminale deve chiedere la password da dare ad akadmin") Nella prova il terminale non c'e':
+      # la password, fatta a caso qui e mai scritta nel registro, sta in un file che legge solo l'amministratore.
       - name: installa.sh, senza domande
         run: |
+          sudo sh -c 'umask 077; printf "Prova-%s\n" "$(openssl rand -hex 16)" > /root/akadmin-prova'
           sudo TAKIT_SENZA_DOMANDE=1 TAKIT_DOMINIO=prova.test TAKIT_PROFILO=centrale TAKIT_CERTIFICATI=interni \
-            bash /opt/takit-stack/installa.sh
+            TAKIT_PASSWORD_AKADMIN_FILE=/root/akadmin-prova bash /opt/takit-stack/installa.sh | tee /tmp/installa.txt
+          grep -q "✔ password scelta: la riceve akadmin quando il login si installa" /tmp/installa.txt
+          echo "== sul server c'e' l'impronta, non la password"
+          sudo sh -c 'grep -c "^pbkdf2_sha256" /etc/takit-stack/primo-amministratore.impronta; stat -c "%a %U" /etc/takit-stack/primo-amministratore.impronta'
+          sudo sh -c '! grep -rqF "$(cat /root/akadmin-prova)" /etc/takit-stack /var/lib/takit-stack/console'
           sudo cat "$IMPIANTO"
           systemctl is-active takit-console.service takit-console-lavori.path || true
           # (2.1.0) su un server nuovo i moduli necessari partono da soli: il file che lo dice deve esserci
@@ -136,17 +143,33 @@ jobs:
           print("installati:", installati)
           assert installati == ["identita", "ingresso"], installati
           PY
+          # un passo della guida: i dati dei certificati. Dati quelli, al TAK Server manca solo il pacchetto.
+          $PREMI nucleo-tak sistema-risposte --campo organizzazione="Soccorso Prova" --campo unita=Stazione --campo citta=Varese \
+            --campo regione=Lombardia --campo paese=IT --campo radice=prova-radice --campo intermedia=prova-intermedia
+          $PREMI sistema controlla >/dev/null || true
+          sudo python3 - <<'PY'
+          import json
+          prima = json.load(open("/var/lib/takit-stack/console/pubblico/stato.json"))["prima_installazione"]
+          print("prima installazione:", prima)
+          assert prima["aspetta"] == "nucleo-tak" and prima["serve"] == ["il file da caricare (Pacchetto di TAK Server)"], prima
+          PY
 
-      # (2.1.0) Il primo amministratore del login lo crea lo stack, con una password a caso: la pagina in cui Authentik
-      # la fa scegliere al primo che arriva non deve piu' offrirla. La password non passa da questo registro.
-      - name: Il primo amministratore lo crea lo stack
+      # (2.1.0) Il primo amministratore del login lo crea lo stack, e la password e' quella scelta nel terminale: al
+      # login ne arriva solo l'impronta. Qui si chiede ad Authentik stesso se quella password apre akadmin, e se quella
+      # provvisoria non vale piu'. L'indirizzo del login non deve piu' far scegliere la password al primo che arriva.
+      - name: akadmin ha la password scelta nel terminale
         run: |
           grep -A3 '^== Primo amministratore del login' /tmp/identita.txt
-          $PREMI identita primo-amministratore | tee /tmp/primo.txt || true
-          grep -q "✔ c'è: si chiama akadmin e ha la password di fabbrica" /tmp/identita.txt
-          grep -q '^✔ Pronta da scaricare' /tmp/primo.txt
-          echo "righe con la password nel file consegnato (deve essere 1):"
-          sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*.dato | grep -ac "^Password:     ...................."'
+          grep -q "✔ c'è: si chiama akadmin e ha la password che hai scelto" /tmp/identita.txt
+          sudo test ! -e /etc/takit-stack/primo-amministratore.impronta
+          sudo sh -c 'P=$(cat /root/akadmin-prova) V=$(sed -n "s/^IDENTITA_PRIMA_PASSWORD=//p" /etc/takit-stack/segreti.env) \
+            docker exec -e P -e V takit-identita-server-1 ak shell -c "
+          import os
+          from authentik.core.models import User
+          u = User.objects.get(username=\"akadmin\")
+          print(\"TAKIT-PROVA scelta=%s provvisoria=%s\" % (u.check_password(os.environ[\"P\"]), u.check_password(os.environ[\"V\"])))
+          " </dev/null 2>/dev/null' | grep TAKIT-PROVA | tee /tmp/akadmin.txt
+          grep -q 'TAKIT-PROVA scelta=True provvisoria=False' /tmp/akadmin.txt
           # Authentik (2026.8) porta alla prima impostazione chi apre l'indirizzo del login o /setup, finche' il server
           # non e' impostato. Chiedere il flusso direttamente viene rifiutato comunque: la prova va fatta da quelle due
           # strade, con gli stessi biscotti, e poi si guarda che cosa offre il flusso.
