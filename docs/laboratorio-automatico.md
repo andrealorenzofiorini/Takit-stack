@@ -63,3 +63,15 @@ I due segni contano anche se scritti nel corpo del messaggio.
 
 Macchina di GitHub: 2 processori, 7,8 GB di memoria, 16 GB di disco liberi all'arrivo e 41 dopo aver tolto programmi
 che lo stack non usa. Installare il login: tre minuti. "Rimetti un backup" di ingresso e login: 53 secondi.
+
+## Misure (4/12/2026, giro 47308158360 sul commit `05b98c3`)
+
+- **Prima installazione**: l'ingresso e' partito da Caddy 2.11.9 (quella di riserva: niente di piu' nuovo e
+  assestato); il login da **Authentik 2026.8.7**, chiesta a GitHub e passata dal controllo di compatibilita', mentre
+  la scheda dice 2026.8.6. La 2026.11.0, uscita da poco e di una versione principale nuova, non e' stata presa.
+- **"Aggiorna tutto"**: sei passaggi in circa un minuto. Backup (2,2 MB), stack aggiornato alla versione finta,
+  installazione dell'ingresso rifatta da sola (il giro ha aspettato i tre lavori che la console aveva messo in coda),
+  controllo delle versioni, nessun modulo da aggiornare, collaudo passato. Finito con una cosa da guardare: Authentik
+  2026.11.0 non installata, "e' una versione principale nuova".
+- Non visto qui: un modulo aggiornato davvero dal giro (nessuno ne aveva una compatibile), e il giro con il TAK
+  Server installato.

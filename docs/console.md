@@ -662,6 +662,8 @@ scritta nella scheda (`versione.provata`), e il risultato dell'installazione dic
 La versione di riserva della scheda non va più alzata a ogni uscita, e l'elenco `versioni-provate.txt` del portale non
 si allunga più a mano: ogni server annota da solo il codice della versione che installa. Le versioni nuove di un modulo
 **già installato** vengono proposte appena escono, come prima: i tre giorni valgono solo per la prima installazione.
+Dal 4/12/2026 "Controlla gli aggiornamenti" guarda solo i moduli installati: di uno non installato non c'è niente da
+aggiornare (prima lo confrontava con la versione della scheda, e ogni uscita sarebbe diventata un avviso per niente).
 
 Ogni giorno, e quando si preme "Controlla gli aggiornamenti" nella pagina Sistema, lo stack guarda se è
 uscita una versione nuova di ogni modulo che dice dove guardare (voce `versione` della scheda). **Non installa

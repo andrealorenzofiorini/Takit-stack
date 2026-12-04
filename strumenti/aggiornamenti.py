@@ -353,6 +353,11 @@ def controlla(imp: Impianto) -> int:
         m = s.moduli[mid]
         if not con_versione(m):
             continue
+        if not e_installato(m, mid, installati):
+            # (4/12/2026) un modulo non installato non ha una versione da aggiornare: quando lo si installa parte
+            # dall'ultima pubblicata e assestata. Prima qui si confrontava con la versione della scheda, che veniva
+            # alzata a mano; adesso che non si alza piu', ogni uscita sarebbe diventata un avviso per niente.
+            continue
         attuale, dove = installata(imp, mid, m), m["versione"].get("novita") or {}
         voce = {"nome": m["nome"], "installata": attuale, "ultima": "", "nuova": False, "errore": ""}
         if dove.get("github"):

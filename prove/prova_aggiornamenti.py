@@ -163,6 +163,11 @@ class Aggiornamenti(unittest.TestCase):
                 self.assertEqual(aggiornamenti.piu_nuova(nuova, vecchia), attesa)
 
     def test_il_controllo_trova_la_versione_nuova_e_avvisa_una_volta_sola(self):
+        # (4/12/2026) un modulo non installato non ha niente da aggiornare: il controllo non lo guarda nemmeno
+        codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertEqual((codice, lib.leggi_json(self.imp.p("aggiornamenti.json"))["moduli"], self.posta.arrivate, self.chieste),
+                         (0, {}, [], []), testo)
+        self.motore("installa")
         codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
         self.assertEqual(codice, 0, testo)
         trovato = lib.leggi_json(self.imp.p("aggiornamenti.json"))["moduli"]
@@ -178,11 +183,15 @@ class Aggiornamenti(unittest.TestCase):
         self.assertEqual(len(self.posta.arrivate), 2)
 
     def test_il_controllo_non_installa_nulla(self):
+        self.motore("installa")
+        chiamate = self.chiamato()
         self.zitto(aggiornamenti.controlla, self.imp)
-        self.assertFalse(os.path.exists(self.chiamate), "il controllo ha chiamato Docker")
-        self.assertFalse(os.path.exists(self.imp.p("versioni.json")))
+        self.assertEqual(self.chiamato(), chiamate, "il controllo ha chiamato Docker")
+        self.assertEqual(lib.leggi_json(self.imp.p("versioni.json")), {"login": "1.2.0"})
+        self.assertTrue(lib.leggi_json(self.imp.p("aggiornamenti.json"))["moduli"]["login"]["nuova"])
 
     def test_se_github_non_risponde_o_dice_cose_strane_non_succede_nulla(self):
+        self.motore("installa")
         for cambio, rilascio in (({"github": f"http://127.0.0.1:{porta_chiusa()}"}, None), ({}, {"tag_name": "../../etc"}),
                                  ({}, {"tag_name": 7}), ({}, {"altro": "x"})):
             with self.subTest(cambio=cambio, rilascio=rilascio):
