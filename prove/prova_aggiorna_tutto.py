@@ -151,7 +151,7 @@ class GiroIntero(Banco):
                      "  ✔ ingresso: sistema-installa (rifatta da sola dopo l'aggiornamento dello stack): è installato e acceso.",
                      "  ! Login unico (Authentik): la 2099.2.1 non l'ho installata (si salta la 2099.1)"):
             self.assertIn(riga, testo)
-        self.assertIn("\n== In breve\n! Giro di aggiornamento finito in 1 minuti, con 1 cose da guardare (qui sopra).", testo)
+        self.assertIn("\n== In breve\n! Giro di aggiornamento finito in un minuto, con una cosa da guardare (qui sopra).", testo)
         self.assertFalse(os.path.exists(self.stato))
         self.assertEqual(self.in_coda(), [])
 
@@ -169,7 +169,7 @@ class GiroIntero(Banco):
         self.esegui()
         codice, testo = self.continua()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("\n== In breve\n✔ Tutto aggiornato e collaudato, in 1 minuti.", testo)
+        self.assertIn("\n== In breve\n✔ Tutto aggiornato e collaudato, in un minuto.", testo)
 
     def test_se_il_backup_non_riesce_non_si_aggiorna_niente(self):
         self.premi()
@@ -265,7 +265,7 @@ class SenzaBackup(Banco):
         codice, testo = self.continua()
         self.assertEqual(codice, 0, testo)
         self.assertIn("  ! i backup non sono attivi: ho aggiornato senza una copia fatta prima", testo)
-        self.assertIn("con 1 cose da guardare", testo)
+        self.assertIn("con una cosa da guardare", testo)
 
 
 class LaScheda(unittest.TestCase):

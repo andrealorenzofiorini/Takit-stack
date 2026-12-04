@@ -412,7 +412,8 @@ def controlla(imp: Impianto) -> int:
     nuove = [v for v in dopo.values() if v["nuova"]]
     print("\n== In breve")
     if nuove:
-        print(f"! {len(nuove)} moduli hanno una versione nuova: " + ", ".join(f"{v['nome']} {v['ultima']}" for v in nuove) + ".")
+        print(f"! {'Un modulo ha' if len(nuove) == 1 else str(len(nuove)) + ' moduli hanno'} una versione nuova: "
+              + ", ".join(f"{v['nome']} {v['ultima']}" for v in nuove) + ".")
         print("  Non è stato installato nulla: si aggiorna dalla pagina di ogni modulo.")
     else:
         print(f"✔ Nessuna versione nuova tra i {len(dopo)} moduli controllati.")

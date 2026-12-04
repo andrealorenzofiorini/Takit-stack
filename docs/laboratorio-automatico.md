@@ -75,3 +75,5 @@ che lo stack non usa. Installare il login: tre minuti. "Rimetti un backup" di in
   2026.11.0 non installata, "e' una versione principale nuova".
 - Non visto qui: un modulo aggiornato davvero dal giro (nessuno ne aveva una compatibile), e il giro con il TAK
   Server installato.
+- Lo stesso giro sul ramo principale dopo l'unione (47311514277, commit `eda7247`, dieci minuti): riuscito, con gli
+  stessi risultati.

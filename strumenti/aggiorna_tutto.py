@@ -157,17 +157,20 @@ def riepilogo(imp: Impianto, stato: dict) -> int:
     for avviso in stato.get("avvisi") or []:
         righe.append(f"! {avviso}")
     minuti = max(1, int((time.time() - int(stato.get("inizio") or time.time())) / 60 + 0.5))
+    in_quanto = "in un minuto" if minuti == 1 else f"in {minuti} minuti"
+    da_guardare = len(stato.get("avvisi") or [])
     print("== Che cosa è stato fatto")
     for riga in righe:
         print("  " + riga)
     print("\n== In breve")
     if male:
         print(f"ERRORE: il giro di aggiornamento è finito, ma {male} "
-              f"{'passo non è riuscito' if male == 1 else 'passi non sono riusciti'} (in {minuti} minuti). Qui sopra quali; "
+              f"{'passo non è riuscito' if male == 1 else 'passi non sono riusciti'} ({in_quanto}). Qui sopra quali; "
               "il dettaglio di ognuno è tra le ultime operazioni.")
         return 1
-    print(f"✔ Tutto aggiornato e collaudato, in {minuti} minuti." if not (stato.get("avvisi") or [])
-          else f"! Giro di aggiornamento finito in {minuti} minuti, con {len(stato['avvisi'])} cose da guardare (qui sopra).")
+    print(f"✔ Tutto aggiornato e collaudato, {in_quanto}." if not da_guardare else
+          f"! Giro di aggiornamento finito {in_quanto}, con "
+          f"{'una cosa' if da_guardare == 1 else str(da_guardare) + ' cose'} da guardare (qui sopra).")
     return 0
 
 
