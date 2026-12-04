@@ -81,8 +81,8 @@ Sistema, Sorveglianza e Accesso al server ci sono già: li ha messi `installa.sh
 ### 3a. Il primo amministratore del login
 
 Il primo amministratore del login si chiama `akadmin` e lo crea lo stack, con una password a caso che conosce solo il
-server. (Prima della 2.1.0 la si sceglieva su una pagina di Authentik aperta a chiunque finché qualcuno non la usava:
-adesso quella pagina non si apre più.)
+server. (Prima della 2.1.0 la sceglieva il primo che apriva l'indirizzo del login, chiunque fosse: adesso lì si arriva alla
+pagina per entrare.)
 
 1. Pagina **Login unico** → "Azioni delicate" → **"Scarica la password del primo amministratore"**.
 2. Apri `https://authentik.<dominio>`, entra con `akadmin` e quella password.

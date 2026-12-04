@@ -31,7 +31,7 @@ case "$PRIMO_AMMINISTRATORE" in
     exit 1 ;;
   SENZA)
     echo "! Il primo amministratore (akadmin) non ha ancora una password: la pagina della prima impostazione del login è"
-    echo "  aperta a chiunque. Aprila tu adesso e scegline una: ${indirizzo%/}/if/flow/initial-setup/"
+    echo "  aperta a chiunque. Aprila tu adesso e scegline una: ${indirizzo%/}/"
     exit 1 ;;
   MANCA)
     echo "! Nel login non c'è l'utente akadmin: non c'è niente da scaricare."

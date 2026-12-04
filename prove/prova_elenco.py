@@ -313,7 +313,7 @@ esac
             programma = f.read()
         self.assertIn('"$D" exec -e P "$LOGIN_PRIMO" ak shell -c', programma)           # mai sulla riga di comando
         for parola, atteso in (("CAMBIATA", "! Non c'è niente da scaricare: il primo amministratore (akadmin) ha già una password sua"),
-                               ("SENZA", "aperta a chiunque. Aprila tu adesso e scegline una: https://authentik.esempio.it/if/flow/initial-setup/"),
+                               ("SENZA", "aperta a chiunque. Aprila tu adesso e scegline una: https://authentik.esempio.it/"),
                                ("MANCA", "! Nel login non c'è l'utente akadmin"),
                                ("PRESTO", "! Il login non ha ancora creato il primo amministratore"),
                                ("", "ERRORE: il login non mi ha risposto"), ("ALTRO", "ERRORE: il login non mi ha risposto")):

@@ -32,7 +32,7 @@ primo_amministratore_detto() {
       echo "  ✔ c'è (akadmin), con una password sua" ;;
     SENZA)
       echo "  ! akadmin non ha ancora una password: la pagina della prima impostazione del login è aperta a chiunque."
-      echo "    Aprila tu adesso e scegline una: ${TAKIT_PAGINA:-https://authentik.${TAKIT_DOMINIO:-}}/if/flow/initial-setup/" ;;
+      echo "    Aprila tu adesso e scegline una: ${TAKIT_PAGINA:-https://authentik.${TAKIT_DOMINIO:-}}" ;;
     MANCA)
       echo "  ✔ nel login non c'è un utente akadmin: gli amministratori sono quelli che avete creato voi" ;;
     PRESTO)

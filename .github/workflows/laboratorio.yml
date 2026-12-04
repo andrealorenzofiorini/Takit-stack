@@ -147,11 +147,21 @@ jobs:
           grep -q '^✔ Pronta da scaricare' /tmp/primo.txt
           echo "righe con la password nel file consegnato (deve essere 1):"
           sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*.dato | grep -ac "^Password:     ...................."'
-          echo "== che cosa offre la pagina della prima impostazione a chi arriva senza essere nessuno"
+          # Authentik (2026.8) porta alla prima impostazione chi apre l'indirizzo del login o /setup, finche' il server
+          # non e' impostato. Chiedere il flusso direttamente viene rifiutato comunque: la prova va fatta da quelle due
+          # strade, con gli stessi biscotti, e poi si guarda che cosa offre il flusso.
+          echo "== dove finisce chi apre l'indirizzo del login senza essere nessuno"
+          for strada in / /setup; do
+            curl -sS -L --max-time 40 -o /dev/null -w "$strada -> %{url_effective}\n" -c /tmp/biscotti -b /tmp/biscotti \
+              "https://authentik.prova.test$strada" | tee -a /tmp/dove-finisce.txt
+          done
+          ! grep -q 'initial-setup' /tmp/dove-finisce.txt
+          grep -c 'default-authentication-flow' /tmp/dove-finisce.txt
+          echo "== che cosa offre il flusso della prima impostazione, dopo esserci passati"
           curl -sS -L --max-time 40 -c /tmp/biscotti -b /tmp/biscotti \
-            'https://authentik.prova.test/api/v3/flows/executor/initial-setup/?query=' | head -c 400 | tee /tmp/prima-impostazione.txt; echo
+            'https://authentik.prova.test/api/v3/flows/executor/initial-setup/?query=' | head -c 600 | tee /tmp/prima-impostazione.txt; echo
           ! grep -q 'ak-stage-prompt' /tmp/prima-impostazione.txt
-          ! grep -q '"password_repeat"' /tmp/prima-impostazione.txt
+          ! grep -q 'password_repeat' /tmp/prima-impostazione.txt
 
       - name: Backup, attivato, fatto e verificato
         run: |

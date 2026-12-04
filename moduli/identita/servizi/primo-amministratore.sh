@@ -1,14 +1,19 @@
 # Il primo amministratore del login (akadmin). Da solo non fa nulla: lo legge chi lo include con "source".
 # Serve a due file: servizi/dopo.sh (dopo l'installazione) e azioni/primo-amministratore.sh (il pulsante).
 #
-# (4/12/2026) Su un server nuovo Authentik lascia aperta a chiunque la pagina in cui si sceglie la password del primo
-# amministratore (/if/flow/initial-setup/), finche' qualcuno non la usa: chi ci arriva per primo diventa
-# amministratore di tutto. Prima lo stack non la chiudeva e non diceva nemmeno che andava fatta. Adesso il primo
-# amministratore lo crea Authentik stesso al primo avvio, con una password a caso che lo stack gli passa
-# (AUTHENTIK_BOOTSTRAP_PASSWORD, "automated install" nella documentazione di Authentik: letta solo al primo avvio, quando prepara il database),
-# e quella pagina non si apre piu'. La password sta tra i segreti del server (IDENTITA_PRIMA_PASSWORD) e si scarica
-# una volta dal pulsante "Scarica la password del primo amministratore", per entrare e cambiarla.
-# Su un server installato prima di questa versione l'amministratore c'e' gia', con la sua password: non cambia niente.
+# (4/12/2026) Su un server nuovo Authentik, a chiunque apra l'indirizzo del login, fa scegliere la password del primo
+# amministratore (la "prima impostazione": / rimanda a /setup e da li' al flusso initial-setup), finche' qualcuno non lo
+# fa: chi arriva per primo diventa amministratore di tutto. Prima lo stack non la chiudeva e non diceva nemmeno che
+# andava fatta. Adesso lo stack passa ad Authentik una password a caso (AUTHENTIK_BOOTSTRAP_PASSWORD, "automated
+# install" nella sua documentazione). Letto sul sorgente della 2026.8.7 (authentik/core/setup/signals.py,
+# blueprints/system/bootstrap.yaml) e visto nel laboratorio automatico:
+#   - a ogni avvio, se il server non risulta ancora impostato, Authentik applica il suo file "bootstrap": crea akadmin
+#     con quella password SOLO SE akadmin non c'e' (state: created: un utente che c'e' non viene toccato), e segna il
+#     server come impostato; da li' /setup rimanda al login e il flusso della prima impostazione rifiuta;
+#   - su un server gia' impostato (prima impostazione fatta a mano, o aggiornato da una versione precedente) non fa
+#     niente: akadmin resta con la sua password.
+# La password sta tra i segreti del server (IDENTITA_PRIMA_PASSWORD) e si scarica una volta dal pulsante "Scarica la
+# password del primo amministratore", per entrare e cambiarla.
 
 D=${TAKIT_DOCKER:-docker}
 LOGIN_PRIMO=takit-identita-server-1

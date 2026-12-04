@@ -1397,18 +1397,23 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
     installa lo stesso e i certificati arrivano quando il dominio e' a posto. **Non provato**: che cosa fanno login e
     portale installati prima che il dominio risponda.
 - Trovato preparando l'installazione automatica (**un buco, detto ad Andrea**): lo stack non creava il primo
-  amministratore del login. Authentik, finche' nessuno lo fa, lascia aperta a chiunque la pagina in cui si sceglie la
-  password di `akadmin` (`/if/flow/initial-setup/`): chi ci arriva per primo e' amministratore di tutto. Ne' il
+  amministratore del login. Authentik, finche' nessuno lo fa, a chiunque apra l'indirizzo del login fa scegliere la
+  password di `akadmin` (la "prima impostazione"): chi ci arriva per primo e' amministratore di tutto. Ne' il
   risultato dell'installazione ne' `docs/installazione.md` dicevano di farlo; sul laboratorio era stato fatto a mano
   il 16/11. Con il login che si installa da solo la pagina sarebbe rimasta aperta finche' qualcuno non se ne
   accorgeva. Adesso: segreto nuovo `IDENTITA_PRIMA_PASSWORD`, passato ad Authentik come
-  `AUTHENTIK_BOOTSTRAP_PASSWORD` (lo legge una volta, quando prepara il database; sta su tutti e due i contenitori
-  perche' lo prepara il primo che parte); dopo l'installazione il risultato dice com'e' messo `akadmin`; pulsante
+  `AUTHENTIK_BOOTSTRAP_PASSWORD` (all'avvio, finche' il server non risulta impostato, Authentik crea `akadmin` con
+  quella password solo se non c'e', e chiude la prima impostazione; sta su tutti e due i contenitori perche' lo fa
+  quello che parte per primo; letto sul sorgente della 2026.8.7); dopo l'installazione il risultato dice com'e' messo `akadmin`; pulsante
   "Scarica la password del primo amministratore" (consegna una volta, solo finche' la password e' quella di fabbrica).
-  Su un server gia' installato Authentik ignora la variabile: `akadmin` resta com'e'.
+  Su un server gia' impostato Authentik ignora la variabile, e in ogni caso un `akadmin` che c'e' non viene toccato.
+  Caso limite, detto: un server mai impostato dalla pagina e a cui `akadmin` e' stato tolto se lo vede ricreare con
+  la password di fabbrica.
 - Aggiornando il laboratorio vero alla 2.1.0 l'installazione del login si rifa' da sola (sono cambiati i suoi file):
   il login si ferma per un paio di minuti.
 - Provato: prove al banco (`prova_prima_installazione.py`, `prova_elenco.py`); laboratorio automatico, dove ingresso e
   login si installano senza che nessuno prema, la prima installazione si ferma al TAK Server, `akadmin` nasce con la
-  password di fabbrica e la pagina della prima impostazione non offre piu' di sceglierla. Non provato: TAK Server e
+  password di fabbrica e l'indirizzo del login porta alla pagina per entrare, non piu' alla prima impostazione. Il primo
+  giro del laboratorio ha fatto scoprire che al primo avvio il login risponde un paio di minuti prima che `akadmin`
+  ci sia: il controllo adesso aspetta. Non provato: TAK Server e
   portale nel giro automatico (manca il pacchetto), e tutto questo su un server nuovo vero.
