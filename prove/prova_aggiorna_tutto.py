@@ -353,7 +353,6 @@ class LaScheda(unittest.TestCase):
         azione = scheda["azioni"][0]
         self.assertEqual((azione["id"], azione["nome"], azione["file"]), ("aggiorna-tutto", "Aggiorna tutto", "azioni/aggiorna-tutto.sh"))
         self.assertIn("i telefoni si scollegano", azione["conferma"])
-        self.assertIs(azione.get("evidenza"), True)                 # e' il pulsante grande della pagina
         self.assertTrue(os.access(os.path.join(RADICE, "moduli", "sistema", azione["file"]), os.X_OK))
         # chi continua il giro e' un utente che la console accetta, e i suoi passi sono richieste che la pagina manderebbe
         self.assertTrue(c.RE_UTENTE.match(tutto.UTENTE))

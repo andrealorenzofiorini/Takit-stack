@@ -9,6 +9,37 @@
 set -uo pipefail
 : "${TAKIT_SEGRETI:?manca TAKIT_SEGRETI: questo file lo lancia il motore}"
 source "$(cd "$(dirname "$0")" && pwd)/elenco/controlla.sh"
+source "$(cd "$(dirname "$0")" && pwd)/primo-amministratore.sh"
+
+# Chi entra per primo, e come: si dice subito, prima dell'elenco, che puo' finire in piu' modi.
+primo_amministratore_detto() {
+  local i tenta=${TAKIT_ATTESA_PRIMO:-36}
+  echo "== Primo amministratore del login"
+  for ((i = 0; i < tenta; i++)); do
+    stato_del_primo_amministratore
+    # al primo avvio Authentik ci mette qualche minuto a preparare il suo database: finche' non risponde si aspetta.
+    # Se risponde che akadmin non c'e', e' un server dove e' stato tolto o rinominato: non c'e' niente da aspettare.
+    [ "$PRIMO_AMMINISTRATORE" = "NON-SO" ] || break
+    sleep "${TAKIT_PAUSA_PRIMO:-5}"
+  done
+  case "$PRIMO_AMMINISTRATORE" in
+    FABBRICA)
+      echo "  ✔ c'è: si chiama akadmin e ha la password di fabbrica, che conosce solo questo server"
+      echo "  ! Per entrare la prima volta: in questa pagina, tra le azioni delicate, \"Scarica la password del primo"
+      echo "    amministratore\". Entra e cambiala subito." ;;
+    CAMBIATA)
+      echo "  ✔ c'è (akadmin), con una password sua" ;;
+    SENZA)
+      echo "  ! akadmin non ha ancora una password: la pagina della prima impostazione del login è aperta a chiunque."
+      echo "    Aprila tu adesso e scegline una: ${TAKIT_PAGINA:-https://authentik.${TAKIT_DOMINIO:-}}/if/flow/initial-setup/" ;;
+    MANCA)
+      echo "  ✔ nel login non c'è un utente akadmin: gli amministratori sono quelli che avete creato voi" ;;
+    *)
+      echo "  ! il login non ha ancora detto com'è messo il primo amministratore: tra qualche minuto premi \"Scarica la"
+      echo "    password del primo amministratore\" in questa pagina, che lo ricontrolla." ;;
+  esac
+}
+primo_amministratore_detto
 
 echo "== Elenco di utenti e gruppi"
 echo "  aspetto che Authentik applichi il file dell'elenco (al primo avvio servono alcuni minuti)..."

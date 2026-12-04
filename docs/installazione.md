@@ -1,6 +1,6 @@
 # Installare takit-stack
 
-Scritta il 4/12/2026 per la versione 2.0. È la strada seguita sul server di prova; **non è ancora stata seguita da una
+Scritta il 4/12/2026, aggiornata alla versione 2.1.0. È la strada seguita sul server di prova; **non è ancora stata seguita da una
 persona diversa da chi ha scritto lo stack**: se un passo non torna, è la guida che va corretta.
 
 Nel terminale si lancia un comando solo. Tutto il resto si fa dal browser.
@@ -44,6 +44,8 @@ Finché il repository è privato, il secondo comando chiede un nome utente e una
 Alla fine dice l'indirizzo da aprire: `https://<indirizzo del server>:19392/`. Dice anche come vede il collegamento a
 internet della macchina: se avvisa che da fuori non è raggiungibile, sistemalo prima di andare avanti.
 
+Da questo momento **Ingresso e Login si installano da soli**, uno dopo l'altro: non serve aspettarli nel terminale.
+
 Si può rilanciare senza danni: non tocca quello che c'è già.
 
 ## 2. Il primo accesso
@@ -58,20 +60,36 @@ Sei nel **Riepilogo** della console. In alto dice che cosa c'è da fare.
 
 ## 3. I moduli necessari
 
-Il Riepilogo li elenca nell'ordine giusto. Si installano uno alla volta: premi **Installa**, aspetta la fine, passa al
-successivo. Ognuno chiede solo quello che gli serve.
+Dalla 2.1.0 **si installano da soli**, uno alla volta, nell'ordine giusto: il Riepilogo, nella carta "Prima
+installazione", dice a che punto sono. La console si ferma in un punto solo, dove serve una cosa che puoi dare
+soltanto tu: il TAK Server.
 
-1. **Ingresso (Caddy)**. Non chiede niente: si procura da solo i certificati pubblici per i tuoi nomi. Se le due
-   righe del dominio non sono a posto, è qui che si vede.
-2. **Login unico (Authentik)**. Qualche minuto. Da qui in poi la console si apre anche dal suo indirizzo vero,
-   `https://admin.<dominio>`, entrando dal login.
-3. **TAK Server**. Prima si carica, nella sua pagina, il pacchetto scaricato da tak.gov. Poi l'installazione chiede i
-   dati che finiranno in tutti i certificati: organizzazione, unità, città, regione, paese, e un nome per ciascuna
-   delle due autorità che li firmano (radice e intermedia: due nomi diversi). **Scegli con calma: non si cambiano
-   senza arruolare di nuovo tutti i telefoni.** È il passo più lungo, una decina di minuti.
-4. **Portale di arruolamento (TAK Portal)**. Qualche minuto: costruisce la sua immagine sul server.
+1. **Ingresso (Caddy)**. Da solo. Si procura i certificati pubblici per i tuoi nomi: se le due righe del dominio non
+   sono a posto, è qui che si vede.
+2. **Login unico (Authentik)**. Da solo, qualche minuto. Poi fai subito il passo 3a qui sotto.
+3. **TAK Server**. **Aspetta te.** Nella sua pagina carica il pacchetto scaricato da tak.gov, poi premi **Installa**:
+   chiede i dati che finiranno in tutti i certificati (organizzazione, unità, città, regione, paese, e un nome per
+   ciascuna delle due autorità che li firmano, radice e intermedia: due nomi diversi). **Scegli con calma: non si
+   cambiano senza arruolare di nuovo tutti i telefoni.** È il passo più lungo, una decina di minuti.
+4. **Portale di arruolamento (TAK Portal)**. Da solo, appena il TAK Server è installato. Qualche minuto.
+
+Se un'installazione non riesce, la console **non riprova da sola**: il Riepilogo lo dice in rosso. Apri la pagina di
+quel modulo, leggi l'ultima operazione, premi **Installa**: quando riesce, le successive ripartono da sole.
 
 Sistema, Sorveglianza e Accesso al server ci sono già: li ha messi `installa.sh`.
+
+### 3a. Il primo amministratore del login
+
+Il primo amministratore del login si chiama `akadmin` e lo crea lo stack, con una password a caso che conosce solo il
+server. (Prima della 2.1.0 la si sceglieva su una pagina di Authentik aperta a chiunque finché qualcuno non la usava:
+adesso quella pagina non si apre più.)
+
+1. Pagina **Login unico** → "Azioni delicate" → **"Scarica la password del primo amministratore"**.
+2. Apri `https://authentik.<dominio>`, entra con `akadmin` e quella password.
+3. **Cambiala subito** (l'ingranaggio in alto a destra → "Cambia password") e cancella il file scaricato.
+
+Con `akadmin` entri anche nella console dal suo indirizzo vero, `https://admin.<dominio>`. Dopo che la password è
+cambiata, il pulsante non ha più niente da consegnare.
 
 Ogni modulo parte dall'ultima versione pubblicata che lo stack ha controllato come compatibile; il risultato
 dell'installazione dice quale ha scelto.
@@ -110,6 +128,10 @@ possono togliere. Due conviene metterli subito:
 | I backup | `/var/lib/takit-stack/copie` |
 
 ## Che cosa non è stato provato
+
+- L'installazione automatica di TAK Server e portale: il laboratorio automatico la prova fino al login (non ha il
+  pacchetto del TAK Server); il passaggio "TAK Server installato → il portale parte da solo" è provato solo con
+  le prove al banco.
 
 - Questa guida seguita da zero da un'altra persona.
 - I passi 1-4 su un fornitore diverso da Hetzner.

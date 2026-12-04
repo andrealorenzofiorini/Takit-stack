@@ -29,6 +29,7 @@ errore() { printf 'ERRORE: %s\n' "$*" >&2; exit 1; }
 umask 022    # i permessi li decide ogni comando: non devono dipendere da come e' impostato il terminale
 [ "$(id -u)" -eq 0 ] || errore "va lanciato come amministratore: sudo bash $0"
 SENZA_DOMANDE=${TAKIT_SENZA_DOMANDE:-}
+NUOVO=""                 # diventa 1 se questo comando scrive il file dell'impianto: il server e' nuovo
 [ -t 0 ] || [ -n "$SENZA_DOMANDE" ] || errore "va lanciato da un terminale: fa due domande e chiede di scegliere una password"
 [ -f "$QUI/console/takit_console.py" ] || errore "non trovo la console accanto a questo file"
 
@@ -82,6 +83,7 @@ else
     read -r -p "  Profilo (centrale o campo) [centrale]: " profilo
     profilo=${profilo:-centrale}
   done
+  NUOVO=1
   cat > "$IMPIANTO" <<JSON
 {
   "formato": 1,
@@ -118,6 +120,14 @@ python3 "$QUI/console/takit_console.py" lavora --impianto "$IMPIANTO"
 systemctl enable --now $(cat "$ETC/motore/systemd/da-accendere.txt") >/dev/null
 fatto "console, sorveglianza, copie e giro di ogni notte installati"
 
+# (4/12/2026) Su un server nuovo i moduli necessari si installano da soli, uno alla volta: ingresso, login, e dopo il
+# TAK Server (che aspetta il suo pacchetto e le risposte di chi amministra) il portale. Gli aggiuntivi restano una
+# scelta di chi amministra. Rilanciando questo comando su un server gia' in uso non parte niente.
+if [ -n "$NUOVO" ]; then
+  dici "== Prima installazione"
+  python3 "$QUI/console/takit_console.py" prima-installazione --impianto "$IMPIANTO" || true
+fi
+
 # Un server nuovo ha subito la sua memoria di scambio (decisione del 18/11/2026). Se non riesce non e' un motivo
 # per fermare l'installazione: resta il pulsante "Crea la memoria di scambio" nella pagina della console.
 if bash "$QUI/moduli/sistema/azioni/memoria-di-scambio.sh" >/dev/null 2>&1; then
@@ -153,4 +163,10 @@ dici "== In breve"
 dici "✔ La console è installata. Aprila nel browser: https://${indirizzo:-INDIRIZZO-DEL-SERVER}:19392/"
 dici "! Il browser avvisa del certificato: è previsto. Entra con la password che hai appena scelto."
 dici "! Se usi il firewall di Hetzner, apri lì la porta 19392 (meglio se solo per il tuo indirizzo)."
-dici "  Da lì: installa Ingresso, poi Login. Quando il login funziona, chiudi il secondo accesso dal Riepilogo."
+if [ -n "$NUOVO" ]; then
+  dici "  Ingresso e Login si stanno già installando da soli: dal Riepilogo si vede a che punto sono."
+  dici "  A te restano due cose, nella pagina del TAK Server: caricare il suo pacchetto e rispondere alle domande."
+  dici "  Il portale parte da solo subito dopo. Quando il login funziona, chiudi il secondo accesso dal Riepilogo."
+else
+  dici "  Quando il login funziona, chiudi il secondo accesso dal Riepilogo."
+fi

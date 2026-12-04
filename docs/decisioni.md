@@ -1376,3 +1376,39 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
 - Lasciato com'e', per scelta di Andrea: ogni commit su `main` fa comparire "c'e' una versione nuova".
 - Da fare, non in questa versione: i moduli necessari che si installano da soli (2.1.0); dire che cosa premere per
   una versione che aspetta la prova su una copia, e la soglia di memoria della prova di notte (Authentik 2026.11).
+
+**I moduli necessari si installano da soli, e il primo amministratore del login lo crea lo stack: `2.1.0` (4/12/2026).**
+
+- Andrea, sulla 2.0.1: "Il pulsante aggiorna tutto e' in uno stile completamente diverso dagli altri pulsanti presenti
+  nel menu sistema. L'elenco chiuso puo' avere anche solo il nome strumenti. Penso che tu possa procedere con la
+  versione 2.1.0."
+- Pagina Sistema: "Aggiorna tutto" torna una riga come le altre, la prima; nessun pulsante grande. L'elenco chiuso si
+  chiama "Strumenti". Il pulsante di conferma di una riga che non e' un pericolo ha il colore dei pulsanti normali.
+- Prima installazione automatica (decisione di Andrea del 4/12: "l'installazione va in automatico sui moduli necessari
+  e rimane a decisione dell'utente sui moduli aggiuntivi"). Come funziona sta in `docs/console.md`, "Prima
+  installazione". Scelte fatte scrivendola:
+  - parte solo su un server nuovo (il file dell'impianto scritto da `installa.sh` in quel momento, niente di
+    installato). Sul laboratorio vero non cambia niente;
+  - il TAK Server non si puo' installare da solo: servono il pacchetto di tak.gov e i dati dei certificati. Li' la
+    console aspetta, e lo dice; il portale parte da solo appena il TAK Server c'e';
+  - dopo un'installazione non riuscita non riprova: una seconda prova uguale alla prima non insegna niente, e sul TAK
+    Server costa dieci minuti. Decide chi amministra dopo aver letto l'errore;
+  - parte subito alla fine di `installa.sh`, anche se il dominio non porta ancora alla macchina: l'ingresso si
+    installa lo stesso e i certificati arrivano quando il dominio e' a posto. **Non provato**: che cosa fanno login e
+    portale installati prima che il dominio risponda.
+- Trovato preparando l'installazione automatica (**un buco, detto ad Andrea**): lo stack non creava il primo
+  amministratore del login. Authentik, finche' nessuno lo fa, lascia aperta a chiunque la pagina in cui si sceglie la
+  password di `akadmin` (`/if/flow/initial-setup/`): chi ci arriva per primo e' amministratore di tutto. Ne' il
+  risultato dell'installazione ne' `docs/installazione.md` dicevano di farlo; sul laboratorio era stato fatto a mano
+  il 16/11. Con il login che si installa da solo la pagina sarebbe rimasta aperta finche' qualcuno non se ne
+  accorgeva. Adesso: segreto nuovo `IDENTITA_PRIMA_PASSWORD`, passato ad Authentik come
+  `AUTHENTIK_BOOTSTRAP_PASSWORD` (lo legge una volta, quando prepara il database; sta su tutti e due i contenitori
+  perche' lo prepara il primo che parte); dopo l'installazione il risultato dice com'e' messo `akadmin`; pulsante
+  "Scarica la password del primo amministratore" (consegna una volta, solo finche' la password e' quella di fabbrica).
+  Su un server gia' installato Authentik ignora la variabile: `akadmin` resta com'e'.
+- Aggiornando il laboratorio vero alla 2.1.0 l'installazione del login si rifa' da sola (sono cambiati i suoi file):
+  il login si ferma per un paio di minuti.
+- Provato: prove al banco (`prova_prima_installazione.py`, `prova_elenco.py`); laboratorio automatico, dove ingresso e
+  login si installano senza che nessuno prema, la prima installazione si ferma al TAK Server, `akadmin` nasce con la
+  password di fabbrica e la pagina della prima impostazione non offre piu' di sceglierla. Non provato: TAK Server e
+  portale nel giro automatico (manca il pacchetto), e tutto questo su un server nuovo vero.

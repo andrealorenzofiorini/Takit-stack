@@ -15,7 +15,7 @@
   "indirizzi": [
     {"tipo": "sottodominio", "valore": "authentik", "accesso": "pubblico", "porta_locale": 9000}
   ],
-  "segreti": ["IDENTITA_CHIAVE_SEGRETA", "IDENTITA_DB_PASSWORD", "IDENTITA_TOKEN_GESTIONE", "IDENTITA_TOKEN_LDAP", "LDAP_SERVIZIO_PASSWORD"],
+  "segreti": ["IDENTITA_CHIAVE_SEGRETA", "IDENTITA_DB_PASSWORD", "IDENTITA_TOKEN_GESTIONE", "IDENTITA_TOKEN_LDAP", "LDAP_SERVIZIO_PASSWORD", "IDENTITA_PRIMA_PASSWORD"],
   "dati": [
     {"nome": "database", "tipo": "database", "nota": "Utenti, gruppi, applicazioni, regole. Senza, cambiano anche i codici consegnati a ICARO.", "esporta": "copie/esporta-db.sh", "rimetti": "copie/rimetti-db.sh"}
   ],
@@ -23,6 +23,11 @@
                 "in_piu": "servizi/elenco/guardia.sh", "rimedio": "riavvia-elenco"},
   "servizi": {"file": "servizi/compose.yaml", "accesso_protetto": 9000, "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh"},
   "azioni": [
+    {"id": "primo-amministratore", "nome": "Scarica la password del primo amministratore",
+     "descrizione": "Su un server nuovo lo stack crea da solo il primo amministratore del login, akadmin, con una password a caso. Qui la scarichi una volta, per entrare e cambiarla subito. Dopo che l'hai cambiata non c'è più niente da scaricare.",
+     "file": "azioni/primo-amministratore.sh", "argomenti": [],
+     "conferma": "Scaricare la password del primo amministratore? Chi ha quel file entra nel login come amministratore di tutto: cambiala appena entrato.",
+     "consegna": {"nome": "takit-primo-amministratore.txt", "descrizione": "Nome utente e password di fabbrica del primo amministratore del login.", "minuti": 10}},
     {"id": "controlla-elenco", "collaudo": true, "nome": "Controlla l'elenco di utenti e gruppi",
      "descrizione": "Fa all'elenco (LDAP) le stesse domande che gli fa il TAK Server e dice quanti utenti e quali canali trova. Non cambia nulla.",
      "file": "azioni/controlla-elenco.sh", "argomenti": []},

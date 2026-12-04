@@ -48,6 +48,11 @@ services:
     shm_size: 512mb
     environment:
       AUTHENTIK_SECRET_KEY: ${IDENTITA_CHIAVE_SEGRETA:?}
+      # (4/12/2026) Il primo amministratore (akadmin) nasce al primo avvio con questa password, e la pagina della prima
+      # impostazione non resta aperta a chiunque: vedi servizi/primo-amministratore.sh. Authentik la legge una volta
+      # sola, quando prepara il suo database, e lo fa il primo dei due contenitori che parte: per questo sta su tutti
+      # e due. Su un server gia' installato non cambia niente.
+      AUTHENTIK_BOOTSTRAP_PASSWORD: ${IDENTITA_PRIMA_PASSWORD:-}
       AUTHENTIK_POSTGRESQL__HOST: identita-db
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_POSTGRESQL__USER: authentik
@@ -77,6 +82,8 @@ services:
     shm_size: 512mb
     environment:
       AUTHENTIK_SECRET_KEY: ${IDENTITA_CHIAVE_SEGRETA:?}
+      # il primo amministratore: come sopra, per il contenitore del server
+      AUTHENTIK_BOOTSTRAP_PASSWORD: ${IDENTITA_PRIMA_PASSWORD:-}
       AUTHENTIK_POSTGRESQL__HOST: identita-db
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_POSTGRESQL__USER: authentik

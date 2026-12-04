@@ -153,20 +153,27 @@ class RepositoryVero(unittest.TestCase):
             m = json.load(f)
         self.assertEqual((m["id"], m["nome"]), ("sistema", "Sistema"))
         self.assertFalse(os.path.exists(os.path.join(RADICE, "moduli", "console")), "il modulo si chiama sistema")
-        # prima quello che serve a chi amministra, in fondo gli attrezzi di chi cura lo stack; in evidenza uno solo,
-        # "Aggiorna tutto" (4/12/2026: senza, la pagina lo metteva tra le azioni delicate, chiuso e in fondo)
+        # prima quello che serve a chi amministra, in fondo gli attrezzi di chi cura lo stack; nessuno in evidenza:
+        # sono tutte righe uguali (4/12/2026, Andrea: il pulsante grande di "Aggiorna tutto" era "in uno stile
+        # completamente diverso dagli altri")
         self.assertEqual([a["id"] for a in m["azioni"]], ["aggiorna-tutto", "aggiorna-stack", "aggiornamenti", "collaudo", "rapporto", "memoria-di-scambio", "libera-spazio",
                                                          "rileggi-indirizzi", "collegamento", "controlla", "piano", "riavvia-server"])
-        self.assertEqual([a["id"] for a in m["azioni"] if a.get("evidenza")], ["aggiorna-tutto"])
+        self.assertFalse([a["id"] for a in m["azioni"] if a.get("evidenza")])
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             pagina = f.read()
-        # un pulsante in evidenza resta grande anche se chiede conferma: la conferma si apre sotto di lui
-        self.assertIn("const grande=a=>a.evidenza&&!chiede(a)&&(!fuori||a.id===\"attiva\");", pagina)
+        # "Aggiorna tutto" chiede conferma ma non sta tra le azioni delicate, in fondo e chiuso: e' la prima riga, e
+        # conferma con il pulsante di sempre, non con quello rosso
+        self.assertEqual(m["azioni"][0]["id"], "aggiorna-tutto")
+        self.assertTrue(m["azioni"][0]["conferma"])
+        self.assertIn('const inCima=a=>m.id==="sistema"&&a.id==="aggiorna-tutto";', pagina)
+        self.assertIn("delicate=azioni.filter(a=>a.conferma&&!principali.includes(a)&&!inCima(a));", pagina)
+        self.assertIn("const altre=azioni.filter(a=>(!a.conferma||inCima(a))&&!grande(a)&&!daSolo(a)&&!inFondo(a))", pagina)
+        self.assertIn('pulsante("Sì, procedi",classe==="pericolo"?"pericolo":"deciso"', pagina)
         # i passi che "Aggiorna tutto" fa gia' e gli strumenti di chi cura lo stack: in un elenco chiuso, e sono pulsanti veri
         chiusi = ["aggiorna-stack", "aggiornamenti", "controlla", "piano", "rileggi-indirizzi"]
         self.assertIn('const inFondo=a=>m.id==="sistema"&&' + json.dumps(chiusi, separators=(",", ":")) + ".includes(a.id);", pagina)
         self.assertLessEqual(set(chiusi), {a["id"] for a in m["azioni"]})
-        self.assertIn('elencoChiuso("Un passo alla volta, e strumenti",strumenti.length,"strumenti")', pagina)
+        self.assertIn('elencoChiuso("Strumenti",strumenti.length,"strumenti")', pagina)
         for a in m["azioni"]:
             self.assertTrue(os.path.isfile(os.path.join(RADICE, "moduli", "sistema", a["file"])), a["file"])
 

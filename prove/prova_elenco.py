@@ -266,6 +266,8 @@ class ControlloDellElenco(unittest.TestCase):
         self.docker = os.path.join(base, "docker")
         with open(self.docker, "w") as f:
             f.write(f"""#!/bin/bash
+# il primo amministratore (4/12/2026): una domanda a parte, che non entra nel conto delle altre
+case "$*" in *"ak shell"*) echo "primo: P=${{P:-niente}}" >> {base}/primo.txt; cat {base}/primo 2>/dev/null; exit 0 ;; esac
 echo "$*" | head -n 1 >> {self.registro}
 case "$1" in
   exec) cat > {base}/programma; echo "ambiente: P=${{P:+c-e}}" >> {self.registro}; cat {self.risposta} 2>/dev/null ;;
@@ -280,10 +282,82 @@ esac
         with open(self.risposta, "w") as f:
             f.write(riga + "\n")
 
+    # ---- (4/12/2026) il primo amministratore del login lo crea lo stack: la pagina della prima impostazione non resta aperta
+    def primo(self, parola):
+        with open(os.path.join(self.base, "primo"), "w") as f:
+            f.write("una riga che Authentik scrive da se'\nTAKIT-PRIMO " + parola + "\n" if parola else "")
+
+    def scarica(self):
+        dove = os.path.join(self.base, "consegna.dato")
+        if os.path.exists(dove):
+            os.unlink(dove)
+        with open(self.segreti, "a") as f:
+            f.write("IDENTITA_PRIMA_PASSWORD=parola-di-fabbrica-lunga\n")
+        r = self.lancia("azioni", "primo-amministratore.sh", TAKIT_CONSEGNA=dove, TAKIT_PAGINA="https://authentik.esempio.it")
+        if not os.path.exists(dove):
+            return r, None
+        with open(dove) as f:
+            return r, f.read()
+
+    def test_il_pulsante_consegna_la_password_di_fabbrica_solo_finche_vale(self):
+        self.primo("FABBRICA")
+        r, file = self.scarica()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ Pronta da scaricare: nome utente akadmin e la password di fabbrica. Entra da https://authentik.esempio.it/", r.stdout)
+        self.assertIn("Nome utente:  akadmin\nPassword:     parola-di-fabbrica-lunga\n", file)
+        self.assertIn("Cambiala subito", file)
+        self.assertNotIn("parola-di-fabbrica-lunga", r.stdout + r.stderr)             # la password sta solo nel file
+        with open(os.path.join(self.base, "primo.txt")) as f:
+            self.assertIn("primo: P=parola-di-fabbrica-lunga", f.read())               # passata al login dall'ambiente
+        with open(os.path.join(LOGIN, "servizi", "primo-amministratore.sh")) as f:
+            programma = f.read()
+        self.assertIn('"$D" exec -e P "$LOGIN_PRIMO" ak shell -c', programma)           # mai sulla riga di comando
+        for parola, atteso in (("CAMBIATA", "! Non c'è niente da scaricare: il primo amministratore (akadmin) ha già una password sua"),
+                               ("SENZA", "aperta a chiunque. Aprila tu adesso e scegline una: https://authentik.esempio.it/if/flow/initial-setup/"),
+                               ("MANCA", "! Nel login non c'è l'utente akadmin"),
+                               ("", "ERRORE: il login non mi ha risposto"), ("ALTRO", "ERRORE: il login non mi ha risposto")):
+            with self.subTest(parola=parola):
+                self.primo(parola)
+                r, file = self.scarica()
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn(atteso, r.stdout)
+                self.assertIsNone(file)
+
+    def test_dopo_l_installazione_dice_come_entra_il_primo_amministratore(self):
+        self.risponde("PRONTO 3 Varese")
+        for parola, atteso in (("FABBRICA", "  ✔ c'è: si chiama akadmin e ha la password di fabbrica, che conosce solo questo server\n"
+                                            '  ! Per entrare la prima volta: in questa pagina, tra le azioni delicate, "Scarica la password del primo'),
+                               ("CAMBIATA", "  ✔ c'è (akadmin), con una password sua"),
+                               ("SENZA", "  ! akadmin non ha ancora una password: la pagina della prima impostazione del login è aperta a chiunque"),
+                               ("MANCA", "  ✔ nel login non c'è un utente akadmin"),
+                               ("", "  ! il login non ha ancora detto com'è messo il primo amministratore")):
+            with self.subTest(parola=parola):
+                self.primo(parola)
+                r = self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached")))
+                self.assertIn("== Primo amministratore del login\n" + atteso, r.stdout)
+                self.assertLess(r.stdout.index("== Primo amministratore del login"), r.stdout.index("== Elenco di utenti e gruppi"))
+
+    def test_la_scheda_e_il_file_dei_servizi_passano_la_password_solo_al_primo_avvio(self):
+        import json
+        with open(os.path.join(LOGIN, "modulo.json"), encoding="utf-8") as f:
+            scheda = json.load(f)
+        self.assertIn("IDENTITA_PRIMA_PASSWORD", scheda["segreti"])
+        azione = next(a for a in scheda["azioni"] if a["id"] == "primo-amministratore")
+        self.assertEqual(azione["consegna"]["minuti"], 10)
+        self.assertTrue(azione["conferma"])
+        with open(os.path.join(LOGIN, "servizi", "compose.yaml"), encoding="utf-8") as f:
+            servizi = f.read()
+        # su tutti e due i contenitori (il database lo prepara il primo che parte), presa dai segreti e mai scritta in chiaro
+        self.assertEqual(servizi.count("AUTHENTIK_BOOTSTRAP_PASSWORD: ${IDENTITA_PRIMA_PASSWORD:-}"), 2)
+        self.assertEqual(servizi.count("AUTHENTIK_BOOTSTRAP_PASSWORD"), 2)
+        for da, a in (("  identita-server:", "  identita-worker:"), ("  identita-worker:", "  identita-ldap:")):
+            self.assertIn("AUTHENTIK_BOOTSTRAP_PASSWORD", servizi[servizi.index(da):servizi.index(a)])
+
     def lancia(self, *file, **in_piu):
         ambiente = {"PATH": os.environ["PATH"], "TAKIT_SEGRETI": self.segreti, "TAKIT_DOCKER": self.docker,
                     "TAKIT_ATTESA_ELENCO": "2", "TAKIT_PAUSA_ELENCO": "0", "TAKIT_PAUSA_RIAVVIO": "0", "TAKIT_ATTESA_RIAVVIO": "4",
-                    "TAKIT_LOGIN_QUI": "http://127.0.0.1:9"}               # senza un login finto, il login non risponde
+                    "TAKIT_LOGIN_QUI": "http://127.0.0.1:9",               # senza un login finto, il login non risponde
+                    "TAKIT_ATTESA_PRIMO": "1", "TAKIT_PAUSA_PRIMO": "0", "TAKIT_DOMINIO": "esempio.it"}
         ambiente.update(in_piu)
         return subprocess.run(["bash", os.path.join(LOGIN, *file)], capture_output=True, text=True, env=ambiente)
 

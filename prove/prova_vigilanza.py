@@ -716,7 +716,8 @@ class Pagina(unittest.TestCase):
         """Un'azione delicata ha gia' il suo posto, con la sua conferma: non deve sparire tra le cose di ogni notte."""
         self.assertIn("const daSolo=a=>!a.conferma&&!grande(a)&&(a.ogni_notte||a.da_solo);", self.t)
         self.assertIn("daSole=azioni.filter(a=>daSolo(a)&&!inFondo(a));", self.t)
-        self.assertIn("const altre=azioni.filter(a=>!a.conferma&&!grande(a)&&!daSolo(a)&&!inFondo(a))", self.t)
+        # l'unica riga normale che chiede conferma e' "Aggiorna tutto" della pagina Sistema (inCima)
+        self.assertIn("const altre=azioni.filter(a=>(!a.conferma||inCima(a))&&!grande(a)&&!daSolo(a)&&!inFondo(a))", self.t)
         # (4/12/2026) nemmeno nell'elenco chiuso degli strumenti della pagina Sistema
         self.assertIn("const strumenti=azioni.filter(a=>!a.conferma&&!grande(a)&&inFondo(a));", self.t)
 
@@ -758,7 +759,7 @@ class Pagina(unittest.TestCase):
         self.assertIn("b.disabled=fermi();inFila(dove,b,true);};", t)
         self.assertIn('if(a.descrizione){const [b,p]=tendina(a.nome,a.descrizione);z.classList.add("con-info","grande");z.append(b,p);}k.append(z);', t)
         # non per i passi della prima installazione: li' la riga sotto e' lo stato, non una descrizione
-        self.assertIn('segno(fatto?"ok":m===prossimo?"avviso":"neutro"),()=>vai(m.id,true)));});', t)
+        self.assertIn('segno(fatto?"ok":suo?suo[1]:"neutro"),()=>vai(m.id,true)));});', t)
         self.assertIn("button.info{width:44px;height:44px;min-height:44px}", t)          # sui telefoni, da toccare
 
     def test_il_riepilogo_e_una_colonna_sola_con_il_server_sotto_il_verdetto(self):

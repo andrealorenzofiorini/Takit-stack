@@ -9,7 +9,7 @@ name: Laboratorio automatico
 
 on:
   push:
-    branches: [main, collegamento, rifiniture]
+    branches: [main, collegamento, rifiniture, due-uno]
 
 permissions:
   contents: read
@@ -67,6 +67,8 @@ jobs:
             bash /opt/takit-stack/installa.sh
           sudo cat "$IMPIANTO"
           systemctl is-active takit-console.service takit-console-lavori.path || true
+          # (2.1.0) su un server nuovo i moduli necessari partono da soli: il file che lo dice deve esserci
+          sudo cat /var/lib/takit-stack/console/prima-installazione.json; echo
 
       - name: I nomi delle pagine portano a questa macchina
         run: |
@@ -92,9 +94,11 @@ jobs:
       # (4/12/2026) Un modulo che si installa per la prima volta parte dall'ultima versione pubblicata rimasta senza
       # correzioni per tre giorni, se passa il controllo di compatibilita'; altrimenti da quella di riserva della scheda,
       # dicendo perche' (da qui GitHub puo' anche non rispondere: le macchine di prova condividono gli indirizzi).
-      - name: Ingresso
+      # (2.1.0, Andrea: "l'installazione va in automatico sui moduli necessari") Nessuno preme Installa: l'ingresso e il
+      # login li installa la console da sola dopo installa.sh, uno alla volta; qui si aspetta e si legge il risultato.
+      - name: Ingresso, installato da solo
         run: |
-          $PREMI ingresso sistema-installa | tee /tmp/ingresso.txt
+          sudo python3 /opt/takit-stack/prove/installato_da_solo.py --impianto "$IMPIANTO" ingresso | tee /tmp/ingresso.txt
           grep '^  versione: ' /tmp/ingresso.txt
 
       - name: La macchina si fida dei certificati interni
@@ -110,12 +114,44 @@ jobs:
           echo "$risposta"
           test "$risposta" = "takit: ingresso acceso"
 
-      - name: Login unico
+      - name: Login unico, installato da solo
         run: |
-          $PREMI identita sistema-installa | tee /tmp/identita.txt
+          sudo python3 /opt/takit-stack/prove/installato_da_solo.py --impianto "$IMPIANTO" identita | tee /tmp/identita.txt
           grep '^  versione: ' /tmp/identita.txt
           echo "== le versioni annotate su questa macchina"
           sudo cat /var/lib/takit-stack/console/versioni.json; echo
+
+      # Il TAK Server non parte da solo: aspetta il suo pacchetto e le risposte di chi amministra. E gli aggiuntivi
+      # non li installa nessuno.
+      - name: La prima installazione si ferma al TAK Server
+        run: |
+          $PREMI sistema controlla >/dev/null || true       # un lavoro qualsiasi: dopo, la coda e' vuota e lo stato e' scritto
+          sudo python3 - <<'PY'
+          import json
+          stato = json.load(open("/var/lib/takit-stack/console/pubblico/stato.json"))
+          prima = stato["prima_installazione"]
+          print("prima installazione:", prima)
+          assert prima["aspetta"] == "nucleo-tak" and len(prima["serve"]) == 2 and "fermo" not in prima, prima
+          installati = sorted(json.load(open("/var/lib/takit-stack/console/installati.json")))
+          print("installati:", installati)
+          assert installati == ["identita", "ingresso"], installati
+          PY
+
+      # (2.1.0) Il primo amministratore del login lo crea lo stack, con una password a caso: la pagina in cui Authentik
+      # la fa scegliere al primo che arriva non deve piu' offrirla. La password non passa da questo registro.
+      - name: Il primo amministratore lo crea lo stack
+        run: |
+          grep -A3 '^== Primo amministratore del login' /tmp/identita.txt
+          grep -q "✔ c'è: si chiama akadmin e ha la password di fabbrica" /tmp/identita.txt
+          $PREMI identita primo-amministratore | tee /tmp/primo.txt
+          grep -q '^✔ Pronta da scaricare' /tmp/primo.txt
+          echo "righe con la password nel file consegnato (deve essere 1):"
+          sudo sh -c 'grep -c "^Password:     ...................." /var/lib/takit-stack/console/pubblico/consegne/*/takit-primo-amministratore.txt'
+          echo "== che cosa offre la pagina della prima impostazione a chi arriva senza essere nessuno"
+          curl -sS -L --max-time 40 -c /tmp/biscotti -b /tmp/biscotti \
+            'https://authentik.prova.test/api/v3/flows/executor/initial-setup/?query=' | head -c 400 | tee /tmp/prima-impostazione.txt; echo
+          ! grep -q 'ak-stage-prompt' /tmp/prima-impostazione.txt
+          ! grep -q '"password_repeat"' /tmp/prima-impostazione.txt
 
       - name: Backup, attivato, fatto e verificato
         run: |

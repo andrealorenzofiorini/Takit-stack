@@ -7,6 +7,10 @@ import tempfile
 # devono dipendere da quello che esce nel mondo: parte da quella scritta nella scheda. Le prove di quella scelta
 # tolgono questa variabile e usano un GitHub finto.
 os.environ.setdefault("TAKIT_SENZA_ULTIME", "1")
+# Dopo l'installazione il login aspetta fino a tre minuti che Authentik abbia creato il primo amministratore (4/12/2026):
+# con un Docker finto non arriva mai, e le prove non devono aspettarlo.
+os.environ.setdefault("TAKIT_ATTESA_PRIMO", "1")
+os.environ.setdefault("TAKIT_PAUSA_PRIMO", "0")
 
 INTERFACCE = {
     "formato": 1,

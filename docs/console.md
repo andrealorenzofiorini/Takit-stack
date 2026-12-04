@@ -50,7 +50,20 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
   Dopo aver premuto un pulsante dell'elenco si vede l'avanzamento in cima; alla fine la pagina passa a quella
   del modulo, dove c'è il risultato.
 - **Prima installazione**: finché manca un modulo necessario, il Riepilogo mostra l'elenco dei moduli
-  necessari nell'ordine in cui vanno installati, con quello da fare adesso.
+  necessari nell'ordine in cui vanno installati, con quello da fare adesso. Dalla `2.1.0`, su un server nuovo, i
+  necessari **si installano da soli** (Andrea, 4/12/2026: "l'installazione va in automatico sui moduli necessari e
+  rimane a decisione dell'utente sui moduli aggiuntivi"). `installa.sh` lascia il file `prima-installazione.json`
+  nella cartella di lavoro della console (comando `prima-installazione`, solo se il file dell'impianto l'ha scritto
+  lui e niente è installato); finché c'è, chi lavora per la console, ogni volta che la coda è vuota, mette in coda
+  "Installa" del prossimo modulo necessario, a nome di `takit-prima-installazione` ("la prima installazione" tra le
+  ultime operazioni). Tre regole:
+  - **aspetta** dove serve chi amministra: risposte non date, pacchetto non caricato (il TAK Server). La carta dice
+    che cosa serve. Appena c'è tutto ed è installato, va avanti con il modulo dopo;
+  - **si ferma** dove un'installazione non riesce (la sua, o una premuta a mano): non riprova da sola. Riparte
+    quando quel modulo risulta installato;
+  - **finisce** quando i necessari ci sono tutti: il file si toglie. I moduli aggiuntivi non li tocca mai.
+
+  Su un server installato prima della 2.1.0 il file non c'è: non cambia niente.
 - **Aiuto**: che cosa fare se qualcosa non funziona, come entrare se il login è fermo, come si aggiorna, che
   cosa fa lo stack da solo, i comandi di emergenza da copiare.
 - **Pagina di un modulo**: nome, stato e descrizione in cima; a sinistra che cosa si può fare (in cima, se c'è,

@@ -361,7 +361,7 @@ function tra(ms){clearTimeout(orologio);if(!FINTO)orologio=setTimeout(aggiorna,m
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
 const segno=t=>{const s=el("span","segno "+t,SEGNI[t]);s.setAttribute("aria-hidden","true");return s;};
 // chi ha lanciato un'operazione: i pulsanti che lo stack preme da solo, ogni notte, non hanno una persona dietro
-function daChi(u){return u==="takit-di-notte"||u==="takit-di-guardia"||u==="takit-dopo-aggiornamento"?"lo stack, da solo":u==="takit-aggiorna-tutto"?"il giro di aggiornamento":u;}
+function daChi(u){return u==="takit-di-notte"||u==="takit-di-guardia"||u==="takit-dopo-aggiornamento"?"lo stack, da solo":u==="takit-aggiorna-tutto"?"il giro di aggiornamento":u==="takit-prima-installazione"?"la prima installazione":u;}
 function quando(s){
   if(!s)return "";
   const d=new Date(s*1000), ora=new Date(), min=Math.round((ora-d)/60000);
@@ -1058,12 +1058,19 @@ function pannelloRiepilogo(p){
     /* la strada della prima installazione: un passo alla volta, nell'ordine in cui i moduli dipendono uno dall'altro */
     const k=el("section","carta");k.id="prima-installazione";
     k.append(el("h2",null,mancano.length===daAvere.length?"Prima installazione":"Moduli necessari da installare"));
-    k.append(el("p","tenue","Perché il sistema funzioni servono questi moduli. Si installano uno alla volta, in quest'ordine: ognuno ha bisogno di quelli che lo precedono."));
-    const z=el("div","gruppo"), prossimo=mancano[0];
-    daAvere.forEach((m,i)=>{const fatto=eInstallato(m);
-      const sotto=fatto?"Installato":m===prossimo?"È il prossimo: apri la sua pagina e premi Installa"+(m.pacchetto&&!m.pacchetto.caricato?". Prima va caricato "+m.pacchetto.nome:"")
-        :"Dopo "+(m.sistema.mancano.length?m.sistema.mancano.join(", "):prossimo.nome);
-      inFila(z,fila((i+1)+". "+m.nome,sotto,segno(fatto?"ok":m===prossimo?"avviso":"neutro"),()=>vai(m.id,true)));});
+    /* (4/12/2026) su un server nuovo i necessari si installano da soli: qui si vede a che punto sono e dove aspettano */
+    const daSola=stato.prima_installazione, prossimo=mancano[0];
+    k.append(el("p","tenue",daSola?"Perché il sistema funzioni servono questi moduli. La console li installa da sola, uno alla volta, in quest'ordine. Si ferma solo dove serve una cosa che puoi dare soltanto tu."
+      :"Perché il sistema funzioni servono questi moduli. Si installano uno alla volta, in quest'ordine: ognuno ha bisogno di quelli che lo precedono."));
+    const z=el("div","gruppo");
+    const delProssimo=()=>{
+      if(!daSola)return ["È il prossimo: apri la sua pagina e premi Installa"+(prossimo.pacchetto&&!prossimo.pacchetto.caricato?". Prima va caricato "+prossimo.pacchetto.nome:""),"avviso"];
+      if(daSola.aspetta===prossimo.id)return ["Aspetta te: apri la sua pagina, "+(daSola.serve||[]).join(", poi "),"avviso"];
+      if(daSola.fermo===prossimo.id)return ["L'installazione non è riuscita e non riprova da sola: apri la sua pagina, guarda l'ultima operazione e premi Installa","errore"];
+      return ["Si sta installando da solo: non serve fare niente","neutro"];};
+    daAvere.forEach((m,i)=>{const fatto=eInstallato(m), suo=m===prossimo?delProssimo():null;
+      const sotto=fatto?"Installato":suo?suo[0]:"Dopo "+(m.sistema.mancano.length?m.sistema.mancano.join(", "):prossimo.nome)+(daSola?": parte da solo":"");
+      inFila(z,fila((i+1)+". "+m.nome,sotto,segno(fatto?"ok":suo?suo[1]:"neutro"),()=>vai(m.id,true)));});
     k.append(z);p.append(k);
   }
   const srv=el("section");srv.id="server";p.append(srv);disegnaServer();
@@ -1276,7 +1283,8 @@ function filaAzione(contenitore,m,a,classe){
     if(a.chiede&&a.chiede.length){apriCampi(zona,m,a,b);return;}
     if(!a.conferma){lancia({modulo:m.id,azione:a.id},null,a.nome);return;}
     zona.hidden=false;zona.replaceChildren(el("div",null,a.conferma));const g=el("div","riga");
-    g.append(pulsante("Sì, procedi","pericolo",()=>{zona.hidden=true;lancia({modulo:m.id,azione:a.id},null,a.nome);}));
+    /* una riga normale che chiede conferma ("Aggiorna tutto") conferma con il pulsante di sempre; il rosso resta alle azioni delicate */
+    g.append(pulsante("Sì, procedi",classe==="pericolo"?"pericolo":"deciso",()=>{zona.hidden=true;lancia({modulo:m.id,azione:a.id},null,a.nome);}));
     g.append(pulsante("Annulla","",()=>{zona.hidden=true;b.focus();}));zona.append(g);g.firstChild.focus();
   },classe);
   const et=etichetteDi(a);if(et)b.querySelector(".testo").append(et);
@@ -1511,17 +1519,20 @@ function pannelloModulo(p,m){
     .filter(a=>m.id!=="sorveglianza"||(stato.campanello&&stato.campanello.impostato)||(a.id!=="campanello-prova"&&a.id!=="campanello-togli"))
     .filter(a=>m.id!=="ingresso"||a.id!=="cambia-indirizzo");
   /* il pulsante che mette in uso un pezzo dello stack resta grande anche se chiede conferma (la federazione fa ripartire
-     il TAK Server): la conferma si apre sotto di lui, invece di stare chiusa tra le azioni delicate.
-     (4/12/2026) Vale per ogni pulsante in evidenza: "Aggiorna tutto" della pagina Sistema era finito tra le azioni
-     delicate, in fondo e chiuso, proprio lui che deve essere il primo che si vede */
-  const grande=a=>a.evidenza&&!chiede(a)&&(!fuori||a.id==="attiva");
+     il TAK Server): la conferma si apre sotto di lui, invece di stare chiusa tra le azioni delicate */
+  const grande=a=>a.evidenza&&!chiede(a)&&(!a.conferma||(fuori&&a.id==="attiva"))&&(!fuori||a.id==="attiva");
+  /* (4/12/2026) "Aggiorna tutto" chiede conferma, e per questo la 2.0.0 lo metteva tra le azioni delicate, in fondo e
+     chiuso; la 2.0.1 ne ha fatto un pulsante grande, e ad Andrea non e' piaciuto ("in uno stile completamente diverso
+     dagli altri pulsanti"). E' la prima riga della pagina Sistema, fatta come le altre righe: la conferma si apre
+     sotto di lei */
+  const inCima=a=>m.id==="sistema"&&a.id==="aggiorna-tutto";
   /* (4/12/2026) Pagina Sistema: i passi che "Aggiorna tutto" fa gia' da solo e gli strumenti di chi cura lo stack
      stanno in un elenco chiuso. Restano a portata di mano, ma non sono la prima cosa che si legge */
   const inFondo=a=>m.id==="sistema"&&["aggiorna-stack","aggiornamenti","controlla","piano","rileggi-indirizzi"].includes(a.id);
-  const principali=azioni.filter(grande), delicate=azioni.filter(a=>a.conferma&&!principali.includes(a));
+  const principali=azioni.filter(grande), delicate=azioni.filter(a=>a.conferma&&!principali.includes(a)&&!inCima(a));
   /* quello che lo stack fa gia' da solo (ogni notte, o quando la guardia lo ritiene) non serve a prima vista */
   const daSolo=a=>!a.conferma&&!grande(a)&&(a.ogni_notte||a.da_solo);
-  const altre=azioni.filter(a=>!a.conferma&&!grande(a)&&!daSolo(a)&&!inFondo(a)), daSole=azioni.filter(a=>daSolo(a)&&!inFondo(a));
+  const altre=azioni.filter(a=>(!a.conferma||inCima(a))&&!grande(a)&&!daSolo(a)&&!inFondo(a)), daSole=azioni.filter(a=>daSolo(a)&&!inFondo(a));
   const strumenti=azioni.filter(a=>!a.conferma&&!grande(a)&&inFondo(a));
   const ver=m.versione;
   if(fuori)cosaDaFare(k,{tipo:"avviso",titolo:"Non è in uso su questo server.",dettaglio:"È un modulo aggiuntivo: il sistema si usa anche senza. "+(m.senza?m.senza.testo:"")});
@@ -1574,7 +1585,7 @@ function pannelloModulo(p,m){
   }
   if(daSole.length){const x=elencoChiuso("Lo stack lo fa anche da solo",daSole.length,"dasole");
     x.firstChild.prepend(glifo("notte"));for(const a of daSole)filaAzione(x,m,a);k.append(x);}
-  if(strumenti.length){const x=elencoChiuso("Un passo alla volta, e strumenti",strumenti.length,"strumenti");
+  if(strumenti.length){const x=elencoChiuso("Strumenti",strumenti.length,"strumenti");
     x.firstChild.prepend(glifo("attrezzi"));for(const a of strumenti)filaAzione(x,m,a);k.append(x);}
   if(sis&&sis.installato){
     /* Quello che vale per ogni modulo (riavviare, leggere il registro, rifare l'installazione) sta sotto una voce

@@ -87,7 +87,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.1"
+VERSIONE = "2.1.0"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -619,7 +619,7 @@ def genera_stato(imp: Impianto) -> dict:
                   "nuove": stack_nuove, "cambiano": stack_cambiano},
         "radice": imp.radice, "impianto": imp.file or "",
         "fermo": bool(errori), "errori": errori[:30], "avvisi": list(s.avvisi)[:30],
-        "moduli": moduli, "esiti": esiti, "giro": giro_in_corso(imp),
+        "moduli": moduli, "esiti": esiti, "giro": giro_in_corso(imp), "prima_installazione": prima_installazione(imp),
         # i controlli del server fatti dall'ultimo giro di sorveglianza (vigilanza.py), e la pausa degli avvisi
         "controlli": [x for x in (sorvegliato.get("server") or []) if isinstance(x, dict) and x.get("id")][:20],
         "controllati": int(sorvegliato.get("quando") or 0),
@@ -1229,6 +1229,103 @@ def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
     return fatti
 
 
+# --------------------------------------------------------------------------
+# La prima installazione: i moduli necessari si installano da soli
+# --------------------------------------------------------------------------
+# (4/12/2026, Andrea: "l'installazione va in automatico sui moduli necessari e rimane a decisione dell'utente sui moduli
+# aggiuntivi") Su un server nuovo installa.sh lascia questo file (comando "prima-installazione"); finche' c'e', chi
+# lavora, quando non ha altro da fare, mette in coda l'installazione del prossimo modulo necessario. Si ferma dove
+# serve chi amministra (le risposte e il pacchetto del TAK Server) e dove un'installazione non riesce: non riprova da
+# solo. Quando i necessari ci sono tutti il file si toglie. Su un server installato prima il file non c'e': niente cambia.
+UTENTE_PRIMA_INSTALLAZIONE = "takit-prima-installazione"
+PRIMA_INSTALLAZIONE = ("prima-installazione.json",)
+
+
+def necessari_da_installare(imp: Impianto, s=None) -> List[str]:
+    """I moduli necessari con i loro servizi che non sono ancora installati, nell'ordine in cui vanno installati."""
+    s = s or carica_stack(imp)
+    if s.errori:
+        return []
+    installati = leggi_installati(imp)
+    return [mid for mid in piano.ordine(moduli_in_uso(s, imp), s.moduli)
+            if mid in s.moduli and ha_servizi(s.moduli[mid]) and classe_del_modulo(s, imp, mid) == "necessario"
+            and mid not in installati]
+
+
+def che_cosa_aspetta(imp: Impianto, mid: str, m: dict) -> List[str]:
+    """Che cosa deve fare chi amministra prima che questo modulo si possa installare: i passi, nell'ordine in cui
+    farli, scritti per essere letti uno dopo l'altro ("apri la sua pagina, carica il file ..., poi premi Installa ...")."""
+    passi = []
+    if controlla.almeno(m, 3) and isinstance(m.get("pacchetto"), dict):
+        caricati = leggi_json(imp.p(*PACCHETTI)) or {}
+        if not isinstance(caricati.get(mid), dict):
+            passi.append("carica il file " + str(m["pacchetto"]["nome"]))
+    presenti = leggi_segreti(imp)
+    if [n for n in m.get("segreti_forniti", []) if not presenti.get(n)]:
+        passi.append("scrivi i dati che chiede")
+    if domande_senza_risposta(imp, mid, m):
+        passi.append("premi Installa e rispondi alle domande")
+    return passi
+
+
+def prima_installazione(imp: Impianto) -> Optional[dict]:
+    """A che punto e' la prima installazione automatica, per il Riepilogo: None se non e' (o non e' piu') in corso;
+    {"aspetta": modulo, "serve": [...]} dove serve chi amministra, {"fermo": modulo} dove un'installazione non e'
+    riuscita, {} mentre va avanti da sola."""
+    stato = leggi_json(imp.p(*PRIMA_INSTALLAZIONE))
+    if not isinstance(stato, dict) or not stato.get("attiva"):
+        return None
+    return {k: stato[k] for k in ("aspetta", "serve", "fermo") if stato.get(k)}
+
+
+def avanti_con_la_prima_installazione(imp: Impianto) -> str:
+    """Mette in coda l'installazione del prossimo modulo necessario, se la prima installazione automatica e' in corso e
+    niente la ferma. La chiama chi lavora quando la coda e' vuota. Restituisce il modulo messo in coda, o ""."""
+    percorso = imp.p(*PRIMA_INSTALLAZIONE)
+    stato = leggi_json(percorso)
+    if not isinstance(stato, dict) or not stato.get("attiva"):
+        return ""
+    s = carica_stack(imp)
+    if s.errori:
+        return ""
+    mancano = necessari_da_installare(imp, s)
+    if not mancano:
+        togli(percorso)                 # finita: da qui in poi il server si comporta come tutti gli altri
+        return ""
+    mid, nuovo = mancano[0], {"attiva": True, "da": stato.get("da") or int(time.time())}
+    serve = che_cosa_aspetta(imp, mid, s.moduli[mid])
+    ultima = next((e for e in elenco_esiti(imp) if e.get("modulo") == mid and e.get("azione") == "sistema-installa"), None)
+    if serve:
+        nuovo.update(aspetta=mid, serve=serve)
+    elif stato.get("provato") == mid or (ultima and ultima.get("codice") != 0):
+        # l'ha gia' messa in coda una volta e il modulo non c'e' (non e' riuscita, o il server si e' spento a meta'),
+        # oppure l'ha provata chi amministra e non e' riuscita. Non riprova da sola: chi amministra guarda che cosa
+        # e' successo e preme Installa; quando il modulo c'e', da li' si riparte.
+        nuovo.update(provato=mid, fermo=mid)
+    else:
+        nuovo["provato"] = mid
+    if nuovo != stato:
+        scrivi_json(percorso, nuovo, 0o644)
+    if nuovo.get("aspetta") or nuovo.get("fermo"):
+        return ""
+    metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_PRIMA_INSTALLAZIONE,
+                        "modulo": mid, "azione": "sistema-installa"})
+    return mid
+
+
+def cmd_prima_installazione(imp: Impianto) -> int:
+    """Lo lancia installa.sh su un server nuovo: da qui i moduli necessari si installano da soli."""
+    for d in (LAVORI, TMP):
+        os.makedirs(imp.p(*d), exist_ok=True)
+    if leggi_installati(imp):
+        print("  ! su questo server ci sono già moduli installati: la prima installazione automatica non parte")
+        return 0
+    scrivi_json(imp.p(*PRIMA_INSTALLAZIONE), {"attiva": True, "da": int(time.time())}, 0o644)
+    metti_in_coda(imp, {"tipo": "stato"})          # sveglia chi lavora
+    print("  ✔ i moduli necessari si installano da soli, uno alla volta: si segue dalla pagina della console")
+    return 0
+
+
 def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
     for d in (LAVORI, TMP, ESITI):
         os.makedirs(imp.p(*d), exist_ok=True)
@@ -1286,6 +1383,11 @@ def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
                 togli(imp.p(*IN_CORSO_TESTO))
             if os.listdir(imp.p(*LAVORI)):
                 continue
+            try:
+                if avanti_con_la_prima_installazione(imp):
+                    continue
+            except Exception:                  # noqa: BLE001 - non deve fermare chi lavora
+                pass
             pulisci_consegne(imp)
             scrivi_stato(imp)
             if not sempre:
@@ -2198,6 +2300,7 @@ def main(argomenti: Optional[List[str]] = None) -> int:
                         ("guardia", "dopo un giro di sorveglianza: mette in coda i rimedi dei moduli che non vanno"),
                         ("apri-accesso", "apre il secondo accesso: chiede di scegliere la password"),
                         ("chiudi-accesso", "chiude il secondo accesso"),
+                        ("prima-installazione", "su un server nuovo: i moduli necessari si installano da soli"),
                         ("chiedi", "per i programmi dei moduli: mette in coda un pulsante della console")):
         c = sotto.add_parser(nome, help=aiuto)
         c.add_argument("--impianto", required=True, help="il file che dice profilo ed estensioni di questo server")
@@ -2223,6 +2326,8 @@ def main(argomenti: Optional[List[str]] = None) -> int:
         return cmd_chiudi_accesso(imp)
     if a.comando == "lavora":
         return cmd_lavora(imp, a.sempre)
+    if a.comando == "prima-installazione":
+        return cmd_prima_installazione(imp)
     if a.comando == "notte":
         return cmd_notte(imp)
     if a.comando == "guardia":
