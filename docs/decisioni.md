@@ -1237,3 +1237,20 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   ••• moduli rispondono". Ora "pass" da solo conta quando la parola finisce li' (`pass=`, `db_pass:`,
   `keystorePass=`) o e' `password`, `passphrase`, `passwd`, `passcode`, `passkey` con quello che segue.
 - Nessun file sotto `servizi/`: l'aggiornamento dello stack non rifa' nessuna installazione.
+
+**La beta: `2.0.0-beta.1` (4/12/2026).**
+
+- Le due condizioni scritte il 26 e 27/11 sono soddisfatte: una settimana senza correzioni sul ramo `main` (dal 27/11
+  al 4/12 nessun commit) e il collaudo sul laboratorio vero, 12 su 12, con un rapporto senza riavvii, senza rimedi e
+  senza errori nei registri (vedi `docs/laboratorio.md`).
+- La beta e' la alfa.55 con il nome cambiato: `VERSIONE` e la prova che la legge. Il confronto tra versioni
+  (`ripristino.chiave_della_versione`) metteva gia' "beta" dopo "alfa": un backup fatto con la alfa.55 si rimette
+  sulla beta.1, e la prova c'era gia'.
+- Che cosa vuol dire "beta" qui: lo stack sta in piedi da solo per una settimana e tutte le sue prove passano su un
+  server vero. Che cosa non vuol dire: non e' mai stato usato da telefoni veri, da un gateway vero o sotto carico, e
+  non e' mai stato installato da una persona diversa da Andrea.
+- Scopo, detto da Andrea il 2/12: una console che funzioni da sola e sia disponibile per il pubblico; prendera' il
+  posto della console di infra-TAK in uso, e di quel server si portano solo i domini (tutto il resto riparte da
+  zero). Nessun programma di trasloco.
+- Il ramo `collegamento` (modulo Collegamento, laboratorio automatico) resta fuori da `main` finche' Andrea non
+  decide di farlo entrare.

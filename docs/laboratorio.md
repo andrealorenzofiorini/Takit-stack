@@ -1251,6 +1251,37 @@ database": 18 MB, diario smaltito, "posizioni 30 giorni, chat 30 giorni". **La p
 della beta e' fatta, andata e ritorno.** Non provato: un telefono collegato durante i due passaggi, e il passaggio a
 un pacchetto davvero diverso (non ce n'e' ancora uno).
 
+**La settimana senza correzioni e' finita: collaudo e rapporto del 4/12/2026, poi la `2.0.0-beta.1`.** Dai due file
+mandati da Andrea (collaudo delle 08:11 UTC, rapporto delle 08:12 UTC; stack `de2c7e1`, alfa.55):
+
+- **Collaudo**: 12 moduli rispondono, 12 prove passate su 12, in 24 secondi. Dentro: backup fatto, mandato fuori dal
+  server, riscaricato e riaperto; email accettata dal fornitore; allarme da fuori che risponde; scadenza piu' vicina
+  tra 713 giorni; database del TAK Server 18 MB, diario 64 MB "viene smaltito", conservazione 30 e 30.
+- **Rapporto, la settimana**: server acceso da 6 giorni e 21 ore (dal 27/11 alle 10:36 UTC, lo spegnimento di prova):
+  nessun riavvio. Tutti i contenitori con `riavvii=0`, nessuno fermato per memoria. Nessun rimedio della
+  sorveglianza tra le operazioni. Registri di PostgreSQL vuoti per tutti e sette i giorni, nessuna riga FATAL,
+  archivio del diario "falliti: 0". Nei registri del TAK Server due soli errori, del 4/12: due indirizzi di internet
+  che bussano alla 8089 senza certificato, rifiutati (e' il comportamento voluto). Pulizia dei dati partita ogni
+  notte alle 02:30.
+- **Risorse**: memoria 7,7 GB, disponibili 2,2 GB, memoria di scambio usata 659 MB su 4 GB (il TAK Server ne tiene
+  3,1 GB); disco al 32%. Regge, ma con 8 GB non c'e' margine per moduli pesanti in piu'.
+- **Che cosa e' cambiato sul laboratorio nella settimana** (non e' rimasto fermo): il 28/11 alle 23:37 UTC Andrea ha
+  aggiornato dalla console la rete radio (mesh2tak) alla 1.24.0, in 2 secondi, e l'impostazione dell'ingresso e'
+  stata riscritta; ogni mattina il sistema ha messo da solo gli aggiornamenti di sicurezza (tra gli altri openssl il
+  4/12 e python3.12 il 3/12), senza riavvii. Lo stack e' rimasto `de2c7e1`.
+- **Registro del portale**: molte righe "ECONNREFUSED" verso il TAK Server, senza data. Stanno prima dei cinque avvisi
+  "2.0.43 → 2.1.0 ... 2.1.4 available": attribuite alle tre fermate del TAK Server del 27/11 (aggiornamento del
+  pacchetto, ritorno, "Riavvia"). E' una deduzione dall'ordine delle righe, non una data letta. Oggi "Controlla i
+  collegamenti del portale" passa.
+- **TAK Portal 2.1.0 - 2.1.4 sono uscite**: non installate. Da guardare prima di premere l'aggiornamento (salto dalla
+  2.0 alla 2.1).
+- **Non misurato in questa settimana**: nessun telefono collegato, nessun gateway registrato, zero server federati. La
+  settimana prova che lo stack sta in piedi da solo, non che regge il carico.
+
+Con questo la `2.0.0-beta.1` e' la alfa.55 con il nome cambiato: nessun file di codice diverso, nessun file sotto
+`servizi/`. In laboratorio: Sistema, "Aggiorna lo stack all'ultima versione", una volta; non rifa' nessuna
+installazione. Atteso in alto nella pagina: `2.0.0-beta.1`.
+
 **La alfa.55 in laboratorio (dal 27/11).** Nessuna installazione da rifare: "Aggiorna lo stack" basta una volta.
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.55`.
