@@ -688,6 +688,27 @@ exit {codice}
         self.assertEqual(self.motore("riavvia")[0], 0)                  # qualunque pulsante del modulo annota prima di fare
         self.assertEqual(self.versioni(), {"login": "1.2.0"})
 
+    def test_le_righe_di_avanzamento_di_docker_non_riempiono_il_risultato(self):
+        """(4/12/2026) "Container takit-portale-db-1  Recreate" e simili si vedono solo se Docker non riesce."""
+        docker = self.dati["docker"]
+        with open(docker, "w") as f:
+            f.write(f'#!/bin/sh\necho "$@" >> {self.chiamate}\n'
+                    'case " $* " in *" up "*)\n'
+                    '  echo " Container takit-login-db-1  Running"\n  echo " Container takit-login-1  Recreate"\n'
+                    '  echo " Container takit-login-1  Recreated"\n  echo " WARN una cosa che Docker vuole dire" >&2\n'
+                    '  echo " Container takit-login-1  Started";;\nesac\n'
+                    f'[ -f {self.guasto} ] && exit 1\nexit 0\n')
+        codice, testo = self.motore("installa")
+        self.assertEqual(codice, 0, testo)
+        self.assertNotIn("Container takit-login", testo)
+        self.assertIn(" WARN una cosa che Docker vuole dire\n", testo)
+        self.assertNotIn("che cosa stava facendo Docker", testo)
+        # se Docker non riesce, quelle righe servono: si vedono tutte, dopo
+        open(self.guasto, "w").close()
+        codice, testo = self.motore("installa")
+        self.assertNotEqual(codice, 0, testo)
+        self.assertIn("  ---- che cosa stava facendo Docker:\n  Container takit-login-db-1  Running\n  Container takit-login-1  Recreate\n", testo)
+
     # ---- (4/12/2026) un modulo che si installa per la prima volta parte dall'ultima versione pubblicata e assestata
 
     @staticmethod

@@ -1196,6 +1196,12 @@ def prova_sulla_copia(imp: Impianto, m: dict, mid: str, versione: str, gancio, a
     return "da-provare", detto or f"si è fermato (codice {codice})"
 
 
+# Le righe con cui Docker Compose dice a che punto e' ogni contenitore, rete, volume o immagine, una per passaggio.
+RE_AVANZAMENTO_DI_DOCKER = re.compile(
+    r"^\s*(Container|Network|Volume|Image)\s+\S+\s+(Creating|Created|Starting|Started|Running|Recreate|Recreated|"
+    r"Waiting|Healthy|Stopping|Stopped|Removing|Removed|Restarting|Exited|Pulling|Pulled|Building|Built)\s*$")
+
+
 def versione_per_una_installazione_nuova(imp: Impianto, s, m: dict, mid: str, gancio) -> Tuple[str, str]:
     """Da quale versione parte un modulo che si installa adesso: (versione, come dirlo dopo il numero).
 
@@ -1395,13 +1401,33 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     # altri moduli sarebbero "orfani", e lo scriverebbe a ogni comando consigliando di toglierli. Non lo sono.
     ambiente_di_docker = dict(os.environ, COMPOSE_IGNORE_ORPHANS="true")
 
-    def docker(*coda: str) -> int:
+    def docker(*coda: str, senza_avanzamento: bool = False) -> int:
         if sistema:
             # senza il file di un modulo, Docker Compose lavorerebbe su tutti i contenitori dello stack: mai
             print("ERRORE: questo modulo non ha contenitori: a Docker non chiedo nulla.")
             return 2
         try:
-            return subprocess.run(base + list(coda), env=ambiente_di_docker).returncode
+            if not senza_avanzamento:
+                return subprocess.run(base + list(coda), env=ambiente_di_docker).returncode
+            # (4/12/2026) "Container takit-portale-db-1  Recreate", "... Waiting", "... Healthy": a chi amministra non
+            # dicono niente e riempivano il risultato. Si tengono da parte e si mostrano solo se Docker non riesce;
+            # tutto il resto che Docker scrive (un avviso, un'immagine che si scarica) esce subito, come prima.
+            sys.stdout.flush()
+            p = subprocess.Popen(base + list(coda), env=ambiente_di_docker, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True, errors="replace")
+            messe_da_parte: List[str] = []
+            for riga in p.stdout:
+                if RE_AVANZAMENTO_DI_DOCKER.match(riga):
+                    messe_da_parte.append(riga.rstrip("\n"))
+                else:
+                    print(riga, end="", flush=True)
+            p.stdout.close()
+            codice = p.wait()
+            if codice != 0 and messe_da_parte:
+                print("  ---- che cosa stava facendo Docker:", flush=True)
+                for riga in messe_da_parte[-60:]:
+                    print("  " + riga.strip(), flush=True)
+            return codice
         except OSError as e:
             print(f"ERRORE: non riesco a lanciare Docker: {e.strerror}")
             return 127
@@ -1416,7 +1442,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     def accendi() -> int:
         """Dopo la preparazione: i servizi del modulo accesi, e accesi anche dopo un riavvio del server."""
         if not sistema:
-            return docker("up", "-d")
+            return docker("up", "-d", senza_avanzamento=True)
         codice = systemctl("enable", "--now", *unita)
         if codice:
             return codice
@@ -1536,7 +1562,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         else:
             # "rm --stop --force" ferma e toglie i soli contenitori di questo modulo. Non "down": toglierebbe anche
             # la rete del progetto, che e' di tutti i moduli. I dati stanno in cartelle del server e non vengono toccati.
-            codice = docker("rm", "--stop", "--force")
+            codice = docker("rm", "--stop", "--force", senza_avanzamento=True)
             if codice:
                 print(f"ERRORE: Docker non è riuscito a togliere i servizi di {m['nome']} (codice {codice}). "
                       "Il modulo risulta ancora installato: non è stato cambiato altro.")
@@ -1690,7 +1716,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         # spento apposta resta spento anche dopo un riavvio del server, come i contenitori fermati
         codice = systemctl("disable", "--now", *unita) if fai == "spegni" else systemctl("restart", *unita)
     else:
-        codice = docker("stop" if fai == "spegni" else "restart")
+        codice = docker("stop" if fai == "spegni" else "restart", senza_avanzamento=True)
     if codice:
         print(f"ERRORE: {'systemd' if sistema else 'Docker'} non è riuscito (codice {codice}).")
         return 1

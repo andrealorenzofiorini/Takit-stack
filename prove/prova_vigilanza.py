@@ -714,8 +714,11 @@ class Pagina(unittest.TestCase):
 
     def test_un_pulsante_che_chiede_conferma_non_finisce_mai_nell_elenco_chiuso(self):
         """Un'azione delicata ha gia' il suo posto, con la sua conferma: non deve sparire tra le cose di ogni notte."""
-        self.assertIn("daSole=azioni.filter(daSolo)", self.t)
-        self.assertIn("const altre=azioni.filter(a=>!a.conferma&&!grande(a)&&!daSolo(a))", self.t)
+        self.assertIn("const daSolo=a=>!a.conferma&&!grande(a)&&(a.ogni_notte||a.da_solo);", self.t)
+        self.assertIn("daSole=azioni.filter(a=>daSolo(a)&&!inFondo(a));", self.t)
+        self.assertIn("const altre=azioni.filter(a=>!a.conferma&&!grande(a)&&!daSolo(a)&&!inFondo(a))", self.t)
+        # (4/12/2026) nemmeno nell'elenco chiuso degli strumenti della pagina Sistema
+        self.assertIn("const strumenti=azioni.filter(a=>!a.conferma&&!grande(a)&&inFondo(a));", self.t)
 
     def test_i_controlli_del_server_stanno_nel_riepilogo_con_il_loro_pulsante(self):
         self.assertIn('for(const x of daGuardare()){const a=x.rimedio&&delSistema(x.rimedio);', self.t)

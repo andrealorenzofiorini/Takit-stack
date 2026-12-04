@@ -245,6 +245,84 @@ class GiroIntero(Banco):
         self.assertIn("Nessun giro di aggiornamento da continuare", testo)
 
 
+class UnaVoceSola(Banco):
+    """(4/12/2026) Tra le ultime operazioni il giro lasciava cinque o sei voci "Aggiorna tutto" uguali."""
+
+    def test_i_passaggi_del_giro_non_stanno_tra_le_ultime_operazioni_il_riepilogo_si(self):
+        self.installati("ingresso")
+        for scritto in ("== In breve\n✔ Backup fatto. Adesso aggiorno lo stack.",                     # un passaggio
+                        "== Che cosa è stato fatto\n  ✔ Backup\n\n== In breve\n✔ Tutto aggiornato e collaudato, in un minuto."):
+            c.salva_esito(self.imp, {"id": os.urandom(8).hex(), "tipo": "azione", "modulo": "sistema", "azione": "aggiorna-tutto",
+                                     "nome": "Sistema: Aggiorna tutto", "utente": tutto.UTENTE, "inizio": 1, "fine": int(time.time()),
+                                     "codice": 0, "uscita": scritto})
+            time.sleep(0.01)
+        # un passaggio andato male si vede; e anche l'avvio, che ha premuto una persona
+        c.salva_esito(self.imp, {"id": os.urandom(8).hex(), "tipo": "azione", "modulo": "sistema", "azione": "aggiorna-tutto",
+                                 "nome": "Sistema: Aggiorna tutto", "utente": tutto.UTENTE, "inizio": 1, "fine": 2, "codice": 1,
+                                 "uscita": "== In breve\nERRORE: il backup non è riuscito"})
+        c.salva_esito(self.imp, {"id": os.urandom(8).hex(), "tipo": "azione", "modulo": "sistema", "azione": "aggiorna-tutto",
+                                 "nome": "Sistema: Aggiorna tutto", "utente": "anna", "inizio": 1, "fine": 2, "codice": 0,
+                                 "uscita": "== In breve\n✔ Giro di aggiornamento avviato"})
+        visti = c.elenco_esiti(self.imp)
+        self.assertEqual(sorted((e["utente"], e["codice"]) for e in visti), [("anna", 0), (tutto.UTENTE, 0), (tutto.UTENTE, 1)])
+        self.assertTrue(all("uscita" not in e for e in visti))
+        # il programma del giro li legge tutti lo stesso: gli servono
+        self.assertEqual(len(tutto.esiti(self.imp)), 4)
+        self.assertTrue(c.passaggio_del_giro({"utente": tutto.UTENTE, "azione": "aggiorna-tutto", "codice": 0, "uscita": "x"}))
+        self.assertFalse(c.passaggio_del_giro({"utente": tutto.UTENTE, "azione": "copia", "codice": 0, "uscita": "x"}))
+
+    def test_il_riepilogo_della_pagina_sa_a_che_punto_e_il_giro(self):
+        self.assertIsNone(c.giro_in_corso(self.imp))
+        self.premi()
+        self.assertEqual(c.giro_in_corso(self.imp)["sta_facendo"], "il backup")
+        self.esegui()
+        self.continua()
+        giro = c.giro_in_corso(self.imp)
+        self.assertEqual((giro["fase"], giro["sta_facendo"]), ("stack", "l'aggiornamento dello stack"))
+        self.assertEqual(c.genera_stato(self.imp)["giro"]["fase"], "stack")
+        # un giro rimasto a meta' da ieri non resta scritto nel Riepilogo per sempre
+        fermo = leggi_json(self.stato)
+        scrivi_json(self.stato, dict(fermo, inizio=int(time.time()) - 7 * 3600))
+        self.assertIsNone(c.giro_in_corso(self.imp))
+        for rotto in ({"fase": "boh", "inizio": int(time.time())}, {"fase": "stack", "inizio": "ieri"}, [1]):
+            scrivi_json(self.stato, rotto)
+            self.assertIsNone(c.giro_in_corso(self.imp))
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        self.assertIn('if(stato.giro)cose.push({tipo:"neutro",titolo:"Aggiornamento in corso",', pagina)
+        self.assertIn('u==="takit-aggiorna-tutto"?"il giro di aggiornamento":u', pagina)
+        self.assertEqual((tutto.UTENTE, tutto.FILE), (c.UTENTE_AGGIORNA_TUTTO, c.GIRO_DI_AGGIORNAMENTO))
+
+
+class Rifiniture(unittest.TestCase):
+    def test_le_righe_di_avanzamento_di_docker_si_riconoscono_e_il_resto_no(self):
+        import motore
+        for riga in (" Container takit-portale-db-1  Running", " Container takit-portale-web-1  Recreate",
+                     " Container takit-portale-web-1  Recreated\n", " Container takit-portale-db-1  Waiting",
+                     " Container takit-portale-db-1  Healthy", " Container takit-portale-lavoratore-1  Starting",
+                     " Container takit-portale-lavoratore-1  Started", " Network takit_default  Created",
+                     " Volume takit_nucleo-tak-db  Created", "Container x Stopped", " Container x  Removed"):
+            self.assertTrue(motore.RE_AVANZAMENTO_DI_DOCKER.match(riga), riga)
+        for riga in ("Error response from daemon: pull access denied", ' WARN[0000] The "X" variable is not set.',
+                     " identita-server Pulling", "  ✔ il portale risponde", "ERRORE: non riesco a lanciare Docker",
+                     " Container takit-x-1  Error", "dependency failed to start: container takit-db-1 is unhealthy"):
+            self.assertFalse(motore.RE_AVANZAMENTO_DI_DOCKER.match(riga), riga)
+
+    def test_il_pulsante_delle_schede_non_elenca_le_note_per_chi_sviluppa(self):
+        import subprocess
+        base = [sys.executable, os.path.join(RADICE, "strumenti", "controlla.py"), "--radice", RADICE]
+        per_chi_sviluppa = subprocess.run(base, capture_output=True, text=True)
+        per_chi_amministra = subprocess.run(base + ["--senza-note"], capture_output=True, text=True)
+        self.assertEqual((per_chi_sviluppa.returncode, per_chi_amministra.returncode), (0, 0))
+        self.assertIn("Da guardare (", per_chi_sviluppa.stdout)
+        self.assertNotIn("Da guardare", per_chi_amministra.stdout)
+        self.assertNotIn("  ! ", per_chi_amministra.stdout)
+        self.assertRegex(per_chi_amministra.stdout, r"\(\d+ note per chi sviluppa i moduli: non riguardano questo server\)")
+        self.assertIn("Schede a posto:", per_chi_amministra.stdout)
+        with open(os.path.join(RADICE, "moduli", "sistema", "azioni", "controlla.sh"), encoding="utf-8") as f:
+            self.assertIn("controlla.py\" --senza-note ", f.read())
+
+
 class SenzaBackup(Banco):
     con_i_backup = False
 
@@ -275,6 +353,7 @@ class LaScheda(unittest.TestCase):
         azione = scheda["azioni"][0]
         self.assertEqual((azione["id"], azione["nome"], azione["file"]), ("aggiorna-tutto", "Aggiorna tutto", "azioni/aggiorna-tutto.sh"))
         self.assertIn("i telefoni si scollegano", azione["conferma"])
+        self.assertIs(azione.get("evidenza"), True)                 # e' il pulsante grande della pagina
         self.assertTrue(os.access(os.path.join(RADICE, "moduli", "sistema", azione["file"]), os.X_OK))
         # chi continua il giro e' un utente che la console accetta, e i suoi passi sono richieste che la pagina manderebbe
         self.assertTrue(c.RE_UTENTE.match(tutto.UTENTE))

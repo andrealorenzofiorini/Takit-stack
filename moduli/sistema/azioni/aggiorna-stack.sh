@@ -97,13 +97,29 @@ if [ "$codice" -ne 0 ]; then
 fi
 dopo=$("$GIT" -C "$TAKIT_RADICE" rev-parse HEAD 2>/dev/null) || dopo=$prima
 
+# (4/12/2026) A chi amministra si dice il numero di versione ("2.0.1"), non il codice che git da' a ogni modifica
+# ("ae50fc8"): il numero sta scritto nella console di quella versione. Il codice resta tra parentesi dove serve a chi
+# cura lo stack, e da solo quando il numero non si trova.
+numero() {
+  "$GIT" -C "$TAKIT_RADICE" show "$1:console/takit_console.py" 2>/dev/null \
+    | sed -n 's/^VERSIONE = "\([0-9A-Za-z.+-]\{1,40\}\)"$/\1/p' | head -n 1
+}
+n_prima=$(numero "$prima"); n_dopo=$(numero "$dopo")
+
 echo
 echo "== In breve"
 if [ "$prima" = "$dopo" ]; then
-  echo "✔ Lo stack era gia' all'ultima versione (${dopo:0:7})."
+  echo "✔ Lo stack era gia' all'ultima versione (${n_dopo:-${dopo:0:7}})."
   exit 0
 fi
-echo "✔ Stack aggiornato dalla versione ${prima:0:7} alla ${dopo:0:7}."
+if [ -z "$n_prima" ] || [ -z "$n_dopo" ]; then
+  echo "✔ Stack aggiornato dalla versione ${prima:0:7} alla ${dopo:0:7}."
+elif [ "$n_prima" != "$n_dopo" ]; then
+  echo "✔ Stack aggiornato dalla versione $n_prima alla $n_dopo."
+else
+  # modifiche pubblicate senza cambiare numero (documenti, prove, ritocchi): il numero resta, cambia solo il codice
+  echo "✔ Stack aggiornato: resta la versione $n_dopo, con le modifiche pubblicate dopo (codice ${dopo:0:7})."
+fi
 echo "Che cosa e' cambiato:"
 "$GIT" -C "$TAKIT_RADICE" log --format='  - %s' "$prima..$dopo" 2>/dev/null | head -n 12
 da_premere=$(accesi_tra "$(cambiati_tra "$prima" "$dopo")" | cut -f2 | paste -sd, - | sed 's/,/, /g')

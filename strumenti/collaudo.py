@@ -25,6 +25,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, QUI)
 
 import controlla  # noqa: E402
+import copie  # noqa: E402
 import misure as macchina  # noqa: E402
 import piano  # noqa: E402
 import salute  # noqa: E402
@@ -125,7 +126,8 @@ def collauda(imp: Impianto, consegna: Optional[str] = None) -> int:
             print(riga, flush=True)
 
     dici(f"== Collaudo del server {imp.dominio}")
-    dici(f"  stack {macchina.versione_dello_stack(imp.radice) or 'senza versione'}, "
+    numero, codice_dello_stack = copie.versione_della_console(imp.radice), macchina.versione_dello_stack(imp.radice)
+    dici(f"  stack {(numero + (f' ({codice_dello_stack})' if codice_dello_stack else '')) if numero else (codice_dello_stack or 'senza versione')}, "
          f"{time.strftime('%d/%m/%Y alle %H:%M', time.localtime(inizio))}")
 
     # 1. i moduli rispondono?

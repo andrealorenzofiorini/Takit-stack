@@ -211,6 +211,31 @@ class AggiornaLoStack(Deposito):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("✔ Lo stack era gia' all'ultima versione (" + self.git(self.copia, "rev-parse", "--short=7", "HEAD") + ")", r.stdout)
 
+    def test_dice_i_numeri_di_versione_non_i_codici(self):
+        """(4/12/2026) A chi amministra "dalla versione b2d7f4b alla ae50fc8" non dice niente: "dalla 2.0.0 alla 2.0.1" si'."""
+        def numero(n):
+            scrivi(os.path.join(self.origine, "console", "takit_console.py"), f'import os\nVERSIONE = "{n}"\n')
+        numero("2.0.0")
+        self.pubblica("la console con il suo numero")
+        self.assertEqual(self.premi("aggiorna-stack.sh").returncode, 0)
+        # gia' all'ultima: il numero
+        r = self.premi("aggiorna-stack.sh")
+        self.assertIn("✔ Lo stack era gia' all'ultima versione (2.0.0).", r.stdout)
+        # una versione con il numero nuovo
+        numero("2.0.1")
+        self.pubblica("una correzione")
+        r = self.premi("aggiorna-stack.sh")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ Stack aggiornato dalla versione 2.0.0 alla 2.0.1.\n", r.stdout)
+        self.assertNotIn(self.git(self.copia, "rev-parse", "--short=7", "HEAD"), r.stdout.split("== In breve")[1].splitlines()[1])
+        # una modifica senza numero nuovo (documenti, prove): lo dice com'e', con il codice per chi cura lo stack
+        scrivi(os.path.join(self.origine, "docs", "diario.md"), "una riga\n")
+        self.pubblica("diario")
+        r = self.premi("aggiorna-stack.sh")
+        dopo = self.git(self.copia, "rev-parse", "--short=7", "HEAD")
+        self.assertIn(f"✔ Stack aggiornato: resta la versione 2.0.1, con le modifiche pubblicate dopo (codice {dopo}).", r.stdout)
+        self.assertIn("  - diario", r.stdout)
+
     def test_scarica_la_versione_nuova_e_dice_che_cosa_cambia_e_che_cosa_premere(self):
         prima = self.git(self.copia, "rev-parse", "--short=7", "HEAD")
         scrivi(os.path.join(self.origine, "moduli", "identita", "servizi", "compose.yaml"), "services: {}\n")

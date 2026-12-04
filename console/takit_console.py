@@ -87,7 +87,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.0.0"
+VERSIONE = "2.0.1"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -106,6 +106,34 @@ UTENTE_DI_NOTTE = "takit-di-notte"
 UTENTE_DI_GUARDIA = "takit-di-guardia"     # chi ha premuto un rimedio: lo stack, da solo, dopo un giro di sorveglianza
 # (24/11/2026) chi rifa' le installazioni e il controllo degli aggiornamenti subito dopo un aggiornamento dello stack
 UTENTE_DOPO_L_AGGIORNAMENTO = "takit-dopo-aggiornamento"
+# chi "preme" i passi del giro "Aggiorna tutto" (strumenti/aggiorna_tutto.py), e il file in cui il giro tiene il punto
+UTENTE_AGGIORNA_TUTTO = "takit-aggiorna-tutto"
+GIRO_DI_AGGIORNAMENTO = ("aggiorna-tutto.json",)
+FASI_DEL_GIRO = {"backup": "il backup", "stack": "l'aggiornamento dello stack",
+                 "controllo": "il controllo delle versioni nuove", "fine": "gli aggiornamenti dei moduli e il collaudo"}
+
+
+def passaggio_del_giro(esito: dict) -> bool:
+    """Il giro "Aggiorna tutto" tra un passo e l'altro si rimette in coda, e ogni volta lascia un risultato di una riga
+    ("Backup fatto. Adesso aggiorno lo stack."). Tra le ultime operazioni farebbero cinque voci uguali: si vedono i
+    passi veri (il backup, lo stack, il collaudo) e il riepilogo alla fine. Un passaggio andato male resta in vista."""
+    return (esito.get("utente") == UTENTE_AGGIORNA_TUTTO and esito.get("azione") == "aggiorna-tutto"
+            and esito.get("codice") == 0 and "== Che cosa è stato fatto" not in str(esito.get("uscita") or ""))
+
+
+def giro_in_corso(imp: Impianto) -> Optional[dict]:
+    """A che punto e' il giro "Aggiorna tutto", per il Riepilogo: {"fase", "sta_facendo", "inizio"}; None se non ce n'e'
+    uno (o se e' rimasto a meta' da piu' di sei ore: chi lavora si e' fermato, e il pulsante ne fa partire un altro)."""
+    giro = leggi_json(imp.p(*GIRO_DI_AGGIORNAMENTO))
+    if not isinstance(giro, dict) or giro.get("fase") not in FASI_DEL_GIRO:
+        return None
+    try:
+        inizio = int(giro.get("inizio") or 0)
+    except (TypeError, ValueError):
+        return None
+    if not 0 <= time.time() - inizio < 6 * 3600:
+        return None
+    return {"fase": giro["fase"], "sta_facendo": FASI_DEL_GIRO[giro["fase"]], "inizio": inizio}
 STACK_AL_LAVORO = ("servizio", "stack-al-lavoro.txt")     # la versione dello stack con cui chi lavora e' partito
 # (24/11/2026) Mentre lo stack rifa' da solo delle installazioni i moduli si fermano apposta per qualche minuto: gli
 # avvisi per posta della sorveglianza si trattengono, come fa gia' il ripristino. La pausa e' segnata come sua ("chi"),
@@ -188,7 +216,7 @@ def elenco_esiti(imp: Impianto) -> List[dict]:
         nomi = []
     for n in nomi[:ESITI_TENUTI]:
         e = leggi_json(imp.p(*ESITI, n))
-        if isinstance(e, dict):
+        if isinstance(e, dict) and not passaggio_del_giro(e):
             e.pop("uscita", None)
             e["modulo"] = MODULI_DI_PRIMA.get(e.get("modulo"), e.get("modulo"))
             esiti.append(e)
@@ -591,7 +619,7 @@ def genera_stato(imp: Impianto) -> dict:
                   "nuove": stack_nuove, "cambiano": stack_cambiano},
         "radice": imp.radice, "impianto": imp.file or "",
         "fermo": bool(errori), "errori": errori[:30], "avvisi": list(s.avvisi)[:30],
-        "moduli": moduli, "esiti": esiti,
+        "moduli": moduli, "esiti": esiti, "giro": giro_in_corso(imp),
         # i controlli del server fatti dall'ultimo giro di sorveglianza (vigilanza.py), e la pausa degli avvisi
         "controlli": [x for x in (sorvegliato.get("server") or []) if isinstance(x, dict) and x.get("id")][:20],
         "controllati": int(sorvegliato.get("quando") or 0),

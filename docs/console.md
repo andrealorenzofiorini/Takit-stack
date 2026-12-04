@@ -638,6 +638,10 @@ stesso nome c'è sia qui sia caricato sia fuori, vale quello più vicino: su que
 5. "Fai il collaudo del server".
 6. Il riepilogo: una riga per ogni cosa fatta, con ✔ o ✖, e quello che non ha installato con il perché.
 
+Mentre va, il Riepilogo dice a che punto è ("Aggiornamento in corso: sta facendo ..."). Tra le ultime operazioni
+restano i passi veri (il backup, lo stack, il collaudo) e, per ultimo, il riepilogo: i passaggi con cui il giro si
+rimette in coda non si vedono (2.0.1), a meno che uno vada male.
+
 Non fa niente di suo: mette in coda gli stessi pulsanti che si premerebbero a mano (`strumenti/aggiorna_tutto.py`), e
 tra un passo e l'altro si rimette in coda in fondo. A che punto è sta in `aggiorna-tutto.json`, tra i file di lavoro:
 regge anche la ripartenza della console dopo l'aggiornamento dello stack. Ogni passo compare tra le ultime

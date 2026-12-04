@@ -9,7 +9,7 @@ name: Laboratorio automatico
 
 on:
   push:
-    branches: [main, collegamento]
+    branches: [main, collegamento, rifiniture]
 
 permissions:
   contents: read
@@ -220,6 +220,9 @@ jobs:
         run: |
           sudo sh -c 'umask 022; git clone -q --branch prova /srv/takit-origine.git /tmp/nuova'
           sudo sed -i '1i # riga aggiunta dalla prova automatica: cambia il file dei servizi' /tmp/nuova/moduli/ingresso/servizi/compose.yaml
+          # la versione finta ha anche il suo numero: a chi amministra si dice quello, non il codice di git (4/12/2026)
+          sudo sed -i 's/^VERSIONE = ".*"$/VERSIONE = "99.0.0"/' /tmp/nuova/console/takit_console.py
+          grep -c '^VERSIONE = "99.0.0"$' /tmp/nuova/console/takit_console.py
           sudo git -C /tmp/nuova -c user.name=prova -c user.email=prova@prova.test commit -qam "Versione finta per la prova di aggiornamento"
           sudo git -C /tmp/nuova push -q origin prova
           sudo git -C /tmp/nuova log --oneline -2
@@ -242,6 +245,9 @@ jobs:
                   e = json.load(g)
               if e.get("azione") == "aggiorna-tutto":
                   giri.append(e)
+              if any(r.lstrip().startswith("Container ") for r in e.get("uscita", "").splitlines()) and e.get("codice") == 0:
+                  print(f"ERRORE: nel risultato di {e.get('nome')} ci sono le righe di avanzamento di Docker")
+                  sys.exit(1)
                   print(f"-- {e.get('utente')}, codice {e.get('codice')}: " + e.get("uscita", "").split("== In breve")[-1].strip()[:300])
           if os.path.exists(segno):
               print("ERRORE: dopo 25 minuti il giro di aggiornamento non e' finito:", open(segno).read())
@@ -249,7 +255,7 @@ jobs:
           ultimo = giri[-1]
           print("\n" + ultimo.get("uscita", ""))
           testo = ultimo.get("uscita", "")
-          for serve in ("✔ Backup prima di cominciare", "✔ Aggiornamento dello stack: Stack aggiornato dalla versione",
+          for serve in ("✔ Backup prima di cominciare", "✔ Aggiornamento dello stack: Stack aggiornato dalla versione 2.", " alla 99.0.0.",
                         "✔ Collaudo del server", "rifatta da sola dopo l'aggiornamento dello stack"):
               if serve not in testo:
                   print(f"ERRORE: nel riepilogo manca: {serve}")

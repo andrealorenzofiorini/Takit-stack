@@ -1353,3 +1353,26 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   nessun gateway vero, nessun relay vero, nessuna installazione fatta da un'altra persona; Collegamento e Revisione
   sono entrati lo stesso giorno. Il repository e' ancora privato e l'unico server e' il laboratorio: il numero non
   espone nessuno. Prima di renderlo pubblico quelle prove vanno fatte.
+
+**Rifiniture senza funzioni nuove: `2.0.1` (4/12/2026).**
+
+- Andrea: "senza mettere nuove funzioni, possiamo rendere qualcosa piu' fluido e meno macchinoso? Rifiniamo dove
+  possiamo". Proposti otto punti; ha detto di fare i primi sei, e per il settimo ha deciso: "l'installazione va in
+  automatico sui moduli necessari e rimane a decisione dell'utente sui moduli aggiuntivi" (da fare, sara' la 2.1.0).
+- Che cosa cambia per chi amministra:
+  1. "Stack aggiornato dalla versione 2.0.0 alla 2.0.1", non piu' i codici di git; il collaudo dice "stack 2.0.1
+     (codice)". Se il numero non cambia (documenti, prove) lo dice com'e'.
+  2. Il giro "Aggiorna tutto" lascia tra le ultime operazioni i passi veri e il riepilogo, non piu' cinque voci
+     uguali; mentre va, il Riepilogo dice a che punto e'.
+  3. Le righe con cui Docker dice a che punto e' ogni contenitore non escono piu' nei risultati; si vedono se Docker
+     non riesce.
+  4. "Controlla le schede", e quindi il collaudo, non elenca piu' le note per chi sviluppa i moduli.
+  5. Pagina Sistema: "Aggiorna tutto" e' il pulsante grande (prima la pagina lo metteva tra le azioni delicate, in
+     fondo e chiuso: errore della 2.0.0, a Andrea era stato detto "il primo pulsante"); i passi singoli e gli
+     strumenti di chi cura lo stack stanno in un elenco chiuso. Da qui un pulsante in evidenza resta grande anche se
+     chiede conferma.
+  6. `README.md` riscritto (diceva ancora "tappa 0", "niente e' mai stato acceso su una macchina") e
+     `docs/installazione.md`: la guida di una pagina per chi installa da zero. **Mai seguita da un'altra persona.**
+- Lasciato com'e', per scelta di Andrea: ogni commit su `main` fa comparire "c'e' una versione nuova".
+- Da fare, non in questa versione: i moduli necessari che si installano da soli (2.1.0); dire che cosa premere per
+  una versione che aspetta la prova su una copia, e la soglia di memoria della prova di notte (Authentik 2026.11).

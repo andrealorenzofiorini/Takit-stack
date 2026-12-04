@@ -44,12 +44,11 @@ import takit_console as console  # noqa: E402
 from impianto import (Impianto, carica_stack, e_installato, in_uso, leggi_impianto, leggi_installati, leggi_json,  # noqa: E402
                       moduli_in_uso, scrivi_json)
 
-UTENTE = "takit-aggiorna-tutto"         # chi "preme" i passi del giro: cosi' si distinguono da una persona
-FILE = ("aggiorna-tutto.json",)
+UTENTE = console.UTENTE_AGGIORNA_TUTTO  # chi "preme" i passi del giro: cosi' si distinguono da una persona
+FILE = console.GIRO_DI_AGGIORNAMENTO
 GIRI_MASSIMI = 30                       # quante volte ci si rimette in coda ad aspettare gli altri lavori
 VECCHIO = 6 * 3600                      # un giro rimasto a meta' da piu' di cosi' non blocca il pulsante
-FASI = {"backup": "il backup", "stack": "l'aggiornamento dello stack", "controllo": "il controllo delle versioni nuove",
-        "fine": "gli aggiornamenti dei moduli e il collaudo"}
+FASI = console.FASI_DEL_GIRO
 
 
 def lavori_in_coda(imp: Impianto) -> List[dict]:
