@@ -12,6 +12,7 @@ Uso
 Solo libreria standard di Python.
 """
 import argparse
+import calendar
 import hashlib
 import json
 import os
@@ -99,12 +100,14 @@ def annota_le_versioni(s, imp: Impianto, installati: Dict[str, dict]) -> Dict[st
     return nuove
 
 
-def annota_una_nuova_installazione(imp: Impianto, mid: str, m: dict) -> str:
-    """Un modulo che si installa adesso prende la versione provata con lo stack di adesso, e la si annota: da
-    qui in poi cambia solo con "Aggiorna alla ..."."""
+def annota_una_nuova_installazione(imp: Impianto, mid: str, m: dict, versione: str = "") -> str:
+    """Un modulo che si installa adesso prende la versione scelta dal motore (l'ultima pubblicata e assestata, se
+    passa il controllo di compatibilita') o, senza, quella di riserva scritta nella scheda; la si annota: da qui in
+    poi cambia solo con "Aggiorna alla ..."."""
+    versione = versione if versione and RE_VERSIONE.match(versione) else m["versione"]["provata"]
     scelte = leggi_json(imp.p(*VERSIONI))
-    scrivi_json(imp.p(*VERSIONI), dict(scelte if isinstance(scelte, dict) else {}, **{mid: m["versione"]["provata"]}), 0o644)
-    return m["versione"]["provata"]
+    scrivi_json(imp.p(*VERSIONI), dict(scelte if isinstance(scelte, dict) else {}, **{mid: versione}), 0o644)
+    return versione
 
 
 def installata(imp: Impianto, mid: str, m: dict) -> str:
@@ -225,6 +228,84 @@ def versione_del_rilascio(etichetta, togli: str = "") -> str:
     return versione if RE_VERSIONE.match(versione) and re.match(r"^\d", versione) and not RE_PROVA.search(versione) else ""
 
 
+# (4/12/2026, Andrea: "le nuove installazioni devono sempre partire dalle versioni piu' recenti pubblicate", e alla
+# domanda "l'ultima uscita o l'ultima uscita da almeno tre giorni" ha scelto la seconda.) Un modulo che si installa
+# per la prima volta parte dalla versione piu' nuova che e' rimasta senza correzioni per questi giorni. Non basta
+# "pubblicata da tre giorni": TAK Portal tra l'1 e il 3/12/2026 ha pubblicato cinque versioni, ognuna per correggere
+# la precedente, e il 4/12 "la piu' nuova con almeno tre giorni" sarebbe stata la 2.1.0, cioe' proprio quella con i
+# difetti corretti dopo.
+GIORNI_SENZA_CORREZIONI = 3
+
+
+def quando_pubblicato(rilascio: dict) -> float:
+    """Quando e' stato pubblicato un rilascio (secondi), 0 se GitHub non lo dice in un modo che capisco."""
+    try:
+        return float(calendar.timegm(time.strptime(str(rilascio.get("published_at"))[:19], "%Y-%m-%dT%H:%M:%S")))
+    except (ValueError, TypeError, OverflowError):
+        return 0.0
+
+
+def rilasci_su_github(base: str, progetto: str, togli: str = "", quanti: int = 30) -> Tuple[List[Tuple[str, float]], str]:
+    """Gli ultimi rilasci di un progetto (non le bozze, non le prove): [(versione, quando pubblicata)], e "" oppure
+    perche' non si sanno."""
+    richiesta = urllib.request.Request(f"{base}/repos/{progetto}/releases?per_page={quanti}",
+                                       headers={"User-Agent": "takit-stack", "Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(richiesta, timeout=20) as r:
+            rilasci = json.loads(r.read(16 << 20).decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return [], f"GitHub risponde {e.code}"
+    except (OSError, ValueError):
+        return [], "GitHub non risponde"
+    if not isinstance(rilasci, list):
+        return [], "GitHub non dice quali sono i rilasci"
+    versioni = [(v, q) for v, q in ((versione_del_rilascio(r.get("tag_name"), togli), quando_pubblicato(r)) for r in rilasci
+                                    if isinstance(r, dict) and not r.get("draft") and not r.get("prerelease")) if v]
+    if not versioni:
+        return [], "tra gli ultimi rilasci nessuno ha un nome che capisco"
+    return versioni, ""
+
+
+def assestata(rilasci: List[Tuple[str, float]], giorni: float = GIORNI_SENZA_CORREZIONI, passo: int = 0,
+              adesso: float = 0.0) -> str:
+    """La versione piu' nuova rimasta senza correzioni per almeno "giorni" giorni: pubblicata da almeno tanto, e senza
+    che entro quei giorni ne sia uscita una piu' alta (della stessa versione principale, se la scheda dice quanti
+    numeri la fanno: una principale nuova non e' la correzione di quella di prima). "" se non ce n'e' nessuna, o se
+    GitHub non dice le date."""
+    adesso, soglia, migliore = adesso or time.time(), giorni * 86400.0, ""
+    for versione, quando in rilasci:
+        if not quando or adesso - quando < soglia:
+            continue
+        if any(q and 0 <= q - quando < soglia and piu_nuova(v, versione)
+               and (not passo or principale(v, passo) == principale(versione, passo)) for v, q in rilasci):
+            continue
+        if not migliore or piu_nuova(versione, migliore):
+            migliore = versione
+    return migliore
+
+
+def per_una_installazione_nuova(base: str, m: dict) -> Tuple[List[str], str]:
+    """Le versioni da cui far partire un modulo che si installa adesso, dalla preferita in giu', tutte piu' nuove di
+    quella di riserva scritta nella scheda: l'ultima assestata e, se e' di una versione principale nuova, anche
+    l'ultima assestata della principale di quella di riserva (Authentik: la principale nuova puo' chiedere una prova
+    che alla prima installazione non si fa). ([], perche') se non c'e' niente di piu' nuovo o non si sa."""
+    riserva, dove = str(m["versione"]["provata"]), m["versione"].get("novita") or {}
+    if not dove.get("github"):
+        return [], ""
+    passo = int(dove.get("passo") or 0)
+    rilasci, errore = rilasci_su_github(base, dove["github"], dove.get("togli", ""), RILASCI_CON_IL_PASSO if passo else RILASCI_GUARDATI)
+    if errore:
+        return [], f"non so qual è l'ultima versione pubblicata ({errore})"
+    candidate = [assestata(rilasci, passo=passo)]
+    if passo:
+        candidate.append(assestata([(v, q) for v, q in rilasci if principale(v, passo) == principale(riserva, passo)], passo=passo))
+    scelte: List[str] = []
+    for versione in candidate:
+        if versione and versione not in scelte and piu_nuova(versione, riserva):
+            scelte.append(versione)
+    return scelte, ""
+
+
 def ultima_su_github(base: str, progetto: str, togli: str = "", attuale: str = "", passo: int = 0) -> Tuple[str, str]:
     """La versione piu' nuova di un progetto, per numero, tra i suoi ultimi rilasci (non le bozze, non le prove).
     Restituisce (versione, "") oppure ("", perche' non si sa).
@@ -237,22 +318,10 @@ def ultima_su_github(base: str, progetto: str, togli: str = "", attuale: str = "
     anche una serie vecchia (Node-RED 4.1 accanto alla 5.0, Authentik con le correzioni per le versioni di prima)
     farebbe sembrare l'ultimo un rilascio piu' vecchio di quello installato, e la versione nuova non si vedrebbe."""
     # con il passo serve piu' storia: i rilasci della principale di mezzo possono non essere tra gli ultimi trenta
-    quanti = RILASCI_CON_IL_PASSO if passo else RILASCI_GUARDATI
-    richiesta = urllib.request.Request(f"{base}/repos/{progetto}/releases?per_page={quanti}",
-                                       headers={"User-Agent": "takit-stack", "Accept": "application/vnd.github+json"})
-    try:
-        with urllib.request.urlopen(richiesta, timeout=20) as r:
-            rilasci = json.loads(r.read(16 << 20).decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        return "", f"GitHub risponde {e.code}"
-    except (OSError, ValueError):
-        return "", "GitHub non risponde"
-    if not isinstance(rilasci, list):
-        return "", "GitHub non dice quali sono i rilasci"
-    versioni = [v for v in (versione_del_rilascio(r.get("tag_name"), togli) for r in rilasci
-                            if isinstance(r, dict) and not r.get("draft") and not r.get("prerelease")) if v]
-    if not versioni:
-        return "", "tra gli ultimi rilasci nessuno ha un nome che capisco"
+    rilasci, errore = rilasci_su_github(base, progetto, togli, RILASCI_CON_IL_PASSO if passo else RILASCI_GUARDATI)
+    if errore:
+        return "", errore
+    versioni = [v for v, _ in rilasci]
     if passo and attuale:
         qui = principale(attuale, passo)
         dopo = sorted({principale(v, passo) for v in versioni if principale(v, passo) > qui})

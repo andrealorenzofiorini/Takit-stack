@@ -1196,6 +1196,31 @@ def prova_sulla_copia(imp: Impianto, m: dict, mid: str, versione: str, gancio, a
     return "da-provare", detto or f"si è fermato (codice {codice})"
 
 
+def versione_per_una_installazione_nuova(imp: Impianto, s, m: dict, mid: str, gancio) -> Tuple[str, str]:
+    """Da quale versione parte un modulo che si installa adesso: (versione, come dirlo dopo il numero).
+
+    L'ultima pubblicata rimasta senza correzioni per tre giorni, se passa il controllo di compatibilita' del modulo
+    (quello leggero: non accende niente). Altrimenti quella di riserva scritta nella scheda, dicendo perche'. Con
+    TAKIT_SENZA_ULTIME=1 (le prove, o un server che non deve chiedere niente fuori) vale subito quella di riserva."""
+    riserva = str(m["versione"]["provata"])
+    if os.environ.get("TAKIT_SENZA_ULTIME") == "1":
+        return riserva, ""
+    candidate, perche = aggiornamenti.per_una_installazione_nuova(imp.github, m)
+    if not candidate:
+        return riserva, f" (quella di riserva: {perche})" if perche else ""
+    if not m["versione"].get("prova"):
+        return riserva, f" (quella di riserva: è uscita la {candidate[0]}, ma per questo modulo il controllo di compatibilità non c'è)"
+    giorni = aggiornamenti.GIORNI_SENZA_CORREZIONI
+    for versione in candidate:
+        print(f"  è uscita la {versione}: controllo che vada d'accordo con lo stack...", flush=True)
+        esito, perche = prova_sulla_copia(imp, m, mid, versione, gancio)
+        aggiornamenti.scrivi_la_prova(imp, mid, versione, esito, perche, s.cartella_di[mid])
+        if esito == "compatibile":
+            return versione, f" (l'ultima pubblicata rimasta senza correzioni per {giorni} giorni: il controllo di compatibilità è passato)"
+    return riserva, (f" (quella di riserva: la {candidate[-1]} non ha passato il controllo di compatibilità, "
+                     f"{' '.join(perche.split())[:200] or 'senza dire perché'})")
+
+
 def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool = False) -> int:
     """"Controlla la compatibilita' della versione nuova" (leggero: parte da solo dopo il controllo degli aggiornamenti)
     e "Prova la versione nuova su una copia" (a_fondo: solo a mano, per quello che il controllo leggero non sa dire)."""
@@ -1602,9 +1627,11 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         if mancano:
             print("ERRORE: prima vanno installati: " + ", ".join(mancano) + ".")
             return 2
+        solo = set(installati) | {mid} | {x for x in moduli_in_uso(s, imp) if s.moduli[x]["origine"]["uso"] == "interno"}
         if mid not in installati and aggiornamenti.con_versione(m):
-            # una installazione nuova parte dalla versione provata con lo stack di adesso, cioe' l'ultima uscita
-            # che lo stack conosce; un modulo gia' installato resta alla sua. Per un ripristino (TAKIT_DAL_BACKUP)
+            # (4/12/2026) una installazione nuova parte dall'ultima versione pubblicata e assestata, se va d'accordo
+            # con lo stack, altrimenti da quella di riserva scritta nella scheda (versione_per_una_installazione_nuova);
+            # un modulo gia' installato resta alla sua. Per un ripristino (TAKIT_DAL_BACKUP)
             # vale la versione annotata dal backup: i dati che ci vanno dentro sono di quella.
             annotate = leggi_json(imp.p(*aggiornamenti.VERSIONI))
             dal_backup = (os.environ.get("TAKIT_DAL_BACKUP") == "1" and isinstance(annotate, dict)
@@ -1612,8 +1639,16 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             if dal_backup:
                 print(f"  versione: {annotate[mid]} (quella del backup)", flush=True)
             else:
-                print(f"  versione: {aggiornamenti.annota_una_nuova_installazione(imp, mid, m)}", flush=True)
-        solo = set(installati) | {mid} | {x for x in moduli_in_uso(s, imp) if s.moduli[x]["origine"]["uso"] == "interno"}
+                if os.environ.get("TAKIT_SENZA_ULTIME") != "1":
+                    # i controlli di compatibilita' leggono i file che lo stack scrive per questo server (l'ingresso fa
+                    # leggere il suo a Caddy): si scrivono prima di scegliere, con la versione di riserva; dopo la
+                    # scelta la preparazione qui sotto li riscrive con quella giusta
+                    prepara(imp, esce, zitto=True, solo=solo)
+                    # la cartella dei dati del modulo nasce qui con i permessi di sempre: alcuni controlli ci annotano
+                    # il codice della versione vista, e la creerebbero piu' stretta
+                    os.makedirs(os.path.join(imp.dati, mid), mode=0o750, exist_ok=True)
+                scelta, come = versione_per_una_installazione_nuova(imp, s, m, mid, gancio)
+                print(f"  versione: {aggiornamenti.annota_una_nuova_installazione(imp, mid, m, scelta)}{come}", flush=True)
         codice, _ = prepara(imp, esce, zitto=True, solo=solo)
         if codice:
             print("ERRORE: la preparazione non è riuscita (dominio o profilo mancante).")

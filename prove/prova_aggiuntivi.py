@@ -154,7 +154,7 @@ class RepositoryVero(unittest.TestCase):
         self.assertEqual((m["id"], m["nome"]), ("sistema", "Sistema"))
         self.assertFalse(os.path.exists(os.path.join(RADICE, "moduli", "console")), "il modulo si chiama sistema")
         # prima quello che serve a chi amministra, in fondo gli attrezzi di chi cura lo stack; nessuno in evidenza
-        self.assertEqual([a["id"] for a in m["azioni"]], ["aggiorna-stack", "aggiornamenti", "collaudo", "rapporto", "memoria-di-scambio", "libera-spazio",
+        self.assertEqual([a["id"] for a in m["azioni"]], ["aggiorna-tutto", "aggiorna-stack", "aggiornamenti", "collaudo", "rapporto", "memoria-di-scambio", "libera-spazio",
                                                          "rileggi-indirizzi", "collegamento", "controlla", "piano", "riavvia-server"])
         self.assertFalse([a["id"] for a in m["azioni"] if a.get("evidenza")])
         for a in m["azioni"]:

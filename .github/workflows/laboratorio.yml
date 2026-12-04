@@ -9,7 +9,7 @@ name: Laboratorio automatico
 
 on:
   push:
-    branches: [collegamento]
+    branches: [main, collegamento]
 
 permissions:
   contents: read
@@ -89,8 +89,13 @@ jobs:
           grep -q '^! ' /tmp/collegamento.txt
           ! grep -q '^✔ Questa macchina è raggiungibile' /tmp/collegamento.txt
 
+      # (4/12/2026) Un modulo che si installa per la prima volta parte dall'ultima versione pubblicata rimasta senza
+      # correzioni per tre giorni, se passa il controllo di compatibilita'; altrimenti da quella di riserva della scheda,
+      # dicendo perche' (da qui GitHub puo' anche non rispondere: le macchine di prova condividono gli indirizzi).
       - name: Ingresso
-        run: $PREMI ingresso sistema-installa
+        run: |
+          $PREMI ingresso sistema-installa | tee /tmp/ingresso.txt
+          grep '^  versione: ' /tmp/ingresso.txt
 
       - name: La macchina si fida dei certificati interni
         run: |
@@ -106,7 +111,11 @@ jobs:
           test "$risposta" = "takit: ingresso acceso"
 
       - name: Login unico
-        run: $PREMI identita sistema-installa
+        run: |
+          $PREMI identita sistema-installa | tee /tmp/identita.txt
+          grep '^  versione: ' /tmp/identita.txt
+          echo "== le versioni annotate su questa macchina"
+          sudo cat /var/lib/takit-stack/console/versioni.json; echo
 
       - name: Backup, attivato, fatto e verificato
         run: |
@@ -215,10 +224,38 @@ jobs:
           sudo git -C /tmp/nuova push -q origin prova
           sudo git -C /tmp/nuova log --oneline -2
 
-      - name: Aggiorna lo stack
+      # (4/12/2026) "Aggiorna tutto": un pulsante solo per backup, stack, moduli con una versione nuova compatibile e
+      # collaudo. Qui lo stack ha davvero una versione nuova; i moduli dipende da che cosa e' uscito nel mondo.
+      - name: Aggiorna tutto
         run: |
-          $PREMI sistema aggiorna-stack | tee /tmp/aggiorna.txt
-          grep -q '^✔ Stack aggiornato dalla versione' /tmp/aggiorna.txt
+          $PREMI sistema aggiorna-tutto | tee /tmp/tutto.txt
+          grep -q '^✔ Giro di aggiornamento avviato' /tmp/tutto.txt
+          sudo python3 - <<'PY'
+          import glob, json, os, sys, time
+          segno = "/var/lib/takit-stack/console/aggiorna-tutto.json"
+          fine = time.time() + 1500
+          while os.path.exists(segno) and time.time() < fine:
+              time.sleep(5)
+          giri = []
+          for f in sorted(glob.glob("/var/lib/takit-stack/console/pubblico/esiti/*.json")):
+              with open(f, encoding="utf-8") as g:
+                  e = json.load(g)
+              if e.get("azione") == "aggiorna-tutto":
+                  giri.append(e)
+                  print(f"-- {e.get('utente')}, codice {e.get('codice')}: " + e.get("uscita", "").split("== In breve")[-1].strip()[:300])
+          if os.path.exists(segno):
+              print("ERRORE: dopo 25 minuti il giro di aggiornamento non e' finito:", open(segno).read())
+              sys.exit(1)
+          ultimo = giri[-1]
+          print("\n" + ultimo.get("uscita", ""))
+          testo = ultimo.get("uscita", "")
+          for serve in ("✔ Backup prima di cominciare", "✔ Aggiornamento dello stack: Stack aggiornato dalla versione",
+                        "✔ Collaudo del server", "rifatta da sola dopo l'aggiornamento dello stack"):
+              if serve not in testo:
+                  print(f"ERRORE: nel riepilogo manca: {serve}")
+                  sys.exit(1)
+          sys.exit(0 if ultimo.get("codice") == 0 else 1)
+          PY
 
       - name: L'installazione cambiata si rifa' da sola
         run: |

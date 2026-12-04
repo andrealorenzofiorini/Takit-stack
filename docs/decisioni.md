@@ -1299,3 +1299,36 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   zero). Nessun programma di trasloco.
 - Il ramo `collegamento` (modulo Collegamento, laboratorio automatico) resta fuori da `main` finche' Andrea non
   decide di farlo entrare.
+
+**"Aggiorna tutto"; le nuove installazioni partono dalle versioni piu' recenti; il ramo `collegamento` entra in `main`
+(4/12/2026, `2.0.0-beta.2`).**
+
+- Andrea, dopo l'aggiornamento di TAK Portal alla 2.1.4 (un commit per segnarla "provata", un altro "Aggiorna lo
+  stack", il portale reinstallato): "le nuove installazioni devono sempre partire dalle versioni piu' recenti
+  pubblicate, tutto il sistema degli aggiornamenti e' un po' macchinoso". Alla proposta in tre punti ha risposto
+  "B, vai con tutti e tre i punti e fai entrare il ramo collegamento".
+- **Prima installazione** (punto 1, scelta B: "l'ultima pubblicata da almeno tre giorni"). Realizzata come "l'ultima
+  rimasta senza correzioni per tre giorni": con la regola alla lettera, il 4/12 pomeriggio un server nuovo avrebbe
+  preso TAK Portal 2.1.0, cioe' la versione corretta quattro volte nei due giorni dopo. Detto ad Andrea. Deve
+  passare il controllo di compatibilita' del modulo; altrimenti vale la versione di riserva della scheda, e
+  l'installazione dice perche'. `aggiornamenti.assestata`, `aggiornamenti.per_una_installazione_nuova`,
+  `motore.versione_per_una_installazione_nuova`.
+- **Che cosa non e' cambiato, apposta**: le versioni nuove di un modulo gia' installato si propongono appena escono
+  (Andrea, 19/11: dopo una release di mesh2tak deve poter aggiornare subito). I tre giorni valgono solo per chi
+  installa da zero, che non ha scelto niente.
+- **L'elenco a mano delle versioni provate non si allunga piu'** (punto 3): via l'avviso "non e' tra quelle provate da
+  chi cura lo stack". Il controllo di compatibilita' sul server e il codice annotato la prima volta bastano; chi cura
+  lo stack non deve essere nel giro per ogni versione che esce (Andrea, 23/11: il server deve essere autonomo).
+- **"Aggiorna tutto"** (punto 2): backup, stack, controllo, moduli compatibili, collaudo, riepilogo. E' una fila di
+  pulsanti gia' esistenti messi in coda uno alla volta (`strumenti/aggiorna_tutto.py`), non un secondo modo di
+  aggiornare: quello che riesce a mano riesce da li', e viceversa. Scelte:
+  - se il backup non riesce si ferma; senza backup attivi va avanti e lo scrive nel riepilogo;
+  - un modulo che non si aggiorna non ferma gli altri: il collaudo si fa comunque e il giro finisce con un errore;
+  - l'avviso dello stack "ripartira' il TAK Server, premi di nuovo" viene premuto la seconda volta dal giro: la
+    conferma di "Aggiorna tutto" dice gia' che i telefoni possono scollegarsi;
+  - non parte mai da solo, e il pacchetto del TAK Server resta fuori (va scaricato da tak.gov).
+- **Il ramo `collegamento` in `main`**: modulo Collegamento (provato solo con un relay finto), laboratorio automatico
+  (ora gira anche su `main`, con `[laboratorio]` nel messaggio), certificati interni per le prove, `premi.py`. La
+  prova con un relay vero resta da fare.
+- **Non provato**: una prima installazione vera di TAK Portal, rete radio e Node-RED con la scelta della versione (il
+  laboratorio automatico installa solo ingresso e login); "Aggiorna tutto" su un server con il TAK Server.

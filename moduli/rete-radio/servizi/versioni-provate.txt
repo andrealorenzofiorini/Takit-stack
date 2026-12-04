@@ -2,6 +2,7 @@
 # se il file scaricato per una di queste versioni non ha questa impronta, installa.py si ferma.
 # Una versione che non e' in questo elenco (un aggiornamento autorizzato dalla console) si installa lo stesso, se
 # l'impronta e' quella del SHA256SUMS della sua release: viene annotata la prima volta e pretesa uguale le volte dopo.
+# Dal 4/12/2026 questo elenco non si allunga piu' a mano (vedi moduli/portale/servizi/versioni-provate.txt).
 1.21.0 edfef3d9ca3dd224e82eb20cd23c4ce897ee32ca85523b2ed58c76a5dda10287
 1.22.0 40df9b88fbecbf3cdeb8fb66b0be8116fa0426738cd282f8e3c18c533c9dd1c8
 1.23.0 219ce16fdfad79257f241425187690a86b3332181a88cea907a0664a8c73208c

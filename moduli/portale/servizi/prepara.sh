@@ -55,15 +55,10 @@ else
   rm -rf "$SORGENTE/$V.nuovo/.git" "$SORGENTE/$V"
   mv "$SORGENTE/$V.nuovo" "$SORGENTE/$V"
   printf '%s\n' "$codice" > "$SORGENTE/$V.commit"
-  if grep -q "^$V " "$QUI/versioni-provate.txt"; then
-    echo "  ✔ versione $V scaricata: e' il codice provato con lo stack"
-  else
-    echo "  ✔ versione $V scaricata (codice ${codice:0:12})"
-    # (23/11/2026) una versione che chi cura lo stack non ha ancora provato si installa solo se ha passato il
-    # controllo di compatibilita' su questo server (prova/prova-versione.sh)
-    echo "  ! Questa versione non e' tra quelle provate da chi cura lo stack: si installa perche' ha passato il"
-    echo "    controllo di compatibilita' su questo server."
-  fi
+  # (4/12/2026) Niente piu' "non e' tra quelle provate da chi cura lo stack": una versione si installa perche' ha
+  # passato il controllo di compatibilita' su questo server (prova/prova-versione.sh), e basta quello. L'elenco
+  # versioni-provate.txt non si allunga piu' a mano: resta per le versioni vecchie che ci sono scritte.
+  echo "  ✔ versione $V scaricata (codice ${codice:0:12})"
 fi
 # Il file dei servizi di questo modulo ricalca quello ufficiale. Se questa versione ne porta uno diverso,
 # TAK Portal si accende in un altro modo e accenderlo alla vecchia maniera puo' lasciarlo a meta'.
