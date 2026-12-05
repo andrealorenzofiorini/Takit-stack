@@ -11,7 +11,11 @@
 //   TEMPO <secondi>                  la prima risposta e' arrivata, ma dopo parecchio
 //   AMMINISTRATORE SI | AMMINISTRATORE NO <codice>
 //   CANALI SI | CANALI NO          (la memoria dei canali di chi e' collegato; se non si sa, nessuna riga)
-// Solo libreria standard di Node.
+//   POSTA PRONTA <server> | POSTA SPENTA | POSTA INCOMPLETA | POSTA RIFIUTATA | POSTA NON-RISPONDE <motivo> | POSTA NON-SO
+//                                  (5/12/2026) la posta con cui il portale manda le sue email: si apre il collegamento
+//                                  con il fornitore e ci si presenta con nome utente e chiave, senza mandare niente
+// Solo libreria standard di Node, tranne per la posta: li' si usa nodemailer, la libreria con cui il portale manda
+// davvero (e con le sue stesse scelte, compresa quella di non controllare il certificato del fornitore).
 "use strict";
 const fs = require("fs");
 const dns = require("dns");
@@ -134,4 +138,35 @@ async function tak() {
   }
 }
 
-login().then(tak).then(() => process.exit(0), () => process.exit(0));
+const ACCESO = ["1", "true", "yes", "on"];        // come lo legge TAK Portal (services/env.js)
+async function posta() {
+  if (!ACCESO.includes(String(S.EMAIL_ENABLED || "").trim().toLowerCase())) return console.log("POSTA SPENTA");
+  if (!String(S.SMTP_HOST || "").trim() || !String(S.SMTP_FROM || "").trim()) return console.log("POSTA INCOMPLETA");
+  let nodemailer;
+  try {
+    nodemailer = require(require.resolve("nodemailer", { paths: [cartella, process.cwd()] }));
+  } catch (e) {
+    return console.log("POSTA NON-SO");
+  }
+  // le stesse opzioni di services/email.service.js (getTransport), con tempi brevi
+  const t = nodemailer.createTransport({
+    host: String(S.SMTP_HOST).trim(),
+    port: Number.parseInt(String(S.SMTP_PORT || "587"), 10) || 587,
+    secure: ACCESO.includes(String(S.SMTP_SECURE || "").trim().toLowerCase()),
+    auth: S.SMTP_USER ? { user: String(S.SMTP_USER), pass: String(S.SMTP_PASS || "") } : undefined,
+    tls: { rejectUnauthorized: false },
+    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000,
+  });
+  try {
+    await t.verify();
+    console.log("POSTA PRONTA " + pulito(S.SMTP_HOST));
+  } catch (e) {
+    // del guasto si dice il codice, non il testo: quello del fornitore puo' contenere il nome utente
+    if (e && (e.code === "EAUTH" || e.responseCode === 535)) console.log("POSTA RIFIUTATA");
+    else console.log("POSTA NON-RISPONDE " + pulito((e && e.code) || "errore"));
+  } finally {
+    try { t.close(); } catch (_) { /* niente */ }
+  }
+}
+
+login().then(tak).then(posta).then(() => process.exit(0), () => process.exit(0));

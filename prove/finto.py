@@ -11,6 +11,9 @@ os.environ.setdefault("TAKIT_SENZA_ULTIME", "1")
 # con un Docker finto non arriva mai, e le prove non devono aspettarlo.
 os.environ.setdefault("TAKIT_ATTESA_PRIMO", "1")
 os.environ.setdefault("TAKIT_PAUSA_PRIMO", "0")
+# lo stesso per il controllo della posta del login (5/12/2026)
+os.environ.setdefault("TAKIT_ATTESA_POSTA", "1")
+os.environ.setdefault("TAKIT_PAUSA_POSTA", "0")
 
 INTERFACCE = {
     "formato": 1,

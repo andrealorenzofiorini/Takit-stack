@@ -429,6 +429,33 @@ e mostra, ma l'avviso resta nella console.
 Nella pagina di un pezzo così il pulsante con `id` `attiva` c'è solo quando non è in uso, quello con `id`
 `disattiva` solo quando lo è: sono i due nomi riservati a questo (vedi `contratto-moduli.md`).
 
+**La posta del login e del portale** (`2.2.0`, 5/12/2026). Andrea: in infra-TAK c'è l'opzione che passa la posta ad
+Authentik ("so recovery emails ... use the same relay") e "se la impostiamo possiamo usare il servizio di reporting
+anche di tak portal". Login e portale mandano email da soli, ognuno con le sue impostazioni: lo stack scrive in tutti
+e due quella della pagina "Posta di servizio", senza programmi in più sul server (infra-TAK passa da un Postfix
+locale; qui si va diretti al fornitore, con il collegamento cifrato).
+
+- **Login (Authentik)**: le impostazioni arrivano dal file dei servizi (`AUTHENTIK_EMAIL__*`, sul server e sul
+  lavoratore; Authentik controlla il certificato del fornitore). Con la posta, il motore scrive per Authentik il
+  flusso di **"Password dimenticata?"** (`takit-recupero.yaml`, vedi `motore.blueprint_del_recupero`) e il suo
+  collegamento nella pagina del login; senza, lo toglie. È il flusso d'esempio di Authentik con quattro differenze:
+  chi è stato disattivato non si riattiva cliccando il collegamento (nell'esempio sì: `activate_user_on_success`),
+  finisce con l'uscita, la password nuova segue le regole di partenza di TAK Portal (12 caratteri, maiuscola,
+  minuscola, numero, simbolo), testi ed email in italiano (`moduli/identita/servizi/email`). A un nome che non c'è
+  risponde come agli altri e non manda niente; al massimo 5 email ogni 5 minuti per utente. Il risultato
+  dell'installazione ha la parte "Posta del login" (si presenta al fornitore senza mandare niente); il pulsante
+  "Manda un'email di prova dal login" ne manda una vera a chi riceve gli avvisi.
+- **Portale (TAK Portal)**: `impostazioni.py` scrive le voci di trasporto (`SMTP_*`, `EMAIL_PROVIDER`) sempre come
+  quelle dello stack, e `EMAIL_ENABLED` a `true` solo quando il trasporto cambia: dopo, l'interruttore è di chi
+  amministra il portale. Le altre voci della posta (copie, avvisi sui gruppi) restano sue. Tolta la posta dallo
+  stack, si toglie dal portale solo se quella che c'è è ancora quella messa dallo stack (un segno fuori dalla cartella
+  del portale, `posta-del-portale.json`). "Controlla i collegamenti del portale" dice anche com'è la sua posta, con
+  la sua stessa libreria (nodemailer), senza mandare niente. TAK Portal non controlla il certificato del fornitore
+  (scelta sua, dichiarata nel codice): lo stack lo usa così com'è.
+- **Quando la posta cambia o si toglie** la console rifà da sola l'installazione di login e portale
+  (`posta.CHI_LA_PRENDE_INSTALLANDOSI`, come dopo un aggiornamento dello stack: "lo stack, da solo", avvisi in pausa).
+  Il login si ferma un paio di minuti.
+
 ### I backup fuori dal server, e la loro chiave
 
 Dal `2.0.0-alfa.18`. Un backup che resta sul server non protegge dal guasto più probabile: il disco, o il server

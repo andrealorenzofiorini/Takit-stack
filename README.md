@@ -4,7 +4,7 @@ Un server TAK completo che si installa e si amministra **da una pagina web**, se
 comando. Mette insieme il TAK Server ufficiale, il login unico, il portale per arruolare i telefoni, i backup, la
 sorveglianza e, per chi li vuole, la rete radio LoRa, Node-RED e altro. Nasce dall'esperienza di takit (CNSAS Varese).
 
-**Versione 2.1.x.** Repository ancora privato.
+**Versione 2.2.x.** Repository ancora privato.
 
 ## A che punto è, detto chiaro
 
@@ -43,7 +43,7 @@ aggiungono dalla console solo se servono, e si possono togliere.
 | Portale di arruolamento (TAK Portal) | Dove un volontario chiede l'accesso e riceve il QR | necessario |
 | Sistema, Sorveglianza, Accesso al server | Aggiornare, collaudare, controllare ogni cinque minuti, avvisare | necessario |
 | Backup | Copie cifrate ogni notte, anche fuori dal server | aggiuntivo |
-| Posta di servizio | Gli avvisi per email | aggiuntivo |
+| Posta di servizio | Gli avvisi per email; la stessa posta la usano il login ("Password dimenticata?") e il portale | aggiuntivo |
 | Rete radio (mesh2tak) | Le radio LoRa (Meshtastic) sulla mappa | aggiuntivo |
 | Flussi di dati (Node-RED) | Dati di altri sistemi sulla mappa | aggiuntivo |
 | Federazione | Collegare il server ad altri server TAK | aggiuntivo |
@@ -74,7 +74,7 @@ senza modificare lo stack, anche da un altro repository.
 
 ## Le versioni
 
-Tre numeri (`2.1.3`): il terzo sale a ogni correzione, il secondo quando entra un modulo o una funzione nuova. Sulla
+Tre numeri (`2.2.0`): il terzo sale a ogni correzione, il secondo quando entra un modulo o una funzione nuova. Sulla
 console il numero è in alto nella pagina; "Aggiorna tutto" porta il server all'ultima.
 
 ## Per chi ci lavora

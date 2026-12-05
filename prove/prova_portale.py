@@ -121,7 +121,8 @@ class Impostazioni(unittest.TestCase):
         ambiente.update(in_piu)
         r = subprocess.run([sys.executable, os.path.join(PORTALE, "servizi", "impostazioni.py"), self.file],
                            capture_output=True, text=True, env=ambiente)
-        return r.returncode, r.stdout.strip()
+        # (5/12/2026) la riga sulla posta la guardano le prove della posta (prova_posta_dei_moduli.py)
+        return r.returncode, "\n".join(x for x in r.stdout.split("\n") if x and not x.startswith("POSTA "))
 
     def leggi(self):
         with open(self.file, encoding="utf-8") as f:
@@ -720,7 +721,8 @@ class ProvaDeiCollegamenti(unittest.TestCase):
         return r.stdout.strip().split("\n")
 
     def test_con_la_chiave_e_il_certificato_giusti_passa_tutto(self):
-        self.assertEqual(self.prova(), ["LOGIN PRONTO", "TAK PRONTO 5.8-RELEASE-103", "AMMINISTRATORE SI", "CANALI SI"])
+        # (5/12/2026) e la posta del portale: qui non e' accesa
+        self.assertEqual(self.prova(), ["LOGIN PRONTO", "TAK PRONTO 5.8-RELEASE-103", "AMMINISTRATORE SI", "CANALI SI", "POSTA SPENTA"])
 
     def test_dice_che_cosa_non_va_dal_lato_del_login(self):
         self.impostazioni(AUTHENTIK_TOKEN="un-altra-chiave")
@@ -733,7 +735,7 @@ class ProvaDeiCollegamenti(unittest.TestCase):
 
     def test_dice_che_cosa_non_va_dal_lato_del_tak_server(self):
         self.amministratore, self.memoria = 403, False
-        self.assertEqual(self.prova()[1:], ["TAK PRONTO 5.8-RELEASE-103", "AMMINISTRATORE NO 403", "CANALI NO"])
+        self.assertEqual(self.prova()[1:], ["TAK PRONTO 5.8-RELEASE-103", "AMMINISTRATORE NO 403", "CANALI NO", "POSTA SPENTA"])
         # un certificato che il TAK Server non ha firmato non entra
         self.impostazioni(certificato="estraneo")
         self.assertRegex(self.prova()[1], r"^TAK NON-RISPONDE \S")

@@ -9,7 +9,7 @@ name: Laboratorio automatico
 
 on:
   push:
-    branches: [main, collegamento, rifiniture, due-uno, guida]
+    branches: [main, collegamento, rifiniture, due-uno, guida, posta-moduli]
 
 permissions:
   contents: read
@@ -193,6 +193,102 @@ jobs:
             'https://authentik.prova.test/api/v3/flows/executor/initial-setup/?query=' | head -c 600 | tee /tmp/prima-impostazione.txt; echo
           ! grep -q 'ak-stage-prompt' /tmp/prima-impostazione.txt
           ! grep -q 'password_repeat' /tmp/prima-impostazione.txt
+
+      # (2.2.0, 5/12/2026) La posta dello stack data anche al login, per "Password dimenticata?". Un fornitore di posta
+      # finto (Mailpit, che tiene le email e le fa leggere) con un certificato suo: la macchina se ne fida, i contenitori
+      # del login no (e devono dirlo: Authentik controlla il certificato del fornitore), finche' qui non glielo si dice.
+      - name: Un fornitore di posta finto, cifrato
+        run: |
+          mkdir -p /tmp/posta && cd /tmp/posta
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 2 -subj "/CN=takit prova posta" \
+            -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
+            -addext "subjectKeyIdentifier=hash" 2>/dev/null
+          openssl req -newkey rsa:2048 -nodes -keyout posta.key -out posta.csr -subj "/CN=posta.prova.test" 2>/dev/null
+          printf '%s\n' "subjectAltName=DNS:posta.prova.test" "extendedKeyUsage=serverAuth" "basicConstraints=critical,CA:FALSE" \
+            "keyUsage=critical,digitalSignature,keyEncipherment" "subjectKeyIdentifier=hash" \
+            "authorityKeyIdentifier=keyid,issuer" > estensioni.cnf
+          openssl x509 -req -in posta.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out posta.pem -days 2 \
+            -extfile estensioni.cnf 2>/dev/null
+          chmod 644 posta.key posta.pem ca.pem
+          sudo cp ca.pem /usr/local/share/ca-certificates/takit-prova-posta.crt
+          sudo update-ca-certificates >/dev/null
+          echo "127.0.0.1 posta.prova.test" | sudo tee -a /etc/hosts >/dev/null
+          # dalla macchina: 127.0.0.1; dai contenitori: lo stesso nome, sulla rete dello stack
+          sudo docker run -d --name posta-finta --network takit_default --network-alias posta.prova.test \
+            -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 -v /tmp/posta:/certificati:ro \
+            axllent/mailpit --smtp-tls-cert /certificati/posta.pem --smtp-tls-key /certificati/posta.key --smtp-auth-accept-any
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8025/api/v1/messages >/dev/null && break; sleep 2; done
+          python3 - <<'PY'
+          import smtplib, ssl
+          k = smtplib.SMTP("posta.prova.test", 1025, timeout=15)
+          k.starttls(context=ssl.create_default_context())
+          k.login("prova", "chiave-di-prova")
+          k.quit()
+          print("la posta finta risponde, cifrata, con un certificato di cui la macchina si fida")
+          PY
+
+      # Il pulsante vero della pagina "Posta di servizio": prova, salva, e la console rifa' da sola l'installazione del login
+      - name: Imposta la posta, e il login la prende da solo
+        run: |
+          DOPO=$(date +%s)
+          umask 077; echo chiave-di-prova > /tmp/posta/chiave      # i valori segreti non si scrivono nel comando
+          $PREMI posta imposta --campo server=posta.prova.test --campo porta=1025 --campo utente=prova \
+            --campo-da-file chiave=/tmp/posta/chiave --campo mittente=avvisi@prova.test --campo destinatari=admin@prova.test \
+            | tee /tmp/posta.txt
+          grep -q "La console ne rifà adesso l'installazione, da sola." /tmp/posta.txt
+          sudo python3 /opt/takit-stack/prove/installato_da_solo.py --impianto "$IMPIANTO" --chi takit-dopo-aggiornamento \
+            --dopo "$DOPO" identita | tee /tmp/identita-posta.txt
+          grep -A6 '^== Posta del login' /tmp/identita-posta.txt
+          # i contenitori del login non conoscono l'autorita' finta: Authentik controlla il certificato, e lo deve dire
+          grep -q "il login non riconosce chi ha firmato il certificato del fornitore di posta (posta.prova.test)" /tmp/identita-posta.txt
+          grep -q "✔ nella pagina del login c'è \"Password dimenticata?\"" /tmp/identita-posta.txt
+          echo "== nel file dell'ambiente del motore (la chiave no: sta tra i segreti)"
+          MOTORE_DIR=$(sudo python3 -c 'import sys; sys.path.insert(0, "/opt/takit-stack/strumenti"); import impianto
+          print(impianto.leggi_impianto(sys.argv[1]).motore)' "$IMPIANTO")
+          sudo grep '^TAKIT_POSTA_' "$MOTORE_DIR/ambiente.env"
+          ! sudo grep -q 'chiave-di-prova' "$MOTORE_DIR/ambiente.env"
+
+      - name: Il login manda davvero, e "Password dimenticata?" funziona
+        run: |
+          # solo qui: i contenitori del login si fidano del fornitore finto, come si fidano di quello vero
+          cat > /tmp/posta/fidati.sh <<'SH'
+          p=""
+          for x in /ak-root/.venv/bin/python /ak-root/venv/bin/python /usr/local/bin/python3 /usr/bin/python3; do
+            [ -x "$x" ] && p=$x && break
+          done
+          if command -v update-ca-certificates >/dev/null 2>&1 && [ -d /usr/local/share/ca-certificates ]; then
+            cp /tmp/ca-posta.pem /usr/local/share/ca-certificates/takit-prova-posta.crt
+            update-ca-certificates >/dev/null 2>&1 && echo "  autorita' aggiunta con update-ca-certificates"
+          fi
+          f=$("$p" -c 'import ssl; print(ssl.get_default_verify_paths().cafile or "")')
+          [ -n "$f" ] || f=/etc/ssl/certs/ca-certificates.crt
+          if [ -f "$f" ] && ! grep -qF "$(sed -n 2p /tmp/ca-posta.pem)" "$f"; then
+            cat /tmp/ca-posta.pem >> "$f" && echo "  autorita' aggiunta in fondo a $f"
+          fi
+          # la prova vera: da qui dentro, come fa Django (ssl.create_default_context)
+          "$p" - <<'PY'
+          import smtplib, ssl
+          k = smtplib.SMTP("posta.prova.test", 1025, timeout=15)
+          k.starttls(context=ssl.create_default_context())
+          k.quit()
+          print("  da dentro il contenitore la posta finta e' cifrata, con un certificato di cui ci si fida")
+          PY
+          SH
+          for c in takit-identita-server-1 takit-identita-worker-1; do
+            echo "== $c"
+            sudo docker cp /tmp/posta/ca.pem "$c":/tmp/ca-posta.pem
+            sudo docker exec -u 0 -i "$c" sh < /tmp/posta/fidati.sh
+          done
+          $PREMI identita prova-posta | tee /tmp/prova-posta.txt
+          grep -q "✔ Il login ha consegnato a posta.prova.test un'email di prova per admin@prova.test" /tmp/prova-posta.txt
+          for i in $(seq 1 30); do
+            curl -s http://127.0.0.1:8025/api/v1/messages | grep -q "authentik Test-Email" && break
+            sleep 2
+          done
+          curl -s http://127.0.0.1:8025/api/v1/messages | python3 -c \
+            'import json,sys; print("email arrivate:", [m["Subject"] for m in json.load(sys.stdin)["messages"]])'
+          curl -s http://127.0.0.1:8025/api/v1/messages | grep -q "authentik Test-Email"
+          sudo python3 /opt/takit-stack/prove/recupero_password.py
 
       - name: Backup, attivato, fatto e verificato
         run: |
@@ -395,6 +491,12 @@ jobs:
         run: |
           $PREMI sistema rapporto
           sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*/takit-rapporto.txt 2>/dev/null || find /var/lib/takit-stack/console/pubblico/consegne -type f | head' | head -500
+
+      # (2.2.0) la chiave della posta c'e' tra i segreti del server e negli ambienti del login: nel rapporto non deve esserci
+      - name: Nel rapporto non c'e' la chiave della posta
+        run: |
+          sudo sh -c 'ls -l /var/lib/takit-stack/console/pubblico/consegne/'
+          ! sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*.dato' | grep -a -q 'chiave-di-prova'
 
       - name: Com'e' finita
         if: always()

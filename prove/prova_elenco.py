@@ -267,7 +267,9 @@ class ControlloDellElenco(unittest.TestCase):
         with open(self.docker, "w") as f:
             f.write(f"""#!/bin/bash
 # il primo amministratore (4/12/2026): una domanda a parte, che non entra nel conto delle altre
-case "$*" in *"ak shell"*) echo "primo: P=${{P:-niente}} H=${{H:-niente}}" >> {base}/primo.txt; cat {base}/primo 2>/dev/null; exit 0 ;; esac
+case "$*" in *"ak shell"*) echo "primo: P=${{P:-niente}} H=${{H:-niente}}" >> {base}/primo.txt; cat {base}/primo {base}/posta 2>/dev/null; exit 0 ;; esac
+# la posta del login (5/12/2026): l'email di prova di Authentik
+case "$*" in *"ak test_email"*) echo "$*" >> {base}/prova-email.txt; cat {base}/prova-email 2>/dev/null; exit "$(cat {base}/prova-email-codice 2>/dev/null || echo 0)" ;; esac
 echo "$*" | head -n 1 >> {self.registro}
 case "$1" in
   exec) cat > {base}/programma; echo "ambiente: P=${{P:+c-e}}" >> {self.registro}; cat {self.risposta} 2>/dev/null ;;
@@ -373,6 +375,157 @@ esac
                 self.assertFalse(os.path.exists(dove))
                 self.assertNotIn("Scarica la password", r.stdout)
 
+    # ---- (5/12/2026) la posta del login: "Password dimenticata?" e l'email di prova
+    POSTA = {"TAKIT_POSTA_SERVER": "smtp-relay.brevo.com", "TAKIT_POSTA_PORTA": "587", "TAKIT_POSTA_SICUREZZA": "starttls",
+             "TAKIT_POSTA_MITTENTE": "avvisi@esempio.it", "TAKIT_POSTA_TLS": "true", "TAKIT_POSTA_SSL": "false"}
+
+    def posta(self, esito, recupero="takit-recupero"):
+        with open(os.path.join(self.base, "posta"), "w") as f:
+            f.write("una riga di Authentik\n" + (f"TAKIT-POSTA {esito}\n" if esito else "")
+                    + (f"TAKIT-RECUPERO {recupero}\n" if recupero is not None else ""))
+
+    def dopo(self, **in_piu):
+        self.risponde("PRONTO 3 Varese")
+        return self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached")), **in_piu)
+
+    def test_dopo_l_installazione_dice_com_e_la_posta_del_login(self):
+        self.primo("CAMBIATA")
+        self.posta("PRONTA")
+        r = self.dopo(**self.POSTA)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("== Posta del login\n"
+                      "  ✔ il login manda le email con smtp-relay.brevo.com, da avvisi@esempio.it: il fornitore accetta nome utente e chiave\n"
+                      "  ✔ nella pagina del login c'è \"Password dimenticata?\": chi l'ha scordata ne sceglie una nuova da un'email\n", r.stdout)
+        # dopo il primo amministratore, prima dell'elenco
+        self.assertLess(r.stdout.index("== Primo amministratore del login"), r.stdout.index("== Posta del login"))
+        self.assertLess(r.stdout.index("== Posta del login"), r.stdout.index("== Elenco di utenti e gruppi"))
+        # i problemi si dicono, ma l'installazione resta riuscita: senza posta il login funziona lo stesso
+        for esito, atteso in (("RIFIUTATA", "il fornitore di posta non accetta nome utente e chiave della pagina \"Posta di servizio\""),
+                              ("CERTIFICATO NOME", "il certificato del fornitore di posta non è intestato a smtp-relay.brevo.com, il nome scritto nella pagina \"Posta di servizio\""),
+                              ("CERTIFICATO SCADUTO", "il certificato del fornitore di posta (smtp-relay.brevo.com) è scaduto"),
+                              ("CERTIFICATO AUTORITA", "il login non riconosce chi ha firmato il certificato del fornitore di posta (smtp-relay.brevo.com)"),
+                              ("CERTIFICATO ALTRO", "il login non accetta il certificato del fornitore di posta (smtp-relay.brevo.com)"),
+                              ("NOME", "da dentro il login il nome del fornitore di posta (smtp-relay.brevo.com) non porta da nessuna parte"),
+                              ("NON-RISPONDE", "il fornitore di posta non risponde sulla porta 587"),
+                              ("ALTRO SMTPNotSupportedError", "il collegamento con il fornitore di posta non riesce (SMTPNotSupportedError)"),
+                              ("", "il login non ha ancora risposto")):
+            with self.subTest(esito=esito):
+                self.posta(esito)
+                r = self.dopo(**self.POSTA)
+                self.assertEqual(r.returncode, 0, r.stdout)
+                self.assertIn("  ! " + atteso, r.stdout)
+                self.assertIn(": le email di \"Password dimenticata?\" non partono.", r.stdout)
+        # il collegamento non ancora messo da Authentik, o uno scelto a mano: si aspetta, poi si dice
+        self.posta("PRONTA", recupero="-")
+        r = self.dopo(**self.POSTA)
+        self.assertIn("  ! nella pagina del login \"Password dimenticata?\" non c'è ancora", r.stdout)
+        self.posta("PRONTA", recupero="un-flusso-mio")
+        self.assertIn("porta a un flusso scelto a mano (un-flusso-mio)", self.dopo(**self.POSTA).stdout)
+
+    def test_senza_posta_lo_dice_e_il_collegamento_non_c_e(self):
+        self.primo("CAMBIATA")
+        self.posta("PRONTA", recupero="-")
+        r = self.dopo()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("== Posta del login\n  ! la posta dello stack non è impostata: il login non manda email, e nella sua pagina non c'è\n"
+                      "    \"Password dimenticata?\". Si imposta dalla pagina \"Posta di servizio\": il login la prende da solo.\n", r.stdout)
+        self.assertNotIn("Authentik lo toglie da solo", r.stdout)
+        # tolta la posta, finche' Authentik non rilegge il file il collegamento c'e' ancora: si dice
+        self.posta("PRONTA", recupero="takit-recupero")
+        self.assertIn("il collegamento \"Password dimenticata?\" c'è ancora: Authentik lo toglie da solo", self.dopo().stdout)
+
+    def test_la_prova_della_posta_non_mostra_segreti_ne_testi_del_fornitore(self):
+        with open(os.path.join(LOGIN, "servizi", "posta.sh"), encoding="utf-8") as f:
+            programma = f.read()
+        # si apre il collegamento e ci si presenta, con le impostazioni del passo dell'email: nessuna email parte
+        self.assertIn("b = EmailStage(use_global_settings=True).backend", programma)
+        self.assertIn("b.open()\n    b.close()", programma)
+        self.assertNotIn("send", programma.split("controlla_la_posta_del_login()")[1].split("posta_del_login_in_parole()")[0])
+        # dell'errore si scrive il tipo, mai il testo (quello del fornitore puo' contenere il nome utente)
+        self.assertNotIn("str(e)", programma)
+
+    def prova_email(self, uscita, codice=0, impianto=None, **in_piu):
+        with open(os.path.join(self.base, "prova-email"), "w") as f:
+            f.write(uscita)
+        with open(os.path.join(self.base, "prova-email-codice"), "w") as f:
+            f.write(str(codice))
+        file = os.path.join(self.base, "impianto.json")
+        with open(file, "w") as f:
+            json.dump(impianto if impianto is not None else {"posta": {"server": "smtp-relay.brevo.com", "porta": 587,
+                                                                       "destinatari": ["anna@esempio.it", "bruno@esempio.it"]}}, f)
+        return self.lancia("azioni", "prova-posta.sh", TAKIT_IMPIANTO=file, **in_piu)
+
+    def test_il_pulsante_manda_l_email_di_prova_dal_login(self):
+        r = self.prova_email("Test email sent to anna@esempio.it\n", **self.POSTA)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ Il login ha consegnato a smtp-relay.brevo.com un'email di prova per anna@esempio.it", r.stdout)
+        with open(os.path.join(self.base, "prova-email.txt")) as f:
+            self.assertEqual(f.read(), "exec takit-identita-server-1 ak test_email anna@esempio.it\n")
+        # un errore del fornitore si dice in parole, senza il suo testo
+        r = self.prova_email("Traceback (most recent call last):\n  ...\nsmtplib.SMTPAuthenticationError: (535, b'5.7.8 utente 8a1b2c@smtp-brevo.com')\n",
+                             codice=1, **self.POSTA)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERRORE: l'email di prova non è partita: il fornitore di posta non accetta nome utente e chiave", r.stdout)
+        self.assertNotIn("8a1b2c", r.stdout)
+        for testo, atteso in (("ssl.SSLCertVerificationError: [SSL: CERTIFICATE_VERIFY_FAILED]", "il login non accetta il certificato del fornitore"),
+                              ("socket.gaierror: [Errno -2] Name or service not known", "non porta da nessuna parte"),
+                              ("TimeoutError: timed out", "non risponde sulla porta 587"),
+                              ("dramatiq.results.errors.ResultTimeout: timed out", "il lavoratore del login non ha risposto in tempo")):
+            with self.subTest(testo=testo):
+                r = self.prova_email(testo + "\n", codice=1, **self.POSTA)
+                self.assertEqual(r.returncode, 1)
+                self.assertIn(atteso, r.stdout)
+        # il comando di Authentik dice poco: il perche' lo dice il collegamento, aperto come lo apre il login
+        self.posta("CERTIFICATO AUTORITA")
+        r = self.prova_email("dramatiq.results.errors.ResultTimeout: timed out\n", codice=1, **self.POSTA)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERRORE: l'email di prova non è partita: il login non riconosce chi ha firmato il certificato del "
+                      "fornitore di posta (smtp-relay.brevo.com).", r.stdout)
+        self.posta("PRONTA")                      # il collegamento si apre: resta quello che ha detto il comando
+        r = self.prova_email("dramatiq.results.errors.ResultTimeout: timed out\n", codice=1, **self.POSTA)
+        self.assertIn("il lavoratore del login non ha risposto in tempo", r.stdout)
+        # senza posta non si prova nemmeno
+        os.unlink(os.path.join(self.base, "prova-email.txt"))
+        r = self.prova_email("Test email sent to anna@esempio.it\n")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("! La posta dello stack non è impostata", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.base, "prova-email.txt")))
+
+    def test_la_scheda_e_il_file_dei_servizi_danno_la_posta_al_login(self):
+        import json as _json
+        with open(os.path.join(LOGIN, "modulo.json"), encoding="utf-8") as f:
+            scheda = _json.load(f)
+        self.assertEqual([a["id"] for a in scheda["azioni"]][-1], "prova-posta")
+        self.assertIn("posta", scheda["usa_se_presente"])
+        self.assertNotIn("POSTA_PASSWORD", scheda["segreti"])            # sono della posta: il login non li crea
+        with open(os.path.join(LOGIN, "servizi", "compose.yaml"), encoding="utf-8") as f:
+            servizi = f.read()
+        for riga in ("AUTHENTIK_EMAIL__HOST: ${TAKIT_POSTA_SERVER:-localhost}", "AUTHENTIK_EMAIL__PORT: ${TAKIT_POSTA_PORTA:-25}",
+                     "AUTHENTIK_EMAIL__USERNAME: ${POSTA_UTENTE:-}", "AUTHENTIK_EMAIL__PASSWORD: ${POSTA_PASSWORD:-}",
+                     "AUTHENTIK_EMAIL__USE_TLS: ${TAKIT_POSTA_TLS:-false}", "AUTHENTIK_EMAIL__USE_SSL: ${TAKIT_POSTA_SSL:-false}",
+                     "AUTHENTIK_EMAIL__FROM: ${TAKIT_POSTA_MITTENTE:-authentik@localhost}",
+                     "- ${TAKIT_RADICE:?}/moduli/identita/servizi/email:/templates/takit:ro"):
+            with self.subTest(riga=riga):
+                self.assertEqual(servizi.count(riga), 2)                       # sul server e sul lavoratore
+        for da, a in (("  identita-server:", "  identita-worker:"), ("  identita-worker:", "  identita-ldap:")):
+            self.assertIn("AUTHENTIK_EMAIL__PASSWORD", servizi[servizi.index(da):servizi.index(a)])
+        self.assertNotIn("AUTHENTIK_EMAIL", servizi[servizi.index("  identita-ldap:"):])
+        # il modello dell'email: in italiano, con il collegamento e la scadenza; e' quello scritto nel file del motore
+        sys.path.insert(0, os.path.join(RADICE, "strumenti"))
+        import motore
+        cartella = os.path.join(LOGIN, "servizi", "email")
+        self.assertTrue(motore.MODELLO_RECUPERO.startswith("takit/"))
+        for nome in (motore.MODELLO_RECUPERO[len("takit/"):], motore.MODELLO_RECUPERO[len("takit/"):].replace("html", "txt")):
+            with self.subTest(nome=nome):
+                with open(os.path.join(cartella, nome), encoding="utf-8") as f:
+                    modello = f.read()
+                for pezzo in ("{{ url }}", "{{ user.username }}", "{{ expires|timeuntil }}", "Se non l'hai chiesto tu"):
+                    self.assertIn(pezzo, modello)
+                self.assertEqual(modello.count("{% block"), modello.count("{% endblock"))
+                self.assertEqual(os.stat(os.path.join(cartella, nome)).st_mode & 0o044, 0o044)   # lo legge Authentik
+        with open(os.path.join(cartella, "recupero-password.html"), encoding="utf-8") as f:
+            self.assertIn('{% extends "email/base.html" %}', f.read())
+
     def test_la_scheda_e_il_file_dei_servizi_passano_la_password_solo_al_primo_avvio(self):
         import json
         with open(os.path.join(LOGIN, "modulo.json"), encoding="utf-8") as f:
@@ -393,7 +546,8 @@ esac
         ambiente = {"PATH": os.environ["PATH"], "TAKIT_SEGRETI": self.segreti, "TAKIT_DOCKER": self.docker,
                     "TAKIT_ATTESA_ELENCO": "2", "TAKIT_PAUSA_ELENCO": "0", "TAKIT_PAUSA_RIAVVIO": "0", "TAKIT_ATTESA_RIAVVIO": "4",
                     "TAKIT_LOGIN_QUI": "http://127.0.0.1:9",               # senza un login finto, il login non risponde
-                    "TAKIT_ATTESA_PRIMO": "1", "TAKIT_PAUSA_PRIMO": "0", "TAKIT_DOMINIO": "esempio.it"}
+                    "TAKIT_ATTESA_PRIMO": "1", "TAKIT_PAUSA_PRIMO": "0", "TAKIT_DOMINIO": "esempio.it",
+                    "TAKIT_ATTESA_POSTA": "2", "TAKIT_PAUSA_POSTA": "0"}
         ambiente.update(in_piu)
         return subprocess.run(["bash", os.path.join(LOGIN, *file)], capture_output=True, text=True, env=ambiente)
 

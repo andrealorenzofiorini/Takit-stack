@@ -28,7 +28,10 @@
      "file": "azioni/controlla-elenco.sh", "argomenti": []},
     {"id": "riavvia-elenco", "nome": "Fai ripartire l'elenco di utenti e gruppi",
      "descrizione": "È il rimedio quando l'elenco non accetta più il TAK Server: lo fa ripartire e lo ricontrolla. Per qualche secondo il TAK Server non legge utenti e gruppi. Lo stack lo preme anche da solo, se l'elenco non va da dieci minuti.",
-     "file": "azioni/riavvia-elenco.sh", "argomenti": []}
+     "file": "azioni/riavvia-elenco.sh", "argomenti": []},
+    {"id": "prova-posta", "nome": "Manda un'email di prova dal login",
+     "descrizione": "Il login manda, con la posta della pagina Posta di servizio, un'email di prova a chi riceve gli avvisi dello stack. È la stessa strada delle email di \"Password dimenticata?\": se questa arriva, arrivano anche quelle.",
+     "file": "azioni/prova-posta.sh", "argomenti": []}
   ],
   "versione": {"variabile": "IDENTITA_VERSIONE", "provata": "2026.8.6", "novita": {"github": "goauthentik/authentik", "togli": "version/", "passo": 2},
                "prova": {"file": "prova/prova-versione.sh", "minuti": 2, "a_fondo": {"memoria_mb": 1600, "minuti": 45, "di_notte": true}}}

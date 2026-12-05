@@ -10,6 +10,7 @@ set -uo pipefail
 : "${TAKIT_SEGRETI:?manca TAKIT_SEGRETI: questo file lo lancia il motore}"
 source "$(cd "$(dirname "$0")" && pwd)/elenco/controlla.sh"
 source "$(cd "$(dirname "$0")" && pwd)/primo-amministratore.sh"
+source "$(cd "$(dirname "$0")" && pwd)/posta.sh"
 
 # Chi entra per primo, e come: si dice subito, prima dell'elenco, che puo' finire in piu' modi.
 primo_amministratore_detto() {
@@ -55,6 +56,8 @@ primo_amministratore_detto() {
   esac
 }
 primo_amministratore_detto
+# la posta del login e "Password dimenticata?" (5/12/2026): dice com'e', non fa fallire l'installazione
+posta_del_login
 
 echo "== Elenco di utenti e gruppi"
 echo "  aspetto che Authentik applichi il file dell'elenco (al primo avvio servono alcuni minuti)..."

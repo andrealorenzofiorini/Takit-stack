@@ -645,6 +645,28 @@ def file_sicuro(cartella: str, file: str) -> Tuple[str, str]:
             return "", f"{os.path.relpath(x, vera)} puo' essere cambiato da altri utenti del server: non lo lancio"
     return percorso, ""
 
+def posta_per_i_moduli(imp: Impianto) -> Optional[dict]:
+    """La posta dello stack, se la possono usare anche i programmi dei moduli che mandano email da soli (il login per
+    "Password dimenticata?", il portale per le sue email): impostata, e verso un fornitore con il collegamento cifrato.
+    Una posta "senza cifratura" va per forza a un programma di questo stesso server (127.0.0.1), che da dentro un
+    contenitore non si raggiunge con quel nome: per i moduli e' come non averla."""
+    p = imp.posta
+    return p if p and p.get("sicurezza") in ("starttls", "ssl") else None
+
+
+def voci_della_posta(imp: Impianto) -> Dict[str, str]:
+    """Le impostazioni non segrete della posta per i file dei servizi e per i loro programmi (5/12/2026). Nome utente e
+    chiave del fornitore restano tra i segreti: POSTA_UTENTE e POSTA_PASSWORD. Senza posta per i moduli: niente."""
+    p = posta_per_i_moduli(imp)
+    if not p:
+        return {}
+    return {"TAKIT_POSTA_SERVER": p["server"], "TAKIT_POSTA_PORTA": str(p["porta"]),
+            "TAKIT_POSTA_SICUREZZA": p["sicurezza"], "TAKIT_POSTA_MITTENTE": p["mittente"],
+            # per chi vuole due interruttori (Authentik): cifratura dopo il saluto (porta 587) o da subito (465)
+            "TAKIT_POSTA_TLS": "true" if p["sicurezza"] == "starttls" else "false",
+            "TAKIT_POSTA_SSL": "true" if p["sicurezza"] == "ssl" else "false"}
+
+
 def ambiente_azione(imp: Impianto, mid: str, cartella: str, utente: str,
                     in_piu: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """Quello che un file lanciato sa del posto in cui gira. Niente altro passa dall'ambiente di chi lavora."""
@@ -659,6 +681,7 @@ def ambiente_azione(imp: Impianto, mid: str, cartella: str, utente: str,
     }
     if pagina_del_modulo(imp, mid):
         ambiente["TAKIT_PAGINA"] = pagina_del_modulo(imp, mid)
+    ambiente.update(voci_della_posta(imp))
     ambiente.update(ambiente_delle_risposte(risposte_del_modulo(imp, mid)))
     ambiente.update(in_piu or {})
     return ambiente

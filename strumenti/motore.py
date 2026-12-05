@@ -37,8 +37,8 @@ from impianto import (RIMANDATA, Impianto, almeno, ambiente_delle_risposte, cari
                       da_contare_nei_servizi, impronte_dei_servizi,
                       di_sistema, domande_senza_risposta, e_installato, interfacce_pronte,
                       file_sicuro, ha_servizi, leggi_impianto, leggi_installati, leggi_json, leggi_segreti,
-                      moduli_aggiuntivi, moduli_in_uso, nome_della_pagina, pagina_del_modulo, risposte_del_modulo,
-                      scrivi, scrivi_json)
+                      moduli_aggiuntivi, moduli_in_uso, nome_della_pagina, pagina_del_modulo, posta_per_i_moduli,
+                      risposte_del_modulo, scrivi, scrivi_json, voci_della_posta)
 
 PROGETTO = "takit"
 # I moduli con servizi di sistema (formato 8) si comandano con systemd. Le prove mettono qui due programmi finti.
@@ -283,6 +283,12 @@ CARTELLA_LOGIN, FILE_LOGIN = "login", "takit-pagine-protette.yaml"
 # Il collegamento "Hai bisogno di un account? Registrati." nella pagina del login sta in un file suo: se Authentik
 # non riuscisse ad applicarlo, le pagine protette (l'altro file) restano com'erano.
 FILE_REGISTRAZIONE, FLUSSO_REGISTRAZIONE = "takit-registrazione.yaml", "takit-registrazione"
+# "Password dimenticata?" nella pagina del login (5/12/2026): c'e' solo se la posta dello stack e' impostata, perche'
+# il login manda il collegamento per scegliere una password nuova con quella. Anche questo in un file suo.
+FILE_RECUPERO, FLUSSO_RECUPERO = "takit-recupero.yaml", "takit-recupero"
+# il modello dell'email, in italiano: sta nella cartella "email" del modulo del login, che Authentik vede in
+# /templates/takit (vedi moduli/identita/servizi/compose.yaml)
+MODELLO_RECUPERO = "takit/recupero-password.html"
 GRUPPO_AMMINISTRATORI = "authentik Admins"
 # Il marchio (logo, iconcina, sfondo, icone delle applicazioni, colori): i file stanno nella cartella "marca" dello
 # stack. L'ingresso li pubblica cosi' come sono sotto l'indirizzo del login, e un terzo file per Authentik gli dice
@@ -423,6 +429,201 @@ def blueprint_della_registrazione(pagina: Optional[dict]) -> str:
         "        - email",
         "        - username",
         "      enrollment_flow: !KeyOf registrazione"]) + "\n"
+
+
+def blueprint_del_recupero(attivo: bool) -> str:
+    """Il file che mette (o toglie) nella pagina del login "Password dimenticata?".
+
+    (5/12/2026, Andrea: in infra-TAK c'e' l'opzione che passa la posta ad Authentik "so recovery emails ... use the same
+    relay") Il flusso e' quello d'esempio di Authentik (blueprints/example/flows-recovery-email-verification.yaml,
+    uguale nella 2026.8.7 e nella 2026.11.0), con quattro differenze volute:
+      1. activate_user_on_success: false. Nell'esempio e' true: chi riceve l'email ed e' stato disattivato (TAK Portal
+         disattiva un utente con is_active=false) si riattiverebbe da solo, cliccando il collegamento. Letto sul
+         sorgente 2026.11.0: l'identificazione trova anche gli utenti disattivati (stages/identification/stage.py,
+         get_user) e nessun passo del flusso lo controlla. Cosi' un utente disattivato puo' al massimo cambiare la
+         password di un account che resta spento.
+      2. finisce con l'uscita, non con l'ingresso: si entra poi con la password nuova. Un ingresso alla fine riprende
+         la pagina da cui si era partiti, e arrivando dal collegamento dell'email (che il fornitore fa passare dal suo
+         contatore dei clic) il browser non manda il biscotto dell'avamposto: risposta 400. Lo documenta infra-TAK,
+         che lo ha visto sui suoi server con Brevo (agosto 2026).
+      3. la password nuova segue le stesse regole che TAK Portal usa di partenza: almeno 12 caratteri, una maiuscola,
+         una minuscola, un numero, un simbolo.
+      4. testi e email in italiano (il modello dell'email sta in moduli/identita/servizi/email).
+    L'identificazione "finge che l'utente esista" (pretend_user_exists, il valore di Authentik): a chi scrive un nome
+    che non c'e' risponde come agli altri, e non parte nessuna email. Authentik limita le email a 5 ogni 5 minuti per
+    utente. Senza posta il flusso si toglie, e con lui il collegamento (il campo torna vuoto da solo:
+    on_delete=SET_DEFAULT, come per la registrazione)."""
+    testa = ["# Scritto dal motore di takit-stack. Non modificare a mano: alla prossima preparazione viene riscritto.",
+             "# Authentik lo legge e lo applica da solo.",
+             "version: 1",
+             "metadata:",
+             "  name: takit - password dimenticata",
+             "  labels:",
+             '    blueprints.goauthentik.io/description: "Password dimenticata? nella pagina del login. Lo scrive il motore."',
+             "entries:"]
+    passi = [("authentik_stages_identification.identificationstage", "identificazione"),
+             ("authentik_stages_email.emailstage", "email"),
+             ("authentik_stages_prompt.promptstage", "nuova-password"),
+             ("authentik_stages_user_write.userwritestage", "scrivi"),
+             ("authentik_stages_user_logout.userlogoutstage", "esci")]
+    if not attivo:
+        r = testa + ["  # la posta dello stack non e' impostata: il login non potrebbe mandare l'email, quindi il collegamento",
+                     "  # non c'e'. Prima il flusso (con lui vanno via i suoi legami), poi i suoi pezzi.",
+                     "  - model: authentik_flows.flow",
+                     "    state: absent",
+                     "    identifiers:",
+                     f"      slug: {FLUSSO_RECUPERO}"]
+        for modello, nome in passi:
+            r += [f"  - model: {modello}", "    state: absent", "    identifiers:", f"      name: {FLUSSO_RECUPERO}-{nome}"]
+        for modello, nome in (("authentik_stages_prompt.prompt", "password"), ("authentik_stages_prompt.prompt", "ripeti"),
+                              ("authentik_policies_password.passwordpolicy", "regole"),
+                              ("authentik_policies_expression.expressionpolicy", "gia-identificato")):
+            r += [f"  - model: {modello}", "    state: absent", "    identifiers:", f"      name: {FLUSSO_RECUPERO}-{nome}"]
+        return "\n".join(r) + "\n"
+
+    def legame(passo: str, ordine: int, rivaluta: bool, ident: str = "") -> List[str]:
+        return ["  - model: authentik_flows.flowstagebinding"] + ([f"    id: {ident}"] if ident else []) + [
+            "    identifiers:",
+            "      target: !KeyOf recupero",
+            f"      stage: !KeyOf {passo}",
+            f"      order: {ordine}",
+            "    attrs:",
+            "      evaluate_on_plan: true",
+            f"      re_evaluate_policies: {'true' if rivaluta else 'false'}",
+            "      policy_engine_mode: any",
+            "      invalid_response_action: retry"]
+    r = testa + [
+        "  # prima serve il flusso di accesso che Authentik crea da solo: e' il suo passo che riceve il collegamento",
+        "  - model: authentik_blueprints.metaapplyblueprint",
+        "    attrs:",
+        "      identifiers:",
+        "        path: default/flow-default-authentication-flow.yaml",
+        "      required: false",
+        "  - model: authentik_flows.flow",
+        "    id: recupero",
+        "    identifiers:",
+        f"      slug: {FLUSSO_RECUPERO}",
+        "    attrs:",
+        '      name: "Password dimenticata"',
+        '      title: "Scegli una nuova password"',
+        "      designation: recovery",
+        "      authentication: require_unauthenticated",
+        "  # chi sei: il nome utente o l'indirizzo email, scritti come si vuole (maiuscole o no)",
+        "  - model: authentik_stages_identification.identificationstage",
+        "    id: identificazione",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-identificazione",
+        "    attrs:",
+        "      user_fields:",
+        "        - email",
+        "        - username",
+        "      case_insensitive_matching: true",
+        "      pretend_user_exists: true",
+        "      show_matched_user: false",
+        "  # l'email con il collegamento: con le impostazioni della posta dello stack (quelle \"globali\" di Authentik)",
+        "  - model: authentik_stages_email.emailstage",
+        "    id: email",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-email",
+        "    attrs:",
+        "      use_global_settings: true",
+        '      subject: "Scegli una nuova password"',
+        f"      template: {MODELLO_RECUPERO}",
+        "      token_expiry: minutes=30",
+        "      activate_user_on_success: false",
+        "      recovery_max_attempts: 5",
+        "      recovery_cache_timeout: minutes=5",
+        "  - model: authentik_stages_prompt.prompt",
+        "    id: campo-password",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-password",
+        "    attrs:",
+        "      field_key: password",
+        '      label: "Nuova password"',
+        "      type: password",
+        "      required: true",
+        '      placeholder: "Nuova password"',
+        "      placeholder_expression: false",
+        "      order: 0",
+        "  - model: authentik_stages_prompt.prompt",
+        "    id: campo-ripeti",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-ripeti",
+        "    attrs:",
+        "      field_key: password_repeat",
+        '      label: "Ripeti la password"',
+        "      type: password",
+        "      required: true",
+        '      placeholder: "Ripeti la password"',
+        "      placeholder_expression: false",
+        "      order: 1",
+        "  - model: authentik_policies_password.passwordpolicy",
+        "    id: regole",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-regole",
+        "    attrs:",
+        "      password_field: password",
+        "      check_static_rules: true",
+        "      length_min: 12",
+        "      amount_uppercase: 1",
+        "      amount_lowercase: 1",
+        "      amount_digits: 1",
+        "      amount_symbols: 1",
+        '      error_message: "Almeno 12 caratteri, con una lettera maiuscola, una minuscola, un numero e un simbolo."',
+        "  - model: authentik_stages_prompt.promptstage",
+        "    id: nuova-password",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-nuova-password",
+        "    attrs:",
+        "      fields:",
+        "        - !KeyOf campo-password",
+        "        - !KeyOf campo-ripeti",
+        "      validation_policies:",
+        "        - !KeyOf regole",
+        "  - model: authentik_stages_user_write.userwritestage",
+        "    id: scrivi",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-scrivi",
+        "    attrs:",
+        "      user_creation_mode: never_create",
+        "  - model: authentik_stages_user_logout.userlogoutstage",
+        "    id: esci",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-esci",
+        "  # Dall'esempio di Authentik, tale e quale. In pratica lascia passare sempre: tornando dal collegamento dell'email",
+        "  # il giro riprende dal punto in cui era, dopo l'identificazione.",
+        "  - model: authentik_policies_expression.expressionpolicy",
+        "    id: gia-identificato",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-gia-identificato",
+        "    attrs:",
+        "      expression: |",
+        "        return bool(request.context.get('is_restored', True))"]
+    r += legame("identificazione", 10, True, "legame-identificazione")
+    r += legame("email", 20, True)
+    r += legame("nuova-password", 30, False)
+    r += legame("scrivi", 40, False)
+    r += legame("esci", 100, False)
+    r += ["  - model: authentik_policies.policybinding",
+          "    identifiers:",
+          "      policy: !KeyOf gia-identificato",
+          "      target: !KeyOf legame-identificazione",
+          "      order: 0",
+          "    attrs:",
+          "      negate: false",
+          "      enabled: true",
+          "      timeout: 30",
+          "  # Il collegamento nella pagina del login. \"user_fields\" si riscrive per il motivo detto nel file della",
+          "  # registrazione (il controllo di Authentik guarda solo le voci ricevute); i valori sono gli stessi.",
+          "  - model: authentik_stages_identification.identificationstage",
+          "    identifiers:",
+          "      name: default-authentication-identification",
+          "    attrs:",
+          "      user_fields:",
+          "        - email",
+          "        - username",
+          "      recovery_flow: !KeyOf recupero"]
+    return "\n".join(r) + "\n"
 
 
 def marchio(imp: Impianto) -> Optional[dict]:
@@ -632,6 +833,8 @@ def scrivi_il_login(s, imp: Impianto, esce: str, solo=None) -> int:
         with open(registrazione, "w", encoding="utf-8") as f:
             f.write(testo_registrazione)
         os.chmod(registrazione, 0o644)
+    # "Password dimenticata?": solo se il login puo' mandare l'email (5/12/2026)
+    scrivi_sul_posto(os.path.join(cartella, FILE_RECUPERO), blueprint_del_recupero(bool(posta_per_i_moduli(imp))))
     # Le pagine di un elenco che non ci sono piu' (un gateway tolto, il modulo disinstallato) escono dal login. Restano
     # tra le "tolte" anche dopo (le ultime 50): se Authentik era fermo quando sono uscite, le toglie alla prima lettura
     # (una voce da togliere che non trova, Authentik la salta).
@@ -690,9 +893,7 @@ def ambiente(imp: Impianto, esce: str, s=None) -> str:
     for mid in (moduli_in_uso(s, imp) if s is not None else []):
         if aggiornamenti.con_versione(s.moduli[mid]):
             voci[s.moduli[mid]["versione"]["variabile"]] = aggiornamenti.installata(imp, mid, s.moduli[mid])
-    if imp.posta:
-        voci.update(TAKIT_POSTA_SERVER=imp.posta["server"], TAKIT_POSTA_PORTA=str(imp.posta["porta"]),
-                    TAKIT_POSTA_MITTENTE=imp.posta["mittente"])
+    voci.update(voci_della_posta(imp))
     return "".join(f"{k}={v}\n" for k, v in voci.items())
 
 
@@ -1479,6 +1680,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
                     "TAKIT_INTERFACCE_PRONTE": " ".join(interfacce_pronte(s, imp))}
         if pagina_del_modulo(imp, mid):
             ambiente["TAKIT_PAGINA"] = pagina_del_modulo(imp, mid)
+        ambiente.update(voci_della_posta(imp))
         ambiente.update(ambiente_delle_risposte(risposte_del_modulo(imp, mid)))
         if aggiornamenti.con_versione(m):
             # la versione da installare: quella scelta con un aggiornamento, altrimenti quella provata con lo stack

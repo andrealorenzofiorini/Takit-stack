@@ -1498,3 +1498,49 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
 - Resta: la console non rinnova i certificati dei programmi (ripremendo il pulsante ridà quello che c'e'). Per i
   convertitori conta: quando scade quel certificato si fermano tutti i gateway nuovi insieme. mesh2tak 1.29.0 lo
   avvisa 30, 7 e 1 giorno prima; il rinnovo dalla console va fatto prima di quella data.
+
+**La posta dello stack anche al login e al portale; "Password dimenticata?": `2.2.0` (5/12/2026).**
+
+- Andrea, con il testo dell'opzione di infra-TAK ("Push this relay (localhost:25) and your From address into Authentik
+  so recovery emails and other Authentik mail use the same relay"): "in infratak c'è questa opzione, noi non l'abbiamo,
+  se la impostiamo possiamo usare il servizio di reporting anche di tak portal". Poi: "quindi per le nuove
+  installazioni una volta impostata la posta di servizio vengono collegati in automatico anche authentik e tak portal?"
+  (sì).
+- Detto ad Andrea: sono **due impostazioni separate**. Quella di Authentik serve alle sue email ("password
+  dimenticata"); TAK Portal ha le sue (Locate, l'email ai nuovi utenti, gli avvisi sulle richieste di accesso). In
+  infra-TAK funzionano tutte e due perché l'Email Relay le scrive in entrambi i posti. Qui lo stack scrive tutte e due
+  da "Posta di servizio"; era in sospeso dal 19/11 ("le email del portale: da collegare alla posta dello stack quando
+  quella sarà provata").
+- Come funziona: `docs/console.md`, "La posta del login e del portale"; per chi scrive un modulo,
+  `docs/contratto-moduli.md` ("La posta, per un programma che manda email da solo").
+- Scelte fatte scrivendola:
+  - diretti al fornitore, niente Postfix sul server (infra-TAK lo usa): un programma in meno da tenere acceso e
+    aggiornare. Authentik controlla il certificato del fornitore (Django 5.2, `ssl.create_default_context`);
+  - il flusso "Password dimenticata?" è quello d'esempio di Authentik (`blueprints/example/flows-recovery-email-
+    verification.yaml`, uguale nella 2026.8.7 e nella 2026.11.0) con quattro differenze. **La prima è di sicurezza**:
+    nell'esempio `activate_user_on_success` è `true`, e l'identificazione trova anche gli utenti disattivati (letto sul
+    sorgente 2026.11.0: `stages/identification/stage.py`, `get_user`; nessun passo controlla `is_active`). TAK Portal
+    disattiva un utente con `is_active=false`: con l'esempio, chi è stato disattivato e legge ancora la sua posta si
+    riattiverebbe da solo con "password dimenticata". **infra-TAK ha questo difetto** (`app.py`,
+    `_ensure_authentik_recovery_flow`: `'activate_user_on_success': True`, rimesso a ogni "Configure Authentik"), e
+    sul server in funzione l'opzione risulta impostata: detto ad Andrea, che lo segnala lui. Letto sul codice, non
+    provato sul server in funzione (che non si tocca);
+  - finisce con l'uscita invece che con l'ingresso: con l'ingresso, arrivando dal collegamento dell'email (che il
+    fornitore fa passare dal suo contatore dei clic), il browser non manda il biscotto dell'avamposto e la risposta è
+    un 400. Lo documenta infra-TAK, visto con Brevo (agosto 2026);
+  - nel portale lo stack accende le email solo quando scrive un trasporto nuovo: chi amministra il portale le può
+    spegnere, e restano spente finché la posta dello stack non cambia. Le voci di trasporto invece sono sempre quelle
+    dello stack (una scritta a mano nel portale, con la posta dello stack impostata, viene sostituita). Senza posta
+    dello stack, una posta scritta a mano nel portale non si tocca;
+  - quando la posta cambia o si toglie, la console rifà da sola l'installazione di login e portale: Authentik legge
+    le impostazioni solo quando parte. Il login si ferma un paio di minuti (come in infra-TAK, dove "Configure
+    Authentik" fa ripartire server e lavoratore);
+  - una posta "senza cifratura" (solo verso 127.0.0.1, un programma del server) non va ai moduli: da un contenitore
+    quel nome non porta al server.
+- Provato: prove al banco; laboratorio automatico con un fornitore di posta finto (Mailpit) e un certificato suo:
+  "Imposta la posta" dal pulsante vero, la console rifà da sola l'installazione del login, il login dice che il
+  certificato del fornitore non è valido (finché i suoi contenitori non se ne fidano: Authentik lo controlla davvero),
+  poi l'email di prova del login arriva, e "Password dimenticata?" è percorso tutto da un programma (email in italiano,
+  collegamento aperto da un altro browser, password debole rifiutata, password nuova scritta, utente disattivato che
+  resta disattivato, nome che non c'è senza email). Non provato: il portale (il laboratorio automatico non ha il TAK
+  Server), e tutto questo con Brevo vero.

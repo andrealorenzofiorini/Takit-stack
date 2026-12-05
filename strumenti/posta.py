@@ -36,6 +36,48 @@ from impianto import (RE_EMAIL, RE_OSPITE, RE_SEGRETO_SICURO, Impianto, cambia_s
                       leggi_segreti, riscrivi, scrivi, scrivi_json, togli, togli_segreti)
 
 ULTIMO = ("posta.json",)
+# (5/12/2026) I moduli i cui programmi mandano email da soli e prendono la posta dello stack solo quando si installano:
+# il login (Authentik: "Password dimenticata?") e il portale (TAK Portal: Locate, l'email ai nuovi utenti, gli avvisi
+# sulle richieste di accesso). Quando la posta cambia, la console ne rifa' l'installazione da sola. Gli altri moduli
+# che mandano avvisi passano da qui (posta.py manda) e leggono la posta di adesso a ogni email.
+CHI_LA_PRENDE_INSTALLANDOSI = ("identita", "portale")
+
+
+def rifai_chi_la_prende(imp: Impianto) -> List[Tuple[str, str]]:
+    """Mette in coda "Aggiorna l'installazione" dei moduli di CHI_LA_PRENDE_INSTALLANDOSI installati e accesi, come la
+    premerebbe lo stack da solo. Restituisce [(modulo, nome che si vede nella console)]."""
+    try:
+        console_qui = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "console")
+        if console_qui not in sys.path:
+            sys.path.insert(0, console_qui)
+        import piano
+        import takit_console as console     # qui e non in cima: la console usa gia' questo file
+        from impianto import carica_stack, leggi_installati, moduli_in_uso
+        s = carica_stack(imp)
+        if s.errori:
+            return []
+        installati = leggi_installati(imp)
+        quali = [mid for mid in piano.ordine(moduli_in_uso(s, imp), s.moduli)
+                 if mid in CHI_LA_PRENDE_INSTALLANDOSI and mid in s.moduli and (installati.get(mid) or {}).get("acceso")]
+        return [(mid, s.moduli[mid]["nome"]) for mid in console.rifai_da_soli(imp, quali)]
+    except Exception as e:      # noqa: BLE001 - la posta e' gia' salvata: questo e' un di piu'
+        print(f"! Login e portale non li ho potuti far ripartire con la posta nuova ({type(e).__name__}): nelle loro pagine "
+              "premi \"Aggiorna l'installazione\".")
+        return []
+
+
+def detto_dei_rifatti(rifatti: List[Tuple[str, str]], tolta: bool = False) -> None:
+    """Le due righe su login e portale, dopo "Imposta la posta" o "Togli la posta"."""
+    if not rifatti:
+        return
+    nomi, piu = " e ".join(nome for _, nome in rifatti), len(rifatti) > 1
+    if tolta:
+        cosa = "smettono di usarla" if piu else "smette di usarla"
+    else:
+        cosa = "la usano anche loro, per le loro email" if piu else "la usa anche lui, per le sue email"
+    print(f"✔ {nomi}: {cosa}. La console ne rifà adesso l'installazione, da sola.")
+    if any(mid == "identita" for mid, _ in rifatti):
+        print("! Per un paio di minuti il login non risponde: chi entra in quel momento riprova dopo.")
 
 
 def manda(imp: Impianto, oggetto: str, testo: str, segreti: Optional[Dict[str, str]] = None) -> Tuple[bool, str]:
@@ -184,6 +226,7 @@ def imposta(percorso: str, imp: Impianto, righe: List[str]) -> int:
     print(f"✔ Email di prova {esito}.")
     print("! Controlla che sia arrivata. Se entro qualche minuto non c'è, guarda nella posta indesiderata e, dal fornitore, "
           "che l'indirizzo che manda sia tra quelli verificati: il fornitore può accettare un'email e poi non consegnarla.")
+    detto_dei_rifatti(rifai_chi_la_prende(imp))
     return 0
 
 
@@ -217,6 +260,7 @@ def togli_la_posta(percorso: str, imp: Impianto) -> int:
     print("! Da adesso un modulo che si ferma, un backup non riuscito o un certificato che sta per scadere si vedono "
           "solo aprendo la console.")
     print("  Per rimetterla: \"Imposta la posta\".")
+    detto_dei_rifatti(rifai_chi_la_prende(imp), tolta=True)
     return 0
 
 

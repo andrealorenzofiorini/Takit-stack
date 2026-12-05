@@ -175,15 +175,21 @@ fi
 
 # ---------------------------------------------------------------------------------------------------
 echo "== Impostazioni"
+# (5/12/2026) con la posta dello stack, se e' impostata: il motore ne da' le voci non segrete (TAKIT_POSTA_*), nome
+# utente e chiave del fornitore stanno tra i segreti
 esito=$(DOMINIO="$TAKIT_DOMINIO" CHIAVE_LOGIN="$CHIAVE_LOGIN" PASS_P12="$PASS_P12" PAGINA="${TAKIT_PAGINA:-}" \
+        POSTA_SERVER="${TAKIT_POSTA_SERVER:-}" POSTA_PORTA="${TAKIT_POSTA_PORTA:-}" \
+        POSTA_SICUREZZA="${TAKIT_POSTA_SICUREZZA:-}" POSTA_MITTENTE="${TAKIT_POSTA_MITTENTE:-}" \
+        POSTA_UTENTE="$(segreto POSTA_UTENTE)" POSTA_PASSWORD="$PASS_POSTA" SEGNO_POSTA="$SEGNO_POSTA" \
         python3 -I "$QUI/impostazioni.py" "$DATI_PORTALE/settings.json") || { printf '%s\n' "$esito" | nascondi; exit 1; }
-if [ "$esito" = "cambiate" ]; then
+if printf '%s\n' "$esito" | grep -qx cambiate; then
   cambiato=si
   echo "  ✔ collegamenti scritti nelle impostazioni del portale"
 else
   echo "  ✔ impostazioni gia' a posto"
 fi
 echo "  Amministra il portale chi sta nel gruppo scritto nelle sue impostazioni (all'inizio: authentik Admins)."
+racconta_la_posta_del_portale "$(printf '%s\n' "$esito" | sed -n 's/^POSTA //p' | tail -n 1)"
 # impostazioni o certificati cambiati con il portale acceso: dopo l'accensione va fatto ripartire
 if [ -n "$cambiato" ] && acceso "$WEB"; then : > "$DA_RIAVVIARE"; fi
 exit 0

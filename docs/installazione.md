@@ -1,6 +1,6 @@
 # Installare takit-stack
 
-Scritta il 4/12/2026, aggiornata alla versione 2.1.1. È la strada seguita sul server di prova; **non è ancora stata seguita da una
+Scritta il 4/12/2026, aggiornata alla versione 2.2.0. È la strada seguita sul server di prova; **non è ancora stata seguita da una
 persona diversa da chi ha scritto lo stack**: se un passo non torna, è la guida che va corretta.
 
 Nel terminale si lancia un comando solo. Tutto il resto si fa dal browser.
@@ -16,8 +16,9 @@ Nel terminale si lancia un comando solo. Tutto il resto si fa dal browser.
 | Le porte **80, 443, 8089, 8443, 8446** raggiungibili da internet | E la **19392** per il primo accesso, meglio se aperta solo al tuo indirizzo. Se il fornitore ha un suo firewall, vanno aperte anche lì |
 | Il **pacchetto Docker del TAK Server** | Si scarica da tak.gov con un conto gratuito: il file `takserver-docker-hardened-<versione>.zip`. Lo stack non lo può scaricare per te e non lo contiene. Provato con la 5.8 |
 
-Facoltativi, si possono aggiungere dopo: un conto presso un fornitore di posta (per gli avvisi via email) e un
-archivio fuori dal server per i backup (per esempio Cloudflare R2).
+Facoltativi, si possono aggiungere dopo: un conto presso un fornitore di posta (per gli avvisi via email, per
+"Password dimenticata?" nel login e per le email del portale) e un archivio fuori dal server per i backup (per esempio
+Cloudflare R2).
 
 Se la macchina non è raggiungibile da internet (dietro un router di casa, Starlink, una rete cellulare) serve in più
 un relay: vedi [relay-guida.md](relay-guida.md).
@@ -100,7 +101,12 @@ possono togliere. Due conviene metterli subito:
 
 - **Backup**: copie cifrate ogni notte. La console fa scaricare una volta sola la chiave dei backup: **senza quella
   chiave i backup non si riaprono**. Conservala fuori dal server.
-- **Posta di servizio**: senza, gli avvisi della sorveglianza si vedono solo aprendo la console.
+- **Posta di servizio**: senza, gli avvisi della sorveglianza si vedono solo aprendo la console. Con la posta, da sola
+  e senza scriverla altrove: nella pagina del login compare **"Password dimenticata?"** (chi l'ha scordata ne sceglie
+  una nuova da un'email), e il portale manda le sue email (Locate per email, l'email ai nuovi utenti, gli avvisi sulle
+  richieste di accesso). Impostandola, la console rifà da sola l'installazione di login e portale: il login si ferma
+  per un paio di minuti. Per provarla: pagina Posta di servizio, "Manda un'email di prova"; pagina Login unico,
+  "Manda un'email di prova dal login".
 
 ## 5. Controllare che sia tutto a posto
 

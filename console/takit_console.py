@@ -80,14 +80,15 @@ MODULI_DI_PRIMA = {"console": "sistema"}
 # come avviso e non come guasto: chi amministra puo' decidere di farne a meno, ma deve saperlo.
 SENZA = {
     "posta": ("La posta non è in uso",
-              "Se un modulo si ferma, lo scopri solo aprendo questa pagina: nessuno riceve un'email."),
+              "Se un modulo si ferma, lo scopri solo aprendo questa pagina: nessuno riceve un'email. E senza posta il login "
+              "non ha \"Password dimenticata?\" e il portale non manda le sue email."),
     "copie": ("I backup automatici sono spenti",
               "Se il disco di questo server si rompe si perdono utenti, certificati e dati dei moduli."),
 }
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.1.3"
+VERSIONE = "2.2.0"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -1184,6 +1185,29 @@ def lascia_gli_avvisi(imp: Impianto) -> None:
                                            "chiusa": True}, 0o644)
 
 
+def rifai_da_soli(imp: Impianto, moduli: List[str]) -> List[str]:
+    """Mette in coda "Aggiorna l'installazione" di questi moduli come la premerebbe lo stack da solo
+    (UTENTE_DOPO_L_AGGIORNAMENTO): la pagina li mostra tra le installazioni che si rifanno da sole, e gli avvisi per
+    posta aspettano che abbiano finito. Un modulo che ha gia' la sua in coda non si rimette. Restituisce i moduli messi
+    in coda. La usano l'aggiornamento dello stack e la posta (5/12/2026: login e portale la leggono quando si
+    installano)."""
+    gia = set(rifatti_da_soli(imp))
+    fatti = [mid for mid in moduli if mid not in gia]
+    if not fatti:
+        return []
+    for d in (LAVORI, TMP):
+        os.makedirs(imp.p(*d), exist_ok=True)
+    trattieni_gli_avvisi(imp, len(fatti))
+    # prima lo stato, se non c'e' gia' la richiesta (dalla console c'e': la lascia chi lavora prima di ripartire): la
+    # pagina vede subito quali installazioni si stanno rifacendo, anche durante la prima
+    if not any(n.endswith("-stato.json") for n in os.listdir(imp.p(*LAVORI))):
+        metti_in_coda(imp, {"tipo": "stato"})
+    for mid in fatti:
+        metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DOPO_L_AGGIORNAMENTO,
+                            "modulo": mid, "azione": "sistema-installa"})
+    return fatti
+
+
 def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
     """(24/11/2026, Andrea: "l'aggiornamento delle installazioni deve partire in automatico dopo un aggiornamento dello
     stack") Chi lavora riparte con una versione dello stack diversa da quella con cui era partito l'ultima volta: e'
@@ -1214,15 +1238,7 @@ def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
     fatti = [mid for mid in piano.ordine(moduli_in_uso(s, imp), s.moduli)
              if mid in s.moduli and ha_servizi(s.moduli[mid]) and (installati.get(mid) or {}).get("acceso")
              and servizi_cambiati((installati.get(mid) or {}).get("servizi"), impronte_dei_servizi(s.cartella_di[mid]))]
-    # prima lo stato, se non c'e' gia' la richiesta (dalla console c'e': la lascia chi lavora prima di ripartire): la
-    # pagina vede subito quali installazioni si stanno rifacendo, anche durante la prima
-    if fatti:
-        trattieni_gli_avvisi(imp, len(fatti))
-    if fatti and not any(n.endswith("-stato.json") for n in os.listdir(imp.p(*LAVORI))):
-        metti_in_coda(imp, {"tipo": "stato"})
-    for mid in fatti:
-        metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DOPO_L_AGGIORNAMENTO,
-                            "modulo": mid, "azione": "sistema-installa"})
+    rifai_da_soli(imp, fatti)
     if "sistema" in s.moduli and any(a["id"] == "aggiornamenti" for a in s.moduli["sistema"].get("azioni", [])):
         metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DOPO_L_AGGIORNAMENTO,
                             "modulo": "sistema", "azione": "aggiornamenti"})
