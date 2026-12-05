@@ -267,9 +267,9 @@ class ControlloDellElenco(unittest.TestCase):
         with open(self.docker, "w") as f:
             f.write(f"""#!/bin/bash
 # il primo amministratore (4/12/2026): una domanda a parte, che non entra nel conto delle altre
+# la posta del login (5/12/2026): l'email di prova, mandata dal lavoratore del login
+case "$*" in *TemplateEmailMessage*) echo "$1 $2 $3 $4 A_CHI=${{TAKIT_A_CHI:-niente}}" >> {base}/prova-email.txt; cat {base}/prova-email 2>/dev/null; exit "$(cat {base}/prova-email-codice 2>/dev/null || echo 0)" ;; esac
 case "$*" in *"ak shell"*) echo "primo: P=${{P:-niente}} H=${{H:-niente}}" >> {base}/primo.txt; cat {base}/primo {base}/posta 2>/dev/null; exit 0 ;; esac
-# la posta del login (5/12/2026): l'email di prova di Authentik
-case "$*" in *"ak test_email"*) echo "$*" >> {base}/prova-email.txt; cat {base}/prova-email 2>/dev/null; exit "$(cat {base}/prova-email-codice 2>/dev/null || echo 0)" ;; esac
 echo "$*" | head -n 1 >> {self.registro}
 case "$1" in
   exec) cat > {base}/programma; echo "ambiente: P=${{P:+c-e}}" >> {self.registro}; cat {self.risposta} 2>/dev/null ;;
@@ -456,37 +456,39 @@ esac
         return self.lancia("azioni", "prova-posta.sh", TAKIT_IMPIANTO=file, **in_piu)
 
     def test_il_pulsante_manda_l_email_di_prova_dal_login(self):
-        r = self.prova_email("Test email sent to anna@esempio.it\n", **self.POSTA)
+        r = self.prova_email("una riga di Authentik\nTAKIT-INVIO MANDATA\n", **self.POSTA)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("✔ Il login ha consegnato a smtp-relay.brevo.com un'email di prova per anna@esempio.it", r.stdout)
+        # dal lavoratore (il contenitore che manda le email di "Password dimenticata?"), l'indirizzo passato a parte
         with open(os.path.join(self.base, "prova-email.txt")) as f:
-            self.assertEqual(f.read(), "exec takit-identita-server-1 ak test_email anna@esempio.it\n")
+            self.assertEqual(f.read(), "exec -e TAKIT_A_CHI takit-identita-worker-1 A_CHI=anna@esempio.it\n")
+        with open(os.path.join(LOGIN, "servizi", "posta.sh"), encoding="utf-8") as f:
+            programma = f.read()
+        self.assertIn('"$D" exec -e TAKIT_A_CHI "$LAVORATORE_POSTA" ak shell -c', programma)
+        self.assertIn('template_name="email/setup.html"', programma)    # l'email di prova di Authentik ("test_email")
+        self.assertNotRegex(programma, r"exec[^\n]*ak test_email")      # niente coda dei lavori
         # un errore del fornitore si dice in parole, senza il suo testo
-        r = self.prova_email("Traceback (most recent call last):\n  ...\nsmtplib.SMTPAuthenticationError: (535, b'5.7.8 utente 8a1b2c@smtp-brevo.com')\n",
-                             codice=1, **self.POSTA)
+        r = self.prova_email("Traceback (most recent call last):\nsmtplib.SMTPAuthenticationError: (535, b'5.7.8 utente 8a1b2c@smtp-brevo.com')\n"
+                             "TAKIT-INVIO RIFIUTATA\n", **self.POSTA)
         self.assertEqual(r.returncode, 1)
         self.assertIn("ERRORE: l'email di prova non è partita: il fornitore di posta non accetta nome utente e chiave", r.stdout)
         self.assertNotIn("8a1b2c", r.stdout)
-        for testo, atteso in (("ssl.SSLCertVerificationError: [SSL: CERTIFICATE_VERIFY_FAILED]", "il login non accetta il certificato del fornitore"),
-                              ("socket.gaierror: [Errno -2] Name or service not known", "non porta da nessuna parte"),
-                              ("TimeoutError: timed out", "non risponde sulla porta 587"),
-                              ("dramatiq.results.errors.ResultTimeout: timed out", "il lavoratore del login non ha risposto in tempo")):
-            with self.subTest(testo=testo):
-                r = self.prova_email(testo + "\n", codice=1, **self.POSTA)
+        for esito, atteso in (("CERTIFICATO AUTORITA", "il login non riconosce chi ha firmato il certificato del fornitore di posta (smtp-relay.brevo.com)."),
+                              ("NOME", "da dentro il login il nome del fornitore di posta (smtp-relay.brevo.com) non porta da nessuna parte."),
+                              ("NON-RISPONDE", "il fornitore di posta non risponde sulla porta 587."),
+                              ("MITTENTE", "il fornitore di posta rifiuta l'indirizzo che manda (avvisi@esempio.it).\n"
+                                           "  Dal fornitore, l'indirizzo che manda deve essere tra quelli verificati"),
+                              ("DESTINATARIO", "il fornitore di posta rifiuta l'indirizzo a cui mandare."),
+                              ("ALTRO SMTPServerDisconnected", "il collegamento con il fornitore di posta non riesce (SMTPServerDisconnected)."),
+                              ("una parola che non conosco", "il login non ha ancora risposto.\n  Il login non risponde"),
+                              ("", "il login non ha ancora risposto.")):
+            with self.subTest(esito=esito):
+                r = self.prova_email("TAKIT-INVIO " + esito + "\n" if esito else "", **self.POSTA)
                 self.assertEqual(r.returncode, 1)
-                self.assertIn(atteso, r.stdout)
-        # il comando di Authentik dice poco: il perche' lo dice il collegamento, aperto come lo apre il login
-        self.posta("CERTIFICATO AUTORITA")
-        r = self.prova_email("dramatiq.results.errors.ResultTimeout: timed out\n", codice=1, **self.POSTA)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("ERRORE: l'email di prova non è partita: il login non riconosce chi ha firmato il certificato del "
-                      "fornitore di posta (smtp-relay.brevo.com).", r.stdout)
-        self.posta("PRONTA")                      # il collegamento si apre: resta quello che ha detto il comando
-        r = self.prova_email("dramatiq.results.errors.ResultTimeout: timed out\n", codice=1, **self.POSTA)
-        self.assertIn("il lavoratore del login non ha risposto in tempo", r.stdout)
+                self.assertIn("ERRORE: l'email di prova non è partita: " + atteso, r.stdout)
         # senza posta non si prova nemmeno
         os.unlink(os.path.join(self.base, "prova-email.txt"))
-        r = self.prova_email("Test email sent to anna@esempio.it\n")
+        r = self.prova_email("TAKIT-INVIO MANDATA\n")
         self.assertEqual(r.returncode, 1)
         self.assertIn("! La posta dello stack non è impostata", r.stdout)
         self.assertFalse(os.path.exists(os.path.join(self.base, "prova-email.txt")))

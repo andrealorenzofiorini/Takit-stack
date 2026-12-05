@@ -1536,7 +1536,11 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
     le impostazioni solo quando parte. Il login si ferma un paio di minuti (come in infra-TAK, dove "Configure
     Authentik" fa ripartire server e lavoratore);
   - una posta "senza cifratura" (solo verso 127.0.0.1, un programma del server) non va ai moduli: da un contenitore
-    quel nome non porta al server.
+    quel nome non porta al server;
+  - il pulsante "Manda un'email di prova dal login" manda l'email subito, dal lavoratore del login, e non con il
+    comando di Authentik (`ak test_email`): quello la mette in coda e aspetta la risposta solo 10 secondi. Nel primo
+    giro del laboratorio automatico, con il lavoratore acceso da un minuto e ancora occupato, ha detto "non è partita"
+    di un'email che sarebbe partita dopo.
 - Provato: prove al banco; laboratorio automatico con un fornitore di posta finto (Mailpit) e un certificato suo:
   "Imposta la posta" dal pulsante vero, la console rifà da sola l'installazione del login, il login dice che il
   certificato del fornitore non è valido (finché i suoi contenitori non se ne fidano: Authentik lo controlla davvero),

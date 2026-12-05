@@ -66,7 +66,9 @@ class Posta:
         return [m for m in self.leggi("/api/v1/messages?limit=200").get("messages", [])
                 if any(t.get("Address", "").lower() == a_chi.lower() for t in m.get("To") or [])]
 
-    def aspetta(self, a_chi: str, gia: int, secondi: int = 90) -> dict:
+    def aspetta(self, a_chi: str, gia: int, secondi: int = 240) -> dict:
+        # l'email di "Password dimenticata?" la manda il lavoratore del login dalla sua coda: appena acceso, e' occupato
+        # per qualche minuto con i suoi lavori di partenza (visto nel laboratorio automatico il 5/12/2026)
         fine = time.time() + secondi
         while time.time() < fine:
             arrivate = self.per(a_chi)

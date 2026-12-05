@@ -442,9 +442,14 @@ locale; qui si va diretti al fornitore, con il collegamento cifrato).
   chi è stato disattivato non si riattiva cliccando il collegamento (nell'esempio sì: `activate_user_on_success`),
   finisce con l'uscita, la password nuova segue le regole di partenza di TAK Portal (12 caratteri, maiuscola,
   minuscola, numero, simbolo), testi ed email in italiano (`moduli/identita/servizi/email`). A un nome che non c'è
-  risponde come agli altri e non manda niente; al massimo 5 email ogni 5 minuti per utente. Il risultato
+  risponde come agli altri e non manda niente; al massimo 5 email ogni 5 minuti per utente. Il collegamento
+  dell'email vale 30 minuti e una volta sola: aprendolo, Authentik chiede di premere "Continua" (è suo: così i
+  programmi che aprono da soli i collegamenti delle email, come certi antivirus, non lo consumano). Il risultato
   dell'installazione ha la parte "Posta del login" (si presenta al fornitore senza mandare niente); il pulsante
-  "Manda un'email di prova dal login" ne manda una vera a chi riceve gli avvisi.
+  "Manda un'email di prova dal login" ne manda una vera a chi riceve gli avvisi, subito, dal lavoratore del login
+  (il contenitore che manda le email di "Password dimenticata?"). Se il fornitore dice di no, si dice perché in
+  parole: nome utente e chiave, indirizzo che manda, certificato (scaduto, per un altro nome, firmato da chi il login
+  non conosce), nome del server, porta.
 - **Portale (TAK Portal)**: `impostazioni.py` scrive le voci di trasporto (`SMTP_*`, `EMAIL_PROVIDER`) sempre come
   quelle dello stack, e `EMAIL_ENABLED` a `true` solo quando il trasporto cambia: dopo, l'interruttore è di chi
   amministra il portale. Le altre voci della posta (copie, avvisi sui gruppi) restano sue. Tolta la posta dallo
