@@ -1070,13 +1070,15 @@ era convertire sul Raspberry e mandare il risultato, peggiore per i doppioni tra
 si approva il primo gateway in ascolto. Restano: due gateway sullo stesso server senza doppioni, il ritorno verso
 le radio, e solo alla fine se anche il server principale passa alla conversione nel server.
 
-**Il certificato dei gateway in ascolto legge oltre che scrivere (ramo `rete-radio-ascolto-legge`, 1/12, da unire
-dopo la settimana senza correzioni).** Nella revisione del 1/12 e' emerso che con la sola scrittura il convertitore
-non riceve niente dal TAK Server, quindi non sa chi e' collegato via internet e porta sulla mappa anche la copia
-arrivata dalla radio di quelle persone (il loro telefono si vede tornare indietro la propria posizione; con l'app
-ICARO, che si presenta con l'identificativo della sua radio, le due fonti si alternano sullo stesso segnaposto).
-Con lettura e scrittura vale la stessa regola del gateway. Leggere non fa trasmettere niente: un convertitore non
-parla alle radio. Dopo l'unione, chi ha gia' premuto "Certificato per i gateway in ascolto" lo preme di nuovo.
+**Il certificato dei gateway in ascolto legge oltre che scrivere (ramo `rete-radio-ascolto-legge`, 1/12; entrato in
+`main` il 5/12 con la `2.1.3`, vedi in fondo "La rete radio nei due sensi").** Nella revisione del 1/12 e' emerso che
+con la sola scrittura il convertitore non riceve niente dal TAK Server, quindi non sa chi e' collegato via internet e
+porta sulla mappa anche la copia arrivata dalla radio di quelle persone (il loro telefono si vede tornare indietro la
+propria posizione; con l'app ICARO, che si presenta con l'identificativo della sua radio, le due fonti si alternano
+sullo stesso segnaposto). Con lettura e scrittura vale la stessa regola del gateway. Leggere non fa trasmettere niente
+a un gateway in ascolto (dal 5/12 leggere serve anche a portare alle radio quello che arriva dal TAK Server, per i
+gateway che affidano la conversione al server). Dopo l'unione, chi ha gia' premuto "Certificato per i gateway in
+ascolto" lo preme di nuovo.
 
 ## Ancora da decidere
 
@@ -1454,3 +1456,45 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
 - Provato: prove al banco; laboratorio automatico, dove la password (a caso, in un file) arriva ad Authentik vero e
   Authentik stesso conferma che apre `akadmin` e che quella provvisoria non vale piu'. Non provato: la domanda nel
   terminale fatta a una persona, e la carta della guida usata da un browser su un server nuovo.
+
+**La rete radio nei due sensi: `2.1.3` (5/12/2026).**
+
+- Andrea, 5/12: "Ok attiviamo tutta la nuova trasmissione bidirezionale sullo stack". Prima: il 2/12 "l'instradamento
+  del solo pacchetto dati e la conversione sullo stack sara' l'architettura principale una volta che andremo a
+  introdurre lo stack come server di riferimento", e il 3/12 "in tutte le nuove installazioni la logica standard deve
+  essere quella della traduzione sul server".
+- Che cos'e': con mesh2tak 1.27.0 un gateway puo' non parlare con il TAK Server. Manda al server della rete i
+  pacchetti che riceve dalla radio; li' lo stesso programma del gateway (il "convertitore", un servizio per gateway)
+  li converte e parla con il TAK Server, e quello che dal TAK Server va alle radio lo fa trasmettere al Raspberry.
+  Dalla 1.28.0 ogni gateway nuovo nasce cosi'. Che cosa va in aria lo decide il Raspberry (solo pacchetti TAK, solo
+  il canale della squadra, un tetto di tempo radio suo); la chiave del canale non esce dal Raspberry.
+- Dove sta il lavoro (Andrea, 5/12: "ma tutti questi aggiornamenti non dovrebbero stare in mesh2tak?"). In mesh2tak
+  tutto quello che e' di mesh2tak: la conversione, il controllo dei convertitori, i file dopo un ripristino. Nello
+  stack solo quello che solo lo stack puo' fare: il certificato, che crea il TAK Server dello stack. Una prima
+  versione di questa `2.1.3` controllava i convertitori leggendo i file interni di mesh2tak: tolta prima di
+  pubblicarla, perche' si sarebbe rotta in silenzio al primo cambio dentro mesh2tak. E non serve: un convertitore
+  fermo lo avvisa gia' mesh2tak, con la posta dello stack ("Gateway X: non collegato al TAK Server", dopo 10 minuti,
+  con il motivo); ripeterlo dallo stack manderebbe due email per lo stesso guasto. Quello che mancava davvero, l'avviso
+  del certificato dei convertitori in scadenza, e' in mesh2tak 1.29.0.
+- Che cosa cambia nello stack: il programma del pulsante "Certificato per i gateway in ascolto" scrive **e legge**
+  nel suo canale (era sola scrittura). Leggendo riceve quello che dal TAK Server va alle radio; con la sola
+  scrittura la conversione nel server andrebbe in un senso solo. Il nome del pulsante resta quello, perche' e' il nome
+  che mesh2tak 1.28.0 scrive nel suo messaggio quando il certificato manca; descrizione e testi dicono che serve a ogni
+  gateway nuovo. **Chi l'aveva gia' premuto lo preme di nuovo.**
+- Scelte fatte scrivendola:
+  - nessuna versione "provata" alzata e nessuna riga nuova in `versioni-provate.txt` (regola del 4/12): su un server
+    che ha gia' la rete radio le versioni nuove di mesh2tak si propongono da sole. La versione di riserva della scheda
+    resta la 1.23.0, che non sa convertire per i gateway nuovi: **una rete radio installata da zero che cadesse sulla
+    riserva va aggiornata prima di approvare un gateway nuovo**. Da rivedere se capita;
+  - il certificato resta un pulsante con il canale scritto a mano: il canale del TAK Server non si puo' indovinare.
+    Finche' non e' premuto, l'approvazione di un gateway nuovo si ferma con il messaggio di mesh2tak;
+  - dopo un ripristino il certificato dei convertitori resta valido: il backup del TAK Server ne conserva la CA e i
+    permessi (scheda di `nucleo-tak`, "certificati" e "UserAuthenticationFile.xml").
+- Provato: prove al banco dello stack; in mesh2tak 776 prove automatiche, con sshd e Caddy veri, gateway e
+  convertitore nei due sensi con radio e TAK Server finti. **Non provato: niente di tutto questo con un Raspberry, una
+  radio e un TAK Server veri.** La prima prova dal vero e' quella del laboratorio, passi in `docs/laboratorio.md`
+  ("La rete radio nei due sensi in laboratorio").
+- Resta: il gateway di casa lavora ancora per takit e li' converte da solo; portarlo allo stack e' una scelta a parte.
+- Resta: la console non rinnova i certificati dei programmi (ripremendo il pulsante ridà quello che c'e'). Per i
+  convertitori conta: quando scade quel certificato si fermano tutti i gateway nuovi insieme. mesh2tak 1.29.0 lo
+  avvisa 30, 7 e 1 giorno prima; il rinnovo dalla console va fatto prima di quella data.

@@ -1734,3 +1734,33 @@ minuto la pagina del modulo mostra ancora l'errore di stamattina: Manutenzione, 
 
 Lezione: uno script che nessuna prova esegue non è provato. Il messaggio di un controllo deve dire il motivo che ha
 visto, non quello che si immagina.
+
+## La rete radio nei due sensi in laboratorio (`2.1.3` e mesh2tak 1.28.0, dal 5/12/2026)
+
+Mai provata con macchine vere: questa e' la prima prova. Il server takit e il gateway di casa non si toccano (il
+gateway di casa lavora per takit; al laboratorio manda solo una copia, quindi li' va in un senso solo).
+Serve un Raspberry di prova con la sua radio, la cui rete principale sia il laboratorio.
+
+1. Riepilogo, "Aggiorna tutto": lo stack passa alla `2.1.3`. Se la rete radio propone "Aggiorna alla 1.28.0",
+   premilo. Atteso in cima alla pagina della rete: mesh2tak 1.28.0.
+2. Rete radio, "Certificato per i gateway in ascolto": scrivi il canale del TAK Server del laboratorio in cui devono
+   comparire le radio. Va premuto anche se l'avevi gia' premuto prima della `2.1.3`. Atteso: "scrive e legge nel
+   solo canale".
+3. Sul Raspberry di prova (Raspberry Pi OS appena installato, radio collegata):
+   `wget https://github.com/andrealorenzofiorini/mesh2tak/releases/latest/download/installa-ponte-meshtastic.sh`
+   e poi `sudo bash installa-ponte-meshtastic.sh`. Non chiede il pacchetto del TAK Server. Chiede il canale della
+   squadra e la sua chiave (non si vede mentre la scrivi), il nome del gateway e l'indirizzo della pagina della rete:
+   `https://meshtastic.lab.takit.org`.
+4. Pagina della rete del laboratorio: compare la richiesta, con scritto "Chiede che i suoi dati li converta questo
+   server", e il codice di controllo (lo stesso di `sudo mesh2tak-accesso` sul Raspberry). "Approva". La prima volta
+   il server scarica le librerie del convertitore: un paio di minuti.
+5. Atteso sulla scheda del gateway: la riga del TAK Server dice "collegato (converte il server, ...)".
+6. Dal campo al TAK Server: una radio della squadra accesa compare sulla mappa di un telefono collegato al
+   laboratorio (ATAK o iTAK), nel canale del punto 2.
+7. Dal TAK Server al campo: da quel telefono una chat a tutti. Atteso: arriva al telefono collegato alla radio (app
+   Meshtastic con il plugin ATAK, o app ICARO); nei contatori della scheda sale il numero "alle radio".
+
+Se qualcosa non torna: Rete radio, "Mostra il registro", e sul Raspberry `sudo journalctl -u mesh2tak -n 50`.
+Per tornare indietro su quel gateway: scheda, "Gestisci il Raspberry", "Chi converte per il TAK Server i dati delle
+radio", "Questo Raspberry, con il suo certificato" (il certificato si carica nella stessa finestra, "Certificato del
+TAK Server").

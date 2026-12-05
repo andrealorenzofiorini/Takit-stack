@@ -280,6 +280,19 @@ class CertificatoPerIGatewayInAscolto(prova_flussi.CertificatoPerNodeRed):
         self.assertNotIn(self.SEGRETO, r.stdout + r.stderr)
         self.assertIn("scrive e legge nel solo canale \"Squadra\"", r.stdout)
 
+    def test_dice_che_serve_ai_gateway_nuovi_e_ai_due_sensi(self):
+        """Dalla 1.28.0 di mesh2tak ogni gateway nuovo affida la conversione al server: il pulsante lo dice."""
+        r = self.premi()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("si può approvare un gateway nuovo", r.stdout)
+        self.assertIn("quello che quelle persone scrivono dal TAK Server arriva alle radio", r.stdout)
+        with open(os.path.join(RADICE, "moduli", "rete-radio", "modulo.json")) as f:
+            azione = next(a for a in json.load(f)["azioni"] if a["id"] == "certificato-ascolto")
+        # il nome resta quello che mesh2tak scrive nel suo messaggio quando il certificato manca
+        self.assertEqual(azione["nome"], "Certificato per i gateway in ascolto")
+        self.assertIn("gateway nuovo", azione["descrizione"])
+        self.assertIn("nei due sensi", azione["descrizione"])
+
     def test_con_un_mesh2tak_di_prima_si_ferma_senza_creare_niente(self):
         with open(self.programma, "w") as f:
             f.write("# mesh2tak 1.22.0\n")
