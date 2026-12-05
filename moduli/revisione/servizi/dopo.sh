@@ -9,7 +9,7 @@ echo "== Avvio della pagina della revisione"
 echo "  aspetto che risponda..."
 pronto=""
 for _ in $(seq 1 "${TAKIT_ATTESA_REVISIONE:-40}"); do
-  if chiedi /api/salute >/dev/null; then pronto=si; break; fi
+  if risponde; then pronto=si; break; fi
   acceso || break
   sleep "${TAKIT_PAUSA_REVISIONE:-3}"
 done
@@ -18,10 +18,12 @@ if [ -z "$pronto" ]; then
   "$D" logs --tail 15 "$CONTENITORE" 2>&1 | cut -c1-220 | sed 's/^/    /' || true
   exit 1
 fi
-if ! dici_lo_stato; then
-  echo "ERRORE: la pagina è accesa ma non legge il database del TAK Server."
-  exit 1
-fi
+dici_lo_stato
+case $? in
+  0) ;;
+  1) echo "ERRORE: la pagina è accesa ma non legge il database del TAK Server: il motivo è qui sopra."; exit 1 ;;
+  *) echo "ERRORE: la pagina è accesa ma non dà il suo stato: il motivo è qui sopra."; exit 1 ;;
+esac
 echo
 echo "== Come si usa"
 echo "  - La pagina è su https://${TAKIT_PAGINA:-revisione.$TAKIT_DOMINIO}, dopo il login, solo per gli amministratori."

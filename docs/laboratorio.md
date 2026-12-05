@@ -1697,3 +1697,40 @@ scrivere né leggere altre tabelle, canali con vettori da 64 e da 32768 bit, oro
 browser vero su schermo da computer e da telefono con le regole di sicurezza accese, Docker Compose che legge il
 progetto. Le carte di fondo (OpenTopoMap, OpenStreetMap) le scarica il browser di chi guarda: in sessione non c'era
 rete, quindi **le carte non le ho viste**.
+
+### Prima installazione sul laboratorio vero (5/12/2026, mattina) e correzione `2.1.2`
+
+Andrea ha installato la Revisione dalla console e ha incollato il registro (09:27).
+
+**Visto funzionare sul server vero**: scarico della release 1.0.0 da GitHub con l'impronta provata; cartelle;
+utente `takit_revisione` creato nel database del TAK Server 5.8 (il file SQL del pacchetto gira con `psql` nel
+contenitore del database); orologio del TAK Server in ora universale (`date +%z` = `+0000`); immagine
+`python:3.13-alpine` scaricata; la pagina risponde a `/api/salute` e anche a `/api/stato`.
+
+**Fermato al controllo finale, per un errore dello stack**: in `servizi/comune.sh` il Python che legge lo stato era
+scritto tra apici nella shell (`python3 -c '...'`), e un testo con l'apostrofo ("l'installazione") chiudeva l'apice.
+Python si fermava con `SyntaxError`, e `dopo.sh` diceva "la pagina è accesa ma non legge il database del TAK Server"
+senza averlo letto. L'apostrofo era entrato scritto come `'` in un comando della sessione di Claude, che lo
+trasforma in un apostrofo vero. Nessuna prova eseguiva `dopo.sh` né `azioni/controlla.sh`.
+
+**Non ancora visto**: se la pagina legge davvero il database (la risposta di `/api/stato` è arrivata, ma non è stata
+letta).
+
+**Corretto nella `2.1.2`**:
+- `servizi/stato.py`, un file a parte, con codici d'uscita che distinguono il motivo: 0 tutto bene, 1 il database non
+  si legge, 2 la pagina non risponde, 3 la pagina risponde in un modo che il controllo non capisce. `dopo.sh` e
+  "Controlla la revisione" dicono il motivo vero;
+- prove nuove: `ControlloFinale` (i due script contro una pagina finta: database letto, database rifiutato con un
+  apostrofo nel motivo, nessuna posizione, orologio spostato, risposta strana, pagina ferma) e, a mano, i due script
+  contro il programma vero della Revisione e un PostgreSQL vero, anche con il database spento a metà;
+- regola per tutto il repository (`RegoleDegliScript`): ogni pezzo di Python tra apici in uno script della shell,
+  ritagliato come lo ritaglia la shell, deve essere Python valido. Gli altri 11 pezzi dello stack lo sono;
+- "Spazio occupato" dice "meno di 1 MB" invece di "1 MB" quando non c'è niente.
+
+**Come si rimette sul laboratorio**: "Aggiorna lo stack". Il modulo non ha le impronte dei suoi file (si annotano
+solo a installazione finita): `motore.py sistema` le ricostruisce con git all'ora dell'installazione, dopo
+l'aggiornamento `comune.sh` è diverso e la console rifà da sola l'installazione della Revisione. Se dopo qualche
+minuto la pagina del modulo mostra ancora l'errore di stamattina: Manutenzione, "Aggiorna l'installazione".
+
+Lezione: uno script che nessuna prova esegue non è provato. Il messaggio di un controllo deve dire il motivo che ha
+visto, non quello che si immagina.

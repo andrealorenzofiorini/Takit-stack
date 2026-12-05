@@ -9,6 +9,7 @@ import http.server
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -295,6 +296,177 @@ exit 1
                 self.assertIn(motivo, f.read(), versione)
             self.assertFalse(os.path.exists(os.path.join(base, "dati", "revisione", "programma")))   # non installa niente
 
+
+class PaginaFinta:
+    """Risponde come la pagina della revisione: /api/salute e /api/stato, con quello che la prova decide."""
+
+    def __init__(self, stato):
+        self.stato = stato
+        finta = self
+
+        class Gestore(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/api/salute":
+                    corpo = b'{"versione":"1.0.0"}'
+                elif self.path == "/api/stato":
+                    corpo = finta.stato if isinstance(finta.stato, bytes) else json.dumps(finta.stato).encode()
+                else:
+                    corpo = b'{"errore":"non trovato"}'
+                self.send_response(200 if self.path.startswith("/api/") else 404)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(corpo)))
+                self.end_headers()
+                self.wfile.write(corpo)
+
+            def log_message(self, *_):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Gestore)
+        self.porta = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def chiudi(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def porta_libera():
+    import socket
+    with socket.socket() as so:
+        so.bind(("127.0.0.1", 0))
+        return so.getsockname()[1]
+
+
+TUTTO_BENE = {"versione": "1.0.0", "database": True, "canali": [{"nome": "Squadra", "bit": 2}, {"nome": "Elicotteri", "bit": 5}],
+              "primo": 1795507200, "ultimo": 1795516200, "salvati": 2, "fuso_del_tak": 0, "massimo_ore": 72}
+
+
+class ControlloFinale(unittest.TestCase):
+    """servizi/dopo.sh (l'ultima parte dell'installazione) e azioni/controlla.sh ("Controlla la revisione"), contro una
+    pagina finta. Fino al 5/12/2026 nessuna prova li eseguiva: in laboratorio il controllo finale si e' fermato su un
+    apostrofo (Python scritto tra apici nello script) e ha detto, sbagliando, che il database non si leggeva."""
+
+    def lancia(self, script, stato=None, acceso="true"):
+        base = tempfile.mkdtemp(prefix="takit-revisione-dopo-")
+        self.addCleanup(shutil.rmtree, base, ignore_errors=True)
+        pagina = None
+        if stato is not None:
+            pagina = PaginaFinta(stato)
+            self.addCleanup(pagina.chiudi)
+        docker = os.path.join(base, "docker")
+        with open(docker, "w", encoding="utf-8") as f:
+            f.write(f"""#!/bin/bash
+case "$1" in
+  inspect) echo "{acceso}" ;;
+  logs) echo "riga del registro della revisione" ;;
+  *) exit 1 ;;
+esac
+""")
+        os.chmod(docker, 0o755)
+        os.makedirs(os.path.join(base, "dati", "revisione", "interventi"))
+        r = subprocess.run(["bash", os.path.join(MODULO, *script.split("/"))], capture_output=True, text=True, timeout=60,
+                           env=dict(os.environ, TAKIT_DATI=os.path.join(base, "dati"), TAKIT_DOMINIO="lab.example.org",
+                                    TAKIT_DOCKER=docker, TAKIT_ATTESA_REVISIONE="3", TAKIT_PAUSA_REVISIONE="0.1",
+                                    TAKIT_PROVA_PORTA_REVISIONE=str(pagina.porta if pagina else porta_libera())))
+        return r.returncode, r.stdout + r.stderr
+
+    def test_tutto_bene(self):
+        codice, testo = self.lancia("servizi/dopo.sh", TUTTO_BENE)
+        self.assertEqual(codice, 0, testo)
+        for riga in ("✔ La pagina della revisione risponde (versione 1.0.0).",
+                     "✔ Legge il database del TAK Server, in sola lettura. Canali: 2.",
+                     "Il TAK Server ha posizioni dal 24/11/2026 09:00 al 24/11/2026 11:30 (ora italiana).",
+                     "Interventi salvati: 2.", "https://revisione.lab.example.org"):
+            self.assertIn(riga, testo)
+        self.assertNotIn("Traceback", testo)
+        self.assertNotIn("Nota:", testo)
+
+    def test_il_database_non_si_legge(self):
+        motivo = "l'utente takit_revisione non può entrare: password authentication failed"
+        codice, testo = self.lancia("servizi/dopo.sh", dict(TUTTO_BENE, database=False, motivo=motivo))
+        self.assertEqual(codice, 1, testo)
+        self.assertIn(motivo, testo)
+        self.assertIn("Aggiorna l'installazione", testo)
+        self.assertIn("ERRORE: la pagina è accesa ma non legge il database del TAK Server: il motivo è qui sopra.", testo)
+        self.assertNotIn("Traceback", testo)
+
+    def test_ancora_nessuna_posizione_e_orologio_spostato(self):
+        codice, testo = self.lancia("servizi/dopo.sh", dict(TUTTO_BENE, primo=None, ultimo=None, salvati=0,
+                                                              fuso_del_tak=-18000))
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("Il TAK Server non ha ancora nessuna posizione", testo)
+        self.assertIn("spostato di -300 minuti", testo)
+
+    def test_una_risposta_che_non_si_capisce_non_viene_scambiata_per_il_database(self):
+        for strana in (b"[]", b"non sono JSON"):
+            codice, testo = self.lancia("servizi/dopo.sh", strana)
+            self.assertEqual(codice, 1, testo)
+            self.assertIn("ERRORE: la pagina è accesa ma non dà il suo stato", testo)
+            self.assertNotIn("non legge il database", testo)
+
+    def test_la_pagina_non_risponde(self):
+        codice, testo = self.lancia("servizi/dopo.sh", None, acceso="false")
+        self.assertEqual(codice, 1, testo)
+        self.assertIn("ERRORE: la pagina della revisione non risponde", testo)
+        self.assertIn("riga del registro della revisione", testo)
+
+    def test_controlla(self):
+        codice, testo = self.lancia("azioni/controlla.sh", TUTTO_BENE)
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("Spazio occupato dagli interventi salvati: meno di 1 MB.", testo)
+        codice, testo = self.lancia("azioni/controlla.sh", TUTTO_BENE, acceso="false")
+        self.assertEqual(codice, 1)
+        self.assertIn("è spenta", testo)
+        codice, testo = self.lancia("azioni/controlla.sh", None)
+        self.assertEqual(codice, 1)
+        self.assertIn("accesa ma non risponde", testo)
+        codice, testo = self.lancia("azioni/controlla.sh", dict(TUTTO_BENE, database=False, motivo="rifiutato"))
+        self.assertEqual(codice, 1)
+        self.assertIn("ERRORE: la revisione non legge il database del TAK Server.", testo)
+
+
+class RegoleDegliScript(unittest.TestCase):
+    """In uno script della shell, un pezzo di Python scritto tra apici (python3 -c '...') si chiude al primo apostrofo
+    di un testo, e l'errore si vede solo quando quel pezzo gira: il 5/12/2026, in laboratorio, ha fermato l'ultima parte
+    dell'installazione della Revisione. Qui ogni pezzo cosi' viene ritagliato come lo ritaglia la shell (dall'apice
+    al primo apice dopo) e deve essere Python valido, seguito da uno spazio o da un a capo."""
+
+    INIZIO = re.compile(r"python3?(?: -I)? -c '")
+
+    def pezzi_rotti(self, testo, nome):
+        rotti = []
+        for m in self.INIZIO.finditer(testo):
+            fine = testo.find("'", m.end())
+            riga = testo.count("\n", 0, m.start()) + 1
+            if fine < 0:
+                rotti.append(f"{nome}:{riga}: l'apice non si chiude")
+                continue
+            try:
+                compile(testo[m.end():fine], f"{nome}:{riga}", "exec")
+            except SyntaxError as e:
+                rotti.append(f"{nome}:{riga}: non e' Python valido ({e.msg})")
+                continue
+            if testo[fine + 1:fine + 2] not in ("", " ", "\t", "\n", ";", "|", ")", "&", ">", "<"):
+                rotti.append(f"{nome}:{riga}: dopo l'apice che chiude il Python c'e' {testo[fine + 1:fine + 11]!r}")
+        return rotti
+
+    def test_la_regola_prende_l_errore_del_5_dicembre(self):
+        rotto = """stato=x\nprintf '%s' "$stato" | python3 -c '\nimport sys\nprint("Rimedio: \\"Aggiorna l'installazione\\".")\n'\n"""
+        self.assertEqual(len(self.pezzi_rotti(rotto, "prova")), 1)
+        buono = """python3 -I -c '\nimport sys\nprint("tutto a posto")\n' "$1"\n"""
+        self.assertEqual(self.pezzi_rotti(buono, "prova"), [])
+
+    def test_ogni_pezzo_di_python_tra_apici_negli_script_e_intero(self):
+        rotti = []
+        for cartella, _, nomi in os.walk(RADICE):
+            if os.sep + ".git" in cartella or "__pycache__" in cartella:
+                continue
+            for nome in nomi:
+                if nome.endswith(".sh"):
+                    percorso = os.path.join(cartella, nome)
+                    with open(percorso, encoding="utf-8", errors="replace") as f:
+                        rotti += self.pezzi_rotti(f.read(), os.path.relpath(percorso, RADICE))
+        self.assertEqual(rotti, [])
 
 if __name__ == "__main__":
     unittest.main()
