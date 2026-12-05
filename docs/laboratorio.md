@@ -1735,18 +1735,19 @@ minuto la pagina del modulo mostra ancora l'errore di stamattina: Manutenzione, 
 Lezione: uno script che nessuna prova esegue non è provato. Il messaggio di un controllo deve dire il motivo che ha
 visto, non quello che si immagina.
 
-## La rete radio nei due sensi in laboratorio (`2.1.3` e mesh2tak 1.28.0, dal 5/12/2026)
+## La rete radio nei due sensi in laboratorio (`2.1.3` e mesh2tak 1.29.0, dal 5/12/2026)
 
 Mai provata con macchine vere: questa e' la prima prova. Il server takit e il gateway di casa non si toccano (il
 gateway di casa lavora per takit; al laboratorio manda solo una copia, quindi li' va in un senso solo).
 Serve un Raspberry di prova con la sua radio, la cui rete principale sia il laboratorio.
 
-1. Riepilogo, "Aggiorna tutto": lo stack passa alla `2.1.3`. Se la rete radio propone "Aggiorna alla 1.28.0",
-   premilo. Atteso in cima alla pagina della rete: mesh2tak 1.28.0.
+1. Riepilogo, "Aggiorna tutto": lo stack passa alla `2.1.3`. Se la rete radio propone "Aggiorna alla 1.29.0",
+   premilo (serve almeno la 1.28.0; la 1.29.0 avvisa anche quando scade il certificato dei convertitori). Atteso in
+   cima alla pagina della rete: mesh2tak 1.29.0.
 2. Rete radio, "Certificato per i gateway in ascolto": scrivi il canale del TAK Server del laboratorio in cui devono
    comparire le radio. Va premuto anche se l'avevi gia' premuto prima della `2.1.3`. Atteso: "scrive e legge nel
    solo canale".
-3. Sul Raspberry di prova (Raspberry Pi OS appena installato, radio collegata):
+3. Sul Raspberry di prova (Raspberry Pi OS appena installato, radio collegata, cavo di rete):
    `wget https://github.com/andrealorenzofiorini/mesh2tak/releases/latest/download/installa-ponte-meshtastic.sh`
    e poi `sudo bash installa-ponte-meshtastic.sh`. Non chiede il pacchetto del TAK Server. Chiede il canale della
    squadra e la sua chiave (non si vede mentre la scrivi), il nome del gateway e l'indirizzo della pagina della rete:
