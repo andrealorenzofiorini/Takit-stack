@@ -1541,6 +1541,8 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
     comando di Authentik (`ak test_email`): quello la mette in coda e aspetta la risposta solo 10 secondi. Nel primo
     giro del laboratorio automatico, con il lavoratore acceso da un minuto e ancora occupato, ha detto "non è partita"
     di un'email che sarebbe partita dopo.
+- Pubblicata su `main` il 5/12/2026 alle 13:16, su decisione di Andrea ("Pubblica"), dopo il resoconto con il
+  difetto di infra-TAK e i limiti del portale.
 - Provato (giro 47513712389 sul commit `cd54ec1`, Authentik 2026.8.7): 1180 prove al banco; laboratorio automatico con
   un fornitore di posta finto (Mailpit) e un certificato suo: "Imposta la posta" dal pulsante vero, la console rifà da
   sola l'installazione del login, il login dice che non riconosce chi ha firmato il certificato del fornitore
