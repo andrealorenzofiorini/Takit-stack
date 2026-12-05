@@ -1541,10 +1541,11 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
     comando di Authentik (`ak test_email`): quello la mette in coda e aspetta la risposta solo 10 secondi. Nel primo
     giro del laboratorio automatico, con il lavoratore acceso da un minuto e ancora occupato, ha detto "non è partita"
     di un'email che sarebbe partita dopo.
-- Provato: prove al banco; laboratorio automatico con un fornitore di posta finto (Mailpit) e un certificato suo:
-  "Imposta la posta" dal pulsante vero, la console rifà da sola l'installazione del login, il login dice che il
-  certificato del fornitore non è valido (finché i suoi contenitori non se ne fidano: Authentik lo controlla davvero),
-  poi l'email di prova del login arriva, e "Password dimenticata?" è percorso tutto da un programma (email in italiano,
-  collegamento aperto da un altro browser, password debole rifiutata, password nuova scritta, utente disattivato che
+- Provato (giro 47513712389 sul commit `cd54ec1`, Authentik 2026.8.7): 1180 prove al banco; laboratorio automatico con
+  un fornitore di posta finto (Mailpit) e un certificato suo: "Imposta la posta" dal pulsante vero, la console rifà da
+  sola l'installazione del login, il login dice che non riconosce chi ha firmato il certificato del fornitore
+  (finché i suoi contenitori non se ne fidano: Authentik lo controlla davvero), poi l'email di prova del login arriva,
+  e "Password dimenticata?" è percorso tutto da un programma (email in italiano, "Continua", collegamento aperto da un
+  altro browser e che non vale due volte, password debole rifiutata, password nuova scritta, utente disattivato che
   resta disattivato, nome che non c'è senza email). Non provato: il portale (il laboratorio automatico non ha il TAK
-  Server), e tutto questo con Brevo vero.
+  Server); Authentik 2026.11 (quella del laboratorio vero: il codice letto è lo stesso); tutto questo con Brevo vero.

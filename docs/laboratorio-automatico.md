@@ -28,13 +28,21 @@ coda della console e dagli stessi controlli della pagina.
    (se nel mondo è uscito qualcosa di compatibile si aggiornano davvero), collaudo. Il riepilogo deve avere tutte le
    righe e finire senza errori.
 9. "Scollega il relay"; rapporto per l'assistenza, stampato nel registro.
+10. **La posta del login** (dal 5/12/2026, `2.2.0`): un fornitore di posta finto (Mailpit, che tiene le email e le fa
+    leggere) con un certificato firmato da un'autorità finta, di cui la macchina si fida. "Imposta la posta" dal
+    pulsante vero; la console deve rifare da sola l'installazione del login, e il login deve dire che non riconosce
+    chi ha firmato il certificato (Authentik lo controlla davvero) e mostrare "Password dimenticata?". Poi i suoi
+    contenitori si fidano dell'autorità finta: "Manda un'email di prova dal login" deve consegnare, e
+    `prove/recupero_password.py` percorre "Password dimenticata?" come una persona (email in italiano, "Continua",
+    collegamento che vale una volta, password debole rifiutata, password nuova scritta, utente disattivato che resta
+    disattivato, nome che non c'è senza email). Alla fine: nel rapporto non c'è la chiave della posta.
 
 ## Che cosa non può provare
 
 Resta sul laboratorio vero (`lab.takit.org`), a mano: certificato pubblico e arruolamento con un telefono,
 spegnimento brusco e riavvio, allarme da fuori.
 
-Manca ancora: TAK Server e portale. Serve il pacchetto di tak.gov in un deposito privato (non nel repository) e una
+Manca ancora: TAK Server e portale (quindi anche la posta del portale). Serve il pacchetto di tak.gov in un deposito privato (non nel repository) e una
 chiave di sola lettura nei segreti di GitHub, messa da chi amministra: mai in una conversazione.
 
 ## Quando gira
