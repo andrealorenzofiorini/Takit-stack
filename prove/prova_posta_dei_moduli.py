@@ -33,6 +33,14 @@ CON_587 = {"server": "smtp-relay.brevo.com", "porta": 587, "sicurezza": "starttl
            "destinatari": ["anna@esempio.org"]}
 
 
+def c_e_yaml() -> bool:
+    try:
+        import yaml  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 def yaml_del_login(testo: str) -> dict:
     """Un file per Authentik letto come lo legge lui, con i suoi segni (!KeyOf) tenuti come ("KeyOf", nome)."""
     import yaml
@@ -88,6 +96,18 @@ class LeVociDellaPosta(unittest.TestCase):
 class IlFileDelRecupero(unittest.TestCase):
     """"Password dimenticata?": il flusso che il motore scrive per Authentik."""
 
+    def test_le_righe_che_contano_ci_sono(self):
+        # senza PyYAML (le prove di GitHub hanno solo la libreria standard) si guarda almeno il testo
+        con, senza = motore.blueprint_del_recupero(True), motore.blueprint_del_recupero(False)
+        for riga in ("      activate_user_on_success: false", "      designation: recovery", "      pretend_user_exists: true",
+                     "      template: takit/recupero-password.html", "      recovery_flow: !KeyOf recupero",
+                     "  - model: authentik_stages_user_logout.userlogoutstage", "      length_min: 12"):
+            with self.subTest(riga=riga):
+                self.assertEqual(con.splitlines().count(riga), 1)
+        self.assertNotIn("state: absent", con)
+        self.assertNotIn("recovery_flow", senza)
+        self.assertEqual(senza.count("    state: absent"), 10)       # il flusso, i suoi cinque passi, i quattro pezzi
+
     def voci(self, attivo=True):
         return yaml_del_login(motore.blueprint_del_recupero(attivo))["entries"]
 
@@ -95,6 +115,7 @@ class IlFileDelRecupero(unittest.TestCase):
         (v,) = [x for x in voci if x["model"] == modello and x.get("identifiers", {}).get("name") == nome]
         return v
 
+    @unittest.skipUnless(c_e_yaml(), "serve PyYAML: le righe le guarda comunque la prova qui sopra")
     def test_con_la_posta_il_flusso_e_quello_di_authentik_con_quattro_differenze(self):
         voci = self.voci()
         (flusso,) = [x for x in voci if x["model"] == "authentik_flows.flow"]
@@ -139,6 +160,7 @@ class IlFileDelRecupero(unittest.TestCase):
         self.assertEqual(voci[0]["model"], "authentik_blueprints.metaapplyblueprint")
         self.assertNotIn("state", json.dumps([x for x in voci if "state" in x]))
 
+    @unittest.skipUnless(c_e_yaml(), "serve PyYAML: le righe le guarda comunque la prova qui sopra")
     def test_senza_posta_si_toglie_tutto_e_il_collegamento_sparisce_da_solo(self):
         voci = self.voci(False)
         self.assertTrue(all(x.get("state") == "absent" for x in voci))
