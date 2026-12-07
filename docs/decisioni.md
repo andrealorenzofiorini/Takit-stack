@@ -1604,3 +1604,24 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   voluti tre giri: il primo con una soglia di -10 (il conto non ci arriva mai), il secondo con un accesso riuscito
   appena prima delle prove (+1). Non provato: Authentik 2026.11 (quella del laboratorio vero: il codice letto è lo
   stesso), un'app vera su un telefono vero, il relay.
+**Il gateway nei due sensi per takit e takit lab insieme: mesh2tak 1.30.0 (7/12/2026).**
+
+- Andrea, 7/12: "Fino a quando chiuderemo la piattaforma di InfraTac e quindi faremo il passaggio allo stack come
+  server ufficiale. La trasmissione e la ricezione da parte del Raspberry devono funzionare in parallelo su entrambi i
+  server." E sui nomi: lo stack (lab.takit.org) si chiama **takit lab**, il server ufficiale di oggi (infra-TAK) si
+  chiama **takit**.
+- Quindi la guida del 5/12 (spostare il gateway di casa sul laboratorio, togliendolo da takit) non vale piu'.
+- Prima della 1.30.0 un gateway trasmetteva alle radio per un server solo, il principale; gli altri ricevevano la
+  copia dei pacchetti e basta. Con la 1.30.0 il Raspberry puo' permettere anche agli altri server di far trasmettere
+  (`--inoltro-trasmette=si`, spento di serie). Tutto in mesh2tak: nello stack non cambia niente (il certificato dei
+  convertitori legge e scrive dalla `2.1.3`).
+- Il gateway di casa: principale resta takit (il Raspberry converte e trasmette per takit come prima, takit non si
+  aggiorna); a takit lab manda la copia e da takit lab accetta pacchetti da trasmettere. Che cosa va in aria lo
+  decide il Raspberry: solo pacchetti TAK, canale della squadra, per gli altri server al massimo il tempo radio
+  impostato (a parte quello di takit: in tutto fino al doppio); lo stesso oggetto arrivato da tutti e due va in aria
+  una volta.
+- Da fare: takit lab con la rete radio alla 1.30.0 e il pulsante del certificato ripremuto; sul Raspberry
+  `sudo bash installa-ponte-meshtastic.sh --inoltro-trasmette=si`. Passi nel documento del progetto
+  "gateway-casa-takit-e-takit-lab".
+- Provato: prove automatiche di mesh2tak con due TAK Server finti (dai due verso le radio, una volta sola lo stesso
+  oggetto, senza permesso niente). Non provato con il Raspberry, le radio e i due TAK Server veri.
