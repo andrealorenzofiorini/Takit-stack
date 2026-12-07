@@ -1593,6 +1593,8 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
     dipendono dall'ora). Stessa regola di sempre: chi amministra non deve poter restare chiuso fuori.
 - Non preso: il resto di "Hardened" di infra-TAK (secondo fattore per tutti gli utenti, blocco dopo un periodo di
   inattività): per i volontari che entrano dal portale con il telefono, sul campo, costa più di quello che protegge.
+- Pubblicata su `main` il 7/12/2026 alle 12:38, su decisione di Andrea ("Sì"), dopo il resoconto con che cosa
+  cambia al primo accesso e che cosa non è provato.
 - Provato (giro 47807418503 sul commit `fd2286c`, Authentik 2026.8.7): 1194 prove al banco; laboratorio automatico con
   un programma che entra come una persona e calcola i codici come l'app del telefono (`prove/secondo_fattore.py`):
   akadmin configura il codice dal QR, poi entra solo con il codice giusto (uno sbagliato no); chi non amministra entra
