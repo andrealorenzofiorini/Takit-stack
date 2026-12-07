@@ -122,8 +122,8 @@ a{color:var(--accento)}
 .aiuto .carta p{margin:.5em 0 0;color:var(--testo2)}
 .aiuto .carta ol,.aiuto .carta ul{margin:.6em 0 0;padding-left:1.25em;color:var(--testo2)}
 .aiuto .carta li{margin:.3em 0}
-.aiuto .comando{display:flex;gap:10px;align-items:center;margin-top:8px;background:var(--codice);border:1px solid var(--bordo);border-radius:8px;padding:8px 10px}
-.aiuto .comando code{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-family:var(--mono);font-size:.86rem}
+.comando{display:flex;gap:10px;align-items:center;margin-top:8px;background:var(--codice);border:1px solid var(--bordo);border-radius:8px;padding:8px 10px}
+.comando code{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-family:var(--mono);font-size:.86rem}
 .carta{background:var(--carta);border:1px solid var(--bordo);border-radius:var(--raggio);padding:18px 20px}
 .due{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;align-items:start}
 button,a.bottone{font:inherit;border:1px solid var(--bordo);background:var(--carta2);color:var(--testo);border-radius:10px;padding:9px 14px;min-height:42px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
@@ -157,6 +157,8 @@ button:focus-visible,summary:focus-visible,a:focus-visible,[tabindex]:focus-visi
 .campi .da-file{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 0}
 .campi .da-file input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .sbaglio{color:var(--male);font-weight:600}
+.fila.passo{cursor:default}.fila.passo>button{flex:none}.fila.passo+div:not([hidden]){margin:0 0 12px 34px}
+#prima-installazione h3{margin:22px 0 2px}
 button.deciso{background:var(--accento);color:var(--accento-t);border-color:var(--accento);font-weight:650}
 button.deciso:hover:not(:disabled){filter:brightness(1.08)}
 /* un file lasciato da un'azione: si scarica una volta sola */
@@ -361,7 +363,7 @@ function tra(ms){clearTimeout(orologio);if(!FINTO)orologio=setTimeout(aggiorna,m
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
 const segno=t=>{const s=el("span","segno "+t,SEGNI[t]);s.setAttribute("aria-hidden","true");return s;};
 // chi ha lanciato un'operazione: i pulsanti che lo stack preme da solo, ogni notte, non hanno una persona dietro
-function daChi(u){return u==="takit-di-notte"||u==="takit-di-guardia"||u==="takit-dopo-aggiornamento"?"lo stack, da solo":u;}
+function daChi(u){return u==="takit-di-notte"||u==="takit-di-guardia"||u==="takit-dopo-aggiornamento"?"lo stack, da solo":u==="takit-aggiorna-tutto"?"il giro di aggiornamento":u==="takit-prima-installazione"?"la prima installazione":u;}
 function quando(s){
   if(!s)return "";
   const d=new Date(s*1000), ora=new Date(), min=Math.round((ora-d)/60000);
@@ -995,6 +997,10 @@ function pannelloRiepilogo(p){
      console rifa' da sola l'installazione dei moduli cambiati. Quali, qui lo dice il controllo di ogni mattina, che puo'
      essere di ore fa: se tocca il TAK Server lo guarda il pulsante stesso, al momento, e la prima volta si ferma a dirlo
      (aggiorna-stack.sh); per questo la riga non chiede conferma e non promette che i moduli non verranno toccati */
+  /* (4/12/2026) il giro "Aggiorna tutto" va avanti un passo alla volta: qui si dice a che punto e'. I suoi passaggi
+     non stanno tra le ultime operazioni (takit_console.passaggio_del_giro): ci sta il riepilogo, alla fine */
+  if(stato.giro)cose.push({tipo:"neutro",titolo:"Aggiornamento in corso",
+    dettaglio:"Sta facendo "+stato.giro.sta_facendo+" (partito "+quando(stato.giro.inizio)+"). Va avanti da solo, un passo alla volta: alla fine il riepilogo è la prima delle ultime operazioni, qui sotto."});
   if(stato.stack&&stato.stack.nuove>0){const a=delSistema("aggiorna-stack"), n=stato.stack.nuove,
       cambiano=(stato.stack.cambiano||[]).map(id=>stato.moduli.find(m=>m.id===id)).filter(Boolean);
     cose.push({tipo:"neutro",titolo:"È uscita una versione nuova dello stack",
@@ -1048,18 +1054,27 @@ function pannelloRiepilogo(p){
     dettaglio:"Si entra anche con la password, dalla porta "+acc.porta+", senza passare dal login. "+(stato.diretto?"Sei entrato proprio da lì: per chiuderlo entra dal login, così sei sicuro di non restare fuori.":"Chiudilo quando il login funziona e non ti serve più."),
     azione:stato.diretto?null:{nome:"Chiudi",si:"Sì, chiudi",conferma:"Chiudere il secondo accesso? Da quel momento si entra solo dal login. Per riaprirlo serve un comando sul server.",
       fai:()=>lancia({},"/api/accesso","Chiudi il secondo accesso")}});
+  /* su un server nuovo la guida viene prima di tutto: e' quello che c'e' da fare adesso */
+  if(stato.guida&&!stato.errori.length)p.append(cartaGuida(daAvere));
   if(cose.length&&!stato.errori.length){const z=el("section");z.id="da-fare";z.append(el("h2",null,"Da fare"));
     const k=el("div","carta dafare");for(const c of cose)cosaDaFare(k,c);z.append(k);p.append(z);}
-  if(mancano.length&&!stato.errori.length){
+  if(mancano.length&&!stato.errori.length&&!stato.guida){
     /* la strada della prima installazione: un passo alla volta, nell'ordine in cui i moduli dipendono uno dall'altro */
     const k=el("section","carta");k.id="prima-installazione";
     k.append(el("h2",null,mancano.length===daAvere.length?"Prima installazione":"Moduli necessari da installare"));
-    k.append(el("p","tenue","Perché il sistema funzioni servono questi moduli. Si installano uno alla volta, in quest'ordine: ognuno ha bisogno di quelli che lo precedono."));
-    const z=el("div","gruppo"), prossimo=mancano[0];
-    daAvere.forEach((m,i)=>{const fatto=eInstallato(m);
-      const sotto=fatto?"Installato":m===prossimo?"È il prossimo: apri la sua pagina e premi Installa"+(m.pacchetto&&!m.pacchetto.caricato?". Prima va caricato "+m.pacchetto.nome:"")
-        :"Dopo "+(m.sistema.mancano.length?m.sistema.mancano.join(", "):prossimo.nome);
-      inFila(z,fila((i+1)+". "+m.nome,sotto,segno(fatto?"ok":m===prossimo?"avviso":"neutro"),()=>vai(m.id,true)));});
+    /* (4/12/2026) su un server nuovo i necessari si installano da soli: qui si vede a che punto sono e dove aspettano */
+    const daSola=stato.prima_installazione, prossimo=mancano[0];
+    k.append(el("p","tenue",daSola?"Perché il sistema funzioni servono questi moduli. La console li installa da sola, uno alla volta, in quest'ordine. Si ferma solo dove serve una cosa che puoi dare soltanto tu."
+      :"Perché il sistema funzioni servono questi moduli. Si installano uno alla volta, in quest'ordine: ognuno ha bisogno di quelli che lo precedono."));
+    const z=el("div","gruppo");
+    const delProssimo=()=>{
+      if(!daSola)return ["È il prossimo: apri la sua pagina e premi Installa"+(prossimo.pacchetto&&!prossimo.pacchetto.caricato?". Prima va caricato "+prossimo.pacchetto.nome:""),"avviso"];
+      if(daSola.aspetta===prossimo.id)return ["Aspetta te: apri la sua pagina, "+(daSola.serve||[]).join(", poi "),"avviso"];
+      if(daSola.fermo===prossimo.id)return ["L'installazione non è riuscita e non riprova da sola: apri la sua pagina, guarda l'ultima operazione e premi Installa","errore"];
+      return ["Si sta installando da solo: non serve fare niente","neutro"];};
+    daAvere.forEach((m,i)=>{const fatto=eInstallato(m), suo=m===prossimo?delProssimo():null;
+      const sotto=fatto?"Installato":suo?suo[0]:"Dopo "+(m.sistema.mancano.length?m.sistema.mancano.join(", "):prossimo.nome)+(daSola?": parte da solo":"");
+      inFila(z,fila((i+1)+". "+m.nome,sotto,segno(fatto?"ok":suo?suo[1]:"neutro"),()=>vai(m.id,true)));});
     k.append(z);p.append(k);
   }
   const srv=el("section");srv.id="server";p.append(srv);disegnaServer();
@@ -1256,7 +1271,10 @@ function apriCampi(zona,m,a,ritorno){
       campi[x.c.id]=x.uno.value;
     }
     vai2.disabled=true;sb.hidden=true;
-    try{const d=await chiedi("/api/azione",{modulo:m.id,azione:a.id,campi});
+    try{
+      /* un passo della guida della prima installazione: si salva e si resta li', senza aspettare il risultato */
+      if(a.manda){await a.manda(campi);chiudi();zona.hidden=true;zona.replaceChildren();firma="";await aggiorna();return;}
+      const d=await chiedi("/api/azione",{modulo:m.id,azione:a.id,campi});
       chiudi();ultimoErrore="";atteso=d.id||null;attesoDa=Date.now();ripreso=false;ricorda(atteso);stato.in_coda=true;
       disegna(true);window.scrollTo({top:0,behavior:"smooth"});await aggiorna();}
     catch(e){vai2.disabled=false;const primo=(semplici[0]&&semplici[0].i)||(certificati[0]&&certificati[0].i)||(segrete[0]&&segrete[0].i)||(coppie[0]&&coppie[0].uno);
@@ -1272,7 +1290,8 @@ function filaAzione(contenitore,m,a,classe){
     if(a.chiede&&a.chiede.length){apriCampi(zona,m,a,b);return;}
     if(!a.conferma){lancia({modulo:m.id,azione:a.id},null,a.nome);return;}
     zona.hidden=false;zona.replaceChildren(el("div",null,a.conferma));const g=el("div","riga");
-    g.append(pulsante("Sì, procedi","pericolo",()=>{zona.hidden=true;lancia({modulo:m.id,azione:a.id},null,a.nome);}));
+    /* una riga normale che chiede conferma ("Aggiorna tutto") conferma con il pulsante di sempre; il rosso resta alle azioni delicate */
+    g.append(pulsante("Sì, procedi",classe==="pericolo"?"pericolo":"deciso",()=>{zona.hidden=true;lancia({modulo:m.id,azione:a.id},null,a.nome);}));
     g.append(pulsante("Annulla","",()=>{zona.hidden=true;b.focus();}));zona.append(g);g.firstChild.focus();
   },classe);
   const et=etichetteDi(a);if(et)b.querySelector(".testo").append(et);
@@ -1286,7 +1305,7 @@ const peso=n=>grande(n);
 const megabyte=mb=>mb>=1024?String(Math.round(mb/102.4)/10).replace(".",",")+" GB":mb+" MB";
 /* manda un file al server cosi' com'e', mostrando a che punto e'; il controllo vero lo fa il server dopo. E' il
    pacchetto che un modulo aspetta, oppure (formato 11, con "a") il file di un pulsante che ne riceve uno */
-function caricaFile(m,file,a){
+function caricaFile(m,file,a,dallaGuida){
   const pk=a?a.riceve:m.pacchetto;carico={modulo:m.id,azione:a?a.id:"",nome:file.name,fatto:0,errore:""};
   const fine=testo=>{carico.errore=testo;carico.fatto=-1;disegna(true);};
   if(!file.name.startsWith(pk.prefisso)||!file.name.endsWith(pk.estensione))return fine("Il nome del file deve iniziare con "+pk.prefisso+" e finire con "+pk.estensione+", come esce da dove l'hai scaricato.");
@@ -1305,6 +1324,7 @@ function caricaFile(m,file,a){
   carico.ferma=()=>x.abort();
   x.onload=()=>{let d={};try{d=JSON.parse(x.responseText);}catch(e){}
     if(x.status!==200){const t=maiuscola(d.errore||("errore "+x.status));return fine(t+(/[.!?]$/.test(t)?"":"."));}
+    if(dallaGuida){carico=null;ultimoErrore="";firma="";aggiorna();return;}
     carico=null;ultimoErrore="";atteso=d.id;attesoDa=Date.now();ripreso=false;ricorda(atteso);stato.in_coda=true;disegna(true);aggiorna();};
   x.send(file);
 }
@@ -1330,6 +1350,72 @@ function zonaFile(zona,m,a,ritorno,daMe){
   const no=el("button",null,"Annulla");no.type="button";
   no.addEventListener("click",()=>{if(mio)carico=null;campiAperti=false;zona.hidden=true;zona.replaceChildren();ritorno.focus();});
   g.append(vai2);g.append(no);zona.append(scelta);zona.append(g);if(daMe)vai2.focus();
+}
+/* ---- La guida della prima installazione (4/12/2026, Andrea: "l'installazione deve essere automatica ma guidata passo
+   passo sulle parti che richiedono l'intervento del futuro amministratore"). La console installa da sola i moduli
+   necessari; qui stanno, in ordine, le cose che puo' dare solo chi amministra, da fare sul posto e in qualunque
+   momento, anche mentre un modulo si sta installando. Lo stato viene letto dal vivo ("guida"): quello scritto da chi
+   lavora resta fermo per tutta la durata di un'installazione. La password di akadmin la chiede il terminale. ---- */
+function cartaGuida(daAvere){
+  const g=stato.guida,k=el("section","carta");k.id="prima-installazione";
+  const ce=m=>g.installati.includes(m.id)||eInstallato(m), prossimo=daAvere.find(m=>!ce(m));
+  k.append(el("h2",null,"Prima installazione"));
+  k.append(el("p","tenue","La console installa da sola tutto quello che serve, un modulo alla volta. A te chiede solo le cose qui sotto: puoi darle subito, una dopo l'altra, anche mentre l'installazione va avanti."));
+  const passi=[];
+  /* 1. la password di akadmin: scelta nel terminale, qui si dice solo com'e' messa */
+  passi.push({chiave:"password",nome:"La password del primo amministratore",
+    fatta:"Scelta nel terminale, durante l'installazione. L'utente si chiama akadmin: con lui entri nel login e in questa console.",
+    disegna:z=>{z.append(el("p","tenue","Non è stata scelta: akadmin ha una password provvisoria che nessuno conosce. Sceglila dal terminale del server, con questo comando:"));
+      const r=el("div","comando"),testo="sudo python3 "+(stato.radice||"/opt/takit-stack")+"/console/takit_console.py scegli-password --impianto "+(stato.impianto||"/etc/takit-stack/impianto.json");
+      r.append(el("code",null,testo));r.append(bottoneCopia("Copia",testo));z.append(r);}});
+  for(const m of daAvere){
+    if(m.pacchetto)passi.push({chiave:"pacchetto:"+m.id,m,nome:"Carica: "+m.pacchetto.nome,sotto:"Il file si chiama "+m.pacchetto.prefisso+"…"+m.pacchetto.estensione+". Resta su questo server: non va altrove.",
+      fatta:"Caricato"+(m.pacchetto.caricato?": "+m.pacchetto.caricato.nome:"")+".",bottone:"Scegli il file",
+      apri:(zona,b)=>{const scelta=el("input");scelta.type="file";scelta.accept=m.pacchetto.estensione;scelta.hidden=true;
+        scelta.addEventListener("change",()=>{if(scelta.files.length)caricaFile(m,scelta.files[0],null,true);});zona.append(scelta);scelta.click();}});
+    const domande=(m.sistema&&m.sistema.domande)||[];
+    if(domande.length)passi.push({chiave:"risposte:"+m.id,m,nome:"Scrivi i dati per "+m.nome,
+      sotto:domande.map(d=>d.nome).join(", ")+".",fatta:"Salvati.",bottone:"Scrivi i dati",cambia:"Cambia i dati",
+      apri:(zona,b)=>apriCampi(zona,m,{id:"sistema-risposte",chiede:domande,vai:"Salva i dati",
+        manda:c=>chiedi("/api/azione",{modulo:m.id,azione:"sistema-risposte",campi:c})},b)});
+  }
+  const z1=el("div","gruppo");let primoDaFare=true;
+  passi.forEach((x,i)=>{
+    const come=x.m&&ce(x.m)?"fatta":(g.passi[x.chiave]||""), mio=x.chiave.startsWith("pacchetto:")&&carico&&carico.modulo===x.m.id&&!carico.azione?carico:null;
+    /* un passo mandato da questa pagina che non risulta ne' fatto ne' in attesa: chi lavora l'ha rifiutato */
+    const mandato=g.mandati[x.chiave], finito=mandato&&stato.esiti.find(e=>e.id===mandato), rifiutato=!come&&finito&&finito.codice!==0;
+    const riga=el("div","fila passo"+(i?"":" prima")),t=el("span","testo"),zona=el("div");zona.hidden=true;
+    riga.append(segno(come==="fatta"?"ok":rifiutato||(mio&&mio.errore)?"errore":"avviso"));t.append(el("b",null,(i+1)+". "+x.nome));
+    t.append(el("span","tenue",come==="fatta"?x.fatta:come==="in_coda"?"Ricevuto: lo sistemo appena finisce l'installazione in corso.":(x.sotto||"")));
+    riga.append(t);
+    if(mio&&mio.fatto>=0){
+      zona.hidden=false;zona.className="campi";zona.append(el("div",null,"Carico "+mio.nome+"…"));
+      const f=el("div","binario"),b=el("div","avanzo");b.id="barra-carico";b.style.width=mio.fatto+"%";f.append(b);zona.append(f);
+      const p2=el("p","tenue",mio.fatto+"%");p2.id="testo-carico";zona.append(p2);
+      zona.append(el("p","tenue","Non chiudere questa pagina finché non ha finito. Intanto l'installazione va avanti."));zona.append(bottoneFerma(mio));
+    }else if(x.apri&&(come===""||(come==="fatta"&&x.cambia&&!ce(x.m)))){
+      const b=el("button",come===""&&primoDaFare?"deciso":"",come===""?x.bottone:x.cambia);b.type="button";if(come==="")primoDaFare=false;
+      b.addEventListener("click",()=>{zona.replaceChildren();if(x.chiave.startsWith("risposte:"))zona.hidden=false;x.apri(zona,b);});riga.append(b);
+      if(mio&&mio.errore){zona.hidden=false;const n=el("div","nota");n.append(el("strong",null,"File non caricato"));n.append(el("div",null,mio.errore));zona.append(n);}
+      else if(rifiutato){zona.hidden=false;const n=el("div","nota");n.append(el("strong",null,"Non è andata"));
+        n.append(el("div",null,"Il motivo è nell'ultima operazione di "+x.m.nome+", tra le ultime operazioni in fondo a questa pagina. Poi riprova."));zona.append(n);}
+    }else if(x.disegna&&come===""){zona.hidden=false;x.disegna(zona);}
+    z1.append(riga);z1.append(zona);});
+  k.append(z1);
+  /* quello che la console fa da sola, e a che punto e' */
+  k.append(el("h3",null,"Quello che fa la console"));
+  const z2=el("div","gruppo");
+  daAvere.forEach((m,i)=>{const fatto=ce(m);let sotto="Installato",tipo="ok";
+    if(!fatto&&m===prossimo){
+      const mancanti=passi.map((x,n)=>({x,n})).filter(v=>v.x.m===m&&g.passi[v.x.chiave]!=="fatta").map(v=>v.n+1);
+      if(g.fermo===m.id){sotto="L'installazione non è riuscita e non riprova da sola: apri la sua pagina, leggi l'ultima operazione e premi Installa.";tipo="errore";}
+      else if(mancanti.length){sotto="Aspetta "+(mancanti.length>1?"i passi "+mancanti.join(" e "):"il passo "+mancanti[0])+", qui sopra. Poi parte da solo.";tipo="avviso";}
+      else{sotto="Si sta installando da solo: non serve fare niente.";tipo="neutro";}
+    }else if(!fatto){sotto="Dopo "+prossimo.nome+": parte da solo.";tipo="neutro";}
+    inFila(z2,fila(m.nome,sotto,segno(tipo),()=>vai(m.id,true)));});
+  k.append(z2);
+  if(!prossimo)k.append(el("p","tenue","I moduli ci sono tutti. Manca solo il passo 1: quando è fatto, questa guida sparisce."));
+  return k;
 }
 function cartaPacchetto(m){
   const pk=m.pacchetto,k=el("section","carta");k.append(el("h2",null,pk.nome));
@@ -1509,10 +1595,19 @@ function pannelloModulo(p,m){
   /* il pulsante che mette in uso un pezzo dello stack resta grande anche se chiede conferma (la federazione fa ripartire
      il TAK Server): la conferma si apre sotto di lui, invece di stare chiusa tra le azioni delicate */
   const grande=a=>a.evidenza&&!chiede(a)&&(!a.conferma||(fuori&&a.id==="attiva"))&&(!fuori||a.id==="attiva");
-  const principali=azioni.filter(grande), delicate=azioni.filter(a=>a.conferma&&!principali.includes(a));
+  /* (4/12/2026) "Aggiorna tutto" chiede conferma, e per questo la 2.0.0 lo metteva tra le azioni delicate, in fondo e
+     chiuso; la 2.0.1 ne ha fatto un pulsante grande, e ad Andrea non e' piaciuto ("in uno stile completamente diverso
+     dagli altri pulsanti"). E' la prima riga della pagina Sistema, fatta come le altre righe: la conferma si apre
+     sotto di lei */
+  const inCima=a=>m.id==="sistema"&&a.id==="aggiorna-tutto";
+  /* (4/12/2026) Pagina Sistema: i passi che "Aggiorna tutto" fa gia' da solo e gli strumenti di chi cura lo stack
+     stanno in un elenco chiuso. Restano a portata di mano, ma non sono la prima cosa che si legge */
+  const inFondo=a=>m.id==="sistema"&&["aggiorna-stack","aggiornamenti","controlla","piano","rileggi-indirizzi"].includes(a.id);
+  const principali=azioni.filter(grande), delicate=azioni.filter(a=>a.conferma&&!principali.includes(a)&&!inCima(a));
   /* quello che lo stack fa gia' da solo (ogni notte, o quando la guardia lo ritiene) non serve a prima vista */
   const daSolo=a=>!a.conferma&&!grande(a)&&(a.ogni_notte||a.da_solo);
-  const altre=azioni.filter(a=>!a.conferma&&!grande(a)&&!daSolo(a)), daSole=azioni.filter(daSolo);
+  const altre=azioni.filter(a=>(!a.conferma||inCima(a))&&!grande(a)&&!daSolo(a)&&!inFondo(a)), daSole=azioni.filter(a=>daSolo(a)&&!inFondo(a));
+  const strumenti=azioni.filter(a=>!a.conferma&&!grande(a)&&inFondo(a));
   const ver=m.versione;
   if(fuori)cosaDaFare(k,{tipo:"avviso",titolo:"Non è in uso su questo server.",dettaglio:"È un modulo aggiuntivo: il sistema si usa anche senza. "+(m.senza?m.senza.testo:"")});
   if(daRifare(m))cosaDaFare(k,(stato.rifa_da_solo||[]).includes(m.id)
@@ -1568,6 +1663,8 @@ function pannelloModulo(p,m){
   }
   if(daSole.length){const x=elencoChiuso("Lo stack lo fa anche da solo",daSole.length,"dasole");
     x.firstChild.prepend(glifo("notte"));for(const a of daSole)filaAzione(x,m,a);k.append(x);}
+  if(strumenti.length){const x=elencoChiuso("Strumenti",strumenti.length,"strumenti");
+    x.firstChild.prepend(glifo("attrezzi"));for(const a of strumenti)filaAzione(x,m,a);k.append(x);}
   if(sis&&sis.installato){
     /* Quello che vale per ogni modulo (riavviare, leggere il registro, rifare l'installazione) sta sotto una voce
        sola, chiusa: in vista restano i pulsanti che sono di questo modulo. Si apre da sola quando il modulo non

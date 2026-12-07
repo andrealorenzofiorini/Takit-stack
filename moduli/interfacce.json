@@ -38,6 +38,11 @@
       "descrizione": "API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni, certificati. Chi la offre risponde, dentro lo stack, al suo nome pubblico takserver.<dominio> sulla porta 8443, e lascia in <dati>/nucleo-tak/per-i-servizi/ un certificato di amministratore per gli altri moduli (takit-servizi.p12, la cui password è il segreto TAK_SERVIZI_PASSWORD) e le autorità con cui riconoscere il server (ca.pem)."
     },
     {
+      "id": "tak-archivio",
+      "nome": "Archivio del TAK Server in sola lettura",
+      "descrizione": "Il database in cui il TAK Server tiene posizioni, oggetti e chat, per chi deve solo rileggerli. Chi la offre risponde, dentro lo stack, al nome tak-database sulla porta 5432 (database cot); chi la usa si crea da solo un utente che può soltanto leggere le tabelle che gli servono, e non scrive mai."
+    },
+    {
       "id": "tak-arruolamento",
       "nome": "Arruolamento dei dispositivi",
       "descrizione": "Un dispositivo ottiene il proprio certificato con nome utente e password (porta 8446).",

@@ -679,7 +679,15 @@ class Pagina(unittest.TestCase):
         self.assertIn("if(a.riceve){zonaFile(zona,m,a,b,true);return;}", self.t)
 
     def test_la_console_e_la_pagina_hanno_la_stessa_versione(self):
-        self.assertEqual(c.VERSIONE, "2.0.0-alfa.55")
+        # (4/12/2026) Fuori dalla beta: tre numeri e basta, che salgono (docs/decisioni.md, "Numerazione delle versioni").
+        # Qui non c'e' piu' scritto il numero di adesso: chi pubblica una versione cambia una riga sola, VERSIONE.
+        self.assertRegex(c.VERSIONE, r"^\d+\.\d+\.\d+$")
+        self.assertGreaterEqual(tuple(int(x) for x in c.VERSIONE.split(".")), (2, 0, 0))
+        import copie
+        import ripristino
+        self.assertEqual(copie.versione_della_console(os.path.dirname(os.path.dirname(os.path.abspath(c.__file__)))), c.VERSIONE)
+        # un backup fatto con l'ultima beta si rimette su questa versione, e non il contrario
+        self.assertGreater(ripristino.chiave_della_versione(c.VERSIONE), ripristino.chiave_della_versione("2.0.0-beta.2"))
 
 
 if __name__ == "__main__":

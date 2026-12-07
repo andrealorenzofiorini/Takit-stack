@@ -50,7 +50,40 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
   Dopo aver premuto un pulsante dell'elenco si vede l'avanzamento in cima; alla fine la pagina passa a quella
   del modulo, dove c'è il risultato.
 - **Prima installazione**: finché manca un modulo necessario, il Riepilogo mostra l'elenco dei moduli
-  necessari nell'ordine in cui vanno installati, con quello da fare adesso.
+  necessari nell'ordine in cui vanno installati, con quello da fare adesso. Dalla `2.1.0`, su un server nuovo, i
+  necessari **si installano da soli** (Andrea, 4/12/2026: "l'installazione va in automatico sui moduli necessari e
+  rimane a decisione dell'utente sui moduli aggiuntivi"). `installa.sh` lascia il file `prima-installazione.json`
+  nella cartella di lavoro della console (comando `prima-installazione`, solo se il file dell'impianto l'ha scritto
+  lui e niente è installato); finché c'è, chi lavora per la console, ogni volta che la coda è vuota, mette in coda
+  "Installa" del prossimo modulo necessario, a nome di `takit-prima-installazione` ("la prima installazione" tra le
+  ultime operazioni). Tre regole:
+  - **aspetta** dove serve chi amministra: dati non scritti, pacchetto non caricato (il TAK Server). Appena c'è tutto
+    lo installa da sola, senza che nessuno prema "Installa", e va avanti con il modulo dopo;
+  - **si ferma** dove un'installazione non riesce (la sua, o una premuta a mano): non riprova da sola. Riparte
+    quando quel modulo risulta installato;
+  - **finisce** quando i necessari ci sono tutti e `akadmin` ha la password scelta: il file si toglie. I moduli
+    aggiuntivi non li tocca mai.
+
+  **La guida** (`2.1.1`; Andrea, 4/12/2026: "l'installazione deve essere automatica ma guidata passo passo sulle parti
+  che richiedono l'intervento del futuro amministratore, la prima password per akadmin deve essere scelta durante il
+  processo di installazione"; "il terminale deve chiedere la password da dare ad akadmin"). Finché la prima
+  installazione è in corso, in cima al Riepilogo c'è la carta "Prima installazione":
+  - i passi di chi amministra, numerati: la password di `akadmin` (scelta nel terminale: qui si dice solo se c'è, e
+    se manca si dà il comando `scegli-password`), il pacchetto e i dati che i moduli necessari chiedono. Si fanno
+    sul posto. Si possono mandare **anche mentre un modulo si installa**: il caricamento va comunque in coda, e
+    "Scrivi i dati" (`sistema-risposte`) in questo periodo non aspetta che la console sia libera. La carta dice
+    "Ricevuto" finché chi lavora non ci arriva;
+  - "Quello che fa la console": i moduli necessari e a che punto sono;
+  - lo stato della carta è letto dal vivo dal servizio web (`guida` nello stato): quello scritto da chi lavora
+    resta fermo per tutta la durata di un'installazione.
+
+  **La password di `akadmin`**: `installa.sh` lancia `takit_console.py scegli-password` prima di far partire
+  l'installazione. La password si scrive due volte, non si vede e non viene scritta: sul server va la sua impronta
+  (PBKDF2 di Django, il formato di Authentik) in `/etc/takit-stack/primo-amministratore.impronta`, che legge solo
+  l'amministratore. L'installazione del login la mette ad `akadmin` (solo se ha ancora la password provvisoria, o
+  nessuna) e toglie il file. Se `akadmin` non c'era ancora, chi lavora riprova da solo, fino a tre volte.
+
+  Su un server installato prima della 2.1.0 il file non c'è: non cambia niente.
 - **Aiuto**: che cosa fare se qualcosa non funziona, come entrare se il login è fermo, come si aggiorna, che
   cosa fa lo stack da solo, i comandi di emergenza da copiare.
 - **Pagina di un modulo**: nome, stato e descrizione in cima; a sinistra che cosa si può fare (in cima, se c'è,
@@ -396,6 +429,38 @@ e mostra, ma l'avviso resta nella console.
 Nella pagina di un pezzo così il pulsante con `id` `attiva` c'è solo quando non è in uso, quello con `id`
 `disattiva` solo quando lo è: sono i due nomi riservati a questo (vedi `contratto-moduli.md`).
 
+**La posta del login e del portale** (`2.2.0`, 5/12/2026). Andrea: in infra-TAK c'è l'opzione che passa la posta ad
+Authentik ("so recovery emails ... use the same relay") e "se la impostiamo possiamo usare il servizio di reporting
+anche di tak portal". Login e portale mandano email da soli, ognuno con le sue impostazioni: lo stack scrive in tutti
+e due quella della pagina "Posta di servizio", senza programmi in più sul server (infra-TAK passa da un Postfix
+locale; qui si va diretti al fornitore, con il collegamento cifrato).
+
+- **Login (Authentik)**: le impostazioni arrivano dal file dei servizi (`AUTHENTIK_EMAIL__*`, sul server e sul
+  lavoratore; Authentik controlla il certificato del fornitore). Con la posta, il motore scrive per Authentik il
+  flusso di **"Password dimenticata?"** (`takit-recupero.yaml`, vedi `motore.blueprint_del_recupero`) e il suo
+  collegamento nella pagina del login; senza, lo toglie. È il flusso d'esempio di Authentik con quattro differenze:
+  chi è stato disattivato non si riattiva cliccando il collegamento (nell'esempio sì: `activate_user_on_success`),
+  finisce con l'uscita, la password nuova segue le regole di partenza di TAK Portal (12 caratteri, maiuscola,
+  minuscola, numero, simbolo), testi ed email in italiano (`moduli/identita/servizi/email`). A un nome che non c'è
+  risponde come agli altri e non manda niente; al massimo 5 email ogni 5 minuti per utente. Il collegamento
+  dell'email vale 30 minuti e una volta sola: aprendolo, Authentik chiede di premere "Continua" (è suo: così i
+  programmi che aprono da soli i collegamenti delle email, come certi antivirus, non lo consumano). Il risultato
+  dell'installazione ha la parte "Posta del login" (si presenta al fornitore senza mandare niente); il pulsante
+  "Manda un'email di prova dal login" ne manda una vera a chi riceve gli avvisi, subito, dal lavoratore del login
+  (il contenitore che manda le email di "Password dimenticata?"). Se il fornitore dice di no, si dice perché in
+  parole: nome utente e chiave, indirizzo che manda, certificato (scaduto, per un altro nome, firmato da chi il login
+  non conosce), nome del server, porta.
+- **Portale (TAK Portal)**: `impostazioni.py` scrive le voci di trasporto (`SMTP_*`, `EMAIL_PROVIDER`) sempre come
+  quelle dello stack, e `EMAIL_ENABLED` a `true` solo quando il trasporto cambia: dopo, l'interruttore è di chi
+  amministra il portale. Le altre voci della posta (copie, avvisi sui gruppi) restano sue. Tolta la posta dallo
+  stack, si toglie dal portale solo se quella che c'è è ancora quella messa dallo stack (un segno fuori dalla cartella
+  del portale, `posta-del-portale.json`). "Controlla i collegamenti del portale" dice anche com'è la sua posta, con
+  la sua stessa libreria (nodemailer), senza mandare niente. TAK Portal non controlla il certificato del fornitore
+  (scelta sua, dichiarata nel codice): lo stack lo usa così com'è.
+- **Quando la posta cambia o si toglie** la console rifà da sola l'installazione di login e portale
+  (`posta.CHI_LA_PRENDE_INSTALLANDOSI`, come dopo un aggiornamento dello stack: "lo stack, da solo", avvisi in pausa).
+  Il login si ferma un paio di minuti.
+
 ### I backup fuori dal server, e la loro chiave
 
 Dal `2.0.0-alfa.18`. Un backup che resta sul server non protegge dal guasto più probabile: il disco, o il server
@@ -625,6 +690,49 @@ posto). Lì le copie di ogni notte, che delle loro tengono solo le ultime, non l
 stesso nome c'è sia qui sia caricato sia fuori, vale quello più vicino: su questo server, poi caricato, poi fuori.
 
 ## Gli aggiornamenti
+
+**Un pulsante solo: "Aggiorna tutto"** (pagina Sistema, dal 4/12/2026; Andrea: "tutto il sistema degli aggiornamenti
+è un po' macchinoso"). Fa, uno alla volta, quello che prima si faceva in tre posti:
+
+1. "Fai un backup adesso", se i backup sono attivi. Se non riesce **si ferma**: niente aggiornamenti senza una copia.
+2. "Aggiorna lo stack all'ultima versione". Se la versione nuova cambia come è installato un modulo, la console ne
+   rifà da sola l'installazione, e il giro aspetta che abbia finito. Se lo stack avvisa che ripartirà il TAK Server,
+   lo preme la seconda volta da solo: la conferma di "Aggiorna tutto" lo dice già.
+3. "Controlla gli aggiornamenti", con il controllo di compatibilità delle versioni nuove.
+4. "Aggiorna alla versione nuova" per ogni modulo che ne ha una **compatibile**. Le altre non le tocca.
+5. "Fai il collaudo del server".
+6. Il riepilogo: una riga per ogni cosa fatta, con ✔ o ✖, e quello che non ha installato con il perché.
+
+Mentre va, il Riepilogo dice a che punto è ("Aggiornamento in corso: sta facendo ..."). Tra le ultime operazioni
+restano i passi veri (il backup, lo stack, il collaudo) e, per ultimo, il riepilogo: i passaggi con cui il giro si
+rimette in coda non si vedono (2.0.1), a meno che uno vada male.
+
+Non fa niente di suo: mette in coda gli stessi pulsanti che si premerebbero a mano (`strumenti/aggiorna_tutto.py`), e
+tra un passo e l'altro si rimette in coda in fondo. A che punto è sta in `aggiorna-tutto.json`, tra i file di lavoro:
+regge anche la ripartenza della console dopo l'aggiornamento dello stack. Ogni passo compare tra le ultime
+operazioni; l'ultimo "Aggiorna tutto" è il riepilogo. **Non parte mai da solo.** Il pacchetto del TAK Server resta a
+parte (va scaricato da tak.gov). I pulsanti di prima restano, per chi vuole fare un passo solo.
+
+**Da quale versione parte un modulo che si installa per la prima volta** (dal 4/12/2026; Andrea: "le nuove
+installazioni devono sempre partire dalle versioni più recenti pubblicate"). Dall'ultima versione pubblicata **rimasta
+senza correzioni per tre giorni**, se passa il controllo di compatibilità del modulo; altrimenti da quella di riserva
+scritta nella scheda (`versione.provata`), e il risultato dell'installazione dice perché:
+
+- "senza correzioni per tre giorni" vuol dire: pubblicata da almeno tre giorni, e senza che nei tre giorni dopo ne sia
+  uscita una più alta (della stessa versione principale, dove la scheda dice quanti numeri la fanno). Non basta
+  "pubblicata da tre giorni": TAK Portal tra l'1 e il 3/12/2026 ha pubblicato cinque versioni, ognuna per correggere la
+  precedente, e il 4/12 "la più nuova con tre giorni" sarebbe stata la 2.1.0, quella con i difetti;
+- se l'ultima è di una versione principale nuova che il controllo leggero non sa giudicare (Authentik), si prova
+  anche l'ultima della principale della riserva;
+- se GitHub non risponde, o non dice le date, vale la riserva;
+- un ripristino tiene le versioni del backup; un modulo già installato non cambia versione da solo;
+- con `TAKIT_SENZA_ULTIME=1` nell'ambiente non si chiede niente a nessuno (lo usano le prove).
+
+La versione di riserva della scheda non va più alzata a ogni uscita, e l'elenco `versioni-provate.txt` del portale non
+si allunga più a mano: ogni server annota da solo il codice della versione che installa. Le versioni nuove di un modulo
+**già installato** vengono proposte appena escono, come prima: i tre giorni valgono solo per la prima installazione.
+Dal 4/12/2026 "Controlla gli aggiornamenti" guarda solo i moduli installati: di uno non installato non c'è niente da
+aggiornare (prima lo confrontava con la versione della scheda, e ogni uscita sarebbe diventata un avviso per niente).
 
 Ogni giorno, e quando si preme "Controlla gli aggiornamenti" nella pagina Sistema, lo stack guarda se è
 uscita una versione nuova di ogni modulo che dice dove guardare (voce `versione` della scheda). **Non installa

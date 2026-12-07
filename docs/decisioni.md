@@ -1070,6 +1070,16 @@ era convertire sul Raspberry e mandare il risultato, peggiore per i doppioni tra
 si approva il primo gateway in ascolto. Restano: due gateway sullo stesso server senza doppioni, il ritorno verso
 le radio, e solo alla fine se anche il server principale passa alla conversione nel server.
 
+**Il certificato dei gateway in ascolto legge oltre che scrivere (ramo `rete-radio-ascolto-legge`, 1/12; entrato in
+`main` il 5/12 con la `2.1.3`, vedi in fondo "La rete radio nei due sensi").** Nella revisione del 1/12 e' emerso che
+con la sola scrittura il convertitore non riceve niente dal TAK Server, quindi non sa chi e' collegato via internet e
+porta sulla mappa anche la copia arrivata dalla radio di quelle persone (il loro telefono si vede tornare indietro la
+propria posizione; con l'app ICARO, che si presenta con l'identificativo della sua radio, le due fonti si alternano
+sullo stesso segnaposto). Con lettura e scrittura vale la stessa regola del gateway. Leggere non fa trasmettere niente
+a un gateway in ascolto (dal 5/12 leggere serve anche a portare alle radio quello che arriva dal TAK Server, per i
+gateway che affidano la conversione al server). Dopo l'unione, chi ha gia' premuto "Certificato per i gateway in
+ascolto" lo preme di nuovo.
+
 ## Ancora da decidere
 
 - Come fare la prima installazione dei moduli necessari in un colpo solo (vedi sopra): una pagina che chiede
@@ -1237,3 +1247,307 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   ••• moduli rispondono". Ora "pass" da solo conta quando la parola finisce li' (`pass=`, `db_pass:`,
   `keystorePass=`) o e' `password`, `passphrase`, `passwd`, `passcode`, `passkey` con quello che segue.
 - Nessun file sotto `servizi/`: l'aggiornamento dello stack non rifa' nessuna installazione.
+
+**Niente "versione 3.0"; il modulo Collegamento; il laboratorio automatico (2/12/2026).**
+
+- Il 2/12 era stato scritto un piano per una "3.0" in sei lavori, su un ramo `tre-zero`. Lo stesso giorno Andrea l'ha
+  cancellato ("cancelliamo tutto quello che è legato alla versione 3.0") tenendo il codice già provato: il piano e
+  il nome non esistono più, il ramo si chiama `collegamento`.
+- **Collegamento** (Andrea: "un modulo come il Connectivity di infra-TAK, attivabile secondo necessità: così il
+  pacchetto è sempre pronto indipendentemente dalla macchina"; e dopo aver visto il primo pezzo: "il loro modo mi
+  sembra migliore: studia bene come fanno e facciamo qualcosa come il loro, anche prendendo parti del loro lavoro o
+  qualcosa di migliore"). Un solo stack e un solo file di installazione; nessuna domanda sul tipo di macchina. Studiato
+  il codice di infra-TAK 10.4.8-alpha e rifatto come il loro:
+  - **modulo aggiuntivo** `collegamento` (spento di fabbrica; in uso quando l'impianto ha la voce `collegamento`), con
+    cinque pulsanti: "Misura la rete", "Prepara la chiave per il relay", "Collega il relay", "Prova le porte da
+    fuori", "Scollega il relay"; e il controllo del tunnel per la sorveglianza;
+  - **misura**: indirizzo con cui si esce (STUN, e due servizi HTTPS di riserva), primi sei salti verso internet,
+    classe A / B / C come loro (router solo, doppio router, rete di un operatore), con il caso della strada "muta";
+  - **relay**: una macchinetta con indirizzo pubblico fisso. Lo stack ci entra via SSH con una chiave sua, manda
+    `moduli/collegamento/relay/relay.sh` (adattato dal loro), genera sul posto le chiavi del tunnel, lo apre;
+  - **prova delle porte**: collegandosi all'indirizzo pubblico del relay, cioè facendo la strada dei telefoni;
+    senza relay un collegamento fallito non si chiama rosso ma "non si può dire da qui".
+  - Diverso dal loro, apposta: nessuna chiave privata da caricare (lo stack mostra la sua chiave pubblica, da
+    incollare dal fornitore quando si crea il relay); le porte girate sono quelle dichiarate dalle schede dei moduli
+    (a loro è successo più volte di dimenticarne una), mai la 22; lo script del relay non si scarica da internet;
+    niente pacchetti Python in più; regole del relay in catene proprie, riscritte per intero a ogni passaggio.
+  - Lasciato fuori per ora: gestione del Wi-Fi e Wi-Fi di servizio, DDNS con apertura delle porte, NetBird; il
+    programma di prova sul relay.
+  - **Il relay si aggiorna da solo** (2/12/2026, sera; commit `f587476` e `bcfdda9`): quando si installa o si toglie
+    un modulo e dopo "Aggiorna lo stack", lo stack confronta le porte e lo script con quelli che il relay ha avuto
+    l'ultima volta e, se sono cambiati, rimanda lo script e rifà le regole. C'è anche il pulsante "Aggiorna il
+    relay", che lo fa comunque. Le chiavi del tunnel non cambiano e il tunnel non si spegne: la prima versione,
+    dove non c'è systemd, lo spegneva e riaccendeva, e per una ventina di secondi da fuori non passava niente
+    (trovato dal laboratorio automatico, che ora toglie le regole al relay e controlla che tornino). Il muro del
+    fornitore resta a mano: lo stack non lo può toccare, e lo ricorda a ogni aggiornamento.
+  - Guida passo passo per creare il relay: `docs/relay-guida.md`. I passi nel pannello del fornitore vengono dalla
+    sua documentazione, non da una prova fatta.
+  - Il primo accesso su una macchina non raggiungibile è il **secondo accesso** della console (porta 19392, con
+    password), che c'è già: l'idea dei certificati interni per questo era sbagliata (in locale i nomi non portano
+    alla macchina).
+  - "Guarda il collegamento a internet" resta nella pagina Sistema e in `installa.sh`: è la sintesi della misura,
+    senza i salti.
+- La prova delle porte da fuori senza relay non si può fare da dentro: lo si dice, e si indica la prova vera (un
+  telefono in rete cellulare). Il certificato pubblico resta la prova che le porte 80 e 443 si raggiungono.
+- **Certificati interni** (`"certificati": "interni"` nell'impianto): l'ingresso se li firma da solo. Nati per il
+  laboratorio automatico; saranno anche il primo accesso alla console su una macchina che internet non raggiunge.
+- **Laboratorio automatico**: vedi `docs/laboratorio-automatico.md`.
+
+**La beta: `2.0.0-beta.1` (4/12/2026).**
+
+- Le due condizioni scritte il 26 e 27/11 sono soddisfatte: una settimana senza correzioni sul ramo `main` (dal 27/11
+  al 4/12 nessun commit) e il collaudo sul laboratorio vero, 12 su 12, con un rapporto senza riavvii, senza rimedi e
+  senza errori nei registri (vedi `docs/laboratorio.md`).
+- La beta e' la alfa.55 con il nome cambiato: `VERSIONE` e la prova che la legge. Il confronto tra versioni
+  (`ripristino.chiave_della_versione`) metteva gia' "beta" dopo "alfa": un backup fatto con la alfa.55 si rimette
+  sulla beta.1, e la prova c'era gia'.
+- Che cosa vuol dire "beta" qui: lo stack sta in piedi da solo per una settimana e tutte le sue prove passano su un
+  server vero. Che cosa non vuol dire: non e' mai stato usato da telefoni veri, da un gateway vero o sotto carico, e
+  non e' mai stato installato da una persona diversa da Andrea.
+- Scopo, detto da Andrea il 2/12: una console che funzioni da sola e sia disponibile per il pubblico; prendera' il
+  posto della console di infra-TAK in uso, e di quel server si portano solo i domini (tutto il resto riparte da
+  zero). Nessun programma di trasloco.
+- Il ramo `collegamento` (modulo Collegamento, laboratorio automatico) resta fuori da `main` finche' Andrea non
+  decide di farlo entrare.
+
+**"Aggiorna tutto"; le nuove installazioni partono dalle versioni piu' recenti; il ramo `collegamento` entra in `main`
+(4/12/2026, `2.0.0-beta.2`).**
+
+- Andrea, dopo l'aggiornamento di TAK Portal alla 2.1.4 (un commit per segnarla "provata", un altro "Aggiorna lo
+  stack", il portale reinstallato): "le nuove installazioni devono sempre partire dalle versioni piu' recenti
+  pubblicate, tutto il sistema degli aggiornamenti e' un po' macchinoso". Alla proposta in tre punti ha risposto
+  "B, vai con tutti e tre i punti e fai entrare il ramo collegamento".
+- **Prima installazione** (punto 1, scelta B: "l'ultima pubblicata da almeno tre giorni"). Realizzata come "l'ultima
+  rimasta senza correzioni per tre giorni": con la regola alla lettera, il 4/12 pomeriggio un server nuovo avrebbe
+  preso TAK Portal 2.1.0, cioe' la versione corretta quattro volte nei due giorni dopo. Detto ad Andrea. Deve
+  passare il controllo di compatibilita' del modulo; altrimenti vale la versione di riserva della scheda, e
+  l'installazione dice perche'. `aggiornamenti.assestata`, `aggiornamenti.per_una_installazione_nuova`,
+  `motore.versione_per_una_installazione_nuova`.
+- **Che cosa non e' cambiato, apposta**: le versioni nuove di un modulo gia' installato si propongono appena escono
+  (Andrea, 19/11: dopo una release di mesh2tak deve poter aggiornare subito). I tre giorni valgono solo per chi
+  installa da zero, che non ha scelto niente.
+- **L'elenco a mano delle versioni provate non si allunga piu'** (punto 3): via l'avviso "non e' tra quelle provate da
+  chi cura lo stack". Il controllo di compatibilita' sul server e il codice annotato la prima volta bastano; chi cura
+  lo stack non deve essere nel giro per ogni versione che esce (Andrea, 23/11: il server deve essere autonomo).
+- **"Aggiorna tutto"** (punto 2): backup, stack, controllo, moduli compatibili, collaudo, riepilogo. E' una fila di
+  pulsanti gia' esistenti messi in coda uno alla volta (`strumenti/aggiorna_tutto.py`), non un secondo modo di
+  aggiornare: quello che riesce a mano riesce da li', e viceversa. Scelte:
+  - se il backup non riesce si ferma; senza backup attivi va avanti e lo scrive nel riepilogo;
+  - un modulo che non si aggiorna non ferma gli altri: il collaudo si fa comunque e il giro finisce con un errore;
+  - l'avviso dello stack "ripartira' il TAK Server, premi di nuovo" viene premuto la seconda volta dal giro: la
+    conferma di "Aggiorna tutto" dice gia' che i telefoni possono scollegarsi;
+  - non parte mai da solo, e il pacchetto del TAK Server resta fuori (va scaricato da tak.gov).
+- **Il ramo `collegamento` in `main`**: modulo Collegamento (provato solo con un relay finto), laboratorio automatico
+  (ora gira anche su `main`, con `[laboratorio]` nel messaggio), certificati interni per le prove, `premi.py`. La
+  prova con un relay vero resta da fare.
+- **Non provato**: una prima installazione vera di TAK Portal, rete radio e Node-RED con la scelta della versione (il
+  laboratorio automatico installa solo ingresso e login); "Aggiorna tutto" su un server con il TAK Server.
+
+**Fuori dalla beta: `2.0.0`, e numerazione progressiva (4/12/2026).**
+
+- Andrea, dopo il giro di "Aggiorna tutto" riuscito sul laboratorio vero (12 su 12): "vorrei uscire dalla beta e
+  iniziare con le versioni con la numerazione progressiva".
+- La `2.0.0` e' la beta.2 con il modulo Revisione degli interventi (entrato poco prima da un'altra sessione) e il
+  numero cambiato. Nessun altro file di codice.
+- **Numerazione delle versioni** (regola per chi pubblica su `main`), tre numeri:
+  - il terzo sale di uno a ogni pubblicazione che cambia qualcosa che gira su un server: una correzione, un
+    ritocco (`2.0.0` -> `2.0.1`);
+  - il secondo sale di uno, e il terzo torna a zero, quando entra un modulo nuovo o una funzione nuova per chi
+    amministra (`2.0.4` -> `2.1.0`);
+  - il primo sale solo se un server non potesse piu' aggiornarsi con il pulsante: da evitare;
+  - un commit che cambia solo documenti o prove non cambia il numero;
+  - il numero si cambia nello stesso commit della modifica: la riga `VERSIONE` in `console/takit_console.py`. Niente
+    piu' "alfa", "beta" o altro dopo il numero.
+- Che cosa dice "2.0.0", e che cosa no (detto ad Andrea): tutte le prove passano, il laboratorio vero ha retto una
+  settimana e "Aggiorna tutto" ci funziona. Non dice che sia stato usato in un intervento: nessun telefono vero,
+  nessun gateway vero, nessun relay vero, nessuna installazione fatta da un'altra persona; Collegamento e Revisione
+  sono entrati lo stesso giorno. Il repository e' ancora privato e l'unico server e' il laboratorio: il numero non
+  espone nessuno. Prima di renderlo pubblico quelle prove vanno fatte.
+
+**Rifiniture senza funzioni nuove: `2.0.1` (4/12/2026).**
+
+- Andrea: "senza mettere nuove funzioni, possiamo rendere qualcosa piu' fluido e meno macchinoso? Rifiniamo dove
+  possiamo". Proposti otto punti; ha detto di fare i primi sei, e per il settimo ha deciso: "l'installazione va in
+  automatico sui moduli necessari e rimane a decisione dell'utente sui moduli aggiuntivi" (da fare, sara' la 2.1.0).
+- Che cosa cambia per chi amministra:
+  1. "Stack aggiornato dalla versione 2.0.0 alla 2.0.1", non piu' i codici di git; il collaudo dice "stack 2.0.1
+     (codice)". Se il numero non cambia (documenti, prove) lo dice com'e'.
+  2. Il giro "Aggiorna tutto" lascia tra le ultime operazioni i passi veri e il riepilogo, non piu' cinque voci
+     uguali; mentre va, il Riepilogo dice a che punto e'.
+  3. Le righe con cui Docker dice a che punto e' ogni contenitore non escono piu' nei risultati; si vedono se Docker
+     non riesce.
+  4. "Controlla le schede", e quindi il collaudo, non elenca piu' le note per chi sviluppa i moduli.
+  5. Pagina Sistema: "Aggiorna tutto" e' il pulsante grande (prima la pagina lo metteva tra le azioni delicate, in
+     fondo e chiuso: errore della 2.0.0, a Andrea era stato detto "il primo pulsante"); i passi singoli e gli
+     strumenti di chi cura lo stack stanno in un elenco chiuso. Da qui un pulsante in evidenza resta grande anche se
+     chiede conferma.
+  6. `README.md` riscritto (diceva ancora "tappa 0", "niente e' mai stato acceso su una macchina") e
+     `docs/installazione.md`: la guida di una pagina per chi installa da zero. **Mai seguita da un'altra persona.**
+- Lasciato com'e', per scelta di Andrea: ogni commit su `main` fa comparire "c'e' una versione nuova".
+- Da fare, non in questa versione: i moduli necessari che si installano da soli (2.1.0); dire che cosa premere per
+  una versione che aspetta la prova su una copia, e la soglia di memoria della prova di notte (Authentik 2026.11).
+
+**I moduli necessari si installano da soli, e il primo amministratore del login lo crea lo stack: `2.1.0` (4/12/2026).**
+
+- Andrea, sulla 2.0.1: "Il pulsante aggiorna tutto e' in uno stile completamente diverso dagli altri pulsanti presenti
+  nel menu sistema. L'elenco chiuso puo' avere anche solo il nome strumenti. Penso che tu possa procedere con la
+  versione 2.1.0."
+- Pagina Sistema: "Aggiorna tutto" torna una riga come le altre, la prima; nessun pulsante grande. L'elenco chiuso si
+  chiama "Strumenti". Il pulsante di conferma di una riga che non e' un pericolo ha il colore dei pulsanti normali.
+- Prima installazione automatica (decisione di Andrea del 4/12: "l'installazione va in automatico sui moduli necessari
+  e rimane a decisione dell'utente sui moduli aggiuntivi"). Come funziona sta in `docs/console.md`, "Prima
+  installazione". Scelte fatte scrivendola:
+  - parte solo su un server nuovo (il file dell'impianto scritto da `installa.sh` in quel momento, niente di
+    installato). Sul laboratorio vero non cambia niente;
+  - il TAK Server non si puo' installare da solo: servono il pacchetto di tak.gov e i dati dei certificati. Li' la
+    console aspetta, e lo dice; il portale parte da solo appena il TAK Server c'e';
+  - dopo un'installazione non riuscita non riprova: una seconda prova uguale alla prima non insegna niente, e sul TAK
+    Server costa dieci minuti. Decide chi amministra dopo aver letto l'errore;
+  - parte subito alla fine di `installa.sh`, anche se il dominio non porta ancora alla macchina: l'ingresso si
+    installa lo stesso e i certificati arrivano quando il dominio e' a posto. **Non provato**: che cosa fanno login e
+    portale installati prima che il dominio risponda.
+- Trovato preparando l'installazione automatica (**un buco, detto ad Andrea**): lo stack non creava il primo
+  amministratore del login. Authentik, finche' nessuno lo fa, a chiunque apra l'indirizzo del login fa scegliere la
+  password di `akadmin` (la "prima impostazione"): chi ci arriva per primo e' amministratore di tutto. Ne' il
+  risultato dell'installazione ne' `docs/installazione.md` dicevano di farlo; sul laboratorio era stato fatto a mano
+  il 16/11. Con il login che si installa da solo la pagina sarebbe rimasta aperta finche' qualcuno non se ne
+  accorgeva. Adesso: segreto nuovo `IDENTITA_PRIMA_PASSWORD`, passato ad Authentik come
+  `AUTHENTIK_BOOTSTRAP_PASSWORD` (all'avvio, finche' il server non risulta impostato, Authentik crea `akadmin` con
+  quella password solo se non c'e', e chiude la prima impostazione; sta su tutti e due i contenitori perche' lo fa
+  quello che parte per primo; letto sul sorgente della 2026.8.7); dopo l'installazione il risultato dice com'e' messo `akadmin`; pulsante
+  "Scarica la password del primo amministratore" (consegna una volta, solo finche' la password e' quella di fabbrica).
+  Su un server gia' impostato Authentik ignora la variabile, e in ogni caso un `akadmin` che c'e' non viene toccato.
+  Caso limite, detto: un server mai impostato dalla pagina e a cui `akadmin` e' stato tolto se lo vede ricreare con
+  la password di fabbrica.
+- Aggiornando il laboratorio vero alla 2.1.0 l'installazione del login si rifa' da sola (sono cambiati i suoi file):
+  il login si ferma per un paio di minuti.
+- Provato: prove al banco (`prova_prima_installazione.py`, `prova_elenco.py`); laboratorio automatico, dove ingresso e
+  login si installano senza che nessuno prema, la prima installazione si ferma al TAK Server, `akadmin` nasce con la
+  password di fabbrica e l'indirizzo del login porta alla pagina per entrare, non piu' alla prima impostazione. Il primo
+  giro del laboratorio ha fatto scoprire che al primo avvio il login risponde un paio di minuti prima che `akadmin`
+  ci sia: il controllo adesso aspetta. Non provato: TAK Server e
+  portale nel giro automatico (manca il pacchetto), e tutto questo su un server nuovo vero.
+
+**La prima installazione e' guidata, e la password di akadmin la chiede il terminale: `2.1.1` (4/12/2026).**
+
+- Andrea, un'ora dopo la 2.1.0: "L'installazione deve essere automatica ma guidata passo passo sulle parti che
+  richiedono l'intervento del futuro amministratore, la prima password per akadmin deve essere scelta durante il
+  processo di installazione". Claude l'aveva letta come "tutto nella pagina"; Andrea ha precisato: "Si' il terminale
+  deve chiedere la password da dare ad akadmin".
+- Che cosa cambia rispetto alla 2.1.0:
+  - `installa.sh` chiede la password di `akadmin` (due volte), prima di far partire l'installazione automatica. Via il
+    pulsante "Scarica la password del primo amministratore": la password a caso resta, ma e' solo provvisoria e non
+    la vede nessuno (serve a non lasciare il login aperto al primo che passa nei minuti prima che arrivi quella vera);
+  - nel Riepilogo la carta "Prima installazione" e' una guida: i passi di chi amministra si fanno li' (caricare il
+    pacchetto, scrivere i dati dei certificati), anche mentre un modulo si installa; dati quelli, il TAK Server
+    parte da solo. Nessun "Installa" da premere.
+- Scelte fatte scrivendola:
+  - della password sul server va solo l'impronta, nel formato in cui Authentik le conserva; la calcola il comando del
+    terminale. Scartato: passarla ad Authentik in chiaro come `AUTHENTIK_BOOTSTRAP_PASSWORD` (resterebbe nel file dei
+    segreti, nei backup e nell'ambiente dei contenitori); scartato anche `AUTHENTIK_BOOTSTRAP_PASSWORD_HASH`
+    (l'impronta contiene `$`, che nei file letti da Docker Compose vuol dire altro);
+  - l'impronta si applica solo se `akadmin` ha ancora la password provvisoria o nessuna: una password gia' sua non
+    si tocca. Quindi il comando `scegli-password` non e' un modo per rientrare se la si dimentica;
+  - se chi installa non sceglie la password (tre tentativi sbagliati), l'installazione va avanti lo stesso e la
+    guida resta aperta con il comando da lanciare;
+  - la password scelta deve stare alle regole delle password nuove della console: almeno 12 caratteri, solo
+    caratteri della tastiera senza accenti (un'impronta calcolata qui e una calcolata da Authentik devono dare lo
+    stesso risultato).
+- Provato: prove al banco; laboratorio automatico, dove la password (a caso, in un file) arriva ad Authentik vero e
+  Authentik stesso conferma che apre `akadmin` e che quella provvisoria non vale piu'. Non provato: la domanda nel
+  terminale fatta a una persona, e la carta della guida usata da un browser su un server nuovo.
+
+**La rete radio nei due sensi: `2.1.3` (5/12/2026).**
+
+- Andrea, 5/12: "Ok attiviamo tutta la nuova trasmissione bidirezionale sullo stack". Prima: il 2/12 "l'instradamento
+  del solo pacchetto dati e la conversione sullo stack sara' l'architettura principale una volta che andremo a
+  introdurre lo stack come server di riferimento", e il 3/12 "in tutte le nuove installazioni la logica standard deve
+  essere quella della traduzione sul server".
+- Che cos'e': con mesh2tak 1.27.0 un gateway puo' non parlare con il TAK Server. Manda al server della rete i
+  pacchetti che riceve dalla radio; li' lo stesso programma del gateway (il "convertitore", un servizio per gateway)
+  li converte e parla con il TAK Server, e quello che dal TAK Server va alle radio lo fa trasmettere al Raspberry.
+  Dalla 1.28.0 ogni gateway nuovo nasce cosi'. Che cosa va in aria lo decide il Raspberry (solo pacchetti TAK, solo
+  il canale della squadra, un tetto di tempo radio suo); la chiave del canale non esce dal Raspberry.
+- Dove sta il lavoro (Andrea, 5/12: "ma tutti questi aggiornamenti non dovrebbero stare in mesh2tak?"). In mesh2tak
+  tutto quello che e' di mesh2tak: la conversione, il controllo dei convertitori, i file dopo un ripristino. Nello
+  stack solo quello che solo lo stack puo' fare: il certificato, che crea il TAK Server dello stack. Una prima
+  versione di questa `2.1.3` controllava i convertitori leggendo i file interni di mesh2tak: tolta prima di
+  pubblicarla, perche' si sarebbe rotta in silenzio al primo cambio dentro mesh2tak. E non serve: un convertitore
+  fermo lo avvisa gia' mesh2tak, con la posta dello stack ("Gateway X: non collegato al TAK Server", dopo 10 minuti,
+  con il motivo); ripeterlo dallo stack manderebbe due email per lo stesso guasto. Quello che mancava davvero, l'avviso
+  del certificato dei convertitori in scadenza, e' in mesh2tak 1.29.0.
+- Che cosa cambia nello stack: il programma del pulsante "Certificato per i gateway in ascolto" scrive **e legge**
+  nel suo canale (era sola scrittura). Leggendo riceve quello che dal TAK Server va alle radio; con la sola
+  scrittura la conversione nel server andrebbe in un senso solo. Il nome del pulsante resta quello, perche' e' il nome
+  che mesh2tak 1.28.0 scrive nel suo messaggio quando il certificato manca; descrizione e testi dicono che serve a ogni
+  gateway nuovo. **Chi l'aveva gia' premuto lo preme di nuovo.**
+- Scelte fatte scrivendola:
+  - nessuna versione "provata" alzata e nessuna riga nuova in `versioni-provate.txt` (regola del 4/12): su un server
+    che ha gia' la rete radio le versioni nuove di mesh2tak si propongono da sole. La versione di riserva della scheda
+    resta la 1.23.0, che non sa convertire per i gateway nuovi: **una rete radio installata da zero che cadesse sulla
+    riserva va aggiornata prima di approvare un gateway nuovo**. Da rivedere se capita;
+  - il certificato resta un pulsante con il canale scritto a mano: il canale del TAK Server non si puo' indovinare.
+    Finche' non e' premuto, l'approvazione di un gateway nuovo si ferma con il messaggio di mesh2tak;
+  - dopo un ripristino il certificato dei convertitori resta valido: il backup del TAK Server ne conserva la CA e i
+    permessi (scheda di `nucleo-tak`, "certificati" e "UserAuthenticationFile.xml").
+- Provato: prove al banco dello stack; in mesh2tak 776 prove automatiche, con sshd e Caddy veri, gateway e
+  convertitore nei due sensi con radio e TAK Server finti. **Non provato: niente di tutto questo con un Raspberry, una
+  radio e un TAK Server veri.** La prima prova dal vero e' quella del laboratorio, passi in `docs/laboratorio.md`
+  ("La rete radio nei due sensi in laboratorio").
+- Resta: il gateway di casa lavora ancora per takit e li' converte da solo; portarlo allo stack e' una scelta a parte.
+- Resta: la console non rinnova i certificati dei programmi (ripremendo il pulsante ridà quello che c'e'). Per i
+  convertitori conta: quando scade quel certificato si fermano tutti i gateway nuovi insieme. mesh2tak 1.29.0 lo
+  avvisa 30, 7 e 1 giorno prima; il rinnovo dalla console va fatto prima di quella data.
+
+**La posta dello stack anche al login e al portale; "Password dimenticata?": `2.2.0` (5/12/2026).**
+
+- Andrea, con il testo dell'opzione di infra-TAK ("Push this relay (localhost:25) and your From address into Authentik
+  so recovery emails and other Authentik mail use the same relay"): "in infratak c'è questa opzione, noi non l'abbiamo,
+  se la impostiamo possiamo usare il servizio di reporting anche di tak portal". Poi: "quindi per le nuove
+  installazioni una volta impostata la posta di servizio vengono collegati in automatico anche authentik e tak portal?"
+  (sì).
+- Detto ad Andrea: sono **due impostazioni separate**. Quella di Authentik serve alle sue email ("password
+  dimenticata"); TAK Portal ha le sue (Locate, l'email ai nuovi utenti, gli avvisi sulle richieste di accesso). In
+  infra-TAK funzionano tutte e due perché l'Email Relay le scrive in entrambi i posti. Qui lo stack scrive tutte e due
+  da "Posta di servizio"; era in sospeso dal 19/11 ("le email del portale: da collegare alla posta dello stack quando
+  quella sarà provata").
+- Come funziona: `docs/console.md`, "La posta del login e del portale"; per chi scrive un modulo,
+  `docs/contratto-moduli.md` ("La posta, per un programma che manda email da solo").
+- Scelte fatte scrivendola:
+  - diretti al fornitore, niente Postfix sul server (infra-TAK lo usa): un programma in meno da tenere acceso e
+    aggiornare. Authentik controlla il certificato del fornitore (Django 5.2, `ssl.create_default_context`);
+  - il flusso "Password dimenticata?" è quello d'esempio di Authentik (`blueprints/example/flows-recovery-email-
+    verification.yaml`, uguale nella 2026.8.7 e nella 2026.11.0) con quattro differenze. **La prima è di sicurezza**:
+    nell'esempio `activate_user_on_success` è `true`, e l'identificazione trova anche gli utenti disattivati (letto sul
+    sorgente 2026.11.0: `stages/identification/stage.py`, `get_user`; nessun passo controlla `is_active`). TAK Portal
+    disattiva un utente con `is_active=false`: con l'esempio, chi è stato disattivato e legge ancora la sua posta si
+    riattiverebbe da solo con "password dimenticata". **infra-TAK ha questo difetto** (`app.py`,
+    `_ensure_authentik_recovery_flow`: `'activate_user_on_success': True`, rimesso a ogni "Configure Authentik"), e
+    sul server in funzione l'opzione risulta impostata: detto ad Andrea, che lo segnala lui. Letto sul codice, non
+    provato sul server in funzione (che non si tocca);
+  - finisce con l'uscita invece che con l'ingresso: con l'ingresso, arrivando dal collegamento dell'email (che il
+    fornitore fa passare dal suo contatore dei clic), il browser non manda il biscotto dell'avamposto e la risposta è
+    un 400. Lo documenta infra-TAK, visto con Brevo (agosto 2026);
+  - nel portale lo stack accende le email solo quando scrive un trasporto nuovo: chi amministra il portale le può
+    spegnere, e restano spente finché la posta dello stack non cambia. Le voci di trasporto invece sono sempre quelle
+    dello stack (una scritta a mano nel portale, con la posta dello stack impostata, viene sostituita). Senza posta
+    dello stack, una posta scritta a mano nel portale non si tocca;
+  - quando la posta cambia o si toglie, la console rifà da sola l'installazione di login e portale: Authentik legge
+    le impostazioni solo quando parte. Il login si ferma un paio di minuti (come in infra-TAK, dove "Configure
+    Authentik" fa ripartire server e lavoratore);
+  - una posta "senza cifratura" (solo verso 127.0.0.1, un programma del server) non va ai moduli: da un contenitore
+    quel nome non porta al server;
+  - il pulsante "Manda un'email di prova dal login" manda l'email subito, dal lavoratore del login, e non con il
+    comando di Authentik (`ak test_email`): quello la mette in coda e aspetta la risposta solo 10 secondi. Nel primo
+    giro del laboratorio automatico, con il lavoratore acceso da un minuto e ancora occupato, ha detto "non è partita"
+    di un'email che sarebbe partita dopo.
+- Pubblicata su `main` il 5/12/2026 alle 13:16, su decisione di Andrea ("Pubblica"), dopo il resoconto con il
+  difetto di infra-TAK e i limiti del portale.
+- Provato (giro 47513712389 sul commit `cd54ec1`, Authentik 2026.8.7): 1180 prove al banco; laboratorio automatico con
+  un fornitore di posta finto (Mailpit) e un certificato suo: "Imposta la posta" dal pulsante vero, la console rifà da
+  sola l'installazione del login, il login dice che non riconosce chi ha firmato il certificato del fornitore
+  (finché i suoi contenitori non se ne fidano: Authentik lo controlla davvero), poi l'email di prova del login arriva,
+  e "Password dimenticata?" è percorso tutto da un programma (email in italiano, "Continua", collegamento aperto da un
+  altro browser e che non vale due volte, password debole rifiutata, password nuova scritta, utente disattivato che
+  resta disattivato, nome che non c'è senza email). Non provato: il portale (il laboratorio automatico non ha il TAK
+  Server); Authentik 2026.11 (quella del laboratorio vero: il codice letto è lo stesso); tutto questo con Brevo vero.

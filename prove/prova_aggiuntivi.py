@@ -92,7 +92,7 @@ class Regole(unittest.TestCase):
         self.assertEqual(self.carica(interni, aggiuntivi=["copie"]).errori, [])
         self.assert_un_errore_con(self.carica(interni, aggiuntivi=["meteo"]).errori,
                                   "'meteo' fa parte dello stack e non se ne fa a meno: non puo' essere aggiuntivo")
-        self.assertEqual(controlla.SI_PUO_FARE_SENZA, ("posta", "copie", "icaro", "federazione"))
+        self.assertEqual(controlla.SI_PUO_FARE_SENZA, ("posta", "copie", "icaro", "federazione", "collegamento"))
 
     def test_un_profilo_che_ne_estende_un_altro_ne_prende_anche_gli_aggiuntivi(self):
         def figlio(stack):
@@ -128,7 +128,8 @@ class RepositoryVero(unittest.TestCase):
             famiglie.setdefault(m["classe"], []).append(m["id"])
         self.assertEqual(famiglie, {"necessario": ["ingresso", "identita", "nucleo-tak", "portale"],
                                     "sistema": ["sistema", "sorveglianza", "accesso-server"],
-                                    "aggiuntivo": ["copie", "posta", "rete-radio", "icaro", "hub-icaro", "flussi", "federazione"]})
+                                    "aggiuntivo": ["copie", "posta", "rete-radio", "icaro", "hub-icaro", "flussi", "federazione",
+                                                   "collegamento", "revisione"]})
 
     def test_i_moduli_necessari_sono_quelli_che_si_installano(self):
         """Necessario vuol dire "si installa con la prima installazione": ognuno deve avere i suoi servizi."""
@@ -152,10 +153,27 @@ class RepositoryVero(unittest.TestCase):
             m = json.load(f)
         self.assertEqual((m["id"], m["nome"]), ("sistema", "Sistema"))
         self.assertFalse(os.path.exists(os.path.join(RADICE, "moduli", "console")), "il modulo si chiama sistema")
-        # prima quello che serve a chi amministra, in fondo gli attrezzi di chi cura lo stack; nessuno in evidenza
-        self.assertEqual([a["id"] for a in m["azioni"]], ["aggiorna-stack", "aggiornamenti", "collaudo", "rapporto", "memoria-di-scambio", "libera-spazio",
-                                                         "rileggi-indirizzi", "controlla", "piano", "riavvia-server"])
+        # prima quello che serve a chi amministra, in fondo gli attrezzi di chi cura lo stack; nessuno in evidenza:
+        # sono tutte righe uguali (4/12/2026, Andrea: il pulsante grande di "Aggiorna tutto" era "in uno stile
+        # completamente diverso dagli altri")
+        self.assertEqual([a["id"] for a in m["azioni"]], ["aggiorna-tutto", "aggiorna-stack", "aggiornamenti", "collaudo", "rapporto", "memoria-di-scambio", "libera-spazio",
+                                                         "rileggi-indirizzi", "collegamento", "controlla", "piano", "riavvia-server"])
         self.assertFalse([a["id"] for a in m["azioni"] if a.get("evidenza")])
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        # "Aggiorna tutto" chiede conferma ma non sta tra le azioni delicate, in fondo e chiuso: e' la prima riga, e
+        # conferma con il pulsante di sempre, non con quello rosso
+        self.assertEqual(m["azioni"][0]["id"], "aggiorna-tutto")
+        self.assertTrue(m["azioni"][0]["conferma"])
+        self.assertIn('const inCima=a=>m.id==="sistema"&&a.id==="aggiorna-tutto";', pagina)
+        self.assertIn("delicate=azioni.filter(a=>a.conferma&&!principali.includes(a)&&!inCima(a));", pagina)
+        self.assertIn("const altre=azioni.filter(a=>(!a.conferma||inCima(a))&&!grande(a)&&!daSolo(a)&&!inFondo(a))", pagina)
+        self.assertIn('pulsante("Sì, procedi",classe==="pericolo"?"pericolo":"deciso"', pagina)
+        # i passi che "Aggiorna tutto" fa gia' e gli strumenti di chi cura lo stack: in un elenco chiuso, e sono pulsanti veri
+        chiusi = ["aggiorna-stack", "aggiornamenti", "controlla", "piano", "rileggi-indirizzi"]
+        self.assertIn('const inFondo=a=>m.id==="sistema"&&' + json.dumps(chiusi, separators=(",", ":")) + ".includes(a.id);", pagina)
+        self.assertLessEqual(set(chiusi), {a["id"] for a in m["azioni"]})
+        self.assertIn('elencoChiuso("Strumenti",strumenti.length,"strumenti")', pagina)
         for a in m["azioni"]:
             self.assertTrue(os.path.isfile(os.path.join(RADICE, "moduli", "sistema", a["file"])), a["file"])
 
@@ -175,15 +193,16 @@ class RepositoryVero(unittest.TestCase):
         imp = self.impianto()
         solo = {"ingresso", "identita", "sistema"}
         tolte = motore.pagine_tolte(s, imp, solo)
-        self.assertEqual([p["sigla"] for p in tolte], ["takit-rete-radio-meshtastic", "takit-flussi-flussi"])
+        self.assertEqual([p["sigla"] for p in tolte], ["takit-rete-radio-meshtastic", "takit-flussi-flussi",
+                                                         "takit-revisione-revisione"])
         testo = motore.blueprint_del_login(motore.pagine_protette(s, imp, solo), "https://authentik.lab.esempio.org", tolte)
-        self.assertEqual(testo.count("state: absent"), 4)              # applicazione e fornitore, per ognuna
+        self.assertEqual(testo.count("state: absent"), 6)              # applicazione e fornitore, per ognuna
         self.assertIn('slug: "takit-rete-radio-meshtastic"', testo)
         self.assertIn('slug: "takit-flussi-flussi"', testo)
         # installata, la sua pagina c'e' ed e' solo per gli amministratori
         pagine = {p["indirizzo"]: p for p in motore.pagine_protette(s, imp)}
         self.assertTrue(pagine["https://meshtastic.lab.esempio.org"]["solo_amministratori"])
-        self.assertEqual(motore.pagine_tolte(s, imp, {"ingresso", "identita", "sistema", "rete-radio", "flussi"}), [])
+        self.assertEqual(motore.pagine_tolte(s, imp, {"ingresso", "identita", "sistema", "rete-radio", "flussi", "revisione"}), [])
         self.assertTrue(pagine["https://flussi.lab.esempio.org"]["solo_amministratori"])      # anche l'editor di Node-RED
 
     def test_i_risultati_salvati_quando_si_chiamava_console_restano_suoi(self):

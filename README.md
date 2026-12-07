@@ -1,47 +1,85 @@
 # takit-stack
 
-Uno stack modulare di cartografia e situational awareness basato su TAK, che funziona con o senza rete dati.
-Nasce dall'esperienza di takit (CNSAS Varese). Repository privato.
+Un server TAK completo che si installa e si amministra **da una pagina web**, senza usare il terminale dopo il primo
+comando. Mette insieme il TAK Server ufficiale, il login unico, il portale per arruolare i telefoni, i backup, la
+sorveglianza e, per chi li vuole, la rete radio LoRa, Node-RED e altro. Nasce dall'esperienza di takit (CNSAS Varese).
 
-**Stato: tappa 0.** Qui dentro oggi c'è il progetto, non ancora un sistema che si installa. Il server takit in
-funzione non viene toccato da questo repository.
+**Versione 2.2.x.** Repository ancora privato.
 
-## L'idea in cinque righe
+## A che punto è, detto chiaro
 
-- Il sistema è fatto di **moduli**: TAK Server, login unico, portale, console, rete radio, carte e così via.
-- Ogni modulo ha una **scheda** (`moduli/<nome>/modulo.json`) che dice cosa offre, cosa usa e cosa va salvato.
-- Un **profilo** (`profili/`) è un insieme di moduli: il server centrale, il nodo da campo.
-- Un modulo si può sostituire con un altro che offre le stesse cose, senza rifare il resto.
-- Lo stack **si allarga senza essere modificato**: un modulo nuovo può vivere in un'estensione, cioè in una
-  cartella o in un repository a parte, anche di altri.
+**Provato su un server vero** (un server di prova con TAK Server 5.8, acceso da metà novembre 2026):
 
-## Da dove cominciare a leggere
+- installazione dalla console di tutti i moduli del profilo centrale;
+- una settimana acceso senza interventi: nessun riavvio, nessun errore nei registri;
+- backup cifrati ogni notte, mandati anche fuori dal server, e **un backup rimesso davvero**;
+- spegnimento brusco del server: alla riaccensione riparte tutto da solo, e arriva l'avviso;
+- aggiornamento del TAK Server a un pacchetto nuovo, e ritorno a quello di prima;
+- "Aggiorna tutto": backup, stack, moduli, collaudo, con un pulsante.
 
-| File | Cosa trovi |
+**Non ancora provato**, e quindi da non dare per buono:
+
+- telefoni e gateway veri collegati per un intervento, e il server sotto carico;
+- un'installazione fatta da una persona diversa da chi lo ha scritto;
+- il modulo Collegamento con un relay vero (finora solo con uno finto, nelle prove automatiche);
+- la macchina portatile da campo (il profilo `campo` è solo sulla carta).
+
+## Installarlo
+
+Una pagina: **[docs/installazione.md](docs/installazione.md)**. In breve: un server Ubuntu 24.04 con 8 GB di memoria,
+un nome di dominio, il pacchetto del TAK Server scaricato da tak.gov, un comando solo nel terminale. Il resto dal
+browser.
+
+## Che cosa c'è dentro
+
+Il sistema è fatto di **moduli**. Quelli **necessari** fanno funzionare il server; quelli **aggiuntivi** si
+aggiungono dalla console solo se servono, e si possono togliere.
+
+| Modulo | A che cosa serve | |
+|---|---|---|
+| Ingresso (Caddy) | La porta d'ingresso di tutte le pagine, con i certificati | necessario |
+| Login unico (Authentik) | Utenti, gruppi e un solo login per tutto | necessario |
+| TAK Server | Il server TAK ufficiale: posizioni, chat, missioni | necessario |
+| Portale di arruolamento (TAK Portal) | Dove un volontario chiede l'accesso e riceve il QR | necessario |
+| Sistema, Sorveglianza, Accesso al server | Aggiornare, collaudare, controllare ogni cinque minuti, avvisare | necessario |
+| Backup | Copie cifrate ogni notte, anche fuori dal server | aggiuntivo |
+| Posta di servizio | Gli avvisi per email; la stessa posta la usano il login ("Password dimenticata?") e il portale | aggiuntivo |
+| Rete radio (mesh2tak) | Le radio LoRa (Meshtastic) sulla mappa | aggiuntivo |
+| Flussi di dati (Node-RED) | Dati di altri sistemi sulla mappa | aggiuntivo |
+| Federazione | Collegare il server ad altri server TAK | aggiuntivo |
+| Collegamento | Rendere raggiungibile una macchina dietro un router o una rete cellulare | aggiuntivo |
+| Revisione degli interventi | Rivedere un intervento finito su mappa e linea del tempo | aggiuntivo |
+| ICARO | Carte e pianificazione, con l'app dei volontari (l'Hub è di un altro gestore) | aggiuntivo |
+
+Video e carte offline sono previsti, non ancora fatti.
+
+Ogni modulo ha una **scheda** (`moduli/<nome>/modulo.json`) che dice che cosa offre, che cosa usa, quali dati vanno
+salvati e quali pulsanti ha. La console, i backup e la sorveglianza leggono le schede: un modulo nuovo si aggiunge
+senza modificare lo stack, anche da un altro repository.
+
+## Dove leggere
+
+| File | Che cosa trovi |
 |---|---|
-| [docs/quadro.md](docs/quadro.md) | Tutti i moduli in una tabella: cosa fanno, chi li fornisce oggi, chi usa cosa |
+| [docs/installazione.md](docs/installazione.md) | Come si installa, passo per passo |
+| [docs/console.md](docs/console.md) | La console: come è fatta, gli aggiornamenti, i backup, la sorveglianza |
+| [docs/relay-guida.md](docs/relay-guida.md) | Rendere raggiungibile una macchina con un relay |
+| [docs/quadro.md](docs/quadro.md) | Tutti i moduli in una tabella |
 | [docs/architettura.md](docs/architettura.md) | Come stanno insieme i pezzi e perché |
-| [docs/tappe.md](docs/tappe.md) | Il piano di lavoro, con cosa serve per chiudere ogni tappa |
-| [docs/aggiungere-un-modulo.md](docs/aggiungere-un-modulo.md) | Come si aggiunge un modulo, passo per passo |
+| [docs/aggiungere-un-modulo.md](docs/aggiungere-un-modulo.md) | Come si aggiunge un modulo |
 | [docs/contratto-moduli.md](docs/contratto-moduli.md) | Tutte le voci di schede, profili ed estensioni |
-| [docs/provenienza.md](docs/provenienza.md) | Da dove viene ogni pezzo e cosa si può o non si può copiare |
-| [docs/console.md](docs/console.md) | La console: come è fatta, che cosa può fare un pulsante, come provarla |
-| [docs/laboratorio.md](docs/laboratorio.md) | Che cosa serve e che cosa si fa alla prima prova su un server |
-| [docs/decisioni.md](docs/decisioni.md) | Le decisioni prese, con la data |
+| [docs/provenienza.md](docs/provenienza.md) | Da dove viene ogni pezzo |
+| [docs/decisioni.md](docs/decisioni.md), [docs/laboratorio.md](docs/laboratorio.md) | Il diario: decisioni e prove, con la data |
+| [docs/laboratorio-automatico.md](docs/laboratorio-automatico.md) | La prova automatica di installazione da zero |
 
-## Cosa c'è già e cosa no
+## Le versioni
 
-- **C'è**: la mappa completa dei moduli (15), dei punti di contatto tra loro (15) e dei due profili; il programma
-  che controlla che la mappa stia insieme; il piano di un profilo (ordine di accensione, indirizzi, segreti, copie,
-  controlli); le estensioni, con un esempio; la creazione guidata di un modulo; la console che legge le schede;
-  la sorveglianza che misura i moduli e avvisa per email; le copie cifrate di tutto quello che le schede
-  dichiarano; il motore che prepara e accende i moduli. L'installazione di un modulo alla volta dalla console. 192 prove, tutte con servizi finti.
-- **Non c'è ancora**: una prova su un server vero (niente di tutto questo è mai stato acceso su una macchina);
-  i servizi di TAK Server e del portale; i collegamenti tra i moduli; il nodo da campo (tappa 4).
+Tre numeri (`2.2.0`): il terzo sale a ogni correzione, il secondo quando entra un modulo o una funzione nuova. Sulla
+console il numero è in alto nella pagina; "Aggiorna tutto" porta il server all'ultima.
 
-## I comandi
+## Per chi ci lavora
 
-Serve solo Python 3, niente altro da installare.
+Per le prove e i controlli serve solo Python 3, niente altro da installare.
 
 ```
 python3 strumenti/controlla.py                          # controlla schede e profili
@@ -66,10 +104,10 @@ Le stesse verifiche girano da sole su GitHub a ogni modifica.
 
 ## Gli altri repository
 
-| Repository | Cosa contiene | Rapporto con questo |
+| Repository | Che cosa contiene | Rapporto con questo |
 |---|---|---|
-| `Takit-admin` (privato) | Console di amministrazione, copie, sorveglianza, collegamento ICARO, in funzione sul server takit | Resta dov'è: il server si aggiorna da lì. Qui è richiamato come modulo |
-| `mesh2tak` (pubblico) | Gateway radio e pagina della rete | Resta dov'è: server e gateway si aggiornano da lì. Qui è richiamato come modulo |
+| `mesh2tak` (pubblico) | Gateway radio e pagina della rete | Resta dov'è: qui è richiamato come modulo, per versione |
+| `Takit-admin` (privato) | La console di prima, in funzione sul server takit con infra-TAK | Resta dov'è finché quel server non viene sostituito |
 
 ## Regole
 

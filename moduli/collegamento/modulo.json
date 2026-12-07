@@ -1,0 +1,50 @@
+{
+  "formato": 16,
+  "id": "collegamento",
+  "nome": "Collegamento",
+  "descrizione": "Rende raggiungibile da internet una macchina che da sola non lo è: dietro un router, dietro Starlink, dietro la rete di un operatore cellulare, o che si sposta. La macchina apre un tunnel cifrato verso un relay, una macchinetta in affitto con un indirizzo pubblico fisso, che le gira tutto quello che arriva. Dove c'è già un indirizzo pubblico non serve.",
+  "tipo": "strumento",
+  "stato": "in-lavorazione",
+  "oggi": {
+    "fornitore": "nessuno",
+    "nota": "Deciso con Andrea il 2/12/2026: lo stesso stack e lo stesso file di installazione per un server fisso e per una macchina portatile; questo modulo si accende solo dove serve. Fatto come il Connectivity di infra-TAK, da cui vengono lo schema del relay e le classi di rete (docs/provenienza.md). Provato nel laboratorio automatico con un relay finto; mai con un relay vero."
+  },
+  "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno"},
+  "richiede": [],
+  "offre": [],
+  "usa": [],
+  "usa_se_presente": [],
+  "indirizzi": [],
+  "segreti": [],
+  "dati": [],
+  "controllo": {"tipo": "stato", "bersaglio": "tunnel verso il relay", "file": "controllo/stato.sh"},
+  "azioni": [
+    {"id": "misura", "nome": "Misura la rete",
+     "descrizione": "Dice che rete c'è intorno a questa macchina e che cosa conviene fare: indirizzo pubblico suo, un router, due router di fila, la rete di un operatore. Guarda con che indirizzo esce e i primi salti verso internet. Non cambia nulla. Va rifatta a ogni rete nuova.",
+     "file": "azioni/misura.sh", "argomenti": [], "evidenza": true},
+    {"id": "chiave", "nome": "Prepara la chiave per il relay",
+     "descrizione": "Mostra la chiave pubblica con cui lo stack entrerà nel relay. Si incolla dal fornitore, nel campo \"chiave SSH\", quando si crea la macchina del relay. La chiave privata non esce da questa macchina.",
+     "file": "azioni/chiave.sh", "argomenti": []},
+    {"id": "attiva", "nome": "Collega il relay",
+     "descrizione": "Entra nel relay, lo prepara (tunnel cifrato e porte dello stack girate verso questa macchina) e apre il tunnel da qui. Si può ripetere: rifà le regole sul relay, per esempio dopo aver installato un modulo con una porta nuova.",
+     "file": "azioni/collega.sh", "argomenti": [],
+     "chiede": [
+       {"id": "relay", "nome": "Indirizzo del relay", "tipo": "riga", "esempio": "203.0.113.7",
+        "descrizione": "L'indirizzo pubblico della macchina del relay, come lo mostra il fornitore: quattro numeri."},
+       {"id": "utente", "nome": "Utente del relay", "tipo": "riga", "esempio": "ubuntu",
+        "descrizione": "Il nome con cui si entra nel relay. Sulle macchine Ubuntu di solito ubuntu; su altre root."},
+       {"id": "porta", "nome": "Porta del tunnel", "tipo": "riga", "esempio": "51820",
+        "descrizione": "51820 va bene quasi sempre, anche sulle reti cellulari. 443 solo se la rete lascia passare solo quella."}
+     ]},
+    {"id": "aggiorna", "nome": "Aggiorna il relay",
+     "descrizione": "Ridice al relay quali porte girare e rifà le sue regole, senza toccare le chiavi e senza spegnere il tunnel. Lo stack lo fa da solo dopo aver installato o tolto un modulo e dopo un aggiornamento: a mano serve se il relay è stato riavviato o non era raggiungibile in quel momento.",
+     "file": "azioni/aggiorna.sh", "argomenti": []},
+    {"id": "prova", "nome": "Prova le porte da fuori",
+     "descrizione": "Una riga per ogni porta dello stack: con un relay ci si collega al suo indirizzo pubblico, cioè si fa la strada dei telefoni. Dice anche se su questa macchina qualcuno ascolta. Non cambia nulla.",
+     "file": "azioni/prova.sh", "argomenti": []},
+    {"id": "disattiva", "nome": "Scollega il relay",
+     "descrizione": "Spegne il tunnel su questa macchina. Il relay resta com'è dal fornitore.",
+     "file": "azioni/scollega.sh", "argomenti": [],
+     "conferma": "Scollegare il relay? Da fuori questa macchina non si raggiunge più, finché non la ricolleghi o non cambi i nomi del dominio."}
+  ]
+}

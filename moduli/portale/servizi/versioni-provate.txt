@@ -1,8 +1,11 @@
-# Le versioni di TAK Portal provate con questo stack, con il codice a cui corrisponde ognuna: il nome di una
-# versione, su GitHub, si puo' spostare su un altro codice; questo numero no. Se il codice scaricato per una
-# di queste versioni non e' quello scritto qui, prepara.sh si ferma.
-# Una versione che non e' in questo elenco (un aggiornamento autorizzato dalla console) si installa lo
-# stesso: il suo codice viene annotato la prima volta e ricontrollato le volte dopo.
+# Le versioni di TAK Portal provate a mano con questo stack fino al 4/12/2026, con il codice a cui corrisponde
+# ognuna: il nome di una versione, su GitHub, si puo' spostare su un altro codice; questo numero no. Se il codice
+# scaricato per una di queste versioni non e' quello scritto qui, prepara.sh si ferma.
+# DAL 4/12/2026 QUESTO ELENCO NON SI ALLUNGA PIU': ogni server sceglie da solo la versione (l'ultima pubblicata e
+# assestata che passa il controllo di compatibilita'), ne annota il codice la prima volta che la vede e lo
+# ricontrolla le volte dopo. Aggiungere una riga qui obbligava a un aggiornamento dello stack e a una
+# reinstallazione del portale per ogni versione uscita (Andrea: "tutto il sistema degli aggiornamenti e' un po'
+# macchinoso").
 # versione  codice (commit)
 2.0.36 393fc48e44bba2bca683e1b790c94d59254bb9f0
 # 2.0.37 (uscita il 18/11/2026): letta sul sorgente il 19/11, installata sul laboratorio dalla console lo stesso
@@ -12,3 +15,13 @@
 # delle richieste per indirizzo (si fida di X-Forwarded-For solo da indirizzi privati: Caddy lo e'), voce nuova
 # "TAK Server type" (resta Standard: serve solo con SSH, che lo stack non usa). File dei servizi identico.
 2.0.40 f2a784f8aefd8d27e46fae0c9b18142f1f0fa1c0
+# 2.1.4 (uscita il 3/12/2026): lette sul sorgente il 4/12 le versioni dalla 2.1.0 alla 2.1.4, poi installata sul
+# laboratorio dalla console lo stesso giorno, partendo dalla 2.0.43 (collaudo 12 su 12; l'amministratore entra nel
+# portale dal browser e vede gli utenti: detto da Andrea). Per lo stack: Node 26 al posto di Node 22 (l'immagine si
+# rifa' da capo), i gruppi con ; | o , nel nome non contano piu' per decidere chi amministra (i nostri non ne hanno),
+# un settings.json rovinato non viene piu' riscritto con i valori di fabbrica, e con il TAK Server dal 5.6 il
+# portale chiede a lui i certificati delle integrazioni e le autorita' per il pacchetto di arruolamento, senza SSH
+# (lo stack non lo usa: queste due funzioni prima non potevano andare; non ancora provate). Il resto e' CloudTAK,
+# che lo stack non usa. File dei servizi identico. Provato solo l'aggiornamento: un server nuovo parte ancora dalla
+# versione scritta nella scheda, finche' una prima installazione con la 2.1.4 non e' stata vista.
+2.1.4 5f3efeb564949f4c77e0e09e1c785178a385e751

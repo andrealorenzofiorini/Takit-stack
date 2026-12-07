@@ -27,13 +27,37 @@ segreto() { sed -n "s/^$1=//p" "$TAKIT_SEGRETI" | head -n 1; }
 PASS_DB=$(segreto PORTALE_DB_PASSWORD)
 CHIAVE_LOGIN=$(segreto IDENTITA_TOKEN_GESTIONE)
 PASS_P12=$(segreto TAK_SERVIZI_PASSWORD)
+# la chiave del fornitore di posta dello stack: il portale la usa per le sue email (5/12/2026)
+PASS_POSTA=$(segreto POSTA_PASSWORD)
+# il segno della posta che lo stack ha messo nel portale (vedi impostazioni.py): fuori dalla cartella del portale
+SEGNO_POSTA="$CARTELLA/posta-del-portale.json"
 # quello che finisce sullo schermo non deve mai contenere un segreto
 nascondi() {
-  local s=()
+  local s=() p
   [ -z "$PASS_DB" ] || s+=(-e "s/$PASS_DB/•••/g")
   [ -z "$CHIAVE_LOGIN" ] || s+=(-e "s/$CHIAVE_LOGIN/•••/g")
   [ -z "$PASS_P12" ] || s+=(-e "s/$PASS_P12/•••/g")
+  # la chiave della posta la sceglie il fornitore: puo' avere segni che per sed vogliono dire altro (. / * [ ...)
+  if [ -n "$PASS_POSTA" ]; then
+    p=$(printf '%s' "$PASS_POSTA" | sed 's/[][\/.*^$]/\\&/g')
+    s+=(-e "s/$p/•••/g")
+  fi
   if [ "${#s[@]}" -gt 0 ]; then sed "${s[@]}"; else cat; fi
+}
+
+# Com'e' la posta del portale, dalla riga "POSTA ..." di impostazioni.py (5/12/2026). Le email del portale: il
+# collegamento di Locate, l'email a un utente nuovo, gli avvisi sulle richieste di accesso.
+racconta_la_posta_del_portale() {
+  case "$1" in
+    ACCESA) echo "  ✔ posta: il portale manda le sue email con quella dello stack (${TAKIT_POSTA_SERVER:-?}); accese adesso. Si"
+            echo "    spengono dalla sua pagina \"Impostazioni\", voce Email: lo stack non le riaccende finche' la posta non cambia." ;;
+    STACK) echo "  ✔ posta: il portale manda le sue email con quella dello stack (${TAKIT_POSTA_SERVER:-?})" ;;
+    SPENTA) echo "  ! posta: quella dello stack e' scritta nel portale, ma le sue email sono spente dalla sua pagina \"Impostazioni\"." ;;
+    TOLTA) echo "  ✔ posta: tolta anche dal portale, come dallo stack: le sue email non partono piu'" ;;
+    PROPRIA) echo "  ✔ posta: il portale manda le email con le impostazioni scritte nella sua pagina (lo stack non le tocca)" ;;
+    *) echo "  ! posta: lo stack non ha la posta impostata, e il portale non manda email (Locate per email, l'email ai nuovi"
+       echo "    utenti, gli avvisi sulle richieste di accesso). Si imposta dalla pagina \"Posta di servizio\": il portale la prende da solo." ;;
+  esac
 }
 
 # La versione di TAK Portal da installare: la dice il motore (quella scelta con un aggiornamento autorizzato
@@ -168,6 +192,21 @@ prova_i_collegamenti() {
       "CANALI NO"*)
         echo "! Il TAK Server non tiene in memoria i canali di chi e' collegato: il portale non potra' accenderli e spegnerli."
         echo "    Nella pagina del TAK Server premi \"Aggiorna l'installazione\"." ;;
+      # la posta del portale (5/12/2026): dice com'e', non fa fallire la prova (il portale funziona anche senza)
+      "POSTA PRONTA"*)
+        echo "  ✔ posta: il portale si presenta al fornitore (${resto#PRONTA }) e lui accetta nome utente e chiave" ;;
+      "POSTA SPENTA"*)
+        if [ -n "${TAKIT_POSTA_SERVER:-}" ]; then
+          echo "! Posta: le email del portale sono spente dalla sua pagina \"Impostazioni\" (voce Email): Locate per email, l'email"
+          echo "    ai nuovi utenti e gli avvisi sulle richieste di accesso non partono."
+        fi ;;
+      "POSTA INCOMPLETA"*)
+        echo "! Posta: le email del portale sono accese, ma nelle sue impostazioni mancano il server o l'indirizzo che manda." ;;
+      "POSTA RIFIUTATA"*)
+        echo "! Posta: il fornitore non accetta nome utente e chiave del portale: le sue email non partono."
+        echo "    Se sono quelli dello stack, controlla la pagina \"Posta di servizio\" (\"Manda un'email di prova\")." ;;
+      "POSTA NON-RISPONDE"*)
+        echo "! Posta: dal portale il fornitore di posta non risponde (${resto#NON-RISPONDE }): le sue email non partono." ;;
       *) : ;;   # una riga che non conosco: non e' un guasto
     esac
   done <<< "$righe"

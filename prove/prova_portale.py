@@ -121,7 +121,8 @@ class Impostazioni(unittest.TestCase):
         ambiente.update(in_piu)
         r = subprocess.run([sys.executable, os.path.join(PORTALE, "servizi", "impostazioni.py"), self.file],
                            capture_output=True, text=True, env=ambiente)
-        return r.returncode, r.stdout.strip()
+        # (5/12/2026) la riga sulla posta la guardano le prove della posta (prova_posta_dei_moduli.py)
+        return r.returncode, "\n".join(x for x in r.stdout.split("\n") if x and not x.startswith("POSTA "))
 
     def leggi(self):
         with open(self.file, encoding="utf-8") as f:
@@ -312,7 +313,7 @@ exit 0
     def test_scarica_il_codice_provato_lo_costruisce_e_scrive_i_collegamenti(self):
         r = self.prepara()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("versione 9.9.1 scaricata: e' il codice provato con lo stack", r.stdout)
+        self.assertIn("  ✔ versione 9.9.1 scaricata (codice ", r.stdout)
         with open(self.portale("sorgente", "9.9.1.commit")) as f:
             self.assertEqual(f.read().strip(), self.codice)
         self.assertFalse(os.path.exists(self.portale("sorgente", "9.9.1", ".git")))
@@ -359,7 +360,9 @@ exit 0
         r = self.prepara()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         # (23/11/2026) si installa perche' la prova di compatibilita' su questo server e' passata
-        self.assertIn("non e' tra quelle provate da chi cura lo stack: si installa perche' ha passato il", r.stdout)
+        # (4/12/2026) senza piu' l'avviso "non e' tra quelle provate da chi cura lo stack": l'elenco a mano non c'e' piu'
+        self.assertIn("  ✔ versione 9.9.2 scaricata (codice ", r.stdout)
+        self.assertNotIn("chi cura lo stack", r.stdout)
         self.assertIn(nuovo[:12], r.stdout)
         with open(self.portale("sorgente", "9.9.2.commit")) as f:
             self.assertEqual(f.read().strip(), nuovo)
@@ -718,7 +721,8 @@ class ProvaDeiCollegamenti(unittest.TestCase):
         return r.stdout.strip().split("\n")
 
     def test_con_la_chiave_e_il_certificato_giusti_passa_tutto(self):
-        self.assertEqual(self.prova(), ["LOGIN PRONTO", "TAK PRONTO 5.8-RELEASE-103", "AMMINISTRATORE SI", "CANALI SI"])
+        # (5/12/2026) e la posta del portale: qui non e' accesa
+        self.assertEqual(self.prova(), ["LOGIN PRONTO", "TAK PRONTO 5.8-RELEASE-103", "AMMINISTRATORE SI", "CANALI SI", "POSTA SPENTA"])
 
     def test_dice_che_cosa_non_va_dal_lato_del_login(self):
         self.impostazioni(AUTHENTIK_TOKEN="un-altra-chiave")
@@ -731,7 +735,7 @@ class ProvaDeiCollegamenti(unittest.TestCase):
 
     def test_dice_che_cosa_non_va_dal_lato_del_tak_server(self):
         self.amministratore, self.memoria = 403, False
-        self.assertEqual(self.prova()[1:], ["TAK PRONTO 5.8-RELEASE-103", "AMMINISTRATORE NO 403", "CANALI NO"])
+        self.assertEqual(self.prova()[1:], ["TAK PRONTO 5.8-RELEASE-103", "AMMINISTRATORE NO 403", "CANALI NO", "POSTA SPENTA"])
         # un certificato che il TAK Server non ha firmato non entra
         self.impostazioni(certificato="estraneo")
         self.assertRegex(self.prova()[1], r"^TAK NON-RISPONDE \S")

@@ -266,6 +266,10 @@ class ControlloDellElenco(unittest.TestCase):
         self.docker = os.path.join(base, "docker")
         with open(self.docker, "w") as f:
             f.write(f"""#!/bin/bash
+# il primo amministratore (4/12/2026): una domanda a parte, che non entra nel conto delle altre
+# la posta del login (5/12/2026): l'email di prova, mandata dal lavoratore del login
+case "$*" in *TemplateEmailMessage*) echo "$1 $2 $3 $4 A_CHI=${{TAKIT_A_CHI:-niente}}" >> {base}/prova-email.txt; cat {base}/prova-email 2>/dev/null; exit "$(cat {base}/prova-email-codice 2>/dev/null || echo 0)" ;; esac
+case "$*" in *"ak shell"*) echo "primo: P=${{P:-niente}} H=${{H:-niente}}" >> {base}/primo.txt; cat {base}/primo {base}/posta 2>/dev/null; exit 0 ;; esac
 echo "$*" | head -n 1 >> {self.registro}
 case "$1" in
   exec) cat > {base}/programma; echo "ambiente: P=${{P:+c-e}}" >> {self.registro}; cat {self.risposta} 2>/dev/null ;;
@@ -280,10 +284,272 @@ esac
         with open(self.risposta, "w") as f:
             f.write(riga + "\n")
 
+    # ---- (4/12/2026) il primo amministratore del login lo crea lo stack, con una password provvisoria; quella vera la
+    # sceglie chi amministra nel terminale, e al login ne arriva solo l'impronta
+    IMPRONTA = "pbkdf2_sha256$600000$abcdefghijklmnopqrstuv$" + "A" * 43 + "="
+
+    def primo(self, parola, scelta=""):
+        with open(os.path.join(self.base, "primo"), "w") as f:
+            f.write("una riga che Authentik scrive da se'\n" + ("TAKIT-PRIMO " + parola + "\n" if parola else "")
+                    + ("TAKIT-SCELTA " + scelta + "\n" if scelta else ""))
+
+    def in_attesa(self, impronta=None):
+        """Il file con l'impronta della password scelta, accanto ai segreti; restituisce dov'e'."""
+        dove = os.path.join(self.base, "primo-amministratore.impronta")
+        if impronta is None:
+            if os.path.exists(dove):
+                os.unlink(dove)
+        else:
+            with open(dove, "w") as f:
+                f.write(impronta + "\n")
+        with open(self.segreti) as f:
+            if "IDENTITA_PRIMA_PASSWORD" not in f.read():
+                with open(self.segreti, "a") as g:
+                    g.write("IDENTITA_PRIMA_PASSWORD=parola-provvisoria-lunga\n")
+        return dove
+
+    def applica(self):
+        return self.lancia("servizi", "applica-password.sh", TAKIT_PAGINA="https://authentik.esempio.it")
+
+    def test_la_password_scelta_arriva_al_login_come_impronta_e_il_file_si_toglie(self):
+        dove = self.in_attesa(self.IMPRONTA)
+        self.primo("FABBRICA", "FATTO")
+        r = self.applica()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ Il primo amministratore del login (akadmin) ha la password che hai scelto. Si entra da https://authentik.esempio.it/", r.stdout)
+        self.assertFalse(os.path.exists(dove))                                       # applicata: l'impronta non resta
+        self.assertNotIn("pbkdf2", r.stdout + r.stderr)
+        with open(os.path.join(self.base, "primo.txt")) as f:
+            detto = f.read()
+        self.assertIn("primo: P=parola-provvisoria-lunga H=" + self.IMPRONTA, detto)  # dall'ambiente, mai sulla riga di comando
+        with open(os.path.join(LOGIN, "servizi", "primo-amministratore.sh")) as f:
+            programma = f.read()
+        self.assertIn('"$D" exec -e H -e P "$LOGIN_PRIMO" ak shell -c', programma)
+        # una password gia' sua non si tocca: lo decide il programma che gira dentro Authentik
+        self.assertIn("elif u.has_usable_password() and not (p and u.check_password(p)):\n    print(\"TAKIT-SCELTA CAMBIATA\")", programma)
+
+    def test_quando_non_si_puo_applicare_lo_dice_e_tiene_o_butta_la_scelta(self):
+        for parola, codice, atteso, resta in (
+                ("CAMBIATA", 1, "! akadmin ha già una password sua: non l'ho toccata.", False),
+                ("NO", 1, "ERRORE: il login non ha preso la password scelta.", False),
+                ("MANCA", 1, "! Nel login non c'è l'utente akadmin", False),
+                ("PRESTO", 3, "! Il login non è ancora pronto: la password scelta resta in attesa", True),
+                ("", 3, "! Il login non è ancora pronto: la password scelta resta in attesa", True)):
+            with self.subTest(parola=parola):
+                dove = self.in_attesa(self.IMPRONTA)
+                self.primo("FABBRICA", parola)
+                r = self.applica()
+                self.assertEqual(r.returncode, codice, r.stdout)
+                self.assertIn(atteso, r.stdout)
+                self.assertEqual(os.path.exists(dove), resta)
+        # niente in attesa; e un file che non e' un'impronta si butta senza darlo al login
+        self.in_attesa(None)
+        r = self.applica()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("! Non c'è nessuna password scelta in attesa", r.stdout)
+        dove = self.in_attesa("password-in-chiaro-finita-qui-per-sbaglio")
+        r = self.applica()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERRORE: il login non ha preso la password scelta.", r.stdout)
+        self.assertFalse(os.path.exists(dove))
+
+    def test_dopo_l_installazione_dice_come_entra_il_primo_amministratore(self):
+        self.risponde("PRONTO 3 Varese")
+        for parola, scelta, atteso in (
+                ("FABBRICA", "FATTO", "  ✔ c'è: si chiama akadmin e ha la password che hai scelto\n"),
+                ("FABBRICA", "", "  ✔ c'è: si chiama akadmin, con una password provvisoria che nessuno conosce: l'indirizzo del login non\n"
+                                 "    lascia scegliere la password al primo che passa\n"
+                                 '  ! Scegli la sua password dal Riepilogo della console, nella carta "Prima installazione".'),
+                ("CAMBIATA", "", "  ✔ c'è (akadmin), con una password sua"),
+                ("SENZA", "FATTO", "  ✔ c'è: si chiama akadmin e ha la password che hai scelto\n"),
+                ("SENZA", "", "  ! akadmin non ha ancora una password: la pagina della prima impostazione del login è aperta a chiunque"),
+                ("MANCA", "", "  ✔ nel login non c'è un utente akadmin"),
+                ("PRESTO", "", "  ! il login non ha ancora creato il primo amministratore"),
+                ("", "", "  ! il login non ha ancora detto com'è messo il primo amministratore")):
+            with self.subTest(parola=parola, scelta=scelta):
+                dove = self.in_attesa(self.IMPRONTA if scelta else None)
+                self.primo(parola, scelta)
+                r = self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached")))
+                self.assertIn("== Primo amministratore del login\n" + atteso, r.stdout)
+                self.assertLess(r.stdout.index("== Primo amministratore del login"), r.stdout.index("== Elenco di utenti e gruppi"))
+                self.assertFalse(os.path.exists(dove))
+                self.assertNotIn("Scarica la password", r.stdout)
+
+    # ---- (5/12/2026) la posta del login: "Password dimenticata?" e l'email di prova
+    POSTA = {"TAKIT_POSTA_SERVER": "smtp-relay.brevo.com", "TAKIT_POSTA_PORTA": "587", "TAKIT_POSTA_SICUREZZA": "starttls",
+             "TAKIT_POSTA_MITTENTE": "avvisi@esempio.it", "TAKIT_POSTA_TLS": "true", "TAKIT_POSTA_SSL": "false"}
+
+    def posta(self, esito, recupero="takit-recupero"):
+        with open(os.path.join(self.base, "posta"), "w") as f:
+            f.write("una riga di Authentik\n" + (f"TAKIT-POSTA {esito}\n" if esito else "")
+                    + (f"TAKIT-RECUPERO {recupero}\n" if recupero is not None else ""))
+
+    def dopo(self, **in_piu):
+        self.risponde("PRONTO 3 Varese")
+        return self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached")), **in_piu)
+
+    def test_dopo_l_installazione_dice_com_e_la_posta_del_login(self):
+        self.primo("CAMBIATA")
+        self.posta("PRONTA")
+        r = self.dopo(**self.POSTA)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("== Posta del login\n"
+                      "  ✔ il login manda le email con smtp-relay.brevo.com, da avvisi@esempio.it: il fornitore accetta nome utente e chiave\n"
+                      "  ✔ nella pagina del login c'è \"Password dimenticata?\": chi l'ha scordata ne sceglie una nuova da un'email\n", r.stdout)
+        # dopo il primo amministratore, prima dell'elenco
+        self.assertLess(r.stdout.index("== Primo amministratore del login"), r.stdout.index("== Posta del login"))
+        self.assertLess(r.stdout.index("== Posta del login"), r.stdout.index("== Elenco di utenti e gruppi"))
+        # i problemi si dicono, ma l'installazione resta riuscita: senza posta il login funziona lo stesso
+        for esito, atteso in (("RIFIUTATA", "il fornitore di posta non accetta nome utente e chiave della pagina \"Posta di servizio\""),
+                              ("CERTIFICATO NOME", "il certificato del fornitore di posta non è intestato a smtp-relay.brevo.com, il nome scritto nella pagina \"Posta di servizio\""),
+                              ("CERTIFICATO SCADUTO", "il certificato del fornitore di posta (smtp-relay.brevo.com) è scaduto"),
+                              ("CERTIFICATO AUTORITA", "il login non riconosce chi ha firmato il certificato del fornitore di posta (smtp-relay.brevo.com)"),
+                              ("CERTIFICATO ALTRO", "il login non accetta il certificato del fornitore di posta (smtp-relay.brevo.com)"),
+                              ("NOME", "da dentro il login il nome del fornitore di posta (smtp-relay.brevo.com) non porta da nessuna parte"),
+                              ("NON-RISPONDE", "il fornitore di posta non risponde sulla porta 587"),
+                              ("ALTRO SMTPNotSupportedError", "il collegamento con il fornitore di posta non riesce (SMTPNotSupportedError)"),
+                              ("", "il login non ha ancora risposto")):
+            with self.subTest(esito=esito):
+                self.posta(esito)
+                r = self.dopo(**self.POSTA)
+                self.assertEqual(r.returncode, 0, r.stdout)
+                self.assertIn("  ! " + atteso, r.stdout)
+                self.assertIn(": le email di \"Password dimenticata?\" non partono.", r.stdout)
+        # il collegamento non ancora messo da Authentik, o uno scelto a mano: si aspetta, poi si dice
+        self.posta("PRONTA", recupero="-")
+        r = self.dopo(**self.POSTA)
+        self.assertIn("  ! nella pagina del login \"Password dimenticata?\" non c'è ancora", r.stdout)
+        self.posta("PRONTA", recupero="un-flusso-mio")
+        self.assertIn("porta a un flusso scelto a mano (un-flusso-mio)", self.dopo(**self.POSTA).stdout)
+
+    def test_senza_posta_lo_dice_e_il_collegamento_non_c_e(self):
+        self.primo("CAMBIATA")
+        self.posta("PRONTA", recupero="-")
+        r = self.dopo()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("== Posta del login\n  ! la posta dello stack non è impostata: il login non manda email, e nella sua pagina non c'è\n"
+                      "    \"Password dimenticata?\". Si imposta dalla pagina \"Posta di servizio\": il login la prende da solo.\n", r.stdout)
+        self.assertNotIn("Authentik lo toglie da solo", r.stdout)
+        # tolta la posta, finche' Authentik non rilegge il file il collegamento c'e' ancora: si dice
+        self.posta("PRONTA", recupero="takit-recupero")
+        self.assertIn("il collegamento \"Password dimenticata?\" c'è ancora: Authentik lo toglie da solo", self.dopo().stdout)
+
+    def test_la_prova_della_posta_non_mostra_segreti_ne_testi_del_fornitore(self):
+        with open(os.path.join(LOGIN, "servizi", "posta.sh"), encoding="utf-8") as f:
+            programma = f.read()
+        # si apre il collegamento e ci si presenta, con le impostazioni del passo dell'email: nessuna email parte
+        self.assertIn("b = EmailStage(use_global_settings=True).backend", programma)
+        self.assertIn("b.open()\n    b.close()", programma)
+        self.assertNotIn("send", programma.split("controlla_la_posta_del_login()")[1].split("posta_del_login_in_parole()")[0])
+        # dell'errore si scrive il tipo, mai il testo (quello del fornitore puo' contenere il nome utente)
+        self.assertNotIn("str(e)", programma)
+
+    def prova_email(self, uscita, codice=0, impianto=None, **in_piu):
+        with open(os.path.join(self.base, "prova-email"), "w") as f:
+            f.write(uscita)
+        with open(os.path.join(self.base, "prova-email-codice"), "w") as f:
+            f.write(str(codice))
+        file = os.path.join(self.base, "impianto.json")
+        with open(file, "w") as f:
+            json.dump(impianto if impianto is not None else {"posta": {"server": "smtp-relay.brevo.com", "porta": 587,
+                                                                       "destinatari": ["anna@esempio.it", "bruno@esempio.it"]}}, f)
+        return self.lancia("azioni", "prova-posta.sh", TAKIT_IMPIANTO=file, **in_piu)
+
+    def test_il_pulsante_manda_l_email_di_prova_dal_login(self):
+        r = self.prova_email("una riga di Authentik\nTAKIT-INVIO MANDATA\n", **self.POSTA)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ Il login ha consegnato a smtp-relay.brevo.com un'email di prova per anna@esempio.it", r.stdout)
+        # dal lavoratore (il contenitore che manda le email di "Password dimenticata?"), l'indirizzo passato a parte
+        with open(os.path.join(self.base, "prova-email.txt")) as f:
+            self.assertEqual(f.read(), "exec -e TAKIT_A_CHI takit-identita-worker-1 A_CHI=anna@esempio.it\n")
+        with open(os.path.join(LOGIN, "servizi", "posta.sh"), encoding="utf-8") as f:
+            programma = f.read()
+        self.assertIn('"$D" exec -e TAKIT_A_CHI "$LAVORATORE_POSTA" ak shell -c', programma)
+        self.assertIn('template_name="email/setup.html"', programma)    # l'email di prova di Authentik ("test_email")
+        self.assertNotRegex(programma, r"exec[^\n]*ak test_email")      # niente coda dei lavori
+        # un errore del fornitore si dice in parole, senza il suo testo
+        r = self.prova_email("Traceback (most recent call last):\nsmtplib.SMTPAuthenticationError: (535, b'5.7.8 utente 8a1b2c@smtp-brevo.com')\n"
+                             "TAKIT-INVIO RIFIUTATA\n", **self.POSTA)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERRORE: l'email di prova non è partita: il fornitore di posta non accetta nome utente e chiave", r.stdout)
+        self.assertNotIn("8a1b2c", r.stdout)
+        for esito, atteso in (("CERTIFICATO AUTORITA", "il login non riconosce chi ha firmato il certificato del fornitore di posta (smtp-relay.brevo.com)."),
+                              ("NOME", "da dentro il login il nome del fornitore di posta (smtp-relay.brevo.com) non porta da nessuna parte."),
+                              ("NON-RISPONDE", "il fornitore di posta non risponde sulla porta 587."),
+                              ("MITTENTE", "il fornitore di posta rifiuta l'indirizzo che manda (avvisi@esempio.it).\n"
+                                           "  Dal fornitore, l'indirizzo che manda deve essere tra quelli verificati"),
+                              ("DESTINATARIO", "il fornitore di posta rifiuta l'indirizzo a cui mandare."),
+                              ("ALTRO SMTPServerDisconnected", "il collegamento con il fornitore di posta non riesce (SMTPServerDisconnected)."),
+                              ("una parola che non conosco", "il login non ha ancora risposto.\n  Il login non risponde"),
+                              ("", "il login non ha ancora risposto.")):
+            with self.subTest(esito=esito):
+                r = self.prova_email("TAKIT-INVIO " + esito + "\n" if esito else "", **self.POSTA)
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("ERRORE: l'email di prova non è partita: " + atteso, r.stdout)
+        # senza posta non si prova nemmeno
+        os.unlink(os.path.join(self.base, "prova-email.txt"))
+        r = self.prova_email("TAKIT-INVIO MANDATA\n")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("! La posta dello stack non è impostata", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.base, "prova-email.txt")))
+
+    def test_la_scheda_e_il_file_dei_servizi_danno_la_posta_al_login(self):
+        import json as _json
+        with open(os.path.join(LOGIN, "modulo.json"), encoding="utf-8") as f:
+            scheda = _json.load(f)
+        self.assertEqual([a["id"] for a in scheda["azioni"]][-1], "prova-posta")
+        self.assertIn("posta", scheda["usa_se_presente"])
+        self.assertNotIn("POSTA_PASSWORD", scheda["segreti"])            # sono della posta: il login non li crea
+        with open(os.path.join(LOGIN, "servizi", "compose.yaml"), encoding="utf-8") as f:
+            servizi = f.read()
+        for riga in ("AUTHENTIK_EMAIL__HOST: ${TAKIT_POSTA_SERVER:-localhost}", "AUTHENTIK_EMAIL__PORT: ${TAKIT_POSTA_PORTA:-25}",
+                     "AUTHENTIK_EMAIL__USERNAME: ${POSTA_UTENTE:-}", "AUTHENTIK_EMAIL__PASSWORD: ${POSTA_PASSWORD:-}",
+                     "AUTHENTIK_EMAIL__USE_TLS: ${TAKIT_POSTA_TLS:-false}", "AUTHENTIK_EMAIL__USE_SSL: ${TAKIT_POSTA_SSL:-false}",
+                     "AUTHENTIK_EMAIL__FROM: ${TAKIT_POSTA_MITTENTE:-authentik@localhost}",
+                     "- ${TAKIT_RADICE:?}/moduli/identita/servizi/email:/templates/takit:ro"):
+            with self.subTest(riga=riga):
+                self.assertEqual(servizi.count(riga), 2)                       # sul server e sul lavoratore
+        for da, a in (("  identita-server:", "  identita-worker:"), ("  identita-worker:", "  identita-ldap:")):
+            self.assertIn("AUTHENTIK_EMAIL__PASSWORD", servizi[servizi.index(da):servizi.index(a)])
+        self.assertNotIn("AUTHENTIK_EMAIL", servizi[servizi.index("  identita-ldap:"):])
+        # il modello dell'email: in italiano, con il collegamento e la scadenza; e' quello scritto nel file del motore
+        sys.path.insert(0, os.path.join(RADICE, "strumenti"))
+        import motore
+        cartella = os.path.join(LOGIN, "servizi", "email")
+        self.assertTrue(motore.MODELLO_RECUPERO.startswith("takit/"))
+        for nome in (motore.MODELLO_RECUPERO[len("takit/"):], motore.MODELLO_RECUPERO[len("takit/"):].replace("html", "txt")):
+            with self.subTest(nome=nome):
+                with open(os.path.join(cartella, nome), encoding="utf-8") as f:
+                    modello = f.read()
+                for pezzo in ("{{ url }}", "{{ user.username }}", "{{ expires|timeuntil }}", "Se non l'hai chiesto tu"):
+                    self.assertIn(pezzo, modello)
+                self.assertEqual(modello.count("{% block"), modello.count("{% endblock"))
+                self.assertEqual(os.stat(os.path.join(cartella, nome)).st_mode & 0o044, 0o044)   # lo legge Authentik
+        with open(os.path.join(cartella, "recupero-password.html"), encoding="utf-8") as f:
+            self.assertIn('{% extends "email/base.html" %}', f.read())
+
+    def test_la_scheda_e_il_file_dei_servizi_passano_la_password_solo_al_primo_avvio(self):
+        import json
+        with open(os.path.join(LOGIN, "modulo.json"), encoding="utf-8") as f:
+            scheda = json.load(f)
+        self.assertIn("IDENTITA_PRIMA_PASSWORD", scheda["segreti"])
+        # la password provvisoria non la vede nessuno: nessun pulsante la consegna
+        self.assertFalse([a for a in scheda["azioni"] if "consegna" in a or "password" in a["id"]])
+        self.assertFalse(os.path.exists(os.path.join(LOGIN, "azioni", "primo-amministratore.sh")))
+        with open(os.path.join(LOGIN, "servizi", "compose.yaml"), encoding="utf-8") as f:
+            servizi = f.read()
+        # su tutti e due i contenitori (il database lo prepara il primo che parte), presa dai segreti e mai scritta in chiaro
+        self.assertEqual(servizi.count("AUTHENTIK_BOOTSTRAP_PASSWORD: ${IDENTITA_PRIMA_PASSWORD:-}"), 2)
+        self.assertEqual(servizi.count("AUTHENTIK_BOOTSTRAP_PASSWORD"), 2)
+        for da, a in (("  identita-server:", "  identita-worker:"), ("  identita-worker:", "  identita-ldap:")):
+            self.assertIn("AUTHENTIK_BOOTSTRAP_PASSWORD", servizi[servizi.index(da):servizi.index(a)])
+
     def lancia(self, *file, **in_piu):
         ambiente = {"PATH": os.environ["PATH"], "TAKIT_SEGRETI": self.segreti, "TAKIT_DOCKER": self.docker,
                     "TAKIT_ATTESA_ELENCO": "2", "TAKIT_PAUSA_ELENCO": "0", "TAKIT_PAUSA_RIAVVIO": "0", "TAKIT_ATTESA_RIAVVIO": "4",
-                    "TAKIT_LOGIN_QUI": "http://127.0.0.1:9"}               # senza un login finto, il login non risponde
+                    "TAKIT_LOGIN_QUI": "http://127.0.0.1:9",               # senza un login finto, il login non risponde
+                    "TAKIT_ATTESA_PRIMO": "1", "TAKIT_PAUSA_PRIMO": "0", "TAKIT_DOMINIO": "esempio.it",
+                    "TAKIT_ATTESA_POSTA": "2", "TAKIT_PAUSA_POSTA": "0"}
         ambiente.update(in_piu)
         return subprocess.run(["bash", os.path.join(LOGIN, *file)], capture_output=True, text=True, env=ambiente)
 

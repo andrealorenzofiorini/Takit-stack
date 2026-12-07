@@ -92,7 +92,7 @@ CHIAVI_PROFILO_FACOLTATIVE = ("estende", "domande_aperte", "aggiuntivi")
 # I pezzi dello stack di cui si puo' fare a meno: un profilo li puo' mettere tra gli aggiuntivi. Non hanno
 # servizi da installare: "in uso" vuol dire che nel file dell'impianto c'e' la loro voce (impianto.in_uso).
 # Degli altri pezzi dello stack (la console, la sorveglianza) non si fa a meno.
-SI_PUO_FARE_SENZA = ("posta", "copie", "icaro", "federazione")
+SI_PUO_FARE_SENZA = ("posta", "copie", "icaro", "federazione", "collegamento")
 CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina", "icona")   # facoltative, dal formato 2
 # i disegni che la console sa fare: la scheda ne sceglie uno per nome
 ICONE = ("porta", "chiave", "server", "persone", "busta", "schermo", "archivio", "occhio", "antenna", "telefono",
@@ -1228,6 +1228,8 @@ def main(argomenti: Optional[List[str]] = None) -> int:
     ap.add_argument("--estensione", action="append", default=[], metavar="CARTELLA",
                     help="una cartella con moduli e profili in piu' (si puo' ripetere)")
     gruppo = ap.add_mutually_exclusive_group()
+    ap.add_argument("--senza-note", action="store_true",
+                    help="non elenca le note per chi sviluppa (lo usa il pulsante della console): solo quante sono")
     gruppo.add_argument("--quadro", action="store_true", help="stampa il quadro dei moduli")
     gruppo.add_argument("--scrivi-quadro", action="store_true", help="riscrive docs/quadro.md")
     gruppo.add_argument("--verifica-quadro", action="store_true", help="errore se docs/quadro.md non e' aggiornato")
@@ -1268,7 +1270,12 @@ def main(argomenti: Optional[List[str]] = None) -> int:
     quante = len(a.estensione)
     con = f", {quante} {'estensione' if quante == 1 else 'estensioni'}" if quante else ""
     print(f"Schede a posto: {len(s.moduli)} moduli, {len(s.interfacce)} interfacce, {len(s.profili)} profili{con}.")
-    if s.avvisi:
+    if s.avvisi and a.senza_note:
+        # (4/12/2026) "video: non e' in nessun profilo" e simili sono appunti per chi scrive i moduli: nel collaudo e
+        # nel pulsante di chi amministra facevano pensare a qualcosa da sistemare sul server
+        quante = len(s.avvisi)
+        print(f"  ({'una nota' if quante == 1 else str(quante) + ' note'} per chi sviluppa i moduli: non riguardano questo server)")
+    elif s.avvisi:
         print(f"Da guardare ({len(s.avvisi)}):")
         for avviso in s.avvisi:
             print(f"  ! {avviso}")

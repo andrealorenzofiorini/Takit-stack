@@ -9,6 +9,55 @@
 set -uo pipefail
 : "${TAKIT_SEGRETI:?manca TAKIT_SEGRETI: questo file lo lancia il motore}"
 source "$(cd "$(dirname "$0")" && pwd)/elenco/controlla.sh"
+source "$(cd "$(dirname "$0")" && pwd)/primo-amministratore.sh"
+source "$(cd "$(dirname "$0")" && pwd)/posta.sh"
+
+# Chi entra per primo, e come: si dice subito, prima dell'elenco, che puo' finire in piu' modi.
+primo_amministratore_detto() {
+  local i tenta=${TAKIT_ATTESA_PRIMO:-36}
+  echo "== Primo amministratore del login"
+  for ((i = 0; i < tenta; i++)); do
+    stato_del_primo_amministratore
+    # al primo avvio Authentik ci mette qualche minuto a prepararsi, e akadmin lo crea per ultimo: finche' non risponde,
+    # o risponde che non c'e' ancora nessun amministratore, si aspetta. Se akadmin non c'e' ma c'e' un altro
+    # amministratore, e' un server dove e' stato tolto o rinominato: non c'e' niente da aspettare.
+    [ "$PRIMO_AMMINISTRATORE" = "NON-SO" ] || [ "$PRIMO_AMMINISTRATORE" = "PRESTO" ] || break
+    sleep "${TAKIT_PAUSA_PRIMO:-5}"
+  done
+  case "$PRIMO_AMMINISTRATORE" in
+    FABBRICA)
+      # la password scelta nella guida della prima installazione, se e' gia' arrivata, si mette adesso
+      applica_la_password_scelta
+      if [ "$SCELTA_APPLICATA" = "FATTO" ]; then
+        echo "  ✔ c'è: si chiama akadmin e ha la password che hai scelto"
+      else
+        echo "  ✔ c'è: si chiama akadmin, con una password provvisoria che nessuno conosce: l'indirizzo del login non"
+        echo "    lascia scegliere la password al primo che passa"
+        echo "  ! Scegli la sua password dal Riepilogo della console, nella carta \"Prima installazione\"."
+      fi ;;
+    CAMBIATA)
+      echo "  ✔ c'è (akadmin), con una password sua" ;;
+    SENZA)
+      applica_la_password_scelta
+      if [ "$SCELTA_APPLICATA" = "FATTO" ]; then
+        echo "  ✔ c'è: si chiama akadmin e ha la password che hai scelto"
+        return 0
+      fi
+      echo "  ! akadmin non ha ancora una password: la pagina della prima impostazione del login è aperta a chiunque."
+      echo "    Aprila tu adesso e scegline una: ${TAKIT_PAGINA:-https://authentik.${TAKIT_DOMINIO:-}}" ;;
+    MANCA)
+      echo "  ✔ nel login non c'è un utente akadmin: gli amministratori sono quelli che avete creato voi" ;;
+    PRESTO)
+      echo "  ! il login non ha ancora creato il primo amministratore: la sua password si sceglie dal Riepilogo della"
+      echo "    console, e viene messa appena akadmin c'è." ;;
+    *)
+      echo "  ! il login non ha ancora detto com'è messo il primo amministratore: la sua password si sceglie dal"
+      echo "    Riepilogo della console, e viene messa appena il login risponde." ;;
+  esac
+}
+primo_amministratore_detto
+# la posta del login e "Password dimenticata?" (5/12/2026): dice com'e', non fa fallire l'installazione
+posta_del_login
 
 echo "== Elenco di utenti e gruppi"
 echo "  aspetto che Authentik applichi il file dell'elenco (al primo avvio servono alcuni minuti)..."

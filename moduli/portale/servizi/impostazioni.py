@@ -19,9 +19,28 @@ Voce scritta solo se e' vuota:
   PORTAL_AUTH_REQUIRED_GROUP          il gruppo di chi amministra il portale. Vuota, per TAK Portal vuol dire
                                       "tutti quelli che sono entrati": non la si lascia mai vuota.
 
-Uso: impostazioni.py FILE     con DOMINIO, CHIAVE_LOGIN e PASS_P12 nell'ambiente (e PAGINA, se c'e').
-Scrive "cambiate" se ha cambiato qualcosa. Esce con 1 se non puo' scrivere.
-Solo libreria standard di Python.
+La posta (5/12/2026, decisione rimasta in sospeso dal 19/11: "le email del portale: da collegare alla posta dello
+stack quando quella sara' provata"). TAK Portal manda email sue (il collegamento di Locate, l'email a un utente
+nuovo, gli avvisi sulle richieste di accesso, i promemoria degli accordi) con impostazioni sue, separate da quelle
+del login. Quando la posta dello stack e' impostata (POSTA_* nell'ambiente) se ne scrivono le voci di "trasporto":
+  EMAIL_PROVIDER, SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, SMTP_FROM   sempre come quelle dello stack
+  EMAIL_ENABLED = "true"              solo quando il trasporto cambia (la prima volta, o con una posta nuova): da li'
+                                      in poi l'interruttore e' di chi amministra il portale, nella sua pagina
+Le altre voci della posta (copie, avvisi sui gruppi, accordi) restano di chi amministra il portale.
+Quando la posta dello stack si toglie, si toglie anche dal portale, ma solo se quella che c'e' e' ancora quella messa
+dallo stack (stesso server, stesso utente: lo dice un segno che lo stack tiene fuori dalla cartella del portale, il file
+SEGNO_POSTA): nome utente e chiave del fornitore non restano sul server. Una posta scritta a mano nella pagina del
+portale non si tocca.
+Nota: TAK Portal non controlla il certificato del fornitore di posta (services/email.service.js, rejectUnauthorized:
+false, scelta sua dichiarata nel codice). Lo stack lo usa cosi' com'e'.
+
+Uso: impostazioni.py FILE     con DOMINIO, CHIAVE_LOGIN e PASS_P12 nell'ambiente (e PAGINA, se c'e'); per la posta
+                              POSTA_SERVER, POSTA_PORTA, POSTA_SICUREZZA, POSTA_MITTENTE, POSTA_UTENTE, POSTA_PASSWORD
+                              e SEGNO_POSTA.
+Scrive "cambiate" se ha cambiato qualcosa e una riga "POSTA ..." su com'e' la posta del portale:
+  POSTA STACK | POSTA ACCESA (lo stack l'ha appena accesa) | POSTA SPENTA (dello stack, spenta da chi amministra)
+  POSTA PROPRIA (scritta a mano nella pagina del portale) | POSTA TOLTA | POSTA NESSUNA
+Esce con 1 se non puo' scrivere. Solo libreria standard di Python.
 """
 import json
 import os
@@ -29,6 +48,43 @@ import re
 import sys
 
 GRUPPO_AMMINISTRATORI = "authentik Admins"
+ACCESO = ("1", "true", "yes", "on")          # come lo legge TAK Portal (services/env.js, getBool)
+
+
+def posta_dello_stack(ambiente) -> dict:
+    """La posta dello stack dall'ambiente, se c'e' tutta; altrimenti {}."""
+    p = {k: str(ambiente.get("POSTA_" + k.upper(), "")).strip()
+         for k in ("server", "porta", "sicurezza", "mittente", "utente", "password")}
+    if not (p["server"] and p["porta"].isdigit() and p["sicurezza"] in ("starttls", "ssl") and "@" in p["mittente"]
+            and p["utente"] and p["password"]):
+        return {}
+    return p
+
+
+def trasporto(p: dict) -> dict:
+    """Le voci di TAK Portal per mandare con questa posta (settings.example.json, services/email.service.js).
+    SMTP_SECURE e' la cifratura da subito (porta 465); con "false" nodemailer la chiede dopo il saluto (587)."""
+    return {"EMAIL_PROVIDER": "smtp", "SMTP_HOST": p["server"], "SMTP_PORT": p["porta"],
+            "SMTP_SECURE": "true" if p["sicurezza"] == "ssl" else "false",
+            "SMTP_USER": p["utente"], "SMTP_PASS": p["password"], "SMTP_FROM": p["mittente"]}
+
+
+def con_la_posta(attuali: dict, p: dict, segno) -> tuple:
+    """Le impostazioni con la posta dello stack messa (o tolta). Restituisce (impostazioni, segno da tenere o None,
+    parola per "POSTA ...")."""
+    acceso = str(attuali.get("EMAIL_ENABLED", "")).strip().lower() in ACCESO
+    if p:
+        voluto = trasporto(p)
+        nuove = dict(attuali, **voluto)
+        if any(str(attuali.get(k, "")) != v for k, v in voluto.items()):
+            nuove["EMAIL_ENABLED"] = "true"
+            return nuove, {"server": p["server"], "utente": p["utente"]}, "ACCESA"
+        return nuove, {"server": p["server"], "utente": p["utente"]}, "STACK" if acceso else "SPENTA"
+    if (isinstance(segno, dict) and segno.get("server") and str(attuali.get("SMTP_HOST", "")) == segno["server"]
+            and str(attuali.get("SMTP_USER", "")) == segno.get("utente")):
+        return dict(attuali, EMAIL_ENABLED="false", SMTP_HOST="", SMTP_USER="", SMTP_PASS=""), None, "TOLTA"
+    propria = acceso and str(attuali.get("SMTP_HOST", "")).strip()
+    return attuali, None, "PROPRIA" if propria else "NESSUNA"
 
 
 def sempre(dominio: str, chiave: str, password: str, pagina: str = "") -> dict:
@@ -71,6 +127,30 @@ def main() -> int:
     nuove = dict(attuali, **sempre(dominio, chiave, password, pagina))
     if not str(nuove.get("PORTAL_AUTH_REQUIRED_GROUP") or "").strip():
         nuove["PORTAL_AUTH_REQUIRED_GROUP"] = GRUPPO_AMMINISTRATORI
+    # la posta: il segno di quella messa dallo stack sta fuori dalla cartella del portale
+    file_del_segno = os.environ.get("SEGNO_POSTA", "")
+    segno = None
+    if file_del_segno and os.path.exists(file_del_segno):
+        try:
+            with open(file_del_segno, encoding="utf-8") as f:
+                segno = json.load(f)
+        except (OSError, ValueError):
+            segno = None
+    nuove, segno_nuovo, com_e = con_la_posta(nuove, posta_dello_stack(os.environ), segno)
+    if file_del_segno:
+        try:
+            if segno_nuovo is None:
+                if os.path.exists(file_del_segno):
+                    os.unlink(file_del_segno)
+            elif segno_nuovo != segno:
+                con = os.open(file_del_segno + ".takit", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(con, "w", encoding="utf-8") as f:
+                    json.dump(segno_nuovo, f)
+                os.replace(file_del_segno + ".takit", file_del_segno)
+        except OSError as e:
+            print(f"ERRORE: non riesco a tenere il segno della posta del portale: {e.strerror}")
+            return 1
+    print("POSTA " + com_e)
     if nuove == attuali:
         return 0
     # scritto accanto e poi messo al posto dell'altro, come fa TAK Portal: non resta mai un file a meta'

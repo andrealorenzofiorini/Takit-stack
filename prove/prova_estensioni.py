@@ -306,7 +306,8 @@ class RepositoryVero(unittest.TestCase):
     def test_piano_del_centrale(self):
         pl = piano.piano(self.base, "centrale")
         self.assertEqual([v["valore"] for v in pl["sottodomini"]],
-                         ["admin", "authentik", "flussi", "icaro", "meshtastic", "meshtastic-*", "takportal", "takserver"])
+                         ["admin", "authentik", "flussi", "icaro", "meshtastic", "meshtastic-*", "revisione", "takportal",
+                          "takserver"])
         self.assertIn({"nome": "TAK_CERT_PASSWORD", "modulo": "nucleo-tak"}, pl["segreti"])
         self.assertEqual(sorted(v["interfaccia"] for v in pl["esterni"]), ["archivio-s3", "smtp-esterno"])
         self.assertEqual(pl["funzioni_spente"], [])  # sul centrale la posta c'e': niente resta spento

@@ -37,8 +37,8 @@ from impianto import (RIMANDATA, Impianto, almeno, ambiente_delle_risposte, cari
                       da_contare_nei_servizi, impronte_dei_servizi,
                       di_sistema, domande_senza_risposta, e_installato, interfacce_pronte,
                       file_sicuro, ha_servizi, leggi_impianto, leggi_installati, leggi_json, leggi_segreti,
-                      moduli_aggiuntivi, moduli_in_uso, nome_della_pagina, pagina_del_modulo, risposte_del_modulo,
-                      scrivi, scrivi_json)
+                      moduli_aggiuntivi, moduli_in_uso, nome_della_pagina, pagina_del_modulo, posta_per_i_moduli,
+                      risposte_del_modulo, scrivi, scrivi_json, voci_della_posta)
 
 PROGETTO = "takit"
 # I moduli con servizi di sistema (formato 8) si comandano con systemd. Le prove mettono qui due programmi finti.
@@ -155,7 +155,13 @@ def caddyfile(s, imp: Impianto, solo=None, prova: str = "") -> Tuple[str, List[s
                         if con_servizi(s, m) and "accesso_protetto" in s.moduli[m]["servizi"]
                         and (solo is None or m in solo)), None)
     r = ["# Scritto dal motore di takit-stack leggendo le schede dei moduli. Non modificare a mano:",
-         "# alla prossima preparazione viene riscritto.", "",
+         "# alla prossima preparazione viene riscritto.", ""]
+    if getattr(imp, "certificati", "pubblici") == "interni":
+        # Solo per la prova automatica di installazione: il nome non esiste su internet, quindi nessuno puo' dare un
+        # certificato pubblico. L'ingresso firma da se' (local_certs) e non tocca i certificati fidati della macchina.
+        r += ["# Certificati interni: questa macchina e' una prova, il suo nome non esiste su internet.",
+              "{", "\tlocal_certs", "\tskip_install_trust", "}", ""]
+    r += [
          "# L'indirizzo di base dice solo che l'ingresso e' acceso: cosi' la porta 443 risponde anche",
          "# quando nessun modulo ha ancora una pagina sua, e si vede subito se nome e certificato funzionano.",
          f"{imp.dominio} {{", '\trespond "takit: ingresso acceso" 200', "}", ""]
@@ -277,6 +283,12 @@ CARTELLA_LOGIN, FILE_LOGIN = "login", "takit-pagine-protette.yaml"
 # Il collegamento "Hai bisogno di un account? Registrati." nella pagina del login sta in un file suo: se Authentik
 # non riuscisse ad applicarlo, le pagine protette (l'altro file) restano com'erano.
 FILE_REGISTRAZIONE, FLUSSO_REGISTRAZIONE = "takit-registrazione.yaml", "takit-registrazione"
+# "Password dimenticata?" nella pagina del login (5/12/2026): c'e' solo se la posta dello stack e' impostata, perche'
+# il login manda il collegamento per scegliere una password nuova con quella. Anche questo in un file suo.
+FILE_RECUPERO, FLUSSO_RECUPERO = "takit-recupero.yaml", "takit-recupero"
+# il modello dell'email, in italiano: sta nella cartella "email" del modulo del login, che Authentik vede in
+# /templates/takit (vedi moduli/identita/servizi/compose.yaml)
+MODELLO_RECUPERO = "takit/recupero-password.html"
 GRUPPO_AMMINISTRATORI = "authentik Admins"
 # Il marchio (logo, iconcina, sfondo, icone delle applicazioni, colori): i file stanno nella cartella "marca" dello
 # stack. L'ingresso li pubblica cosi' come sono sotto l'indirizzo del login, e un terzo file per Authentik gli dice
@@ -417,6 +429,201 @@ def blueprint_della_registrazione(pagina: Optional[dict]) -> str:
         "        - email",
         "        - username",
         "      enrollment_flow: !KeyOf registrazione"]) + "\n"
+
+
+def blueprint_del_recupero(attivo: bool) -> str:
+    """Il file che mette (o toglie) nella pagina del login "Password dimenticata?".
+
+    (5/12/2026, Andrea: in infra-TAK c'e' l'opzione che passa la posta ad Authentik "so recovery emails ... use the same
+    relay") Il flusso e' quello d'esempio di Authentik (blueprints/example/flows-recovery-email-verification.yaml,
+    uguale nella 2026.8.7 e nella 2026.11.0), con quattro differenze volute:
+      1. activate_user_on_success: false. Nell'esempio e' true: chi riceve l'email ed e' stato disattivato (TAK Portal
+         disattiva un utente con is_active=false) si riattiverebbe da solo, cliccando il collegamento. Letto sul
+         sorgente 2026.11.0: l'identificazione trova anche gli utenti disattivati (stages/identification/stage.py,
+         get_user) e nessun passo del flusso lo controlla. Cosi' un utente disattivato puo' al massimo cambiare la
+         password di un account che resta spento.
+      2. finisce con l'uscita, non con l'ingresso: si entra poi con la password nuova. Un ingresso alla fine riprende
+         la pagina da cui si era partiti, e arrivando dal collegamento dell'email (che il fornitore fa passare dal suo
+         contatore dei clic) il browser non manda il biscotto dell'avamposto: risposta 400. Lo documenta infra-TAK,
+         che lo ha visto sui suoi server con Brevo (agosto 2026).
+      3. la password nuova segue le stesse regole che TAK Portal usa di partenza: almeno 12 caratteri, una maiuscola,
+         una minuscola, un numero, un simbolo.
+      4. testi e email in italiano (il modello dell'email sta in moduli/identita/servizi/email).
+    L'identificazione "finge che l'utente esista" (pretend_user_exists, il valore di Authentik): a chi scrive un nome
+    che non c'e' risponde come agli altri, e non parte nessuna email. Authentik limita le email a 5 ogni 5 minuti per
+    utente. Senza posta il flusso si toglie, e con lui il collegamento (il campo torna vuoto da solo:
+    on_delete=SET_DEFAULT, come per la registrazione)."""
+    testa = ["# Scritto dal motore di takit-stack. Non modificare a mano: alla prossima preparazione viene riscritto.",
+             "# Authentik lo legge e lo applica da solo.",
+             "version: 1",
+             "metadata:",
+             "  name: takit - password dimenticata",
+             "  labels:",
+             '    blueprints.goauthentik.io/description: "Password dimenticata? nella pagina del login. Lo scrive il motore."',
+             "entries:"]
+    passi = [("authentik_stages_identification.identificationstage", "identificazione"),
+             ("authentik_stages_email.emailstage", "email"),
+             ("authentik_stages_prompt.promptstage", "nuova-password"),
+             ("authentik_stages_user_write.userwritestage", "scrivi"),
+             ("authentik_stages_user_logout.userlogoutstage", "esci")]
+    if not attivo:
+        r = testa + ["  # la posta dello stack non e' impostata: il login non potrebbe mandare l'email, quindi il collegamento",
+                     "  # non c'e'. Prima il flusso (con lui vanno via i suoi legami), poi i suoi pezzi.",
+                     "  - model: authentik_flows.flow",
+                     "    state: absent",
+                     "    identifiers:",
+                     f"      slug: {FLUSSO_RECUPERO}"]
+        for modello, nome in passi:
+            r += [f"  - model: {modello}", "    state: absent", "    identifiers:", f"      name: {FLUSSO_RECUPERO}-{nome}"]
+        for modello, nome in (("authentik_stages_prompt.prompt", "password"), ("authentik_stages_prompt.prompt", "ripeti"),
+                              ("authentik_policies_password.passwordpolicy", "regole"),
+                              ("authentik_policies_expression.expressionpolicy", "gia-identificato")):
+            r += [f"  - model: {modello}", "    state: absent", "    identifiers:", f"      name: {FLUSSO_RECUPERO}-{nome}"]
+        return "\n".join(r) + "\n"
+
+    def legame(passo: str, ordine: int, rivaluta: bool, ident: str = "") -> List[str]:
+        return ["  - model: authentik_flows.flowstagebinding"] + ([f"    id: {ident}"] if ident else []) + [
+            "    identifiers:",
+            "      target: !KeyOf recupero",
+            f"      stage: !KeyOf {passo}",
+            f"      order: {ordine}",
+            "    attrs:",
+            "      evaluate_on_plan: true",
+            f"      re_evaluate_policies: {'true' if rivaluta else 'false'}",
+            "      policy_engine_mode: any",
+            "      invalid_response_action: retry"]
+    r = testa + [
+        "  # prima serve il flusso di accesso che Authentik crea da solo: e' il suo passo che riceve il collegamento",
+        "  - model: authentik_blueprints.metaapplyblueprint",
+        "    attrs:",
+        "      identifiers:",
+        "        path: default/flow-default-authentication-flow.yaml",
+        "      required: false",
+        "  - model: authentik_flows.flow",
+        "    id: recupero",
+        "    identifiers:",
+        f"      slug: {FLUSSO_RECUPERO}",
+        "    attrs:",
+        '      name: "Password dimenticata"',
+        '      title: "Scegli una nuova password"',
+        "      designation: recovery",
+        "      authentication: require_unauthenticated",
+        "  # chi sei: il nome utente o l'indirizzo email, scritti come si vuole (maiuscole o no)",
+        "  - model: authentik_stages_identification.identificationstage",
+        "    id: identificazione",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-identificazione",
+        "    attrs:",
+        "      user_fields:",
+        "        - email",
+        "        - username",
+        "      case_insensitive_matching: true",
+        "      pretend_user_exists: true",
+        "      show_matched_user: false",
+        "  # l'email con il collegamento: con le impostazioni della posta dello stack (quelle \"globali\" di Authentik)",
+        "  - model: authentik_stages_email.emailstage",
+        "    id: email",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-email",
+        "    attrs:",
+        "      use_global_settings: true",
+        '      subject: "Scegli una nuova password"',
+        f"      template: {MODELLO_RECUPERO}",
+        "      token_expiry: minutes=30",
+        "      activate_user_on_success: false",
+        "      recovery_max_attempts: 5",
+        "      recovery_cache_timeout: minutes=5",
+        "  - model: authentik_stages_prompt.prompt",
+        "    id: campo-password",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-password",
+        "    attrs:",
+        "      field_key: password",
+        '      label: "Nuova password"',
+        "      type: password",
+        "      required: true",
+        '      placeholder: "Nuova password"',
+        "      placeholder_expression: false",
+        "      order: 0",
+        "  - model: authentik_stages_prompt.prompt",
+        "    id: campo-ripeti",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-ripeti",
+        "    attrs:",
+        "      field_key: password_repeat",
+        '      label: "Ripeti la password"',
+        "      type: password",
+        "      required: true",
+        '      placeholder: "Ripeti la password"',
+        "      placeholder_expression: false",
+        "      order: 1",
+        "  - model: authentik_policies_password.passwordpolicy",
+        "    id: regole",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-regole",
+        "    attrs:",
+        "      password_field: password",
+        "      check_static_rules: true",
+        "      length_min: 12",
+        "      amount_uppercase: 1",
+        "      amount_lowercase: 1",
+        "      amount_digits: 1",
+        "      amount_symbols: 1",
+        '      error_message: "Almeno 12 caratteri, con una lettera maiuscola, una minuscola, un numero e un simbolo."',
+        "  - model: authentik_stages_prompt.promptstage",
+        "    id: nuova-password",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-nuova-password",
+        "    attrs:",
+        "      fields:",
+        "        - !KeyOf campo-password",
+        "        - !KeyOf campo-ripeti",
+        "      validation_policies:",
+        "        - !KeyOf regole",
+        "  - model: authentik_stages_user_write.userwritestage",
+        "    id: scrivi",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-scrivi",
+        "    attrs:",
+        "      user_creation_mode: never_create",
+        "  - model: authentik_stages_user_logout.userlogoutstage",
+        "    id: esci",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-esci",
+        "  # Dall'esempio di Authentik, tale e quale. In pratica lascia passare sempre: tornando dal collegamento dell'email",
+        "  # il giro riprende dal punto in cui era, dopo l'identificazione.",
+        "  - model: authentik_policies_expression.expressionpolicy",
+        "    id: gia-identificato",
+        "    identifiers:",
+        f"      name: {FLUSSO_RECUPERO}-gia-identificato",
+        "    attrs:",
+        "      expression: |",
+        "        return bool(request.context.get('is_restored', True))"]
+    r += legame("identificazione", 10, True, "legame-identificazione")
+    r += legame("email", 20, True)
+    r += legame("nuova-password", 30, False)
+    r += legame("scrivi", 40, False)
+    r += legame("esci", 100, False)
+    r += ["  - model: authentik_policies.policybinding",
+          "    identifiers:",
+          "      policy: !KeyOf gia-identificato",
+          "      target: !KeyOf legame-identificazione",
+          "      order: 0",
+          "    attrs:",
+          "      negate: false",
+          "      enabled: true",
+          "      timeout: 30",
+          "  # Il collegamento nella pagina del login. \"user_fields\" si riscrive per il motivo detto nel file della",
+          "  # registrazione (il controllo di Authentik guarda solo le voci ricevute); i valori sono gli stessi.",
+          "  - model: authentik_stages_identification.identificationstage",
+          "    identifiers:",
+          "      name: default-authentication-identification",
+          "    attrs:",
+          "      user_fields:",
+          "        - email",
+          "        - username",
+          "      recovery_flow: !KeyOf recupero"]
+    return "\n".join(r) + "\n"
 
 
 def marchio(imp: Impianto) -> Optional[dict]:
@@ -626,6 +833,8 @@ def scrivi_il_login(s, imp: Impianto, esce: str, solo=None) -> int:
         with open(registrazione, "w", encoding="utf-8") as f:
             f.write(testo_registrazione)
         os.chmod(registrazione, 0o644)
+    # "Password dimenticata?": solo se il login puo' mandare l'email (5/12/2026)
+    scrivi_sul_posto(os.path.join(cartella, FILE_RECUPERO), blueprint_del_recupero(bool(posta_per_i_moduli(imp))))
     # Le pagine di un elenco che non ci sono piu' (un gateway tolto, il modulo disinstallato) escono dal login. Restano
     # tra le "tolte" anche dopo (le ultime 50): se Authentik era fermo quando sono uscite, le toglie alla prima lettura
     # (una voce da togliere che non trova, Authentik la salta).
@@ -684,9 +893,7 @@ def ambiente(imp: Impianto, esce: str, s=None) -> str:
     for mid in (moduli_in_uso(s, imp) if s is not None else []):
         if aggiornamenti.con_versione(s.moduli[mid]):
             voci[s.moduli[mid]["versione"]["variabile"]] = aggiornamenti.installata(imp, mid, s.moduli[mid])
-    if imp.posta:
-        voci.update(TAKIT_POSTA_SERVER=imp.posta["server"], TAKIT_POSTA_PORTA=str(imp.posta["porta"]),
-                    TAKIT_POSTA_MITTENTE=imp.posta["mittente"])
+    voci.update(voci_della_posta(imp))
     return "".join(f"{k}={v}\n" for k, v in voci.items())
 
 
@@ -1190,6 +1397,37 @@ def prova_sulla_copia(imp: Impianto, m: dict, mid: str, versione: str, gancio, a
     return "da-provare", detto or f"si è fermato (codice {codice})"
 
 
+# Le righe con cui Docker Compose dice a che punto e' ogni contenitore, rete, volume o immagine, una per passaggio.
+RE_AVANZAMENTO_DI_DOCKER = re.compile(
+    r"^\s*(Container|Network|Volume|Image)\s+\S+\s+(Creating|Created|Starting|Started|Running|Recreate|Recreated|"
+    r"Waiting|Healthy|Stopping|Stopped|Removing|Removed|Restarting|Exited|Pulling|Pulled|Building|Built)\s*$")
+
+
+def versione_per_una_installazione_nuova(imp: Impianto, s, m: dict, mid: str, gancio) -> Tuple[str, str]:
+    """Da quale versione parte un modulo che si installa adesso: (versione, come dirlo dopo il numero).
+
+    L'ultima pubblicata rimasta senza correzioni per tre giorni, se passa il controllo di compatibilita' del modulo
+    (quello leggero: non accende niente). Altrimenti quella di riserva scritta nella scheda, dicendo perche'. Con
+    TAKIT_SENZA_ULTIME=1 (le prove, o un server che non deve chiedere niente fuori) vale subito quella di riserva."""
+    riserva = str(m["versione"]["provata"])
+    if os.environ.get("TAKIT_SENZA_ULTIME") == "1":
+        return riserva, ""
+    candidate, perche = aggiornamenti.per_una_installazione_nuova(imp.github, m)
+    if not candidate:
+        return riserva, f" (quella di riserva: {perche})" if perche else ""
+    if not m["versione"].get("prova"):
+        return riserva, f" (quella di riserva: è uscita la {candidate[0]}, ma per questo modulo il controllo di compatibilità non c'è)"
+    giorni = aggiornamenti.GIORNI_SENZA_CORREZIONI
+    for versione in candidate:
+        print(f"  è uscita la {versione}: controllo che vada d'accordo con lo stack...", flush=True)
+        esito, perche = prova_sulla_copia(imp, m, mid, versione, gancio)
+        aggiornamenti.scrivi_la_prova(imp, mid, versione, esito, perche, s.cartella_di[mid])
+        if esito == "compatibile":
+            return versione, f" (l'ultima pubblicata rimasta senza correzioni per {giorni} giorni: il controllo di compatibilità è passato)"
+    return riserva, (f" (quella di riserva: la {candidate[-1]} non ha passato il controllo di compatibilità, "
+                     f"{' '.join(perche.split())[:200] or 'senza dire perché'})")
+
+
 def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool = False) -> int:
     """"Controlla la compatibilita' della versione nuova" (leggero: parte da solo dopo il controllo degli aggiornamenti)
     e "Prova la versione nuova su una copia" (a_fondo: solo a mano, per quello che il controllo leggero non sa dire)."""
@@ -1316,6 +1554,25 @@ def aspetta_che_risponda(s, imp: Impianto, mid: str) -> Tuple[int, str]:
         time.sleep(min(5.0, max(0.2, attesa - (time.time() - inizio))))
 
 
+def avvisa_il_relay(imp: Impianto) -> None:
+    """Dopo che un modulo e' stato installato o tolto le porte dello stack possono essere cambiate: se questa macchina
+    passa da un relay (modulo Collegamento), gli si dicono quelle di adesso. Una riga sola, e mai un errore
+    dell'installazione: se il relay non risponde lo dice, e resta il pulsante "Aggiorna il relay"."""
+    try:
+        if not leggi_impianto(imp.file).collegamento:
+            return
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "collegamento.py"), "aggiorna", "--impianto", imp.file],
+                           capture_output=True, text=True, timeout=300)
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError) as e:
+        print(f"  ! non sono riuscito ad aggiornare il relay ({str(e)[:120]}): premi \"Aggiorna il relay\" nel modulo Collegamento")
+        return
+    ultima = (r.stdout.split("== In breve")[-1].strip().splitlines() or [""])[0]
+    if r.returncode == 0:
+        print("  " + ultima.replace("✔ ", "✔ relay: ", 1))
+    else:
+        print("  ! " + ultima.replace("ERRORE: ", "", 1))
+
+
 def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     """Installa, spegne, riavvia, disinstalla un solo modulo, o ne mostra il registro. Gli altri moduli non
     vengono toccati."""
@@ -1345,13 +1602,33 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     # altri moduli sarebbero "orfani", e lo scriverebbe a ogni comando consigliando di toglierli. Non lo sono.
     ambiente_di_docker = dict(os.environ, COMPOSE_IGNORE_ORPHANS="true")
 
-    def docker(*coda: str) -> int:
+    def docker(*coda: str, senza_avanzamento: bool = False) -> int:
         if sistema:
             # senza il file di un modulo, Docker Compose lavorerebbe su tutti i contenitori dello stack: mai
             print("ERRORE: questo modulo non ha contenitori: a Docker non chiedo nulla.")
             return 2
         try:
-            return subprocess.run(base + list(coda), env=ambiente_di_docker).returncode
+            if not senza_avanzamento:
+                return subprocess.run(base + list(coda), env=ambiente_di_docker).returncode
+            # (4/12/2026) "Container takit-portale-db-1  Recreate", "... Waiting", "... Healthy": a chi amministra non
+            # dicono niente e riempivano il risultato. Si tengono da parte e si mostrano solo se Docker non riesce;
+            # tutto il resto che Docker scrive (un avviso, un'immagine che si scarica) esce subito, come prima.
+            sys.stdout.flush()
+            p = subprocess.Popen(base + list(coda), env=ambiente_di_docker, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True, errors="replace")
+            messe_da_parte: List[str] = []
+            for riga in p.stdout:
+                if RE_AVANZAMENTO_DI_DOCKER.match(riga):
+                    messe_da_parte.append(riga.rstrip("\n"))
+                else:
+                    print(riga, end="", flush=True)
+            p.stdout.close()
+            codice = p.wait()
+            if codice != 0 and messe_da_parte:
+                print("  ---- che cosa stava facendo Docker:", flush=True)
+                for riga in messe_da_parte[-60:]:
+                    print("  " + riga.strip(), flush=True)
+            return codice
         except OSError as e:
             print(f"ERRORE: non riesco a lanciare Docker: {e.strerror}")
             return 127
@@ -1366,7 +1643,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     def accendi() -> int:
         """Dopo la preparazione: i servizi del modulo accesi, e accesi anche dopo un riavvio del server."""
         if not sistema:
-            return docker("up", "-d")
+            return docker("up", "-d", senza_avanzamento=True)
         codice = systemctl("enable", "--now", *unita)
         if codice:
             return codice
@@ -1403,6 +1680,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
                     "TAKIT_INTERFACCE_PRONTE": " ".join(interfacce_pronte(s, imp))}
         if pagina_del_modulo(imp, mid):
             ambiente["TAKIT_PAGINA"] = pagina_del_modulo(imp, mid)
+        ambiente.update(voci_della_posta(imp))
         ambiente.update(ambiente_delle_risposte(risposte_del_modulo(imp, mid)))
         if aggiornamenti.con_versione(m):
             # la versione da installare: quella scelta con un aggiornamento, altrimenti quella provata con lo stack
@@ -1486,7 +1764,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         else:
             # "rm --stop --force" ferma e toglie i soli contenitori di questo modulo. Non "down": toglierebbe anche
             # la rete del progetto, che e' di tutti i moduli. I dati stanno in cartelle del server e non vengono toccati.
-            codice = docker("rm", "--stop", "--force")
+            codice = docker("rm", "--stop", "--force", senza_avanzamento=True)
             if codice:
                 print(f"ERRORE: Docker non è riuscito a togliere i servizi di {m['nome']} (codice {codice}). "
                       "Il modulo risulta ancora installato: non è stato cambiato altro.")
@@ -1498,6 +1776,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         codice, _ = prepara(imp, esce, zitto=True, solo=set(installati) | {x for x in moduli_in_uso(s, imp)
                                                                             if s.moduli[x]["origine"]["uso"] == "interno"})
         ricarica_ingresso()
+        avvisa_il_relay(imp)
         print("\n== In breve")
         print(f"✔ {m['nome']} è disinstallato: i suoi servizi sono stati tolti.")
         if codice:
@@ -1576,9 +1855,11 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         if mancano:
             print("ERRORE: prima vanno installati: " + ", ".join(mancano) + ".")
             return 2
+        solo = set(installati) | {mid} | {x for x in moduli_in_uso(s, imp) if s.moduli[x]["origine"]["uso"] == "interno"}
         if mid not in installati and aggiornamenti.con_versione(m):
-            # una installazione nuova parte dalla versione provata con lo stack di adesso, cioe' l'ultima uscita
-            # che lo stack conosce; un modulo gia' installato resta alla sua. Per un ripristino (TAKIT_DAL_BACKUP)
+            # (4/12/2026) una installazione nuova parte dall'ultima versione pubblicata e assestata, se va d'accordo
+            # con lo stack, altrimenti da quella di riserva scritta nella scheda (versione_per_una_installazione_nuova);
+            # un modulo gia' installato resta alla sua. Per un ripristino (TAKIT_DAL_BACKUP)
             # vale la versione annotata dal backup: i dati che ci vanno dentro sono di quella.
             annotate = leggi_json(imp.p(*aggiornamenti.VERSIONI))
             dal_backup = (os.environ.get("TAKIT_DAL_BACKUP") == "1" and isinstance(annotate, dict)
@@ -1586,8 +1867,16 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             if dal_backup:
                 print(f"  versione: {annotate[mid]} (quella del backup)", flush=True)
             else:
-                print(f"  versione: {aggiornamenti.annota_una_nuova_installazione(imp, mid, m)}", flush=True)
-        solo = set(installati) | {mid} | {x for x in moduli_in_uso(s, imp) if s.moduli[x]["origine"]["uso"] == "interno"}
+                if os.environ.get("TAKIT_SENZA_ULTIME") != "1":
+                    # i controlli di compatibilita' leggono i file che lo stack scrive per questo server (l'ingresso fa
+                    # leggere il suo a Caddy): si scrivono prima di scegliere, con la versione di riserva; dopo la
+                    # scelta la preparazione qui sotto li riscrive con quella giusta
+                    prepara(imp, esce, zitto=True, solo=solo)
+                    # la cartella dei dati del modulo nasce qui con i permessi di sempre: alcuni controlli ci annotano
+                    # il codice della versione vista, e la creerebbero piu' stretta
+                    os.makedirs(os.path.join(imp.dati, mid), mode=0o750, exist_ok=True)
+                scelta, come = versione_per_una_installazione_nuova(imp, s, m, mid, gancio)
+                print(f"  versione: {aggiornamenti.annota_una_nuova_installazione(imp, mid, m, scelta)}{come}", flush=True)
         codice, _ = prepara(imp, esce, zitto=True, solo=solo)
         if codice:
             print("ERRORE: la preparazione non è riuscita (dominio o profilo mancante).")
@@ -1621,6 +1910,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             print(f"ERRORE: {m['nome']} è acceso, ma l'ultima parte dell'installazione non è riuscita.")
             return 1
         annota_i_servizi(imp, s, mid)
+        avvisa_il_relay(imp)
         print("\n== In breve")
         print(f"✔ {m['nome']} è installato e acceso.")
         return 0
@@ -1628,7 +1918,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         # spento apposta resta spento anche dopo un riavvio del server, come i contenitori fermati
         codice = systemctl("disable", "--now", *unita) if fai == "spegni" else systemctl("restart", *unita)
     else:
-        codice = docker("stop" if fai == "spegni" else "restart")
+        codice = docker("stop" if fai == "spegni" else "restart", senza_avanzamento=True)
     if codice:
         print(f"ERRORE: {'systemd' if sistema else 'Docker'} non è riuscito (codice {codice}).")
         return 1

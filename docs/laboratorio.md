@@ -1251,6 +1251,62 @@ database": 18 MB, diario smaltito, "posizioni 30 giorni, chat 30 giorni". **La p
 della beta e' fatta, andata e ritorno.** Non provato: un telefono collegato durante i due passaggi, e il passaggio a
 un pacchetto davvero diverso (non ce n'e' ancora uno).
 
+**La beta.1 in laboratorio e TAK Portal 2.1.4, 4/12/2026: confermati.** Dal file del collaudo delle 08:47 UTC e dal
+risultato dell'aggiornamento incollato da Andrea:
+
+- **Stack `1c66912`** (la `2.0.0-beta.1`): collaudo 12 moduli, 12 prove su 12, in 26 secondi.
+- **TAK Portal dalla 2.0.43 alla 2.1.4**, dalla console ("Aggiorna alla versione nuova"), dopo che il controllo di
+  compatibilita' aveva detto di si': codice `5f3efeb56494`, immagine costruita (Node 26), copia di database e
+  impostazioni messa da parte in `dati/portale/prima-di-aggiornare`, "impostazioni gia' a posto", portale ripartito,
+  i quattro collegamenti a posto (login, TAK Server 5.8-RELEASE-103-HEAD con il certificato del portale, certificato
+  di un amministratore, canali in memoria). Nel collaudo: "TAK Portal 2.1.4".
+- **L'amministratore entra nel portale dal browser e vede gli utenti**: detto da Andrea (nessun file lo mostra). Era
+  il punto da guardare a mano: la 2.1.3 ha cambiato il modo in cui il portale decide chi amministra (non si fida
+  dell'intestazione dei gruppi se un gruppo ha `;`, `|` o `,` nel nome; i gruppi del laboratorio non ne hanno).
+- Prima dell'aggiornamento il sorgente e' stato letto dalla 2.0.43 alla 2.1.4 (70 commit, 101 file): le voci di
+  `settings.json` che lo stack scrive ci sono tutte, `/api/system/health` c'e', `docker-compose.yml` identico,
+  nessun file di struttura del database. Il controllo di compatibilita' dello stack guarda solo come si accende e
+  il numero di versione: il resto va letto.
+- **Novita' utile, non provata**: con il TAK Server dal 5.6 il portale firma i certificati delle integrazioni e
+  costruisce le autorita' del pacchetto di arruolamento chiedendole al TAK Server (porta 8446 e porta 8443), senza
+  SSH. Sullo stack l'SSH verso il TAK Server non c'e': con la 2.0.43 quelle due funzioni non potevano andare. La
+  2.1.2 corregge proprio il caso del certificato pubblico sulla 8446, che e' il nostro.
+- **Rete radio**: nel collaudo delle 08:11 UTC lo script era 1.24.0, in quello delle 08:47 e' 1.28.0. La pagina
+  risponde; nessun gateway registrato, quindi di quella versione e' provato solo che si accende.
+- La 2.1.4 e' in `moduli/portale/servizi/versioni-provate.txt` con il suo codice. La scheda parte ancora dalla
+  2.0.40 per un server nuovo: una prima installazione con la 2.1.4 non e' stata vista.
+
+**La settimana senza correzioni e' finita: collaudo e rapporto del 4/12/2026, poi la `2.0.0-beta.1`.** Dai due file
+mandati da Andrea (collaudo delle 08:11 UTC, rapporto delle 08:12 UTC; stack `de2c7e1`, alfa.55):
+
+- **Collaudo**: 12 moduli rispondono, 12 prove passate su 12, in 24 secondi. Dentro: backup fatto, mandato fuori dal
+  server, riscaricato e riaperto; email accettata dal fornitore; allarme da fuori che risponde; scadenza piu' vicina
+  tra 713 giorni; database del TAK Server 18 MB, diario 64 MB "viene smaltito", conservazione 30 e 30.
+- **Rapporto, la settimana**: server acceso da 6 giorni e 21 ore (dal 27/11 alle 10:36 UTC, lo spegnimento di prova):
+  nessun riavvio. Tutti i contenitori con `riavvii=0`, nessuno fermato per memoria. Nessun rimedio della
+  sorveglianza tra le operazioni. Registri di PostgreSQL vuoti per tutti e sette i giorni, nessuna riga FATAL,
+  archivio del diario "falliti: 0". Nei registri del TAK Server due soli errori, del 4/12: due indirizzi di internet
+  che bussano alla 8089 senza certificato, rifiutati (e' il comportamento voluto). Pulizia dei dati partita ogni
+  notte alle 02:30.
+- **Risorse**: memoria 7,7 GB, disponibili 2,2 GB, memoria di scambio usata 659 MB su 4 GB (il TAK Server ne tiene
+  3,1 GB); disco al 32%. Regge, ma con 8 GB non c'e' margine per moduli pesanti in piu'.
+- **Che cosa e' cambiato sul laboratorio nella settimana** (non e' rimasto fermo): il 28/11 alle 23:37 UTC Andrea ha
+  aggiornato dalla console la rete radio (mesh2tak) alla 1.24.0, in 2 secondi, e l'impostazione dell'ingresso e'
+  stata riscritta; ogni mattina il sistema ha messo da solo gli aggiornamenti di sicurezza (tra gli altri openssl il
+  4/12 e python3.12 il 3/12), senza riavvii. Lo stack e' rimasto `de2c7e1`.
+- **Registro del portale**: molte righe "ECONNREFUSED" verso il TAK Server, senza data. Stanno prima dei cinque avvisi
+  "2.0.43 → 2.1.0 ... 2.1.4 available": attribuite alle tre fermate del TAK Server del 27/11 (aggiornamento del
+  pacchetto, ritorno, "Riavvia"). E' una deduzione dall'ordine delle righe, non una data letta. Oggi "Controlla i
+  collegamenti del portale" passa.
+- **TAK Portal 2.1.0 - 2.1.4 sono uscite**: non installate. Da guardare prima di premere l'aggiornamento (salto dalla
+  2.0 alla 2.1).
+- **Non misurato in questa settimana**: nessun telefono collegato, nessun gateway registrato, zero server federati. La
+  settimana prova che lo stack sta in piedi da solo, non che regge il carico.
+
+Con questo la `2.0.0-beta.1` e' la alfa.55 con il nome cambiato: nessun file di codice diverso, nessun file sotto
+`servizi/`. In laboratorio: Sistema, "Aggiorna lo stack all'ultima versione", una volta; non rifa' nessuna
+installazione. Atteso in alto nella pagina: `2.0.0-beta.1`.
+
 **La alfa.55 in laboratorio (dal 27/11).** Nessuna installazione da rifare: "Aggiorna lo stack" basta una volta.
 
 1. Sistema, "Aggiorna lo stack all'ultima versione": `2.0.0-alfa.55`.
@@ -1627,3 +1683,111 @@ chiave di questo server tra le sue "Deploy keys", un server con 16 GB di memoria
 sul Raspberry, più 3 GB di altimetria), montato in `<dati>/hub-icaro/carte` prima di installare. **Mai provato**: la
 costruzione vera delle immagini, l'Hub dietro l'ingresso (collegamento continuo di Socket.IO), il login dall'Hub,
 ICARO Web come dispositivo TAK verso il TAK Server dello stack, il backup e il ripristino del suo database.
+
+## La Revisione degli interventi in laboratorio (modulo `revisione`, 4/12/2026)
+
+Modulo aggiuntivo nuovo: una pagina (`revisione.<dominio>`, dietro al login, solo amministratori) che fa rivedere un
+intervento su una mappa e una linea del tempo, con le chat. Legge il database del TAK Server con un utente di sola
+lettura; gli interventi che si vogliono tenere si salvano dalla pagina e finiscono in `<dati>/revisione/interventi`
+(nei backup). **Mai acceso su un server.**
+
+**Dal 4/12 pomeriggio il programma vive nel suo repository** (`andrealorenzofiorini/After-action-review-`, pubblico,
+AGPL-3.0, con le sue prove e le release fatte da GitHub quando le prove passano). Nello stack resta l'installazione:
+`servizi/scarica.py` scarica `takit-revisione.tar.gz` della versione da installare, ne controlla l'impronta (quella
+della release, e quella scritta in `servizi/versioni-provate.txt` o annotata la prima volta), legge i file uno per
+uno senza estrarre l'archivio, controlla versione e patto (`FORMATO`), poi `prepara.sh` va avanti come prima. Le
+versioni nuove le propone la console come per la rete radio (`prova/prova-versione.sh`). Per rilasciare: alzare
+`VERSIONE` in `app/revisione.py` nel repository del modulo e pubblicare su `main`.
+
+Passi:
+
+1. "Aggiorna lo stack", poi Catalogo dei moduli, "Revisione degli interventi", "Installa".
+   Atteso: "revisione 1.0.0 scaricata: e' quella provata con lo stack", "utente takit_revisione: può solo leggere posizioni, chat e canali", "il TAK Server scrive gli orari in ora
+   universale", "Legge il database del TAK Server, in sola lettura".
+2. "Apri la revisione". Senza telefoni collegati la pagina dice che il TAK Server non ha ancora posizioni: è giusto.
+3. Con dei dati (un telefono, o un flusso di Node-RED che scrive posizioni): giorno, orario, "Carica", ▶.
+
+Che cosa questa prova dice, che in sessione non si poteva sapere:
+
+- **se il database del TAK Server 5.8 accetta l'utente dalla rete dello stack.** Nel sorgente pubblico 5.7 il file delle
+  regole (`pg_hba.conf`) lascia entrare con la password qualunque utente da qualunque indirizzo; se il pacchetto 5.8
+  hardened è più stretto, l'installazione si ferma con "non legge il database" e il motivo;
+- **con che orologio il TAK Server scrive `servertime`** in `cot_router` (colonna senza fuso). L'installazione chiede
+  l'ora al contenitore del TAK Server e la pagina ne tiene conto; se sulla linea del tempo gli orari delle posizioni
+  sono spostati di ore rispetto a quelli delle chat (che hanno il fuso), l'ipotesi è sbagliata e va detto;
+- che le tabelle del 5.8 siano ancora quelle lette sul sorgente 5.7 (`cot_router`, `cot_router_chat`, `groups`);
+- che il server scarichi l'immagine `python:3.13-alpine` e la release del modulo da GitHub.
+
+Provato in sessione: il programma contro un PostgreSQL 16 vero (presentazione con SCRAM e con md5, utente che non può
+scrivere né leggere altre tabelle, canali con vettori da 64 e da 32768 bit, orologio spostato), la pagina in un
+browser vero su schermo da computer e da telefono con le regole di sicurezza accese, Docker Compose che legge il
+progetto. Le carte di fondo (OpenTopoMap, OpenStreetMap) le scarica il browser di chi guarda: in sessione non c'era
+rete, quindi **le carte non le ho viste**.
+
+### Prima installazione sul laboratorio vero (5/12/2026, mattina) e correzione `2.1.2`
+
+Andrea ha installato la Revisione dalla console e ha incollato il registro (09:27).
+
+**Visto funzionare sul server vero**: scarico della release 1.0.0 da GitHub con l'impronta provata; cartelle;
+utente `takit_revisione` creato nel database del TAK Server 5.8 (il file SQL del pacchetto gira con `psql` nel
+contenitore del database); orologio del TAK Server in ora universale (`date +%z` = `+0000`); immagine
+`python:3.13-alpine` scaricata; la pagina risponde a `/api/salute` e anche a `/api/stato`.
+
+**Fermato al controllo finale, per un errore dello stack**: in `servizi/comune.sh` il Python che legge lo stato era
+scritto tra apici nella shell (`python3 -c '...'`), e un testo con l'apostrofo ("l'installazione") chiudeva l'apice.
+Python si fermava con `SyntaxError`, e `dopo.sh` diceva "la pagina è accesa ma non legge il database del TAK Server"
+senza averlo letto. L'apostrofo era entrato scritto come `'` in un comando della sessione di Claude, che lo
+trasforma in un apostrofo vero. Nessuna prova eseguiva `dopo.sh` né `azioni/controlla.sh`.
+
+**Non ancora visto**: se la pagina legge davvero il database (la risposta di `/api/stato` è arrivata, ma non è stata
+letta).
+
+**Corretto nella `2.1.2`**:
+- `servizi/stato.py`, un file a parte, con codici d'uscita che distinguono il motivo: 0 tutto bene, 1 il database non
+  si legge, 2 la pagina non risponde, 3 la pagina risponde in un modo che il controllo non capisce. `dopo.sh` e
+  "Controlla la revisione" dicono il motivo vero;
+- prove nuove: `ControlloFinale` (i due script contro una pagina finta: database letto, database rifiutato con un
+  apostrofo nel motivo, nessuna posizione, orologio spostato, risposta strana, pagina ferma) e, a mano, i due script
+  contro il programma vero della Revisione e un PostgreSQL vero, anche con il database spento a metà;
+- regola per tutto il repository (`RegoleDegliScript`): ogni pezzo di Python tra apici in uno script della shell,
+  ritagliato come lo ritaglia la shell, deve essere Python valido. Gli altri 11 pezzi dello stack lo sono;
+- "Spazio occupato" dice "meno di 1 MB" invece di "1 MB" quando non c'è niente.
+
+**Come si rimette sul laboratorio**: "Aggiorna lo stack". Il modulo non ha le impronte dei suoi file (si annotano
+solo a installazione finita): `motore.py sistema` le ricostruisce con git all'ora dell'installazione, dopo
+l'aggiornamento `comune.sh` è diverso e la console rifà da sola l'installazione della Revisione. Se dopo qualche
+minuto la pagina del modulo mostra ancora l'errore di stamattina: Manutenzione, "Aggiorna l'installazione".
+
+Lezione: uno script che nessuna prova esegue non è provato. Il messaggio di un controllo deve dire il motivo che ha
+visto, non quello che si immagina.
+
+## La rete radio nei due sensi in laboratorio (`2.1.3` e mesh2tak 1.29.0, dal 5/12/2026)
+
+Mai provata con macchine vere: questa e' la prima prova. Il server takit e il gateway di casa non si toccano (il
+gateway di casa lavora per takit; al laboratorio manda solo una copia, quindi li' va in un senso solo).
+Serve un Raspberry di prova con la sua radio, la cui rete principale sia il laboratorio.
+
+1. Riepilogo, "Aggiorna tutto": lo stack passa alla `2.1.3`. Se la rete radio propone "Aggiorna alla 1.29.0",
+   premilo (serve almeno la 1.28.0; la 1.29.0 avvisa anche quando scade il certificato dei convertitori). Atteso in
+   cima alla pagina della rete: mesh2tak 1.29.0.
+2. Rete radio, "Certificato per i gateway in ascolto": scrivi il canale del TAK Server del laboratorio in cui devono
+   comparire le radio. Va premuto anche se l'avevi gia' premuto prima della `2.1.3`. Atteso: "scrive e legge nel
+   solo canale".
+3. Sul Raspberry di prova (Raspberry Pi OS appena installato, radio collegata, cavo di rete):
+   `wget https://github.com/andrealorenzofiorini/mesh2tak/releases/latest/download/installa-ponte-meshtastic.sh`
+   e poi `sudo bash installa-ponte-meshtastic.sh`. Non chiede il pacchetto del TAK Server. Chiede il canale della
+   squadra e la sua chiave (non si vede mentre la scrivi), il nome del gateway e l'indirizzo della pagina della rete:
+   `https://meshtastic.lab.takit.org`.
+4. Pagina della rete del laboratorio: compare la richiesta, con scritto "Chiede che i suoi dati li converta questo
+   server", e il codice di controllo (lo stesso di `sudo mesh2tak-accesso` sul Raspberry). "Approva". La prima volta
+   il server scarica le librerie del convertitore: un paio di minuti.
+5. Atteso sulla scheda del gateway: la riga del TAK Server dice "collegato (converte il server, ...)".
+6. Dal campo al TAK Server: una radio della squadra accesa compare sulla mappa di un telefono collegato al
+   laboratorio (ATAK o iTAK), nel canale del punto 2.
+7. Dal TAK Server al campo: da quel telefono una chat a tutti. Atteso: arriva al telefono collegato alla radio (app
+   Meshtastic con il plugin ATAK, o app ICARO); nei contatori della scheda sale il numero "alle radio".
+
+Se qualcosa non torna: Rete radio, "Mostra il registro", e sul Raspberry `sudo journalctl -u mesh2tak -n 50`.
+Per tornare indietro su quel gateway: scheda, "Gestisci il Raspberry", "Chi converte per il TAK Server i dati delle
+radio", "Questo Raspberry, con il suo certificato" (il certificato si carica nella stessa finestra, "Certificato del
+TAK Server").

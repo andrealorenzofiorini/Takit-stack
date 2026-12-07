@@ -1,0 +1,509 @@
+name: Laboratorio automatico
+
+# Installa lo stack da zero su una macchina di GitHub, che alla fine sparisce. Nessun server in piu', nessun costo
+# fisso (deciso con Andrea il 2/12/2026). Consuma minuti: gira solo quando il messaggio del commit lo chiede, con
+# [laboratorio] (insieme alle prove normali) o [solo-laboratorio] (senza). Vedi docs/laboratorio-automatico.md.
+#
+# Che cosa non puo' provare, e resta sul laboratorio vero: certificato pubblico e arruolamento con un telefono,
+# spegnimento brusco e riavvio, allarme da fuori.
+
+on:
+  push:
+    branches: [main, collegamento, rifiniture, due-uno, guida, posta-moduli]
+
+permissions:
+  contents: read
+
+jobs:
+  installazione:
+    if: contains(github.event.head_commit.message, '[laboratorio]') || contains(github.event.head_commit.message, '[solo-laboratorio]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      IMPIANTO: /etc/takit-stack/impianto.json
+      MOTORE: /opt/takit-stack/strumenti/motore.py
+      # i pulsanti si premono come dalla pagina: stessa coda, stessi controlli (strumenti/premi.py)
+      PREMI: sudo python3 /opt/takit-stack/strumenti/premi.py --impianto /etc/takit-stack/impianto.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # tutta la storia: lo stack sulla macchina e' una copia di git vera, con un'origine
+
+      - name: La macchina
+        run: |
+          nproc; free -m; df -h /; docker --version; docker compose version; docker buildx version
+
+      # La macchina di GitHub arriva con 16 GB liberi: il login ne prende 5, il TAK Server ne vorra' di piu'.
+      # Si tolgono programmi e immagini che lo stack non usa (misurato il 2/12/2026: da 16 a 41 GB liberi).
+      - name: Spazio sul disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af >/dev/null
+          df -h /
+
+      - name: Lo stack al suo posto
+        run: |
+          # Un'origine finta sulla macchina stessa, da cui lo stack e' scaricato come da GitHub: piu' avanti ci si
+          # pubblica una versione nuova, per provare "Aggiorna lo stack".
+          sudo git config --system --add safe.directory '*'
+          sudo git init -q --bare /srv/takit-origine.git
+          sudo git -C "$GITHUB_WORKSPACE" push -q /srv/takit-origine.git HEAD:refs/heads/prova
+          # Come su un server vero: i file li puo' cambiare solo l'amministratore. Con i permessi larghi di questa
+          # macchina lo stack si rifiuta, giustamente, di lanciare i suoi file ("puo' essere cambiato da altri").
+          sudo sh -c 'umask 022; git clone -q --branch prova /srv/takit-origine.git /opt/takit-stack'
+          echo "permessi di chi lancia: $(umask), dell'amministratore: $(sudo sh -c umask)"
+          sudo stat -c '%a %U:%G %n' /opt/takit-stack /opt/takit-stack/moduli/sistema/azioni /opt/takit-stack/moduli/sistema/azioni/rapporto.sh
+          sudo getfacl -p /opt /opt/takit-stack/moduli/sistema/azioni/rapporto.sh 2>/dev/null | head -20 || true
+          sudo git config --show-origin --get-all core.sharedRepository || true
+          # qualunque sia il motivo dei permessi larghi su questa macchina, qui si tolgono: regole ereditate comprese
+          sudo setfacl -Rbk /opt/takit-stack 2>/dev/null || true
+          sudo chmod -R go-w /opt/takit-stack
+          sudo stat -c '%a %U:%G %n' /opt/takit-stack/moduli/sistema/azioni/rapporto.sh
+          sudo git -C /opt/takit-stack log --oneline -1
+
+      # (2.1.0, Andrea: "il terminale deve chiedere la password da dare ad akadmin") Nella prova il terminale non c'e':
+      # la password, fatta a caso qui e mai scritta nel registro, sta in un file che legge solo l'amministratore.
+      - name: installa.sh, senza domande
+        run: |
+          sudo sh -c 'umask 077; printf "Prova-%s\n" "$(openssl rand -hex 16)" > /root/akadmin-prova'
+          sudo TAKIT_SENZA_DOMANDE=1 TAKIT_DOMINIO=prova.test TAKIT_PROFILO=centrale TAKIT_CERTIFICATI=interni \
+            TAKIT_PASSWORD_AKADMIN_FILE=/root/akadmin-prova bash /opt/takit-stack/installa.sh | tee /tmp/installa.txt
+          grep -q "✔ password scelta: la riceve akadmin quando il login si installa" /tmp/installa.txt
+          echo "== sul server c'e' l'impronta, non la password"
+          sudo sh -c 'grep -c "^pbkdf2_sha256" /etc/takit-stack/primo-amministratore.impronta; stat -c "%a %U" /etc/takit-stack/primo-amministratore.impronta'
+          sudo sh -c '! grep -rqF "$(cat /root/akadmin-prova)" /etc/takit-stack /var/lib/takit-stack/console'
+          sudo cat "$IMPIANTO"
+          systemctl is-active takit-console.service takit-console-lavori.path || true
+          # (2.1.0) su un server nuovo i moduli necessari partono da soli: il file che lo dice deve esserci
+          sudo cat /var/lib/takit-stack/console/prima-installazione.json; echo
+
+      - name: I nomi delle pagine portano a questa macchina
+        run: |
+          nomi=$(sudo python3 - <<'PY'
+          import re, sys
+          sys.path.insert(0, "/opt/takit-stack/strumenti")
+          import impianto as lib, motore
+          imp = lib.leggi_impianto("/etc/takit-stack/impianto.json")
+          testo, _ = motore.caddyfile(lib.carica_stack(imp), imp)
+          print(" ".join(sorted(set(re.findall(r"^([a-z0-9.-]+) \{$", testo, re.M)))))
+          PY
+          )
+          echo "nomi: $nomi"
+          echo "127.0.0.1 $nomi" | sudo tee -a /etc/hosts
+
+      # Questa macchina ha un nome che su internet non esiste: "Guarda il collegamento" deve accorgersene.
+      - name: Il collegamento a internet, guardato da qui
+        run: |
+          $PREMI sistema collegamento | tee /tmp/collegamento.txt
+          grep -q '^! ' /tmp/collegamento.txt
+          ! grep -q '^✔ Questa macchina è raggiungibile' /tmp/collegamento.txt
+
+      # (4/12/2026) Un modulo che si installa per la prima volta parte dall'ultima versione pubblicata rimasta senza
+      # correzioni per tre giorni, se passa il controllo di compatibilita'; altrimenti da quella di riserva della scheda,
+      # dicendo perche' (da qui GitHub puo' anche non rispondere: le macchine di prova condividono gli indirizzi).
+      # (2.1.0, Andrea: "l'installazione va in automatico sui moduli necessari") Nessuno preme Installa: l'ingresso e il
+      # login li installa la console da sola dopo installa.sh, uno alla volta; qui si aspetta e si legge il risultato.
+      - name: Ingresso, installato da solo
+        run: |
+          sudo python3 /opt/takit-stack/prove/installato_da_solo.py --impianto "$IMPIANTO" ingresso | tee /tmp/ingresso.txt
+          grep '^  versione: ' /tmp/ingresso.txt
+
+      - name: La macchina si fida dei certificati interni
+        run: |
+          for i in $(seq 1 30); do
+            sudo docker exec takit-ingresso-1 test -s /data/caddy/pki/authorities/local/root.crt && break
+            sleep 2
+          done
+          sudo docker exec takit-ingresso-1 cat /data/caddy/pki/authorities/local/root.crt \
+            | sudo tee /usr/local/share/ca-certificates/takit-prova.crt >/dev/null
+          sudo update-ca-certificates >/dev/null
+          risposta=$(curl -sS --max-time 20 https://prova.test/)
+          echo "$risposta"
+          test "$risposta" = "takit: ingresso acceso"
+
+      - name: Login unico, installato da solo
+        run: |
+          sudo python3 /opt/takit-stack/prove/installato_da_solo.py --impianto "$IMPIANTO" identita | tee /tmp/identita.txt
+          grep '^  versione: ' /tmp/identita.txt
+          echo "== le versioni annotate su questa macchina"
+          sudo cat /var/lib/takit-stack/console/versioni.json; echo
+
+      # Il TAK Server non parte da solo: aspetta il suo pacchetto e le risposte di chi amministra. E gli aggiuntivi
+      # non li installa nessuno.
+      - name: La prima installazione si ferma al TAK Server
+        run: |
+          $PREMI sistema controlla >/dev/null || true       # un lavoro qualsiasi: dopo, la coda e' vuota e lo stato e' scritto
+          sudo python3 - <<'PY'
+          import json, time
+          for _ in range(45):
+              prima = json.load(open("/var/lib/takit-stack/console/pubblico/stato.json"))["prima_installazione"]
+              if (prima or {}).get("aspetta"):
+                  break
+              time.sleep(2)
+          print("prima installazione:", prima)
+          assert prima["aspetta"] == "nucleo-tak" and len(prima["serve"]) == 2 and "fermo" not in prima, prima
+          installati = sorted(json.load(open("/var/lib/takit-stack/console/installati.json")))
+          print("installati:", installati)
+          assert installati == ["identita", "ingresso"], installati
+          PY
+          # un passo della guida: i dati dei certificati. Dati quelli, al TAK Server manca solo il pacchetto.
+          $PREMI nucleo-tak sistema-risposte --campo organizzazione="Soccorso Prova" --campo unita=Stazione --campo citta=Varese \
+            --campo regione=Lombardia --campo paese=IT --campo radice=prova-radice --campo intermedia=prova-intermedia
+          $PREMI sistema controlla >/dev/null || true
+          # lo stato lo riscrive chi lavora dopo aver chiuso il lavoro: il pulsante torna un attimo prima, quindi si aspetta
+          sudo python3 - <<'PY'
+          import json, time
+          for _ in range(45):
+              prima = json.load(open("/var/lib/takit-stack/console/pubblico/stato.json"))["prima_installazione"]
+              if prima.get("serve") == ["il file da caricare (Pacchetto di TAK Server)"]:
+                  break
+              time.sleep(2)
+          print("prima installazione:", prima)
+          assert prima["aspetta"] == "nucleo-tak" and prima["serve"] == ["il file da caricare (Pacchetto di TAK Server)"], prima
+          PY
+
+      # (2.1.0) Il primo amministratore del login lo crea lo stack, e la password e' quella scelta nel terminale: al
+      # login ne arriva solo l'impronta. Qui si chiede ad Authentik stesso se quella password apre akadmin, e se quella
+      # provvisoria non vale piu'. L'indirizzo del login non deve piu' far scegliere la password al primo che arriva.
+      - name: akadmin ha la password scelta nel terminale
+        run: |
+          grep -A3 '^== Primo amministratore del login' /tmp/identita.txt
+          grep -q "✔ c'è: si chiama akadmin e ha la password che hai scelto" /tmp/identita.txt
+          sudo test ! -e /etc/takit-stack/primo-amministratore.impronta
+          sudo sh -c 'P=$(cat /root/akadmin-prova) V=$(sed -n "s/^IDENTITA_PRIMA_PASSWORD=//p" /etc/takit-stack/segreti.env) \
+            docker exec -e P -e V takit-identita-server-1 ak shell -c "
+          import os
+          from authentik.core.models import User
+          u = User.objects.get(username=\"akadmin\")
+          print(\"TAKIT-PROVA scelta=%s provvisoria=%s\" % (u.check_password(os.environ[\"P\"]), u.check_password(os.environ[\"V\"])))
+          " </dev/null 2>/dev/null' | grep TAKIT-PROVA | tee /tmp/akadmin.txt
+          grep -q 'TAKIT-PROVA scelta=True provvisoria=False' /tmp/akadmin.txt
+          # Authentik (2026.8) porta alla prima impostazione chi apre l'indirizzo del login o /setup, finche' il server
+          # non e' impostato. Chiedere il flusso direttamente viene rifiutato comunque: la prova va fatta da quelle due
+          # strade, con gli stessi biscotti, e poi si guarda che cosa offre il flusso.
+          echo "== dove finisce chi apre l'indirizzo del login senza essere nessuno"
+          for strada in / /setup; do
+            curl -sS -L --max-time 40 -o /dev/null -w "$strada -> %{url_effective}\n" -c /tmp/biscotti -b /tmp/biscotti \
+              "https://authentik.prova.test$strada" | tee -a /tmp/dove-finisce.txt
+          done
+          ! grep -q 'initial-setup' /tmp/dove-finisce.txt
+          grep -c 'default-authentication-flow' /tmp/dove-finisce.txt
+          echo "== che cosa offre il flusso della prima impostazione, dopo esserci passati"
+          curl -sS -L --max-time 40 -c /tmp/biscotti -b /tmp/biscotti \
+            'https://authentik.prova.test/api/v3/flows/executor/initial-setup/?query=' | head -c 600 | tee /tmp/prima-impostazione.txt; echo
+          ! grep -q 'ak-stage-prompt' /tmp/prima-impostazione.txt
+          ! grep -q 'password_repeat' /tmp/prima-impostazione.txt
+
+      # (2.2.0, 5/12/2026) La posta dello stack data anche al login, per "Password dimenticata?". Un fornitore di posta
+      # finto (Mailpit, che tiene le email e le fa leggere) con un certificato suo: la macchina se ne fida, i contenitori
+      # del login no (e devono dirlo: Authentik controlla il certificato del fornitore), finche' qui non glielo si dice.
+      - name: Un fornitore di posta finto, cifrato
+        run: |
+          mkdir -p /tmp/posta && cd /tmp/posta
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 2 -subj "/CN=takit prova posta" \
+            -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
+            -addext "subjectKeyIdentifier=hash" 2>/dev/null
+          openssl req -newkey rsa:2048 -nodes -keyout posta.key -out posta.csr -subj "/CN=posta.prova.test" 2>/dev/null
+          printf '%s\n' "subjectAltName=DNS:posta.prova.test" "extendedKeyUsage=serverAuth" "basicConstraints=critical,CA:FALSE" \
+            "keyUsage=critical,digitalSignature,keyEncipherment" "subjectKeyIdentifier=hash" \
+            "authorityKeyIdentifier=keyid,issuer" > estensioni.cnf
+          openssl x509 -req -in posta.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out posta.pem -days 2 \
+            -extfile estensioni.cnf 2>/dev/null
+          chmod 644 posta.key posta.pem ca.pem
+          sudo cp ca.pem /usr/local/share/ca-certificates/takit-prova-posta.crt
+          sudo update-ca-certificates >/dev/null
+          echo "127.0.0.1 posta.prova.test" | sudo tee -a /etc/hosts >/dev/null
+          # dalla macchina: 127.0.0.1; dai contenitori: lo stesso nome, sulla rete dello stack
+          sudo docker run -d --name posta-finta --network takit_default --network-alias posta.prova.test \
+            -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 -v /tmp/posta:/certificati:ro \
+            axllent/mailpit --smtp-tls-cert /certificati/posta.pem --smtp-tls-key /certificati/posta.key --smtp-auth-accept-any
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8025/api/v1/messages >/dev/null && break; sleep 2; done
+          python3 - <<'PY'
+          import smtplib, ssl
+          k = smtplib.SMTP("posta.prova.test", 1025, timeout=15)
+          k.starttls(context=ssl.create_default_context())
+          k.login("prova", "chiave-di-prova")
+          k.quit()
+          print("la posta finta risponde, cifrata, con un certificato di cui la macchina si fida")
+          PY
+
+      # Il pulsante vero della pagina "Posta di servizio": prova, salva, e la console rifa' da sola l'installazione del login
+      - name: Imposta la posta, e il login la prende da solo
+        run: |
+          DOPO=$(date +%s)
+          umask 077; echo chiave-di-prova > /tmp/posta/chiave      # i valori segreti non si scrivono nel comando
+          $PREMI posta imposta --campo server=posta.prova.test --campo porta=1025 --campo utente=prova \
+            --campo-da-file chiave=/tmp/posta/chiave --campo mittente=avvisi@prova.test --campo destinatari=admin@prova.test \
+            | tee /tmp/posta.txt
+          grep -q "La console ne rifà adesso l'installazione, da sola." /tmp/posta.txt
+          sudo python3 /opt/takit-stack/prove/installato_da_solo.py --impianto "$IMPIANTO" --chi takit-dopo-aggiornamento \
+            --dopo "$DOPO" identita | tee /tmp/identita-posta.txt
+          grep -A6 '^== Posta del login' /tmp/identita-posta.txt
+          # i contenitori del login non conoscono l'autorita' finta: Authentik controlla il certificato, e lo deve dire
+          grep -q "il login non riconosce chi ha firmato il certificato del fornitore di posta (posta.prova.test)" /tmp/identita-posta.txt
+          grep -q "✔ nella pagina del login c'è \"Password dimenticata?\"" /tmp/identita-posta.txt
+          echo "== nel file dell'ambiente del motore (la chiave no: sta tra i segreti)"
+          MOTORE_DIR=$(sudo python3 -c 'import sys; sys.path.insert(0, "/opt/takit-stack/strumenti"); import impianto
+          print(impianto.leggi_impianto(sys.argv[1]).motore)' "$IMPIANTO")
+          sudo grep '^TAKIT_POSTA_' "$MOTORE_DIR/ambiente.env"
+          ! sudo grep -q 'chiave-di-prova' "$MOTORE_DIR/ambiente.env"
+
+      - name: Il login manda davvero, e "Password dimenticata?" funziona
+        run: |
+          # solo qui: i contenitori del login si fidano del fornitore finto, come si fidano di quello vero
+          cat > /tmp/posta/fidati.sh <<'SH'
+          p=""
+          for x in /ak-root/.venv/bin/python /ak-root/venv/bin/python /usr/local/bin/python3 /usr/bin/python3; do
+            [ -x "$x" ] && p=$x && break
+          done
+          if command -v update-ca-certificates >/dev/null 2>&1 && [ -d /usr/local/share/ca-certificates ]; then
+            cp /tmp/ca-posta.pem /usr/local/share/ca-certificates/takit-prova-posta.crt
+            update-ca-certificates >/dev/null 2>&1 && echo "  autorita' aggiunta con update-ca-certificates"
+          fi
+          f=$("$p" -c 'import ssl; print(ssl.get_default_verify_paths().cafile or "")')
+          [ -n "$f" ] || f=/etc/ssl/certs/ca-certificates.crt
+          if [ -f "$f" ] && ! grep -qF "$(sed -n 2p /tmp/ca-posta.pem)" "$f"; then
+            cat /tmp/ca-posta.pem >> "$f" && echo "  autorita' aggiunta in fondo a $f"
+          fi
+          # la prova vera: da qui dentro, come fa Django (ssl.create_default_context)
+          "$p" - <<'PY'
+          import smtplib, ssl
+          k = smtplib.SMTP("posta.prova.test", 1025, timeout=15)
+          k.starttls(context=ssl.create_default_context())
+          k.quit()
+          print("  da dentro il contenitore la posta finta e' cifrata, con un certificato di cui ci si fida")
+          PY
+          SH
+          for c in takit-identita-server-1 takit-identita-worker-1; do
+            echo "== $c"
+            sudo docker cp /tmp/posta/ca.pem "$c":/tmp/ca-posta.pem
+            sudo docker exec -u 0 -i "$c" sh < /tmp/posta/fidati.sh
+          done
+          $PREMI identita prova-posta | tee /tmp/prova-posta.txt
+          grep -q "✔ Il login ha consegnato a posta.prova.test un'email di prova per admin@prova.test" /tmp/prova-posta.txt
+          for i in $(seq 1 30); do
+            curl -s http://127.0.0.1:8025/api/v1/messages | grep -q "authentik Test-Email" && break
+            sleep 2
+          done
+          curl -s http://127.0.0.1:8025/api/v1/messages | python3 -c \
+            'import json,sys; print("email arrivate:", [m["Subject"] for m in json.load(sys.stdin)["messages"]])'
+          curl -s http://127.0.0.1:8025/api/v1/messages | grep -q "authentik Test-Email"
+          sudo python3 /opt/takit-stack/prove/recupero_password.py
+
+      - name: Backup, attivato, fatto e verificato
+        run: |
+          $PREMI copie attiva
+          $PREMI copie copia
+          $PREMI copie verifica
+
+      # Dopo il primo backup il giro non deve avere piu' niente da dire sui moduli installati.
+      - name: Un giro di sorveglianza, senza errori
+        run: |
+          $PREMI sorveglianza giro | tee /tmp/giro.txt
+          ! grep -q '^ERRORE' /tmp/giro.txt
+
+      # "Rimetti un backup" deve riportare davvero i dati di prima: dopo il backup si lascia un segno nel database
+      # del login, e dopo il ripristino il segno non deve esserci piu'.
+      - name: Un segno nel login, dopo il backup
+        run: |
+          sudo docker exec takit-identita-db-1 psql -U authentik -d authentik -qc \
+            "create table takit_prova_segno (quando timestamptz default now())"
+
+      - name: Rimetti un backup
+        run: |
+          # la chiave dei backup resta sulla macchina, in un file che legge solo l'amministratore: non passa dal registro
+          sudo sh -c "sed -n 's/^COPIE_CHIAVE_CIFRATURA=//p' /etc/takit-stack/segreti.env > /root/chiave-prova; chmod 600 /root/chiave-prova"
+          sudo test -s /root/chiave-prova
+          $PREMI copie rimetti --campo quale=ultimo --campo-da-file chiave=/root/chiave-prova | tee /tmp/rimetti.txt
+          grep -q '^== Controllo finale' /tmp/rimetti.txt
+          ! grep -q '^ERRORE' /tmp/rimetti.txt
+
+      - name: Il segno non c'e' piu'
+        run: |
+          quanti=$(sudo docker exec takit-identita-db-1 psql -U authentik -d authentik -Atqc \
+            "select count(*) from pg_tables where tablename = 'takit_prova_segno'")
+          echo "tabelle con il segno: $quanti"
+          test "$quanti" = "0"
+
+      # Senza il pacchetto del TAK Server si collaudano i moduli che ci sono: devono passare tutti.
+      - name: Collaudo
+        run: |
+          $PREMI sistema collaudo | tee /tmp/collaudo.txt
+          grep -q '^✔ Collaudo passato' /tmp/collaudo.txt
+          sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*/takit-collaudo.txt 2>/dev/null || find /var/lib/takit-stack/console/pubblico/consegne -type f | head' | head -150
+
+      # Il modulo Collegamento con un relay finto: un contenitore su questa stessa macchina, con un suo indirizzo, in
+      # cui lo stack entra via SSH come entrerebbe in una macchina in affitto. Tunnel vero, inoltro vero.
+      - name: Un relay finto, pronto come lo lascia un fornitore
+        run: |
+          sudo modprobe wireguard
+          $PREMI collegamento misura
+          $PREMI collegamento chiave | tee /tmp/chiave.txt
+          grep '^ssh-ed25519 ' /tmp/chiave.txt > /tmp/chiave.pub
+          sudo docker network create --subnet 172.30.77.0/24 relay-finto >/dev/null
+          sudo docker run -d --name relay-finto --network relay-finto --ip 172.30.77.10 \
+            --cap-add NET_ADMIN --sysctl net.ipv4.ip_forward=1 ubuntu:24.04 sleep infinity >/dev/null
+          # sul relay vero queste cose ci sono gia': un sistema con SSH acceso e la chiave messa dal fornitore
+          sudo docker exec relay-finto bash -c 'apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server >/dev/null && mkdir -p /run/sshd /root/.ssh && chmod 700 /root/.ssh'
+          sudo docker cp /tmp/chiave.pub relay-finto:/root/.ssh/authorized_keys
+          sudo docker exec relay-finto bash -c 'chown root:root /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && /usr/sbin/sshd'
+
+      - name: Collega il relay
+        run: |
+          $PREMI collegamento attiva --campo relay=172.30.77.10 --campo utente=root --campo porta=51820 | tee /tmp/collega.txt
+          grep -q '^✔ Questa macchina è collegata al relay 172.30.77.10' /tmp/collega.txt
+          sudo wg show takitrelay | grep -v 'private key'
+          sudo docker exec relay-finto bash -c 'wg show takitrelay | grep -v "private key"; iptables -t nat -S TAKIT_RELAY'
+
+      - name: Le porte, provate passando dal relay
+        run: |
+          $PREMI collegamento prova | tee /tmp/prova.txt
+          grep -q '✔ 443 ' /tmp/prova.txt
+          grep -q '^✔ Passando dal relay si raggiungono tutte le porte' /tmp/prova.txt
+          # la strada intera, come la farebbe un telefono: il nome della pagina, risolto all'indirizzo del relay
+          risposta=$(curl -sS --max-time 20 --resolve prova.test:443:172.30.77.10 https://prova.test/)
+          echo "dal relay: $risposta"
+          test "$risposta" = "takit: ingresso acceso"
+
+      - name: La sorveglianza vede il tunnel
+        run: |
+          $PREMI sorveglianza giro | tee /tmp/giro2.txt
+          ! grep -q '^ERRORE' /tmp/giro2.txt
+          grep -q 'Collegamento: ' /tmp/giro2.txt
+
+      # Un relay che ha perso le regole (riavviato, o rifatto): la prova delle porte deve dire rosso davvero, e
+      # "Aggiorna il relay" deve rimetterle senza toccare le chiavi del tunnel.
+      - name: Un relay senza regole si vede, e si rimette a posto
+        run: |
+          prima=$(sudo wg show takitrelay public-key)
+          sudo docker exec relay-finto iptables -t nat -F TAKIT_RELAY
+          if $PREMI collegamento prova > /tmp/prova-rossa.txt; then cat /tmp/prova-rossa.txt; echo "doveva fallire"; exit 1; fi
+          cat /tmp/prova-rossa.txt
+          grep -q '✖ 443 ' /tmp/prova-rossa.txt
+          grep -q '^ERRORE: passando dal relay non si raggiungono le porte' /tmp/prova-rossa.txt
+          $PREMI collegamento aggiorna | tee /tmp/aggiorna-relay.txt
+          grep -q '^✔ Relay 172.30.77.10 aggiornato' /tmp/aggiorna-relay.txt
+          $PREMI collegamento prova | tail -2 | tee /tmp/prova-verde.txt
+          grep -q '^✔ Passando dal relay si raggiungono tutte le porte' /tmp/prova-verde.txt
+          test "$prima" = "$(sudo wg show takitrelay public-key)"
+
+      # "Aggiorna lo stack": esce una versione che cambia l'installazione dell'ingresso. Lo stack deve scaricarla,
+      # ripartire e rifare da solo quell'installazione (24/11/2026), e dopo deve funzionare tutto come prima.
+      - name: Esce una versione nuova (finta)
+        run: |
+          sudo sh -c 'umask 022; git clone -q --branch prova /srv/takit-origine.git /tmp/nuova'
+          sudo sed -i '1i # riga aggiunta dalla prova automatica: cambia il file dei servizi' /tmp/nuova/moduli/ingresso/servizi/compose.yaml
+          # la versione finta ha anche il suo numero: a chi amministra si dice quello, non il codice di git (4/12/2026)
+          sudo sed -i 's/^VERSIONE = ".*"$/VERSIONE = "99.0.0"/' /tmp/nuova/console/takit_console.py
+          grep -c '^VERSIONE = "99.0.0"$' /tmp/nuova/console/takit_console.py
+          sudo git -C /tmp/nuova -c user.name=prova -c user.email=prova@prova.test commit -qam "Versione finta per la prova di aggiornamento"
+          sudo git -C /tmp/nuova push -q origin prova
+          sudo git -C /tmp/nuova log --oneline -2
+
+      # (4/12/2026) "Aggiorna tutto": un pulsante solo per backup, stack, moduli con una versione nuova compatibile e
+      # collaudo. Qui lo stack ha davvero una versione nuova; i moduli dipende da che cosa e' uscito nel mondo.
+      - name: Aggiorna tutto
+        run: |
+          $PREMI sistema aggiorna-tutto | tee /tmp/tutto.txt
+          grep -q '^✔ Giro di aggiornamento avviato' /tmp/tutto.txt
+          sudo python3 - <<'PY'
+          import glob, json, os, sys, time
+          segno = "/var/lib/takit-stack/console/aggiorna-tutto.json"
+          fine = time.time() + 1500
+          while os.path.exists(segno) and time.time() < fine:
+              time.sleep(5)
+          giri = []
+          for f in sorted(glob.glob("/var/lib/takit-stack/console/pubblico/esiti/*.json")):
+              with open(f, encoding="utf-8") as g:
+                  e = json.load(g)
+              if e.get("azione") == "aggiorna-tutto":
+                  giri.append(e)
+              if any(r.lstrip().startswith("Container ") for r in e.get("uscita", "").splitlines()) and e.get("codice") == 0:
+                  print(f"ERRORE: nel risultato di {e.get('nome')} ci sono le righe di avanzamento di Docker")
+                  sys.exit(1)
+                  print(f"-- {e.get('utente')}, codice {e.get('codice')}: " + e.get("uscita", "").split("== In breve")[-1].strip()[:300])
+          if os.path.exists(segno):
+              print("ERRORE: dopo 25 minuti il giro di aggiornamento non e' finito:", open(segno).read())
+              sys.exit(1)
+          ultimo = giri[-1]
+          print("\n" + ultimo.get("uscita", ""))
+          testo = ultimo.get("uscita", "")
+          for serve in ("✔ Backup prima di cominciare", "✔ Aggiornamento dello stack: Stack aggiornato dalla versione 2.", " alla 99.0.0.",
+                        "✔ Collaudo del server", "rifatta da sola dopo l'aggiornamento dello stack"):
+              if serve not in testo:
+                  print(f"ERRORE: nel riepilogo manca: {serve}")
+                  sys.exit(1)
+          sys.exit(0 if ultimo.get("codice") == 0 else 1)
+          PY
+
+      - name: L'installazione cambiata si rifa' da sola
+        run: |
+          sudo python3 - <<'PY'
+          import glob, json, sys, time
+          fine = time.time() + 300
+          while time.time() < fine:
+              for f in sorted(glob.glob("/var/lib/takit-stack/console/pubblico/esiti/*.json")):
+                  with open(f, encoding="utf-8") as g:
+                      e = json.load(g)
+                  if e.get("utente") == "takit-dopo-aggiornamento" and e.get("modulo") == "ingresso":
+                      print(e.get("nome"), "- codice", e.get("codice"))
+                      print(e.get("uscita", "")[-1200:])
+                      sys.exit(0 if e.get("codice") == 0 else 1)
+              time.sleep(3)
+          print("ERRORE: dopo l'aggiornamento nessuno ha rifatto l'installazione dell'ingresso")
+          sys.exit(1)
+          PY
+
+      # Dopo un aggiornamento dello stack il relay viene ricontrollato da solo (lo script puo' essere cambiato).
+      - name: Anche il relay viene rimesso a posto da solo
+        run: |
+          sudo python3 - <<'PY'
+          import glob, json, sys, time
+          fine = time.time() + 240
+          while time.time() < fine:
+              for f in sorted(glob.glob("/var/lib/takit-stack/console/pubblico/esiti/*.json")):
+                  with open(f, encoding="utf-8") as g:
+                      e = json.load(g)
+                  if e.get("utente") == "takit-dopo-aggiornamento" and e.get("modulo") == "collegamento":
+                      print(e.get("nome"), "- codice", e.get("codice"))
+                      print(e.get("uscita", "")[-600:])
+                      sys.exit(0 if e.get("codice") == 0 else 1)
+              time.sleep(3)
+          print("ERRORE: dopo l'aggiornamento nessuno ha ricontrollato il relay")
+          sys.exit(1)
+          PY
+
+      - name: Collaudo dopo l'aggiornamento
+        run: |
+          $PREMI sistema collaudo | tee /tmp/collaudo2.txt
+          grep -q '^✔ Collaudo passato' /tmp/collaudo2.txt
+
+      - name: Scollega il relay
+        run: |
+          $PREMI collegamento disattiva | tee /tmp/scollega.txt
+          grep -q '^✔ Tunnel spento' /tmp/scollega.txt
+          ! sudo wg show takitrelay 2>/dev/null
+          ! sudo grep -q '"collegamento"' "$IMPIANTO"
+
+      - name: Rapporto per l'assistenza
+        if: always()
+        continue-on-error: true
+        run: |
+          $PREMI sistema rapporto
+          sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*/takit-rapporto.txt 2>/dev/null || find /var/lib/takit-stack/console/pubblico/consegne -type f | head' | head -500
+
+      # (2.2.0) la chiave della posta c'e' tra i segreti del server e negli ambienti del login: nel rapporto non deve esserci
+      - name: Nel rapporto non c'e' la chiave della posta
+        run: |
+          sudo sh -c 'ls -l /var/lib/takit-stack/console/pubblico/consegne/'
+          ! sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*.dato' | grep -a -q 'chiave-di-prova'
+
+      - name: Com'e' finita
+        if: always()
+        run: |
+          echo "== stato"; sudo python3 "$MOTORE" stato --impianto "$IMPIANTO" || true
+          echo "== contenitori"; sudo docker ps -a --format '{{.Names}}\t{{.Status}}' || true
+          echo "== memoria e disco"; free -m; df -h /
+          echo "== immagini"; sudo docker images --format '{{.Repository}}:{{.Tag}}\t{{.Size}}' || true
+          echo "== servizi"; systemctl --no-pager --plain list-units 'takit-*' || true
+          echo "== registro dei servizi"; sudo journalctl --no-pager -n 80 -u 'takit-*' || true

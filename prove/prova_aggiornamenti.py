@@ -163,6 +163,11 @@ class Aggiornamenti(unittest.TestCase):
                 self.assertEqual(aggiornamenti.piu_nuova(nuova, vecchia), attesa)
 
     def test_il_controllo_trova_la_versione_nuova_e_avvisa_una_volta_sola(self):
+        # (4/12/2026) un modulo non installato non ha niente da aggiornare: il controllo non lo guarda nemmeno
+        codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertEqual((codice, lib.leggi_json(self.imp.p("aggiornamenti.json"))["moduli"], self.posta.arrivate, self.chieste),
+                         (0, {}, [], []), testo)
+        self.motore("installa")
         codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
         self.assertEqual(codice, 0, testo)
         trovato = lib.leggi_json(self.imp.p("aggiornamenti.json"))["moduli"]
@@ -178,11 +183,15 @@ class Aggiornamenti(unittest.TestCase):
         self.assertEqual(len(self.posta.arrivate), 2)
 
     def test_il_controllo_non_installa_nulla(self):
+        self.motore("installa")
+        chiamate = self.chiamato()
         self.zitto(aggiornamenti.controlla, self.imp)
-        self.assertFalse(os.path.exists(self.chiamate), "il controllo ha chiamato Docker")
-        self.assertFalse(os.path.exists(self.imp.p("versioni.json")))
+        self.assertEqual(self.chiamato(), chiamate, "il controllo ha chiamato Docker")
+        self.assertEqual(lib.leggi_json(self.imp.p("versioni.json")), {"login": "1.2.0"})
+        self.assertTrue(lib.leggi_json(self.imp.p("aggiornamenti.json"))["moduli"]["login"]["nuova"])
 
     def test_se_github_non_risponde_o_dice_cose_strane_non_succede_nulla(self):
+        self.motore("installa")
         for cambio, rilascio in (({"github": f"http://127.0.0.1:{porta_chiusa()}"}, None), ({}, {"tag_name": "../../etc"}),
                                  ({}, {"tag_name": 7}), ({}, {"altro": "x"})):
             with self.subTest(cambio=cambio, rilascio=rilascio):
@@ -679,6 +688,142 @@ exit {codice}
         self.assertEqual(self.motore("riavvia")[0], 0)                  # qualunque pulsante del modulo annota prima di fare
         self.assertEqual(self.versioni(), {"login": "1.2.0"})
 
+    def test_le_righe_di_avanzamento_di_docker_non_riempiono_il_risultato(self):
+        """(4/12/2026) "Container takit-portale-db-1  Recreate" e simili si vedono solo se Docker non riesce."""
+        docker = self.dati["docker"]
+        with open(docker, "w") as f:
+            f.write(f'#!/bin/sh\necho "$@" >> {self.chiamate}\n'
+                    'case " $* " in *" up "*)\n'
+                    '  echo " Container takit-login-db-1  Running"\n  echo " Container takit-login-1  Recreate"\n'
+                    '  echo " Container takit-login-1  Recreated"\n  echo " WARN una cosa che Docker vuole dire" >&2\n'
+                    '  echo " Container takit-login-1  Started";;\nesac\n'
+                    f'[ -f {self.guasto} ] && exit 1\nexit 0\n')
+        codice, testo = self.motore("installa")
+        self.assertEqual(codice, 0, testo)
+        self.assertNotIn("Container takit-login", testo)
+        self.assertIn(" WARN una cosa che Docker vuole dire\n", testo)
+        self.assertNotIn("che cosa stava facendo Docker", testo)
+        # se Docker non riesce, quelle righe servono: si vedono tutte, dopo
+        open(self.guasto, "w").close()
+        codice, testo = self.motore("installa")
+        self.assertNotEqual(codice, 0, testo)
+        self.assertIn("  ---- che cosa stava facendo Docker:\n  Container takit-login-db-1  Running\n  Container takit-login-1  Recreate\n", testo)
+
+    # ---- (4/12/2026) un modulo che si installa per la prima volta parte dall'ultima versione pubblicata e assestata
+
+    @staticmethod
+    def uscita(versione, giorni_fa, adesso=None):
+        quando = (adesso or time.time()) - giorni_fa * 86400
+        return {"tag_name": "version/" + versione, "published_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(quando))}
+
+    def test_la_versione_assestata_non_e_la_piu_nuova_con_tre_giorni(self):
+        """TAK Portal, 1-3/12/2026: cinque versioni in tre giorni, ognuna per correggere la precedente. Il 4/12 la piu'
+        nuova con almeno tre giorni sarebbe stata la 2.1.0, quella con i difetti: assestata e' la 2.0.43, e la 2.1.4
+        lo diventa dopo tre giorni senza altre uscite."""
+        adesso = 1_800_000_000.0
+        serie = [("2.1.4", adesso - 0.55 * 86400), ("2.1.3", adesso - 1.55 * 86400), ("2.1.2", adesso - 1.66 * 86400),
+                 ("2.1.1", adesso - 2.8 * 86400), ("2.1.0", adesso - 3.05 * 86400), ("2.0.43", adesso - 8 * 86400),
+                 ("2.0.42", adesso - 9 * 86400)]
+        self.assertEqual(aggiornamenti.assestata(serie, adesso=adesso), "2.0.43")
+        self.assertEqual(aggiornamenti.assestata(serie, adesso=adesso + 2.4 * 86400), "2.0.43")
+        self.assertEqual(aggiornamenti.assestata(serie, adesso=adesso + 2.5 * 86400), "2.1.4")
+        # senza le date non si puo' dire: nessuna
+        self.assertEqual(aggiornamenti.assestata([(v, 0.0) for v, _ in serie], adesso=adesso), "")
+        self.assertEqual(aggiornamenti.assestata([], adesso=adesso), "")
+        # una versione principale nuova non e' la correzione di quella di prima (Authentik, "passo": 2)
+        due = [("2026.11.0", adesso - 9 * 86400), ("2026.8.6", adesso - 10 * 86400), ("2026.8.5", adesso - 30 * 86400)]
+        self.assertEqual(aggiornamenti.assestata(due, passo=2, adesso=adesso), "2026.11.0")
+        self.assertEqual(aggiornamenti.assestata([x for x in due if x[0].startswith("2026.8")], passo=2, adesso=adesso), "2026.8.6")
+        self.assertEqual(aggiornamenti.assestata(due, adesso=adesso), "2026.11.0")       # senza passo la 2026.8.6 e' "corretta"
+        self.assertEqual(aggiornamenti.quando_pubblicato({"published_at": "2026-12-03T20:09:00Z"}), 1796328540.0)
+        for rotto in ({}, {"published_at": None}, {"published_at": "ieri"}, {"published_at": 5}):
+            self.assertEqual(aggiornamenti.quando_pubblicato(rotto), 0.0)
+
+    def test_le_candidate_per_una_installazione_nuova(self):
+        scheda = {"versione": {"variabile": "V", "provata": "2026.8.5",
+                               "novita": {"github": "progetto/login", "togli": "version/", "passo": 2}}}
+        self.rilascio = [self.uscita("2027.2.0", 1), self.uscita("2026.11.3", 20), self.uscita("2026.8.8", 21),
+                         self.uscita("2026.8.7", 40)]
+        self.assertEqual(aggiornamenti.per_una_installazione_nuova(self.dati["github"], scheda), (["2026.11.3", "2026.8.8"], ""))
+        self.assertEqual(self.chieste[-1], "/repos/progetto/login/releases?per_page=100")
+        scheda["versione"]["provata"] = "2026.11.3"                                 # niente di piu' nuovo e assestato
+        self.assertEqual(aggiornamenti.per_una_installazione_nuova(self.dati["github"], scheda), ([], ""))
+        scheda["versione"]["novita"] = {}                                           # non c'e' dove guardare
+        self.assertEqual(aggiornamenti.per_una_installazione_nuova(self.dati["github"], scheda), ([], ""))
+        scheda["versione"]["novita"] = {"github": "progetto/login", "togli": "version/"}
+        self.assertEqual(aggiornamenti.per_una_installazione_nuova(f"http://127.0.0.1:{porta_chiusa()}", scheda),
+                         ([], "non so qual è l'ultima versione pubblicata (GitHub non risponde)"))
+
+    def versioni_annotate(self):
+        with open(self.imp.p("versioni.json")) as f:
+            return json.load(f)
+
+    def test_una_installazione_nuova_parte_dall_ultima_versione_assestata(self):
+        self.con_la_prova(motivo="si accende come lo stack si aspetta")
+        self.rilascio = [self.uscita("1.5.0", 1), self.uscita("1.4.0", 6), self.uscita("1.3.0", 20)]
+        with mock.patch.dict(os.environ, {"TAKIT_SENZA_ULTIME": "0"}):
+            codice, testo = self.motore("installa")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("  è uscita la 1.4.0: controllo che vada d'accordo con lo stack...", testo)
+        self.assertIn("  versione: 1.4.0 (l'ultima pubblicata rimasta senza correzioni per 3 giorni: il controllo di "
+                      "compatibilità è passato)", testo)
+        self.assertNotIn("1.5.0", testo)                                             # uscita ieri: non ancora
+        self.assertIn("LOGIN_VERSIONE=1.4.0", self.ambiente())
+        self.assertEqual(self.versioni_annotate(), {"login": "1.4.0"})
+        self.assertEqual(aggiornamenti.installata(self.imp, "login", lib.carica_stack(self.imp).moduli["login"]), "1.4.0")
+        # una seconda installazione (o "Aggiorna l'installazione") non cambia versione e non chiede niente
+        quante = len(self.chieste)
+        with mock.patch.dict(os.environ, {"TAKIT_SENZA_ULTIME": "0"}):
+            codice, testo = self.motore("installa")
+        self.assertEqual((codice, len(self.chieste)), (0, quante), testo)
+        self.assertNotIn("versione:", testo)
+        self.assertEqual(self.versioni_annotate(), {"login": "1.4.0"})
+
+    def test_una_installazione_nuova_ripiega_sulla_versione_di_riserva_e_dice_perche(self):
+        self.rilascio = [self.uscita("1.4.0", 6), self.uscita("1.3.0", 20)]
+        # 1. il controllo di compatibilita' dice di no
+        self.con_la_prova(codice=1, motivo="si accende in un altro modo")
+        with mock.patch.dict(os.environ, {"TAKIT_SENZA_ULTIME": "0"}):
+            codice, testo = self.motore("installa")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("  versione: 1.2.0 (quella di riserva: la 1.4.0 non ha passato il controllo di compatibilità, "
+                      "si accende in un altro modo)", testo)
+        self.assertIn("LOGIN_VERSIONE=1.2.0", self.ambiente())
+        self.assertEqual(self.versioni_annotate(), {"login": "1.2.0"})
+        # la console lo sa gia': la 1.4.0 non e' compatibile
+        self.assertEqual(lib.leggi_json(self.imp.p("compatibilita.json"))["login"]["esito"], "non-compatibile")
+
+    def test_una_installazione_nuova_senza_github_o_senza_niente_di_assestato(self):
+        self.con_la_prova()
+        for rilasci, github, atteso in (
+                ([self.uscita("1.4.0", 1)], None, "  versione: 1.2.0\n"),                          # uscita ieri: si aspetta
+                ([{"tag_name": "version/1.4.0"}], None, "  versione: 1.2.0\n"),                    # GitHub non dice quando
+                ([self.uscita("1.4.0", 9)], f"http://127.0.0.1:{porta_chiusa()}",
+                 "  versione: 1.2.0 (quella di riserva: non so qual è l'ultima versione pubblicata (GitHub non risponde))\n")):
+            with self.subTest(atteso=atteso):
+                self.rilascio = rilasci
+                for resto in ("versioni.json", "installati.json"):
+                    try:
+                        os.unlink(self.imp.p(resto))
+                    except OSError:
+                        pass
+                if github:
+                    self.dati["github"] = github
+                    self.imp = self.scrivi_impianto()
+                with mock.patch.dict(os.environ, {"TAKIT_SENZA_ULTIME": "0"}):
+                    codice, testo = self.motore("installa")
+                self.assertEqual(codice, 0, testo)
+                self.assertIn(atteso, testo)
+                self.assertNotIn("controllo che vada d'accordo", testo)
+
+    def test_le_prove_non_chiedono_a_github_e_un_ripristino_tiene_la_versione_del_backup(self):
+        self.con_la_prova()
+        self.rilascio = [self.uscita("1.4.0", 6)]
+        self.assertEqual(os.environ.get("TAKIT_SENZA_ULTIME"), "1")                 # lo mette prove/finto.py
+        codice, testo = self.motore("installa")
+        self.assertEqual((codice, self.chieste), (0, []), testo)
+        self.assertIn("  versione: 1.2.0\n", testo)
+
     def test_lo_stack_vero_parte_dalle_ultime_versioni_e_ricorda_quelle_di_prima(self):
         def scheda(mid):
             with open(os.path.join(RADICE, "moduli", mid, "modulo.json"), encoding="utf-8") as f:
@@ -698,9 +843,11 @@ exit {codice}
         self.assertNotIn("caddy:2\n", testo)
         with open(os.path.join(RADICE, "moduli", "portale", "servizi", "versioni-provate.txt"), encoding="utf-8") as f:
             codici = dict(r.split() for r in f.read().split("\n") if r and not r.startswith("#"))
-        self.assertEqual(sorted(codici), ["2.0.36", "2.0.37", "2.0.40"])
+        self.assertEqual(sorted(codici), ["2.0.36", "2.0.37", "2.0.40", "2.1.4"])
         self.assertEqual(codici["2.0.37"], "0b9d5781d430c97e9718c8e03b89009c1f780fec")
         self.assertEqual(codici["2.0.40"], "f2a784f8aefd8d27e46fae0c9b18142f1f0fa1c0")
+        # la 2.1.4: provata sul laboratorio il 4/12/2026 come aggiornamento dalla 2.0.43; la scheda parte ancora dalla 2.0.40
+        self.assertEqual(codici["2.1.4"], "5f3efeb564949f4c77e0e09e1c785178a385e751")
         with open(os.path.join(RADICE, "moduli", "identita", "servizi", "compose.yaml"), encoding="utf-8") as f:
             testo = f.read()
         self.assertEqual(testo.count("${IDENTITA_VERSIONE:-2026.8.6}"), 3)

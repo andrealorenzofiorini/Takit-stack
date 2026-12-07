@@ -5,7 +5,7 @@ set -uo pipefail
 source "$(dirname "$0")/comune.sh"
 
 echo "== Controllo delle schede"
-python3 "$TAKIT_RADICE/strumenti/controlla.py" --radice "$TAKIT_RADICE" "${ESTENSIONI[@]}"
+python3 "$TAKIT_RADICE/strumenti/controlla.py" --senza-note --radice "$TAKIT_RADICE" "${ESTENSIONI[@]}"
 codice=$?
 
 echo

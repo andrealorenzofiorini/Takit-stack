@@ -159,6 +159,18 @@ spazio. Serve a un modulo che si comporta in due modi secondo quello che trova: 
 gruppi dall'elenco del login solo se `ldap` è tra quelle pronte, altrimenti resta con i suoi. Le regole di
 un'interfaccia (nomi, porte, segreti) stanno nella sua descrizione, in `moduli/interfacce.json`.
 
+**La posta, per un programma che manda email da solo** (5/12/2026). Un modulo che manda avvisi passa dalla posta
+dello stack (`strumenti/posta.py manda`) e non deve sapere niente del fornitore. Un programma che le email le manda
+da sé, con le sue impostazioni (Authentik, TAK Portal), riceve invece le coordinate del fornitore: quando la posta
+dello stack è impostata e va verso un fornitore con il collegamento cifrato, i passi `prepara` e `dopo`, i pulsanti
+e il file dell'ambiente di Docker hanno `TAKIT_POSTA_SERVER`, `TAKIT_POSTA_PORTA`, `TAKIT_POSTA_SICUREZZA`
+(`starttls` o `ssl`), `TAKIT_POSTA_TLS` e `TAKIT_POSTA_SSL` (`true`/`false`, per chi vuole due interruttori) e
+`TAKIT_POSTA_MITTENTE`. Nome utente e chiave del fornitore restano segreti: `POSTA_UTENTE` e `POSTA_PASSWORD`, dal
+file dei segreti (in un file di Docker `${POSTA_PASSWORD:-}`, nei passi con `sed` su `$TAKIT_SEGRETI`). Senza posta
+le variabili non ci sono. Un programma così prende la posta quando si installa: chi lo aggiunge lo scrive in
+`CHI_LA_PRENDE_INSTALLANDOSI` (`strumenti/posta.py`), e la console ne rifà l'installazione da sola quando la posta
+cambia o si toglie. Oggi sono il login e il portale.
+
 Come arrivano al file `.sh`:
 
 - i campi arrivano **sull'ingresso** del file, uno per riga, nell'ordine in cui sono scritti nella scheda

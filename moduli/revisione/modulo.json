@@ -1,0 +1,88 @@
+{
+  "formato": 16,
+  "id": "revisione",
+  "nome": "Revisione degli interventi",
+  "icona": "mappa",
+  "descrizione": "Fa rivedere un intervento finito: su una mappa e una linea del tempo, chi era dove e che cosa si è scritto in chat. Legge il database del TAK Server senza poterlo cambiare e conserva gli interventi che si sceglie di salvare.",
+  "tipo": "servizio",
+  "stato": "in-lavorazione",
+  "oggi": {
+    "fornitore": "nessuno",
+    "nota": "Sul server takit non c'è: le posizioni restano nel database del TAK Server e nessuno le riguarda."
+  },
+  "origine": {
+    "progetto": "After action review (takit)",
+    "indirizzo": "https://github.com/andrealorenzofiorini/After-action-review-",
+    "licenza": "AGPL-3.0-or-later",
+    "uso": "richiamato"
+  },
+  "x-programma": "Il programma vive nel suo repository: qui c'è solo l'installazione, che ne scarica la release e la controlla (servizi/scarica.py). Usa solo la libreria di Python e gira nell'immagine ufficiale python:3.13-alpine, senza costruire niente.",
+  "richiede": [
+    "ingresso",
+    "identita",
+    "nucleo-tak"
+  ],
+  "offre": [],
+  "usa": [
+    "https",
+    "accesso-protetto",
+    "tak-archivio"
+  ],
+  "usa_se_presente": [],
+  "pagina": {
+    "nome": "Apri la revisione",
+    "sottodominio": "revisione"
+  },
+  "indirizzi": [
+    {
+      "tipo": "sottodominio",
+      "valore": "revisione",
+      "accesso": "login-amministratori",
+      "porta_locale": 19520
+    }
+  ],
+  "segreti": [
+    "REVISIONE_DB_PASSWORD"
+  ],
+  "dati": [
+    {
+      "nome": "interventi salvati",
+      "tipo": "cartella",
+      "percorso": "interventi",
+      "nota": "Gli interventi salvati dalla pagina: posizioni, chat, segnalibri e note. Senza, restano solo gli ultimi giorni che il TAK Server non ha ancora cancellato."
+    }
+  ],
+  "controllo": {
+    "tipo": "http",
+    "bersaglio": "pagina della revisione",
+    "porta": 19520,
+    "percorso": "/api/salute"
+  },
+  "versione": {
+    "variabile": "REVISIONE_VERSIONE",
+    "provata": "1.0.0",
+    "novita": {
+      "github": "andrealorenzofiorini/After-action-review-"
+    },
+    "prova": {
+      "file": "prova/prova-versione.sh",
+      "minuti": 3
+    }
+  },
+  "servizi": {
+    "file": "servizi/compose.yaml",
+    "prepara": "servizi/prepara.sh",
+    "dopo": "servizi/dopo.sh"
+  },
+  "azioni": [
+    {
+      "id": "controlla",
+      "collaudo": true,
+      "nome": "Controlla la revisione",
+      "descrizione": "Dice se la pagina risponde, se legge il database del TAK Server, da quando a quando ci sono posizioni da rivedere e quanti interventi sono salvati. Non cambia nulla.",
+      "file": "azioni/controlla.sh",
+      "argomenti": [],
+      "evidenza": true
+    }
+  ]
+}

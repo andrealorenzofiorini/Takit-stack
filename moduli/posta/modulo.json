@@ -3,7 +3,7 @@
   "id": "posta",
   "nome": "Posta di servizio",
   "icona": "busta",
-  "descrizione": "Gli avvisi dello stack mandati direttamente al fornitore di posta, senza passare da altri programmi del server: un modulo che non risponde o torna a posto, un rimedio che lo stack ha premuto da solo, il giro di notte quando ha qualcosa da dire, una copia da guardare, gli aggiornamenti usciti. Gli stessi dati servono ai moduli che mandano email per conto loro.",
+  "descrizione": "Gli avvisi dello stack mandati direttamente al fornitore di posta, senza passare da altri programmi del server: un modulo che non risponde o torna a posto, un rimedio che lo stack ha premuto da solo, il giro di notte quando ha qualcosa da dire, una copia da guardare, gli aggiornamenti usciti. Con la stessa posta il login manda le email di \"Password dimenticata?\" e il portale le sue (Locate, l'email ai nuovi utenti, le richieste di accesso).",
   "tipo": "strumento",
   "stato": "in-lavorazione",
   "oggi": {"fornitore": "infra-TAK", "nota": "Email Relay di infra-TAK verso Brevo. I nostri programmi oggi passano da un indirizzo interno di Guard Dog: è il primo filo da tagliare."},
@@ -19,7 +19,7 @@
   "segreti_forniti": ["POSTA_UTENTE", "POSTA_PASSWORD"],
   "azioni": [
     {"id": "imposta", "nome": "Imposta la posta",
-     "descrizione": "Dice allo stack da dove e a chi mandare gli avvisi. Prima di salvare manda un'email di prova: se non parte non cambia niente.",
+     "descrizione": "Dice allo stack da dove e a chi mandare gli avvisi. Prima di salvare manda un'email di prova: se non parte non cambia niente. La usano anche il login (Password dimenticata?) e il portale (le sue email): ne rifà l'installazione da sola, e il login si ferma un paio di minuti.",
      "file": "azioni/imposta.sh", "argomenti": [],
      "chiede": [{"id": "server", "nome": "Server del fornitore", "tipo": "testo", "esempio": "smtp-relay.brevo.com",
                  "descrizione": "L'indirizzo a cui si consegna la posta, come lo dà il fornitore."},
@@ -35,7 +35,7 @@
                  "descrizione": "Chi deve sapere se qualcosa non va."}]},
     {"id": "prova", "collaudo": true, "nome": "Manda un'email di prova", "descrizione": "La manda a chi riceve gli avvisi, con le impostazioni di adesso, e le mostra.", "file": "azioni/prova.sh", "argomenti": []},
     {"id": "disattiva", "nome": "Togli la posta",
-     "descrizione": "Lo stack smette di mandare email; nome utente e chiave del fornitore vengono tolti dal server.",
+     "descrizione": "Lo stack smette di mandare email; nome utente e chiave del fornitore vengono tolti dal server. Anche login e portale smettono: la console ne rifà l'installazione da sola.",
      "file": "azioni/togli.sh", "argomenti": [],
      "conferma": "Togliere la posta? Da quel momento un modulo che si ferma, un backup non riuscito o un certificato che sta per scadere si vedono solo aprendo la console. Per rimetterla vanno riscritti i dati del fornitore."}
   ]
