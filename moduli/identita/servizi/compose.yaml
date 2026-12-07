@@ -77,6 +77,9 @@ services:
       AUTHENTIK_EMAIL__USE_TLS: ${TAKIT_POSTA_TLS:-false}
       AUTHENTIK_EMAIL__USE_SSL: ${TAKIT_POSTA_SSL:-false}
       AUTHENTIK_EMAIL__FROM: ${TAKIT_POSTA_MITTENTE:-authentik@localhost}
+      # il conto delle password sbagliate vale mezz'ora dal primo errore, non un giorno (strumenti/motore.py,
+      # blueprint_dei_tentativi: MINUTI_DI_FERMO)
+      AUTHENTIK_REPUTATION__EXPIRY: "1800"
     ports:
       - "127.0.0.1:9000:9000"
     volumes:
@@ -119,6 +122,9 @@ services:
       AUTHENTIK_EMAIL__USE_TLS: ${TAKIT_POSTA_TLS:-false}
       AUTHENTIK_EMAIL__USE_SSL: ${TAKIT_POSTA_SSL:-false}
       AUTHENTIK_EMAIL__FROM: ${TAKIT_POSTA_MITTENTE:-authentik@localhost}
+      # il conto delle password sbagliate vale mezz'ora dal primo errore, non un giorno (strumenti/motore.py,
+      # blueprint_dei_tentativi: MINUTI_DI_FERMO)
+      AUTHENTIK_REPUTATION__EXPIRY: "1800"
     volumes:
       - ${TAKIT_DATI:?}/identita/media:/media
       - ${TAKIT_DATI:?}/identita/templates:/templates

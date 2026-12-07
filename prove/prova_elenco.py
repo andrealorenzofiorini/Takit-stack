@@ -497,7 +497,7 @@ esac
         import json as _json
         with open(os.path.join(LOGIN, "modulo.json"), encoding="utf-8") as f:
             scheda = _json.load(f)
-        self.assertEqual([a["id"] for a in scheda["azioni"]][-1], "prova-posta")
+        self.assertEqual([a["id"] for a in scheda["azioni"]][2:], ["prova-posta", "togli-codice", "spegni-codice", "riaccendi-codice"])
         self.assertIn("posta", scheda["usa_se_presente"])
         self.assertNotIn("POSTA_PASSWORD", scheda["segreti"])            # sono della posta: il login non li crea
         with open(os.path.join(LOGIN, "servizi", "compose.yaml"), encoding="utf-8") as f:

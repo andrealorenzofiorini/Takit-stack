@@ -429,6 +429,29 @@ e mostra, ma l'avviso resta nella console.
 Nella pagina di un pezzo così il pulsante con `id` `attiva` c'è solo quando non è in uso, quello con `id`
 `disattiva` solo quando lo è: sono i due nomi riservati a questo (vedi `contratto-moduli.md`).
 
+**Il codice per chi amministra e il limite alle password sbagliate** (`2.3.0`, 7/12/2026). Presi da infra-TAK come
+idee (la sua impostazione "Hardened" e fail2ban), fatti con quello che Authentik ha già:
+
+- **Codice dal telefono**: chi sta nel gruppo "authentik Admins" (chi entra nella console e amministra il portale)
+  dà, dopo la password, un codice a sei cifre da un'app sul telefono. Chi non l'ha ancora lo configura al primo
+  accesso: il login mostra un QR da inquadrare con l'app. Chi non amministra entra come prima, con la sola password;
+  l'elenco del TAK Server e i telefoni (con il loro certificato) non cambiano. File `takit-codice.yaml`
+  (`motore.blueprint_del_codice`): il passo di fabbrica del secondo fattore resta per tutti; uno in più, subito
+  dopo, lo fa configurare a chi amministra e non l'ha ancora.
+- **Troppe password sbagliate**: dopo 10 per lo stesso nome il login si ferma per quel nome per 30 minuti, anche con
+  la password giusta (file `takit-tentativi.yaml`, `motore.blueprint_dei_tentativi`). Per nome e non per indirizzo:
+  con il relay tutti arrivano dallo stesso indirizzo. Non per chi amministra: lo protegge il codice, e così nessuno lo
+  può chiudere fuori sbagliando apposta la password con il suo nome.
+- **Pulsanti della pagina Login unico**: "Togli il codice di un utente" (telefono perso o cambiato: al prossimo
+  accesso ne configura uno nuovo); "Spegni il codice per chi amministra", solo per un guasto (scrive
+  `"secondo_fattore": false` nel file dell'impianto; chi ha già un codice lo dà comunque, finché non gli si toglie);
+  "Riaccendi il codice per chi amministra". Il lavoro lo fa `strumenti/codice.py`.
+- **Se non entra più nessun amministratore**: dal terminale del server si riapre il secondo accesso della console
+  (`takit_console.py apri-accesso`), e da lì si preme "Togli il codice di un utente". Il secondo accesso non chiede
+  il codice: va richiuso appena finito.
+- Il risultato dell'installazione del login ha la parte "Codice per chi amministra": se è applicato, chi amministra
+  e chi ha già il codice, e il limite alle password sbagliate.
+
 **La posta del login e del portale** (`2.2.0`, 5/12/2026). Andrea: in infra-TAK c'è l'opzione che passa la posta ad
 Authentik ("so recovery emails ... use the same relay") e "se la impostiamo possiamo usare il servizio di reporting
 anche di tak portal". Login e portale mandano email da soli, ognuno con le sue impostazioni: lo stack scrive in tutti

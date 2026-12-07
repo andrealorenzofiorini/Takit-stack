@@ -49,7 +49,7 @@ ATTESA_SCRIPT = 15 * 60     # dopo questo tempo l'azione viene fermata
 INGRESSO_MAX = 4096         # quello che un'azione riceve "da tastiera": poche righe
 CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lavoro", "porta", "segreti", "dati",
                    "posta", "copie", "campanello", "motore", "docker", "accesso", "porta_diretta", "github", "icaro",
-                   "federazione", "nomi", "certificati", "collegamento")
+                   "federazione", "nomi", "certificati", "collegamento", "secondo_fattore")
 # Da dove vengono i certificati delle pagine (dal 2/12/2026). "pubblici": Let's Encrypt, serve un nome
 # vero su internet (ogni server in uso). "interni": l'ingresso se li firma da solo; serve dove il nome non esiste fuori
 # dalla macchina, cioe' nella prova automatica di installazione da zero. Con "interni" telefoni e browser non si fidano.
@@ -162,6 +162,9 @@ class Impianto:
         self.nomi: Dict[str, str] = {}   # {"sistema/admin": "console"}: i nomi delle pagine scelti qui (NOMI_CHE_SI_CAMBIANO)
         self.certificati = "pubblici"    # oppure "interni": vedi CERTIFICATI
         self.collegamento: Optional[dict] = None   # {"relay": "1.2.3.4", "utente": "ubuntu", "porta": 51820} da quando c'e' un relay
+        # il codice dal telefono per chi amministra (7/12/2026): acceso se la voce manca; false solo per un guasto,
+        # dal pulsante "Spegni il codice per chi amministra" (strumenti/codice.py)
+        self.secondo_fattore = True
 
     def p(self, *pezzi: str) -> str:
         return os.path.join(self.lavoro, *pezzi)
@@ -246,6 +249,10 @@ def leggi_impianto(percorso: str) -> Impianto:
     imp = Impianto(profilo, percorsi["radice"], tuple(estensioni), dominio, percorsi["lavoro"], porta,
                    percorsi["segreti"], percorsi["dati"], posta, copie, campanello, percorsi["motore"], docker,
                    percorsi["accesso"], porta_diretta)
+    secondo_fattore = d.get("secondo_fattore", True)
+    if not isinstance(secondo_fattore, bool):
+        raise ValueError(f"{percorso}: 'secondo_fattore' deve essere true o false")
+    imp.secondo_fattore = secondo_fattore
     github = d.get("github", imp.github)
     if not isinstance(github, str) or not re.match(r"^(https://[A-Za-z0-9.-]{4,120}|http://127\.0\.0\.1:[0-9]{2,5})$", github):
         raise ValueError(f"{percorso}: 'github' deve essere un indirizzo https://")
@@ -682,6 +689,7 @@ def ambiente_azione(imp: Impianto, mid: str, cartella: str, utente: str,
     if pagina_del_modulo(imp, mid):
         ambiente["TAKIT_PAGINA"] = pagina_del_modulo(imp, mid)
     ambiente.update(voci_della_posta(imp))
+    ambiente["TAKIT_SECONDO_FATTORE"] = "si" if imp.secondo_fattore else "no"
     ambiente.update(ambiente_delle_risposte(risposte_del_modulo(imp, mid)))
     ambiente.update(in_piu or {})
     return ambiente

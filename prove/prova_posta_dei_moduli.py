@@ -42,12 +42,13 @@ def c_e_yaml() -> bool:
 
 
 def yaml_del_login(testo: str) -> dict:
-    """Un file per Authentik letto come lo legge lui, con i suoi segni (!KeyOf) tenuti come ("KeyOf", nome)."""
+    """Un file per Authentik letto come lo legge lui, con i suoi segni tenuti come ("KeyOf", nome) e ("Find", [...])."""
     import yaml
 
     class Lettore(yaml.SafeLoader):
         pass
     Lettore.add_constructor("!KeyOf", lambda l, n: ("KeyOf", l.construct_scalar(n)))
+    Lettore.add_constructor("!Find", lambda l, n: ("Find", l.construct_sequence(n, deep=True)))
     return yaml.load(testo, Loader=Lettore)
 
 

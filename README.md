@@ -4,7 +4,7 @@ Un server TAK completo che si installa e si amministra **da una pagina web**, se
 comando. Mette insieme il TAK Server ufficiale, il login unico, il portale per arruolare i telefoni, i backup, la
 sorveglianza e, per chi li vuole, la rete radio LoRa, Node-RED e altro. Nasce dall'esperienza di takit (CNSAS Varese).
 
-**Versione 2.2.x.** Repository ancora privato.
+**Versione 2.3.x.** Repository ancora privato.
 
 ## A che punto è, detto chiaro
 
@@ -74,7 +74,7 @@ senza modificare lo stack, anche da un altro repository.
 
 ## Le versioni
 
-Tre numeri (`2.2.0`): il terzo sale a ogni correzione, il secondo quando entra un modulo o una funzione nuova. Sulla
+Tre numeri (`2.3.0`): il terzo sale a ogni correzione, il secondo quando entra un modulo o una funzione nuova. Sulla
 console il numero è in alto nella pagina; "Aggiorna tutto" porta il server all'ultima.
 
 ## Per chi ci lavora

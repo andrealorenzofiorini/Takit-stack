@@ -1551,3 +1551,42 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   altro browser e che non vale due volte, password debole rifiutata, password nuova scritta, utente disattivato che
   resta disattivato, nome che non c'è senza email). Non provato: il portale (il laboratorio automatico non ha il TAK
   Server); Authentik 2026.11 (quella del laboratorio vero: il codice letto è lo stesso); tutto questo con Brevo vero.
+
+**Da infra-TAK: il codice per chi amministra e il limite alle password sbagliate: `2.3.0` (7/12/2026).**
+
+- Andrea: "Il nostro stack è meglio o peggio di infratak? Sii il più schietto e sincero possibile". Risposta di
+  Claude: oggi infra-TAK è più affidabile perché usato sul campo e seguito dal suo autore (9.610 prove automatiche
+  contro 1.169, molte più funzioni); lo stack è più adatto al CNSAS ma non provato sul campo, e lo conosce solo Claude.
+  Poi Andrea: "Prendiamo tutto il codice possibile e migliora da infratak allora".
+- Detto ad Andrea: prendere *tutto* il codice non conviene (l'affidabilità di infra-TAK viene dall'uso, non dal
+  codice; il codice portato qui diventa codice nuovo da riprovare; ogni riga in più la conosce solo Claude). Si prende
+  l'esperienza, e il codice dove un pezzo delicato si adatta. Scelte di Andrea: nessuna funzione nuova per la squadra
+  ("Nessuna per ora": niente video, CloudTAK, Federation Hub); il secondo fattore "Sì, per chi amministra".
+- **Errore di Claude, corretto subito**: nel primo elenco aveva messo "pulizia automatica del disco" (c'è dal 19/11,
+  presa da infra-TAK) e "nome e logo CNSAS nel login" (il login ha il marchio takit; lo stemma del Soccorso Alpino
+  Andrea aveva deciso il 26/11 di non metterlo, perché lo stack sarà pubblicato). Aveva guardato lo studio del 18/11
+  invece del codice. Lezione: un elenco di "che cosa manca" si fa sul codice di oggi.
+- Andrea: "Non abbiamo installato fail2ban?". Sì, per l'accesso al server dal terminale (prigione `sshd`, pulsante
+  "Attiva il blocco dei tentativi", scelta del 21/11). infra-TAK usa fail2ban anche per il login, la sua console, le
+  pagine pubbliche di TAK Portal e la 8089. Per il login lo stack usa invece il conto che Authentik tiene già: un
+  blocco di fail2ban sulle porte delle pagine, con Docker, ha bisogno di regole del firewall in più, facili da
+  sbagliare. Pagine pubbliche del portale e 8089: da guardare dopo.
+- Come funziona: `docs/console.md`, "Il codice per chi amministra e il limite alle password sbagliate".
+- Scelte, letto sul sorgente di Authentik 2026.8.7 e 2026.11.0 (uguali in questo):
+  - il passo di fabbrica del secondo fattore (ordine 30) resta com'è: chiede il codice a chi ne ha uno, salta gli
+    altri. Un passo in più (ordine 31) lo fa configurare a chi amministra e non l'ha (`not_configured_action:
+    configure`), deciso da una regola valutata quando il passo arriva (`ak_is_group_member`,
+    `ak_user_has_authenticator`). Un passo uguale per tutti chiederebbe il codice due volte: il "ricordati" del
+    secondo fattore (un biscotto) vale per un passo solo (`stages/authenticator_validate/stage.py`);
+  - Authentik, aprendo il collegamento dell'email di "Password dimenticata?", non fa entrare: il recupero finisce con
+    l'uscita, poi si entra dal login con il codice. Il recupero non scavalca il codice;
+  - il limite: la regola "reputation" di Authentik (`policies/reputation`) con un passo di rifiuto all'ordine 15. Il
+    conto scende di uno a ogni password sbagliata; di fabbrica vale un giorno, qui 30 minuti
+    (`AUTHENTIK_REPUTATION__EXPIRY`). Per nome e non per indirizzo: con il relay il ritorno è mascherato
+    (`moduli/collegamento/relay/relay.sh`) e tutti arriverebbero dallo stesso indirizzo, quindi un blocco per
+    indirizzo fermerebbe tutti per gli errori di uno (vale anche per fail2ban). Chi amministra è escluso: lo
+    protegge il codice, e un blocco sul suo nome sarebbe un modo di chiuderlo fuori;
+  - un interruttore per spegnere il codice, per un guasto (per esempio l'orologio del server sbagliato: i codici
+    dipendono dall'ora). Stessa regola di sempre: chi amministra non deve poter restare chiuso fuori.
+- Non preso: il resto di "Hardened" di infra-TAK (secondo fattore per tutti gli utenti, blocco dopo un periodo di
+  inattività): per i volontari che entrano dal portale con il telefono, sul campo, costa più di quello che protegge.

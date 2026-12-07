@@ -58,6 +58,11 @@ primo_amministratore_detto() {
 primo_amministratore_detto
 # la posta del login e "Password dimenticata?" (5/12/2026): dice com'e', non fa fallire l'installazione
 posta_del_login
+# il codice dal telefono per chi amministra e il limite alle password sbagliate (7/12/2026): come la posta, dice
+# com'e' e non fa fallire l'installazione
+if [ -n "${TAKIT_IMPIANTO:-}" ] && [ -n "${TAKIT_RADICE:-}" ]; then
+  python3 "$TAKIT_RADICE/strumenti/codice.py" racconta --impianto "$TAKIT_IMPIANTO" || true
+fi
 
 echo "== Elenco di utenti e gruppi"
 echo "  aspetto che Authentik applichi il file dell'elenco (al primo avvio servono alcuni minuti)..."

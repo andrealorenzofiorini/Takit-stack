@@ -14,6 +14,8 @@ os.environ.setdefault("TAKIT_PAUSA_PRIMO", "0")
 # lo stesso per il controllo della posta del login (5/12/2026)
 os.environ.setdefault("TAKIT_ATTESA_POSTA", "1")
 os.environ.setdefault("TAKIT_PAUSA_POSTA", "0")
+os.environ.setdefault("TAKIT_ATTESA_LOGIN", "1")      # strumenti/codice.py, "racconta": niente attese nelle prove
+os.environ.setdefault("TAKIT_PAUSA_LOGIN", "0")
 
 INTERFACCE = {
     "formato": 1,
