@@ -1593,3 +1593,12 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
     dipendono dall'ora). Stessa regola di sempre: chi amministra non deve poter restare chiuso fuori.
 - Non preso: il resto di "Hardened" di infra-TAK (secondo fattore per tutti gli utenti, blocco dopo un periodo di
   inattività): per i volontari che entrano dal portale con il telefono, sul campo, costa più di quello che protegge.
+- Provato (giro 47807418503 sul commit `fd2286c`, Authentik 2026.8.7): 1194 prove al banco; laboratorio automatico con
+  un programma che entra come una persona e calcola i codici come l'app del telefono (`prove/secondo_fattore.py`):
+  akadmin configura il codice dal QR, poi entra solo con il codice giusto (uno sbagliato no); chi non amministra entra
+  con la sola password; dopo cinque password sbagliate il login si ferma per quel nome, anche con quella giusta;
+  akadmin, dopo sei password sbagliate col suo nome, arriva comunque al codice; "Togli il codice di un utente",
+  "Spegni" e "Riaccendi" fanno quello che dicono, e Authentik applica il cambio da solo in pochi secondi. Ci sono
+  voluti tre giri: il primo con una soglia di -10 (il conto non ci arriva mai), il secondo con un accesso riuscito
+  appena prima delle prove (+1). Non provato: Authentik 2026.11 (quella del laboratorio vero: il codice letto è lo
+  stesso), un'app vera su un telefono vero, il relay.
