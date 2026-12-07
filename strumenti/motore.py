@@ -294,7 +294,10 @@ GRUPPO_AMMINISTRATORI = "authentik Admins"
 # file suoi, per la stessa ragione degli altri. Vedi blueprint_del_codice e blueprint_dei_tentativi.
 FILE_CODICE, PASSO_CODICE, REGOLA_CODICE = "takit-codice.yaml", "takit-codice", "takit-codice-chi-amministra"
 FILE_TENTATIVI, PASSO_TENTATIVI = "takit-tentativi.yaml", "takit-troppi-tentativi"
-TENTATIVI_SBAGLIATI = 10       # password sbagliate per lo stesso nome, prima che il login si fermi
+# password sbagliate per lo stesso nome, prima che il login si fermi. Non puo' essere di piu': il conto di Authentik
+# non scende sotto -5 (impostazioni di sistema, "reputation lower limit", di fabbrica -5; visto nel laboratorio
+# automatico il 7/12/2026: con una soglia di -10 il login non si fermava mai)
+TENTATIVI_SBAGLIATI = 5
 MINUTI_DI_FERMO = 30           # quanto vale il conto (AUTHENTIK_REPUTATION__EXPIRY, nel file dei servizi del login)
 # Il marchio (logo, iconcina, sfondo, icone delle applicazioni, colori): i file stanno nella cartella "marca" dello
 # stack. L'ingresso li pubblica cosi' come sono sotto l'indirizzo del login, e un terzo file per Authentik gli dice
@@ -726,8 +729,8 @@ def blueprint_dei_tentativi() -> str:
     come idea: li' lo fa fail2ban, per indirizzo).
 
     Con il "conto" che Authentik tiene gia' (policies/reputation, uguale nella 2026.8.7 e nella 2026.11.0): ogni
-    password sbagliata toglie un punto al nome usato (e all'indirizzo); la regola "passa" quando il conto e' sceso fino
-    alla soglia, e allora un passo di rifiuto, prima della password, dice di riprovare piu' tardi. Il conto vale
+    password sbagliata toglie un punto al nome usato (e all'indirizzo), fino a -5 e non oltre (impostazioni di sistema);
+    la regola "passa" quando il conto e' sceso fino alla soglia, e allora un passo di rifiuto, prima della password, dice di riprovare piu' tardi. Il conto vale
     MINUTI_DI_FERMO minuti dal primo errore (AUTHENTIK_REPUTATION__EXPIRY; di fabbrica e' un giorno).
     Scelte, e perche':
       - per nome e non per indirizzo: con il relay (modulo Collegamento) chi entra arriva tutto dallo stesso

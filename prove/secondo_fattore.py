@@ -112,20 +112,20 @@ print("TAKIT-FATTO")""", U=UTENTE, P=nuova)
     try:
         b, c = entra(login, UTENTE, nuova)
         deve(c.get("component") == FATTO, "chi non amministra entra con la sola password, senza codice", c)
-        # 4. dieci password sbagliate per lo stesso nome: il login si ferma, anche con quella giusta
-        for volta in range(10):
+        # 4. cinque password sbagliate per lo stesso nome: il login si ferma, anche con quella giusta
+        for volta in range(5):
             b, c = entra(login, UTENTE, "sbagliata-" + secrets.token_hex(4))
             if volta == 0:
                 deve(c.get("component") == "ak-stage-password" and bool(c.get("response_errors")),
                      "una password sbagliata viene rifiutata (e contata)", c)
         b, c = entra(login, UTENTE, nuova)
         deve(c.get("component") == FERMO and "Troppe password sbagliate" in str(c.get("error_message", "")),
-             "dopo dieci password sbagliate il login si ferma per quel nome, anche con quella giusta", c)
+             "dopo cinque password sbagliate il login si ferma per quel nome, anche con quella giusta", c)
         # 5. chi amministra no: lo protegge il codice, e nessuno lo chiude fuori sbagliando apposta
-        for _ in range(10):
+        for _ in range(6):
             entra(login, AKADMIN, "sbagliata-" + secrets.token_hex(4))
         b, c = entra(login, AKADMIN, password)
-        deve(c.get("component") == CODICE, "akadmin, anche dopo dieci password sbagliate col suo nome, arriva al codice", c)
+        deve(c.get("component") == CODICE, "akadmin, anche dopo sei password sbagliate col suo nome, arriva al codice", c)
     finally:
         ak("""import os
 from authentik.core.models import User

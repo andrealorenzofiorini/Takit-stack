@@ -39,7 +39,7 @@ coda della console e dagli stessi controlli della pagina.
 11. **Il codice per chi amministra e il limite alle password sbagliate** (dal 7/12/2026, `2.3.0`):
     `prove/secondo_fattore.py` entra dalla pagina del login come una persona, legge il segreto dal QR e calcola i
     codici come l'app del telefono. akadmin deve configurare il codice, poi entra solo con il codice giusto; un utente
-    che non amministra entra con la sola password, e dopo dieci password sbagliate il login si ferma per lui (per
+    che non amministra entra con la sola password, e dopo cinque password sbagliate il login si ferma per lui (per
     akadmin no). Poi i pulsanti: "Togli il codice di un utente" (akadmin ne riconfigura uno), "Spegni" (akadmin
     entra con la sola password), "Riaccendi" (il codice torna obbligatorio).
 

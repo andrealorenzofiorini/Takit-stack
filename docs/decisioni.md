@@ -1581,7 +1581,8 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   - Authentik, aprendo il collegamento dell'email di "Password dimenticata?", non fa entrare: il recupero finisce con
     l'uscita, poi si entra dal login con il codice. Il recupero non scavalca il codice;
   - il limite: la regola "reputation" di Authentik (`policies/reputation`) con un passo di rifiuto all'ordine 15. Il
-    conto scende di uno a ogni password sbagliata; di fabbrica vale un giorno, qui 30 minuti
+    conto scende di uno a ogni password sbagliata, fino a -5 e non oltre (impostazioni di sistema di Authentik: per
+    questo il limite è di 5 password, non 10 come nel primo giro, dove il login non si fermava mai); di fabbrica vale un giorno, qui 30 minuti
     (`AUTHENTIK_REPUTATION__EXPIRY`). Per nome e non per indirizzo: con il relay il ritorno è mascherato
     (`moduli/collegamento/relay/relay.sh`) e tutti arriverebbero dallo stesso indirizzo, quindi un blocco per
     indirizzo fermerebbe tutti per gli errori di uno (vale anche per fail2ban). Chi amministra è escluso: lo

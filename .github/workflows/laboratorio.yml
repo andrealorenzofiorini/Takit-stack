@@ -297,7 +297,8 @@ jobs:
           grep -A6 '^== Codice per chi amministra' /tmp/identita-posta.txt
           grep -q "✔ chi amministra dà, oltre alla password, un codice dal telefono (secondo fattore)" /tmp/identita-posta.txt
           grep -q "! akadmin: non ancora" /tmp/identita-posta.txt
-          grep -q "✔ dopo 10 password sbagliate per lo stesso nome il login si ferma per 30 minuti" /tmp/identita-posta.txt
+          ! grep -q "adm_takit-gestione" /tmp/identita-posta.txt     # un account di servizio: entra con la sua chiave, non dal login
+          grep -q "✔ dopo 5 password sbagliate per lo stesso nome il login si ferma per 30 minuti" /tmp/identita-posta.txt
           sudo python3 /opt/takit-stack/prove/secondo_fattore.py primo
           echo "== telefono perso: si toglie il codice, e al prossimo accesso se ne configura uno nuovo"
           $PREMI identita togli-codice --campo utente=akadmin | tee /tmp/togli-codice.txt

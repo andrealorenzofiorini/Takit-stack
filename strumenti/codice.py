@@ -61,7 +61,7 @@ from authentik.stages.authenticator import devices_for_user
 def legato(nome):
     return FlowStageBinding.objects.filter(target__slug="default-authentication-flow", stage__name=nome).exists()
 chi = []
-for u in User.objects.filter(is_active=True).order_by("username"):
+for u in User.objects.filter(is_active=True).exclude(type__in=["service_account", "internal_service_account"]).order_by("username"):
     if u.all_groups().filter(name=os.environ["TAKIT_GRUPPO"]).exists():
         chi.append([u.username, any(True for _ in devices_for_user(u))])
 print("TAKIT-CODICE " + json.dumps({"codice": legato(os.environ["TAKIT_PASSO_CODICE"]),
