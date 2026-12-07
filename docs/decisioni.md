@@ -1604,6 +1604,7 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   voluti tre giri: il primo con una soglia di -10 (il conto non ci arriva mai), il secondo con un accesso riuscito
   appena prima delle prove (+1). Non provato: Authentik 2026.11 (quella del laboratorio vero: il codice letto è lo
   stesso), un'app vera su un telefono vero, il relay.
+
 **Il gateway nei due sensi per takit e takit lab insieme: mesh2tak 1.30.0 (7/12/2026).**
 
 - Andrea, 7/12: "Fino a quando chiuderemo la piattaforma di InfraTac e quindi faremo il passaggio allo stack come
