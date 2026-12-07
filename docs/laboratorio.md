@@ -1658,31 +1658,51 @@ Se qualcosa non va, le righe che servono:
 `docker logs --tail 30 takit-identita-ldap-1` e
 `docker logs takit-identita-worker-1 2>&1 | grep -i -E "takit-elenco|blueprint" | tail -20`.
 
-**L'Hub di ICARO sullo stesso server (modulo `hub-icaro`, scritto il 27/11/2026 sul ramo `hub-icaro`; mai acceso).**
-Scritto leggendo il pacchetto Docker del gestore di ICARO (archivio del 27/11, commit `839c55e7`, cartella
-`deploy/docker/`, file `compose.takit.yml`). Modulo aggiuntivo del server centrale: quattro contenitori (PostGIS 15,
-programma, lavoratore del meteo, pagine), pagina `icaro.<dominio>` **pubblica** (il login lo fa l'Hub con OpenID, e le
-app devono raggiungerlo), porta locale 19520, stato su `/api/health`.
+**L'Hub di ICARO sullo stesso server (modulo `hub-icaro`, ramo `hub-icaro`; mai acceso).** Scritto il 27/11/2026 sul
+pacchetto Docker del gestore di ICARO, rifatto il 7/12/2026 sulla sua versione nuova (commit `4f8279be`, cartella
+`deploy/docker/`): dalla 0.3.0 ICARO non si costruisce più dal codice. Il gestore rilascia una versione con
+un'etichetta `vX.Y.Z` (con `VERSION` uguale, controllato da GitHub) e GitHub ne mette le tre immagini (api, worker,
+edge; amd64 e arm64) nel suo registro **privato** `ghcr.io/drmauro82`. Il repository resta privato; l'uso è regolato
+da un permesso scritto (`LICENZA-USO.md` del suo pacchetto). Modulo aggiuntivo del server centrale: quattro
+contenitori (PostGIS 15, programma, lavoratore, pagine), pagina `icaro.<dominio>` **pubblica** (il login lo fa l'Hub
+con OpenID, e le app devono raggiungerlo), porta locale **19540** (la 19520 è della Revisione), stato su `/api/health`.
+
+Prima di installare: "Accesso alle immagini di ICARO" (nome utente GitHub e un token **classic** con il solo permesso
+`read:packages`: il registro di GitHub accetta solo quelli). Lo prova su GitHub e sul registro; un token con più
+permessi non lo accetta, perché starebbe su un server. Senza, "Installa" resta fermo (`segreti_forniti`).
 
 Che cosa fa "Installa" (chiede la versione e il ruolo di chi non amministra):
-1. crea su questo server una chiave di sola lettura e, se GitHub non lascia leggere il repository (è privato), si
-   ferma e mostra la riga da dare al gestore (Settings, Deploy keys, senza scrittura);
-2. scarica l'etichetta `v<versione>`, annota il codice, e si ferma se il `compose.takit.yml` di quella versione non è
-   tra quelli letti (`servizi/servizi-conosciuti.txt`): "prima va aggiornato lo stack";
-3. costruisce le tre immagini (`takit/hub-icaro-api`, `-worker`, `-edge`) e le mette in uso come `:corrente`;
-4. prepara le cartelle in `<dati>/hub-icaro/` (`dati` e `database` nei backup; `carte` e `cache` no);
-5. collega l'Hub al login con lo stesso programma del modulo ICARO, con l'indirizzo di questo server, e scrive i codici
-   in `<dati>/hub-icaro/login.env` (li legge solo l'amministratore del server; non si scaricano).
+1. entra nel registro con il token in una configurazione di Docker temporanea (non in quella del server) e scarica
+   le tre immagini della versione;
+2. controlla che ogni immagine dica di essere quella versione (`org.opencontainers.image.version`) e ne annota
+   l'impronta in `<dati>/hub-icaro/versioni-viste.txt`: le volte dopo deve essere uguale (o uguale a quella scritta in
+   `servizi/versioni-provate.txt`, quando c'è). Immagini diverse dietro lo stesso numero: si ferma;
+3. installa solo una versione provata con lo stack (`servizi/versioni-provate.txt`) o le cui immagini portano un
+   "patto" che il modulo conosce (etichetta `org.icaro.patto-stack`, oggi `1`: chiesto al gestore). Altrimenti "prima
+   va aggiornato lo stack";
+4. le mette in uso come `takit/hub-icaro-*:corrente`; cambiando versione, prima mette da parte il database; tiene le
+   immagini della versione di prima, per tornare indietro, e toglie le più vecchie;
+5. prepara le cartelle in `<dati>/hub-icaro/` (`dati` e `database` nei backup; `carte`, `cache` e `backup-icaro` no);
+6. collega l'Hub al login con lo stesso programma del modulo ICARO e scrive i codici in `<dati>/hub-icaro/login.env`.
 
-Scelte dello stack, diverse dal file di ICARO: niente amministratore di emergenza, niente certificato TAK condiviso
-(cartella vuota in sola lettura), niente account di servizi esterni del gestore, limiti di memoria, nessun privilegio.
-Nel backup il database entra senza le tabelle `osm_*`, `dem_rasters`, `overpass_cache` (da confermare con il gestore).
+Per cambiare versione: Manutenzione, "Cambia i dati scritti all'installazione", poi "Aggiorna l'installazione".
+"Versioni di ICARO pubblicate" dice quali ci sono; ogni notte lo guarda lo stack e lo dice una volta sola quando esce
+una versione nuova, quando il registro non fa più leggere le immagini o quando il token scade entro un mese.
 
-Prima di provarlo servono: un'etichetta di versione nel repository di ICARO (oggi `VERSION` dice `0.2.0-dev`), la
-chiave di questo server tra le sue "Deploy keys", un server con 16 GB di memoria e un disco per le carte (circa 76 GB
-sul Raspberry, più 3 GB di altimetria), montato in `<dati>/hub-icaro/carte` prima di installare. **Mai provato**: la
-costruzione vera delle immagini, l'Hub dietro l'ingresso (collegamento continuo di Socket.IO), il login dall'Hub,
-ICARO Web come dispositivo TAK verso il TAK Server dello stack, il backup e il ripristino del suo database.
+Scelte dello stack, diverse dal file di ICARO: il TAK Server è quello dello stack (`ICARO_TAK_HOST=takserver.<dominio>`,
+il nome con cui risponde anche dentro lo stack); niente amministratore di emergenza, niente certificato TAK condiviso
+(cartella vuota in sola lettura), niente account di servizi esterni del gestore, login per la revisione di Apple spento,
+pagina della privacy senza contatto (da decidere), limiti di memoria, nessun privilegio. Nel backup il database entra
+senza le tabelle `osm_*` e `overpass_cache`, le stesse che ICARO lascia fuori dal suo backup di ogni giorno. ICARO fa
+anche i suoi backup (di serie: ogni giorno configurazione e database, ogni settimana le tabelle OSM; tiene 7 e 2) in
+`<dati>/hub-icaro/backup-icaro`, che resta fuori dai backup dello stack.
+
+Prima di provarlo servono: la versione 0.3.0 rilasciata dal gestore; la lettura delle tre immagini data all'utente
+GitHub dell'amministratore; un server con 16 GB di memoria e un disco per le carte (circa 100 GB sul Raspberry al
+30/11, tra base alpina, rilievo, curve e Svizzera invernale), montato in `<dati>/hub-icaro/carte` prima di installare.
+**Mai provato**: lo scaricamento vero dal registro, l'Hub dietro l'ingresso (collegamento continuo di Socket.IO), il
+login dall'Hub, ICARO Web che si arruola al TAK Server dello stack (`takserver.<dominio>:8446`, e il certificato che
+quella porta presenta), il backup e il ripristino del suo database, lo spazio che occupano i backup di ICARO.
 
 ## La Revisione degli interventi in laboratorio (modulo `revisione`, 4/12/2026)
 

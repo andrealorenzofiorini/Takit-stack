@@ -1,17 +1,21 @@
-# Hub di ICARO: database (PostGIS), programma (Flask + Socket.IO), lavoratore (meteo, radar, vento a orari fissi) e
-# pagine (nginx). ICARO e' di un altro gestore (github.com/drmauro82/icaro): le immagini le costruisce sul server
-# servizi/prepara.sh, dal suo codice a una versione precisa, senza modificarlo. Per questo hanno il nome dello stack
-# e non si scaricano mai da fuori (pull_policy: never).
+# Hub di ICARO: database (PostGIS), programma (Flask + Socket.IO), lavoratore (meteo, radar, vento, bollettini,
+# backup di ICARO, a orari fissi) e pagine (nginx). ICARO e' di un altro gestore (github.com/drmauro82/icaro), che
+# rilascia le immagini gia' pronte nel suo registro privato: servizi/prepara.sh scarica quelle di una versione, le
+# controlla e le mette in uso con il nome dello stack. Per questo qui non si scaricano mai (pull_policy: never).
 #
-# Ricalca deploy/docker/compose.takit.yml di ICARO (letto il 27/11/2026), con queste differenze volute:
+# Ricalca deploy/docker/compose.takit.yml di ICARO (letto il 7/12/2026, commit 4f8279be, versione 0.3.0), con queste
+# differenze volute:
 # - i nomi dei servizi iniziano con il nome del modulo; le cartelle stanno sotto i dati dello stack;
 # - la password del database e' un segreto dello stack; il login unico arriva da un file scritto dallo stack
 #   (login.env: indirizzo, codici, ruoli), non da variabili da compilare a mano;
+# - il server TAK e' quello di questo stack (ICARO_TAK_HOST), che dentro lo stack risponde al suo nome pubblico;
 # - nessun amministratore di emergenza (ICARO_ADMIN_*): gli utenti vengono solo dal login;
 # - nessun certificato TAK condiviso (ICARO_TAK_TLS_*): ognuno usa il suo, la cartella resta vuota e in sola lettura;
 # - nessun account di servizi esterni del gestore (ICARO_WEKEO_*): quei lavori restano senza dati finche' non si decide;
+# - il login per la revisione di Apple resta spento e la pagina della privacy senza contatto, finche' non si decide;
 # - ogni contenitore senza privilegi in piu', con un limite di memoria e un limite ai registri.
-# Se una versione nuova cambia il file di ICARO, prepara.sh se ne accorge e non la installa.
+# Una versione che questo stack non ha ancora provato si installa solo se le sue immagini portano un "patto" con lo
+# stack che questo modulo conosce (etichetta org.icaro.patto-stack): altrimenti prepara.sh si ferma.
 
 x-registro: &registro
   driver: json-file
@@ -31,6 +35,10 @@ x-hub-ambiente: &hub-ambiente
   ICARO_DB_PASSWORD: ${HUB_ICARO_DB_PASSWORD:?}
   ICARO_ALLOW_REGISTER: "0"
   ICARO_OIDC_ENABLED: "1"
+  ICARO_TAK_HOST: takserver.${TAKIT_DOMINIO:?}
+  ICARO_REVIEW_LOGIN: "0"
+  RCLONE_CONFIG: /home/pi/icaro-server/data/rclone.conf
+  ICARO_EDGE_URL: http://hub-icaro-pagine:80
 
 x-hub-cartelle: &hub-cartelle
   - ${TAKIT_DATI:?}/hub-icaro/dati:/home/pi/icaro-server/data
@@ -42,6 +50,8 @@ x-hub-cartelle: &hub-cartelle
   - ${TAKIT_DATI:?}/hub-icaro/cache/www-meteo/openmeteo:/var/www/html/meteo_data_openmeteo
   - ${TAKIT_DATI:?}/hub-icaro/cache/www-meteo/snow:/var/www/html/meteo_data_snow
   - ${TAKIT_DATI:?}/hub-icaro/tak-vuota:/home/pi/icaro-server/data/tak-tls:ro
+  - ${TAKIT_DATI:?}/hub-icaro/backup-icaro:/mnt/nvme/icaro-backups
+  - ${TAKIT_DATI:?}/hub-icaro/carte/osm-pbf:/mnt/nvme/icaro-osm-pbf
 
 services:
   hub-icaro-db:
@@ -130,4 +140,4 @@ services:
       - ${TAKIT_DATI:?}/hub-icaro/cache/www-meteo/openmeteo:/var/www/html/meteo_data_openmeteo:ro
       - ${TAKIT_DATI:?}/hub-icaro/cache/www-meteo/snow:/var/www/html/meteo_data_snow:ro
     ports:
-      - "127.0.0.1:19520:80"
+      - "127.0.0.1:19540:80"

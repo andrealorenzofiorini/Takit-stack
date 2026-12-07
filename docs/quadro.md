@@ -12,7 +12,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Backup (`copie`) | Ogni notte copia i dati di tutti i moduli (utenti, certificati, database), li cifra e li mette al sicuro, anche fuori dal server. Se a una copia manca qualcosa lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit | takit-stack | in-lavorazione |
 | Federazione (`federazione`) | Collega questo TAK Server ad altri server TAK (un nodo da campo, un'altra stazione, un altro ente): i canali scelti passano da un server all'altro, nelle due direzioni o in una sola. È la federazione del TAK Server, versione 2, sulla porta 9001. | nessuno | takit-stack | in-lavorazione |
 | Flussi di dati (Node-RED) (`flussi`) | Node-RED: flussi disegnati dalla sua pagina per portare sulla mappa i dati di altri sistemi, o i dati della mappa altrove. | infra-TAK | Node-RED | in-lavorazione |
-| Hub di ICARO (`hub-icaro`) | La parte server di ICARO (carte, meteo, pianificazione, ICARO Web) su questo stesso server, al posto dell'Hub che gira altrove. Lo stack scarica una versione precisa dal repository del gestore di ICARO, la costruisce, le dà il login unico e la mette nei backup. Il codice di ICARO resta del suo gestore: qui non ce n'è. | esterno | ICARO | in-lavorazione |
+| Hub di ICARO (`hub-icaro`) | La parte server di ICARO (carte, meteo, pianificazione, ICARO Web) su questo stesso server, al posto dell'Hub che gira altrove. Lo stack scarica le immagini di una versione rilasciata dal registro del gestore di ICARO, le controlla, le dà il login unico e la mette nei backup. ICARO resta del suo gestore: qui non c'è il suo codice. | esterno | ICARO | in-lavorazione |
 | ICARO (`icaro`) | Carte, meteo e pianificazione per gli interventi, con l'app dei volontari. L'Hub è di un altro gestore e gira altrove: lo stack lo fa entrare con il login unico (icona, chi entra, ruoli e attributi di TAK Portal) e prepara i codici per l'Hub. | takit | takit-stack | in-lavorazione |
 | Login unico (Authentik) (`identita`) | Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali. | infra-TAK | authentik | in-lavorazione |
 | Ingresso (Caddy) (`ingresso`) | La porta d'ingresso di tutte le pagine: riceve le richieste https, tiene i certificati e le passa al modulo giusto. | infra-TAK | Caddy | in-lavorazione |
@@ -78,7 +78,6 @@ Domande aperte:
 
 ## Da guardare
 
-- hub-icaro: licenza da verificare
 - video: non e' in nessun profilo
 - interfaccia 'carte-pacchetti': nessun modulo la usa ancora
 - interfaccia 'video-rtsp': nessun modulo la usa ancora

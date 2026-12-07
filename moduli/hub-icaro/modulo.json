@@ -3,12 +3,12 @@
   "id": "hub-icaro",
   "nome": "Hub di ICARO",
   "icona": "telefono",
-  "descrizione": "La parte server di ICARO (carte, meteo, pianificazione, ICARO Web) su questo stesso server, al posto dell'Hub che gira altrove. Lo stack scarica una versione precisa dal repository del gestore di ICARO, la costruisce, le dà il login unico e la mette nei backup. Il codice di ICARO resta del suo gestore: qui non ce n'è.",
+  "descrizione": "La parte server di ICARO (carte, meteo, pianificazione, ICARO Web) su questo stesso server, al posto dell'Hub che gira altrove. Lo stack scarica le immagini di una versione rilasciata dal registro del gestore di ICARO, le controlla, le dà il login unico e la mette nei backup. ICARO resta del suo gestore: qui non c'è il suo codice.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
   "oggi": {"fornitore": "esterno", "nota": "L'Hub di ICARO gira su un Raspberry del suo gestore, raggiunto da fuori con un tunnel, e usa il login del server takit."},
-  "origine": {"progetto": "ICARO", "indirizzo": "https://github.com/drmauro82/icaro", "licenza": "da verificare", "uso": "sorgente-ufficiale",
-              "nota": "Repository privato, senza un file di licenza: si installa con il permesso del gestore, da una versione etichettata, con una chiave di sola lettura che nasce su questo server. Il file dei servizi ricalca deploy/docker/compose.takit.yml di ICARO."},
+  "origine": {"progetto": "ICARO", "indirizzo": "https://github.com/drmauro82/icaro", "licenza": "proprietaria, con permesso d'uso scritto", "uso": "immagine-ufficiale",
+              "nota": "Repository privato. Il gestore rilascia le immagini di ogni versione (etichetta vX.Y.Z) nel suo registro privato ghcr.io/drmauro82, con il permesso d'uso (LICENZA-USO.md del suo pacchetto). Lo stack le scarica con un token di sola lettura dell'amministratore e le controlla. Il file dei servizi ricalca deploy/docker/compose.takit.yml di ICARO."},
   "richiede": ["ingresso", "identita", "nucleo-tak", "portale"],
   "offre": [],
   "usa": ["https", "oidc", "identita-gestione", "arruolamento-utenti", "tak-dati", "tak-api", "tak-arruolamento"],
@@ -16,24 +16,33 @@
   "pagina": {"nome": "Apri ICARO", "sottodominio": "icaro",
              "altre": [{"nome": "Apri la gestione di ICARO", "percorso": "/hub-admin.html"}]},
   "indirizzi": [
-    {"tipo": "sottodominio", "valore": "icaro", "accesso": "pubblico", "porta_locale": 19520}
+    {"tipo": "sottodominio", "valore": "icaro", "accesso": "pubblico", "porta_locale": 19540}
   ],
-  "segreti": ["HUB_ICARO_DB_PASSWORD", "IDENTITA_TOKEN_GESTIONE"],
+  "segreti": ["HUB_ICARO_DB_PASSWORD", "IDENTITA_TOKEN_GESTIONE", "HUB_ICARO_REGISTRO_UTENTE", "HUB_ICARO_REGISTRO_TOKEN"],
+  "segreti_forniti": ["HUB_ICARO_REGISTRO_UTENTE", "HUB_ICARO_REGISTRO_TOKEN"],
   "dati": [
     {"nome": "dati", "tipo": "cartella", "percorso": "dati", "nota": "Segreti dell'Hub, missioni, operazioni, geozone e i certificati TAK personali di chi usa ICARO Web (cifrati). Senza, chi usa ICARO Web rifà il collegamento a TAK."},
-    {"nome": "database", "tipo": "database", "esporta": "copie/esporta-db.sh", "rimetti": "copie/rimetti-db.sh", "nota": "Utenti locali, preferenze, progetti, missioni, dati SAR. Le carte OSM importate e l'altimetria non entrano nel backup: si importano di nuovo."}
+    {"nome": "database", "tipo": "database", "esporta": "copie/esporta-db.sh", "rimetti": "copie/rimetti-db.sh", "nota": "Utenti locali, preferenze, progetti, missioni, dati SAR, altimetria. Le carte OSM importate e la memoria delle ricerche non entrano nel backup (come nel backup di ogni giorno di ICARO): si importano di nuovo."}
   ],
-  "controllo": {"tipo": "http", "bersaglio": "stato dell'Hub di ICARO", "porta": 19520, "percorso": "/api/health"},
+  "controllo": {"tipo": "http", "bersaglio": "stato dell'Hub di ICARO", "porta": 19540, "percorso": "/api/health"},
   "servizi": {
     "file": "servizi/compose.yaml", "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh",
     "chiede": [
-      {"id": "versione", "nome": "Versione di ICARO da installare", "tipo": "testo", "esempio": "0.2.0",
-       "descrizione": "Il numero della versione che il gestore di ICARO ha pubblicato per il server, senza la v davanti. Lo stack scarica quella e solo quella."},
+      {"id": "versione", "nome": "Versione di ICARO da installare", "tipo": "testo", "esempio": "0.3.0",
+       "descrizione": "Una versione che il gestore di ICARO ha rilasciato, senza la v davanti (\"Versioni di ICARO pubblicate\" le elenca). Per cambiarla dopo: cambia questo dato, poi Manutenzione, \"Aggiorna l'installazione\"."},
       {"id": "ruolo", "nome": "Ruolo in ICARO di chi non amministra", "tipo": "testo", "esempio": "user",
        "descrizione": "user, oppure sar, dispatcher, geodata manager, guest. Chi amministra TAK Portal è admin; chi amministra un'agenzia, superuser."}
     ]
   },
   "azioni": [
+    {"id": "accesso", "nome": "Accesso alle immagini di ICARO",
+     "descrizione": "Il tuo utente GitHub e un suo token classic con il solo permesso read:packages (GitHub: Settings, Developer settings, Personal access tokens, Tokens (classic)). Prima di salvarli li prova; un token che può fare di più non lo accetta. Restano tra i segreti di questo server.",
+     "file": "azioni/accesso.sh", "argomenti": [],
+     "chiede": [{"id": "utente", "nome": "Nome utente GitHub", "tipo": "riga", "esempio": "andrealorenzofiorini", "descrizione": "Quello con cui entri in GitHub, senza @."},
+                {"id": "token", "nome": "Token classic (solo read:packages)", "tipo": "password", "descrizione": "Inizia con ghp_. Meglio con una scadenza, per esempio un anno: un mese prima la console lo dice."}]},
+    {"id": "versioni", "nome": "Versioni di ICARO pubblicate", "ogni_notte": true,
+     "descrizione": "Quali versioni il gestore di ICARO ha rilasciato, quale è in uso e quali questo stack conosce. Lo stack lo guarda anche ogni notte e lo dice quando esce una versione nuova, quando l'accesso alle immagini non va più o quando il token sta per scadere. Non cambia nulla.",
+     "file": "azioni/versioni.sh", "argomenti": []},
     {"id": "controlla", "collaudo": true, "nome": "Controlla l'Hub di ICARO",
      "descrizione": "Dice se l'Hub risponde e con che versione, se usa il login di questo server, se lavoratore e database sono accesi e quanto spazio occupano carte, meteo e dati. Non cambia nulla.",
      "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true}

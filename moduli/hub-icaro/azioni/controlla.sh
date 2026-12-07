@@ -27,7 +27,8 @@ for coppia in "$DB:database" "$LAVORATORE:lavoratore (meteo, radar, vento)" "$PA
   if acceso "${coppia%%:*}"; then echo "  ✔ ${coppia#*:}: acceso"; else male=1; echo "ERRORE: ${coppia#*:}: non e' acceso."; fi
 done
 echo "== Spazio"
-for coppia in "carte:carte e altimetria" "cache:meteo (si riscarica da solo)" "database:database" "dati:dati dell'Hub"; do
+for coppia in "carte:carte e altimetria" "cache:meteo (si riscarica da solo)" "database:database" "dati:dati dell'Hub" \
+              "backup-icaro:backup fatti da ICARO (restano qui, fuori dai backup dello stack)"; do
   quanto=$(du -sm "$CARTELLA/${coppia%%:*}" 2>/dev/null | cut -f1)
   echo "  ${coppia#*:}: ${quanto:-?} MB"
 done

@@ -1,6 +1,7 @@
-"""Prove del modulo dell'Hub di ICARO: la scheda, il file dei servizi, la preparazione con un repository finto
-(scaricato davvero con git), un Docker finto e un Authentik finto, i controlli con un Hub finto, il backup."""
-import hashlib
+"""Prove del modulo dell'Hub di ICARO: la scheda, il file dei servizi, la preparazione con un registro di immagini
+finto (dentro un Docker finto) e un Authentik finto, i pulsanti dell'accesso e delle versioni con un GitHub e un
+registro finti, i controlli con un Hub finto, il backup."""
+import base64
 import http.server
 import json
 import os
@@ -8,6 +9,7 @@ import subprocess
 import sys
 import threading
 import unittest
+from datetime import datetime, timedelta, timezone
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE = os.path.dirname(QUI)
@@ -20,19 +22,20 @@ import finto_authentik  # noqa: E402
 import impianto as lib  # noqa: E402
 
 MODULO = os.path.join(RADICE, "moduli", "hub-icaro")
-COMPOSE_DI_ICARO = "services:\n  api:\n    build: .\n"       # il compose.takit.yml del repository finto
-
-
-def lancia(*comando, cwd=None):
-    r = subprocess.run(list(comando), cwd=cwd, capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr + r.stdout
-    return r.stdout
+REGISTRO = "ghcr.io/drmauro82"
+TOKEN = "ghp_" + "T0kenDiProva" * 3            # 40 caratteri, come un token classic vero
+UTENTE = "andrea-prova"
 
 
 def scrivi(percorso, testo):
     os.makedirs(os.path.dirname(percorso), exist_ok=True)
     with open(percorso, "w", encoding="utf-8") as f:
         f.write(testo)
+
+
+def leggi(percorso):
+    with open(percorso, encoding="utf-8") as f:
+        return f.read()
 
 
 def scheda():
@@ -45,6 +48,11 @@ def servizi_senza_commenti():
         return "\n".join(r for r in f.read().split("\n") if not r.strip().startswith("#"))
 
 
+def impronta(nome, versione, variante=""):
+    import hashlib
+    return "sha256:" + hashlib.sha256(f"{nome}-{versione}{variante}".encode()).hexdigest()
+
+
 class Scheda(unittest.TestCase):
     def test_e_un_modulo_aggiuntivo_del_server_centrale_e_le_schede_stanno_insieme(self):
         s = controlla.carica(RADICE)
@@ -54,21 +62,32 @@ class Scheda(unittest.TestCase):
         self.assertIn("hub-icaro", profilo["moduli"])
         self.assertIn("hub-icaro", profilo["aggiuntivi"])
 
-    def test_dice_di_chi_e_il_codice_e_che_la_licenza_va_verificata(self):
+    def test_dice_di_chi_e_icaro_e_che_si_usa_con_un_permesso(self):
         origine = scheda()["origine"]
         self.assertEqual((origine["indirizzo"], origine["licenza"], origine["uso"]),
-                         ("https://github.com/drmauro82/icaro", "da verificare", "sorgente-ufficiale"))
-        # nel repository dello stack non c'e' codice di ICARO: solo i file scritti qui
-        presenti = sorted(os.path.relpath(os.path.join(c, f), MODULO) for c, _, ff in os.walk(MODULO) for f in ff)
-        self.assertEqual(presenti, sorted(["azioni/controlla.sh", "copie/esporta-db.sh", "copie/rimetti-db.sh", "modulo.json",
-                                           "servizi/comune.sh", "servizi/compose.yaml", "servizi/dopo.sh", "servizi/github-chiavi.txt",
-                                           "servizi/prepara.sh", "servizi/servizi-conosciuti.txt"]))
+                         ("https://github.com/drmauro82/icaro", "proprietaria, con permesso d'uso scritto", "immagine-ufficiale"))
+        # nel repository dello stack non c'e' niente di ICARO: solo i file scritti qui
+        presenti = sorted(os.path.relpath(os.path.join(c, f), MODULO) for c, _, ff in os.walk(MODULO) for f in ff
+                          if "__pycache__" not in c)
+        self.assertEqual(presenti, sorted(["azioni/accesso.sh", "azioni/controlla.sh", "azioni/versioni.sh", "copie/esporta-db.sh",
+                                           "copie/rimetti-db.sh", "modulo.json", "servizi/comune.sh", "servizi/compose.yaml",
+                                           "servizi/dopo.sh", "servizi/prepara.sh", "servizi/registro.py",
+                                           "servizi/versioni-provate.txt"]))
 
     def test_la_pagina_e_pubblica_perche_il_login_lo_fa_l_hub_e_le_app_devono_raggiungerlo(self):
         (indirizzo,) = scheda()["indirizzi"]
-        self.assertEqual((indirizzo["valore"], indirizzo["accesso"], indirizzo["porta_locale"]), ("icaro", "pubblico", 19520))
-        self.assertEqual(scheda()["controllo"], {"tipo": "http", "bersaglio": "stato dell'Hub di ICARO", "porta": 19520,
+        self.assertEqual((indirizzo["valore"], indirizzo["accesso"], indirizzo["porta_locale"]), ("icaro", "pubblico", 19540))
+        self.assertEqual(scheda()["controllo"], {"tipo": "http", "bersaglio": "stato dell'Hub di ICARO", "porta": 19540,
                                                   "percorso": "/api/health"})
+
+    def test_nessun_altro_modulo_usa_la_stessa_porta(self):
+        s = controlla.carica(RADICE)
+        porte = {}
+        for mid, m in s.moduli.items():
+            for i in m.get("indirizzi", []):
+                if i.get("porta_locale"):
+                    porte.setdefault(i["porta_locale"], []).append(mid)
+        self.assertEqual(porte[19540], ["hub-icaro"])
 
     def test_dalla_console_si_aprono_icaro_e_la_sua_gestione(self):
         sys.path.insert(0, os.path.join(RADICE, "console"))
@@ -95,44 +114,67 @@ class Scheda(unittest.TestCase):
                         buona * 2, [{"nome": "G", "percorso": f"/p{i}"} for i in range(5)], [{"nome": "G", "percorso": "/a\"onclick"}]):
             self.assertTrue(errori(cattive), cattive)
 
-    def test_nei_backup_entrano_dati_e_database_non_carte_e_meteo(self):
+    def test_nei_backup_entrano_dati_e_database_non_carte_meteo_e_osm(self):
         dati = {d["nome"]: d for d in scheda()["dati"]}
         self.assertEqual(sorted(dati), ["database", "dati"])
         self.assertEqual(dati["dati"]["percorso"], "dati")
         self.assertEqual((dati["database"]["esporta"], dati["database"]["rimetti"]), ("copie/esporta-db.sh", "copie/rimetti-db.sh"))
-        with open(os.path.join(MODULO, "servizi", "comune.sh"), encoding="utf-8") as f:
-            comune = f.read()
-        for tabelle in ("osm_*", "dem_rasters", "overpass_cache"):
-            self.assertIn(f"--exclude-table-data='{tabelle}'", comune)
+        comune = leggi(os.path.join(MODULO, "servizi", "comune.sh"))
+        # le stesse tabelle che ICARO lascia fuori dal suo backup di ogni giorno: l'altimetria (dem_rasters) resta dentro
+        self.assertIn("FUORI_DAL_BACKUP=(--exclude-table-data='osm_*' --exclude-table-data='overpass_cache')", comune)
+        self.assertNotIn("dem_rasters", comune)
 
     def test_all_installazione_chiede_versione_e_ruolo(self):
         self.assertEqual([c["id"] for c in scheda()["servizi"]["chiede"]], ["versione", "ruolo"])
 
-    def test_la_chiave_di_github_e_quella_pubblicata_da_github(self):
-        with open(os.path.join(MODULO, "servizi", "github-chiavi.txt"), encoding="utf-8") as f:
-            self.assertEqual(f.read().strip(),
-                             "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl")
+    def test_l_accesso_alle_immagini_lo_da_l_amministratore_e_il_token_e_una_password(self):
+        m = scheda()
+        self.assertEqual(m["segreti_forniti"], ["HUB_ICARO_REGISTRO_UTENTE", "HUB_ICARO_REGISTRO_TOKEN"])
+        self.assertTrue(set(m["segreti_forniti"]) <= set(m["segreti"]))
+        azioni = {a["id"]: a for a in m["azioni"]}
+        self.assertEqual([(c["id"], c["tipo"]) for c in azioni["accesso"]["chiede"]], [("utente", "riga"), ("token", "password")])
+        self.assertIs(azioni["versioni"]["ogni_notte"], True)
+        self.assertNotIn("chiede", azioni["versioni"])
+
+    def test_la_prima_versione_provata_e_la_0_3_0_senza_impronte(self):
+        righe = [r for r in leggi(os.path.join(MODULO, "servizi", "versioni-provate.txt")).split("\n") if r and not r.startswith("#")]
+        self.assertEqual(righe, ["0.3.0"])
 
 
 class FileDeiServizi(unittest.TestCase):
     def test_apre_una_porta_sola_e_solo_su_questo_server(self):
         testo = servizi_senza_commenti()
         self.assertEqual(testo.count("ports:"), 1)
-        self.assertIn('- "127.0.0.1:19520:80"', testo)
+        self.assertIn('- "127.0.0.1:19540:80"', testo)
 
     def test_le_immagini_di_icaro_hanno_il_nome_dello_stack_e_non_si_cercano_fuori(self):
         testo = servizi_senza_commenti()
         for nome in ("api", "worker", "edge"):
             self.assertEqual(testo.count(f"image: takit/hub-icaro-{nome}:corrente"), 1)
         self.assertEqual(testo.count("pull_policy: never"), 3)
+        self.assertNotIn("ghcr.io", testo)
 
     def test_niente_di_quello_che_lo_stack_ha_deciso_di_non_dare(self):
         testo = servizi_senza_commenti()
-        for vietato in ("ICARO_ADMIN_", "ICARO_TAK_TLS", "ICARO_WEKEO", "privileged", "network_mode", "docker.sock", "raspberry"):
+        for vietato in ("ICARO_ADMIN_", "ICARO_TAK_TLS", "ICARO_WEKEO", "ICARO_CONTACT_EMAIL", "privileged", "network_mode",
+                        "docker.sock", "raspberry"):
             self.assertNotIn(vietato, testo)
         self.assertIn('ICARO_ALLOW_REGISTER: "0"', testo)
+        self.assertIn('ICARO_REVIEW_LOGIN: "0"', testo)
         self.assertIn("ICARO_DB_PASSWORD: ${HUB_ICARO_DB_PASSWORD:?}", testo)
         self.assertIn("/hub-icaro/tak-vuota:/home/pi/icaro-server/data/tak-tls:ro", testo)
+
+    def test_usa_il_tak_server_di_questo_stack(self):
+        self.assertIn("ICARO_TAK_HOST: takserver.${TAKIT_DOMINIO:?}", servizi_senza_commenti())
+        # e' il nome con cui il TAK Server risponde anche dentro lo stack
+        self.assertIn("- takserver.${TAKIT_DOMINIO:?}", leggi(os.path.join(RADICE, "moduli", "nucleo-tak", "servizi", "compose.yaml")))
+
+    def test_le_cartelle_nuove_della_0_3_0(self):
+        testo = servizi_senza_commenti()
+        self.assertIn("- ${TAKIT_DATI:?}/hub-icaro/backup-icaro:/mnt/nvme/icaro-backups", testo)
+        self.assertIn("- ${TAKIT_DATI:?}/hub-icaro/carte/osm-pbf:/mnt/nvme/icaro-osm-pbf", testo)
+        self.assertIn("ICARO_EDGE_URL: http://hub-icaro-pagine:80", testo)
+        self.assertIn("RCLONE_CONFIG: /home/pi/icaro-server/data/rclone.conf", testo)
 
     def test_ogni_contenitore_ha_un_limite_di_memoria_e_nessun_privilegio_in_piu(self):
         testo = servizi_senza_commenti()
@@ -148,88 +190,120 @@ class FileDeiServizi(unittest.TestCase):
         self.assertIn("aliases:\n          - api", servizi_senza_commenti())      # nginx-edge.conf di ICARO chiama "api:5000"
 
 
+# Un Docker finto, in Python: tiene le immagini in un file JSON (nome:etichetta -> etichette e impronta) e segna in un
+# registro i comandi ricevuti, senza mai il token. Il "registro" del gestore di ICARO e' fatto di file nella cartella
+# della prova: "manca-<versione>", "negato", "accesso-rotto", "etichetta-<versione>", "patto", "variante-<nome>".
+DOCKER_FINTO = r'''#!/usr/bin/env python3
+import hashlib, json, os, sys
+BASE = __BASE__
+REG = "ghcr.io/drmauro82"
+def c(nome): return os.path.join(BASE, nome)
+def ce(nome): return os.path.exists(c(nome))
+try:
+    stato = json.load(open(c("docker.json")))
+except OSError:
+    stato = {"immagini": {}}
+def salva(): json.dump(stato, open(c("docker.json"), "w"))
+a = sys.argv[1:]
+with open(c("docker.txt"), "a") as f:
+    f.write(" ".join(a) + "\n")
+conf = None
+if a[:1] == ["--config"]:
+    conf, a = a[1], a[2:]
+if a[:1] == ["login"]:
+    parola = sys.stdin.read()
+    if ce("accesso-rotto") or parola != __TOKEN__:
+        print("Error response from daemon: Get https://ghcr.io/v2/: unauthorized"); sys.exit(1)
+    os.makedirs(conf, exist_ok=True)
+    open(os.path.join(conf, "config.json"), "w").write('{"auths": {"ghcr.io": {}}}')
+    print("Login Succeeded"); sys.exit(0)
+if a[:1] == ["pull"]:
+    nome = a[1]
+    repo, _, v = nome.rpartition(":")
+    breve = repo.rsplit("-", 1)[1]
+    if not conf or not os.path.exists(os.path.join(conf, "config.json")):
+        print("Error response from daemon: denied"); sys.exit(1)
+    if ce("negato"):
+        print("Error response from daemon: Head \"https://ghcr.io/v2/x/manifests/" + v + "\": denied"); sys.exit(1)
+    if ce("manca-" + v):
+        print("Error response from daemon: manifest unknown"); sys.exit(1)
+    variante = open(c("variante-" + breve)).read().strip() if ce("variante-" + breve) else ""
+    etichette = {"org.opencontainers.image.version": open(c("etichetta-" + v)).read().strip() if ce("etichetta-" + v) else v}
+    if ce("patto"):
+        etichette["org.icaro.patto-stack"] = open(c("patto")).read().strip()
+    if ce("senza-etichette"):
+        etichette = {}
+    impronta = "sha256:" + hashlib.sha256(f"{breve}-{v}{variante}".encode()).hexdigest()
+    stato["immagini"][nome] = {"etichette": etichette, "impronte": [f"{repo}@{impronta}"]}
+    salva(); print("Status: Downloaded newer image for " + nome); sys.exit(0)
+if a[:2] == ["image", "inspect"]:
+    if a[2] == "--format":
+        formato, nome = a[3], a[4]
+        i = stato["immagini"].get(nome)
+        if i is None: sys.exit(1)
+        if "RepoDigests" in formato:
+            print("\n".join(i["impronte"]))
+        else:
+            chiave = formato.split('"')[1]
+            print(i["etichette"].get(chiave, "<no value>"))      # come Docker, per un'etichetta che non c'e'
+        sys.exit(0)
+    sys.exit(0 if a[2] in stato["immagini"] else 1)
+if a[:2] == ["image", "ls"]:
+    repo = a[-1]
+    for nome in stato["immagini"]:
+        r, _, t = nome.rpartition(":")
+        if r == repo: print(t)
+    sys.exit(0)
+if a[:1] == ["tag"]:
+    if a[1] not in stato["immagini"]: sys.exit(1)
+    stato["immagini"][a[2]] = dict(stato["immagini"][a[1]]); salva(); sys.exit(0)
+if a[:1] == ["rmi"]:
+    for nome in a[1:]:
+        stato["immagini"].pop(nome, None)
+    salva(); sys.exit(0)
+if a[:2] == ["inspect", "-f"]:
+    print("true" if ce("acceso") else "false"); sys.exit(0)
+if a[:2] == ["exec", "takit-hub-icaro-db-1"]:
+    if ce("database-rotto"): sys.exit(1)
+    print("-- copia del database: " + " ".join(a)); sys.exit(0)
+sys.exit(0)
+'''
+
+
 class Preparazione(unittest.TestCase):
-    """servizi/prepara.sh con un repository finto di ICARO, un Docker finto e un Authentik finto."""
+    """servizi/prepara.sh con un registro di immagini finto (dentro un Docker finto) e un Authentik finto."""
 
     def setUp(self):
         self.ak = finto_authentik.Authentik()
         self.addCleanup(self.ak.chiudi)
         base = self.base = finto.cartella_temporanea(self)
-        self.progetto = os.path.join(base, "progetto")
-        os.makedirs(self.progetto)
-        self.git("init", "-q", "-b", "main")
-        self.codice = self.versione("9.9.1")
-        self.conosciuti = os.path.join(base, "conosciuti.txt")
-        scrivi(self.conosciuti, hashlib.sha256(COMPOSE_DI_ICARO.encode()).hexdigest() + "\n")
         self.file = os.path.join(base, "impianto.json")
         d = {"formato": 1, "profilo": "centrale", "dominio": "lab.esempio.org", "radice": RADICE,
              "lavoro": os.path.join(base, "lavoro"), "segreti": os.path.join(base, "segreti.env"),
              "dati": os.path.join(base, "dati"), "copie": {"cartella": os.path.join(base, "copie")}}
         scrivi(self.file, json.dumps(d))
-        scrivi(d["segreti"], f"IDENTITA_TOKEN_GESTIONE={finto_authentik.TOKEN}\nHUB_ICARO_DB_PASSWORD=segreto-del-database\n")
+        scrivi(d["segreti"], f"IDENTITA_TOKEN_GESTIONE={finto_authentik.TOKEN}\nHUB_ICARO_DB_PASSWORD=segreto-del-database\n"
+                             f"HUB_ICARO_REGISTRO_UTENTE={UTENTE}\nHUB_ICARO_REGISTRO_TOKEN={TOKEN}\n")
         os.chmod(d["segreti"], 0o600)
         lib.scrivi_json(os.path.join(d["lavoro"], "installati.json"),
                         {m: {"quando": 1, "acceso": True} for m in ("ingresso", "identita", "nucleo-tak", "portale")})
         scrivi(os.path.join(d["dati"], "portale", "dati", "settings.json"), json.dumps({"PORTAL_AUTH_REQUIRED_GROUP": "authentik Admins"}))
         self.dati, self.segreti = d["dati"], d["segreti"]
         self.hub = os.path.join(self.dati, "hub-icaro")
-        self.registro = os.path.join(base, "docker.txt")
         self.docker = os.path.join(base, "docker")
-        scrivi(self.docker, f"""#!/bin/bash
-echo "$*" >> {self.registro}
-case "$1 $2" in
-  "image inspect") grep -qx "$3" {base}/immagini 2>/dev/null; exit $? ;;
-  "buildx version") [ ! -f {base}/senza-buildx ]; exit $? ;;
-  "build "*) [ -f {base}/costruzione-rotta ] && {{ echo "pip ERRORE rete"; exit 1; }}
-             for ((i=1; i<=$#; i++)); do [ "${{!i}}" = "-t" ] && {{ j=$((i+1)); echo "${{!j}}" >> {base}/immagini; }}; done ;;
-  "tag "*) echo "$3" >> {base}/immagini ;;
-  "inspect -f") [ -f {base}/acceso ] && echo true || echo false ;;
-  "exec takit-hub-icaro-db-1") [ -f {base}/database-rotto ] && exit 1; echo "-- copia del database: $*" ;;
-esac
-exit 0
-""")
+        scrivi(self.docker, DOCKER_FINTO.replace("__BASE__", repr(base)).replace("__TOKEN__", repr(TOKEN)))
         os.chmod(self.docker, 0o755)
+        self.provate = os.path.join(base, "provate.txt")
+        scrivi(self.provate, "# le versioni provate di questa prova\n9.9.1\n9.9.5\n9.9.6\n")
         self.risposte = {"TAKIT_RISPOSTA_VERSIONE": "9.9.1", "TAKIT_RISPOSTA_RUOLO": "user"}
-        # dove ssh-keygen non c'e' (un banco di prova ridotto) ne fa le veci uno finto, che scrive i due file
-        self.attrezzi = os.path.join(base, "attrezzi")
-        os.makedirs(self.attrezzi)
-        import shutil
-        if not shutil.which("ssh-keygen"):
-            scrivi(os.path.join(self.attrezzi, "ssh-keygen"), """#!/bin/bash
-while [ $# -gt 0 ]; do [ "$1" = "-f" ] && f=$2; shift; done
-printf -- '-----BEGIN OPENSSH PRIVATE KEY-----\nparte-privata-finta\n-----END OPENSSH PRIVATE KEY-----\n' > "$f"
-chmod 600 "$f"
-echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFintaFintaFintaFintaFintaFintaFintaFintaFinta prova" > "$f.pub"
-""")
-            os.chmod(os.path.join(self.attrezzi, "ssh-keygen"), 0o755)
 
-    def git(self, *argomenti):
-        return lancia("git", "-c", "user.name=Prova", "-c", "user.email=prova@esempio.org", "-c", "commit.gpgsign=false",
-                      "-c", "tag.gpgsign=false", *argomenti, cwd=self.progetto).strip()
-
-    def versione(self, numero, compose=COMPOSE_DI_ICARO, scritta=None, senza=()):
-        """Una versione etichettata del repository finto. Restituisce il suo codice."""
-        for nome, testo in (("VERSION", (scritta or numero) + "\n"), ("icaro-app-hems.py", "print('hub')\n"),
-                            ("deploy/docker/Dockerfile.api", "FROM debian:bookworm-slim AS api\nFROM api AS worker\n"),
-                            ("deploy/docker/Dockerfile.edge", "FROM nginx:1.27-alpine\n"),
-                            ("deploy/docker/compose.takit.yml", compose)):
-            percorso = os.path.join(self.progetto, nome)
-            if nome in senza:
-                if os.path.exists(percorso):
-                    os.unlink(percorso)
-                continue
-            scrivi(percorso, testo)
-        scrivi(os.path.join(self.progetto, "nota.txt"), numero)
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", "-m", f"versione {numero}")
-        self.git("tag", "-f", f"v{numero}")
-        return self.git("rev-parse", "HEAD")
+    def segna(self, nome, testo=""):
+        scrivi(os.path.join(self.base, nome), testo)
 
     def prepara(self, **in_piu):
-        ambiente = {"PATH": self.attrezzi + os.pathsep + os.environ["PATH"], "HOME": self.base, "TAKIT_DATI": self.dati, "TAKIT_SEGRETI": self.segreti,
+        ambiente = {"PATH": os.environ["PATH"], "HOME": self.base, "TAKIT_DATI": self.dati, "TAKIT_SEGRETI": self.segreti,
                     "TAKIT_DOMINIO": "lab.esempio.org", "TAKIT_IMPIANTO": self.file, "TAKIT_RADICE": RADICE,
-                    "TAKIT_DOCKER": self.docker, "TAKIT_HUB_ICARO_PROGETTO": self.progetto,
-                    "TAKIT_HUB_ICARO_CONOSCIUTI": self.conosciuti, "TAKIT_PROVA_SENZA_CHOWN": "1",
+                    "TAKIT_DOCKER": self.docker, "TAKIT_HUB_ICARO_PROVATE": self.provate, "TAKIT_PROVA_SENZA_CHOWN": "1",
                     "TAKIT_PROVA_AUTHENTIK": f"127.0.0.1:{self.ak.porta}", "TAKIT_PROVA_SENZA_INTERNET": "1"}
         ambiente.update(self.risposte)
         ambiente.update(in_piu)
@@ -238,8 +312,13 @@ echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFintaFintaFintaFintaFintaFintaFintaFi
 
     def docker_ha_fatto(self):
         try:
-            with open(self.registro, encoding="utf-8") as f:
-                return f.read().split("\n")
+            return leggi(os.path.join(self.base, "docker.txt")).split("\n")
+        except FileNotFoundError:
+            return []
+
+    def immagini(self):
+        try:
+            return sorted(json.loads(leggi(os.path.join(self.base, "docker.json")))["immagini"])
         except FileNotFoundError:
             return []
 
@@ -247,36 +326,32 @@ echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFintaFintaFintaFintaFintaFintaFintaFi
         with open(os.path.join(self.hub, "login.env"), encoding="utf-8") as f:
             return dict(r.split("=", 1) for r in f.read().split("\n") if r)
 
-    def test_la_prima_volta_scarica_costruisce_prepara_le_cartelle_e_collega_il_login(self):
+    def test_la_prima_volta_scarica_controlla_prepara_le_cartelle_e_collega_il_login(self):
         codice, testo = self.prepara()
         self.assertEqual(codice, 0, testo)
-        for atteso in ("creata la chiave di questo server", "versione 9.9.1 scaricata (codice " + self.codice[:12],
-                       "fatto come questo stack lo conosce", "api, versione 9.9.1: costruita", "worker, versione 9.9.1: costruita",
-                       "edge, versione 9.9.1: costruita", "cartelle pronte", "La cartella delle carte e' vuota",
+        for atteso in ("== Immagini di ICARO 9.9.1", "scarico api", "scarico worker", "scarico edge",
+                       "la versione 9.9.1 e' stata provata con questo stack", "immagini della versione 9.9.1 scaricate e controllate",
+                       "cartelle pronte", "La cartella delle carte e' vuota",
                        "l'Hub entra nel login di questo server come https://icaro.lab.esempio.org"):
             self.assertIn(atteso, testo)
-        # la chiave: privata solo per l'amministratore, e non finisce sullo schermo
-        chiave = os.path.join(self.hub, "chiave", "id_ed25519")
-        self.assertEqual(os.stat(chiave).st_mode & 0o777, 0o600)
-        with open(chiave, encoding="utf-8") as f:
-            self.assertNotIn(f.read().split("\n")[1], testo)
-        # il codice sta sul server senza la cartella di git, con il suo codice annotato
-        self.assertTrue(os.path.isfile(os.path.join(self.hub, "sorgente", "9.9.1", "icaro-app-hems.py")))
-        self.assertFalse(os.path.exists(os.path.join(self.hub, "sorgente", "9.9.1", ".git")))
-        with open(os.path.join(self.hub, "sorgente", "9.9.1.commit")) as f:
-            self.assertEqual(f.read().strip(), self.codice)
-        # tre costruzioni, con il file e il bersaglio giusti, la versione passata a ICARO, poi "corrente"
-        costruzioni = [r for r in self.docker_ha_fatto() if r.startswith("build ")]
-        self.assertEqual(len(costruzioni), 3)
-        self.assertIn("Dockerfile.api --target api --build-arg ICARO_VERSION=9.9.1", costruzioni[0])
-        self.assertIn("Dockerfile.api --target worker --build-arg ICARO_VERSION=9.9.1", costruzioni[1])
-        self.assertIn("Dockerfile.edge --build-arg ICARO_VERSION=9.9.1", costruzioni[2])
-        self.assertIn(f"org.takit.codice={self.codice}", costruzioni[0])
+        # le immagini del registro, con il nome dello stack e "corrente"
         for nome in ("api", "worker", "edge"):
-            self.assertIn(f"tag takit/hub-icaro-{nome}:9.9.1 takit/hub-icaro-{nome}:corrente", self.docker_ha_fatto())
+            for nome_completo in (f"{REGISTRO}/icaro-hub-{nome}:9.9.1", f"takit/hub-icaro-{nome}:9.9.1", f"takit/hub-icaro-{nome}:corrente"):
+                self.assertIn(nome_completo, self.immagini())
+        # il token passa solo dall'ingresso di "docker login", mai dalla riga di comando, e la configurazione se ne va
+        fatto = self.docker_ha_fatto()
+        self.assertTrue(any(r.startswith("--config ") and f"login ghcr.io -u {UTENTE} --password-stdin" in r for r in fatto), fatto)
+        self.assertNotIn(TOKEN, "\n".join(fatto) + testo)
+        self.assertEqual([f for f in os.listdir(self.hub) if f.startswith(".accesso")], [])
+        self.assertFalse(os.path.exists(os.path.join(self.base, ".docker")))
+        # le impronte annotate la prima volta
+        (riga,) = leggi(os.path.join(self.hub, "versioni-viste.txt")).split("\n")[:1]
+        self.assertEqual(riga, "9.9.1 " + " ".join(f"{n}={impronta(n, '9.9.1')}" for n in ("api", "worker", "edge")))
+        with open(os.path.join(self.hub, "versione-in-uso")) as f:
+            self.assertEqual(f.read().strip(), "9.9.1")
         # le cartelle che il file dei servizi monta ci sono tutte
-        for c in ("database", "dati", "tak-vuota", "carte/icaro-tiles", "carte/dem_data", "carte/www", "cache/icaro-meteo/grib-tmp",
-                  "cache/www-meteo/gfs", "cache/www-meteo/openmeteo", "cache/www-meteo/snow"):
+        for c in ("database", "dati", "tak-vuota", "backup-icaro", "carte/icaro-tiles", "carte/dem_data", "carte/www", "carte/osm-pbf",
+                  "cache/icaro-meteo/grib-tmp", "cache/www-meteo/gfs", "cache/www-meteo/openmeteo", "cache/www-meteo/snow"):
             self.assertTrue(os.path.isdir(os.path.join(self.hub, c)), c)
         self.assertEqual(os.listdir(os.path.join(self.hub, "tak-vuota")), [])        # nessun certificato condiviso
         # il login: creato in Authentik con l'indirizzo di questo server, e i codici in un file per il solo amministratore
@@ -297,91 +372,101 @@ echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFintaFintaFintaFintaFintaFintaFintaFi
     def test_la_seconda_volta_non_rifa_niente(self):
         self.assertEqual(self.prepara()[0], 0)
         prima = self.login_env()
-        open(self.registro, "w").close()
+        open(os.path.join(self.base, "docker.txt"), "w").close()
         codice, testo = self.prepara()
         self.assertEqual(codice, 0, testo)
-        for atteso in ("la chiave di questo server c'e' gia'", "versione 9.9.1: gia' scaricata", "api, versione 9.9.1: gia' costruita",
-                       "collegamento con il login gia' a posto"):
+        for atteso in ("gia' scaricate e controllate", "collegamento con il login gia' a posto"):
             self.assertIn(atteso, testo)
-        self.assertEqual([r for r in self.docker_ha_fatto() if r.startswith("build ")], [])
+        self.assertEqual([r for r in self.docker_ha_fatto() if "pull" in r or "login" in r], [])
         self.assertEqual(self.login_env(), prima)
 
-    def test_senza_permesso_su_github_dice_come_dare_la_chiave(self):
-        codice, testo = self.prepara(TAKIT_HUB_ICARO_PROGETTO="git@127.0.0.1:nessuno/niente.git",
-                                     GIT_SSH="/bin/false")
-        self.assertEqual(codice, 1)
-        self.assertNotIn("costruita", testo)
-        with open(os.path.join(self.hub, "chiave", "id_ed25519.pub"), encoding="utf-8") as f:
-            pubblica = " ".join(f.read().split()[:2])
-        self.assertTrue(pubblica.startswith("ssh-ed25519 "))
-        if "GitHub non lascia leggere" in testo:
-            self.assertIn(pubblica, testo)
-            self.assertIn("Deploy keys", testo)
-            self.assertIn("SENZA \"Allow write", testo)
-        else:      # su una macchina senza ssh il messaggio e' quello generico: resta un errore chiaro
-            self.assertIn("ERRORE: non riesco a scaricare la versione 9.9.1 di ICARO", testo)
-
-    def test_una_versione_che_non_c_e_o_scritta_male(self):
-        self.risposte["TAKIT_RISPOSTA_VERSIONE"] = "9.9.7"
+    def test_senza_accesso_alle_immagini_dice_quale_pulsante_premere(self):
+        scrivi(self.segreti, f"IDENTITA_TOKEN_GESTIONE={finto_authentik.TOKEN}\nHUB_ICARO_DB_PASSWORD=segreto-del-database\n")
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("non c'e' la versione 9.9.7 (etichetta v9.9.7)", testo)
+        self.assertIn("manca l'accesso alle immagini di ICARO. Premi \"Accesso alle immagini di ICARO\"", testo)
+        self.assertEqual(self.immagini(), [])
+
+    def test_un_token_che_il_registro_non_accetta_piu(self):
+        self.segna("accesso-rotto")
+        codice, testo = self.prepara()
+        self.assertEqual(codice, 1)
+        self.assertIn(f"il registro delle immagini non accetta l'accesso di {UTENTE}", testo)
+        self.assertIn("unauthorized", testo)
+        self.assertNotIn(TOKEN, testo)
+        self.assertEqual([f for f in os.listdir(self.hub) if f.startswith(".accesso")], [])
+
+    def test_una_versione_che_non_c_e_o_che_non_si_puo_leggere(self):
+        self.segna("manca-9.9.1")
+        codice, testo = self.prepara()
+        self.assertEqual(codice, 1)
+        self.assertIn("nel registro di ICARO non c'e' la versione 9.9.1", testo)
+        os.unlink(os.path.join(self.base, "manca-9.9.1"))
+        self.segna("negato")
+        codice, testo = self.prepara()
+        self.assertEqual(codice, 1)
+        self.assertIn(f"il registro non lascia scaricare la versione 9.9.1 a {UTENTE}", testo)
+        self.assertFalse(os.path.exists(os.path.join(self.hub, "versione-in-uso")))
+
+    def test_una_versione_scritta_male(self):
         for scritta in ("", "ultima", "9.9", "9.9.1; rm -rf /", "../9.9.1"):
             self.risposte["TAKIT_RISPOSTA_VERSIONE"] = scritta
             codice, testo = self.prepara()
             self.assertEqual(codice, 1, scritta)
             self.assertIn("va scritta come tre numeri", testo)
+        self.assertEqual([r for r in self.docker_ha_fatto() if "pull" in r], [])
         self.risposte["TAKIT_RISPOSTA_VERSIONE"] = "v9.9.1"          # la v davanti si perdona
         self.assertEqual(self.prepara()[0], 0)
 
-    def test_un_etichetta_spostata_non_si_installa(self):
-        self.assertEqual(self.prepara()[0], 0)
-        import shutil
-        shutil.rmtree(os.path.join(self.hub, "sorgente", "9.9.1"))
-        self.versione("9.9.1")                    # stessa etichetta, altro codice
+    def test_un_immagine_che_dice_un_altra_versione_non_si_installa(self):
+        self.segna("etichetta-9.9.1", "9.9.0")
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("non e' quello scaricato la prima volta", testo)
-        self.assertIn("qualcuno ha spostato l'etichetta v9.9.1", testo)
+        self.assertIn("l'immagine api dice di essere la versione \"9.9.0\", non la 9.9.1", testo)
+        self.assertNotIn("takit/hub-icaro-api:9.9.1", self.immagini())
+        self.segna("senza-etichette")                 # un'immagine fatta a mano, non dal rilascio di GitHub
+        codice, testo = self.prepara()
+        self.assertEqual(codice, 1)
+        self.assertIn("l'immagine api dice di essere la versione \"nessuna\", non la 9.9.1", testo)
 
-    def test_un_pacchetto_fatto_in_un_altro_modo_non_si_installa(self):
-        self.versione("9.9.2", compose=COMPOSE_DI_ICARO + "  nuovo:\n    image: altro\n")
+    def test_immagini_cambiate_dietro_alla_stessa_versione_non_si_installano(self):
+        # rispetto alle impronte scritte tra le versioni provate con lo stack
+        scrivi(self.provate, "9.9.1 api=" + impronta("api", "9.9.1") + " worker=" + impronta("worker", "9.9.1", "altra") +
+               " edge=" + impronta("edge", "9.9.1") + "\n")
+        codice, testo = self.prepara()
+        self.assertEqual(codice, 1)
+        self.assertIn("l'immagine worker della versione 9.9.1 non e' quella provata con questo stack", testo)
+        self.assertIn("dietro allo stesso numero di versione ci sono immagini diverse", testo)
+        # rispetto a quelle annotate qui la prima volta
+        scrivi(self.provate, "9.9.1\n")
+        self.assertEqual(self.prepara()[0], 0)
+        os.unlink(os.path.join(self.base, "docker.json"))          # le immagini se ne vanno dal server (una pulizia)
+        self.segna("variante-edge", "ricostruita")
+        codice, testo = self.prepara()
+        self.assertEqual(codice, 1)
+        self.assertIn("l'immagine edge della versione 9.9.1 non e' quella scaricata qui la prima volta", testo)
+        self.assertIn("allora:  " + impronta("edge", "9.9.1"), testo)
+
+    def test_una_versione_non_provata_si_installa_solo_con_un_patto_conosciuto(self):
         self.risposte["TAKIT_RISPOSTA_VERSIONE"] = "9.9.2"
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("prima va aggiornato lo stack", testo)
-        self.assertRegex(testo, r"compose\.takit\.yml [0-9a-f]{64}")
-        self.assertEqual([r for r in self.docker_ha_fatto() if r.startswith("build ")], [])
-
-    def test_una_versione_senza_il_pacchetto_per_il_server_non_si_installa(self):
-        self.versione("9.9.3", senza=("deploy/docker/compose.takit.yml",))
-        self.risposte["TAKIT_RISPOSTA_VERSIONE"] = "9.9.3"
+        self.assertIn("la versione 9.9.2 di ICARO non e' ancora stata provata con questo stack", testo)
+        self.assertIn("prima va aggiornato lo stack. L'Hub resta com'e'", testo)
+        self.assertFalse(os.path.exists(os.path.join(self.hub, "versioni-viste.txt")))
+        self.segna("patto", "2")
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("manca deploy/docker/compose.takit.yml", testo)
-
-    def test_la_versione_scritta_dentro_diversa_e_un_avviso_e_non_blocca(self):
-        self.versione("9.9.4", scritta="9.9.4-dev")
-        self.risposte["TAKIT_RISPOSTA_VERSIONE"] = "9.9.4"
+        self.assertIn("(patto \"2\", che non conosce)", testo)
+        self.segna("patto", "1")
         codice, testo = self.prepara()
         self.assertEqual(codice, 0, testo)
-        self.assertIn('la versione scritta e\' "9.9.4-dev", non 9.9.4', testo)
+        self.assertIn("la versione 9.9.2 si accende come questo stack sa fare (patto 1)", testo)
 
-    def test_una_costruzione_che_non_riesce_lascia_tutto_com_era(self):
-        open(os.path.join(self.base, "costruzione-rotta"), "w").close()
-        codice, testo = self.prepara()
-        self.assertEqual(codice, 1)
-        self.assertIn("la costruzione di api non e' riuscita", testo)
-        self.assertIn("pip ERRORE rete", testo)
-        self.assertFalse(os.path.exists(os.path.join(self.hub, "login.env")))
-        self.assertFalse(os.path.exists(os.path.join(self.hub, "versione-in-uso")))
-        self.assertEqual([r for r in self.docker_ha_fatto() if r.startswith("tag ")], [])
-
-    def test_passando_a_una_versione_nuova_mette_da_parte_il_database_senza_le_carte(self):
+    def test_passando_a_una_versione_nuova_mette_da_parte_il_database_senza_le_carte_osm(self):
         self.assertEqual(self.prepara()[0], 0)
-        self.versione("9.9.5")
         self.risposte["TAKIT_RISPOSTA_VERSIONE"] = "9.9.5"
-        open(os.path.join(self.base, "acceso"), "w").close()
+        self.segna("acceso")
         codice, testo = self.prepara()
         self.assertEqual(codice, 0, testo)
         self.assertIn("database della versione 9.9.1 messo da parte", testo)
@@ -389,18 +474,30 @@ echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFintaFintaFintaFintaFintaFintaFintaFi
         self.assertEqual(len(copie), 1)
         self.assertRegex(copie[0], r"^icaro-9\.9\.1-\d{8}-\d{6}\.sql\.gz$")
         (esportazione,) = [r for r in self.docker_ha_fatto() if r.startswith("exec takit-hub-icaro-db-1 pg_dump")]
-        self.assertIn("--exclude-table-data=osm_* --exclude-table-data=dem_rasters --exclude-table-data=overpass_cache icaro_gis", esportazione)
+        self.assertIn("--exclude-table-data=osm_* --exclude-table-data=overpass_cache icaro_gis", esportazione)
+        self.assertNotIn("dem_rasters", esportazione)
         with open(os.path.join(self.hub, "versione-in-uso")) as f:
             self.assertEqual(f.read().strip(), "9.9.5")
+        # la versione di prima resta sul server, per tornare indietro
+        self.assertIn("takit/hub-icaro-api:9.9.1", self.immagini())
         # se il database non si lascia copiare, la versione non cambia
-        self.versione("9.9.6")
         self.risposte["TAKIT_RISPOSTA_VERSIONE"] = "9.9.6"
-        open(os.path.join(self.base, "database-rotto"), "w").close()
+        self.segna("database-rotto")
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
         self.assertIn("non cambio versione", testo)
         with open(os.path.join(self.hub, "versione-in-uso")) as f:
             self.assertEqual(f.read().strip(), "9.9.5")
+        # con il database a posto si passa alla 9.9.6: restano la 9.9.6 e la 9.9.5, la 9.9.1 se ne va
+        os.unlink(os.path.join(self.base, "database-rotto"))
+        codice, testo = self.prepara()
+        self.assertEqual(codice, 0, testo)
+        immagini = self.immagini()
+        for nome in ("api", "worker", "edge"):
+            self.assertIn(f"takit/hub-icaro-{nome}:9.9.6", immagini)
+            self.assertIn(f"takit/hub-icaro-{nome}:9.9.5", immagini)
+            self.assertNotIn(f"takit/hub-icaro-{nome}:9.9.1", immagini)
+            self.assertNotIn(f"{REGISTRO}/icaro-hub-{nome}:9.9.1", immagini)
 
     def test_senza_login_o_portale_installati_si_ferma_e_non_lascia_codici(self):
         lib.scrivi_json(os.path.join(self.base, "lavoro", "installati.json"), {"ingresso": {"quando": 1, "acceso": True}})
@@ -416,6 +513,169 @@ echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFintaFintaFintaFintaFintaFintaFintaFi
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
         self.assertIn("il ruolo degli utenti deve essere uno tra", testo.lower())
+
+
+class GitHubFinto(http.server.BaseHTTPRequestHandler):
+    """L'API di GitHub (/user) e il registro delle immagini (/token, /v2/.../tags/list), per i pulsanti."""
+    utente = UTENTE
+    permessi = "read:packages"
+    scade = ""
+    versioni = ["0.3.0", "0.3.1", "0.4.0", "latest", "sha256-abc"]
+    leggibili = True
+
+    def log_message(self, *a):
+        pass
+
+    def manda(self, codice, corpo, testa=()):
+        dati = json.dumps(corpo).encode()
+        self.send_response(codice)
+        for k, v in testa:
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(dati)))
+        self.end_headers()
+        self.wfile.write(dati)
+
+    def do_GET(self):
+        auth = self.headers.get("Authorization") or ""
+        if self.path == "/user":
+            if auth != f"token {TOKEN}":
+                return self.manda(401, {"message": "Bad credentials"})
+            testa = [("X-OAuth-Scopes", self.permessi)] if self.permessi is not None else []
+            if self.scade:
+                testa.append(("GitHub-Authentication-Token-Expiration", self.scade))
+            return self.manda(200, {"login": self.utente}, testa)
+        if self.path.startswith("/token?service=ghcr.io&scope=repository:drmauro82/icaro-hub-api:pull"):
+            atteso = "Basic " + base64.b64encode(f"{self.utente}:{TOKEN}".encode()).decode()
+            if auth != atteso:
+                return self.manda(401, {"errors": [{"code": "UNAUTHORIZED"}]})
+            return self.manda(200, {"token": "dal-registro"})
+        if self.path == "/v2/drmauro82/icaro-hub-api/tags/list?n=1000":
+            if auth != "Bearer dal-registro" or not self.leggibili:
+                return self.manda(403, {"errors": [{"code": "DENIED"}]})
+            return self.manda(200, {"name": "drmauro82/icaro-hub-api", "tags": self.versioni})
+        self.manda(404, {})
+
+
+class Pulsanti(unittest.TestCase):
+    """I pulsanti "Accesso alle immagini di ICARO" e "Versioni di ICARO pubblicate", con un GitHub finto."""
+
+    def setUp(self):
+        base = self.base = finto.cartella_temporanea(self)
+        self.G = type("G", (GitHubFinto,), {"versioni": list(GitHubFinto.versioni)})
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), self.G)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.file = os.path.join(base, "impianto.json")
+        self.segreti = os.path.join(base, "segreti.env")
+        self.dati = os.path.join(base, "dati")
+        self.hub = os.path.join(self.dati, "hub-icaro")
+        scrivi(self.file, json.dumps({"formato": 1, "profilo": "centrale", "dominio": "lab.esempio.org", "radice": RADICE,
+                                      "lavoro": os.path.join(base, "lavoro"), "segreti": self.segreti, "dati": self.dati}))
+        scrivi(self.segreti, "HUB_ICARO_DB_PASSWORD=segreto-del-database\n")
+        os.chmod(self.segreti, 0o600)
+
+    def lancia(self, file, ingresso="", **in_piu):
+        url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        ambiente = {"PATH": os.environ["PATH"], "TAKIT_IMPIANTO": self.file, "TAKIT_RADICE": RADICE, "TAKIT_DATI": self.dati,
+                    "TAKIT_SEGRETI": self.segreti, "TAKIT_HUB_ICARO_API_GITHUB": url, "TAKIT_HUB_ICARO_REGISTRO_URL": url}
+        ambiente.update(in_piu)
+        r = subprocess.run(["bash", os.path.join(MODULO, "azioni", file)], input=ingresso, capture_output=True, text=True,
+                           env=ambiente)
+        return r.returncode, r.stdout + r.stderr
+
+    def accesso(self, utente=UTENTE, token=TOKEN):
+        return self.lancia("accesso.sh", f"{utente}\n{token}\n")
+
+    def salvati(self):
+        return {k: v for k, v in lib.leggi_segreti(lib.leggi_impianto(self.file)).items() if k.startswith("HUB_ICARO_REGISTRO_")}
+
+    def test_un_token_giusto_si_prova_e_si_salva(self):
+        self.G.scade = (datetime.now(timezone.utc) + timedelta(days=365)).strftime("%Y-%m-%d %H:%M:%S UTC")
+        codice, testo = self.accesso(utente="Andrea-Prova")
+        self.assertEqual(codice, 0, testo)
+        for atteso in (f"token di {UTENTE}, che puo' solo leggere le immagini (read:packages)", "scade il ",
+                       "si leggono. Versioni pubblicate: 0.3.0, 0.3.1, 0.4.0", "accesso alle immagini di ICARO salvato"):
+            self.assertIn(atteso, testo)
+        self.assertNotIn(TOKEN, testo)
+        self.assertEqual(self.salvati(), {"HUB_ICARO_REGISTRO_UTENTE": UTENTE, "HUB_ICARO_REGISTRO_TOKEN": TOKEN})
+        self.assertIn("HUB_ICARO_DB_PASSWORD=segreto-del-database", leggi(self.segreti))      # gli altri segreti restano
+
+    def test_un_token_che_puo_fare_di_piu_non_si_salva(self):
+        self.G.permessi = "read:packages, repo, write:packages"
+        codice, testo = self.accesso()
+        self.assertEqual(codice, 1)
+        self.assertIn("questo token puo' fare piu' del necessario (repo, write:packages)", testo)
+        self.assertEqual(self.salvati(), {})
+
+    def test_token_sbagliati(self):
+        for utente, token, atteso in ((UTENTE, "github_pat_" + "x" * 60, "\"fine-grained\""),
+                                      (UTENTE, "password", "non sembra un token classic"),
+                                      ("@andrea", TOKEN, "il nome utente GitHub non e' scritto bene"),
+                                      (UTENTE, "ghp_" + "Z" * 36, "GitHub non accetta questo token")):
+            codice, testo = self.accesso(utente, token)
+            self.assertEqual(codice, 1, testo)
+            self.assertIn(atteso, testo)
+        self.G.utente = "qualcun-altro"
+        codice, testo = self.accesso()
+        self.assertEqual(codice, 1)
+        self.assertIn(f"il token e' dell'utente qualcun-altro, non di {UTENTE}", testo)
+        self.G.utente, self.G.permessi = UTENTE, None              # un token che non dice i permessi (fine-grained)
+        codice, testo = self.accesso()
+        self.assertEqual(codice, 1)
+        self.assertIn("al token manca il permesso read:packages", testo)
+        self.assertEqual(self.salvati(), {})
+
+    def test_immagini_non_ancora_leggibili_il_token_si_salva_lo_stesso(self):
+        self.G.leggibili = False
+        codice, testo = self.accesso()
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("non si leggono ancora: o il gestore di ICARO non ha ancora pubblicato una versione", testo)
+        self.assertIn("non ha una scadenza", testo)
+        self.assertEqual(len(self.salvati()), 2)
+
+    def test_le_versioni_pubblicate_e_quella_in_uso(self):
+        codice, testo = self.lancia("versioni.sh")
+        self.assertEqual(codice, 1)
+        self.assertIn("manca l'accesso alle immagini", testo)
+        self.assertEqual(self.accesso()[0], 0)
+        scrivi(os.path.join(self.hub, "versione-in-uso"), "0.3.0\n")
+        scrivi(os.path.join(self.hub, "versioni-viste.txt"), "0.3.0 api=sha256:1\n")
+        codice, testo = self.lancia("versioni.sh")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("  0.3.0  (in uso, provata con lo stack)", testo)
+        self.assertIn("  0.4.0\n", testo)
+        self.assertNotIn("latest", testo)
+        self.assertIn("e' uscita la versione 0.4.0 di ICARO (in uso la 0.3.0)", testo)
+        self.assertIn("\"Aggiorna l'installazione\"", testo)
+
+    def test_di_notte_parla_solo_quando_c_e_qualcosa_di_nuovo_e_una_volta_sola(self):
+        self.assertEqual(self.accesso()[0], 0)
+        notte = {"TAKIT_DI_NOTTE": "1"}
+        # non installato: niente
+        self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))
+        scrivi(os.path.join(self.hub, "versione-in-uso"), "0.4.0\n")
+        self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))                  # e' gia' l'ultima
+        self.G.versioni.append("0.4.1")
+        codice, testo = self.lancia("versioni.sh", **notte)
+        self.assertEqual(codice, 0)
+        self.assertIn("E' uscita la versione 0.4.1 di ICARO (in uso la 0.4.0)", testo)
+        self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))                  # gia' detto
+        # l'accesso che non va piu': una volta, e quando torna a posto si puo' ridire
+        self.G.leggibili = False
+        self.assertIn("non fa piu' leggere le immagini di ICARO", self.lancia("versioni.sh", **notte)[1])
+        self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))
+        self.G.leggibili = True
+        self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))
+        self.assertFalse(os.path.exists(os.path.join(self.hub, "accesso-perso")))
+        # il token che scade entro un mese: una volta
+        self.G.scade = (datetime.now(timezone.utc) + timedelta(days=10)).strftime("%Y-%m-%d %H:%M:%S UTC")
+        self.assertIn("Il token per le immagini di ICARO scade il", self.lancia("versioni.sh", **notte)[1])
+        self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))
+        # GitHub che non risponde, di notte, non e' una notizia
+        self.server.shutdown()
+        self.server.server_close()
+        self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))
 
 
 class HubFinto(http.server.BaseHTTPRequestHandler):
@@ -533,7 +793,7 @@ echo "-- $*"
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         with open(os.path.join(base, "icaro.sql")) as f:
             self.assertEqual(f.read().strip(), "-- exec takit-hub-icaro-db-1 pg_dump -U icaro_user --exclude-table-data=osm_* "
-                                               "--exclude-table-data=dem_rasters --exclude-table-data=overpass_cache icaro_gis")
+                                               "--exclude-table-data=overpass_cache icaro_gis")
         open(os.path.join(base, "rotto"), "w").close()
         r = subprocess.run(["bash", os.path.join(MODULO, "copie", "esporta-db.sh")], capture_output=True, text=True, env=ambiente)
         self.assertEqual(r.returncode, 1)
