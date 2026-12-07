@@ -439,7 +439,8 @@ idee (la sua impostazione "Hardened" e fail2ban), fatti con quello che Authentik
   (`motore.blueprint_del_codice`): il passo di fabbrica del secondo fattore resta per tutti; uno in più, subito
   dopo, lo fa configurare a chi amministra e non l'ha ancora.
 - **Troppe password sbagliate**: dopo 5 per lo stesso nome il login si ferma per quel nome per 30 minuti, anche con
-  la password giusta (file `takit-tentativi.yaml`, `motore.blueprint_dei_tentativi`). Per nome e non per indirizzo:
+  la password giusta (chi è entrato da poco ha qualche tentativo in più: ogni accesso riuscito ridà un punto, fino a
+  5) (file `takit-tentativi.yaml`, `motore.blueprint_dei_tentativi`). Per nome e non per indirizzo:
   con il relay tutti arrivano dallo stesso indirizzo. Non per chi amministra: lo protegge il codice, e così nessuno lo
   può chiudere fuori sbagliando apposta la password con il suo nome.
 - **Pulsanti della pagina Login unico**: "Togli il codice di un utente" (telefono perso o cambiato: al prossimo

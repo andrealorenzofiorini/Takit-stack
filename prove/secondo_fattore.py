@@ -85,6 +85,19 @@ def configura(b: Browser, c: dict):
     return segreto, passo
 
 
+def azzera_il_conto() -> None:
+    ak("""import os
+from authentik.policies.reputation.models import Reputation
+Reputation.objects.including_expired().filter(identifier__in=[os.environ["U"], "akadmin"]).delete()
+print("TAKIT-FATTO")""", U=UTENTE)
+
+
+def conto(chi: str) -> str:
+    return ak("""import os
+from authentik.policies.reputation.models import Reputation
+print("TAKIT-CONTO %s" % list(Reputation.objects.filter(identifier=os.environ["U"]).values_list("ip", "score")))""", U=chi)
+
+
 def primo(login: str, password: str) -> None:
     # 1. akadmin amministra e non ha un codice: dopo la password il login glielo fa configurare
     b, c = entra(login, AKADMIN, password)
@@ -112,13 +125,17 @@ print("TAKIT-FATTO")""", U=UTENTE, P=nuova)
     try:
         b, c = entra(login, UTENTE, nuova)
         deve(c.get("component") == FATTO, "chi non amministra entra con la sola password, senza codice", c)
-        # 4. cinque password sbagliate per lo stesso nome: il login si ferma, anche con quella giusta
+        # 4. cinque password sbagliate per lo stesso nome: il login si ferma, anche con quella giusta. Si parte da un
+        # conto pulito: ogni accesso riuscito ridà un punto (quello qui sopra compreso), fino a 5
+        azzera_il_conto()
         for volta in range(5):
             b, c = entra(login, UTENTE, "sbagliata-" + secrets.token_hex(4))
             if volta == 0:
                 deve(c.get("component") == "ak-stage-password" and bool(c.get("response_errors")),
                      "una password sbagliata viene rifiutata (e contata)", c)
         b, c = entra(login, UTENTE, nuova)
+        if c.get("component") != FERMO:
+            print("  il conto di " + UTENTE + " dentro Authentik: " + conto(UTENTE))
         deve(c.get("component") == FERMO and "Troppe password sbagliate" in str(c.get("error_message", "")),
              "dopo cinque password sbagliate il login si ferma per quel nome, anche con quella giusta", c)
         # 5. chi amministra no: lo protegge il codice, e nessuno lo chiude fuori sbagliando apposta
@@ -129,10 +146,9 @@ print("TAKIT-FATTO")""", U=UTENTE, P=nuova)
     finally:
         ak("""import os
 from authentik.core.models import User
-from authentik.policies.reputation.models import Reputation
 User.objects.filter(username=os.environ["U"]).delete()
-Reputation.objects.filter(identifier__in=[os.environ["U"], "akadmin"]).delete()
 print("TAKIT-FATTO")""", U=UTENTE)
+        azzera_il_conto()
 
 
 def main() -> int:
