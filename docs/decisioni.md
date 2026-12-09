@@ -1626,3 +1626,16 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   "gateway-casa-takit-e-takit-lab".
 - Provato: prove automatiche di mesh2tak con due TAK Server finti (dai due verso le radio, una volta sola lo stesso
   oggetto, senza permesso niente). Non provato con il Raspberry, le radio e i due TAK Server veri.
+
+**Revisione della 1.30.0 e mesh2tak 1.30.1 (9/12/2026).**
+
+- Andrea, 9/12: "Rivedi il lavoro fatto da opus e dimmi se cambi qualcosa", poi "Fai tutte le correzioni del caso".
+- In mesh2tak 1.30.1: lo stesso oggetto arrivato dai due server nello stesso istante non va piu' in aria due volte
+  (controllo del doppione nello stesso lucchetto della trasmissione); il tempo radio di gateway e altri server
+  insieme non supera il 10% di legge (agli altri il tempo impostato solo fin dove resta spazio: 3 e 3, 8 e 2).
+- Nello stack: solo il commento del pulsante del certificato, che diceva ancora "per un gateway in ascolto il
+  convertitore non trasmette mai".
+- Da sapere, e scritto nella guida: con `--inoltro-trasmette=si` le prove su takit lab non sono piu' silenziose.
+  Quello che si scrive nel canale del certificato va in aria sulle radio vere.
+- Controllato: la regola "una volta sola" tiene anche con i contrassegni che ogni TAK Server aggiunge al messaggio
+  (provato con la libreria vera). Resta non provato con Raspberry, radio e TAK Server veri.
