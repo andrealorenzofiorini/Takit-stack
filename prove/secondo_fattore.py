@@ -25,7 +25,7 @@ import time
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from recupero_password import Browser, ak, deve  # noqa: E402
+from recupero_password import METTI_LA_PASSWORD, Browser, ak, deve  # noqa: E402
 
 FLUSSO = "default-authentication-flow"
 AKADMIN, FILE_PASSWORD = "akadmin", "/root/akadmin-prova"
@@ -115,12 +115,11 @@ def primo(login: str, password: str) -> None:
     deve(c.get("component") == FATTO, "con il codice giusto akadmin entra", c)
     # 3. chi non amministra entra con la sola password
     nuova = "Pv-" + secrets.token_urlsafe(16)
-    ak("""import os
+    ak(METTI_LA_PASSWORD + """import os
 from authentik.core.models import User
 u, _ = User.objects.get_or_create(username=os.environ["U"], defaults={"name": "Prova Codice", "email": "prova-codice@prova.test"})
 u.is_active = True
-u.set_password(os.environ["P"])
-u.save()
+metti_la_password(u, os.environ["P"])
 print("TAKIT-FATTO")""", U=UTENTE, P=nuova)
     try:
         b, c = entra(login, UTENTE, nuova)

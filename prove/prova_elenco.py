@@ -368,6 +368,10 @@ esac
         with open(os.path.join(LOGIN, "servizi", "primo-amministratore.sh")) as f:
             programma = f.read()
         self.assertIn('"$D" exec -e H -e P "$LOGIN_PRIMO" ak shell -c', programma)
+        # (9/12/2026) dalla 2026.11 la password sta in un oggetto a parte, e quella dell'utente non si scrive piu': prima
+        # si prova la strada nuova, poi quelle di prima
+        self.assertLess(programma.index("PasswordDevice.set_password_from_hash(u, h)"), programma.index("u.set_password_from_hash(h)"))
+        self.assertIn("    except ImportError:\n        PasswordDevice = None", programma)
         # una password gia' sua non si tocca: lo decide il programma che gira dentro Authentik
         self.assertIn("elif u.has_usable_password() and not (p and u.check_password(p)):\n    print(\"TAKIT-SCELTA CAMBIATA\")", programma)
 

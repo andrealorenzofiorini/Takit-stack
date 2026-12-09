@@ -28,6 +28,24 @@ UTENTE, EMAIL = "prova-recupero", "prova-recupero@prova.test"
 CONTENITORE = "takit-identita-server-1"
 
 
+# Python da mettere in testa a un pezzo per ak(): scrive la password di un utente di prova. Fino alla 2026.8 lo fa
+# l'utente (set_password); dalla 2026.11 la password sta in un oggetto a parte (PasswordDevice) e quello dell'utente
+# risponde "Use PasswordDevice.set_password()" (visto nel laboratorio automatico il 9/12/2026).
+METTI_LA_PASSWORD = '''
+def metti_la_password(u, parola):
+    try:
+        from authentik.stages.password.models import PasswordDevice
+    except ImportError:
+        PasswordDevice = None
+    if PasswordDevice is None:
+        u.set_password(parola)
+        u.save()
+    else:
+        u.save()
+        PasswordDevice.set_password(u, parola)
+'''
+
+
 def ak(codice: str, **ambiente) -> str:
     """Un pezzo di Python dentro Authentik (ak shell). I valori passano dall'ambiente, non dalla riga di comando."""
     nomi = sum((["-e", k] for k in ambiente), [])
@@ -136,12 +154,11 @@ def main(argomenti=None) -> int:
     c = Browser(a.login).flusso("default-authentication-flow")
     deve(FLUSSO in str(c.get("recovery_url") or ""), "nella pagina del login c'e' \"Password dimenticata?\"", c)
 
-    print(ak('''
+    print(ak(METTI_LA_PASSWORD + '''
 import os
 from authentik.core.models import User
 u, _ = User.objects.update_or_create(username="%s", defaults={"name": "Prova Recupero", "email": "%s", "is_active": True})
-u.set_password(os.environ["P"])
-u.save()
+metti_la_password(u, os.environ["P"])
 print("TAKIT-UTENTE pronto")''' % (UTENTE, EMAIL), P=vecchia))
 
     recupero(a.login, posta, UTENTE, nuova)

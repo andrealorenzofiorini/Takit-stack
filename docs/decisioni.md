@@ -1678,6 +1678,16 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   - **il messaggio del blocco**: "al massimo 30 minuti", perché il conto vale dal primo errore e non dall'ultimo;
   - **Authentik 2026.11 nel laboratorio automatico**: il login sale alla 2026.11 per la strada di chi amministra, e
     lì si riprovano l'elenco, il codice per chi amministra e il limite alle password.
+- Trovato dal primo giro del laboratorio sulla 2026.11 (48271594344): **dalla 2026.11 la password di un utente non
+  si scrive più sull'utente** (`User.set_password` risponde "Use PasswordDevice.set_password()"; sta in un oggetto a
+  parte, `authentik.stages.password.models.PasswordDevice`). Si era fermato lì il programma di prova, che crea il suo
+  utente. Nello stack lo fa un posto solo: la password scelta per akadmin alla prima installazione
+  (`servizi/primo-amministratore.sh`), che sulla 2026.11 sarebbe rimasta "in attesa" per sempre. Ora prova prima la
+  strada nuova. **Scritto leggendo il sorgente, non provato sulla 2026.11**: quella strada non si percorre finché le
+  installazioni nuove partono dalla 2026.8 (la scheda), e la prova da zero del laboratorio automatico la percorrerà
+  il giorno che la scheda passerà alla 2026.11. Sulla 2026.8 non cambia nulla (provato). Da sapere anche: la 2026.11
+  ha un blocco suo dopo N password sbagliate (`failed_attempts_before_lockout`, spento di fabbrica, e si sblocca solo
+  a mano): non lo usiamo, resta quello della `2.3.0`.
 - Lasciato fuori, e detto ad Andrea: il limite alle password sulla porta dell'arruolamento (8446). Lì nome e password
   si provano senza limite, e gli errori fatti lì contano per il blocco della pagina del login. Un blocco messo nel
   flusso dell'elenco finirebbe nella memoria dell'elenco: un rifiuto dato a nome e password giusti resta finché
