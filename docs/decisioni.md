@@ -1767,3 +1767,14 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   Resta `hub-icaro`, che ha lavoro suo. In mesh2tak lo stesso file toglie i rami di prova `prove/...` gia' pubblicati.
 - Nel laboratorio automatico l'elenco dei rami provati torna a essere solo `main`: chi apre un ramo di lavoro
   aggiunge il suo nome, e lo toglie quando entra.
+
+**Dopo "Riaccendi il codice" il login puo' metterci tre minuti (9/12/2026, sera).**
+
+- Portando la `2.4.0` in `main` il laboratorio automatico si e' fermato due volte di fila al passo del codice per chi
+  amministra, fase "riacceso": dopo 120 secondi akadmin entrava ancora con la sola password. A mezzogiorno, con lo
+  stesso codice, erano bastati 56 secondi. Con un'attesa piu' lunga (`prove/secondo_fattore.py`, fino a otto minuti,
+  e dice quanto ci ha messo): **175 secondi**, poi tutto il giro e' passato, canali compresi. Non era un guasto dei
+  canali: e' Authentik che applica il file quando gli pare.
+- Il pulsante diceva "in pochi secondi": ora dice che puo' metterci fino a tre minuti e che fino ad allora si entra
+  ancora senza codice. Da guardare, per chi cura il login: se tre minuti sono troppi dopo un guasto, serve un modo
+  per farglielo applicare subito.

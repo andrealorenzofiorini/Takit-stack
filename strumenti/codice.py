@@ -8,7 +8,7 @@ sono i pulsanti della pagina del login che servono quando qualcosa va storto, e 
   togli      "Togli il codice di un utente": via tutti i suoi secondi fattori (telefono perso o cambiato). Al
              prossimo accesso, se amministra, il login gliene fa configurare uno nuovo. Il nome arriva sull'ingresso.
   spegni     "Spegni il codice per chi amministra": solo per un guasto. Scrive "secondo_fattore": false nel file
-             dell'impianto e riscrive i file del login: Authentik li applica da solo, in pochi secondi.
+             dell'impianto e riscrive i file del login: Authentik li applica da solo (da pochi secondi a tre minuti).
   riaccendi  il contrario.
   racconta   la parte "Codice per chi amministra" del risultato dell'installazione del login: chi amministra, e chi
              ha gia' il codice. Aspetta che Authentik abbia applicato i file (al primo avvio ci mette un po').
@@ -132,7 +132,8 @@ def cambia(imp: Impianto, acceso: bool) -> int:
     motore.scrivi_il_login(s, imp, imp.motore)
     if acceso:
         print("✔ Riacceso: chi amministra dà di nuovo, oltre alla password, il codice dal telefono. Chi non l'ha ancora")
-        print(f"  configurato lo fa al prossimo accesso (gli serve {APP}). Il login lo applica da solo, in pochi secondi.")
+        print(f"  configurato lo fa al prossimo accesso (gli serve {APP}).")
+        print("  Il login lo applica da solo: può metterci fino a tre minuti, e fino ad allora si entra ancora senza codice.")
     else:
         print("✔ Spento: chi amministra e non ha un codice entra con la sola password. Il login lo applica da solo, in pochi")
         print("  secondi. Chi ha già un codice lo dà comunque: se non funziona, \"Togli il codice di un utente\".")
