@@ -74,7 +74,7 @@ class IlFileDeiTentativi(unittest.TestCase):
         for riga in ("      check_ip: false", "      check_username: true", "      threshold: -5",
                      "      order: 15", "      policy_engine_mode: all", "      negate: true",
                      '      group: !Find [authentik_core.group, [name, "authentik Admins"]]',
-                     '      deny_message: "Troppe password sbagliate per questo nome utente. Riprova tra 30 minuti."'):
+                     '      deny_message: "Troppe password sbagliate per questo nome utente. Riprova tra poco: il blocco dura al massimo 30 minuti."'):
             with self.subTest(riga=riga):
                 self.assertEqual(t.splitlines().count(riga), 1)
 
@@ -219,7 +219,7 @@ class IPulsanti(Banco):
             "✔ chi amministra dà, oltre alla password, un codice dal telefono (secondo fattore)",
             "✔ akadmin: ha il codice",
             "! andrea: non ancora. Al prossimo accesso il login glielo fa configurare: serve " + codice.APP,
-            "✔ dopo 5 password sbagliate per lo stesso nome il login si ferma per 30 minuti (non per chi amministra: lo "
+            "✔ dopo 5 password sbagliate per lo stesso nome il login si ferma, per 30 minuti al massimo (non per chi amministra: lo "
             "protegge il codice)"])
         self.assertEqual(self.finto.chiamate(), ["exec -e TAKIT_GRUPPO -e TAKIT_PASSO_CODICE -e TAKIT_PASSO_TENTATIVI "
                                                  "takit-identita-server-1 ak shell -c CHI= GRUPPO=authentik Admins"])

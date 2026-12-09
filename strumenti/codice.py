@@ -170,8 +170,8 @@ def racconta(imp: Impianto) -> int:
         else:
             print(f"! {nome}: entra con la sola password")
     if d.get("tentativi"):
-        print(f"✔ dopo {motore.TENTATIVI_SBAGLIATI} password sbagliate per lo stesso nome il login si ferma per "
-              f"{motore.MINUTI_DI_FERMO} minuti (non per chi amministra: lo protegge il codice)")
+        print(f"✔ dopo {motore.TENTATIVI_SBAGLIATI} password sbagliate per lo stesso nome il login si ferma, per "
+              f"{motore.MINUTI_DI_FERMO} minuti al massimo (non per chi amministra: lo protegge il codice)")
     else:
         print("! il limite alle password sbagliate non è ancora applicato: il login lo fa da solo")
     return 0

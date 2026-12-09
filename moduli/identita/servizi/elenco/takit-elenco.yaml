@@ -36,15 +36,26 @@ entries:
   #   2. Quello che un giorno si aggiungesse al flusso delle pagine (un secondo fattore, un controllo contro i
   #      programmi automatici) non deve rompere l'elenco, che non saprebbe rispondere.
   #   3. La durata del suo ingresso decide per quanto l'elenco tiene in memoria l'esito di un controllo (vedi
-  #      sotto, "cached"), e qui si decide in un posto solo. E' "senza durata" (seconds=0), come nel flusso che
-  #      Authentik mette di suo: l'esito resta finche' il contenitore dell'elenco non riparte. Una durata breve
-  #      sembra piu' prudente e non lo e': nell'avamposto di Authentik 2026.8.3, quando l'esito scade e il
+  #      sotto, "cached"), e qui si decide in un posto solo. Deve valere "finche' il contenitore dell'elenco non
+  #      riparte": l'utente di servizio viene controllato una volta sola, alla partenza dell'elenco, ed e' lo
+  #      stack a farlo e a verificarlo (servizi/dopo.sh). Per questo la durata e' di dieci anni (days=3650).
+  #      Fino alla 2.3.0 era "senza durata" (seconds=0), come nel flusso che Authentik mette di suo. Con
+  #      l'avamposto di Authentik 2026.8 voleva dire "per sempre": una scadenza gia' passata, per la sua memoria,
+  #      e' una voce che non scade. Dalla 2026.11 l'avamposto, se l'ingresso non ha una scadenza, la memoria la
+  #      salta e lo scrive nel suo registro ("session cookie has no expiry (session_duration=0), skipping bind
+  #      cache"; internal/outpost/ldap/bind/memory/memory.go, letto nelle due versioni). Sul server di prova,
+  #      passato alla 2026.11, ogni domanda del TAK Server e' tornata a essere un accesso completo dentro
+  #      Authentik: circa un secondo l'una, il login al 98% di un processore con sei utenti e nessun telefono
+  #      (rapporto del 9/12/2026). E' il sovraccarico del 18/11, tornato senza che nessun controllo lo dicesse.
+  #      Dieci anni vanno bene a tutte e due: una scadenza vera e lontana, cioe' in memoria finche' l'elenco non
+  #      riparte. Una durata breve sembra piu' prudente e con la 2026.8 non lo e': quando l'esito scade e il
   #      controllo rifatto fallisce per un guasto momentaneo di Authentik (un riavvio, un sovraccarico), il
-  #      rifiuto resta in memoria senza scadenza. Capiterebbe all'utente di servizio, cioe' a tutto il TAK
-  #      Server. Senza durata l'utente di servizio viene controllato una volta sola, alla partenza
-  #      dell'elenco, ed e' lo stack a farlo e a verificarlo (servizi/dopo.sh).
-  #      Il prezzo: una password cambiata, o una chiave di arruolamento scaduta, per l'elenco restano buone
-  #      finche' l'elenco non riparte (vedi docs/decisioni.md, 18/11/2026).
+  #      rifiuto resta in memoria senza scadenza (visto nella 2026.8.3). Capiterebbe all'utente di servizio,
+  #      cioe' a tutto il TAK Server. La 2026.11 non tiene piu' in memoria un esito senza scadenza: quando lo
+  #      stack non girera' piu' con la 2026.8 una durata piu' breve si potra' riprendere in mano.
+  #      Il prezzo, lo stesso di prima: una password cambiata, o una chiave di arruolamento scaduta, per
+  #      l'elenco restano buone finche' l'elenco non riparte (vedi docs/decisioni.md, 18/11 e 9/12/2026).
+  #      Che la memoria risponda davvero lo misura la prova dell'elenco (servizi/elenco/prova.py, riga TEMPO).
   # La password si controlla contro quelle di Authentik e contro le chiavi personali (TokenBackend): sono le
   # chiavi che il portale mette nei QR di arruolamento.
   - model: authentik_stages_identification.identificationstage
@@ -67,7 +78,7 @@ entries:
     identifiers:
       name: takit-elenco-ingresso
     attrs:
-      session_duration: seconds=0
+      session_duration: days=3650
   - model: authentik_flows.flow
     id: flusso
     identifiers:

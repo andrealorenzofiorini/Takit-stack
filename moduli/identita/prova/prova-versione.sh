@@ -18,7 +18,7 @@
 #   - applica i file che lo stack le scrive (le pagine protette, l'elenco LDAP, la chiave della gestione);
 #   - la chiave della gestione e' ancora di un amministratore (e' quella del portale);
 #   - nelle impostazioni c'e' l'indirizzo pubblico del login (dalla 2026.11 senza non parte);
-#   - l'elenco LDAP lavora dalla sua memoria e risponde all'utente di servizio come al TAK Server.
+#   - l'elenco LDAP risponde all'utente di servizio come al TAK Server, e dalla sua memoria (misurato, dal 9/12).
 # Usa circa 1,6 GB di memoria per qualche decina di minuti: per questo di notte parte solo con il server libero.
 #
 # Esce con 0 se la versione e' compatibile, 1 se non lo e', 4 se e' da verificare, 3 se il controllo non si e' potuto
@@ -176,7 +176,8 @@ esac
 echo "  provo l'elenco LDAP della $V con l'utente di servizio..."
 inizio=$SECONDS
 while :; do
-  elenco=$(P="$(segreto LDAP_SERVIZIO_PASSWORD)" python_nella_copia -e P < "$QUI/../servizi/elenco/prova.py" 2>/dev/null | tail -n 1)
+  detto=$(P="$(segreto LDAP_SERVIZIO_PASSWORD)" python_nella_copia -e P < "$QUI/../servizi/elenco/prova.py" 2>/dev/null)
+  elenco=$(printf '%s\n' "$detto" | tail -n 1)
   case "$elenco" in PRONTO\ *) break ;; esac
   if [ $((SECONDS - inizio)) -ge "$ATTESA_ELENCO" ]; then
     esito 1 "l'elenco LDAP di Authentik $V non risponde all'utente di servizio come al TAK Server (${elenco:-nessuna risposta})"
@@ -184,4 +185,13 @@ while :; do
   sleep "$PAUSA"
 done
 echo "  ✔ l'elenco risponde: ${elenco#PRONTO }"
+# (9/12/2026) risponde anche dalla sua memoria? L'impostazione non basta a saperlo: la 2026.11 l'ha lasciata com'era e
+# ha cambiato quando la memoria si usa. Qui si guarda il tempo di un controllo rifatto, misurato dalla prova (TEMPO).
+millesimi=$(printf '%s\n' "$detto" | sed -n 's/^TEMPO \([0-9]\{1,7\}\)$/\1/p' | tail -n 1)
+if [ -n "$millesimi" ]; then
+  if [ "$millesimi" -gt "${TAKIT_ELENCO_MEMORIA_MS:-150}" ]; then
+    esito 1 "con Authentik $V l'elenco LDAP non risponde dalla sua memoria (un controllo rifatto dura $millesimi millesimi di secondo): con il TAK Server acceso il login andrebbe in sovraccarico"
+  fi
+  echo "  ✔ l'elenco risponde dalla sua memoria (un controllo rifatto: $millesimi millesimi di secondo)"
+fi
 esito 0 "Authentik $V parte con una copia dei dati di questo server e fa tutto quello che lo stack gli chiede"

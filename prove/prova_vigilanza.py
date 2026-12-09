@@ -39,6 +39,10 @@ class Finte(v.Sonde):
         self.ssh = {"passwordauthentication": "no", "permitrootlogin": "prohibit-password", "port": "22"}
         self.da_soli, self.in_attesa, self.modi, self.porte = True, 0, {}, {22, 80, 443}
         self.fail2ban = None
+        self.amministrano = [("akadmin", True), ("andrea", True)]
+
+    def amministratori_del_login(self, segreti):
+        return self.amministrano
 
     def accesso_ssh(self):
         return self.ssh
@@ -104,11 +108,104 @@ class Controlli(unittest.TestCase):
         json.dumps(self.mem)                         # quello che si ricorda deve poter stare in un file
         return {x["id"]: x for x in fatti}
 
+    def test_chi_amministra_senza_il_codice_si_dice_dopo_un_giorno(self):
+        """(9/12/2026) Chi amministra e non ha ancora configurato il codice ha solo la password, ed e' escluso dal limite
+        alle password sbagliate. Il login glielo fa configurare al primo accesso: un giorno di tempo, poi e' un avviso."""
+        c = self.giro()["codice"]
+        self.assertEqual((c["tipo"], c["gruppo"], c["testo"]), ("ok", "sicurezza", "Chi amministra ha il codice (2 su 2)."))
+        self.s.amministrano = [("akadmin", False), ("andrea", True)]
+        c = self.giro()["codice"]
+        self.assertEqual(c["tipo"], "ok")                                        # appena installato: non e' ancora un avviso
+        self.assertIn("Non ha ancora configurato il codice: akadmin.", c["testo"])
+        self.assertEqual(self.giro(23 * 3600)["codice"]["tipo"], "ok")
+        c = self.giro(3600)["codice"]
+        self.assertEqual(c["tipo"], "avviso")
+        self.assertIn("Amministra senza il codice dal telefono, da 24 ore: akadmin.", c["testo"])
+        self.assertIn("i tentativi non hanno limite", c["testo"])
+        self.assertIn("da 3 giorni: akadmin", self.giro(2 * 86400)["codice"]["testo"])
+        # configurato: torna a posto, e il conto dei giorni riparte da capo
+        self.s.amministrano = [("akadmin", True), ("andrea", True)]
+        self.assertEqual(self.giro()["codice"]["tipo"], "ok")
+        self.assertNotIn("senza_codice_da", self.mem)
+        # il login che non risponde non e' un avviso; senza il login dello stack non c'e' niente da guardare
+        self.s.amministrano = None
+        self.assertEqual(self.giro()["codice"]["tipo"], "ignoto")
+        self.s.amministrano = [("akadmin", False)]
+        c = self.giro(accesi=("nucleo-tak",))["codice"]
+        self.assertEqual((c["tipo"], c["testo"]), ("ok", "Il login dello stack non è acceso: niente da guardare."))
+
+    def test_il_codice_lasciato_spento_dopo_un_guasto_si_dice(self):
+        class Spento(Imp):
+            secondo_fattore = False
+        giro = lambda dopo=300: v.controlli(Spento, self.mem, self.ora + dopo, {"identita"}, self.s, set())   # noqa: E731
+        fatti, self.mem = giro()
+        c = {x["id"]: x for x in fatti}["codice"]
+        self.assertEqual(c["tipo"], "ok")                                        # spento adesso, per un guasto: lo si sa
+        self.assertIn("Il codice per chi amministra è spento", c["testo"])
+        self.s.amministrano = [("akadmin", False), ("andrea", True)]
+        fatti, self.mem = giro(25 * 3600)
+        c = {x["id"]: x for x in fatti}["codice"]
+        self.assertEqual(c["tipo"], "avviso")
+        self.assertIn("akadmin entra con la sola password. Passato il guasto va riacceso. È così da 24 ore.", c["testo"])
+
+    def test_chi_amministra_lo_dice_il_login_con_la_chiave_della_gestione(self):
+        """La domanda vera, contro un login finto: le persone attive del gruppo di chi amministra, e i loro codici confermati."""
+        import http.server
+        import tempfile
+        import threading
+        viste = []
+
+        class Login(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                viste.append((self.path, self.headers.get("Authorization")))
+                if self.path.startswith("/api/v3/core/users/"):
+                    corpo = {"results": [{"pk": 1, "username": "akadmin", "type": "internal"},
+                                         {"pk": 2, "username": "andrea", "type": "internal"},
+                                         {"pk": 3, "username": "adm_takit-gestione", "type": "service_account"}]}
+                elif self.path.endswith("user=1"):
+                    corpo = [{"pk": "5", "type": "authentik_stages_authenticator_totp.totpdevice", "confirmed": True}]
+                else:
+                    corpo = [{"pk": "6", "type": "authentik_stages_authenticator_totp.totpdevice", "confirmed": False}]
+                dati = json.dumps(corpo).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(dati)))
+                self.end_headers()
+                self.wfile.write(dati)
+
+            def log_message(self, *a):
+                pass
+        servente = http.server.HTTPServer(("127.0.0.1", 0), Login)
+        threading.Thread(target=servente.serve_forever, daemon=True).start()
+        self.addCleanup(servente.server_close)
+        self.addCleanup(servente.shutdown)
+        with tempfile.TemporaryDirectory() as dove:
+            segreti = os.path.join(dove, "segreti.env")
+            with open(segreti, "w") as f:
+                f.write("ALTRO=x\nIDENTITA_TOKEN_GESTIONE=chiave-della-gestione\n")
+            prima = os.environ.get("TAKIT_LOGIN_QUI")
+            os.environ["TAKIT_LOGIN_QUI"] = f"http://127.0.0.1:{servente.server_address[1]}"
+            try:
+                # un codice cominciato e non confermato non conta; l'account di servizio non e' una persona
+                self.assertEqual(v.Sonde().amministratori_del_login(segreti), [("akadmin", True), ("andrea", False)])
+                self.assertEqual(viste[0], ("/api/v3/core/users/?groups_by_name=authentik+Admins&is_active=true&page_size=200",
+                                            "Bearer chiave-della-gestione"))
+                self.assertEqual(len(viste), 3)                                  # per l'account di servizio non si chiede
+                # senza la chiave, o con il login spento, non si sa: non si inventa
+                self.assertIsNone(v.Sonde().amministratori_del_login(os.path.join(dove, "manca")))
+                os.environ["TAKIT_LOGIN_QUI"] = "http://127.0.0.1:9"
+                self.assertIsNone(v.Sonde().amministratori_del_login(segreti))
+            finally:
+                if prima is None:
+                    del os.environ["TAKIT_LOGIN_QUI"]
+                else:
+                    os.environ["TAKIT_LOGIN_QUI"] = prima
+
     def test_a_posto_dice_tutto_a_posto_e_fa_tutti_i_controlli(self):
         fatti = self.giro()
         self.assertEqual(list(fatti), ["disco", "memoria", "uccisi", "rete", "contenitori", "riavvio", "orologio", "lentezza",
-                                       "accesso", "aggiornamenti", "segreti", "porte"])
-        self.assertEqual([x["id"] for x in fatti.values() if x.get("gruppo") == "sicurezza"], ["accesso", "aggiornamenti", "segreti", "porte"])
+                                       "accesso", "aggiornamenti", "segreti", "porte", "codice"])
+        self.assertEqual([x["id"] for x in fatti.values() if x.get("gruppo") == "sicurezza"],
+                         ["accesso", "aggiornamenti", "segreti", "porte", "codice"])
         self.assertEqual({x["tipo"] for x in fatti.values()}, {"ok"})
         self.assertIn("liberi 45,0 GB", fatti["disco"]["testo"])           # le sigle restano maiuscole
 
@@ -312,7 +409,7 @@ class GiroConIlServer(Banco):
         self.assertIn("controlli del server.", testo)
         self.assertEqual(self.mandate, [])
         scritto = leggi_json(self.imp.p(*salute.FILE))
-        self.assertEqual(len(scritto["server"]), 12)
+        self.assertEqual(len(scritto["server"]), 13)
         self.assertIn("giro", scritto["vigilanza"])
         self.s.pieno = 92
         self.assertIn("ERRORE: Spazio sul disco", self.giro())

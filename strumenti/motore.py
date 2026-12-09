@@ -730,8 +730,8 @@ def blueprint_dei_tentativi() -> str:
 
     Con il "conto" che Authentik tiene gia' (policies/reputation, uguale nella 2026.8.7 e nella 2026.11.0): ogni
     password sbagliata toglie un punto al nome usato (e all'indirizzo), fino a -5 e non oltre (impostazioni di sistema);
-    la regola "passa" quando il conto e' sceso fino alla soglia, e allora un passo di rifiuto, prima della password, dice di riprovare piu' tardi. Il conto vale
-    MINUTI_DI_FERMO minuti dal primo errore (AUTHENTIK_REPUTATION__EXPIRY; di fabbrica e' un giorno).
+    la regola "passa" quando il conto e' sceso fino alla soglia, e allora un passo di rifiuto, prima della password, dice
+    di riprovare piu' tardi. Il conto vale MINUTI_DI_FERMO minuti dal primo errore, non dall'ultimo (AUTHENTIK_REPUTATION__EXPIRY; di fabbrica e' un giorno).
     Scelte, e perche':
       - per nome e non per indirizzo: con il relay (modulo Collegamento) chi entra arriva tutto dallo stesso
         indirizzo (il ritorno e' mascherato, moduli/collegamento/relay/relay.sh). Un conto per indirizzo fermerebbe
@@ -769,8 +769,9 @@ def blueprint_dei_tentativi() -> str:
         "    identifiers:",
         f"      name: {PASSO_TENTATIVI}",
         "    attrs:",
-        "      deny_message: " + testo(f"Troppe password sbagliate per questo nome utente. Riprova tra {MINUTI_DI_FERMO} "
-                                       "minuti."),
+        # "al massimo": il conto vale MINUTI_DI_FERMO minuti dal primo errore, non dall'ultimo (9/12/2026)
+        "      deny_message: " + testo("Troppe password sbagliate per questo nome utente. Riprova tra poco: il blocco dura "
+                                       f"al massimo {MINUTI_DI_FERMO} minuti."),
         "  - model: authentik_flows.flowstagebinding",
         "    id: legame",
         "    identifiers:",

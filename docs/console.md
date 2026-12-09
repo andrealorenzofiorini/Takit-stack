@@ -240,6 +240,7 @@ server è il modo più rapido per restarne chiusi fuori.
 | Aggiornamenti di sicurezza del sistema | se il sistema non li installa da solo, o se aspettano da più di tre giorni |
 | File con i segreti | se il file dei segreti o quello dell'impianto si possono leggere da qualunque utente (errore) |
 | Porte aperte verso internet | se il server ascolta da qualunque indirizzo su porte che le schede dei moduli accesi non prevedono |
+| Codice dal telefono per chi amministra | se da più di un giorno qualcuno amministra senza aver configurato il codice (il login lo fa configurare al primo accesso: finché uno non entra ha solo la password, e per chi amministra i tentativi non hanno limite), o se il codice è rimasto spento dopo un guasto |
 
 **Ogni notte**: scadenze dei certificati, certificato pubblico, e "Controlla il database del TAK Server"
 (grandezza: avviso a 25 GB, errore a 40; pulizia ordinaria sopra un milione di righe cancellate da ripulire).
@@ -438,7 +439,8 @@ idee (la sua impostazione "Hardened" e fail2ban), fatti con quello che Authentik
   l'elenco del TAK Server e i telefoni (con il loro certificato) non cambiano. File `takit-codice.yaml`
   (`motore.blueprint_del_codice`): il passo di fabbrica del secondo fattore resta per tutti; uno in più, subito
   dopo, lo fa configurare a chi amministra e non l'ha ancora.
-- **Troppe password sbagliate**: dopo 5 per lo stesso nome il login si ferma per quel nome per 30 minuti, anche con
+- **Troppe password sbagliate**: dopo 5 per lo stesso nome il login si ferma per quel nome, per 30 minuti al massimo
+  (contati dal primo errore, non dall'ultimo), anche con
   la password giusta (chi è entrato da poco ha qualche tentativo in più: ogni accesso riuscito ridà un punto, fino a
   5) (file `takit-tentativi.yaml`, `motore.blueprint_dei_tentativi`). Per nome e non per indirizzo:
   con il relay tutti arrivano dallo stesso indirizzo. Non per chi amministra: lo protegge il codice, e così nessuno lo

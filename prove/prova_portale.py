@@ -450,7 +450,7 @@ exit 0
         self.login = accendi(self, type("Login", (LoginFinto,), {"elenco": ("cached", "cached")}))
         r = self.prepara()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("✔ l'elenco di utenti e gruppi risponde dalla sua memoria", r.stdout)
+        self.assertIn("✔ l'elenco di utenti e gruppi è impostato per rispondere dalla sua memoria", r.stdout)
 
     def test_se_il_login_e_spento_lo_dice_subito(self):
         r = self.prepara(TAKIT_LOGIN_QUI="http://127.0.0.1:9", TAKIT_ATTESA_CHIAVE="50", TAKIT_PAUSA_CHIAVE="5")

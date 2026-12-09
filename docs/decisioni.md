@@ -1626,3 +1626,60 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   "gateway-casa-takit-e-takit-lab".
 - Provato: prove automatiche di mesh2tak con due TAK Server finti (dai due verso le radio, una volta sola lo stesso
   oggetto, senza permesso niente). Non provato con il Raspberry, le radio e i due TAK Server veri.
+
+**2.3.1: l'elenco di utenti e gruppi torna a rispondere dalla memoria con Authentik 2026.11 (9/12/2026).**
+
+- Come è venuto fuori. Andrea, 9/12: "Rivedi il lavoro fatto da opus e dimmi se cambi qualcosa". Rileggendo il
+  sorgente di Authentik per la `2.3.0` (limite alle password), nel file dell'avamposto LDAP
+  (`internal/outpost/ldap/bind/memory/memory.go`) le due versioni non sono uguali: nella 2026.8.7 l'esito di un
+  controllo di nome e password va in memoria per `time.Until(scadenza dell'ingresso)`; nella 2026.11.0, prima, c'è
+  "session cookie has no expiry (session_duration=0), skipping bind cache". Lo stack scriveva apposta un ingresso
+  senza durata (`seconds=0`, decisione del 18/11): nella 2026.8 una scadenza che non c'è diventa una durata negativa,
+  che per quella memoria vuol dire "per sempre"; nella 2026.11 vuol dire "non mettere in memoria".
+- Il rapporto del laboratorio vero, mandato da Andrea lo stesso giorno, lo conferma: nel registro dell'elenco quella
+  riga a ogni domanda del TAK Server, ogni controllo dell'utente di servizio da 840 a 1067 millesimi di secondo, il
+  login al 98% di un processore e il suo database al 68%, carico 3 su 4 processori, con sei utenti e nessun telefono.
+  È il sovraccarico del 18/11. Il laboratorio reggeva perché è vuoto.
+- Perché nessuno se n'è accorto: il controllo dello stack ("Controlla l'elenco", il passo dopo l'installazione, la
+  prova di una versione nuova su una copia) guardava l'impostazione (`bind_mode: cached`), non che cosa l'elenco fa.
+  Nello stesso rapporto diceva "✔ L'elenco risponde dalla sua memoria". La prova sulla copia ha dato la 2026.11 per
+  compatibile.
+- Che cosa cambia:
+  - l'ingresso del flusso dell'elenco dura dieci anni (`days=3650`): una scadenza vera e lontana, cioè "in memoria
+    finché l'elenco non riparte", nella 2026.8 e nella 2026.11. Stesso prezzo deciso il 18/11: una password cambiata
+    o una chiave di arruolamento scaduta, per l'elenco, restano buone finché l'elenco non riparte. Non una durata
+    breve (infra-TAK usa un'ora): nella 2026.8 un controllo rifatto alla scadenza e fallito per un guasto momentaneo
+    resta in memoria come rifiuto senza scadenza, e capiterebbe all'utente di servizio. La 2026.11 questo non lo fa
+    più: quando lo stack non girerà più con la 2026.8 una durata più breve si può riprendere in mano;
+  - la prova dell'elenco misura: dopo il primo controllo dell'utente di servizio lo rifà due volte e scrive il tempo
+    del più veloce (riga `TEMPO`). Dalla memoria sono pochi millesimi di secondo; oltre 150 non è memoria
+    (`TAKIT_ELENCO_MEMORIA_MS`). "Controlla l'elenco" e il passo dopo l'installazione lo dicono come errore; la
+    prova di una versione nuova su una copia dà la versione per non compatibile;
+  - il portale, che guarda solo l'impostazione, ora dice "è impostato per rispondere dalla sua memoria".
+- Non cambiato, da decidere: la guardia ogni cinque minuti guarda ancora solo se l'elenco è pronto. Il suo rimedio è
+  far ripartire l'elenco, che qui non rimedierebbe; servirebbe un avviso senza rimedio, che oggi la sorveglianza dei
+  moduli non ha.
+- Da studiare a parte: `updateinterval="60"` nella configurazione del TAK Server. infra-TAK sostiene, citando la guida
+  di configurazione 5.7 e 5.8, che l'unità sia il millesimo di secondo: se è così, il TAK Server non tiene mai in
+  memoria i gruppi e chiede all'elenco a ogni domanda, che è quello che si vede. Era già tra le cose da vedere
+  (`docs/laboratorio.md`, `docs/studio-infra-tak.md`). Va letto sulla guida ufficiale prima di toccarlo.
+- Andrea, 9/12, dopo il resoconto della revisione: "Fai una sola pubblicazione con dentro tutto gli aggiornamenti".
+  Nella stessa versione, quindi:
+  - **chi amministra senza il codice.** Chi amministra e non ha ancora configurato il codice è escluso dal limite
+    alle password e non ha il codice: akadmin, se si entra sempre con un altro nome; tutti, con "Spegni il codice".
+    La proposta fatta ad Andrea era togliere l'esclusione a chi non ha ancora il codice. Scrivendola, non regge:
+    "akadmin" è un nome che conosce chiunque, e cinque password sbagliate ogni mezz'ora lo terrebbero fuori dal
+    login proprio mentre deve entrare per configurare il codice; e con "Spegni il codice", che serve quando qualcosa
+    è già rotto, chi amministra diventerebbe bloccabile. La regola scritta il 7/12 vale di più: "chi amministra non
+    deve poter restare chiuso fuori". L'esclusione resta com'è. Si aggiunge un controllo tra quelli del server
+    (gruppo sicurezza, `vigilanza._codice`): chiede al login chi amministra e chi ha un codice confermato, e dopo un
+    giorno senza lo dice come avviso, per nome, con che cosa fare; lo stesso se il codice resta spento più di un
+    giorno. Guarda e basta;
+  - **il messaggio del blocco**: "al massimo 30 minuti", perché il conto vale dal primo errore e non dall'ultimo;
+  - **Authentik 2026.11 nel laboratorio automatico**: il login sale alla 2026.11 per la strada di chi amministra, e
+    lì si riprovano l'elenco, il codice per chi amministra e il limite alle password.
+- Lasciato fuori, e detto ad Andrea: il limite alle password sulla porta dell'arruolamento (8446). Lì nome e password
+  si provano senza limite, e gli errori fatti lì contano per il blocco della pagina del login. Un blocco messo nel
+  flusso dell'elenco finirebbe nella memoria dell'elenco: un rifiuto dato a nome e password giusti resta finché
+  l'elenco non riparte (lo documenta anche infra-TAK), cioè mezz'ora di blocco diventerebbe un blocco senza fine. E
+  nel laboratorio automatico non c'è il TAK Server per provarlo. Serve prima un modo di svuotare quella memoria.

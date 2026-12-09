@@ -76,13 +76,26 @@ racconta_l_indirizzo | sed 's/^/  /'
 
 case "${MODO_ELENCO:-NON-SO}" in
   MEMORIA)
-    racconta_il_modo | sed 's/^/  /'
+    echo "  ✔ Authentik ha applicato il file dell'elenco"
     echo "  faccio ripartire l'elenco: cosi' parte con le impostazioni di adesso e con la memoria vuota..."
     if riavvia_l_elenco; then
-      racconta_l_elenco | sed 's/^/  /'
-      exit 0
+      # (9/12/2026) L'impostazione non basta: si guarda se dalla memoria risponde davvero, col tempo misurato dalla
+      # prova. Authentik applica il file nuovo dell'elenco da solo, qualche secondo dopo che lo stack lo ha scritto:
+      # se la memoria non risponde ancora, prima di dirlo si riprova per un paio di minuti.
+      for _ in $(seq 1 "${TAKIT_ATTESA_MEMORIA:-12}"); do
+        memoria_dell_elenco && break
+        sleep "${TAKIT_PAUSA_ELENCO:-10}"
+        prova_l_elenco || break
+      done
     fi
     racconta_l_elenco | sed 's/^/  /'
+    if [ "${ELENCO_ESITO%% *}" = "PRONTO" ]; then
+      # una memoria che non risponde e' un errore dell'installazione: con i telefoni accesi il login non regge
+      codice=0
+      detto=$(racconta_il_modo) || codice=1
+      printf '%s\n' "$detto" | sed 's/^/  /'
+      exit "$codice"
+    fi
     echo "  Dopo la ripartenza l'elenco non e' pronto. Premi di nuovo \"Aggiorna l'installazione\"; se resta cosi', nella"
     echo "  pagina della Console premi \"Prepara un rapporto per l'assistenza\" e mandami il file."
     exit 1 ;;

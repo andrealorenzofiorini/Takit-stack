@@ -42,6 +42,12 @@ coda della console e dagli stessi controlli della pagina.
     che non amministra entra con la sola password, e dopo cinque password sbagliate il login si ferma per lui (per
     akadmin no). Poi i pulsanti: "Togli il codice di un utente" (akadmin ne riconfigura uno), "Spegni" (akadmin
     entra con la sola password), "Riaccendi" (il codice torna obbligatorio).
+12. **L'elenco risponde dalla sua memoria, e Authentik 2026.11** (dal 9/12/2026, `2.3.1`): "Controlla l'elenco" deve
+    dire che l'elenco risponde dalla memoria con il tempo misurato di un controllo rifatto, e nel registro
+    dell'elenco non deve esserci "skipping bind cache". Verso la fine il login, partito dalla 2026.8, sale alla
+    2026.11 per la strada di chi amministra ("Prova la versione nuova su una copia", poi "Aggiorna alla versione
+    nuova"): la prova sulla copia deve misurare la memoria, e dopo l'aggiornamento l'elenco deve rispondere ancora
+    dalla memoria. Poi, sulla 2026.11, di nuovo il codice per chi amministra e il limite alle password sbagliate.
 
 ## Che cosa non può provare
 

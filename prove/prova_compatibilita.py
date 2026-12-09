@@ -277,6 +277,24 @@ class Login(Banco):
         self.assertEqual((codice, esito), (1, "l'elenco LDAP di Authentik 2026.11.0 non risponde all'utente di servizio come al TAK "
                                               "Server (RIFIUTATO invalidCredentials)"))
 
+    def test_una_versione_con_cui_l_elenco_non_risponde_dalla_memoria_non_e_compatibile(self):
+        """(9/12/2026) Authentik 2026.11 ha lasciato l'impostazione "cached" com'era e ha cambiato quando la memoria si
+        usa: la prova guardava l'impostazione, ha detto compatibile, e sul server di prova ogni domanda del TAK Server e'
+        tornata a costare un accesso completo. Ora la prova misura un controllo rifatto (riga TEMPO di prova.py)."""
+        self.scrivi("elenco", "TEMPO 912\nPRONTO 3 tak_Varese\n")
+        codice, esito, _ = self.a_fondo()
+        self.assertEqual((codice, esito), (1, "con Authentik 2026.11.0 l'elenco LDAP non risponde dalla sua memoria (un controllo rifatto "
+                                              "dura 912 millesimi di secondo): con il TAK Server acceso il login andrebbe in sovraccarico"))
+        self.scrivi("elenco", "TEMPO 4\nPRONTO 3 tak_Varese\n")
+        codice, esito, uscita = self.a_fondo()
+        self.assertEqual(codice, 0, uscita)
+        self.assertIn("  ✔ l'elenco risponde: 3 tak_Varese\n  ✔ l'elenco risponde dalla sua memoria (un controllo rifatto: 4 millesimi di secondo)", uscita)
+        # una prova che non ha misurato non giudica la memoria (resta il controllo sull'impostazione, tra le domande)
+        self.scrivi("elenco", "PRONTO 3 tak_Varese\n")
+        codice, _, uscita = self.a_fondo()
+        self.assertEqual(codice, 0, uscita)
+        self.assertNotIn("dalla sua memoria", uscita)
+
     def test_quando_la_prova_non_si_puo_fare_non_giudica_la_versione(self):
         for guasto, atteso in (("scarico-fallisce", "le immagini di Authentik 2026.11.0 non si scaricano: forse non sono ancora pubblicate"),
                                ("copia-fallisce", "il database del login in uso non si copia (risponde?)"),
