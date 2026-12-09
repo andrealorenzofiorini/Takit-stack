@@ -1756,7 +1756,14 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
 - Regola: un ramo per un lavoro non finito; quando e' provato e Andrea lo decide entra in `main` e **il ramo si
   cancella subito**. Un ramo gia' entrato che resta non serve a niente e fa credere che ci sia lavoro in sospeso; due
   rami aperti a lungo finiscono per pestarsi (vedi sopra: due "formato 17").
-- Fatto il 9/12: cancellati i rami gia' tutti in `main` (`collegamento`, `da-infratak`, `due-uno`, `elenco-memoria`,
-  `guida`, `posta-moduli`, `rete-radio-due-sensi`, `rifiniture`, `tre-zero`, `canali-a-scelta`) e
-  `rete-radio-ascolto-legge` (superato: le sue due modifiche sono in `main` dalla `2.1.3`). Resta solo `hub-icaro`.
-  In mesh2tak cancellati i rami di prova `prove/...` gia' pubblicati.
+- Da una sessione di Claude un ramo non si puo' cancellare (GitHub lo rifiuta su quel collegamento: per questo si
+  erano accumulati). Li toglie GitHub da solo, a ogni arrivo in `main` (`.github/workflows/rami.yml`): i rami il cui
+  ultimo commit e' gia' nella storia di `main` e ha piu' di dodici ore (uno appena aperto non si tocca), e quelli
+  scritti in `.github/rami-superati.txt` con il loro ultimo commit (lavoro entrato in `main` per un'altra strada).
+  Un ramo tolto per sbaglio si riapre spingendolo di nuovo.
+- Il 9/12 vanno via cosi': `collegamento`, `da-infratak`, `due-uno`, `guida`, `posta-moduli`, `rete-radio-due-sensi`,
+  `rifiniture`, `tre-zero` (tutti in `main`), `canali-a-scelta` e `rete-radio-ascolto-legge` (superati: le due
+  modifiche del secondo sono in `main` dalla `2.1.3`). `elenco-memoria` al primo arrivo in `main` dopo dodici ore.
+  Resta `hub-icaro`, che ha lavoro suo. In mesh2tak lo stesso file toglie i rami di prova `prove/...` gia' pubblicati.
+- Nel laboratorio automatico l'elenco dei rami provati torna a essere solo `main`: chi apre un ramo di lavoro
+  aggiunge il suo nome, e lo toglie quando entra.

@@ -9,7 +9,8 @@ name: Laboratorio automatico
 
 on:
   push:
-    branches: [main, collegamento, rifiniture, due-uno, guida, posta-moduli, da-infratak, elenco-memoria, canali-a-scelta]
+    # (chi vuole il laboratorio automatico su un ramo di lavoro aggiunge qui il suo nome, e lo toglie quando entra in main)
+    branches: [main]
 
 permissions:
   contents: read
