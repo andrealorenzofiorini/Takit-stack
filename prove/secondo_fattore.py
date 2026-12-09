@@ -160,7 +160,12 @@ def main() -> int:
     if a.fase == "primo":
         primo(a.login, password)
     elif a.fase in ("di-nuovo", "riacceso"):
-        b, c = aspetta(a.login, AKADMIN, password, SETUP)
+        # (9/12/2026) dopo "Riaccendi" il login puo' metterci piu' di due minuti ad applicare il file: sul laboratorio
+        # automatico 56 secondi a mezzogiorno, oltre 120 la sera, due volte di fila. Si aspetta fino a otto minuti e
+        # si dice quanto ci ha messo, per capire se e' lentezza o se non lo applica affatto.
+        da = time.time()
+        b, c = aspetta(a.login, AKADMIN, password, SETUP, secondi=480 if a.fase == "riacceso" else 120)
+        print(f"  (il login ha chiesto di configurare il codice dopo {int(time.time() - da)} secondi)")
         deve(c.get("component") == SETUP, "senza codice, akadmin deve configurarne uno nuovo", c)
         configura(b, c)
     else:
