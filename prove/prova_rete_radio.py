@@ -302,10 +302,41 @@ class CertificatoPerIGatewayInAscolto(prova_flussi.CertificatoPerNodeRed):
         self.assertFalse(os.path.exists(os.path.join(self.files, "rete-radio-ascolto.pem")))
         self.assertEqual(self.registrato(), "")
 
+    def test_piu_canali_la_stessa_opzione_ripetuta_e_ripremendo_si_cambiano(self):
+        """Dal 9/12/2026: "Squadra, PROVA Squadra" registra il programma in tutti e due; ripremuto con un altro
+        elenco, valgono quelli nuovi (certmod sostituisce) e il risultato dice da quali si viene."""
+        r = self.premi("Squadra,  PROVA Squadra")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('UserManager.jar certmod -g "$CANALE" -g "$CANALE_2" "certs/files/$NOME.pem"', self.registrato())
+        self.assertIn("CANALE=Squadra", self.registrato())
+        self.assertIn("CANALE_2=PROVA Squadra", self.registrato())
+        self.assertIn('scrive e legge nei soli canali "Squadra", "PROVA Squadra"', r.stdout)
+        with open(os.path.join(self.programmi, "rete-radio-ascolto")) as f:
+            self.assertEqual(f.read().splitlines(), ["Squadra, PROVA Squadra", "entrambi", "rete-radio"])
+        os.unlink(os.path.join(self.base, "registrato"))
+        r = self.premi("Direzione")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('il programma esiste già, in "Squadra", "PROVA Squadra": cambio i canali', r.stdout)
+        self.assertIn('UserManager.jar certmod -g "$CANALE" "certs/files/$NOME.pem"', self.registrato())
+        self.assertNotIn("CANALE_2", self.registrato())
+        self.assertIn('scrive e legge nel solo canale "Direzione"', r.stdout)
+        with open(os.path.join(self.programmi, "rete-radio-ascolto")) as f:
+            self.assertEqual(f.read().splitlines()[0], "Direzione")
+
+    def test_canali_scritti_male_non_toccano_niente(self):
+        for male, perche in (("Squadra, squadra", "scritto due volte"), ("Squadra,,Altro", "va scritto come si legge"),
+                             (", ".join(f"C{i}" for i in range(11)), "da uno a 10"), ("Squadra; rm -rf /", "va scritto")):
+            r = self.premi(male)
+            self.assertEqual(r.returncode, 1, male)
+            self.assertIn(perche, r.stdout, male)
+            self.assertEqual(self.registrato(), "", male)
+
     def test_il_manifesto_ha_il_pulsante(self):
         with open(os.path.join(RADICE, "moduli", "rete-radio", "modulo.json")) as f:
             azioni = {a["id"]: a for a in json.load(f)["azioni"]}
-        self.assertEqual([(c["id"], c["tipo"]) for c in azioni["certificato-ascolto"]["chiede"]], [("canale", "testo")])
+        # dal 9/12 (2.4.0) i canali si scelgono da un elenco, anche piu' d'uno, e la console ricorda quelli di adesso
+        self.assertEqual([(c["id"], c["tipo"], c.get("ricorda")) for c in azioni["certificato-ascolto"]["chiede"]],
+                         [("canali", "canali", True)])
         self.assertNotIn("collaudo", azioni["certificato-ascolto"])           # cambia il TAK Server: non e' un collaudo
 
 

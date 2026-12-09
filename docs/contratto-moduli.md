@@ -22,7 +22,8 @@ versione nuova è compatibile con lo stack (`versione.prova`), prima di proporla
 programma si aggiorna una versione principale alla volta (`versione.novita.passo`). Il formato 15 permette a un
 pulsante di dire che è una prova del suo modulo (`collaudo`) e a un file da scaricare di restare anche quando il
 pulsante non riesce (`consegna.sempre`). Il formato 16 permette a una pagina dietro al login di dire dove si chiede
-un account (`registrazione`). Ogni formato tiene tutto quello dei precedenti. Una
+un account (`registrazione`). Il formato 17 permette a un campo `canali` di un pulsante di farsi ricordare
+(`ricorda`). Ogni formato tiene tutto quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
@@ -366,6 +367,20 @@ percorso chi non ha ancora un account lo chiede. Il percorso inizia con `/` e de
 o coperto da uno che finisce con `*`). Con quel modulo installato, la pagina del login mostra il collegamento
 "Hai bisogno di un account? Registrati." che porta li' (file `login/takit-registrazione.yaml`, scritto dal motore);
 senza, il collegamento non c'e'. In un profilo la puo' avere una pagina sola. Oggi: il portale, `/request-access`.
+
+### I canali scelti da un elenco, e ricordati (formato 17)
+
+Nei campi `canali` (di qualunque formato) la console propone i canali che esistono: una casella per ognuno, più una
+riga per scriverne uno che nell'elenco non c'è. I canali che esistono sono i gruppi del login che iniziano con
+`tak_` (li crea TAK Portal), senza quelli dei ruoli (`tak_ROLE_...`): li rilegge il giro di guardia, ogni cinque
+minuti (`strumenti/canali.py`). Se non si sanno (login spento, elenco più vecchio di mezz'ora) il campo torna una
+riga da scrivere. Al file del pulsante arriva sempre la stessa riga: i canali separati da una virgola.
+
+Dal formato 17 un campo `canali` di un pulsante può dire **`"ricorda": true`**: la console mette da parte la
+risposta dell'ultima volta in cui il pulsante è riuscito e la ripropone già segnata. Va bene per i pulsanti che
+dicono in quali canali sta **una** cosa, dove ripremere vuol dire cambiarli (il certificato della rete radio). Non
+per quelli che ogni volta parlano di una cosa diversa (un altro server federato). Oggi: `rete-radio`,
+"Certificato per i gateway in ascolto".
 
 ## Cosa arriverà nei prossimi formati
 

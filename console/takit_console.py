@@ -48,6 +48,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE_STACK = os.path.dirname(QUI)
 sys.path.insert(0, os.path.join(RADICE_STACK, "strumenti"))
 import aggiornamenti  # noqa: E402
+import canali  # noqa: E402
 import controlla  # noqa: E402
 import copie as backup  # noqa: E402
 import misure as macchina  # noqa: E402  (qui dentro "misure" sono gia' quelle della salute dei moduli)
@@ -88,7 +89,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.3.1"
+VERSIONE = "2.4.0"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -557,6 +558,20 @@ def genera_stato(imp: Impianto) -> dict:
     # stack" restava anche dopo aver aggiornato: un modulo aggiornato corregge la sua nota, lo stack non lo faceva.)
     # Un conto senza versione, scritto da uno stack di prima, non si sa a che cosa si riferisce: non si mostra.
     versione_adesso = macchina.versione_dello_stack(imp.radice)
+    # (2.4.0) l'ultima risposta dei campi "canali" che la scheda dice di ricordare: la pagina la ripropone segnata
+    ricordati = canali.ricordati(imp)
+
+    def campi_di(mid: str, m: dict, a: dict) -> List[dict]:
+        campi = []
+        for c in chiede_di(m, a):
+            campo = {k: c[k] for k in ("id", "nome", "descrizione", "tipo", "esempio") if k in c}
+            if c.get("ricorda") is True and c["tipo"] == "canali":
+                r = canali.ricordato(ricordati, mid, a["id"], c["id"])
+                if r and not difetto_del_campo("canali", r):
+                    campo["risposta"] = r
+            campi.append(campo)
+        return campi
+
     conto = trovati.get("stack") if isinstance(trovati.get("stack"), dict) else {}
     try:
         stack_nuove = max(0, int(conto.get("nuove") or 0)) if versione_adesso and conto.get("versione") == versione_adesso else 0
@@ -589,8 +604,7 @@ def genera_stato(imp: Impianto) -> dict:
             "dati": [d["nome"] for d in m["dati"]], "segreti": len(m["segreti"]),
             "azioni": [{"id": a["id"], "nome": a["nome"], "descrizione": a["descrizione"],
                         "evidenza": bool(a.get("evidenza")), "conferma": a.get("conferma") or "",
-                        "chiede": [{k: c[k] for k in ("id", "nome", "descrizione", "tipo", "esempio") if k in c}
-                                   for c in chiede_di(m, a)],
+                        "chiede": campi_di(mid, m, a),
                         "consegna": consegna_di(m, a, imp.dominio), "ogni_notte": ogni_notte(m, a),
                         "riceve": riceve_di(m, a),
                         # quanto puo' durare, se si e' detto (formato 9): la pagina lo dice per quelli lunghi
@@ -621,6 +635,9 @@ def genera_stato(imp: Impianto) -> dict:
         "radice": imp.radice, "impianto": imp.file or "",
         "fermo": bool(errori), "errori": errori[:30], "avvisi": list(s.avvisi)[:30],
         "moduli": moduli, "esiti": esiti, "giro": giro_in_corso(imp), "prima_installazione": prima_installazione(imp),
+        # (2.4.0) i canali del TAK Server che esistono (i gruppi "tak_" del login), letti dall'ultimo giro di guardia:
+        # nei campi "canali" la pagina li fa scegliere da un elenco. Vuoto: non si sanno, si scrivono a mano
+        "canali": canali.noti(imp),
         # i controlli del server fatti dall'ultimo giro di sorveglianza (vigilanza.py), e la pausa degli avvisi
         "controlli": [x for x in (sorvegliato.get("server") or []) if isinstance(x, dict) and x.get("id")][:20],
         "controllati": int(sorvegliato.get("quando") or 0),
@@ -1014,6 +1031,13 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     # i segreti si rileggono: un pulsante puo' averne cambiati (un ripristino rimette quelli del backup)
     nascosti.update({f"dopo {n}": v for n, v in leggi_segreti(imp).items()})
     uscita = nascondi_segreti(uscita, nascosti)
+    if codice == 0:
+        # (2.4.0) i campi "canali" che la scheda dice di ricordare: riuscito il pulsante, quelli sono i canali di adesso
+        try:
+            canali.ricorda(imp, mid, aid, {c["id"]: campi[c["id"]] for c in chiede
+                                           if c.get("ricorda") is True and c["tipo"] == "canali"})
+        except OSError:
+            pass
     if di_notte and codice == 0 and not uscita.strip():
         # di notte un pulsante che non aveva niente da fare non dice niente, e non lascia un risultato:
         # nella console restano solo le notti in cui e' successo qualcosa
@@ -1668,6 +1692,9 @@ def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Option
     mette in coda "Libera spazio sul disco", una volta al giorno. Lo esegue chi lavora, e nella console resta il risultato,
     premuto da "lo stack, da solo". Non preme nulla a server appena acceso, subito dopo un altro rimedio, oltre
     tre volte in un giorno, o mentre la console sta gia' facendo un lavoro."""
+    # (2.4.0) a ogni giro si rileggono dal login i canali che esistono, per farli scegliere nei campi "canali".
+    # Prima di tutto il resto: vale anche quando la guardia poi non preme nulla. Non solleva mai.
+    canali.aggiorna(imp)
     s = carica_stack(imp)
     if s.errori:
         print("ERRORE: le schede hanno errori: la guardia non preme nulla.")

@@ -430,6 +430,15 @@ e mostra, ma l'avviso resta nella console.
 Nella pagina di un pezzo così il pulsante con `id` `attiva` c'è solo quando non è in uso, quello con `id`
 `disattiva` solo quando lo è: sono i due nomi riservati a questo (vedi `contratto-moduli.md`).
 
+**I canali si scelgono da un elenco** (`2.4.0`, 9/12/2026). Dove un pulsante chiede dei canali del TAK Server la
+pagina mostra una casella per ogni canale che esiste (i gruppi `tak_` del portale, riletti dal login a ogni giro di
+guardia: un gruppo appena creato compare entro cinque minuti) e una riga per scriverne uno che non c'è ancora. Se
+l'elenco non si sa, resta la riga da scrivere di prima. "Certificato per i gateway in ascolto" della rete radio
+accetta più canali e ritrova segnati quelli dell'ultima volta riuscita: per cambiarli si ripreme. La prima volta
+dopo l'aggiornamento non c'è niente di segnato, anche se un canale era già stato dato: la console comincia a
+ricordare da adesso. Gli altri pulsanti che chiedono **un** canale (certificato di un programma, Node-RED) restano
+con la riga da scrivere.
+
 **Il codice per chi amministra e il limite alle password sbagliate** (`2.3.0`, 7/12/2026). Presi da infra-TAK come
 idee (la sua impostazione "Hardened" e fail2ban), fatti con quello che Authentik ha già:
 

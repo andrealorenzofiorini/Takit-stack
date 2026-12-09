@@ -13,7 +13,11 @@
 # altrimenti quelli registrati qui (guida, 9.6). Per questo un programma non deve chiamarsi come un utente del
 # portale. Non e' mai amministratore.
 #
-# Ogni programma fatto da qui ha un file in $PROGRAMMI: il canale (riga 1), che cosa fa nel canale (riga 2:
+# Dal 9/12/2026 registra_il_programma accetta anche piu' canali ("Squadra, Direzione": la stessa opzione ripetuta,
+# come dice la guida per usermod e certmod); lo usa la rete radio. Con un canale solo il comando e' quello di sempre.
+#
+# Ogni programma fatto da qui ha un file in $PROGRAMMI: il canale (riga 1; se sono piu' d'uno, separati da una
+# virgola e uno spazio: un canale non puo' contenere virgole), che cosa fa nel canale (riga 2:
 # entrambi, scrive, legge; manca nei programmi fatti fino al 20/11/2026, che leggono e scrivono) e chi l'ha
 # chiesto (riga 3: vuota per il pulsante del TAK Server, "flussi" per Node-RED). "<nome>.tolto" accanto vuol dire
 # che gli e' stato tolto l'accesso.
@@ -118,10 +122,34 @@ crea_il_programma() {
   mkdir -p "$PROGRAMMI" && chmod 700 "$PROGRAMMI"
 }
 
-# Registra il programma nel TAK Server, in un solo canale; sostituisce i canali che aveva prima.
-# registra_il_programma NOME CANALE [entrambi|scrive|legge] [chi]
+# I canali scritti in una riga ("Squadra, Direzione") diventano l'elenco CANALI_LETTI, senza spazi intorno e senza
+# doppioni (maiuscole e minuscole contano come nel TAK Server, ma lo stesso nome scritto due volte e' uno). Da 1 a 10,
+# ognuno scritto come un canale: altrimenti PROGRAMMA_DIFETTO dice perche' e restituisce 1.
+CANALI_MASSIMI=10
+canali_scritti() {
+  local riga=${1:-} pezzo c gia
+  local -a pezzi=()
+  CANALI_LETTI=()
+  PROGRAMMA_DIFETTO=""
+  IFS=',' read -r -a pezzi <<< "$riga"
+  for pezzo in "${pezzi[@]}"; do
+    c=$(printf '%s' "$pezzo" | sed 's/^ *//; s/ *$//')
+    canale_del_programma_valido "$c" || return 1
+    for gia in "${CANALI_LETTI[@]}"; do
+      [ "${gia,,}" = "${c,,}" ] && { PROGRAMMA_DIFETTO="il canale \"$c\" è scritto due volte."; return 1; }
+    done
+    CANALI_LETTI+=("$c")
+  done
+  if [ "${#CANALI_LETTI[@]}" -lt 1 ] || [ "${#CANALI_LETTI[@]}" -gt "$CANALI_MASSIMI" ]; then
+    PROGRAMMA_DIFETTO="i canali devono essere da uno a $CANALI_MASSIMI."; return 1
+  fi
+}
+
+# Registra il programma nel TAK Server, in uno o piu' canali; sostituisce i canali che aveva prima.
+# registra_il_programma NOME CANALE[, CANALE...] [entrambi|scrive|legge] [chi]
 registra_il_programma() {
-  local nome=$1 canale=$2 direzione=${3:-entrambi} chi=${4:-} opzione comando registrato=""
+  local nome=$1 canale=$2 direzione=${3:-entrambi} chi=${4:-} opzione comando registrato="" i
+  local -a ambiente=()
   PROGRAMMA_DIFETTO=""
   case "$direzione" in
     entrambi) opzione=-g ;;
@@ -129,9 +157,18 @@ registra_il_programma() {
     legge) opzione=-og ;;
     *) PROGRAMMA_DIFETTO="non so che cosa vuol dire \"$direzione\" per un programma."; return 1 ;;
   esac
-  comando='cd /opt/tak && java -jar utils/UserManager.jar certmod '"$opzione"' "$CANALE" "certs/files/$NOME.pem"'
+  canali_scritti "$canale" || return 1
+  # il primo canale come sempre ($CANALE); gli altri con la stessa opzione ripetuta ($CANALE_2, $CANALE_3...)
+  comando='cd /opt/tak && java -jar utils/UserManager.jar certmod '"$opzione"' "$CANALE"'
+  ambiente=(-e NOME="$nome" -e CANALE="${CANALI_LETTI[0]}")
+  for ((i = 1; i < ${#CANALI_LETTI[@]}; i++)); do
+    comando="$comando $opzione \"\$CANALE_$((i + 1))\""
+    ambiente+=(-e "CANALE_$((i + 1))=${CANALI_LETTI[$i]}")
+  done
+  comando="$comando"' "certs/files/$NOME.pem"'
+  canale=$(printf '%s, ' "${CANALI_LETTI[@]}"); canale=${canale%, }
   for _ in 1 2 3; do
-    if "$D" exec -e NOME="$nome" -e CANALE="$canale" "$SERVER" bash -c "$comando" >/dev/null 2>&1; then
+    if "$D" exec "${ambiente[@]}" "$SERVER" bash -c "$comando" >/dev/null 2>&1; then
       registrato=si; break
     fi
     sleep "${TAKIT_ATTESA_PARTI:-10}"
@@ -187,7 +224,12 @@ elenco_dei_programmi() {
     chi=""
     [ "$(sed -n 3p "$f")" = "flussi" ] && chi=", per Node-RED"
     if [ -f "$f.tolto" ]; then echo "  - $n: accesso tolto$chi"
-    else echo "  - $n: canale \"$(head -n 1 "$f")\" ($(cosa_fa_il_programma "$n")$chi)"; fi
+    else
+      case "$(head -n 1 "$f")" in
+        *,*) echo "  - $n: canali \"$(head -n 1 "$f" | sed 's/, /", "/g')\" ($(cosa_fa_il_programma "$n")$chi)" ;;
+        *) echo "  - $n: canale \"$(head -n 1 "$f")\" ($(cosa_fa_il_programma "$n")$chi)" ;;
+      esac
+    fi
   done
   [ -n "$trovati" ] || echo "  (nessun programma creato da questa console)"
 }

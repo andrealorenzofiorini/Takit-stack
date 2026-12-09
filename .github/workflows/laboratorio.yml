@@ -9,7 +9,7 @@ name: Laboratorio automatico
 
 on:
   push:
-    branches: [main, collegamento, rifiniture, due-uno, guida, posta-moduli, da-infratak, elenco-memoria]
+    branches: [main, collegamento, rifiniture, due-uno, guida, posta-moduli, da-infratak, elenco-memoria, canali-a-scelta]
 
 permissions:
   contents: read
@@ -313,6 +313,12 @@ jobs:
           $PREMI identita riaccendi-codice | tee /tmp/riaccendi-codice.txt
           grep -q "✔ Riacceso" /tmp/riaccendi-codice.txt
           sudo python3 /opt/takit-stack/prove/secondo_fattore.py riacceso
+
+      # (9/12/2026, 2.4.0) i canali che nella console si scelgono da un elenco: i gruppi "tak_" del login, letti come
+      # li legge il giro di guardia. Qui il login e' vero.
+      - name: I canali da scegliere, letti dal login
+        run: |
+          sudo python3 /opt/takit-stack/prove/canali_dal_login.py --impianto /etc/takit-stack/impianto.json
 
       - name: Backup, attivato, fatto e verificato
         run: |

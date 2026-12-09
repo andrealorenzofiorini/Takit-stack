@@ -525,7 +525,8 @@ class Schede(unittest.TestCase):
                              ("flussi", {"memoria_mb": 600, "minuti": 10, "di_notte": True}), ("rete-radio", None)):
             with open(os.path.join(RADICE, "moduli", mid, "modulo.json")) as f:
                 scheda = json.load(f)
-            self.assertEqual(scheda["formato"], {"ingresso": 13, "portale": 16}.get(mid, 15))    # collaudo: 15; richiesta di un account: 16
+            # collaudo: 15; richiesta di un account: 16; canali ricordati: 17
+            self.assertEqual(scheda["formato"], {"ingresso": 13, "portale": 16, "rete-radio": 17}.get(mid, 15))
             prova = scheda["versione"]["prova"]
             self.assertEqual((prova["file"], prova.get("a_fondo")), ("prova/prova-versione.sh", a_fondo))
             self.assertLessEqual(prova["minuti"], 5)                      # il controllo e' leggero: tutti insieme stanno

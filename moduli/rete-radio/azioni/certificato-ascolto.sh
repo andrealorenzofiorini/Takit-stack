@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Il certificato con cui la rete radio parla con il TAK Server per i gateway di cui converte i dati.
-# Riceve una riga: il canale.
+# Riceve una riga: il canale, o piu' canali separati da una virgola (dal 9/12/2026: nella console si scelgono da un
+# elenco, e ripremendo si cambiano; i canali di adesso sono quelli dell'ultima volta riuscita).
 #
 # Sono di due tipi. Dalla 1.27.0 di mesh2tak un gateway di questa rete puo' affidare la conversione al server (dalla
 # 1.28.0 ogni gateway nuovo nasce cosi'): il Raspberry manda i pacchetti della radio, la rete radio li converte e
@@ -8,9 +9,10 @@
 # 1.23.0 c'e' il gateway "in ascolto", che lavora per un altro server e qui manda solo una copia dei pacchetti.
 # In tutti e due i casi il convertitore ha bisogno di un certificato suo, uno per tutti i gateway.
 # Lo crea e lo registra il TAK Server come con "Crea il certificato per un programma"
-# (moduli/nucleo-tak/servizi/programmi.sh): script ufficiale del pacchetto, un solo canale, mai amministratore.
+# (moduli/nucleo-tak/servizi/programmi.sh): script ufficiale del pacchetto, solo i canali scelti, mai amministratore.
 # Poi lo passa a mesh2tak con il suo comando (certificato-convertitore), che lo mette dove lo legge solo il servizio
-# dei convertitori. Si puo' premere di nuovo: rimette il canale scritto adesso.
+# dei convertitori. Si puo' premere di nuovo: rimette i canali scelti adesso, al posto di quelli di prima.
+# Con piu' canali le radio compaiono in tutti, e alle radio va quello che si scrive in ognuno.
 #
 # Nel canale scrive e legge. Legge per due motivi. Primo: quello che dal TAK Server va alle radio (chat, segnaposti,
 # allarmi) il convertitore lo riceve leggendo; con la sola scrittura, com'era fino alla alfa.55, dal TAK Server alle
@@ -37,18 +39,29 @@ fine() { echo; echo "== In breve"; echo "ERRORE: $1"; shift; for r in "$@"; do e
 grep -q '"certificato-convertitore"' "$PROGRAMMA" \
   || fine "la rete radio installata non sa ancora convertire i dati dei gateway: serve mesh2tak 1.23.0 o successiva." \
           "Aggiornala dalla sua pagina (\"Aggiorna il server\") e premi di nuovo."
-canale_del_programma_valido "${CANALE:-}" || fine "$PROGRAMMA_DIFETTO" \
+canali_scritti "${CANALE:-}" || fine "$PROGRAMMA_DIFETTO" \
   "Per un gruppo del portale che si chiama \"tak_Squadra\" il canale è \"Squadra\"."
+CANALE=$(printf '%s, ' "${CANALI_LETTI[@]}"); CANALE=${CANALE%, }
+if [ "${#CANALI_LETTI[@]}" -gt 1 ]; then
+  DOVE="nei canali \"$(printf '%s' "$CANALE" | sed 's/, /", "/g')\""; SOLO="nei soli canali"
+else
+  DOVE="nel canale \"$CANALE\""; SOLO="nel solo canale"
+fi
 command -v openssl >/dev/null 2>&1 || fine "su questo server manca openssl."
 "$D" inspect "$SERVER" >/dev/null 2>&1 || fine "il TAK Server non è acceso: prima va acceso dalla sua pagina."
 [ -s "$FILES/ca.pem" ] || fine "non trovo l'autorità del TAK Server: il TAK Server è installato?"
 
 echo "== Certificato per convertire i dati dei gateway (programma \"$NOME\")"
 if certificato_del_programma_presente "$NOME" && [ -f "$PROGRAMMI/$NOME" ]; then
-  echo "  il programma esiste già: gli rimetto il canale e ridò il certificato alla rete radio"
+  prima=$(head -n 1 "$PROGRAMMI/$NOME" 2>/dev/null)
+  if [ -n "$prima" ] && [ "$prima" != "$CANALE" ] && [ ! -f "$PROGRAMMI/$NOME.tolto" ]; then
+    echo "  il programma esiste già, in \"$(printf '%s' "$prima" | sed 's/, /", "/g')\": cambio i canali e ridò il certificato alla rete radio"
+  else
+    echo "  il programma esiste già: gli rimetto i canali e ridò il certificato alla rete radio"
+  fi
 fi
 crea_il_programma "$NOME" || fine "$PROGRAMMA_DIFETTO"
-echo "  lo registro nel TAK Server, nel canale \"$CANALE\": scrive e legge..."
+echo "  lo registro nel TAK Server, $DOVE: scrive e legge..."
 registra_il_programma "$NOME" "$CANALE" entrambi rete-radio || fine "$PROGRAMMA_DIFETTO" \
   "Premi di nuovo il pulsante: il certificato c'è già, riprova solo la registrazione."
 
@@ -82,12 +95,12 @@ fi
 echo
 echo "== In breve"
 echo "✔ La rete radio ha il certificato per convertire i dati dei gateway, valido fino al $(scadenza "$FILES/$NOME.pem")."
-echo "✔ Nel TAK Server il programma \"$NOME\" scrive e legge nel solo canale \"$CANALE\". Non è amministratore."
+echo "✔ Nel TAK Server il programma \"$NOME\" scrive e legge $SOLO \"$(printf '%s' "$CANALE" | sed 's/, /", "/g')\". Non è amministratore."
 echo "  Legge per portare alle radio quello che arriva dal TAK Server, e per non ripetere chi è già collegato via internet."
 echo "== Come si usa"
 echo "  Adesso, nella pagina della rete, si può approvare un gateway nuovo (i suoi dati li converte questo server),"
 echo "  passare al server un gateway già presente (\"Gestisci il Raspberry\", \"Chi converte\"), o approvarne uno"
 echo "  che \"chiede solo di essere ascoltato\"."
-echo "  Le radio che sentono compaiono sulla mappa di chi, nel portale, è in un gruppo che porta a \"$CANALE\","
+echo "  Le radio che sentono compaiono sulla mappa di chi, nel portale, è in un gruppo che porta a \"$(printf '%s' "$CANALE" | sed 's/, /", "/g')\","
 echo "  e quello che quelle persone scrivono dal TAK Server arriva alle radio."
 exit 0

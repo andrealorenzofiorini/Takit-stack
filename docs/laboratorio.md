@@ -1765,3 +1765,17 @@ Se qualcosa non torna: Rete radio, "Mostra il registro", e sul Raspberry `sudo j
 Per tornare indietro su quel gateway: scheda, "Gestisci il Raspberry", "Chi converte per il TAK Server i dati delle
 radio", "Questo Raspberry, con il suo certificato" (il certificato si carica nella stessa finestra, "Certificato del
 TAK Server").
+
+## I canali scelti da un elenco (`2.4.0`, dal 9/12/2026)
+
+Da provare su takit lab dopo l'aggiornamento:
+
+1. Riepilogo, "Aggiorna tutto". Aspetta cinque minuti (il primo giro di guardia rilegge i canali).
+2. Rete radio, "Certificato per i gateway in ascolto". Atteso: una casella per ogni gruppo `tak_` del portale, con
+   il nome senza `tak_`; niente di segnato la prima volta. Segna il canale di sempre e premi "Procedi". Atteso: come
+   prima, "scrive e legge nel solo canale".
+3. Riapri il pulsante: atteso il canale di prima gia' segnato.
+4. **Piu' canali (mai provato con un TAK Server vero)**: segnane due e premi. Atteso: "scrive e legge nei soli
+   canali ...". Se invece dice "il TAK Server non l'ha registrato", i canali di prima sono rimasti: segnalo, e intanto
+   si usa un canale solo.
+5. Nel portale crea un gruppo nuovo: entro cinque minuti compare tra le caselle.

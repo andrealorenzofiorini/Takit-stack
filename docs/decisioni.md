@@ -1720,3 +1720,43 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   2026.11; l'avviso dopo un giorno intero senza codice (al banco sì, su un server no).
 - Pubblicata su `main` il 9/12/2026, su decisione di Andrea ("Fai una sola pubblicazione con dentro tutto gli
   aggiornamenti"), dopo il giro riuscito.
+
+**I canali scelti da un elenco: `2.4.0` (9/12/2026), sul ramo `canali-a-scelta`.**
+
+- Andrea, 9/12, davanti a "Certificato per i gateway in ascolto": "non posso scegliere il/i gruppi da assegnare da un
+  elenco a discesa? e poterli modificare nel tempo?".
+- Che cos'e': nei campi `canali` la pagina mostra una casella per ogni canale che esiste, piu' una riga per uno che
+  non c'e' ancora. I canali che esistono sono i gruppi `tak_` del login (TAK Portal), senza i ruoli: li rilegge il
+  giro di guardia con la chiave con cui lo stack gestisce il login (`strumenti/canali.py`); il servizio web la chiave
+  non la vede. Formato 17 delle schede: `"ricorda": true` su un campo `canali`.
+- La rete radio: il pulsante del certificato accetta piu' canali (la stessa opzione di `certmod` ripetuta) e
+  ritrova segnati quelli dell'ultima volta riuscita. Ripremuto, li sostituisce.
+- Scelte fatte scrivendola:
+  - caselle e non un menu a discesa: se ne scelgono piu' d'uno, e su un telefono un menu a scelta multipla si usa
+    male;
+  - l'elenco si rilegge ogni cinque minuti e non all'apertura del pulsante: chi serve la pagina non ha la chiave del
+    login, e non la deve avere. Per un gruppo appena creato resta la riga da scrivere;
+  - "ricorda" lo chiede la scheda, campo per campo: nella federazione ogni volta si parla di un altro server, e
+    ritrovare segnati i canali di quello di prima sarebbe sbagliato;
+  - un modulo alla volta: "Crea il certificato per un programma" e Node-RED restano con un canale scritto a mano.
+- Provato: prove al banco (login finto, pagina aperta in un browser con un elenco finto); nel laboratorio automatico
+  l'elenco letto dal login vero. **Non provato: piu' canali su un TAK Server vero** (`certmod -g A -g B`: lo dice la
+  guida, qui non c'e' un TAK Server per provarlo). Se il TAK Server lo rifiuta il pulsante si ferma e i canali di
+  prima restano: con un canale solo il comando e' quello di sempre.
+- In `main` dal 9/12 sera: Andrea, "Cerchiamo di non avere troppi rami aperti. Quelli conclusi direi che possono
+  tornare nel principale".
+- **Per il ramo `hub-icaro`** (ancora aperto, di un'altra sessione): anche li' c'e' un "formato 17" delle schede,
+  per un'altra cosa (`pagina.altre`). Il 17 adesso e' questo, dei canali ricordati: al rientro in `main` quello di
+  `hub-icaro` diventa il **18** (`strumenti/controlla.py`, la sua scheda, le sue prove e `contratto-moduli.md`).
+
+**I rami: pochi e corti (9/12/2026).**
+
+- Andrea, 9/12: "Cerchiamo di non avere troppi rami aperti. Quelli conclusi direi che possono tornare nel
+  principale, no? O e' meglio lasciare molti rami come stiamo facendo ora?".
+- Regola: un ramo per un lavoro non finito; quando e' provato e Andrea lo decide entra in `main` e **il ramo si
+  cancella subito**. Un ramo gia' entrato che resta non serve a niente e fa credere che ci sia lavoro in sospeso; due
+  rami aperti a lungo finiscono per pestarsi (vedi sopra: due "formato 17").
+- Fatto il 9/12: cancellati i rami gia' tutti in `main` (`collegamento`, `da-infratak`, `due-uno`, `elenco-memoria`,
+  `guida`, `posta-moduli`, `rete-radio-due-sensi`, `rifiniture`, `tre-zero`, `canali-a-scelta`) e
+  `rete-radio-ascolto-legge` (superato: le sue due modifiche sono in `main` dalla `2.1.3`). Resta solo `hub-icaro`.
+  In mesh2tak cancellati i rami di prova `prove/...` gia' pubblicati.

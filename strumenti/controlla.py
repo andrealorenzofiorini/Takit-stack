@@ -25,8 +25,8 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 16               # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 17               # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)  # i formati che si leggono: le schede dei formati vecchi restano valide
 # dal formato 12 (21/11/2026) i servizi di un modulo possono dire in quali file scrivono i loro registri, oltre a quello
 # che mostrano Docker o systemd ("servizi.registri": file dentro la cartella dei dati del modulo, anche con * e ?). Li
 # legge "Mostra solo gli errori": il TAK Server scrive i suoi errori nei file, non nell'uscita del contenitore, e senza
@@ -134,6 +134,11 @@ TIPI_CAMPO_FORMATO_7 = ("password", "utente", "email", "indirizzi", "riga")
 # base64 separati da una virgola, che arrivano al file del pulsante su una riga. "canali": da 1 a 10 canali del TAK
 # Server, separati da una virgola, scritti come nel TAK Server (con gli spazi).
 TIPI_CAMPO_FORMATO_10 = ("certificato", "canali")
+# Dal formato 17 (9/12/2026) un campo "canali" di un pulsante puo' dire "ricorda": true. La console mette da parte
+# l'ultima risposta andata a buon fine e la ripropone gia' segnata: serve ai pulsanti che dicono in quali canali
+# sta UNA cosa (un certificato), dove ripremere vuol dire cambiarli. Non a quelli che ogni volta parlano di una cosa
+# diversa (un altro server federato): li' la risposta di prima sarebbe quella di un altro.
+# (I canali che esistono la pagina li fa scegliere da un elenco in ogni campo "canali", di qualunque formato.)
 TIPI_CAMPO_DA_CONSERVARE = ("testo", "nome", "paese")     # quelli che si possono chiedere all'installazione
 CAMPI_MASSIMI = 8
 CHIAVI_CAMPO = ("id", "nome", "descrizione", "tipo", "esempio")
@@ -290,7 +295,7 @@ def almeno(m: dict, formato: int) -> bool:
     return isinstance(f, int) and not isinstance(f, bool) and f in FORMATI and f >= formato
 
 
-def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO) -> List[str]:
+def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO, ricorda: bool = False) -> List[str]:
     """Quello che la console chiede all'amministratore prima di lanciare un'azione o un'installazione (formato 4)."""
     if not isinstance(chiede, list) or not 1 <= len(chiede) <= CAMPI_MASSIMI:
         return [f"{qui}: 'chiede' deve essere un elenco da 1 a {CAMPI_MASSIMI} campi"]
@@ -302,7 +307,11 @@ def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO) -> L
             errori.append(f"{campo}: deve essere un oggetto")
             continue
         for k in sorted(c):
-            if k not in CHIAVI_CAMPO:
+            if k == "ricorda":
+                if not ricorda or c["ricorda"] is not True or c.get("tipo") != "canali":
+                    errori.append(f"{campo}: 'ricorda' (dal formato 17, solo nei pulsanti) si scrive solo come true, e "
+                                  "solo in un campo 'canali'")
+            elif k not in CHIAVI_CAMPO:
                 errori.append(f"{campo}: voce '{k}' non prevista in un campo")
         cid = c.get("id")
         if not isinstance(cid, str) or not RE_ID.match(cid):
@@ -423,7 +432,7 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
                               "puo' lavorare (senza, 15 come tutti)")
         if "chiede" in a and "chiede" in permesse:
             tipi = TIPI_CAMPO + (TIPI_CAMPO_FORMATO_7 if almeno(m, 7) else ()) + (TIPI_CAMPO_FORMATO_10 if almeno(m, 10) else ())
-            errori += _controlla_chiede(qui, a["chiede"], tipi)
+            errori += _controlla_chiede(qui, a["chiede"], tipi, ricorda=almeno(m, 17))
         if "consegna" in a and "consegna" in permesse:
             errori += _controlla_consegna(qui, a["consegna"], almeno(m, 10), almeno(m, 11), almeno(m, 15))
         if "riceve" in a and "riceve" in permesse:

@@ -48,6 +48,9 @@ coda della console e dagli stessi controlli della pagina.
     2026.11 per la strada di chi amministra ("Prova la versione nuova su una copia", poi "Aggiorna alla versione
     nuova"): la prova sulla copia deve misurare la memoria, e dopo l'aggiornamento l'elenco deve rispondere ancora
     dalla memoria. Poi, sulla 2026.11, di nuovo il codice per chi amministra e il limite alle password sbagliate.
+13. **I canali da scegliere** (dal 9/12/2026, `2.4.0`): `prove/canali_dal_login.py` crea nel login vero tre gruppi
+    (un canale, un ruolo, uno che non c'entra), fa quello che fa il giro di guardia e controlla che nello stato
+    della console ci sia solo il canale, senza `tak_`, e che tolto il gruppo sparisca.
 
 ## Che cosa non può provare
 

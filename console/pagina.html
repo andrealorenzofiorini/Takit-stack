@@ -149,6 +149,10 @@ button:focus-visible,summary:focus-visible,a:focus-visible,[tabindex]:focus-visi
 .campi input:focus-visible{outline:3px solid var(--accento);outline-offset:2px}
 .campi .mostra{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-weight:400;color:var(--testo2)}
 .campi .mostra input{width:18px;height:18px;accent-color:var(--accento)}
+.campi fieldset.scelte{border:0;padding:0;margin:12px 0 0;min-width:0}.campi fieldset.scelte:first-child{margin-top:0}
+.campi fieldset.scelte legend{font-weight:600;padding:0;margin:0 0 2px}
+.campi fieldset.scelte .mostra{margin:0;padding:9px 0;min-height:26px;color:var(--testo);overflow-wrap:anywhere}
+.campi fieldset.scelte .elenco{max-height:34em;overflow-y:auto;border:1px solid var(--bordo);border-radius:10px;background:var(--carta);padding:2px 12px;margin-top:6px}
 .campi p{margin:8px 0 0}.campi p.sopra{margin:0 0 14px}
 .campi input.corto{max-width:7em;text-transform:uppercase}
 .campi input::placeholder{text-transform:none;color:var(--tenue)}
@@ -1198,7 +1202,9 @@ const REGOLA_TESTI="Si scrive tutto senza lettere accentate: solo lettere, cifre
    restano nella pagina; gli altri campi sono dati che restano, e si ritrovano gia' scritti la volta dopo */
 function apriCampi(zona,m,a,ritorno){
   campiAperti=true;zona.className="campi";zona.hidden=false;
-  const f=el("form");f.noValidate=true;f.autocomplete="off";const coppie=[],semplici=[],segrete=[],certificati=[];
+  const f=el("form");f.noValidate=true;f.autocomplete="off";const coppie=[],semplici=[],segrete=[],certificati=[],scelti=[];
+  /* (2.4.0) i canali del TAK Server che esistono, se la console li sa: nei campi "canali" si scelgono da un elenco */
+  const canaliNoti=stato&&stato.canali&&Array.isArray(stato.canali.noti)?stato.canali.noti:[];
   if(a.titolo)f.append(el("p","sopra",a.titolo));
   if(a.conferma)f.append(el("p","sbaglio sopra",a.conferma));
   /* la regola dei testi semplici si dice solo se i campi da scrivere sono tutti di quel genere: in un modulo che
@@ -1227,6 +1233,25 @@ function apriCampi(zona,m,a,ritorno){
         scelta.value="";area.focus();});
       certificati.push({c,i:area});
       const aiuto=((c.descrizione?c.descrizione+" ":"")+REGOLE_CAMPO.certificato).trim();f.append(el("p","tenue",aiuto));
+    }else if(c.tipo==="canali"&&canaliNoti.length){
+      /* i canali (2.4.0): una casella per ogni canale che esiste, gia' segnati quelli di adesso (l'ultima risposta
+         riuscita, se la scheda la fa ricordare, o quello che si era appena scelto). Un canale che nell'elenco non
+         c'e' (un gruppo creato da meno di cinque minuti) si puo' ancora scrivere a mano */
+      const prima=(scritti.has(base)?scritti.get(base):(c.risposta||"")).split(",").map(x=>x.trim()).filter(Boolean);
+      const bassi=new Set(canaliNoti.map(x=>x.toLowerCase())),haPrima=n=>prima.some(x=>x.toLowerCase()===n.toLowerCase());
+      const gruppo=el("fieldset","scelte");gruppo.append(el("legend",null,c.nome));
+      const elenco=el("div","elenco"),caselle=[];
+      for(const n of canaliNoti){const l=el("label","mostra"),v=el("input");v.type="checkbox";v.value=n;v.checked=haPrima(n);
+        l.append(v);l.append(n);elenco.append(l);caselle.push(v);}
+      gruppo.append(elenco);f.append(gruppo);
+      const fuori=prima.filter(x=>!bassi.has(x.toLowerCase()));
+      const altri=nuovo(base,"Un canale che non è nell'elenco (facoltativo)","text");altri.maxLength=128;
+      altri.autocapitalize="none";altri.setAttribute("autocorrect","off");altri.value=fuori.join(", ");
+      const letto=stato.canali.quando?" (letto "+quando(stato.canali.quando)+")":"";
+      f.append(el("p","tenue",((c.descrizione?c.descrizione+" ":"")+"L'elenco viene dai gruppi \"tak_\" del portale"+letto+
+        ". Un gruppo appena creato compare entro cinque minuti: intanto scrivilo qui sopra."+
+        (fuori.length?" Adesso c'è anche "+fuori.map(x=>"\""+x+"\"").join(", ")+", che tra i gruppi del portale non c'è.":"")).trim()));
+      scelti.push({c,caselle,altri});
     }else if(c.tipo==="password"){
       /* una password che esiste gia' (formato 7): si scrive una volta, com'e', e non resta nella pagina */
       const i=nuovo(base,c.nome,"password");i.maxLength=128;segrete.push({c,i});
@@ -1255,6 +1280,16 @@ function apriCampi(zona,m,a,ritorno){
       let v=x.i.value.trim().replace(/\s+/g," ");if(x.c.tipo==="paese")v=v.toUpperCase();
       if(!v)return sbaglia(x.c.nome+": va scritto.",x.i);
       x.i.value=v;campi[x.c.id]=v;scritti.set(x.i.id,v);
+    }
+    for(const x of scelti){
+      const visti=new Set(),tutti=[];
+      for(const n of [...x.caselle.filter(k=>k.checked).map(k=>k.value),...x.altri.value.split(",").map(s=>s.trim().replace(/\s+/g," ")).filter(Boolean)]){
+        if(!visti.has(n.toLowerCase())){visti.add(n.toLowerCase());tutti.push(n);}}
+      if(!tutti.length)return sbaglia(x.c.nome+": segnane almeno uno.",x.caselle[0]);
+      if(tutti.length>10)return sbaglia(x.c.nome+": al massimo dieci.",x.caselle[0]);
+      const valore=tutti.join(", ");
+      if(valore.length>128)return sbaglia(x.c.nome+": sono troppi per una volta sola, togline qualcuno.",x.caselle[0]);
+      campi[x.c.id]=valore;scritti.set(x.altri.id,valore);
     }
     for(const x of certificati){
       const letti=certificatiDa(x.i.value);
