@@ -17,7 +17,8 @@
 # radio non arriverebbe niente. Secondo: deve sapere chi e' gia' collegato al TAK Server via internet, per non
 # ripetere la copia arrivata dalla radio (un solo segnaposto per persona).
 # Che cosa va in aria lo decide sempre il Raspberry (solo pacchetti TAK, solo il canale della squadra, un tetto di
-# tempo radio suo); per un gateway in ascolto il convertitore non trasmette mai.
+# tempo radio suo). Per un gateway in ascolto il convertitore trasmette solo se quel gateway lo permette (mesh2tak
+# dalla 1.30.0, sul Raspberry '--inoltro-trasmette=si'): altrimenti ascolta soltanto.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}" "${TAKIT_SEGRETI:?}" "${TAKIT_DOMINIO:?}"
 QUI=$(cd "$(dirname "$0")" && pwd)

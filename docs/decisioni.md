@@ -1627,6 +1627,19 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
 - Provato: prove automatiche di mesh2tak con due TAK Server finti (dai due verso le radio, una volta sola lo stesso
   oggetto, senza permesso niente). Non provato con il Raspberry, le radio e i due TAK Server veri.
 
+**Revisione della 1.30.0 e mesh2tak 1.30.1 (9/12/2026).**
+
+- Andrea, 9/12: "Rivedi il lavoro fatto da opus e dimmi se cambi qualcosa", poi "Fai tutte le correzioni del caso".
+- In mesh2tak 1.30.1: lo stesso oggetto arrivato dai due server nello stesso istante non va piu' in aria due volte
+  (controllo del doppione nello stesso lucchetto della trasmissione); il tempo radio di gateway e altri server
+  insieme non supera il 10% di legge (agli altri il tempo impostato solo fin dove resta spazio: 3 e 3, 8 e 2).
+- Nello stack: solo il commento del pulsante del certificato, che diceva ancora "per un gateway in ascolto il
+  convertitore non trasmette mai".
+- Da sapere, e scritto nella guida: con `--inoltro-trasmette=si` le prove su takit lab non sono piu' silenziose.
+  Quello che si scrive nel canale del certificato va in aria sulle radio vere.
+- Controllato: la regola "una volta sola" tiene anche con i contrassegni che ogni TAK Server aggiunge al messaggio
+  (provato con la libreria vera). Resta non provato con Raspberry, radio e TAK Server veri.
+
 **2.3.1: l'elenco di utenti e gruppi torna a rispondere dalla memoria con Authentik 2026.11 (9/12/2026).**
 
 - Come è venuto fuori. Andrea, 9/12: "Rivedi il lavoro fatto da opus e dimmi se cambi qualcosa". Rileggendo il
@@ -1693,3 +1706,17 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   flusso dell'elenco finirebbe nella memoria dell'elenco: un rifiuto dato a nome e password giusti resta finché
   l'elenco non riparte (lo documenta anche infra-TAK), cioè mezz'ora di blocco diventerebbe un blocco senza fine. E
   nel laboratorio automatico non c'è il TAK Server per provarlo. Serve prima un modo di svuotare quella memoria.
+- Provato (giro 48278109150 sul commit `200ce8d`): 1202 prove al banco; laboratorio automatico, 26 minuti. Sulla
+  2026.8.7: "Controlla l'elenco" dice che risponde dalla memoria, 4 millesimi di secondo; il giro di sorveglianza
+  chiede al login vero chi amministra e chi ha il codice. Poi il login sale alla **2026.11.0** per la strada di chi
+  amministra: la prova sulla copia misura la memoria (4 millesimi) e dà la versione per compatibile; dopo
+  l'aggiornamento l'elenco risponde dalla memoria (nel suo registro "authenticated from session", 0 millesimi,
+  nessun "skipping bind cache"); akadmin configura il codice dal QR, uno sbagliato non entra, chi non amministra
+  entra con la sola password, dopo cinque password sbagliate il login si ferma per quel nome e per akadmin no; la
+  sorveglianza dice "Non ha ancora configurato il codice: akadmin" e poi "Chi amministra ha il codice (1 su 1)".
+  Due giri: il primo si è fermato nel programma di prova (la password dell'utente di prova, vedi sopra).
+- Non provato: il passaggio dalla `2.3.0` alla `2.3.1` su un login già alla 2026.11 con il TAK Server e il portale
+  accesi (è quello che farà il laboratorio vero); la password di akadmin scelta alla prima installazione su una
+  2026.11; l'avviso dopo un giorno intero senza codice (al banco sì, su un server no).
+- Pubblicata su `main` il 9/12/2026, su decisione di Andrea ("Fai una sola pubblicazione con dentro tutto gli
+  aggiornamenti"), dopo il giro riuscito.
