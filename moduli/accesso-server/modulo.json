@@ -6,7 +6,6 @@
   "descrizione": "Come si entra nel server dal terminale (SSH), per i lavori che la console non fa. Qui si accende il blocco dei tentativi, che ferma chi prova a indovinare la password, e si creano le chiavi che possono prenderne il posto. Riguarda l'amministratore del server (root).",
   "tipo": "strumento",
   "stato": "in-lavorazione",
-  "oggi": {"fornitore": "nessuno", "nota": "Sul server in funzione l'accesso dal terminale si imposta a mano."},
   "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno", "nota": "Usa i programmi di OpenSSH del server (sshd, ssh, ssh-keygen) e fail2ban dei pacchetti di Ubuntu. Tocca solo le chiavi dell'amministratore e due file suoi: /etc/ssh/sshd_config.d/00-takit-accesso.conf e /etc/fail2ban/jail.d/takit-ssh.local."},
   "richiede": [],
   "offre": [],
@@ -30,7 +29,7 @@
      "descrizione": "Crea una chiave nuova: il server la accetta subito, e tu scarichi il file da tenere sul tuo computer o telefono, protetto dalla password che scegli adesso. Una chiave per ogni dispositivo: se ne perdi uno, togli solo la sua.",
      "file": "azioni/crea-chiave.sh", "argomenti": [],
      "chiede": [
-       {"id": "nome", "nome": "Nome della chiave", "tipo": "nome", "esempio": "pc-andrea",
+       {"id": "nome", "nome": "Nome della chiave", "tipo": "nome", "esempio": "pc-ufficio",
         "descrizione": "Per riconoscerla: di chi è e da dove si usa."},
        {"id": "password", "nome": "Password della chiave", "tipo": "password-nuova",
         "descrizione": "Protegge il file: te la chiede quando entri. Non è la password del server."}

@@ -189,7 +189,7 @@ def leggi_impianto(percorso: str) -> Impianto:
         raise ValueError(f"{percorso}: 'profilo' deve essere il nome di un profilo, per esempio centrale")
     dominio = d.get("dominio", "")
     if not isinstance(dominio, str) or (dominio and not RE_DOMINIO.match(dominio)):
-        raise ValueError(f"{percorso}: 'dominio' deve essere un dominio, per esempio takit.org")
+        raise ValueError(f"{percorso}: 'dominio' deve essere un dominio, per esempio tak.example.org")
     estensioni = d.get("estensioni", [])
     if (not isinstance(estensioni, list) or len(estensioni) > 20
             or not all(isinstance(x, str) and RE_PERCORSO.match(x) and ".." not in x for x in estensioni)):

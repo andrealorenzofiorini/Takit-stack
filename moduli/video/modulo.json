@@ -6,7 +6,6 @@
   "descrizione": "Riceve e distribuisce video in diretta, per esempio quello di un drone.",
   "tipo": "servizio",
   "stato": "previsto",
-  "oggi": {"fornitore": "infra-TAK", "nota": "Disponibile come modulo della console infra-TAK. Se e come è usato oggi va rilevato dal server."},
   "origine": {"progetto": "MediaMTX", "indirizzo": "https://github.com/bluenviron/mediamtx", "licenza": "MIT", "uso": "immagine-ufficiale"},
   "richiede": ["ingresso"],
   "offre": ["video-rtsp"],

@@ -34,6 +34,12 @@ class Rapporto(unittest.TestCase):
         with open(os.path.join(tak, "CoreConfig.xml"), "w") as f:
             f.write('<Configuration>\n<auth default="ldap">\n<ldap url="ldap://takit-elenco:3389" serviceAccountCredential="un-segreto-non-in-elenco"/>\n'
                     '</auth>\n</Configuration>\n')
+        self.schema = os.path.join(tak, "CoreConfig.xsd")
+        with open(self.schema, "w") as f:
+            f.write('<xs:schema>\n<xs:element name="ldap">\n<xs:attribute name="url" type="xs:string"/>\n'
+                    '<xs:attribute name="updateinterval" type="xs:int" use="optional">\n<xs:annotation>\n'
+                    '<xs:documentation>Frequenza di prova, scritta nello schema finto</xs:documentation>\n</xs:annotation>\n'
+                    '</xs:attribute>\n</xs:element>\n</xs:schema>\n')
         with open(os.path.join(tak, "logs", "takserver-api.log"), "w") as f:
             f.write("riga normale\nERROR exception connecting to LDAP con segreto-dei-certificati\n")
 
@@ -120,6 +126,19 @@ exit 0
         self.assertIn("Collaudo passato: 12 moduli rispondono.", testo)
         self.assertIn("exception connecting to LDAP con •••", testo)
         self.assertIn('serviceAccountCredential=•••', testo)
+        # (10/12/2026) che cosa dice il TAK Server di updateinterval: le righe del suo schema su quell'impostazione, e basta
+        schema = testo.split("--- che cosa dice il TAK Server di updateinterval (dal suo schema, CoreConfig.xsd)\n")[1].split("\n---")[0]
+        self.assertIn('4:<xs:attribute name="updateinterval" type="xs:int" use="optional">', schema)
+        self.assertIn("Frequenza di prova, scritta nello schema finto", schema)
+        self.assertNotIn('name="url"', schema)
+        # uno schema che manca, o che non ne parla, si dice: il rapporto esce lo stesso
+        os.remove(self.schema)
+        self.assertEqual(self.lancia().returncode, 0)
+        self.assertIn("non trovo lo schema (CoreConfig.xsd) accanto all impostazione del TAK Server", self.rapporto())
+        with open(self.schema, "w") as f:
+            f.write("<xs:schema/>\n")
+        self.assertEqual(self.lancia().returncode, 0)
+        self.assertIn("nello schema non c e updateinterval", self.rapporto())
         # non resta niente in giro accanto al file consegnato
         self.assertEqual(os.listdir(os.path.dirname(self.consegna)), ["rapporto.txt"])
 

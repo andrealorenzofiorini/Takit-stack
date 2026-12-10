@@ -266,6 +266,14 @@ fi
 
 sezione "TAK Server: che cosa sta facendo"
 prova "configurazione: da dove legge utenti e gruppi" 10 bash -c 'grep -n -E "<auth|<ldap|<connector " "$0" | cut -c1-900' "$TAK/CoreConfig.xml"
+# (10/12/2026) Ogni quanto il TAK Server rilegge i gruppi dall'elenco lo dice updateinterval, qui sopra. Lo stack
+# scrive 60 pensando ai secondi; infra-TAK sostiene che siano millesimi di secondo (e allora il TAK Server chiede
+# all'elenco a ogni domanda). Chi ha ragione lo dice il TAK Server stesso, nello schema del suo file di
+# impostazione: se ne riportano le righe su quell'impostazione, e nient'altro. Si legge e basta.
+prova "che cosa dice il TAK Server di updateinterval (dal suo schema, CoreConfig.xsd)" 10 bash -c '
+  [ -f "$0" ] || { echo "non trovo lo schema ($(basename "$0")) accanto all impostazione del TAK Server"; exit 0; }
+  grep -n -A8 "name=\"updateinterval\"" "$0" | cut -c1-300 | head -n 40
+  grep -q "name=\"updateinterval\"" "$0" || echo "nello schema non c e updateinterval"' "$TAK/CoreConfig.xsd"
 prova "i suoi programmi" 30 "$D" exec "$SERVER_TAK" bash -c '
   for p in /proc/[0-9]*; do
     riga=$(tr "\0" " " < "$p/cmdline" 2>/dev/null | cut -c1-900)

@@ -89,7 +89,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.4.0"
+VERSIONE = "2.4.1"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -598,7 +598,6 @@ def genera_stato(imp: Impianto) -> dict:
             "senza": {"titolo": senza[0], "testo": senza[1]} if senza else None,
             "estensione": s.estensione_di.get(mid) or "",
             "icona": m.get("icona", "") if controlla.almeno(m, 2) else "",
-            "oggi": {"fornitore": m["oggi"]["fornitore"], "nota": m["oggi"]["nota"]},
             "origine": {k: m["origine"][k] for k in ("progetto", "indirizzo", "licenza", "uso")},
             "indirizzi": [_indirizzo(imp, mid, m, i) for i in m["indirizzi"]],
             "dati": [d["nome"] for d in m["dati"]], "segreti": len(m["segreti"]),

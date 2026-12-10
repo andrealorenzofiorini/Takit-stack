@@ -5,10 +5,6 @@
   "descrizione": "Rende raggiungibile da internet una macchina che da sola non lo è: dietro un router, dietro Starlink, dietro la rete di un operatore cellulare, o che si sposta. La macchina apre un tunnel cifrato verso un relay, una macchinetta in affitto con un indirizzo pubblico fisso, che le gira tutto quello che arriva. Dove c'è già un indirizzo pubblico non serve.",
   "tipo": "strumento",
   "stato": "in-lavorazione",
-  "oggi": {
-    "fornitore": "nessuno",
-    "nota": "Deciso con Andrea il 2/12/2026: lo stesso stack e lo stesso file di installazione per un server fisso e per una macchina portatile; questo modulo si accende solo dove serve. Fatto come il Connectivity di infra-TAK, da cui vengono lo schema del relay e le classi di rete (docs/provenienza.md). Provato nel laboratorio automatico con un relay finto; mai con un relay vero."
-  },
   "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno"},
   "richiede": [],
   "offre": [],

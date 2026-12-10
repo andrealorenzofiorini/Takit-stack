@@ -6,7 +6,6 @@
   "descrizione": "Gli avvisi dello stack mandati direttamente al fornitore di posta, senza passare da altri programmi del server: un modulo che non risponde o torna a posto, un rimedio che lo stack ha premuto da solo, il giro di notte quando ha qualcosa da dire, una copia da guardare, gli aggiornamenti usciti. Con la stessa posta il login manda le email di \"Password dimenticata?\" e il portale le sue (Locate, l'email ai nuovi utenti, le richieste di accesso).",
   "tipo": "strumento",
   "stato": "in-lavorazione",
-  "oggi": {"fornitore": "infra-TAK", "nota": "Email Relay di infra-TAK verso Brevo. I nostri programmi oggi passano da un indirizzo interno di Guard Dog: è il primo filo da tagliare."},
   "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno"},
   "richiede": [],
   "offre": ["posta"],

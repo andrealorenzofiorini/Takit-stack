@@ -6,7 +6,6 @@
   "descrizione": "La porta d'ingresso di tutte le pagine: riceve le richieste https, tiene i certificati e le passa al modulo giusto.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
-  "oggi": {"fornitore": "infra-TAK", "nota": "Caddy installato e configurato dalla console infra-TAK; le nostre righe stanno sotto il marcatore dei blocchi aggiunti."},
   "origine": {"progetto": "Caddy", "indirizzo": "https://github.com/caddyserver/caddy", "licenza": "Apache-2.0", "uso": "immagine-ufficiale"},
   "richiede": [],
   "offre": ["https"],

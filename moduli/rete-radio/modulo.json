@@ -6,7 +6,6 @@
   "descrizione": "Porta sulla mappa TAK le radio LoRa (Meshtastic) attraverso i gateway su Raspberry, e ne gestisce la rete da una pagina: gateway, radio della squadra, copertura, avvisi.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
-  "oggi": {"fornitore": "takit", "nota": "mesh2tak: pagina della rete su meshtastic.takit.org e un gateway a casa, accanto a infra-TAK. Dalla 1.21.0 mesh2tak si installa anche dentro lo stack, con questo modulo."},
   "origine": {"progetto": "mesh2tak", "indirizzo": "https://github.com/andrealorenzofiorini/mesh2tak", "licenza": "GPL-3.0", "uso": "richiamato"},
   "richiede": ["ingresso", "identita", "nucleo-tak"],
   "offre": [],
