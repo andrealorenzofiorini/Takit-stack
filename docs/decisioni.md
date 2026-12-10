@@ -1871,3 +1871,10 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
 - Lasciato fuori anche stavolta: un avviso senza rimedio nella guardia per una memoria dell'elenco che smette di
   rispondere (oggi lo dicono l'installazione, "Controlla l'elenco" e la prova di una versione nuova); il limite
   sulla 8446; `updateinterval` (si aspetta la riga nuova del rapporto).
+- Dal laboratorio automatico (giro 48635940307, fallito): **la prova di una versione nuova su una copia poteva
+  fallire a caso** con "la copia del database non si carica". Non c'entrano le modifiche di questa versione: un
+  database nuovo, mentre si prepara, accende per qualche secondo un PostgreSQL provvisorio che risponde solo dalla
+  porta interna; la prova chiedeva "sei pronto?" da lì, cominciava a caricare e il provvisorio le si spegneva sotto.
+  Ora lo chiede dalla rete (`pg_isready -h 127.0.0.1`), dove risponde solo quello definitivo, e se il caricamento
+  fallisce dice la riga dell'errore (senza i dati). Su un server vero voleva dire una prova "non si è potuta fare"
+  ogni tanto, da ripremere.

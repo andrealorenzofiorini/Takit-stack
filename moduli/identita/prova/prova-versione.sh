@@ -129,14 +129,22 @@ mkdir -p "$TAKIT_PROVA/database" "$TAKIT_PROVA/media" "$TAKIT_PROVA/certs"
 "$D" exec "$DB_VERO" pg_dump -U authentik authentik > "$TAKIT_PROVA/authentik.sql" 2>/dev/null && [ -s "$TAKIT_PROVA/authentik.sql" ] \
   || esito 3 "il database del login in uso non si copia (risponde?)"
 copia up -d identita-db > "$TAKIT_PROVA/avvio.log" 2>&1 || esito 3 "la copia del database non si accende"
+# (10/12/2026) "Pronto" si chiede dalla rete (-h 127.0.0.1), non dalla porta interna: un database nuovo, mentre si
+# prepara, accende per qualche secondo un PostgreSQL provvisorio che risponde solo dalla porta interna e poi si
+# ferma. Chiedendo da li' la copia risultava pronta in quel momento, il caricamento partiva e il PostgreSQL
+# provvisorio gli si spegneva sotto: "la copia del database non si carica", una volta ogni tanto (laboratorio
+# automatico, giro 48635940307). Dalla rete risponde solo quello definitivo.
 pronto=""
 for _ in $(seq 1 60); do
-  if "$D" exec "$DB" pg_isready -q -U authentik -d authentik >/dev/null 2>&1; then pronto=1; break; fi
+  if "$D" exec "$DB" pg_isready -q -h 127.0.0.1 -U authentik -d authentik >/dev/null 2>&1; then pronto=1; break; fi
   sleep 2
 done
 [ -n "$pronto" ] || esito 3 "la copia del database non risponde"
-"$D" exec -i "$DB" psql -q -v ON_ERROR_STOP=1 -U authentik -d authentik < "$TAKIT_PROVA/authentik.sql" > "$TAKIT_PROVA/carico.log" 2>&1 \
-  || esito 3 "la copia del database non si carica"
+if ! "$D" exec -i "$DB" psql -q -v ON_ERROR_STOP=1 -U authentik -d authentik < "$TAKIT_PROVA/authentik.sql" > "$TAKIT_PROVA/carico.log" 2>&1; then
+  # perche', senza i dati: solo le righe che dicono l'errore (non quelle "CONTEXT", che riportano il contenuto)
+  grep -E "ERROR:|FATAL:|server closed|could not connect" "$TAKIT_PROVA/carico.log" 2>/dev/null | head -n 3 | cut -c1-200 | sed 's/^/    /'
+  esito 3 "la copia del database non si carica"
+fi
 rm -f "$TAKIT_PROVA/authentik.sql"
 
 # --- la versione nuova, sulla copia
