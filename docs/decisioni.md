@@ -1720,6 +1720,17 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   2026.11; l'avviso dopo un giorno intero senza codice (al banco sì, su un server no).
 - Pubblicata su `main` il 9/12/2026, su decisione di Andrea ("Fai una sola pubblicazione con dentro tutto gli
   aggiornamenti"), dopo il giro riuscito.
+- **Confermata sul laboratorio vero il 10/12/2026** (due rapporti mandati da Andrea, 18:55 e 18:58 UTC, stack
+  `0cac84b`, cioè la `2.4.0` che la contiene; Authentik 2026.11, TAK Server e portale accesi). "Aggiorna tutto" delle
+  16:57 UTC: login reinstallato in 19 secondi, collaudo 12 su 12. Poi: "✔ L'elenco risponde dalla sua memoria (un
+  controllo rifatto: 3 millesimi di secondo)"; nel registro dell'elenco ogni controllo dell'utente di servizio è
+  "authenticated from session" in 0 millesimi, nessun "skipping bind cache"; a cinque minuti dall'avvio il login
+  lavora al 2% di un processore e il suo database al 2% (il 9/12: 98% e 68%), carico 0,86; il TAK Server risponde
+  al portale in 0,0-0,1 secondi (il 9/12: 0,6-0,9). Era il "non provato" di questa versione: l'aggiornamento su un
+  login già alla 2026.11 con TAK Server e portale accesi. Il primo dei due rapporti è di un minuto dopo un riavvio
+  del server (chiesto da Andrea dalla console alle 18:52, dopo il nucleo nuovo del sistema installato la mattina):
+  lì il carico e i "CHIUSO" del TAK Server sono quelli dell'avvio, non un guasto. Misurato a cinque minuti
+  dall'avvio e senza telefoni: sotto carico vero resta da vedere.
 
 **I canali scelti da un elenco: `2.4.0` (9/12/2026), sul ramo `canali-a-scelta`.**
 
