@@ -1790,7 +1790,7 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   ancora senza codice. Da guardare, per chi cura il login: se tre minuti sono troppi dopo un guasto, serve un modo
   per farglielo applicare subito.
 
-**2.4.1, in attesa sul ramo `in-attesa`: il rapporto dice che cosa scrive il TAK Server di `updateinterval`; via la riga "Oggi" dalle schede (10/12/2026).**
+**2.4.1 (pubblicata il 10/12/2026, preparata sul ramo `in-attesa`): il rapporto dice che cosa scrive il TAK Server di `updateinterval`; via la riga "Oggi" dalle schede (10/12/2026).**
 
 - Andrea, 10/12, sui due punti rimasti dalla revisione del 9/12: "Non so su che base scegliere quei due punti". Scelto
   da Claude, con le ragioni, e accettato: il limite alle password sulla porta dell'arruolamento (8446) si rimanda a
@@ -1799,8 +1799,8 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   telefoni di un cambio di gruppo, e oggi ogni domanda all'elenco costa zero (login al 2%).
 - Il rapporto per l'assistenza riporta le righe dello schema del TAK Server (`CoreConfig.xsd`, accanto a
   `CoreConfig.xml`) che parlano di `updateinterval`. Legge e basta; se lo schema non c'è lo dice.
-- Andrea: "Ok teniamo lì pronta questa modifica, vediamo se ce ne sono altre da far uscire assieme". **Non
-  pubblicata**: resta sul ramo `in-attesa`, provata al banco. Il laboratorio automatico non ha il TAK Server, quindi
+- Andrea: "Ok teniamo lì pronta questa modifica, vediamo se ce ne sono altre da far uscire assieme". Tenuta
+  sul ramo `in-attesa`, provata al banco, fino alla pubblicazione (in fondo a questa voce). Il laboratorio automatico non ha il TAK Server, quindi
   lì quella riga dirà solo che lo schema non c'è.
 - Nello stesso messaggio: "C'è anche la parte scheda e dettagli tecnici da rivedere, dentro ci sono continui
   raffronti e rimandi con infra tak. Che non hanno senso su una release pubblica". Guardato che cosa la console
@@ -1878,3 +1878,12 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   Ora lo chiede dalla rete (`pg_isready -h 127.0.0.1`), dove risponde solo quello definitivo, e se il caricamento
   fallisce dice la riga dell'errore (senza i dati). Su un server vero voleva dire una prova "non si è potuta fare"
   ogni tanto, da ripremere.
+- Dalle prove automatiche (giro 48635940115, fallito): una prova del rapporto cercava le due parole "appena
+  partito" in tutto il file, e il rapporto riporta anche il titolo dell'ultima modifica dello stack, che quella
+  volta le conteneva. Solo la prova era sbagliata: ora cerca la riga dell'avviso.
+- **Pubblicata il 10/12/2026.** Andrea: "Ci sono altre cose da aggiungere prima della nuova versione? Facciamo
+  tutto e pubblichiamo". Prima: 1224 prove al banco; laboratorio automatico passato (giro 48641594660, sul commit
+  `bbfa907`: installazione da zero con la chiave lunga 64 caratteri e senza l'avviso W009, prova su una copia e
+  aggiornamento del login alla 2026.11.0, elenco dalla memoria in 2-4 millesimi di secondo). Non provato dal
+  laboratorio, che non ha il TAK Server: la riga del rapporto su `updateinterval` (lì dice solo che lo schema non
+  c'è); la dirà il primo rapporto fatto sul laboratorio vero.

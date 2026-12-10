@@ -10,7 +10,7 @@ name: Laboratorio automatico
 on:
   push:
     # (chi vuole il laboratorio automatico su un ramo di lavoro aggiunge qui il suo nome, e lo toglie quando entra in main)
-    branches: [main, in-attesa]
+    branches: [main]
 
 permissions:
   contents: read

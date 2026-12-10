@@ -106,7 +106,7 @@ exit 0
         for da in ("600", "boh"):
             r = self.lancia(acceso_da=da)
             self.assertEqual(r.returncode, 0, da)
-            self.assertNotIn("appena partito", self.rapporto())
+            self.assertNotIn("ATTENZIONE: server appena partito", self.rapporto())
 
     def test_raccoglie_tutto_in_un_file_senza_segreti(self):
         self.scrivi_docker()
@@ -116,8 +116,10 @@ exit 0
         # (10/12/2026) il rapporto va a chi cura lo stack, chiunque sia: non "alla conversazione"
         self.assertRegex(r.stdout, r"✔ Rapporto pronto \(\d+ righe\): scaricalo e mandalo a chi cura lo stack\.")
         self.assertNotIn("conversazione", r.stdout)
-        self.assertNotIn("appena partito", self.rapporto())
-        self.assertNotIn("acceso da", r.stdout)
+        # si cerca la riga dell'avviso, non due parole: il rapporto riporta anche il titolo dell'ultima modifica dello
+        # stack, e una modifica che si chiamava "...il server e' appena partito" faceva fallire questa prova
+        self.assertNotIn("ATTENZIONE: server appena partito", self.rapporto())
+        self.assertNotIn("Il server e' acceso da", r.stdout)
         self.assertEqual(stat.S_IMODE(os.stat(self.consegna).st_mode), 0o600)
         testo = self.rapporto()
         # le ultime operazioni della console, dalla piu' recente, con chi le ha premute e com'e' finita
