@@ -1857,3 +1857,17 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   di spegnere infra-TAK.
 - Regola da adesso: nei testi che la console mostra (schede, profili, pagina, risultati dei pulsanti) niente nomi di
   persone, niente infra-TAK, niente server takit di oggi. La storia va in questo diario.
+- Andrea, 10/12 sera: "Ci sono altre cose da aggiungere prima della nuova versione? Facciamo tutto e pubblichiamo".
+  Aggiunte tre cose piccole, tutte venute dai rapporti di questi giorni, e nient'altro:
+  - **il rapporto dice se il server è appena partito.** Il primo rapporto del 10/12 era di un minuto dopo un riavvio:
+    carico 10, TAK Server "CHIUSO" perché stava ancora partendo; è servito un secondo rapporto per sapere che non
+    era un guasto. Sotto i dieci minuti dall'accensione lo scrive in testa al file e nel risultato del pulsante;
+  - **i testi dicono "a chi cura lo stack"**, non "mandami" (nove risultati di pulsanti) né "allegalo alla
+    conversazione" (il rapporto): erano scritti per questa conversazione, non per chi installa lo stack altrove;
+  - **la chiave segreta del login, per le installazioni nuove, ha 64 caratteri** invece di 48: Authentik (Django) a
+    ogni avvio scrive nel registro un avviso di sicurezza sotto i 50 ("security.W009"). Non era debole, ma chi legge
+    quel registro non lo sa. Su un server già installato la chiave **non si cambia** (cambiarla butta fuori chi è
+    entrato): lì l'avviso resta, ed è innocuo.
+- Lasciato fuori anche stavolta: un avviso senza rimedio nella guardia per una memoria dell'elenco che smette di
+  rispondere (oggi lo dicono l'installazione, "Controlla l'elenco" e la prova di una versione nuova); il limite
+  sulla 8446; `updateinterval` (si aspetta la riga nuova del rapporto).

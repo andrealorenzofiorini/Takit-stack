@@ -97,14 +97,14 @@ case "${MODO_ELENCO:-NON-SO}" in
       exit "$codice"
     fi
     echo "  Dopo la ripartenza l'elenco non e' pronto. Premi di nuovo \"Aggiorna l'installazione\"; se resta cosi', nella"
-    echo "  pagina della Console premi \"Prepara un rapporto per l'assistenza\" e mandami il file."
+    echo "  pagina della Console premi \"Prepara un rapporto per l'assistenza\" e manda il file a chi cura lo stack."
     exit 1 ;;
   LENTO)
     echo "  ERRORE: Authentik non ha ancora applicato il file nuovo dell'elenco, che lavora ancora nel modo lento"
     echo "  (chiede al login a ogni domanda). Finche' e' cosi' non accendere il portale."
     stato_dei_file_di_authentik
     echo "  Tra cinque minuti premi \"Controlla l'elenco di utenti e gruppi\". Se dice ancora cosi', nella pagina della"
-    echo "  Console premi \"Prepara un rapporto per l'assistenza\" e mandami il file."
+    echo "  Console premi \"Prepara un rapporto per l'assistenza\" e manda il file a chi cura lo stack."
     exit 1 ;;
 esac
 

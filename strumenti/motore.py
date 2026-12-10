@@ -62,6 +62,15 @@ def con_servizi(s, mid: str) -> bool:
     return almeno(m, 3) and isinstance(m.get("servizi"), dict)
 
 
+def segreto_nuovo(nome: str) -> str:
+    """Un segreto a caso per la voce con quel nome: 48 caratteri. Una chiave con cui un programma firma (il nome finisce
+    per _CHIAVE_SEGRETA) ne ha 64: Authentik, che e' fatto con Django, a ogni avvio scrive nel suo registro un avviso
+    di sicurezza se la sua ha meno di 50 caratteri ("security.W009 ... vulnerable to attack"). Con 48 a caso non era
+    debole, ma chi legge quel registro non lo sa (visto nel rapporto del 10/12/2026). Vale per i segreti creati da
+    adesso: una chiave che c'e' gia' non si cambia, perche' cambiarla butta fuori chi e' entrato."""
+    return secrets.token_urlsafe(48 if nome.endswith("_CHIAVE_SEGRETA") else 36)
+
+
 def prepara_segreti(s, imp: Impianto) -> Tuple[List[str], List[str]]:
     """Crea i segreti che mancano e che si possono creare da soli. Non tocca mai quelli che ci sono.
 
@@ -87,7 +96,7 @@ def prepara_segreti(s, imp: Impianto) -> Tuple[List[str], List[str]]:
             pass
         if vecchio and not vecchio.endswith("\n"):
             vecchio += "\n"
-        scrivi(imp.segreti, vecchio + "".join(f"{n}={secrets.token_urlsafe(36)}\n" for n in creati), 0o600)
+        scrivi(imp.segreti, vecchio + "".join(f"{n}={segreto_nuovo(n)}\n" for n in creati), 0o600)
     return creati, sorted(set(da_dare))
 
 

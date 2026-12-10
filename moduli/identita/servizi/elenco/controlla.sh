@@ -189,7 +189,7 @@ racconta_il_modo() {
           echo "  rifatto subito dopo il primo, dura $ELENCO_MS millesimi di secondo (dalla memoria ne bastano pochi). Il TAK Server"
           echo "  ne fa uno a ogni domanda che riceve: con i telefoni e il portale accesi il login va in sovraccarico."
           echo "  Nella pagina del login premi \"Aggiorna l'installazione\": lo stack riscrive il file dell'elenco e lo fa ripartire."
-          echo "  Se resta cosi', nella pagina della Console premi \"Prepara un rapporto per l'assistenza\" e mandami il file."
+          echo "  Se resta cosi', nella pagina della Console premi \"Prepara un rapporto per l'assistenza\" e manda il file a chi cura lo stack."
           return 1 ;;
         *) echo "✔ L'elenco e' impostato per rispondere dalla sua memoria: e' il modo che regge le domande continue del TAK Server." ;;
       esac ;;
@@ -219,7 +219,7 @@ racconta_l_elenco() {
       fi ;;
     SOLO-SE-STESSO)
       echo "ERRORE: l'elenco risponde, ma l'utente di servizio non puo' leggerlo tutto: il TAK Server non vedrebbe i gruppi."
-      echo "  Nella pagina del login premi \"Aggiorna l'installazione\"; se resta cosi', mandami questa riga." ;;
+      echo "  Nella pagina del login premi \"Aggiorna l'installazione\"; se resta cosi', manda questa riga a chi cura lo stack." ;;
     RIFIUTATO)
       echo "ERRORE: l'elenco risponde, ma non accetta l'utente di servizio (${ELENCO_ESITO#RIFIUTATO })."
       echo "  Finche' e' cosi' il TAK Server non puo' leggere utenti e gruppi. L'elenco tiene in memoria anche un rifiuto"
