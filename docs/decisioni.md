@@ -1845,3 +1845,15 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   | `sorveglianza` | takit | Sul server in funzione c'è la sorveglianza di Takit-admin, con un elenco fisso di cose da guardare. Questa legge le schede. |
   | `video` | infra-TAK | Disponibile come modulo della console infra-TAK. Se e come è usato oggi va rilevato dal server. |
 
+- Sui documenti, Andrea (10/12): "Fai come è meglio". Deciso: **l'uscita pubblica del repository è un lavoro a parte**,
+  non di questa versione. Non cambia niente di ciò che gira su un server, e una copia pulita fatta adesso sarebbe
+  vecchia il giorno della pubblicazione. Misurato su `ec83bcc`: la storia dei commit non si può pubblicare (92 righe
+  dei messaggi di 187 commit nominano Andrea o infra-TAK), quindi il repository pubblico sarà nuovo, fatto da una
+  copia pulita, e questo resta privato; documenti di sola storia da non copiare (questo diario, `laboratorio.md`,
+  `studio-infra-tak.md`, `tappe.md`, `laboratorio-automatico.md`); documenti misti da riscrivere come guida
+  (`console.md`, `architettura.md`, `README.md`, `installazione.md`); 52 righe di commento in 32 file di codice che
+  nominano Andrea; `provenienza.md` e le intestazioni di provenienza restano. Servirà un programma che fa la copia e
+  controlla che non restino nomi, il dominio del laboratorio e rimandi al server di oggi. Da fare con le prove prima
+  di spegnere infra-TAK.
+- Regola da adesso: nei testi che la console mostra (schede, profili, pagina, risultati dei pulsanti) niente nomi di
+  persone, niente infra-TAK, niente server takit di oggi. La storia va in questo diario.
