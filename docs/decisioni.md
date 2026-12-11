@@ -1941,6 +1941,17 @@ maschera normale; il convertitore non partiva sul laboratorio vero (11/12/2026).
   servizio; `systemctl is-active` risponde `active` (11:30).
 - Questa versione cambia un file in `azioni/` e la prova: non rifà nessuna installazione e non fa ripartire il TAK
   Server.
+- mesh2tak `v1.30.2` pubblicata l'11/12 (commit `61eb049`): prove su GitHub passate, 224 controlli
+  dell'installatore, file della release controllati con SHA256SUMS e uguali alla costruzione locale. Server
+  `455f8cda39225b67708fdf093a733541f5f271a311abffa962e41885ca11a0c2`. Sul laboratorio vero va ancora installata
+  ("Aggiorna il server" dalla pagina della rete): fino ad allora tiene la correzione fatta a mano.
+- Prove di questa versione: `prova_rete_radio` (27, tutte), tutte le prove in locale (1225, fallisce solo
+  `prova_collaudo...test_il_file_resta_da_scaricare_anche_se_il_collaudo_non_passa`, che è di questo ambiente e su
+  GitHub passa), Prove su GitHub passate sul ramo. Non provata sul laboratorio vero.
+- **Chiesto da Andrea l'11/12 (11:50): "le funzionalità devono essere complete su ogni server".** Un gateway
+  collegato a due server deve offrire tutto su tutti e due (radio da lontano, gestione del Raspberry), non solo sul
+  principale. È lavoro di mesh2tak (prossima versione, la 1.31.0), non dello stack: lo permette il Raspberry con un
+  suo comando, come per la trasmissione.
 - **Resta da fare, se Andrea lo chiede:** "Mostra il registro" di Rete radio non mostra il registro dei
   convertitori (`mesh2tak-rete-converte@NOME`): con quelle righe la causa si leggeva dalla console, senza terminale.
 
