@@ -1981,3 +1981,21 @@ mesh2tak con la maschera normale; il convertitore non partiva sul laboratorio ve
 - La 2.4.2 è in `main` (`bc722d3`): Prove e laboratorio automatico passati al secondo giro (il primo si era fermato
   sul 500 del login, vedi sopra).
 
+**Etichette e release su GitHub per ogni versione (11/12/2026).**
+
+- Andrea: "ho visto che su github nemmeno takit stack ha una release, corretto?" (lo aveva appena letto di ICARO).
+  Era così: zero etichette, zero release; il numero stava solo in `console/takit_console.py`. Poi: "si cerchiamo di
+  essere il più a posto e puliti possibili su github", e sulla proposta di farlo fare a GitHub: "procedi con la 1".
+- Da una sessione di Claude le etichette non si possono spingere (il collegamento con GitHub risponde 403; i rami
+  sì). Lo fa `.github/workflows/versioni.yml`, come `rami.yml` per i rami: quando in `main` arriva un numero di
+  versione che non ha ancora la sua release, mette l'etichetta `vX.Y.Z` sul commit arrivato e crea la release con
+  il testo della voce di quella versione in `docs/novita.md` (file nuovo, con le voci dalla 2.0.0). Una release che
+  c'è già non si tocca; niente alfa e beta. A mano, con un commit, crea quella di una versione passata.
+- **Regola per ogni sessione, che si aggiunge alla numerazione**: nello stesso commit che cambia `VERSIONE` si
+  scrive la voce in `docs/novita.md` (in alto, `## X.Y.Z (data)`), senza nomi di persone e senza rimandi ad altri
+  prodotti o server, e dicendo se la versione fa ripartire il TAK Server. Una prova al banco fallisce se la voce
+  della versione di adesso manca (`prove/prova_novita.py`).
+- Non cambia niente sui server: "Aggiorna tutto" prende ancora l'ultimo commit di `main`. Far aggiornare i server
+  all'ultima etichetta invece che all'ultimo commit è un lavoro a parte, da fare prima dell'uscita pubblica e da
+  provare in laboratorio: toglierebbe anche l'avviso "c'è una versione nuova" per i commit di soli documenti.
+- Il numero non cambia (resta 2.4.2): non cambia niente che gira su un server.
