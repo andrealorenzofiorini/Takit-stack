@@ -13,6 +13,7 @@ Scelto da Andrea il 26/11/2026. Dalla alfa.46 lo stack lo applica da solo: non c
 | `icone/*.svg` | Figure delle applicazioni nella pagina iniziale del login |
 | `authentik-custom.css` | I colori del login |
 | `console-tema.css` | Gli stessi colori, come riferimento per altre pagine dello stack |
+| `tema.json` | Gli stessi colori come dati, per le pagine dei moduli che li sanno prendere (vedi sotto) |
 
 ## Come arriva sul server
 
@@ -30,6 +31,20 @@ L'applicazione di ICARO tiene la figura che le dà l'Hub.
 
 Per tornare all'aspetto di fabbrica di Authentik su un server: togliere questa cartella e rimettere a mano il
 marchio da System > Brands (lo stack non lo riporta indietro da solo).
+
+## I colori per le pagine dei moduli (`tema.json`)
+
+Dalla 2.4.4. Una pagina di un modulo che non è scritta in questo repository può avere lo stesso aspetto della console
+leggendo `marca/tema.json` nella cartella dello stack: due serie di nove colori, `scuro` e `chiaro`, e quale delle due
+vale di partenza (`predefinito`). I nomi sono quelli della console: `fondo`, `carta`, `bordo`, `testo`, `tenue`,
+`accento`, `bene`, `avviso`, `male`; i colori sono scritti per esteso (`#rrggbb`).
+
+- **Rete radio**: mesh2tak dalla 1.32.0 li legge ogni volta che riscrive la sua pagina (installazione, aggiornamento,
+  gateway aggiunti o tolti). Con due serie, in fondo alla pagina c'è il pulsante per passare dall'una all'altra, come
+  nella console. Dopo un cambio dei colori: pagina della rete → "Aggiorna il server", oppure aspettare il prossimo
+  cambiamento ai gateway.
+- I colori devono restare quelli di `console/pagina.html`: lo controlla `prove/prova_marca.py`.
+- Senza questo file le pagine dei moduli restano con i loro colori.
 
 ## Colori
 

@@ -2015,3 +2015,23 @@ mesh2tak con la maschera normale; il convertitore non partiva sul laboratorio ve
   (guida e storia insieme), i nomi nei commenti del codice, la storia dei commit.
 - Proposto ad Andrea e in attesa della sua risposta: descrizione e argomenti del repository su GitHub; lo stato
   "in lavorazione" che le schede dei moduli portano ancora.
+
+**2.4.4 (sul ramo `tema-pagine`, non ancora in `main`): i colori dello stack anche sulla pagina della rete radio
+(11/12/2026).**
+
+- Chiesto da Andrea alle 19:39: "Sarebbe il caso di applicare lo stesso tema e gli stessi colori anche a tutta la
+  pagina della rete mesh". Era il punto 5 di "che cosa manca" del marchio (26/11).
+- **Dove sta il lavoro.** La pagina è di mesh2tak, che è pubblico e gira anche fuori dallo stack: il marchio non ci
+  entra. Lo stack pubblica i suoi colori come dati, `marca/tema.json` (due serie di nove colori, con i nomi della
+  console); mesh2tak **1.32.0** li legge dalla cartella dello stack quando riscrive la sua pagina e li mette al posto
+  dei suoi. Con due serie, in fondo alla pagina c'è "Tema chiaro" / "Tema scuro", come nella console; la scelta resta
+  nel browser. Accanto a infra-TAK, o senza il file, la pagina resta com'è.
+- I colori nel file devono restare quelli di `console/pagina.html`: `prove/prova_marca.py` li confronta uno per uno.
+- Il file può servire anche ad altre pagine di moduli scritte fuori da questo repository (la Revisione).
+- Non rifà nessuna installazione e non fa ripartire il TAK Server. Sul server serve poi "Aggiorna il server" dalla
+  pagina della rete, per avere mesh2tak 1.32.0 e far riscrivere la pagina.
+- **Non fatto:** la pagina di gestione del singolo gateway (`meshtastic-NOME`, quella servita dal Raspberry) e TAK
+  Portal hanno ancora i loro colori. I comandi sopra la mappa restano chiari apposta (stanno sopra una carta chiara).
+- **Stato:** visto in sessione nel browser a misura di telefono, scuro e chiaro; prove di mesh2tak e dello stack in
+  locale. Non visto su un server. Entra in `main` (e mesh2tak 1.32.0 esce) quando Andrea ha visto le figure.
+

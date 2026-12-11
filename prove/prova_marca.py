@@ -2,6 +2,7 @@
 
 I file stanno nella cartella "marca". L'ingresso li pubblica sotto l'indirizzo del login; il motore scrive per
 Authentik un file a parte che gli da' nome, logo, iconcina, sfondo, colori e la figura di ogni applicazione."""
+import json
 import os
 import re
 import shutil
@@ -206,6 +207,29 @@ class FileVeri(unittest.TestCase):
                 self.assertTrue(testo.startswith("<svg "), nome)
                 self.assertIsNone(re.search(r"<script|<foreignObject|\bon[a-z]+\s*=|href\s*=|url\(|<!ENTITY|<style", testo, re.I), nome)
         self.assertGreaterEqual(quante, 9)
+
+    def test_i_colori_pubblicati_per_le_pagine_dei_moduli_sono_quelli_della_console(self):
+        """marca/tema.json: i colori dello stack come dati, per le pagine dei moduli che sanno prenderli (la rete
+        radio, da mesh2tak 1.32.0). Devono restare gli stessi della console: qui si confrontano uno per uno."""
+        with open(os.path.join(self.cartella, "tema.json"), encoding="utf-8") as f:
+            testo = f.read()
+        self.assertLess(len(testo), 16384)
+        tema = json.loads(testo)
+        self.assertEqual(sorted(tema), ["chiaro", "formato", "predefinito", "scuro"])
+        self.assertEqual((tema["formato"], tema["predefinito"]), (1, "scuro"))
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        della_console = {"scuro": re.search(r":root\{(.*?)\}", pagina, re.S).group(1),
+                         "chiaro": re.search(r"html\[data-tema=chiaro\]\{(.*?)\}", pagina, re.S).group(1)}
+        for serie, regola in della_console.items():
+            variabili = dict(re.findall(r"--([a-z0-9-]+):(#[0-9a-fA-F]{3,6})\b", regola))
+            attesi = {nome: variabili[nome] for nome in ("fondo", "carta", "bordo", "testo", "tenue", "accento", "bene",
+                                                         "avviso", "male")}
+            # (la console scrive il bianco in tre cifre; nel file i colori sono sempre di sei)
+            attesi = {n: ("#" + "".join(c * 2 for c in v[1:]) if len(v) == 4 else v).lower() for n, v in attesi.items()}
+            self.assertEqual(tema[serie], attesi, serie)
+            for colore in tema[serie].values():
+                self.assertRegex(colore, r"^#[0-9a-f]{6}$")
 
     def test_i_colori_del_login_sono_solo_variabili(self):
         with open(os.path.join(self.cartella, "authentik-custom.css"), encoding="utf-8") as f:

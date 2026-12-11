@@ -1,0 +1,26 @@
+{
+ "formato": 1,
+ "predefinito": "scuro",
+ "scuro": {
+  "fondo": "#14181d",
+  "carta": "#1e242b",
+  "bordo": "#2e3640",
+  "testo": "#f2f4f6",
+  "tenue": "#a9b4c0",
+  "accento": "#ff7a1a",
+  "bene": "#3ecf8e",
+  "avviso": "#ffc02e",
+  "male": "#ff6b5e"
+ },
+ "chiaro": {
+  "fondo": "#eef2f7",
+  "carta": "#ffffff",
+  "bordo": "#d5deea",
+  "testo": "#101826",
+  "tenue": "#5d6b80",
+  "accento": "#b4500b",
+  "bene": "#0b8a5a",
+  "avviso": "#9a6500",
+  "male": "#c8372d"
+ }
+}

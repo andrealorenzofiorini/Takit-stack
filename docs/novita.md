@@ -12,6 +12,14 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.4.4 (11/12/2026)
+
+- Rete radio: la pagina della rete prende i colori dello stack (ardesia e arancio, con la serie chiara a scelta in
+  fondo alla pagina), come la console e il login. Serve mesh2tak 1.32.0 o successiva: dopo questo aggiornamento,
+  sulla pagina della rete, "Aggiorna il server". Con una versione di prima la pagina resta com'è.
+- Lo stack pubblica i suoi colori anche come dati (`marca/tema.json`), per le pagine dei moduli che li sanno prendere.
+- Non rifà nessuna installazione e non fa ripartire il TAK Server.
+
 ## 2.4.3 (11/12/2026)
 
 - Login: la pagina della Revisione degli interventi ha la sua figura, nello stile delle altre applicazioni. Prima
