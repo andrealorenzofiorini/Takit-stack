@@ -14,10 +14,11 @@ Regole di questo file:
 
 ## 2.4.4 (11/12/2026)
 
-- Rete radio: la pagina della rete prende i colori dello stack (ardesia e arancio, con la serie chiara a scelta in
-  fondo alla pagina), come la console e il login. Serve mesh2tak 1.32.0 o successiva: dopo questo aggiornamento,
-  sulla pagina della rete, "Aggiorna il server". Con una versione di prima la pagina resta com'è.
-- Lo stack pubblica i suoi colori anche come dati (`marca/tema.json`), per le pagine dei moduli che li sanno prendere.
+- Rete radio: la pagina della rete prende l'aspetto dello stack, come la console e il login: colori (ardesia e
+  arancio, con la serie chiara a scelta in fondo alla pagina), carattere e grandezza del testo, riquadri, pulsanti e
+  la figura della pagina. Serve mesh2tak 1.32.0 o successiva: dopo questo aggiornamento, sulla pagina della rete,
+  "Aggiorna il server". Con una versione di prima la pagina resta com'è.
+- Lo stack pubblica il suo aspetto anche come dati (`marca/tema.json`), per le pagine dei moduli che lo sanno prendere.
 - Non rifà nessuna installazione e non fa ripartire il TAK Server.
 
 ## 2.4.3 (11/12/2026)

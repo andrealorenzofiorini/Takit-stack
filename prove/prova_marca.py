@@ -209,13 +209,14 @@ class FileVeri(unittest.TestCase):
         self.assertGreaterEqual(quante, 9)
 
     def test_i_colori_pubblicati_per_le_pagine_dei_moduli_sono_quelli_della_console(self):
-        """marca/tema.json: i colori dello stack come dati, per le pagine dei moduli che sanno prenderli (la rete
-        radio, da mesh2tak 1.32.0). Devono restare gli stessi della console: qui si confrontano uno per uno."""
+        """marca/tema.json: l'aspetto dello stack come dati, per le pagine dei moduli che sanno prenderlo (la rete
+        radio, da mesh2tak 1.32.0). Deve restare quello della console: qui si confronta voce per voce."""
         with open(os.path.join(self.cartella, "tema.json"), encoding="utf-8") as f:
             testo = f.read()
         self.assertLess(len(testo), 16384)
         tema = json.loads(testo)
-        self.assertEqual(sorted(tema), ["chiaro", "formato", "predefinito", "scuro"])
+        self.assertEqual(sorted(tema), ["carattere", "chiaro", "dimensione", "formato", "icona", "predefinito",
+                                        "raggio", "scuro"])
         self.assertEqual((tema["formato"], tema["predefinito"]), (1, "scuro"))
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             pagina = f.read()
@@ -230,6 +231,14 @@ class FileVeri(unittest.TestCase):
             self.assertEqual(tema[serie], attesi, serie)
             for colore in tema[serie].values():
                 self.assertRegex(colore, r"^#[0-9a-f]{6}$")
+        # carattere, grandezza del testo e arrotondamento dei riquadri: quelli della console
+        corpo = re.search(r"body\{[^}]*font:(\d+)px/[\d.]+ ([^;}]+)[;}]", pagina)
+        self.assertEqual((tema["dimensione"], tema["carattere"]), (int(corpo.group(1)), corpo.group(2)))
+        self.assertEqual(tema["raggio"], int(re.search(r"--raggio:(\d+)px", della_console["scuro"]).group(1)))
+        self.assertRegex(tema["carattere"], r"^[A-Za-z0-9 ,\"'_-]{1,200}$")
+        # la figura della pagina della rete: la stessa che ha nel login
+        self.assertEqual(tema["icona"], "icone/" + motore.ICONE_DELLE_PAGINE["rete-radio"] + ".svg")
+        self.assertTrue(os.path.isfile(os.path.join(self.cartella, tema["icona"])))
 
     def test_i_colori_del_login_sono_solo_variabili(self):
         with open(os.path.join(self.cartella, "authentik-custom.css"), encoding="utf-8") as f:

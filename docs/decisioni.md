@@ -2026,7 +2026,14 @@ mesh2tak con la maschera normale; il convertitore non partiva sul laboratorio ve
   console); mesh2tak **1.32.0** li legge dalla cartella dello stack quando riscrive la sua pagina e li mette al posto
   dei suoi. Con due serie, in fondo alla pagina c'è "Tema chiaro" / "Tema scuro", come nella console; la scelta resta
   nel browser. Accanto a infra-TAK, o senza il file, la pagina resta com'è.
-- I colori nel file devono restare quelli di `console/pagina.html`: `prove/prova_marca.py` li confronta uno per uno.
+- **Alle 19:52, viste le prime figure con i soli colori:** "cerca di rendere il tutto il più coerente possibile.
+  Anche icone, carattere del testo, dimensione del testo, deve essere tutto omogeneo." Quindi nel file ci sono anche
+  il carattere, la grandezza del testo (15 px), l'arrotondamento dei riquadri (12 px) e la figura della pagina (la
+  stessa del login), e mesh2tak con un aspetto dato dallo stack prende anche la **forma** delle pagine della console:
+  titolo nel colore del testo con la figura accanto, stato in una pillola, gateway e ripetitori in riquadri,
+  pulsanti e campi arrotondati, titoli delle parti della stessa misura. La forma sta nel foglio di stile di mesh2tak
+  (senza marchio: vale per qualunque stack che pubblichi il suo aspetto); dal file arrivano solo valori controllati.
+- Le voci del file devono restare quelle di `console/pagina.html`: `prove/prova_marca.py` le confronta una per una.
 - Il file può servire anche ad altre pagine di moduli scritte fuori da questo repository (la Revisione).
 - Non rifà nessuna installazione e non fa ripartire il TAK Server. Sul server serve poi "Aggiorna il server" dalla
   pagina della rete, per avere mesh2tak 1.32.0 e far riscrivere la pagina.
