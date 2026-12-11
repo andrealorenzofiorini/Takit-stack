@@ -22,6 +22,7 @@ import secrets
 import struct
 import sys
 import time
+import urllib.error
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -66,7 +67,15 @@ def aspetta(login: str, chi: str, password: str, componente: str, secondi: int =
     applica i file nuovi da solo, in qualche secondo."""
     fine = time.time() + secondi
     while True:
-        b, c = entra(login, chi, password)
+        try:
+            b, c = entra(login, chi, password)
+        except urllib.error.HTTPError as e:
+            # Mentre applica i file nuovi il login puo' rispondere 500 per qualche secondo (visto l'11/12/2026 nel
+            # laboratorio automatico, subito dopo "Spegni il codice"): e' ancora "non pronto", si riprova.
+            if e.code < 500 or time.time() > fine:
+                raise
+            time.sleep(5)
+            continue
         if c.get("component") == componente or time.time() > fine:
             return b, c
         time.sleep(5)

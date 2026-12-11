@@ -1956,4 +1956,9 @@ mesh2tak con la maschera normale; il convertitore non partiva sul laboratorio ve
   suo comando, come per la trasmissione.
 - **Resta da fare, se Andrea lo chiede:** "Mostra il registro" di Rete radio non mostra il registro dei
   convertitori (`mesh2tak-rete-converte@NOME`): con quelle righe la causa si leggeva dalla console, senza terminale.
+- Il laboratorio automatico sulla 2.4.2 in `main` (`9393059`) si è fermato al passo "Codice per chi amministra":
+  subito dopo "Spegni il codice" il login ha risposto **500** a un accesso, mentre applicava i file nuovi, e lo
+  script della prova non lo metteva in conto (aspettava solo la pagina giusta). Non c'entra con la 2.4.2, che cambia
+  il pulsante del certificato. `prove/secondo_fattore.py`: dentro l'attesa un 500 del login vuol dire "non ancora
+  pronto" e si riprova; fuori dall'attesa resta un errore.
 
