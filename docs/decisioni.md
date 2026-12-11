@@ -1915,8 +1915,8 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   modulo a essere ripartito da meno di dieci minuti (questo rapporto è stato preso 4 minuti dopo la ripartenza del
   TAK Server, con il server acceso da 13 ore: l'avviso non è comparso, e il carico di 2,4 era quello dell'avvio).
 
-**2.4.2 (sul ramo `certificato-maschera`, non ancora in `main`): il pulsante del certificato lancia mesh2tak con la
-maschera normale; il convertitore non partiva sul laboratorio vero (11/12/2026).**
+**2.4.2 (pubblicata l'11/12/2026, preparata sul ramo `certificato-maschera`): il pulsante del certificato lancia
+mesh2tak con la maschera normale; il convertitore non partiva sul laboratorio vero.**
 
 - **Che cosa è successo.** Prima prova vera del gateway di casa nei due sensi con takit lab (mesh2tak 1.30.1 sul
   Raspberry e sul server). Il Raspberry ha aperto il collegamento alle 09:53; sul server la scheda è rimasta "non
@@ -1948,6 +1948,8 @@ maschera normale; il convertitore non partiva sul laboratorio vero (11/12/2026).
 - Prove di questa versione: `prova_rete_radio` (27, tutte), tutte le prove in locale (1225, fallisce solo
   `prova_collaudo...test_il_file_resta_da_scaricare_anche_se_il_collaudo_non_passa`, che è di questo ambiente e su
   GitHub passa), Prove su GitHub passate sul ramo. Non provata sul laboratorio vero.
+- **In `main` l'11/12 alle 12:50, su richiesta di Andrea** ("Unisci i rami e pubblica gli aggiornamenti"). Il ramo
+  si toglie da solo.
 - **Chiesto da Andrea l'11/12 (11:50): "le funzionalità devono essere complete su ogni server".** Un gateway
   collegato a due server deve offrire tutto su tutti e due (radio da lontano, gestione del Raspberry), non solo sul
   principale. È lavoro di mesh2tak (prossima versione, la 1.31.0), non dello stack: lo permette il Raspberry con un
