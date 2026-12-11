@@ -1914,3 +1914,33 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   dello schema su `updateinterval` (non dice niente); far dire al rapporto "appena partito" anche quando è un
   modulo a essere ripartito da meno di dieci minuti (questo rapporto è stato preso 4 minuti dopo la ripartenza del
   TAK Server, con il server acceso da 13 ore: l'avviso non è comparso, e il carico di 2,4 era quello dell'avvio).
+
+**2.4.2 (sul ramo `certificato-maschera`, non ancora in `main`): il pulsante del certificato lancia mesh2tak con la
+maschera normale; il convertitore non partiva sul laboratorio vero (11/12/2026).**
+
+- **Che cosa è successo.** Prima prova vera del gateway di casa nei due sensi con takit lab (mesh2tak 1.30.1 sul
+  Raspberry e sul server). Il Raspberry ha aperto il collegamento alle 09:53; sul server la scheda è rimasta "non
+  risponde" per un'ora e mezza. Nel registro di `mesh2tak-rete-converte@casa`: `Failed to execute
+  /opt/mesh2tak-rete/convertitore/venv/bin/python: Permission denied`, `status=203/EXEC`, 530 ripartenze.
+- **Causa.** `moduli/rete-radio/azioni/certificato-ascolto.sh` ha `umask 077` (giusto per i suoi file) e con quella
+  maschera lanciava `certificato-convertitore` di mesh2tak, che alla prima volta installa anche le librerie del
+  convertitore (`python -m venv` e `pip`). Le librerie nascevano 700/600 di root; il convertitore gira con un utente
+  senza privilegi e non poteva nemmeno entrare nella cartella. Nello stack il certificato viene sempre prima del
+  primo gateway convertito, quindi le librerie nascevano **sempre** così: la conversione nel server non era mai
+  partita su un server vero dello stack. Accanto a infra-TAK lo stesso comando si lancia a mano con la maschera
+  normale, e lì funziona.
+- **Perché non si era visto.** Il laboratorio automatico non ha il TAK Server, quindi non preme quel pulsante; le
+  prove di mesh2tak usano un interprete finto al posto delle librerie scaricate. Nessuna prova faceva partire il
+  convertitore con il suo utente dopo un'installazione fatta dallo stack.
+- **Correzione, in due posti, ognuno per la sua parte.** In mesh2tak **1.30.2**: i permessi li decide il programma
+  e non chi lo lancia (`umask 022` all'inizio di ogni comando di root; quello che è riservato aveva già i permessi
+  scritti file per file), e a ogni preparazione del convertitore le librerie tornano leggibili (ripara i server già
+  installati così, all'aggiornamento). Nello stack, questa versione: il pulsante lancia mesh2tak con la maschera
+  normale, così vale anche con un mesh2tak di prima della 1.30.2. Lo stack non tocca le cartelle di mesh2tak.
+- **Sul laboratorio vero**, intanto, a mano: `chmod -R go+rX /opt/mesh2tak-rete/convertitore/venv` e riavvio del
+  servizio; `systemctl is-active` risponde `active` (11:30).
+- Questa versione cambia un file in `azioni/` e la prova: non rifà nessuna installazione e non fa ripartire il TAK
+  Server.
+- **Resta da fare, se Andrea lo chiede:** "Mostra il registro" di Rete radio non mostra il registro dei
+  convertitori (`mesh2tak-rete-converte@NOME`): con quelle righe la causa si leggeva dalla console, senza terminale.
+

@@ -240,9 +240,12 @@ class BackupDeiModuliNonInstallati(unittest.TestCase):
 
 PROGRAMMA_FINTO = """#!/usr/bin/env python3
 # mesh2tak finto: ha il comando "certificato-convertitore" e tiene quello che riceve
-import shutil, sys
+import os, shutil, sys
 assert sys.argv[1:3] == ["certificato-convertitore", "--pacchetto"], sys.argv
 shutil.copyfile(sys.argv[3], __file__ + ".ricevuto.zip")
+maschera = os.umask(0)
+with open(__file__ + ".maschera", "w") as f:
+    f.write(oct(maschera))
 print("certificato preso")
 """
 
@@ -279,6 +282,16 @@ class CertificatoPerIGatewayInAscolto(prova_flussi.CertificatoPerNodeRed):
             self.assertNotIn("ENCRYPTED", chiave)
         self.assertNotIn(self.SEGRETO, r.stdout + r.stderr)
         self.assertIn("scrive e legge nel solo canale \"Squadra\"", r.stdout)
+
+    def test_mesh2tak_parte_con_la_maschera_normale_e_il_resto_resta_riservato(self):
+        """Con la maschera stretta di questo file mesh2tak installava le librerie del convertitore leggibili solo da
+        root: il convertitore, che gira senza privilegi, non partiva (11/12/2026, sul laboratorio vero)."""
+        r = self.premi()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with open(self.programma + ".maschera") as f:
+            self.assertEqual(f.read(), "0o22")
+        # quello che scrive questo file resta com'era: l'elenco dei canali del programma lo legge solo root
+        self.assertEqual(os.stat(os.path.join(self.programmi, "rete-radio-ascolto")).st_mode & 0o077, 0)
 
     def test_dice_che_serve_ai_gateway_nuovi_e_ai_due_sensi(self):
         """Dalla 1.28.0 di mesh2tak ogni gateway nuovo affida la conversione al server: il pulsante lo dice."""

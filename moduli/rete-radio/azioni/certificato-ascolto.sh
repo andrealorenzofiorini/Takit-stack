@@ -87,7 +87,13 @@ with zipfile.ZipFile(os.path.join(cartella, "ascolto-integration.zip"), "w") as 
     for f in (nome + ".pem", nome + ".key", "ca.pem", "README.txt"):
         z.write(os.path.join(cartella, f), f)
 FINE_PY
-if ! python3 -I "$PROGRAMMA" certificato-convertitore --pacchetto "$tmp/ascolto-integration.zip" > "$tmp/uscita.txt" 2>&1; then
+# mesh2tak con questo comando installa anche le librerie del convertitore, che poi usa un servizio senza privilegi.
+# Con la maschera stretta di questo file (077) nascevano leggibili solo da root, e il convertitore non partiva:
+# "Permission denied", gateway "non risponde" (visto l'11/12/2026 sul laboratorio vero, mesh2tak 1.30.1). Quindi
+# mesh2tak si lancia con la maschera normale: quello che e' riservato ha i permessi che gli da' lui, file per file.
+# Dalla 1.30.2 mesh2tak la maschera se la mette da solo, e rimette a posto le librerie gia' installate cosi'.
+if ! ( umask 022; exec python3 -I "$PROGRAMMA" certificato-convertitore --pacchetto "$tmp/ascolto-integration.zip" ) \
+     > "$tmp/uscita.txt" 2>&1; then
   sed 's/^/  /' "$tmp/uscita.txt" | tail -n 12
   fine "la rete radio non ha preso il certificato. Le ultime righe sono qui sopra."
 fi
