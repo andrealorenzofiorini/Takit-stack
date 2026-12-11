@@ -12,6 +12,12 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.4.3 (11/12/2026)
+
+- Login: la pagina della Revisione degli interventi ha la sua figura, nello stile delle altre applicazioni. Prima
+  compariva con le iniziali. Arriva da sola entro qualche minuto dall'aggiornamento.
+- Non rifà nessuna installazione e non fa ripartire il TAK Server.
+
 ## 2.4.2 (11/12/2026)
 
 - Rete radio: il pulsante che prepara il certificato dei convertitori lancia mesh2tak con i permessi normali. Prima,

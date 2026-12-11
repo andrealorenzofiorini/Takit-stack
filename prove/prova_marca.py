@@ -174,6 +174,25 @@ class FileVeri(unittest.TestCase):
             self.assertTrue(motore.RE_NOME_ICONA.match(figura), figura)
             self.assertTrue(os.path.isfile(os.path.join(self.cartella, "icone", figura + ".svg")), figura)
 
+    def test_ogni_pagina_dietro_al_login_ha_la_sua_figura(self):
+        """Una pagina senza figura compare nel login con le iniziali di fabbrica, diversa da tutte le altre: e' successo
+        alla Revisione degli interventi (11/12/2026). Chi aggiunge un modulo con una pagina dietro al login aggiunge
+        anche la figura (marca/icone) e la riga in ICONE_DELLE_PAGINE."""
+        s = controlla.carica(RADICE)
+        senza = [mid for mid, m in s.moduli.items() if mid not in motore.ICONE_DELLE_PAGINE
+                 and any(i["tipo"] == "sottodominio" and i.get("porta_locale")
+                         and i["accesso"] in ("login", "login-amministratori") for i in m["indirizzi"])]
+        self.assertEqual(senza, [])
+
+    def test_le_figure_hanno_tutte_la_stessa_cornice(self):
+        with open(os.path.join(self.cartella, "icone", "console.svg"), encoding="utf-8") as f:
+            cornice = f.read().split("<path", 1)[0]
+        for nome in sorted(os.listdir(os.path.join(self.cartella, "icone"))):
+            with open(os.path.join(self.cartella, "icone", nome), encoding="utf-8") as f:
+                testo = f.read()
+            self.assertTrue(testo.startswith(cornice), nome)
+            self.assertEqual(testo.count("<path"), 1, nome)
+
     def test_le_figure_sono_disegni_senza_programmi_ne_cose_prese_da_fuori(self):
         # l'ingresso le pubblica sotto l'indirizzo del login: dentro non ci deve essere niente che si esegue
         quante = 0
@@ -209,7 +228,7 @@ class FileVeri(unittest.TestCase):
         shutil.copytree(self.cartella, os.path.join(d, "marca"))
         m = motore.marchio(mock.Mock(radice=d))
         self.assertEqual(sorted(m["icone"]), ["aprs", "backup", "console", "icaro", "node-red", "posta", "rete-meshtastic",
-                                              "tak-portal", "tak-server"])
+                                              "revisione", "tak-portal", "tak-server"])
         pagine = [{"sigla": "takit-console-admin", "nome": "Console takit", "modulo": "sistema"},
                   {"sigla": "takit-portale-takportal", "nome": "Portale", "modulo": "portale"},
                   {"sigla": "takit-rete-radio-meshtastic-casa", "nome": "Rete radio: casa", "modulo": "rete-radio", "elencata": True},

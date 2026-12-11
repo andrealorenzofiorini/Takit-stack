@@ -317,7 +317,8 @@ PERCORSO_MARCA, MARCA_NELL_INGRESSO = "/takit-marca", "/srv/takit-marca"
 FILE_DEL_MARCHIO = ("logo-dark.svg", "logo-light.svg", "favicon.png", "sfondo-accesso.svg", "authentik-custom.css")
 NOME_DEL_MARCHIO = "takit"
 # quale figura per la pagina di quale modulo, nella pagina iniziale del login (file in marca/icone/<nome>.svg)
-ICONE_DELLE_PAGINE = {"sistema": "console", "portale": "tak-portal", "flussi": "node-red", "rete-radio": "rete-meshtastic"}
+ICONE_DELLE_PAGINE = {"sistema": "console", "portale": "tak-portal", "flussi": "node-red", "rete-radio": "rete-meshtastic",
+                      "revisione": "revisione"}
 RE_NOME_ICONA = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 CSS_MARCA_MAX = 20000
 # La pagina della console: nel login conserva la sigla e il nome di quando il suo modulo si chiamava "console"

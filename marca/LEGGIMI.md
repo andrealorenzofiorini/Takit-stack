@@ -23,7 +23,9 @@ Scelto da Andrea il 26/11/2026. Dalla alfa.46 lo stack lo applica da solo: non c
 3. Authentik lo legge e lo applica da solo, entro qualche minuto.
 
 Quale figura va a quale pagina lo dice `ICONE_DELLE_PAGINE` in `strumenti/motore.py`:
-Sistema → `console`, Portale → `tak-portal`, Flussi → `node-red`, Rete radio → `rete-meshtastic`.
+Sistema → `console`, Portale → `tak-portal`, Flussi → `node-red`, Rete radio → `rete-meshtastic`,
+Revisione degli interventi → `revisione`. Una pagina senza figura qui mostra nel login le sue iniziali: ogni modulo
+nuovo con una pagina dietro al login deve avere la sua (lo controlla `prove/prova_marca.py`).
 L'applicazione di ICARO tiene la figura che le dà l'Hub.
 
 Per tornare all'aspetto di fabbrica di Authentik su un server: togliere questa cartella e rimettere a mano il
