@@ -125,6 +125,8 @@ possono togliere. Due conviene metterli subito:
 
 - **Utenti, gruppi e telefoni** si gestiscono dal portale: `https://takportal.<dominio>`. I gruppi creati lì diventano
   i canali del TAK Server.
+- **Che cosa cambia in una versione**: [novita.md](novita.md), che è anche il testo delle release su GitHub. Dice
+  se la versione fa ripartire il TAK Server.
 - **Aggiornare**: pagina Sistema → **"Aggiorna tutto"**. Fa un backup, aggiorna lo stack e i moduli che hanno una
   versione nuova compatibile, poi il collaudo, e alla fine dice che cosa ha fatto. Non parte mai da solo.
 - **Se serve aiuto**: pagina Sistema → **"Prepara un rapporto per l'assistenza"**. Il file non contiene password.

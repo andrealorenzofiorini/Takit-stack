@@ -1,4 +1,4 @@
 # Rami il cui lavoro è entrato in main per un'altra strada (vedi .github/workflows/rami.yml).
 # Una riga per ramo: il nome, uno spazio, il suo ultimo commit (intero). Il ramo si toglie solo se è ancora lì.
-canali-a-scelta 0f14df598bb6c9449685af333814b65c8e5f6478
-rete-radio-ascolto-legge f703fbb2b563a365eaa3489a5cbef6545984b5d0
+# Una riga si toglie da qui quando il suo ramo non c'è più (11/12/2026: tolte canali-a-scelta e
+# rete-radio-ascolto-legge, già cancellati).

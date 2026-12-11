@@ -1999,3 +1999,19 @@ mesh2tak con la maschera normale; il convertitore non partiva sul laboratorio ve
   all'ultima etichetta invece che all'ultimo commit è un lavoro a parte, da fare prima dell'uscita pubblica e da
   provare in laboratorio: toglierebbe anche l'avviso "c'è una versione nuova" per i commit di soli documenti.
 - Il numero non cambia (resta 2.4.2): non cambia niente che gira su un server.
+
+**Repository riordinato (11/12/2026).** Andrea: "puliamo e aggiorniamo anche il repository". Solo documenti:
+
+- `README.md`: via il numero di versione scritto a mano (era fermo a "2.3.x"): rimanda alle release e a
+  `docs/novita.md`; aggiunti i lavori che GitHub fa da solo, il repository del programma della Revisione, le novità
+  e i due documenti dei primi giorni nell'indice.
+- `docs/architettura.md` era fermo al 24/11: diceva che il nucleo lo installava un altro prodotto e che il motore
+  "sarà" a Docker Compose. Riscritte le parti rimaste indietro (gruppi dei moduli, schema delle dipendenze, motore
+  e console), al presente e senza la storia, che sta in questo diario.
+- `docs/tappe.md`: in testa dice che è il piano dei primi giorni, fermo al 18/11, tenuto come storia.
+- `docs/installazione.md`: dove leggere che cosa cambia in una versione.
+- `.github/rami-superati.txt`: tolte le due righe di rami che non ci sono più.
+- Non toccati, perché sono il lavoro dell'uscita pubblica (repository nuovo da una copia pulita): `console.md`
+  (guida e storia insieme), i nomi nei commenti del codice, la storia dei commit.
+- Proposto ad Andrea e in attesa della sua risposta: descrizione e argomenti del repository su GitHub; lo stato
+  "in lavorazione" che le schede dei moduli portano ancora.
