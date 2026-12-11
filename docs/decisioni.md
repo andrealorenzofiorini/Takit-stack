@@ -2057,3 +2057,35 @@ rete radio.**
   locale. Server `9c1054e3b7b9d8b1b4c7b285fc29b5c52f808201c3814f7631eb6a12db1f156b`. Stack `v2.4.4`: etichetta e
   release create da GitHub. **Sul server vero la pagina nuova non è ancora stata vista.**
 
+**Il Riepilogo comincia con una frase e con la cordata (11/12/2026, sul ramo `riepilogo-frase-e-cordata`, non
+pubblicato).**
+
+- Andrea, 19:54: "Se fossi un graphic designer, come cambieresti la vista o tutte le viste dello stack? Prova a farmi
+  una proposta estremamente curata." La proposta è una tela di otto tavole (computer e telefono), rifatta in due
+  giri: https://claude.ai/artifact/HMA33u1SzpUSmadFoVysRu. Le sue risposte: "L'impianto generale è ottimo, mi piace
+  particolarmente il riepilogo e la pagina di aggiornamento"; "Ok mi piace, ma non il cursore notte e giorno!"
+  (resta la scritta "Tema chiaro", com'è oggi); poi "Procedi", sulla proposta di cominciare dal solo Riepilogo, su
+  un ramo.
+- **Che cosa c'è in questo primo passo** (`console/pagina.html`, solo quella):
+  - il verdetto è una frase in grande al posto del riquadro con la barra colorata; un solo modulo fermo si chiama
+    per nome ("TAK Server non risponde."); il titolo "Riepilogo" resta per i lettori di schermo;
+  - la cordata: i moduli necessari in fila, nell'ordine in cui si installano, fino a "Telefoni e gateway"; corda
+    tratteggiata dal primo che non risponde in poi; ogni anello porta alla pagina del modulo; sul telefono è in
+    piedi. Prende il posto delle tessere "Moduli";
+  - l'ordine: frase, cordata, cose da fare, striscia del server, moduli, storia. La striscia del server non risale
+    più sotto il verdetto (quando il server è sotto sforzo lo dice già una riga tra le cose da fare);
+  - i segni di stato hanno una forma in tutta la console: cerchio a posto, rombo da guardare, triangolo fermo. Sono
+    quelli della pagina della rete radio (Andrea, 19:52, per quella pagina: "deve essere tutto omogeneo"). Nella
+    prima proposta erano cerchio, triangolo e quadrato: cambiati per questo.
+- **Che cosa non c'è, apposta**: il carattere nuovo (Atkinson Hyperlegible: va messo nel repository, la console
+  deve funzionare senza internet, e va deciso che cosa pubblica `marca/tema.json`, che la pagina della rete legge);
+  la colonna di sinistra con i punti piccoli; "Chi sorveglia e chi salva" e "Ultimi fatti" al posto delle tessere e
+  delle ultime operazioni; la pagina del modulo; le pagine dell'aggiornamento; il menu in basso sul telefono.
+  "Telefoni collegati", "acceso da" e simili nella cordata non ci sono perché lo stato della console non li porta:
+  sotto il nome c'è il perché, se il modulo non va, o la versione.
+- "Telefoni e gateway" guarda il modulo `nucleo-tak`, se è nella fila: è l'unico punto del pezzo nuovo che nomina un
+  modulo. Senza, vale tutta la fila.
+- Provato: 1244 prove al banco; la pagina vista in sessione dall'anteprima (`takit_console.py anteprima`) con tre
+  stati finti (tutto a posto, TAK Server fermo, server nuovo), a misura di computer e di telefono, scuro e chiaro.
+  **Non visto su un server.** Cambia solo la pagina: nessuna installazione da rifare, il TAK Server non riparte.
+- Da fare alla pubblicazione, quando Andrea lo decide: numero di versione, voce in `docs/novita.md`.

@@ -26,8 +26,14 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
   pulsante con le tre righe in alto a sinistra: vedi "Sul telefono", più sotto.
 - **Riepilogo** (rifatto il 19/11, console `2.0.0-alfa.13`, perché gli avvisi erano riquadri alti e per agire
   bisognava cambiare pagina):
-  - **una riga** che dice come va ("Tutto a posto", "2 moduli da guardare", "Mancano 2 moduli necessari") con
-    i soli conti che dicono qualcosa;
+  - **una frase** che dice come va, in grande, al posto del titolo ("Tutto a posto.", "TAK Server non risponde.",
+    "2 moduli da guardare.", "Mancano 2 moduli necessari."), con sotto il perché o quanti moduli rispondono; i conti
+    compaiono solo se c'è qualcosa da distinguere (11/12/2026: prima era una riga in un riquadro);
+  - **la cordata** (11/12/2026): i moduli necessari in fila, nell'ordine in cui uno si regge sull'altro, fino a
+    "Telefoni e gateway". Ogni anello dice lo stato a parole e porta alla pagina del modulo; dal primo che non
+    risponde in poi la corda è tratteggiata. Sul telefono la fila è in piedi. Prende il posto delle tessere
+    "Moduli". I segni di stato hanno una forma: cerchio a posto, rombo da guardare, triangolo fermo, come nella
+    pagina della rete radio;
   - **"Da fare"**: un elenco, una riga per ogni cosa che aspetta chi amministra, dalla più urgente, ognuna con
     il pulsante che la risolve lì dove si legge. Dalla `alfa.39` (Andrea, 24/11/2026: "mostrare un avviso solo se
     c'è un problema") il segno "!" vuol dire che qualcosa non va; una cosa da fare quando si vuole ha il punto.

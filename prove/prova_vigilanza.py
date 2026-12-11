@@ -859,14 +859,19 @@ class Pagina(unittest.TestCase):
         self.assertIn('segno(fatto?"ok":suo?suo[1]:"neutro"),()=>vai(m.id,true)));});', t)
         self.assertIn("button.info{width:44px;height:44px;min-height:44px}", t)          # sui telefoni, da toccare
 
-    def test_il_riepilogo_e_una_colonna_sola_con_il_server_sotto_il_verdetto(self):
+    def test_il_riepilogo_e_una_colonna_sola_con_il_server_dopo_le_cose_da_fare(self):
         # dal 19/11 (alfa.17) al 20/11 un cruscotto a due colonne; Andrea, 20/11: "non mi piace la visualizzazione del
         # riepilogo a 2 colonne"
         t = self.t
         for vecchio in ('el("div","cruscotto")', ".cruscotto{", ".fianco", "@media (min-width:1180px)"):
             self.assertNotIn(vecchio, t)
-        self.assertIn('const sopra=[...p.children].filter(n=>n.tagName==="H1"||n.classList.contains("verdetto")||n.id==="fermo").pop();', t)
-        self.assertIn("if(srv&&sopra&&sopra!==srv)sopra.after(srv);", t)
+        # (11/12/2026) la striscia del server non risale piu' sotto il verdetto: l'ordine e' quello in cui i pezzi
+        # vengono scritti (frase, cordata, cose da fare, server, moduli, storia)
+        for vecchio in ("const sopra=[...p.children]", "sopra.after(srv)"):
+            self.assertNotIn(vecchio, t)
+        ordine = ['z.id="cordata"', 'z.id="da-fare"', 'srv.id="server"', 'gruppo("Sistema",della("sistema"))', 'elencoChiuso("Ultime operazioni"']
+        posti = [t.index(x) for x in ordine]
+        self.assertEqual(posti, sorted(posti))
         # la veste viene prima delle regole del telefono, che cosi' restano le ultime a decidere
         self.assertLess(t.index("/* ---- Veste (19/11/2026)"), t.index("@media (max-width:899px){"))
         self.assertIn("details:not(.riga-storia)>summary::-webkit-details-marker{display:none}", t)

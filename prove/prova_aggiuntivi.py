@@ -440,7 +440,10 @@ class Pagina(unittest.TestCase):
         self.assertIn('voce("aggiuntivi","Catalogo dei moduli"', t)
         self.assertIn('famiglia("Moduli aggiuntivi",inPiu.filter(inUso));', t)
         self.assertIn('gruppo("Sistema",della("sistema"))', t)
-        self.assertIn('gruppo("Moduli",della("necessario"))', t)
+        # (11/12/2026) i moduli necessari stanno nella cordata; tra le tessere resta solo chi nella cordata non sta
+        self.assertIn('const fuoriCordata=della("necessario").filter(x=>!daAvere.includes(x.m)||stato.errori.length);', t)
+        self.assertIn('if(fuoriCordata.length)gruppo("Moduli",fuoriCordata);', t)
+        self.assertNotIn('gruppo("Moduli",della("necessario"))', t)
         for vecchio in ('"In uso su questo server":"Moduli"', "Non ancora disponibili (", 'gruppo("Da installare"'):
             self.assertNotIn(vecchio, t)
 

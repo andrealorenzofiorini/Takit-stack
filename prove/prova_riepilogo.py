@@ -47,8 +47,9 @@ class CoseDaFare(unittest.TestCase):
         r = self.riepilogo
         self.assertIn('z.id="da-fare";z.append(el("h2",null,"Da fare"));', r)
         self.assertIn("for(const c of cose)cosaDaFare(k,c);", r)
-        # prima il verdetto, poi le cose da fare, poi il server e i moduli
-        ordine = [r.index("v.append(conti);p.append(v);"), r.index('z.id="da-fare"'), r.index('srv.id="server"'), r.index('gruppo("Sistema"')]
+        # prima il verdetto, poi (11/12/2026) la cordata, le cose da fare, il server e i moduli
+        ordine = [r.index("if(giu.length||mancano.length||altri>0)v.append(conti);"), r.index('z.id="cordata"'), r.index('z.id="da-fare"'),
+                  r.index('srv.id="server"'), r.index('gruppo("Sistema"')]
         self.assertEqual(ordine, sorted(ordine))
         # dalla piu' urgente: moduli fermi, versioni nuove, riavvio, pezzi non in uso, secondo accesso
         cose = [r.index(x) for x in ("for(const x of giu)cose.push(", "stato.stack.nuove>0){const a=delSistema", "stato.moduli.filter(x=>x.versione&&x.versione.nuova&&eInstallato(x))",
@@ -189,6 +190,74 @@ class PaginaDiUnModulo(unittest.TestCase):
         # un modulo spento ha "Riaccendi" in vista, fuori dalla voce chiusa
         fuori = m.split(voce)[0]
         self.assertIn('if(!sis.acceso){const z=el("div","gruppo");riga(z,"Riaccendi",', fuori)
+
+
+class FraseECordata(unittest.TestCase):
+    """(11/12/2026) Il Riepilogo comincia con una frase e con la cordata dei moduli necessari."""
+
+    def setUp(self):
+        self.t = pagina()
+        self.telefono = self.t[self.t.index("@media (max-width:899px){"):]
+
+    def test_il_verdetto_e_una_frase_in_grande_e_il_titolo_resta_per_chi_ascolta(self):
+        t = self.t
+        self.assertIn('else{p.append(el("h1","per-chi-ascolta","Riepilogo"));pannelloRiepilogo(p);}', t)
+        self.assertIn("h1.per-chi-ascolta{position:absolute;width:1px;height:1px;", t)
+        self.assertIn(".verdetto strong{display:block;font-size:clamp(2rem,5vw,3.5rem);", t)
+        self.assertIn('.verdetto strong::after{content:"."}', t)
+        # niente piu' riquadro con la barra colorata
+        self.assertIn(".verdetto::before{content:none}", t)
+
+    def test_un_solo_modulo_fermo_si_chiama_per_nome(self):
+        t = self.t
+        self.assertIn('else if(giu.length===1){const x=giu[0], come=x.st.testo;', t)
+        self.assertIn('come==="Non risponde"?x.m.nome+" non risponde":come==="Da guardare"?x.m.nome+" è da guardare":', t)
+        self.assertIn('else if(giu.length){d.append(el("strong",null,giu.length+" moduli da guardare"));', t)
+        # e viene prima dei controlli del server, come prima
+        self.assertLess(t.index("else if(giu.length===1){"), t.index("else if(gravi.length){"))
+
+    def test_quando_va_tutto_bene_la_frase_dice_quanti_rispondono_e_i_conti_non_la_ripetono(self):
+        t = self.t
+        self.assertIn('(bene.length===1?"Un modulo risponde":bene.length+" moduli rispondono")+". Ultimo controllo "+quando(stato.generato)+"."', t)
+        self.assertIn("if(giu.length||mancano.length||altri>0)v.append(conti);", t)
+
+    def test_la_cordata_mette_in_fila_i_moduli_necessari_e_si_spezza_dal_primo_che_non_risponde(self):
+        t = self.t
+        self.assertIn('const z=el("section");z.id="cordata";z.append(el("h2",null,"La cordata"));', t)
+        self.assertIn('g.style.setProperty("--anelli",String(daAvere.length+1));', t)
+        self.assertIn('for(const m of daAvere){const st=statoModulo(m), ver=m.versione;', t)
+        self.assertIn('if(st.tipo!=="ok")rotta=true;', t)
+        self.assertIn('const b=el(vai_a?"button":"div","anello"+(rotta?" rotta":""));', t)
+        self.assertIn(".anello.rotta .filo i{height:0;background:none;border-top:3px dashed var(--spento)}", t)
+        # ogni anello porta alla pagina del suo modulo, e dice lo stato a parole, non solo con il segno
+        self.assertIn('b.addEventListener("click",()=>vai(vai_a,true));', t)
+        self.assertIn('s.append(el("span","come "+tipo,come));', t)
+        self.assertIn('f.setAttribute("aria-hidden","true")', t)
+        # con le schede in errore la cordata non si disegna: restano le tessere
+        self.assertIn("if(daAvere.length&&!stato.errori.length){", t)
+
+    def test_in_fondo_alla_cordata_c_e_chi_si_collega(self):
+        t = self.t
+        self.assertIn('const tak=daAvere.find(m=>m.id==="nucleo-tak"), come=tak?statoModulo(tak).tipo:(rotta?"":"ok");', t)
+        self.assertIn('"Telefoni e gateway",come==="ok"?"Via libera":come==="errore"?"Scollegati":"In attesa"', t)
+
+    def test_i_segni_di_stato_hanno_una_forma_come_nella_pagina_della_rete_radio(self):
+        # cerchio a posto, rombo da guardare, triangolo fermo (mesh2tak, .semaforo): si distinguono anche senza colore
+        t = self.t
+        self.assertIn(".spia.avviso{border-radius:1px;transform:rotate(45deg) scale(.86)}", t)
+        self.assertIn(".spia.errore{width:11px;height:10px;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);box-shadow:none}", t)
+        self.assertIn(".nodo.errore{width:22px;border-radius:0;background:var(--male);clip-path:polygon(50% 0,100% 100%,0 100%)}", t)
+        # i colori restano le variabili del tema: il chiaro e la pagina della rete radio non cambiano
+        nuovo = t[t.index("/* ---- (11/12/2026) Il Riepilogo comincia con una frase"):t.index("/* ---- telefono (e tavoletta in piedi)")]
+        self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,6}\b", nuovo), "un colore scritto a mano nel pezzo nuovo")
+
+    def test_sul_telefono_la_cordata_sta_in_piedi(self):
+        tel = self.telefono
+        self.assertIn(".cordata{grid-template-columns:1fr}", tel)
+        self.assertIn(".anello{display:flex;align-items:stretch;justify-content:flex-start;gap:12px;min-height:58px;padding:0}", tel)
+        self.assertIn(".anello.rotta .filo i{width:0;border-top:0;border-left:3px dashed var(--spento)}", tel)
+        # le regole del pezzo nuovo stanno prima di quelle del telefono, che restano le ultime a decidere
+        self.assertLess(self.t.index(".cordata{display:grid;"), self.t.index("@media (max-width:899px){"))
 
 
 class Telefono(unittest.TestCase):

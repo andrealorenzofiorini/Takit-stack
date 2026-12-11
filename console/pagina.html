@@ -280,8 +280,44 @@ a.bottone.verso{background:var(--accento);color:var(--accento-t);border-color:va
 /* sul telefono il dominio accanto al campo non ci sta: il nome intero si legge nella riga sotto, mentre si scrive */
 @media (max-width:600px){.con-dominio .dominio{display:none}.con-dominio input{border-radius:10px!important}}
 .campi p.intero{color:var(--testo)}
-/* il Riepilogo, una colonna sola: la striscia del server sotto il verdetto, poi quello che c'e' da fare e i moduli */
+/* il Riepilogo, una colonna sola: la frase, la cordata, quello che c'e' da fare, il server, i moduli, la storia */
 #server{box-shadow:0 14px 30px -24px rgba(0,0,0,.75)}
+/* ---- (11/12/2026) Il Riepilogo comincia con una frase e con la cordata. Proposta grafica dell'11/12, scelta da
+   Andrea ("L'impianto generale e' ottimo, mi piace particolarmente il riepilogo"; poi "Procedi"). Primo passo: solo
+   il Riepilogo.
+   - La frase: il verdetto non e' piu' un riquadro con la barra colorata ma la prima cosa che si legge, in grande. Il
+     titolo "Riepilogo" resta per chi usa un lettore di schermo.
+   - La cordata: i moduli necessari legati in fila, nell'ordine in cui si reggono uno sull'altro, fino a chi si
+     collega. Dal primo che non risponde in poi la corda e' tratteggiata. Prende il posto delle tessere "Moduli".
+   - I segni di stato hanno una forma, non solo un colore: cerchio a posto, rombo da guardare, triangolo fermo. Sono
+     quelli della pagina della rete radio (mesh2tak, .semaforo): cosi' le due pagine dicono la stessa cosa. */
+h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.verdetto,.verdetto.ok,.verdetto.errore{display:block;padding:6px 0 4px;border:0;border-radius:0;background:none;overflow:visible}
+.verdetto::before{content:none}
+.verdetto .dentro{display:block}
+.verdetto strong{display:block;font-size:clamp(2rem,5vw,3.5rem);line-height:1.04;font-weight:800;letter-spacing:-.028em;overflow-wrap:anywhere}
+.verdetto strong::after{content:"."}
+.verdetto .dentro .tenue{display:block;margin-top:12px;max-width:40em;font-size:1.16rem;line-height:1.45;color:var(--testo2)}
+.verdetto .conti{margin-top:12px;flex-wrap:wrap}
+.spia.avviso{border-radius:1px;transform:rotate(45deg) scale(.86)}
+.spia.errore{width:11px;height:10px;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);box-shadow:none}
+.cordata{display:grid;grid-template-columns:repeat(var(--anelli,5),minmax(0,1fr));align-items:start}
+.anello{display:block;min-width:0;min-height:0;padding:0;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.anello:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.anello .filo{display:flex;align-items:center;height:26px}
+.anello .filo i{flex:1 1 auto;height:3px;background:var(--spento)}
+.anello.rotta .filo i{height:0;background:none;border-top:3px dashed var(--spento)}
+.nodo{flex:none;width:20px;height:20px;border-radius:50%;background:var(--spento);margin-right:5px}
+.nodo.ok{background:var(--bene)}
+.nodo.errore{width:22px;border-radius:0;background:var(--male);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.nodo.vuoto{background:none;border:3px solid var(--spento)}
+.nodo.fine{background:none;border:3px solid var(--testo)}
+.anello .scritte{display:block;margin-top:8px;padding-right:16px}
+.anello b{display:block;font-size:1.1rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.anello .come{display:block;margin-top:2px;font-weight:600;color:var(--testo2)}
+.anello .come.ok{color:var(--bene)}.anello .come.errore{color:var(--male)}
+.anello .fatto{display:block;margin-top:4px;font-size:.88rem;line-height:1.4;color:var(--tenue)}
+#cordata>p.tenue{margin:2px 0 18px;max-width:42em}
 /* ---- telefono (e tavoletta in piedi): una colonna, il menu in un cassetto, tutto a portata di pollice ---- */
 @media (max-width:899px){
  body{font-size:16px}.app{display:block}.cima{display:flex}
@@ -293,7 +329,15 @@ a.bottone.verso{background:var(--accento);color:var(--accento-t);border-color:va
  #lato{overscroll-behavior:contain}
  #menu button{min-height:44px;font-size:1rem}#menu button span.nome{white-space:normal;overflow:visible}
  main{padding:14px 14px calc(64px + env(safe-area-inset-bottom));gap:16px}#pannello{gap:16px}.due{grid-template-columns:1fr;gap:16px}
- h1{font-size:1.3rem}.verdetto{padding:11px 14px}.conti{gap:14px;flex-wrap:wrap}
+ h1{font-size:1.3rem}.verdetto{padding:4px 0 0}.conti{gap:14px;flex-wrap:wrap}
+ .verdetto .dentro .tenue{font-size:1.06rem}
+ .cordata{grid-template-columns:1fr}
+ .anello{display:flex;align-items:stretch;justify-content:flex-start;gap:12px;min-height:58px;padding:0}
+ .anello .filo{flex:none;flex-direction:column;width:22px;height:auto}
+ .anello .filo i{flex:1 1 auto;width:3px;height:auto;min-height:14px;margin:0 auto}
+ .anello.rotta .filo i{width:0;border-top:0;border-left:3px dashed var(--spento)}
+ .nodo{margin:0}
+ .anello .scritte{flex:1 1 auto;min-width:0;margin:0;padding:0 0 16px}
  .carta{padding:16px}.dafare{padding:2px 14px}.carta>h2:first-child{margin:-16px -16px 14px;padding:12px 16px}
  main{background-size:420px auto;background-position:right -90px top -70px}
  /* tutto quello che si tocca e' alto almeno 44 punti */
@@ -944,13 +988,18 @@ function pannelloRiepilogo(p){
   const v=el("section","verdetto "+(stato.errori.length||giu.length||gravi.length?"errore":bene.length&&!mancano.length?"ok":""));const d=el("div","dentro");
   if(stato.errori.length){d.append(el("strong",null,"Le schede hanno errori: i pulsanti sono fermi"));
     d.append(el("span","tenue","Vanno sistemate nel repository. Finché ci sono errori la console non lancia nulla."));}
-  else if(giu.length){d.append(el("strong",null,giu.length===1?"Un modulo da guardare":giu.length+" moduli da guardare"));
-    d.append(el("span","tenue",giu.map(x=>x.m.nome).join(", ")));}
+  else if(giu.length===1){const x=giu[0], come=x.st.testo;
+    /* uno solo: lo si chiama per nome, e sotto c'e' il perche' */
+    d.append(el("strong",null,come==="Non risponde"?x.m.nome+" non risponde":come==="Da guardare"?x.m.nome+" è da guardare":x.m.nome+": "+come.charAt(0).toLowerCase()+come.slice(1)));
+    d.append(el("span","tenue",x.st.perche?maiuscola(x.st.perche)+".":"Che cosa fare è scritto qui sotto."));}
+  else if(giu.length){d.append(el("strong",null,giu.length+" moduli da guardare"));
+    d.append(el("span","tenue",giu.map(x=>x.m.nome).join(", ")+"."));}
   else if(mancano.length){d.append(el("strong",null,mancano.length===1?"Manca un modulo necessario":"Mancano "+mancano.length+" moduli necessari"));
     d.append(el("span","tenue",mancano.map(m=>m.nome).join(", ")+". Qui sotto c'è l'ordine in cui installarli."));}
   else if(gravi.length){d.append(el("strong",null,"I moduli rispondono, ma il server va guardato"));
     d.append(el("span","tenue",gravi.map(x=>x.nome).join(", ")));}
-  else if(bene.length){d.append(el("strong",null,"Tutto a posto"));d.append(el("span","tenue","Controllato "+quando(stato.generato)));}
+  else if(bene.length){d.append(el("strong",null,"Tutto a posto"));
+    d.append(el("span","tenue",(bene.length===1?"Un modulo risponde":bene.length+" moduli rispondono")+". Ultimo controllo "+quando(stato.generato)+"."));}
   else{d.append(el("strong",null,"Nessun modulo acceso"));d.append(el("span","tenue","Lo stack non ha ancora acceso nulla su questo server."));}
   v.append(d);
   const conti=el("div","conti");
@@ -959,7 +1008,9 @@ function pannelloRiepilogo(p){
   conto(bene.length,"a posto","ok");if(giu.length)conto(giu.length,"da guardare","errore");
   if(mancano.length)conto(mancano.length,"da installare","");
   if(altri>0)conto(altri,"non misurati","");
-  v.append(conti);p.append(v);
+  /* (11/12/2026) quando va tutto bene i conti ripetono la frase: si vedono solo se c'e' qualcosa da distinguere */
+  if(giu.length||mancano.length||altri>0)v.append(conti);
+  p.append(v);
   /* ---- Da fare: tutto quello che aspetta chi amministra, dalla cosa piu' urgente in giu' ---- */
   const cose=[], sistema=stato.moduli.find(m=>m.id==="sistema"), delSistema=id=>sistema&&sistema.azioni.find(a=>a.id===id);
   for(const x of giu)cose.push({tipo:"errore",titolo:x.m.nome+": "+x.st.testo.charAt(0).toLowerCase()+x.st.testo.slice(1),dettaglio:x.st.perche?maiuscola(x.st.perche)+".":"",
@@ -1059,6 +1110,28 @@ function pannelloRiepilogo(p){
       fai:()=>lancia({},"/api/accesso","Chiudi il secondo accesso")}});
   /* su un server nuovo la guida viene prima di tutto: e' quello che c'e' da fare adesso */
   if(stato.guida&&!stato.errori.length)p.append(cartaGuida(daAvere));
+  /* (11/12/2026) la cordata: i moduli necessari in fila, nell'ordine in cui si installano, cioe' in cui uno si regge
+     sull'altro. La corda e' intera finche' i moduli rispondono, tratteggiata dal primo che non risponde in poi.
+     In fondo, chi si collega: dipende dal TAK Server, se su questo server c'e'; altrimenti da tutta la fila. */
+  if(daAvere.length&&!stato.errori.length){
+    const z=el("section");z.id="cordata";z.append(el("h2",null,"La cordata"));
+    z.append(el("p","tenue","Ogni modulo si regge su quello prima. Se uno si ferma, quelli dopo lo sentono."));
+    const g=el("div","cordata");g.style.setProperty("--anelli",String(daAvere.length+1));
+    let rotta=false;
+    const anello=(tipo,nome,come,fatto,ultimo,vai_a)=>{
+      const b=el(vai_a?"button":"div","anello"+(rotta?" rotta":""));if(vai_a){b.type="button";b.addEventListener("click",()=>vai(vai_a,true));}
+      const f=el("span","filo");f.setAttribute("aria-hidden","true");f.append(el("span","nodo "+tipo));if(!ultimo)f.append(el("i"));b.append(f);
+      const s=el("span","scritte");s.append(el("b",null,nome));s.append(el("span","come "+tipo,come));if(fatto)s.append(el("span","fatto",fatto));b.append(s);
+      g.append(b);};
+    for(const m of daAvere){const st=statoModulo(m), ver=m.versione;
+      if(st.tipo!=="ok")rotta=true;
+      anello(st.tipo==="ok"?"ok":st.tipo==="errore"?"errore":"vuoto",m.nome,st.testo,
+        st.perche?st.perche+".":ver&&eInstallato(m)?"Versione "+ver.installata+(ver.nuova?", è uscita la "+ver.ultima:""):"",false,m.id);}
+    const tak=daAvere.find(m=>m.id==="nucleo-tak"), come=tak?statoModulo(tak).tipo:(rotta?"":"ok");
+    anello(come==="ok"?"fine":"vuoto","Telefoni e gateway",come==="ok"?"Via libera":come==="errore"?"Scollegati":"In attesa",
+      come==="ok"?"Possono collegarsi":come==="errore"?"Si ricollegano da soli appena torna":"Finché la fila non è completa",true,null);
+    z.append(g);p.append(z);
+  }
   if(cose.length&&!stato.errori.length){const z=el("section");z.id="da-fare";z.append(el("h2",null,"Da fare"));
     const k=el("div","carta dafare");for(const c of cose)cosaDaFare(k,c);z.append(k);p.append(z);}
   if(mancano.length&&!stato.errori.length&&!stato.guida){
@@ -1101,7 +1174,10 @@ function pannelloRiepilogo(p){
     for(const x of lista)g.append(tessera(x));z.append(g);p.append(z);};
   const della=c=>stati.filter(x=>classe(x.m)===c);
   if(della("sistema").length)gruppo("Sistema",della("sistema"));
-  if(della("necessario").length)gruppo("Moduli",della("necessario"));
+  /* (11/12/2026) i moduli necessari stanno nella cordata, in cima. Qui resta solo chi non ci sta: un modulo
+     necessario senza servizi suoi, o tutti quanti con lo stato scritto da una console piu' vecchia */
+  const fuoriCordata=della("necessario").filter(x=>!daAvere.includes(x.m)||stato.errori.length);
+  if(fuoriCordata.length)gruppo("Moduli",fuoriCordata);
   const inPiu=stato.moduli.filter(m=>classe(m)==="aggiuntivo");
   if(inPiu.length){
     const z=el("section");z.append(el("h2",null,"Moduli aggiuntivi"));
@@ -1129,10 +1205,10 @@ function pannelloRiepilogo(p){
   if(stato.avvisi.length){const a=el("details");a.append(el("summary",null,"Note sulle schede ("+stato.avvisi.length+")"));
     const l=el("div","elenco");l.style.marginTop="4px";for(const x of stato.avvisi){const r=el("div","el");r.append(segno("neutro"));r.append(el("span","t tenue",x));l.append(r);}
     a.append(l);p.append(a);}
-  /* una colonna sola (Andrea, 20/11/2026: le due colonne non gli piacevano). Sotto il verdetto la striscia del
-     server, poi quello che c'e' da fare, i moduli, la storia; sul telefono e' lo stesso ordine. */
-  const sopra=[...p.children].filter(n=>n.tagName==="H1"||n.classList.contains("verdetto")||n.id==="fermo").pop();
-  if(srv&&sopra&&sopra!==srv)sopra.after(srv);
+  /* una colonna sola (Andrea, 20/11/2026: le due colonne non gli piacevano). (11/12/2026) L'ordine: la frase, la
+     cordata, quello che c'e' da fare, la striscia del server, i moduli, la storia; sul telefono e' lo stesso. La
+     striscia del server non risale piu' sotto il verdetto: quando il server e' sotto sforzo lo dice gia' una riga
+     tra le cose da fare. */
 }
 
 /* ---- Quello che non serve a prima vista sta in un elenco chiuso, con il conto tra parentesi, come "Note sulle
@@ -1819,7 +1895,7 @@ function disegna(forza){
   const m=stato.moduli.find(x=>x.id===scheda);
   if(m)pannelloModulo(p,m);else if(scheda==="aiuto"){p.append(el("h1",null,"Aiuto"));pannelloAiuto(p);}
   else if(scheda==="aggiuntivi"){p.append(el("h1",null,"Catalogo dei moduli"));pannelloAggiuntivi(p);}
-  else{p.append(el("h1",null,"Riepilogo"));pannelloRiepilogo(p);}
+  else{p.append(el("h1","per-chi-ascolta","Riepilogo"));pannelloRiepilogo(p);}
 }
 window.addEventListener("hashchange",()=>{scheda=schedaDaIndirizzo();disegna(true);});
 async function aggiorna(){
