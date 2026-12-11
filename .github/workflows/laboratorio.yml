@@ -597,3 +597,8 @@ jobs:
           echo "== immagini"; sudo docker images --format '{{.Repository}}:{{.Tag}}\t{{.Size}}' || true
           echo "== servizi"; systemctl --no-pager --plain list-units 'takit-*' || true
           echo "== registro dei servizi"; sudo journalctl --no-pager -n 80 -u 'takit-*' || true
+          # un contenitore che non resta acceso: le sue ultime righe dicono perche' (11/12/2026: l'ingresso ripartiva
+          # di continuo e da qui non si capiva)
+          for c in $(sudo docker ps -a --filter status=restarting --filter status=exited --format '{{.Names}}'); do
+            echo "== ultime righe di $c"; sudo docker logs --tail 40 "$c" 2>&1 || true
+          done

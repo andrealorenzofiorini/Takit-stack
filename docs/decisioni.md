@@ -2045,4 +2045,9 @@ rete radio.**
 - **In `main` alle 21:05, su richiesta di Andrea** ("Pubblica", dopo aver visto le figure della seconda versione).
   mesh2tak 1.32.0 esce insieme (commit `f6a6dc1`). Sul server: "Aggiorna tutto" nella console, poi "Aggiorna il
   server" sulla pagina della rete.
+- Il laboratorio automatico sulla 2.4.4 in `main` (`3d0e488`) si è fermato al passo "La macchina si fida dei
+  certificati interni": il contenitore dell'ingresso (`takit-ingresso-1`, Caddy) ripartiva di continuo. Dall'ultimo
+  giro passato (`bc722d3`, alle 13) nel repository non è cambiato niente che tocchi l'ingresso (solo documenti, prove,
+  la figura della Revisione e `marca/tema.json`): dal registro del giro la causa non si vede. Aggiunte al passo finale
+  le ultime righe dei contenitori che non restano accesi, e giro rifatto.
 
