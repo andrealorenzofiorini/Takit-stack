@@ -2050,4 +2050,10 @@ rete radio.**
   giro passato (`bc722d3`, alle 13) nel repository non è cambiato niente che tocchi l'ingresso (solo documenti, prove,
   la figura della Revisione e `marca/tema.json`): dal registro del giro la causa non si vede. Aggiunte al passo finale
   le ultime righe dei contenitori che non restano accesi, e giro rifatto.
+- Il giro rifatto (`470d028`) è passato per intero: l'ingresso che ripartiva nel giro di prima non si è ripetuto, e
+  la causa resta non trovata (non era nel repository). Se ricapita, ora il registro del giro mostra le ultime righe
+  del contenitore.
+- mesh2tak `v1.32.0` pubblicata alle 22: file della release controllati con SHA256SUMS e uguali alla costruzione
+  locale. Server `9c1054e3b7b9d8b1b4c7b285fc29b5c52f808201c3814f7631eb6a12db1f156b`. Stack `v2.4.4`: etichetta e
+  release create da GitHub. **Sul server vero la pagina nuova non è ancora stata vista.**
 
