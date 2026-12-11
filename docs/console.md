@@ -148,6 +148,22 @@ computer", "anche ogni notte, da solo", "anche da solo, se serve" e, in giallo, 
 possono durare 20 minuti o più. Le tre voci chiuse hanno il loro segno: la luna per quello che lo stack fa da solo,
 la chiave inglese per la Manutenzione, il triangolo giallo per le Azioni delicate. La spiegazione resta sotto "info".
 
+**La veste dell'11/12/2026** (non ancora pubblicata: è sul ramo `riepilogo-frase-e-cordata`). Tre regole, in un
+blocco solo del foglio di stile:
+
+- **l'arancio vuol dire "premi qui"**: lo hanno il marchio e i pulsanti che fanno partire qualcosa. Le icone, i
+  segni delle righe e la voce attiva del menu sono del colore del testo;
+- **lo stato è una forma più una parola**: cerchio a posto, rombo da guardare, triangolo fermo. Nel menu chi sta
+  bene ha solo un punto piccolo;
+- **il riquadro è per quello che chiede attenzione**: cose da fare, avvisi, lavoro in corso, risultato dell'ultima
+  operazione, moduli da compilare. Il resto è un titolo con le sue righe. Sotto il nome di un pulsante quello che
+  comporta ("chiede 2 dati", "ti dà un file") è una scritta, non una pillola.
+
+**Il carattere** è Atkinson Hyperlegible Next (Mono per indirizzi e comandi), fatto per leggersi bene anche con poca
+luce o con la vista stanca. I file stanno in `console/caratteri/` con la loro licenza (SIL OFL 1.1: le due licenze
+restano accanto ai file) e la console li consegna da sé a `/caratteri/<file>`: la pagina non prende niente da
+internet. Se un file manca si vede il carattere del telefono o del computer.
+
 ### Quello che non serve a prima vista
 
 Dal `2.0.0-alfa.15` (richiesta di Andrea del 19/11: "mettiamo il non necessario a prima vista in un elenco come

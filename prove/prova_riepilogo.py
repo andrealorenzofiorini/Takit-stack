@@ -260,6 +260,69 @@ class FraseECordata(unittest.TestCase):
         self.assertLess(self.t.index(".cordata{display:grid;"), self.t.index("@media (max-width:899px){"))
 
 
+class VesteDiTutteLePagine(unittest.TestCase):
+    """(11/12/2026) La veste nuova sul resto della console: solo stile, e il carattere dentro lo stack."""
+
+    def setUp(self):
+        self.t = pagina()
+
+    def test_l_arancio_resta_ai_pulsanti_che_fanno_partire_qualcosa(self):
+        t = self.t
+        self.assertIn("#menu button[aria-current=page]{box-shadow:none;font-weight:700}", t)
+        self.assertIn(".icona,.glifo{color:var(--testo2)}", t)
+        self.assertIn(".glifo{background:none;border-color:transparent}", t)
+        # il pulsante deciso e' ancora l'unico pieno di arancio
+        self.assertIn("button.deciso{background:var(--accento);color:var(--accento-t);border-color:var(--accento);font-weight:650}", t)
+
+    def test_nel_menu_chi_sta_bene_ha_un_punto_piccolo(self):
+        self.assertIn("#menu .spia.ok{width:7px;height:7px;margin:0 1px;box-shadow:none}", self.t)
+
+    def test_nella_pagina_di_un_modulo_le_due_colonne_non_sono_riquadri(self):
+        t = self.t
+        self.assertIn(".due>section.carta{background:none;border:0;border-radius:0;box-shadow:none;padding:0}", t)
+        self.assertIn(".testata h1{font-size:clamp(1.9rem,4.2vw,2.9rem);", t)
+        # le pillole sotto il nome di un'azione sono scritte; quelle degli indirizzi restano come sono
+        self.assertIn(".fila .etichetta{padding:0;border:0;border-radius:0;", t)
+        # lo stesso in Aiuto e per la premessa del Catalogo
+        self.assertIn(".aiuto>section.carta,#pannello>section.carta.premessa{background:none;border:0;border-radius:0;box-shadow:none;padding:0}", t)
+        self.assertIn('const k=el("section","carta premessa");', t)
+        self.assertIn("#pannello>h1:not(.per-chi-ascolta){font-size:clamp(1.9rem,4.2vw,2.9rem);", t)
+        # quello che chiede attenzione resta un riquadro: le cose da fare e il lavoro in corso
+        self.assertIn(".carta{background:var(--carta);border:1px solid var(--bordo);border-radius:var(--raggio);padding:18px 20px}", t)
+        self.assertIn("#lavoro .carta{border-color:var(--accento);", t)
+
+    def test_la_veste_nuova_non_scrive_colori_a_mano_e_viene_prima_delle_regole_del_telefono(self):
+        t = self.t
+        pezzo = t[t.index("/* ---- (11/12/2026) La veste nuova sul resto della console"):t.index("/* ---- telefono (e tavoletta in piedi)")]
+        self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,6}\b", re.sub(r"#menu|#lavoro|#pannello", "", pezzo)))
+
+    def test_il_carattere_sta_nello_stack_e_la_pagina_non_carica_niente_da_fuori(self):
+        t = self.t
+        for nome in c.CARATTERI:
+            self.assertIn(f'src:url("/caratteri/{nome}") format("woff2")', t)
+            with open(os.path.join(RADICE, "console", "caratteri", nome), "rb") as f:
+                self.assertEqual(f.read(4), b"wOF2", nome)
+        self.assertEqual(sorted(c.leggi_caratteri()), sorted(c.CARATTERI))
+        self.assertIn('font:15px/1.5 "Atkinson Hyperlegible Next",system-ui,', t)
+        self.assertIn('--mono:"Atkinson Hyperlegible Mono",ui-monospace,', t)
+        self.assertIsNone(re.search(r"https?://[^\s\"')]*\.(woff2?|ttf|otf|css)", t), "un carattere o uno stile preso da fuori")
+        self.assertNotIn("fonts.googleapis", t)
+        # la licenza sta accanto ai file (la OFL lo chiede)
+        for licenza in ("OFL-AtkinsonHyperlegibleNext.txt", "OFL-AtkinsonHyperlegibleMono.txt"):
+            with open(os.path.join(RADICE, "console", "caratteri", licenza), encoding="utf-8") as f:
+                self.assertIn("SIL Open Font License, Version 1.1", f.read())
+
+    def test_nell_anteprima_i_caratteri_stanno_dentro_il_file(self):
+        with open(os.path.join(RADICE, "console", "takit_console.py"), encoding="utf-8") as f:
+            programma = f.read()
+        self.assertIn('pagina = pagina.replace(f"/caratteri/{nome}", "data:font/woff2;base64," + base64.b64encode(dati).decode("ascii"))', programma)
+        # dalla console: solo i file dell'elenco, anche prima del login (come l'icona), e il browser li tiene
+        self.assertIn('carattere = caratteri.get(u.path[len("/caratteri/"):])', programma)
+        self.assertIn('return self._manda(200, carattere, "font/woff2", tieni=GIORNI_DEI_CARATTERI * 86400)', programma)
+        self.assertLess(programma.index('if u.path.startswith("/caratteri/"):'), programma.index("utente = self._utente()\n            if not utente:\n                if diretto is not None and u.path in"))
+        self.assertIn('self.send_header("Cache-Control", f"public, max-age={tieni}" if tieni else "no-store")', programma)
+
+
 class Telefono(unittest.TestCase):
     """Sul telefono la console ha una colonna sola e il menu in un cassetto: le stesse voci del computer,
     nello stesso ordine. Fino alla alfa.13 c'era una fila di linguette da far scorrere di lato."""

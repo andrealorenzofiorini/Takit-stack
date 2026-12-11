@@ -2089,3 +2089,34 @@ pubblicato).**
   stati finti (tutto a posto, TAK Server fermo, server nuovo), a misura di computer e di telefono, scuro e chiaro.
   **Non visto su un server.** Cambia solo la pagina: nessuna installazione da rifare, il TAK Server non riparte.
 - Da fare alla pubblicazione, quando Andrea lo decide: numero di versione, voce in `docs/novita.md`.
+
+**La veste nuova su tutte le pagine, e il carattere dentro lo stack (11/12/2026, stesso ramo, non pubblicato).**
+
+- Andrea, 22:23: "Procedi con la nuova versione grafica di tutto lo stack".
+- **Il carattere**: Atkinson Hyperlegible Next per il testo, Atkinson Hyperlegible Mono per indirizzi e comandi
+  (Braille Institute, licenza SIL OFL 1.1). I due file `.woff2` stanno in `console/caratteri/`, presi senza modifiche
+  dai repository ufficiali (i commit sono scritti in `console/caratteri/LEGGIMI.md`), con le due licenze accanto:
+  la OFL lo chiede, non vanno tolte. La console li consegna da sé a `/caratteri/<file>`, solo i due dell'elenco,
+  anche prima del login (come l'icona: non dicono niente del server) e il browser li tiene 30 giorni. Niente viene
+  preso da internet: la console deve funzionare anche su un server senza uscita. Se il file manca, la pagina usa il
+  carattere del telefono o del computer, come prima.
+- `marca/tema.json` pubblica il carattere nuovo. **La pagina della rete radio non lo ha**: finché mesh2tak non
+  porta con sé il file, quella pagina resta con il carattere del sistema. Colori, misure e figura restano uguali.
+  È una differenza che si vede poco, ma c'è: va chiusa in mesh2tak, non qui.
+- **L'arancio vuol dire "premi qui"**: resta al marchio e ai pulsanti che fanno partire qualcosa. Icone, segni
+  delle righe e voce attiva del menu non sono più arancioni.
+- **Menu**: chi sta bene ha un punto piccolo; la forma (rombo, triangolo) resta a chi ha bisogno di uno sguardo.
+- **Meno riquadri**: nella pagina di un modulo il nome è in grande, "Cosa puoi fare" e "Scheda" sono un titolo con
+  le sue righe; lo stesso in Aiuto e nella premessa del Catalogo. Restano riquadri le cose da fare, gli avvisi, il
+  lavoro in corso, il risultato dell'ultima operazione, i moduli da compilare e il pacchetto del TAK Server.
+  Sotto il nome di un'azione, "chiede 2 dati" e "ti dà un file" sono scritte e non pillole.
+- È solo stile (più una classe, `premessa`, sul primo paragrafo del Catalogo): quello che i pulsanti fanno non cambia.
+- **Rimandato, da proporre a parte** perché non è solo grafica: la pagina dell'aggiornamento a tappe (la console
+  oggi non sa a che tappa è "Aggiorna tutto": servono dati nuovi dal motore); il menu in basso sul telefono (cambia
+  come ci si muove, e le prove del menu a cassetto); "Chi sorveglia e chi salva", "Ultimi fatti", i dati vitali e
+  il posto nella cordata nella pagina del modulo (dati che lo stato non porta).
+- Provato: prove al banco tutte verdi (il numero è nel messaggio del commit); richieste vere alla console per i caratteri
+  (consegnati, tenuti, e 404 per tutto il resto della cartella); pagine viste dall'anteprima: Riepilogo, un modulo,
+  Sistema, Catalogo, Aiuto, a misura di computer e di telefono, scuro e chiaro, con tutto a posto e con il TAK
+  Server fermo. **Non visto su un server.** Cambiano solo la pagina e la console: nessuna installazione da rifare,
+  il TAK Server non riparte.

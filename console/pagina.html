@@ -9,13 +9,19 @@
 :root{--fondo:#14181d;--piano:#191e24;--carta:#1e242b;--carta2:#262d36;--bordo:#2e3640;--testo:#f2f4f6;--testo2:#c2cad3;--tenue:#a9b4c0;
 --accento:#ff7a1a;--accento-t:#14181d;--bene:#3ecf8e;--male:#ff6b5e;--avviso:#ffc02e;--spento:#6b7684;
 --bene-s:rgba(62,207,142,.15);--male-s:rgba(255,107,94,.15);--avviso-s:rgba(255,192,46,.15);--codice:#10141a;--raggio:12px;
---mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+--mono:"Atkinson Hyperlegible Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 html[data-tema=chiaro]{--fondo:#eef2f7;--piano:#fff;--carta:#fff;--carta2:#f1f5fa;--bordo:#d5deea;--testo:#101826;--testo2:#3a4658;--tenue:#5d6b80;
 --accento:#b4500b;--accento-t:#fff;--bene:#0b8a5a;--male:#c8372d;--avviso:#9a6500;--spento:#9aa5b6;
 --bene-s:#dff5ea;--male-s:#fde6e3;--avviso-s:#fdf1d3;--codice:#f1f5fa}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--fondo);color:var(--testo);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+/* (11/12/2026) Il carattere e' Atkinson Hyperlegible: e' disegnato perche' le lettere non si confondano (0 e O, 1, l
+   e I), e questa pagina e' piena di porte, nomi di certificati e password. I file stanno nello stack e li consegna
+   la console (console/caratteri/LEGGIMI.md): la pagina non carica niente da fuori. Se non arrivano, resta il
+   carattere del dispositivo. */
+@font-face{font-family:"Atkinson Hyperlegible Next";font-style:normal;font-weight:200 800;font-display:swap;src:url("/caratteri/AtkinsonHyperlegibleNext-wght.woff2") format("woff2")}
+@font-face{font-family:"Atkinson Hyperlegible Mono";font-style:normal;font-weight:200 800;font-display:swap;src:url("/caratteri/AtkinsonHyperlegibleMono-wght.woff2") format("woff2")}
+body{margin:0;background:var(--fondo);color:var(--testo);font:15px/1.5 "Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
 .app{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100vh}
 /* --- colonna di sinistra --- */
 #lato{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--piano);border-right:1px solid var(--bordo);display:flex;flex-direction:column;padding:18px 12px 14px}
@@ -318,6 +324,37 @@ h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
 .anello .come.ok{color:var(--bene)}.anello .come.errore{color:var(--male)}
 .anello .fatto{display:block;margin-top:4px;font-size:.88rem;line-height:1.4;color:var(--tenue)}
 #cordata>p.tenue{margin:2px 0 18px;max-width:42em}
+/* ---- (11/12/2026) La veste nuova sul resto della console (Andrea: "Procedi con la nuova versione grafica di tutto
+   lo stack"). Solo stile: quello che i pulsanti fanno non cambia.
+   - L'arancio vuol dire "premi qui": resta al marchio e ai pulsanti che fanno partire qualcosa. Le icone, i segni
+     delle righe e la voce attiva del menu non sono piu' arancioni.
+   - Nel menu chi sta bene ha un punto piccolo: i segni con la forma restano a chi ha bisogno di uno sguardo.
+   - Nella pagina di un modulo il nome e' in grande, e "Cosa puoi fare" e "Scheda" sono un titolo con le sue righe,
+     non due riquadri: il riquadro resta a quello che chiede attenzione (un avviso, il lavoro in corso).
+   - Sotto il nome di un'azione, "chiede 2 dati" e "ti da' un file" sono scritte, non pillole. */
+#menu button[aria-current=page]{box-shadow:none;font-weight:700}
+#menu .spia.ok{width:7px;height:7px;margin:0 1px;box-shadow:none}
+.icona,.glifo{color:var(--testo2)}
+.glifo{background:none;border-color:transparent}
+.fila:hover:not(:disabled) .glifo{border-color:transparent;color:var(--testo)}
+.fila.pericolo .glifo{color:var(--male)}details.delicate>summary .glifo{color:var(--avviso)}
+.tessera:hover{border-color:var(--testo2)}
+.tessera .stato .versione.nuova{color:var(--testo)}
+.testata h1{font-size:clamp(1.9rem,4.2vw,2.9rem);line-height:1.05;font-weight:800;letter-spacing:-.026em}
+.testata p{font-size:1.06rem}
+.due{gap:22px 48px}
+.due>section.carta{background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+.due>section.carta>h2:first-child{margin:0 0 6px;padding:0 0 10px;background:none;border-radius:0;font-size:1.22rem;letter-spacing:-.012em}
+.etichette{gap:2px 14px;margin-top:4px}
+.fila .etichetta{padding:0;border:0;border-radius:0;font-size:.84rem;line-height:1.35;font-weight:400;color:var(--tenue)}
+.fila .etichetta.lunga{color:var(--avviso)}
+#pannello>h1:not(.per-chi-ascolta){font-size:clamp(1.9rem,4.2vw,2.9rem);line-height:1.05;font-weight:800;letter-spacing:-.026em}
+.aiuto{gap:34px}
+.aiuto>section.carta,#pannello>section.carta.premessa{background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+.aiuto>section.carta>h2:first-child{margin:0 0 12px;padding:0 0 10px;background:none;border-radius:0;font-size:1.22rem;letter-spacing:-.012em}
+#pannello>section.carta.premessa p{max-width:46em;color:var(--testo2);font-size:1.06rem}
+.piede button[data-tema]{justify-content:flex-start;padding:0;border:0;background:none;color:var(--testo2);text-decoration:underline;text-underline-offset:3px}
+.piede button[data-tema]:hover{color:var(--testo);background:none}
 /* ---- telefono (e tavoletta in piedi): una colonna, il menu in un cassetto, tutto a portata di pollice ---- */
 @media (max-width:899px){
  body{font-size:16px}.app{display:block}.cima{display:flex}
@@ -922,7 +959,7 @@ function pannelloAggiuntivi(p){
   cartelloFermo(p);
   const inPiu=stato.moduli.filter(m=>classe(m)==="aggiuntivo").map(m=>({m:m,st:statoModulo(m)}));
   const messi=inPiu.filter(x=>inUso(x.m)), pronti=inPiu.filter(x=>siPuoAggiungere(x.m)), futuri=inPiu.filter(x=>!inUso(x.m)&&!siPuoAggiungere(x.m));
-  const k=el("section","carta");
+  const k=el("section","carta premessa");
   k.append(el("p",null,"Tutti i moduli aggiuntivi: funzioni in più, il sistema si usa anche senza. Uno si aggiunge dalla sua pagina solo quando serve, "+
     "e dalla stessa pagina si toglie, tra le azioni delicate. Quando lo togli i suoi dati restano sul server."));
   p.append(k);

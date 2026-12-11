@@ -41,7 +41,7 @@ leggendo `marca/tema.json` nella cartella dello stack:
 |---|---|
 | `scuro`, `chiaro` | Due serie di nove colori scritti per esteso (`#rrggbb`), con i nomi della console (sotto) |
 | `predefinito` | Quale delle due serie vale di partenza |
-| `carattere` | Il carattere del testo, come nel foglio di stile della console |
+| `carattere` | Il carattere del testo, come nel foglio di stile della console. Il primo nome è Atkinson Hyperlegible Next: i file stanno in `console/caratteri/` e li ha solo la console; una pagina che non li ha usa i nomi che seguono |
 | `dimensione` | La grandezza del testo, in px |
 | `raggio` | L'arrotondamento dei riquadri, in px |
 | `icona` | La figura della pagina, un file `.svg` di questa cartella |

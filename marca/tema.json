@@ -1,7 +1,7 @@
 {
  "formato": 1,
  "predefinito": "scuro",
- "carattere": "system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",sans-serif",
+ "carattere": "\"Atkinson Hyperlegible Next\",system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",sans-serif",
  "dimensione": 15,
  "raggio": 12,
  "icona": "icone/rete-meshtastic.svg",

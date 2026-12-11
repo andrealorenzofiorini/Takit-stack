@@ -2097,6 +2097,24 @@ def leggi_icona() -> bytes:
         return f.read()
 
 
+# (11/12/2026) I caratteri della console stanno nello stack (console/caratteri/LEGGIMI.md): la pagina non carica
+# niente da fuori, e la console deve funzionare anche su un server senza internet. Si consegnano solo questi file,
+# con questi nomi; se uno manca la pagina usa il carattere del dispositivo.
+CARATTERI = ("AtkinsonHyperlegibleNext-wght.woff2", "AtkinsonHyperlegibleMono-wght.woff2")
+GIORNI_DEI_CARATTERI = 30
+
+
+def leggi_caratteri() -> Dict[str, bytes]:
+    letti = {}
+    for nome in CARATTERI:
+        try:
+            with open(os.path.join(QUI, "caratteri", nome), "rb") as f:
+                letti[nome] = f.read()
+        except OSError:
+            pass
+    return letti
+
+
 # --------------------------------------------------------------------------
 # Il secondo accesso: una password al posto del login
 # --------------------------------------------------------------------------
@@ -2180,7 +2198,7 @@ NOTE_DI_ERRORE = ("1", "2")
 def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
     """Il gestore delle richieste. Con "diretto" e' quello del secondo accesso: li' conta solo la password,
     e quello che il browser dice di essere (le intestazioni del login) non viene nemmeno letto."""
-    pagina, icona = leggi_pagina().encode("utf-8"), leggi_icona()
+    pagina, icona, caratteri = leggi_pagina().encode("utf-8"), leggi_icona(), leggi_caratteri()
 
     class Gestore(http.server.BaseHTTPRequestHandler):
         server_version = "takit-console"
@@ -2190,11 +2208,13 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
         def log_message(self, *a):
             pass
 
-        def _manda(self, codice: int, dati, tipo: str = "application/json; charset=utf-8", in_piu=()) -> None:
+        def _manda(self, codice: int, dati, tipo: str = "application/json; charset=utf-8", in_piu=(), tieni: int = 0) -> None:
             corpo = dati if isinstance(dati, bytes) else json.dumps(dati, ensure_ascii=False).encode("utf-8")
             self.send_response(codice)
             self.send_header("Content-Type", tipo)
-            self.send_header("Cache-Control", "no-store")
+            # tutto quello che la console risponde vale per adesso e non si tiene da parte; solo i caratteri, che
+            # non dicono niente del server e non cambiano, il browser li tiene ("tieni", in secondi)
+            self.send_header("Cache-Control", f"public, max-age={tieni}" if tieni else "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
             # La pagina e' un file solo, con il suo programma e il suo stile dentro: puo' parlare solo con la console,
@@ -2261,6 +2281,12 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
             u = urllib.parse.urlsplit(self.path)
             if u.path == "/icona.svg":
                 return self._manda(200, icona, "image/svg+xml")
+            if u.path.startswith("/caratteri/"):
+                # solo i file dell'elenco, cercati per nome: quello che arriva nell'indirizzo non diventa mai un percorso
+                carattere = caratteri.get(u.path[len("/caratteri/"):])
+                if carattere is None:
+                    return self._manda(404, {"errore": "non trovato"})
+                return self._manda(200, carattere, "font/woff2", tieni=GIORNI_DEI_CARATTERI * 86400)
             utente = self._utente()
             if not utente:
                 if diretto is not None and u.path in ("/", "/index.html"):
@@ -2515,6 +2541,9 @@ def anteprima(imp: Impianto, utente: str = "anteprima") -> str:
     finto = json.dumps({"stato": stato, "esiti": esiti}, ensure_ascii=False).replace("</", "<\\/")
     icona = "data:image/svg+xml;base64," + base64.b64encode(leggi_icona()).decode("ascii")
     pagina = leggi_pagina().replace("/icona.svg", icona)
+    # l'anteprima e' un file solo: anche i caratteri ci stanno dentro
+    for nome, dati in leggi_caratteri().items():
+        pagina = pagina.replace(f"/caratteri/{nome}", "data:font/woff2;base64," + base64.b64encode(dati).decode("ascii"))
     return pagina.replace("<script>", f"<script>window.STATO_FINTO={finto};</script>\n<script>", 1)
 
 
