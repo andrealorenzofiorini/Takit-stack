@@ -2016,8 +2016,8 @@ mesh2tak con la maschera normale; il convertitore non partiva sul laboratorio ve
 - Proposto ad Andrea e in attesa della sua risposta: descrizione e argomenti del repository su GitHub; lo stato
   "in lavorazione" che le schede dei moduli portano ancora.
 
-**2.4.4 (sul ramo `tema-pagine`, non ancora in `main`): i colori dello stack anche sulla pagina della rete radio
-(11/12/2026).**
+**2.4.4 (pubblicata l'11/12/2026, preparata sul ramo `tema-pagine`): l'aspetto dello stack anche sulla pagina della
+rete radio.**
 
 - Chiesto da Andrea alle 19:39: "Sarebbe il caso di applicare lo stesso tema e gli stessi colori anche a tutta la
   pagina della rete mesh". Era il punto 5 di "che cosa manca" del marchio (26/11).
@@ -2039,6 +2039,10 @@ mesh2tak con la maschera normale; il convertitore non partiva sul laboratorio ve
   pagina della rete, per avere mesh2tak 1.32.0 e far riscrivere la pagina.
 - **Non fatto:** la pagina di gestione del singolo gateway (`meshtastic-NOME`, quella servita dal Raspberry) e TAK
   Portal hanno ancora i loro colori. I comandi sopra la mappa restano chiari apposta (stanno sopra una carta chiara).
-- **Stato:** visto in sessione nel browser a misura di telefono, scuro e chiaro; prove di mesh2tak e dello stack in
-  locale. Non visto su un server. Entra in `main` (e mesh2tak 1.32.0 esce) quando Andrea ha visto le figure.
+- **Stato:** visto in sessione nel browser a misura di telefono e di computer, scuro e chiaro, accanto all'anteprima
+  della console. Prove dello stack passate su GitHub sul ramo; mesh2tak 1.32.0: 844 prove su GitHub (con le prove
+  della pagina nel browser), 231 controlli dell'installatore. **Non visto su un server.**
+- **In `main` alle 21:05, su richiesta di Andrea** ("Pubblica", dopo aver visto le figure della seconda versione).
+  mesh2tak 1.32.0 esce insieme (commit `f6a6dc1`). Sul server: "Aggiorna tutto" nella console, poi "Aggiorna il
+  server" sulla pagina della rete.
 
