@@ -2,7 +2,7 @@
   "formato": 1,
   "id": "centrale",
   "nome": "Server centrale",
-  "descrizione": "Lo stack completo su un server sempre collegato a internet. Corrisponde a quello che oggi fa il server takit con infra-TAK e i programmi di takit.",
+  "descrizione": "Lo stack completo su un server sempre collegato a internet.",
   "stato": "previsto",
   "moduli": [
     "ingresso",

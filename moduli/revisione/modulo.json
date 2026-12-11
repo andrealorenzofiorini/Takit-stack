@@ -6,10 +6,6 @@
   "descrizione": "Fa rivedere un intervento finito: su una mappa e una linea del tempo, chi era dove e che cosa si è scritto in chat. Legge il database del TAK Server senza poterlo cambiare e conserva gli interventi che si sceglie di salvare.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
-  "oggi": {
-    "fornitore": "nessuno",
-    "nota": "Sul server takit non c'è: le posizioni restano nel database del TAK Server e nessuno le riguarda."
-  },
   "origine": {
     "progetto": "After action review (takit)",
     "indirizzo": "https://github.com/andrealorenzofiorini/After-action-review-",

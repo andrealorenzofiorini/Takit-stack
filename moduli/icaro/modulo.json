@@ -6,16 +6,12 @@
   "descrizione": "Carte, meteo e pianificazione per gli interventi, con l'app dei volontari. L'Hub è di un altro gestore e gira altrove: lo stack lo fa entrare con il login unico (icona, chi entra, ruoli e attributi di TAK Portal) e prepara i codici per l'Hub.",
   "tipo": "esterno",
   "stato": "in-lavorazione",
-  "oggi": {
-    "fornitore": "takit",
-    "nota": "Sul server takit il collegamento al login l'ha creato collega-icaro.sh di Takit-admin il 15/11/2026 (funziona dal 16/11). Questo modulo fa lo stesso dalla console."
-  },
   "origine": {
     "progetto": "takit-stack",
     "indirizzo": "",
     "licenza": "AGPL-3.0",
     "uso": "interno",
-    "nota": "Qui c'è solo il collegamento al login, preso da collega-icaro.sh di Takit-admin. ICARO è di un altro gestore (github.com/drmauro82/icaro): il suo codice non entra in questo repository."
+    "nota": "Qui c'è solo il collegamento al login. ICARO è di un altro gestore (github.com/drmauro82/icaro): il suo codice non entra in questo repository."
   },
   "richiede": [
     "identita",

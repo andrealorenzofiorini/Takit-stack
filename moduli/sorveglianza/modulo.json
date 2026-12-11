@@ -6,7 +6,6 @@
   "descrizione": "Ogni cinque minuti misura se i moduli rispondono, come dice la scheda di ciascuno, e controlla il server: disco, memoria, rete, contenitori, riavvii, orologio. Dove la posta è in uso manda un'email quando qualcosa si guasta e quando torna. Quello che sa riparare da sola lo ripara, al massimo tre volte in un giorno. Un modulo nuovo viene sorvegliato da solo.",
   "tipo": "strumento",
   "stato": "in-lavorazione",
-  "oggi": {"fornitore": "takit", "nota": "Sul server in funzione c'è la sorveglianza di Takit-admin, con un elenco fisso di cose da guardare. Questa legge le schede."},
   "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno"},
   "richiede": [],
   "offre": [],

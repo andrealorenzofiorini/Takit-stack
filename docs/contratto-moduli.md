@@ -38,7 +38,7 @@ Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md)
 | `descrizione` | Una o due frasi, in parole semplici |
 | `tipo` | `servizio` (lo stack lo accende), `strumento` (un programma di gestione), `esterno` (gira su una macchina di altri: lo stack ne tiene solo il collegamento) |
 | `stato` | `previsto`, `in-lavorazione`, `pronto`: a che punto è **in questo stack** |
-| `oggi` | `fornitore` (`infra-TAK`, `takit`, `esterno`, `nessuno`) e `nota`: com'è la situazione sul server di oggi |
+| `oggi` | Non serve più (dal 10/12/2026): diceva chi faceva quel lavoro sul server da cui lo stack è nato. Una scheda scritta prima può averla ancora: non si guarda e non si mostra |
 | `origine` | Da dove viene: `progetto`, `indirizzo`, `licenza`, `uso` |
 | `richiede` | I moduli che devono esserci perché questo parta |
 | `offre` | Le interfacce che questo modulo mette a disposizione |

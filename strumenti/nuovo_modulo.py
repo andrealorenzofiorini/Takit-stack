@@ -29,7 +29,6 @@ def scheda_nuova(mid: str, nome: str, tipo: str) -> dict:
         "descrizione": "Da scrivere: che cosa fa questo modulo, in una o due frasi semplici.",
         "tipo": tipo,
         "stato": "previsto",
-        "oggi": {"fornitore": "nessuno", "nota": "Modulo nuovo: oggi non esiste."},
         "origine": {"progetto": nome, "indirizzo": "", "licenza": "da decidere", "uso": "da-scrivere"},
         "richiede": [],
         "offre": [],

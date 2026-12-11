@@ -47,7 +47,6 @@ FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)  # i forma
 TIPI = ("servizio", "strumento", "esterno")
 STATI_MODULO = ("previsto", "in-lavorazione", "pronto")
 STATI_PROFILO = ("bozza", "previsto", "in-lavorazione", "pronto")
-FORNITORI = ("infra-TAK", "takit", "esterno", "nessuno")
 USI = ("immagine-ufficiale", "pacchetto-ufficiale", "sorgente-ufficiale", "richiamato", "interno", "servizio-esterno",
        "da-scrivere")
 # dal formato 5 una pagina dietro al login puo' lasciare aperti alcuni percorsi a chi non e' entrato ("aperti"):
@@ -78,9 +77,13 @@ AZIONI_MASSIME = 16       # erano 12 fino alla alfa.49: il TAK Server ne ha 13 c
 
 CHIAVI_MODULO = {
     "formato": int, "id": str, "nome": str, "descrizione": str, "tipo": str, "stato": str,
-    "oggi": dict, "origine": dict, "richiede": list, "offre": list, "usa": list,
+    "origine": dict, "richiede": list, "offre": list, "usa": list,
     "usa_se_presente": list, "indirizzi": list, "segreti": list, "dati": list, "controllo": dict,
 }
+# (10/12/2026) "oggi" diceva chi faceva quel lavoro sul server da cui lo stack e' nato: una nota di quel passaggio,
+# che in un prodotto per tutti non ha senso. Le schede dello stack non ce l'hanno piu' e la console non la mostra.
+# Una scheda scritta prima (un'estensione) puo' averla ancora: si accetta e non si guarda.
+CHIAVI_MODULO_DI_PRIMA = ("oggi",)
 CHIAVI_PROFILO = {
     "formato": int, "id": str, "nome": str, "descrizione": str, "stato": str,
     "moduli": list, "esterni": list,
@@ -222,7 +225,7 @@ def _voci_sconosciute(dove: str, dati: dict, note: Tuple[str, ...]) -> List[str]
 
 def voci_note_del_modulo(m: dict) -> Tuple[str, ...]:
     formato = m.get("formato") if isinstance(m.get("formato"), int) else 1
-    return (tuple(CHIAVI_MODULO) + (CHIAVI_MODULO_FORMATO_2 if formato >= 2 else ())
+    return (tuple(CHIAVI_MODULO) + CHIAVI_MODULO_DI_PRIMA + (CHIAVI_MODULO_FORMATO_2 if formato >= 2 else ())
             + (CHIAVI_MODULO_FORMATO_3 if formato >= 3 else ()))
 
 
@@ -554,12 +557,6 @@ def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict], dove: Option
         errori.append(f"{dove}: 'tipo' deve essere uno tra {', '.join(TIPI)}")
     if m["stato"] not in STATI_MODULO:
         errori.append(f"{dove}: 'stato' deve essere uno tra {', '.join(STATI_MODULO)}")
-
-    oggi = m["oggi"]
-    if oggi.get("fornitore") not in FORNITORI:
-        errori.append(f"{dove}: 'oggi.fornitore' deve essere uno tra {', '.join(FORNITORI)}")
-    if not isinstance(oggi.get("nota"), str) or not oggi["nota"].strip():
-        errori.append(f"{dove}: 'oggi.nota' deve dire com'e' la situazione di oggi")
 
     origine = m["origine"]
     for chiave in ("progetto", "indirizzo", "licenza", "uso"):
@@ -1155,15 +1152,15 @@ def quadro(s: Stack) -> str:
         "",
         "## Moduli",
         "",
-        "| Modulo | Cosa fa | Oggi lo fornisce | Viene da | Stato nello stack |",
-        "|---|---|---|---|---|",
+        "| Modulo | Cosa fa | Viene da | Stato nello stack |",
+        "|---|---|---|---|",
     ]
     for mid in sorted(s.moduli):
         m = s.moduli[mid]
         estensione = f" — estensione {s.estensione_di[mid]}" if s.estensione_di.get(mid) else ""
-        righe.append("| {nome} (`{mid}`){est} | {cosa} | {oggi} | {origine} | {stato} |".format(
+        righe.append("| {nome} (`{mid}`){est} | {cosa} | {origine} | {stato} |".format(
             nome=_cella(m["nome"]), mid=mid, est=estensione, cosa=_cella(m["descrizione"]),
-            oggi=m["oggi"]["fornitore"], origine=_cella(m["origine"]["progetto"]), stato=m["stato"]))
+            origine=_cella(m["origine"]["progetto"]), stato=m["stato"]))
     righe += ["", "## Chi offre e chi usa ogni interfaccia", "",
               "| Interfaccia | A cosa serve | La offre | La usa |", "|---|---|---|---|"]
     for iid in sorted(s.interfacce):

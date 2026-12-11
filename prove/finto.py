@@ -32,7 +32,6 @@ def modulo(mid, **cambi):
     base = {
         "formato": 1, "id": mid, "nome": mid.capitalize(), "descrizione": "Fa una cosa.",
         "tipo": "servizio", "stato": "previsto",
-        "oggi": {"fornitore": "nessuno", "nota": "Non c'e'."},
         "origine": {"progetto": "prova", "indirizzo": "", "licenza": "GPL-3.0", "uso": "da-scrivere"},
         "richiede": [], "offre": [], "usa": [], "usa_se_presente": [],
         "indirizzi": [], "segreti": [], "dati": [],

@@ -1789,3 +1789,101 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
 - Il pulsante diceva "in pochi secondi": ora dice che puo' metterci fino a tre minuti e che fino ad allora si entra
   ancora senza codice. Da guardare, per chi cura il login: se tre minuti sono troppi dopo un guasto, serve un modo
   per farglielo applicare subito.
+
+**2.4.1 (pubblicata il 10/12/2026, preparata sul ramo `in-attesa`): il rapporto dice che cosa scrive il TAK Server di `updateinterval`; via la riga "Oggi" dalle schede (10/12/2026).**
+
+- Andrea, 10/12, sui due punti rimasti dalla revisione del 9/12: "Non so su che base scegliere quei due punti". Scelto
+  da Claude, con le ragioni, e accettato: il limite alle password sulla porta dell'arruolamento (8446) si rimanda a
+  prima di spegnere infra-TAK, con le prove dei telefoni (corretto male blocca gli arruolamenti fino a un riavvio
+  dell'elenco); `updateinterval` non si tocca finché non si sa l'unità, perché cambiarlo ritarda l'arrivo ai
+  telefoni di un cambio di gruppo, e oggi ogni domanda all'elenco costa zero (login al 2%).
+- Il rapporto per l'assistenza riporta le righe dello schema del TAK Server (`CoreConfig.xsd`, accanto a
+  `CoreConfig.xml`) che parlano di `updateinterval`. Legge e basta; se lo schema non c'è lo dice.
+- Andrea: "Ok teniamo lì pronta questa modifica, vediamo se ce ne sono altre da far uscire assieme". Tenuta
+  sul ramo `in-attesa`, provata al banco, fino alla pubblicazione (in fondo a questa voce). Il laboratorio automatico non ha il TAK Server, quindi
+  lì quella riga dirà solo che lo schema non c'è.
+- Nello stesso messaggio: "C'è anche la parte scheda e dettagli tecnici da rivedere, dentro ci sono continui
+  raffronti e rimandi con infra tak. Che non hanno senso su una release pubblica". Guardato che cosa la console
+  mostra davvero di un modulo: l'unico posto era la riga **"Oggi"** dei "Dettagli tecnici" ("Oggi lo fa infra-TAK."
+  più una nota), che veniva dalla voce `oggi` di ogni scheda: chi faceva quel lavoro sul server takit in funzione.
+  Serviva a noi per il passaggio; a chi installa lo stack altrove non dice niente, e in tre schede c'erano nomi,
+  date e indirizzi nostri.
+  - **Tolta la voce `oggi`**: dalle 17 schede, dalla pagina, dallo stato che la console dà alla pagina, dal quadro
+    (`docs/quadro.md`, via la colonna "Oggi lo fornisce") e dalla scheda di un modulo nuovo. Il formato delle schede
+    resta 16: una scheda scritta prima (un'estensione) può averla ancora, viene accettata e non si guarda.
+  - Restano "Che cos'è", "Da dove viene" (progetto, come lo si usa, licenza: sono la provenienza, e vanno dette),
+    "Dati nei backup", "Segreti".
+  - Tolti anche: il confronto con infra-TAK dalla descrizione del profilo `centrale`; "preso da collega-icaro.sh di
+    Takit-admin" dalla provenienza di ICARO; `pc-andrea` come esempio di nome di una chiave (ora `pc-ufficio`); il
+    dominio `takit.org` come esempio nella domanda di `installa.sh` e in un errore (ora `tak.example.org`).
+  - Una prova tiene pulite schede, profili e quadro: niente infra-TAK, console di prima, nomi di persone, "deciso
+    con".
+  - **Non toccato, e detto ad Andrea**: i commenti nel codice e le intestazioni di provenienza (dove c'è codice
+    adattato da infra-TAK vanno tenute: lo chiede la licenza, vedi `docs/provenienza.md`); i documenti in `docs/`
+    (questo diario, `laboratorio.md`, `studio-infra-tak.md`, la storia dentro `console.md`, `architettura.md`,
+    `tappe.md`): sono la storia del lavoro, pieni di rimandi a infra-TAK, al laboratorio e alle decisioni. Per una
+    pubblicazione vanno separati dalla guida per chi installa: è un lavoro a parte, da decidere.
+  - Le note tolte, perché non si perdano (com'era il server takit in funzione per ogni modulo, al 10/12/2026):
+
+  | Modulo | Chi lo faceva | Nota |
+  |---|---|---|
+  | `accesso-server` | nessuno | Sul server in funzione l'accesso dal terminale si imposta a mano. |
+  | `carte-offline` | nessuno | Non esiste. È uno dei due moduli che mancano rispetto all'obiettivo 'con o senza rete dati'. Va chiarito con il gestore di ICARO che cosa copre già l'app. |
+  | `collegamento` | nessuno | Deciso con Andrea il 2/12/2026: lo stesso stack e lo stesso file di installazione per un server fisso e per una macchina portatile; questo modulo si accende solo dove serve. Fatto come il Connectivity di infra-TAK, da cui vengono lo schema del relay e le classi di rete (docs/provenienza.md). Provato nel laboratorio automatico con un relay finto; mai con un relay vero. |
+  | `copie` | takit | Sul server in funzione c'è la copia di Takit-admin verso Cloudflare R2, con un elenco fisso di cose da copiare. Questa legge le schede. |
+  | `federazione` | nessuno | Sul server takit la federazione non è accesa. |
+  | `flussi` | infra-TAK | Node-RED installato dalla console infra-TAK. Il flusso degli elicotteri scrive sul canale Elicotteri con un certificato dedicato. |
+  | `icaro` | takit | Sul server takit il collegamento al login l'ha creato collega-icaro.sh di Takit-admin il 15/11/2026 (funziona dal 16/11). Questo modulo fa lo stesso dalla console. |
+  | `identita` | infra-TAK | Authentik con il suo collegamento LDAP, installati dalla console infra-TAK. L'indirizzo pubblico va rilevato dal server. |
+  | `ingresso` | infra-TAK | Caddy installato e configurato dalla console infra-TAK; le nostre righe stanno sotto il marcatore dei blocchi aggiunti. |
+  | `nucleo-tak` | infra-TAK | TAK Server 5.8 installato come pacchetto di sistema (non in Docker), in /opt/tak. Nello stack nuovo andrà in Docker: è un passaggio da provare. |
+  | `portale` | infra-TAK | TAK Portal installato dalla console infra-TAK, su takportal.takit.org. ICARO dipende dagli attributi che scrive sugli utenti. |
+  | `posta` | infra-TAK | Email Relay di infra-TAK verso Brevo. I nostri programmi oggi passano da un indirizzo interno di Guard Dog: è il primo filo da tagliare. |
+  | `rete-radio` | takit | mesh2tak: pagina della rete su meshtastic.takit.org e un gateway a casa, accanto a infra-TAK. Dalla 1.21.0 mesh2tak si installa anche dentro lo stack, con questo modulo. |
+  | `revisione` | nessuno | Sul server takit non c'è: le posizioni restano nel database del TAK Server e nessuno le riguarda. |
+  | `sistema` | takit | Sul server in funzione c'è la console 1.4 di Takit-admin (admin.takit.org), che lancia gli script elencati in catalogo.json. Questa console, che legge le schede dei moduli, gira solo in prova. |
+  | `sorveglianza` | takit | Sul server in funzione c'è la sorveglianza di Takit-admin, con un elenco fisso di cose da guardare. Questa legge le schede. |
+  | `video` | infra-TAK | Disponibile come modulo della console infra-TAK. Se e come è usato oggi va rilevato dal server. |
+
+- Sui documenti, Andrea (10/12): "Fai come è meglio". Deciso: **l'uscita pubblica del repository è un lavoro a parte**,
+  non di questa versione. Non cambia niente di ciò che gira su un server, e una copia pulita fatta adesso sarebbe
+  vecchia il giorno della pubblicazione. Misurato su `ec83bcc`: la storia dei commit non si può pubblicare (92 righe
+  dei messaggi di 187 commit nominano Andrea o infra-TAK), quindi il repository pubblico sarà nuovo, fatto da una
+  copia pulita, e questo resta privato; documenti di sola storia da non copiare (questo diario, `laboratorio.md`,
+  `studio-infra-tak.md`, `tappe.md`, `laboratorio-automatico.md`); documenti misti da riscrivere come guida
+  (`console.md`, `architettura.md`, `README.md`, `installazione.md`); 52 righe di commento in 32 file di codice che
+  nominano Andrea; `provenienza.md` e le intestazioni di provenienza restano. Servirà un programma che fa la copia e
+  controlla che non restino nomi, il dominio del laboratorio e rimandi al server di oggi. Da fare con le prove prima
+  di spegnere infra-TAK.
+- Regola da adesso: nei testi che la console mostra (schede, profili, pagina, risultati dei pulsanti) niente nomi di
+  persone, niente infra-TAK, niente server takit di oggi. La storia va in questo diario.
+- Andrea, 10/12 sera: "Ci sono altre cose da aggiungere prima della nuova versione? Facciamo tutto e pubblichiamo".
+  Aggiunte tre cose piccole, tutte venute dai rapporti di questi giorni, e nient'altro:
+  - **il rapporto dice se il server è appena partito.** Il primo rapporto del 10/12 era di un minuto dopo un riavvio:
+    carico 10, TAK Server "CHIUSO" perché stava ancora partendo; è servito un secondo rapporto per sapere che non
+    era un guasto. Sotto i dieci minuti dall'accensione lo scrive in testa al file e nel risultato del pulsante;
+  - **i testi dicono "a chi cura lo stack"**, non "mandami" (nove risultati di pulsanti) né "allegalo alla
+    conversazione" (il rapporto): erano scritti per questa conversazione, non per chi installa lo stack altrove;
+  - **la chiave segreta del login, per le installazioni nuove, ha 64 caratteri** invece di 48: Authentik (Django) a
+    ogni avvio scrive nel registro un avviso di sicurezza sotto i 50 ("security.W009"). Non era debole, ma chi legge
+    quel registro non lo sa. Su un server già installato la chiave **non si cambia** (cambiarla butta fuori chi è
+    entrato): lì l'avviso resta, ed è innocuo.
+- Lasciato fuori anche stavolta: un avviso senza rimedio nella guardia per una memoria dell'elenco che smette di
+  rispondere (oggi lo dicono l'installazione, "Controlla l'elenco" e la prova di una versione nuova); il limite
+  sulla 8446; `updateinterval` (si aspetta la riga nuova del rapporto).
+- Dal laboratorio automatico (giro 48635940307, fallito): **la prova di una versione nuova su una copia poteva
+  fallire a caso** con "la copia del database non si carica". Non c'entrano le modifiche di questa versione: un
+  database nuovo, mentre si prepara, accende per qualche secondo un PostgreSQL provvisorio che risponde solo dalla
+  porta interna; la prova chiedeva "sei pronto?" da lì, cominciava a caricare e il provvisorio le si spegneva sotto.
+  Ora lo chiede dalla rete (`pg_isready -h 127.0.0.1`), dove risponde solo quello definitivo, e se il caricamento
+  fallisce dice la riga dell'errore (senza i dati). Su un server vero voleva dire una prova "non si è potuta fare"
+  ogni tanto, da ripremere.
+- Dalle prove automatiche (giro 48635940115, fallito): una prova del rapporto cercava le due parole "appena
+  partito" in tutto il file, e il rapporto riporta anche il titolo dell'ultima modifica dello stack, che quella
+  volta le conteneva. Solo la prova era sbagliata: ora cerca la riga dell'avviso.
+- **Pubblicata il 10/12/2026.** Andrea: "Ci sono altre cose da aggiungere prima della nuova versione? Facciamo
+  tutto e pubblichiamo". Prima: 1224 prove al banco; laboratorio automatico passato (giro 48641594660, sul commit
+  `bbfa907`: installazione da zero con la chiave lunga 64 caratteri e senza l'avviso W009, prova su una copia e
+  aggiornamento del login alla 2026.11.0, elenco dalla memoria in 2-4 millesimi di secondo). Non provato dal
+  laboratorio, che non ha il TAK Server: la riga del rapporto su `updateinterval` (lì dice solo che lo schema non
+  c'è); la dirà il primo rapporto fatto sul laboratorio vero.

@@ -117,14 +117,14 @@ prova_il_certificato_dei_servizi() {
       echo "  ✔ il TAK Server risponde a quel certificato (versione ${due:-?}, risposta in ${uno:-?} secondi)" ;;
     RIFIUTATO)
       echo "! Il TAK Server non accetta il certificato per gli altri moduli (risposta $uno): il portale non potra' entrarci."
-      echo "    Premi di nuovo \"Aggiorna l'installazione\"; se resta cosi', mandami questo testo." ;;
+      echo "    Premi di nuovo \"Aggiorna l'installazione\"; se resta cosi', manda questo testo a chi cura lo stack." ;;
     MUTO)
       echo "! Il TAK Server riconosce il certificato per gli altri moduli, ma non ha risposto in $uno secondi."
       echo "    Se e' appena ripartito puo' bastare aspettare: premi di nuovo \"Aggiorna l'installazione\" tra qualche minuto."
-      echo "    Se resta cosi', mandami questo testo." ;;
+      echo "    Se resta cosi', manda questo testo a chi cura lo stack." ;;
     *)
       echo "! Non riesco a entrare nel TAK Server con il certificato per gli altri moduli: ${esito#CHIUSO }."
-      echo "    Se resta cosi' dopo un altro \"Aggiorna l'installazione\", mandami questo testo." ;;
+      echo "    Se resta cosi' dopo un altro \"Aggiorna l'installazione\", manda questo testo a chi cura lo stack." ;;
   esac
   return 0
 }

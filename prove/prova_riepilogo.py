@@ -162,8 +162,12 @@ class PaginaDiUnModulo(unittest.TestCase):
             self.assertIn(voce, in_vista)
         # i dati scritti all'installazione si danno una volta: stanno tra i dettagli, e si cambiano dalla Manutenzione
         self.assertNotIn("v(d.nome,d.risposta)", in_vista.replace("vt(d.nome,d.risposta)", ""))
-        for voce in ("vt(d.nome,d.risposta)", "vt(\"Che cos'è\"", 'vt("Oggi"', 'vt("Da dove viene"', 'vt("Dati nei backup"', 'vt("Segreti"', 'vt("Aggiunto da"'):
+        for voce in ("vt(d.nome,d.risposta)", "vt(\"Che cos'è\"", 'vt("Da dove viene"', 'vt("Dati nei backup"', 'vt("Segreti"', 'vt("Aggiunto da"'):
             self.assertIn(voce, m)
+        # (10/12/2026) via la riga "Oggi": diceva chi faceva quel lavoro sul server da cui lo stack e' nato ("Oggi lo fa
+        # infra-TAK."), e in un prodotto per tutti non ha senso
+        self.assertNotIn('vt("Oggi"', m)
+        self.assertNotIn("m.oggi", m)
         self.assertIn('dt.append(el("summary",null,"Dettagli tecnici"));', m)
         self.assertIn("dt.open=tecniciAperti;", m)                     # chiusi finche' qualcuno non li apre
         self.assertNotIn("Dati nelle copie", m)

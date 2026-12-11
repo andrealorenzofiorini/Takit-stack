@@ -38,7 +38,8 @@ case "$1" in
   logs) cat $B/registro-della-copia 2>/dev/null ;;
   exec)
     if [[ "$*" == *pg_dump* ]]; then [ -f $B/copia-fallisce ] && exit 1; echo "CREATE TABLE prova (x int);"; exit 0; fi
-    if [[ "$*" == *pg_isready* ]]; then exit 0; fi
+    # pronto solo se lo si chiede dalla rete: dalla porta interna risponde anche il PostgreSQL provvisorio (10/12/2026)
+    if [[ "$*" == *pg_isready* ]]; then [[ "$*" == *"-h 127.0.0.1"* ]] && exit 0; exit 1; fi
     if [[ "$*" == *psql* ]]; then cat > /dev/null; exit 0; fi
     if [[ "$*" == *"node -e"* ]]; then cat $B/salute 2>/dev/null || echo "DB FERMO"; exit 0; fi
     programma=$(cat)

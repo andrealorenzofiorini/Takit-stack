@@ -441,6 +441,18 @@ jobs:
           $PREMI identita controlla-elenco | tee /tmp/elenco.txt
           grep -q "✔ L'elenco risponde dalla sua memoria (un controllo rifatto: " /tmp/elenco.txt
           ! sudo docker logs takit-identita-ldap-1 2>&1 | grep "skipping bind cache"
+          # (2.4.1) la chiave segreta del login, creata da questa installazione, e' lunga abbastanza: Authentik non
+          # scrive nel registro l'avviso di sicurezza di Django sulla chiave corta. Si dice la lunghezza, non la chiave
+          sudo python3 - <<'PY'
+          import sys
+          sys.path.insert(0, "/opt/takit-stack/strumenti")
+          import impianto as lib
+          imp = lib.leggi_impianto("/etc/takit-stack/impianto.json")
+          lunga = len(lib.leggi_segreti(imp).get("IDENTITA_CHIAVE_SEGRETA", ""))
+          print("chiave segreta del login:", lunga, "caratteri")
+          sys.exit(0 if lunga >= 50 else 1)
+          PY
+          ! sudo docker logs takit-identita-server-1 2>&1 | grep "security.W009"
 
       # (4/12/2026) "Aggiorna tutto": un pulsante solo per backup, stack, moduli con una versione nuova compatibile e
       # collaudo. Qui lo stack ha davvero una versione nuova; i moduli dipende da che cosa e' uscito nel mondo.

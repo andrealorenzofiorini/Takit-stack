@@ -6,10 +6,6 @@
   "descrizione": "Collega questo TAK Server ad altri server TAK (un nodo da campo, un'altra stazione, un altro ente): i canali scelti passano da un server all'altro, nelle due direzioni o in una sola. È la federazione del TAK Server, versione 2, sulla porta 9001.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
-  "oggi": {
-    "fornitore": "nessuno",
-    "nota": "Sul server takit la federazione non è accesa."
-  },
   "origine": {
     "progetto": "takit-stack",
     "indirizzo": "",

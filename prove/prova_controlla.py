@@ -42,6 +42,19 @@ class ConRepositoryFinto(unittest.TestCase):
         self.assertEqual(sorted(s.moduli), ["copie", "identita", "ingresso"])
         self.assertEqual(list(s.profili), ["centrale"])
 
+    def test_la_voce_oggi_non_serve_piu_e_una_scheda_di_prima_che_ce_l_ha_va_bene(self):
+        """(10/12/2026) "oggi" diceva chi faceva quel lavoro sul server da cui lo stack e' nato (infra-TAK, takit...): in
+        un prodotto per tutti non ha senso. Le schede non ce l'hanno piu'; un'estensione scritta prima puo' averla ancora."""
+        s = controlla.carica(self.scrivi(stack_buono()))
+        self.assertTrue(all("oggi" not in m for m in s.moduli.values()))
+        st = stack_buono()
+        st["moduli"]["copie"]["oggi"] = {"fornitore": "infra-TAK", "nota": "Scritta prima del 10/12/2026."}
+        s = controlla.carica(self.scrivi(st))
+        self.assertEqual(s.errori, [])
+        self.assertEqual([a for a in s.avvisi if "oggi" in a], [])
+        self.assertNotIn("Oggi lo fornisce", controlla.quadro(s))
+        self.assertIn("| Modulo | Cosa fa | Viene da | Stato nello stack |", controlla.quadro(s))
+
     def test_manca_una_voce_obbligatoria(self):
         st = stack_buono()
         del st["moduli"]["copie"]["controllo"]
@@ -330,14 +343,37 @@ class RepositoryVero(unittest.TestCase):
     def test_i_due_profili_ci_sono(self):
         self.assertEqual(sorted(self.stack.profili), ["campo", "centrale"])
 
+    def test_schede_profili_e_pagina_non_parlano_del_server_da_cui_lo_stack_e_nato(self):
+        """(10/12/2026, Andrea: "dentro ci sono continui raffronti e rimandi con infra tak, che non hanno senso su una
+        release pubblica"). Quello che la console mostra di un modulo (scheda, dettagli tecnici) e di un profilo viene da
+        questi file: non nominano infra-TAK, la console di prima, ne' le persone e le date delle decisioni."""
+        import glob
+        import re
+        vietate = re.compile(r"infra-?tak|takit-admin|guard dog|andrea|deciso con|sul server takit|server in funzione", re.I)
+        for percorso in sorted(glob.glob(os.path.join(RADICE, "moduli", "*", "modulo.json"))
+                               + glob.glob(os.path.join(RADICE, "profili", "*.json"))
+                               + [os.path.join(RADICE, "docs", "quadro.md")]):
+            with open(percorso, encoding="utf-8") as f:
+                for numero, riga in enumerate(f, 1):
+                    # gli indirizzi dei progetti su GitHub restano: dicono da dove viene un programma
+                    pulita = re.sub(r"andrealorenzofiorini/[A-Za-z0-9_.-]+", "", riga)
+                    self.assertIsNone(vietate.search(pulita), f"{os.path.relpath(percorso, RADICE)}:{numero}: {riga.strip()[:160]}")
+        for mid, m in self.stack.moduli.items():
+            self.assertNotIn("oggi", m, mid)
+        # la pagina: la riga "Oggi" dei dettagli tecnici non c'e' piu' (le note di chi l'ha scritta, nei commenti, restano)
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        self.assertIsNone(re.search(r"infra-?tak|Oggi lo fa|m\.oggi", pagina, re.I))
+        self.assertIn('vt("Da dove viene",', pagina)                    # la provenienza e la licenza restano
+
     def test_il_nodo_da_campo_non_dipende_da_internet(self):
         self.assertEqual(self.stack.profili["campo"]["esterni"], [])
 
-    def test_il_centrale_copre_quello_che_c_e_oggi(self):
-        # ogni modulo che oggi esiste (infra-TAK, takit, esterno) sta nel profilo centrale,
-        # tranne il video, lasciato fuori di proposito (vedi domande aperte del profilo)
-        oggi = {mid for mid, m in self.stack.moduli.items() if m["oggi"]["fornitore"] != "nessuno"}
-        self.assertEqual(oggi - set(self.stack.profili["centrale"]["moduli"]), {"video"})
+    def test_il_centrale_copre_i_moduli_che_fanno_un_server(self):
+        # i moduli con un programma di altri dentro (login, TAK Server, portale...) stanno nel profilo centrale, tranne
+        # il video, lasciato fuori di proposito (vedi domande aperte del profilo)
+        di_altri = {mid for mid, m in self.stack.moduli.items() if m["origine"]["uso"].endswith("-ufficiale")}
+        self.assertEqual(di_altri - set(self.stack.profili["centrale"]["moduli"]), {"video"})
         self.assertNotIn("mappa-web", self.stack.moduli)                # CloudTAK: tolto dallo stack (Andrea, 24/11/2026)
 
     def test_il_quadro_e_aggiornato(self):

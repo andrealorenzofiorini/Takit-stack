@@ -6,7 +6,6 @@
   "descrizione": "Dove un volontario chiede l'accesso, un responsabile lo approva e arriva il QR. Gestisce utenti, gruppi, agenzie e nominativi: è l'unico posto da cui si creano.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
-  "oggi": {"fornitore": "infra-TAK", "nota": "TAK Portal installato dalla console infra-TAK, su takportal.takit.org. ICARO dipende dagli attributi che scrive sugli utenti."},
   "origine": {"progetto": "TAK Portal", "indirizzo": "https://github.com/ValleyTacticalSolutions/TAK-Portal", "licenza": "AGPL-3.0", "uso": "sorgente-ufficiale"},
   "richiede": ["ingresso", "identita", "nucleo-tak"],
   "offre": ["arruolamento-utenti"],

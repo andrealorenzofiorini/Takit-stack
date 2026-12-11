@@ -165,7 +165,7 @@ prova_i_collegamenti() {
         bene=1; read -r _ quanti dove <<< "$resto"
         echo "ERRORE: il TAK Server riconosce il portale, ma la risposta non e' arrivata in ${quanti:-?} secondi (il portale lo ha chiamato all'indirizzo ${dove:-?})."
         echo "    Subito dopo un riavvio del TAK Server puo' succedere: riprova tra due minuti con \"Controlla i collegamenti del portale\"."
-        echo "    Se resta cosi', nella pagina del TAK Server premi \"Aggiorna l'installazione\" e mandami i due testi." ;;
+        echo "    Se resta cosi', nella pagina del TAK Server premi \"Aggiorna l'installazione\" e manda i due testi a chi cura lo stack." ;;
       "TEMPO "*)
         echo "    (la prima risposta e' arrivata dopo $resto secondi: dopo un riavvio del TAK Server e' normale)" ;;
       "TAK RIFIUTATO"*)

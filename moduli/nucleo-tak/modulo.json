@@ -6,7 +6,6 @@
   "descrizione": "Il server TAK ufficiale con il suo database: riceve e distribuisce posizioni, chat e oggetti, firma i certificati dei dispositivi.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
-  "oggi": {"fornitore": "infra-TAK", "nota": "TAK Server 5.8 installato come pacchetto di sistema (non in Docker), in /opt/tak. Nello stack nuovo andrà in Docker: è un passaggio da provare."},
   "origine": {"progetto": "TAK Server", "indirizzo": "https://tak.gov", "licenza": "GPL-3.0", "uso": "pacchetto-ufficiale", "nota": "Si scarica da tak.gov con un account. Non va mai messo in questo repository."},
   "richiede": ["identita"],
   "offre": ["tak-dati", "tak-api", "tak-archivio", "tak-arruolamento"],

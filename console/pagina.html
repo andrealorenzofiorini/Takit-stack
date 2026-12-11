@@ -701,7 +701,6 @@ function icona(nome,classe){
 }
 
 /* ---- a che punto e' ogni modulo ---- */
-const OGGI={"infra-TAK":"Oggi lo fa infra-TAK.","takit":"Oggi lo fa takit.","esterno":"È un servizio esterno.","nessuno":"Oggi non c'è."};
 const TIPI={"servizio":"Servizio che resta acceso","strumento":"Strumento che si lancia quando serve","esterno":"Sistema esterno, gestito da altri"};
 const USI={"immagine-ufficiale":"immagine ufficiale","pacchetto-ufficiale":"pacchetto ufficiale","richiamato":"richiamato dal suo repository",
   "interno":"scritto in questo repository","servizio-esterno":"servizio esterno","da-scrivere":"da scrivere"};
@@ -1743,7 +1742,6 @@ function pannelloModulo(p,m){
   /* i dati scritti all'installazione si danno una volta: stanno tra i dettagli, e si cambiano dalla Manutenzione */
   if(sis)for(const d of sis.domande)if(d.risposta)vt(d.nome,d.risposta);
   vt("Che cos'è",TIPI[m.tipo]||m.tipo);
-  vt("Oggi",(OGGI[m.oggi.fornitore]||"")+" "+m.oggi.nota);
   vt("Da dove viene",m.origine.progetto+", "+(USI[m.origine.uso]||m.origine.uso)+" (licenza "+m.origine.licenza+")");
   if(m.dati.length)vt("Dati nei backup",m.dati.join(", "));
   if(m.segreti)vt("Segreti",m.segreti===1?"uno":String(m.segreti));

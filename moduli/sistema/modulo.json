@@ -6,7 +6,6 @@
   "descrizione": "Il server e lo stack nel loro insieme: aggiornare lo stack, riavviare il server, preparare un rapporto per l'assistenza. Quello che riguarda un solo modulo sta nella pagina di quel modulo.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
-  "oggi": {"fornitore": "takit", "nota": "Sul server in funzione c'è la console 1.4 di Takit-admin (admin.takit.org), che lancia gli script elencati in catalogo.json. Questa console, che legge le schede dei moduli, gira solo in prova."},
   "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno"},
   "richiede": ["ingresso", "identita"],
   "offre": [],
