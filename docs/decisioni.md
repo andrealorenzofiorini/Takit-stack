@@ -1887,3 +1887,30 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   aggiornamento del login alla 2026.11.0, elenco dalla memoria in 2-4 millesimi di secondo). Non provato dal
   laboratorio, che non ha il TAK Server: la riga del rapporto su `updateinterval` (lì dice solo che lo schema non
   c'è); la dirà il primo rapporto fatto sul laboratorio vero.
+
+**2.4.1 confermata sul laboratorio vero; `updateinterval` è in secondi e resta a 60 (11/12/2026).**
+
+- Rapporto di Andrea delle 08:22 UTC, stack `1fc454c`. "Aggiorna tutto" in 6 minuti: backup, stack dalla 2.4.0 alla
+  2.4.1, installazione rifatta da sola di login, TAK Server e portale, collaudo 12 moduli e 12 prove su 12. Elenco
+  dalla memoria in 3 millesimi di secondo ("authenticated from session", `took-ms` 0), login al 2% di un processore,
+  il TAK Server risponde al portale in 0,0 secondi, nessun processo fermato per memoria.
+- La "cosa da guardare" del giro è l'avviso che la versione ha rifatto l'installazione del TAK Server (ripartito
+  alle 08:18:52, di nuovo in ascolto alle 08:19:33). **Causa: una riga di testo** ("mandami" diventato "a chi cura
+  lo stack") in `moduli/nucleo-tak/servizi/per-i-servizi.sh`: ogni file cambiato in `servizi/` fa rifare
+  l'installazione. Claude non l'aveva detto ad Andrea prima di pubblicare. In laboratorio non c'erano telefoni; su
+  un server in uso sarebbero stati due-cinque minuti di telefoni scollegati per un ritocco di testo. Regola per
+  ogni sessione: un ritocco di solo testo dentro `moduli/nucleo-tak/servizi/` si tiene per una versione che fa
+  già ripartire il TAK Server, e prima di pubblicare si dice ad Andrea se la versione lo fa ripartire.
+- **`updateinterval`**: la riga nuova del rapporto non dà l'unità. Lo schema del 5.8 dice solo
+  `<xs:attribute name="updateinterval" type="xs:int" use="optional"/>`, senza spiegazioni: Claude aveva detto che
+  il rapporto l'avrebbe data, e non è così. L'unità è stata letta sul sorgente del TAK Server 5.7-RELEASE-14 (il
+  5.8 non è pubblicato; la riga dello schema è la stessa): `LdapAuthenticator.java` passa il valore a
+  `setUpdateIntervalSeconds`, e `AbstractAuthenticator.java` programma il controllo con
+  `scheduleWithFixedDelay(auth, 0, updateIntervalSeconds, TimeUnit.SECONDS)`; senza valore sono 300 secondi.
+  Quindi **sono secondi**: 60 vuol dire che i gruppi di ogni utente collegato si rileggono ogni minuto. Quello che
+  sostiene infra-TAK (millesimi di secondo) non trova riscontro nel sorgente. **Non si cambia**: un cambio di
+  gruppo arriva ai telefoni entro un minuto e ogni domanda all'elenco costa pochi millesimi.
+- Da fare alla prossima versione che fa già ripartire il TAK Server, non prima: togliere dal rapporto la riga
+  dello schema su `updateinterval` (non dice niente); far dire al rapporto "appena partito" anche quando è un
+  modulo a essere ripartito da meno di dieci minuti (questo rapporto è stato preso 4 minuti dopo la ripartenza del
+  TAK Server, con il server acceso da 13 ore: l'avviso non è comparso, e il carico di 2,4 era quello dell'avvio).
