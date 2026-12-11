@@ -1735,6 +1735,40 @@ minuto la pagina del modulo mostra ancora l'errore di stamattina: Manutenzione, 
 Lezione: uno script che nessuna prova esegue non è provato. Il messaggio di un controllo deve dire il motivo che ha
 visto, non quello che si immagina.
 
+### Seconda installazione, riuscita (5/12/2026, 09:49, stack `2.1.2`, modulo 1.0.0)
+
+Dal registro incollato da Andrea dopo "Aggiorna lo stack": installazione finita, "Legge il database del TAK Server, in
+sola lettura. Canali: 2", posizioni dal 17/11/2026 02:10 al 27/11/2026 13:40 (ora italiana), interventi salvati 0.
+
+- **Il database del 5.8 hardened accetta l'utente di sola lettura dalla rete dello stack** (nome `tak-database`), e le
+  tre tabelle sono quelle lette sul sorgente 5.7.
+- Orari: l'ultima riga (27/11 13:40 italiane, 12:40 UTC) coincide con l'ultimo "Riavvia" del TAK Server di quel giorno
+  scritto in questo diario. Indizio che leggere `servertime` come ora universale sia giusto; non e' ancora una prova
+  con posizioni e chat insieme.
+- **Non ancora visti**: la pagina con tracce e chat vere (quella settimana nessun telefono era collegato), e le
+  carte di fondo. Chiesto ad Andrea; nessun riscontro fino all'11/12.
+
+### La figura nel login (`2.4.3`) e la Revisione 1.1.0 (11/12/2026)
+
+- Andrea: "bisogna aggiornare l'icona che viene mostrata in authentik perche' non e' nello stesso stile delle altre".
+  Mancava del tutto: la pagina compariva con le iniziali. Aggiunta `marca/icone/revisione.svg` e la riga in
+  `ICONE_DELLE_PAGINE` (`2.4.3`); una prova nuova pretende una figura per ogni pagina dietro al login.
+  **Da vedere sul laboratorio**: dopo "Aggiorna lo stack", entro qualche minuto, nella pagina iniziale del login.
+- Alla domanda "hai altri miglioramenti?" proposti cinque punti; Andrea: "Procedi con 1, 2, 3 e 4". Fatti nel
+  repository del modulo, **Revisione 1.1.0** (release dell'11/12, impronta `91cf9505...55784`, uguale a quella del
+  pacchetto rifatto in sessione; scaricata e accettata da `servizi/scarica.py`):
+  1. pagina nei colori del marchio (ardesia e arancio) e iconcina nello stile delle altre;
+  2. prove `PattoConLoStack`: fissano i dati di `/api/salute` e `/api/stato` che `servizi/stato.py` legge;
+  3. forme disegnate sulla mappa (zone, rettangoli, cerchi, linee, percorsi), anche nel KMZ e nel verbale;
+  4. linea del tempo che si ingrandisce fino a due minuti, con la striscia d'insieme per spostarsi.
+- Nello stack non cambia niente: il patto (`FORMATO`) resta 1, e dal 4/12 le versioni dei moduli non si alzano a mano.
+  **Sul laboratorio**: Sistema, "Controlla gli aggiornamenti"; la console propone "Revisione degli interventi 1.1.0";
+  "Aggiorna". Atteso nel risultato: "revisione 1.1.0 scaricata e controllata con la sua release".
+- Provato in sessione: prove del modulo con PostgreSQL vero, pagina in un browser vero su computer e telefono.
+  **Non provato**: forme disegnate da un telefono vero (sono lette come le scrive ATAK secondo quanto si sa del
+  formato; per le ellissi `major` e `minor` sono presi come semiassi, da confermare), carte di fondo, dati veri.
+- Non fatto (punto 5): il repository si chiama ancora `After-action-review-`, con il trattino in fondo.
+
 ## La rete radio nei due sensi in laboratorio (`2.1.3` e mesh2tak 1.29.0, dal 5/12/2026)
 
 Mai provata con macchine vere: questa e' la prima prova. Il server takit e il gateway di casa non si toccano (il
