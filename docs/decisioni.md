@@ -1790,7 +1790,7 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   ancora senza codice. Da guardare, per chi cura il login: se tre minuti sono troppi dopo un guasto, serve un modo
   per farglielo applicare subito.
 
-**2.4.1 (pubblicata il 10/12/2026, preparata sul ramo `in-attesa`): il rapporto dice che cosa scrive il TAK Server di `updateinterval`; via la riga "Oggi" dalle schede (10/12/2026).**
+**2.4.1 (pubblicata l'11/12/2026, preparata sul ramo `in-attesa`): il rapporto dice che cosa scrive il TAK Server di `updateinterval`; via la riga "Oggi" dalle schede (10/12/2026).**
 
 - Andrea, 10/12, sui due punti rimasti dalla revisione del 9/12: "Non so su che base scegliere quei due punti". Scelto
   da Claude, con le ragioni, e accettato: il limite alle password sulla porta dell'arruolamento (8446) si rimanda a
@@ -1881,7 +1881,7 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
 - Dalle prove automatiche (giro 48635940115, fallito): una prova del rapporto cercava le due parole "appena
   partito" in tutto il file, e il rapporto riporta anche il titolo dell'ultima modifica dello stack, che quella
   volta le conteneva. Solo la prova era sbagliata: ora cerca la riga dell'avviso.
-- **Pubblicata il 10/12/2026.** Andrea: "Ci sono altre cose da aggiungere prima della nuova versione? Facciamo
+- **Pubblicata l'11/12/2026 alle 07:41 UTC** (commit `ce3a4c1`; le prove automatiche su `main` sono passate). Andrea, il 10/12: "Ci sono altre cose da aggiungere prima della nuova versione? Facciamo
   tutto e pubblichiamo". Prima: 1224 prove al banco; laboratorio automatico passato (giro 48641594660, sul commit
   `bbfa907`: installazione da zero con la chiave lunga 64 caratteri e senza l'avviso W009, prova su una copia e
   aggiornamento del login alla 2026.11.0, elenco dalla memoria in 2-4 millesimi di secondo). Non provato dal
