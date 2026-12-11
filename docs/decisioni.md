@@ -1962,3 +1962,22 @@ mesh2tak con la maschera normale; il convertitore non partiva sul laboratorio ve
   il pulsante del certificato. `prove/secondo_fattore.py`: dentro l'attesa un 500 del login vuol dire "non ancora
   pronto" e si riprova; fuori dall'attesa resta un errore.
 
+**mesh2tak 1.31.0: un gateway con due server, tutti e due con tutte le funzioni (11/12/2026).**
+
+- Chiesto da Andrea alle 11:50 ("le funzionalità devono essere complete su ogni server") e confermato alle 12:50
+  ("Fai tutto. Unisci i rami e pubblica gli aggiornamenti"). È tutto in mesh2tak: **nello stack non cambia niente**.
+- Come: se il Raspberry lo permette (`--inoltro-completo=si`, spento di serie), per l'altro server il gateway è un
+  gateway normale i cui dati converte il server, cioè quello che lo stack sa già fare. Lo stack gli pubblica
+  l'indirizzo `meshtastic-NOME` come a ogni gateway (`pagine.json`). Restano del server principale il certificato
+  del TAK Server del gateway, chi converte e l'elenco degli altri server.
+- Un gateway che sullo stack era "in ascolto" va tolto dalla pagina della rete e poi, tra quelli tolti, "Lascia
+  rientrare": dalla 1.31.0 rientra come chiede adesso (gateway normale), non com'era quando è stato tolto.
+- Pubblicata: `v1.31.0`, commit `2d8f61f`. GitHub 812 prove (con sshd e Caddy veri), 231 controlli
+  dell'installatore, file della release controllati con SHA256SUMS e uguali alla costruzione locale. Server
+  `da8d0e1017df32687efae8df219e066de84e30c5daae971f2c9dfb9d94ee44ea`.
+- **Non provato sul vero.** In particolare sul laboratorio vero non è mai stato approvato un gateway normale
+  (finora solo "in ascolto"): è la prima cosa da guardare quando Andrea segue la guida
+  (`claude/gateway-casa-takit-e-takit-lab.md` nel progetto).
+- La 2.4.2 è in `main` (`bc722d3`): Prove e laboratorio automatico passati al secondo giro (il primo si era fermato
+  sul 500 del login, vedi sopra).
+
