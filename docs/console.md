@@ -781,6 +781,21 @@ dopo il controllo delle versioni: prima c'è la tappa "Moduli con una versione n
 - Alla fine il riepilogo ha la stessa forma: la pagina prende le righe "Che cosa è stato fatto" del risultato e le
   disegna come tappe, in vista e non tra i dettagli. Quello che non è stato installato è una tappa gialla.
 - Il tempo che manca non c'è: la console non lo sa, e non lo inventa.
+- Durante il giro, nel Riepilogo e in Sistema il riquadro del lavoro in corso non c'è (il percorso dice tutto); nelle
+  altre pagine è una riga, "Aggiornamento in corso · le tappe sono nel Riepilogo".
+- **Finito il giro**, il suo riepilogo resta in cima al Riepilogo, con le tappe, finché non si preme "Ho visto, togli
+  dal Riepilogo" (vale su quel dispositivo) o per una settimana. Se finisce male, il titolo lo dice.
+- Subito dopo l'aggiornamento dello stack, se la versione nuova scriverebbe diverso il file dell'ingresso, lo stack
+  preme da solo "Rileggi gli indirizzi dei moduli": l'ingresso riparte, qualche secondo senza pagine. Nel percorso
+  compare sotto lo stack.
+
+**Che cosa cambia nella versione nuova** (12/12/2026, non ancora pubblicato; Andrea: "anche il 'cosa cambia in questa
+versione' mi piace"). Nel Riepilogo la riga "È uscita la versione X dello stack" ha, aperto, l'elenco "Che cosa cambia":
+le voci di `docs/novita.md` delle versioni tra quella di questo server e quella nuova, lette dal controllo degli
+aggiornamenti dalla versione scaricata (non installata). Ogni voce dice anche se il TAK Server riparte. Sotto c'è l'ora
+del controllo: se nel frattempo è uscita un'altra versione si scarica quella, e se fa ripartire il TAK Server il
+pulsante lo chiede prima, come sempre. Con lo stesso numero di versione (modifiche al diario o alle prove) lo dice.
+Alla fine di "Aggiorna lo stack" il risultato riporta le stesse voci.
 
 Non fa niente di suo: mette in coda gli stessi pulsanti che si premerebbero a mano (`strumenti/aggiorna_tutto.py`), e
 tra un passo e l'altro si rimette in coda in fondo. A che punto è sta in `aggiorna-tutto.json`, tra i file di lavoro:

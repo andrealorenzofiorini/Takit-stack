@@ -108,8 +108,10 @@ class NelLogin(Banco):
         self.assertEqual(blocco.splitlines(), [
             "\thandle_path /takit-marca/* {",
             "\t\troot * /srv/takit-marca",
-            "\t\t@altro not path *.svg *.png",
+            "\t\t@altro not path *.svg *.png *.woff2",
             "\t\trespond @altro 404",
+            "\t\t@carattere path *.woff2",
+            "\t\theader @carattere Content-Type font/woff2",
             '\t\theader Cache-Control "public, max-age=3600"',
             "\t\theader X-Content-Type-Options nosniff",
             "\t\theader Content-Security-Policy \"default-src 'none'; style-src 'unsafe-inline'; sandbox\"",
@@ -269,11 +271,21 @@ class FileVeri(unittest.TestCase):
             testo = f.read()
         self.assertLess(len(testo), motore.CSS_MARCA_MAX)
         senza_note = re.sub(r"/\*.*?\*/", "", testo, flags=re.S)
-        self.assertEqual(re.findall(r"^([^\s{}][^{]*)\{", senza_note, re.M), [":root ", 'html[data-theme="dark"] '])
-        for riga in re.findall(r"^[ \t]+(\S.*)$", senza_note, re.M):
-            self.assertRegex(riga, r"^--[a-zA-Z0-9-]+: #[0-9a-f]{6};$")
-        # niente che esca dalla pagina o che chiuda il foglio di stile in cui Authentik lo mette
-        self.assertIsNone(re.search(r"url\(|@import|</", testo, re.I))
+        # (12/12/2026) i caratteri dello stack: due @font-face che prendono i file dall'indirizzo del login, e nient'altro
+        facce = re.findall(r"^@font-face\{[^}]*\}$", senza_note, re.M)
+        self.assertEqual(len(facce), 2)
+        for faccia, nome in zip(facce, CARATTERI_DELLA_CONSOLE):
+            self.assertIn(f'src:url("{motore.PERCORSO_MARCA}/caratteri/{nome}") format("woff2")', faccia)
+            self.assertTrue(os.path.isfile(os.path.join(self.cartella, "caratteri", nome)), nome)
+            self.assertEqual(faccia.count("url("), 1)
+        resto = re.sub(r"^@font-face\{[^}]*\}$", "", senza_note, flags=re.M)
+        self.assertEqual(re.findall(r"^([^\s{}][^{]*)\{", resto, re.M), [":root ", ":root ", 'html[data-theme="dark"] '])
+        for riga in re.findall(r"^[ \t]+(\S.*)$", resto, re.M):
+            self.assertRegex(riga, r'^--[a-zA-Z0-9-]+: (#[0-9a-f]{6}|"Atkinson Hyperlegible (Next|Mono)", "RedHat[A-Za-z]+", (sans-serif|monospace));$')
+        # niente che esca dalla pagina o che chiuda il foglio di stile in cui Authentik lo mette (Authentik cambia < > &)
+        self.assertIsNone(re.search(r"@import|</|https?:|//", resto, re.I))
+        self.assertNotIn("url(", resto)
+        self.assertIsNone(re.search(r"[<>&]", senza_note))
 
     def test_il_servizio_dell_ingresso_vede_la_cartella_in_sola_lettura(self):
         with open(os.path.join(RADICE, "moduli", "ingresso", "servizi", "compose.yaml"), encoding="utf-8") as f:

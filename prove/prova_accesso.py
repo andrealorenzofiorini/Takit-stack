@@ -140,6 +140,18 @@ class SecondoAccesso(unittest.TestCase):
             self.assertEqual(intestazioni.get("Cache-Control"), "no-store")
         # il resto resta chiuso a chi non e' entrato
         self.assertEqual(self.chiedi(self.interno, "GET", "/api/stato")[0], 403)
+        # (12/12/2026) anche dal secondo accesso: la sua pagina per entrare scrive con lo stesso carattere
+        contesto = ssl.create_default_context()
+        contesto.check_hostname, contesto.verify_mode = False, ssl.CERT_NONE
+        k = http.client.HTTPSConnection("127.0.0.1", self.diretto, timeout=5, context=contesto)
+        self.addCleanup(k.close)
+        k.request("GET", "/caratteri/" + c.CARATTERI[0])
+        r = k.getresponse()
+        self.assertEqual((r.status, r.getheader("Content-Type"), r.read()[:4]), (200, "font/woff2", b"wOF2"))
+        codice, pagina, intestazioni = self.chiedi(self.diretto, "GET", "/")
+        self.assertIn('src:url("/caratteri/AtkinsonHyperlegibleNext-wght.woff2") format("woff2")', pagina)
+        self.assertIn('font:16px/1.5 "Atkinson Hyperlegible Next",system-ui,', pagina)
+        self.assertIn("default-src 'self'", intestazioni.get("Content-Security-Policy", ""))
 
     def test_senza_password_si_vede_solo_il_modulo_per_entrare(self):
         codice, pagina, _ = self.chiedi(self.diretto, "GET", "/")

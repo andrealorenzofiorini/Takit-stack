@@ -48,6 +48,42 @@ class Novita(unittest.TestCase):
         self.assertEqual(novita.note(ESEMPIO, "2.4"), "")
         self.assertEqual(novita.titoli(ESEMPIO), ["2.4.2", "2.4.1", "2.4", "2.4.0"])
 
+    def test_le_versioni_uscite_dopo_quella_di_un_server(self):
+        # (12/12/2026) quello che la console fa leggere prima di aggiornare: le voci sopra quella della versione di adesso
+        self.assertEqual([v["versione"] for v in novita.nuove(ESEMPIO, "2.4.1")], ["2.4.2"])
+        self.assertEqual(novita.nuove(ESEMPIO, "2.4.1")[0], {"versione": "2.4.2", "data": "11/12/2026",
+                                                             "punti": ["Una cosa.", "Un'altra."]})
+        self.assertEqual(novita.nuove(ESEMPIO, "2.4.2"), [])
+        # un server la cui versione non ha una voce: si danno le prime, al massimo tante
+        self.assertEqual([v["versione"] for v in novita.nuove(ESEMPIO, "1.0.0", massimo=2)], ["2.4.2", "2.4.1"])
+        self.assertEqual(novita.voci(ESEMPIO)[2], {"versione": "2.4", "data": "mai", "corpo": ""})
+
+    def test_una_voce_diventa_punti_di_testo_semplice(self):
+        corpo = ("- **Rete radio**: la pagina prende l'aspetto dello stack (`marca/tema.json`),\n"
+                 "  con la serie chiara a scelta.\n\n- Non fa ripartire il TAK Server.\n")
+        self.assertEqual(novita.punti(corpo), ["Rete radio: la pagina prende l'aspetto dello stack (marca/tema.json), con la "
+                                               "serie chiara a scelta.", "Non fa ripartire il TAK Server."])
+        lunghi = novita.punti("- " + "parola " * 200 + "\n" + "".join(f"- punto {i}\n" for i in range(30)))
+        self.assertEqual(len(lunghi), novita.PUNTI_MASSIMI)
+        self.assertLessEqual(len(lunghi[0]), novita.PUNTO_MASSIMO)
+        self.assertTrue(lunghi[0].endswith("…"))
+        # le voci vere del file, tutte: ognuna ha almeno un punto, e nessuno ha piu' i segni della scrittura
+        for v in novita.nuove(self.testo, "0.0.0", massimo=100):
+            self.assertTrue(v["punti"], v["versione"])
+            for x in v["punti"]:
+                self.assertNotIn("`", x)
+                self.assertNotIn("**", x)
+
+    def test_dal_terminale_le_versioni_dopo_una_data(self):
+        prima = novita.titoli(self.testo)[1]
+        fatto = subprocess.run([sys.executable, PROGRAMMA, "dopo", prima], capture_output=True, text=True, check=False)
+        self.assertEqual(fatto.returncode, 0, fatto.stderr)
+        self.assertTrue(fatto.stdout.startswith("  " + novita.titoli(self.testo)[0] + " ("), fatto.stdout)
+        self.assertIn("\n    - ", fatto.stdout)
+        ultima = subprocess.run([sys.executable, PROGRAMMA, "dopo", novita.titoli(self.testo)[0]], capture_output=True,
+                                text=True, check=False)
+        self.assertEqual((ultima.returncode, ultima.stdout), (0, ""))
+
     def test_il_numero_si_legge_dal_file_della_console(self):
         self.assertEqual(novita.versione('"""x"""\nVERSIONE = "2.4.2"\nALTRO = 1\n'), "2.4.2")
         self.assertEqual(novita.versione('   VERSIONE = "9.9.9"\n'), "")

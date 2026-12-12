@@ -296,7 +296,9 @@ class VesteDiTutteLePagine(unittest.TestCase):
         self.assertIn("#pannello>h1:not(.per-chi-ascolta){font-size:clamp(1.9rem,4.2vw,2.9rem);", t)
         # quello che chiede attenzione resta un riquadro: le cose da fare e il lavoro in corso
         self.assertIn(".carta{background:var(--carta);border:1px solid var(--bordo);border-radius:var(--raggio);padding:18px 20px}", t)
-        self.assertIn("#lavoro .carta{border-color:var(--testo2)}\n.giro{border-top-color:var(--testo)}", t)
+        self.assertIn("\n#lavoro .carta{border-color:var(--testo2)}\n", t)
+        self.assertIn("\n.giro{border-top-color:var(--testo)}\n", t)
+        self.assertIn("#lavoro .carta.breve{padding:10px 16px}", t)
 
     def test_la_veste_nuova_non_scrive_colori_a_mano_e_viene_prima_delle_regole_del_telefono(self):
         t = self.t

@@ -7,7 +7,8 @@ piena di porte, nomi di certificati e password è quello che serve.
 Stanno qui dentro perché la console deve funzionare anche su un server senza internet: la pagina non carica niente
 da fuori. La console li consegna da `/caratteri/<file>`, e solo questi due file. Stanno tra i file del marchio, e
 `tema.json` li elenca (voce `caratteri`), perché li possano prendere anche le pagine dei moduli: la pagina della rete
-radio lo fa da mesh2tak 1.33.0.
+radio lo fa da mesh2tak 1.33.0. Il login li prende dall'ingresso, sotto `/takit-marca/caratteri/`
+(`authentik-custom.css`).
 
 | File | Che cos'è | Da dove viene |
 |---|---|---|

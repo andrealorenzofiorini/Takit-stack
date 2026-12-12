@@ -138,12 +138,14 @@ def riepilogo(imp: Impianto, stato: dict) -> int:
         righe.append(riga)
     visti = {p.get("id") for p in passi}
     for esito in esiti(imp):
-        if (esito.get("utente") == console.UTENTE_DOPO_L_AGGIORNAMENTO and esito.get("azione") == "sistema-installa"
+        if (esito.get("utente") == console.UTENTE_DOPO_L_AGGIORNAMENTO and esito.get("azione") in console.DA_SOLO_NEL_PERCORSO
                 and int(esito.get("inizio") or 0) >= int(stato.get("inizio") or 0) and esito.get("id") not in visti):
             bene = esito.get("codice") == 0
             male += 0 if bene else 1
-            righe.append(f"{'✔' if bene else '✖'} {esito.get('nome') or esito.get('modulo')} (rifatta da sola dopo "
-                         f"l'aggiornamento dello stack)" + (f": {in_breve(esito)}" if in_breve(esito) else ""))
+            # (12/12/2026) anche gli indirizzi che lo stack rilegge da solo quando la versione nuova li cambia
+            come = "rifatta da sola" if esito.get("azione") == "sistema-installa" else "da solo,"
+            righe.append(f"{'✔' if bene else '✖'} {esito.get('nome') or esito.get('modulo')} ({come}"
+                         f"{console.DOPO_L_AGGIORNAMENTO}" + (f": {in_breve(esito)}" if in_breve(esito) else ""))
     for avviso in stato.get("avvisi") or []:
         righe.append(f"! {avviso}")
     minuti = max(1, int((time.time() - int(stato.get("inizio") or time.time())) / 60 + 0.5))

@@ -321,10 +321,16 @@ h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
 .anello .come{display:block;margin-top:2px;font-weight:600;color:var(--testo2)}
 .anello .come.ok{color:var(--bene)}.anello .come.errore{color:var(--male)}
 .anello .fatto{display:block;margin-top:4px;font-size:.88rem;line-height:1.4;color:var(--tenue)}
-#cordata>p.tenue,#giro>p.tenue{margin:2px 0 18px;max-width:42em}
+#cordata>p.tenue,#giro>p.tenue,#giro-finito>p.tenue{margin:2px 0 18px;max-width:42em}
+#giro-finito>.percorso{margin-bottom:6px}
 /* ---- (12/12/2026) Il percorso di "Aggiorna tutto": le tappe una sotto l'altra, legate come la cordata. Mentre il
    giro va si vede dove si e'; alla fine il riepilogo ha la stessa forma. Solo pallini: pieno verde fatto, pieno rosso
    non riuscito, anello che gira adesso, anello vuoto dopo, anello tratteggiato saltato. La parola e' sempre accanto. */
+.faccenda.con-dentro{align-items:flex-start}.faccenda.con-dentro>.segno{margin-top:1px}
+.faccenda details.novita{margin-top:8px}
+.faccenda details.novita>summary{font-weight:600;color:var(--testo)}
+.faccenda details.novita ul{margin:6px 0 0;padding-left:1.15em;color:var(--testo2)}.faccenda details.novita li{margin:.2em 0}
+.faccenda details.novita p{margin:6px 0 0;color:var(--testo2)}.faccenda details.novita .titolino{margin-top:8px}
 .percorso{list-style:none;margin:0;padding:0}
 .percorso li{display:flex;gap:14px}
 .percorso .filo{flex:none;width:22px;display:flex;flex-direction:column;align-items:center}
@@ -334,14 +340,14 @@ h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
 .percorso .punto{flex:none;box-sizing:border-box;width:20px;height:20px;margin-top:2px;border-radius:50%;border:3px solid var(--spento)}
 .percorso li.fatta .punto{border-color:var(--bene);background:var(--bene)}
 .percorso li.male .punto{border-color:var(--male);background:var(--male)}
-.percorso li.nota .punto{border-color:var(--avviso);background:var(--avviso)}
+.percorso li.guardare .punto{border-color:var(--avviso);background:var(--avviso)}
 .percorso li.in_corso .punto{border-color:var(--bordo);border-top-color:var(--testo);animation:giro 1s linear infinite}
 .percorso li.in_coda .punto{border-color:var(--testo2)}
 .percorso li.saltata .punto,.percorso li.persa .punto{border-style:dashed}
 .percorso .scritte{flex:1 1 auto;min-width:0;padding:0 0 18px}
 .percorso b{font-weight:700;font-size:1.04rem;margin-right:10px}
 .percorso .come{font-weight:600;color:var(--testo2);white-space:nowrap}
-.percorso li.fatta .come{color:var(--bene)}.percorso li.male .come{color:var(--male)}.percorso li.nota .come{color:var(--avviso)}
+.percorso li.fatta .come{color:var(--bene)}.percorso li.male .come{color:var(--male)}.percorso li.guardare .come{color:var(--avviso)}
 .percorso li.da_fare b,.percorso li.saltata b{color:var(--testo2);font-weight:600}
 .percorso .detto{display:block;margin-top:2px;color:var(--testo2);overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){.percorso li.in_corso .punto{animation:none;border-right-color:var(--testo)}}
@@ -376,6 +382,9 @@ h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
 .aiuto>section.carta>h2:first-child{margin:0 0 12px;padding:0 0 10px;background:none;border-radius:0;font-size:1.22rem;letter-spacing:-.012em}
 #pannello>section.carta.premessa p{max-width:46em;color:var(--testo2);font-size:1.06rem}
 #lavoro .carta{border-color:var(--testo2)}
+#lavoro .carta.breve{padding:10px 16px}#lavoro .carta.breve .cartello{align-items:center}
+#lavoro .carta.breve .cartello>div{min-width:0}#lavoro .carta.breve strong{display:inline;margin-right:8px}
+#lavoro .carta.breve .giro{width:18px;height:18px;margin:0}
 .giro{border-top-color:var(--testo)}
 .piede button[data-tema]{justify-content:flex-start;padding:0;border:0;background:none;color:var(--testo2);text-decoration:underline;text-underline-offset:3px}
 .piede button[data-tema]:hover{color:var(--testo);background:none}
@@ -632,7 +641,7 @@ function rigaDettaglio(r){
 /* ---- (12/12/2026) Il percorso di "Aggiorna tutto" (Andrea: "procedi con l'aggiornamento a tappe"). Le tappe le da'
    la console, lette a ogni richiesta (takit_console.py, giro_dal_vivo): fatta, male, in_corso, in_coda, da_fare,
    saltata, persa. Il riepilogo alla fine del giro ha la stessa forma: lo si ricava dalle sue righe. ---- */
-const COME_VA_LA_TAPPA={fatta:"Fatto",male:"Non riuscito",in_corso:"In corso",in_coda:"Tra poco",da_fare:"Dopo",saltata:"Saltato",persa:"Non so com'è andato",nota:"Da guardare"};
+const COME_VA_LA_TAPPA={fatta:"Fatto",male:"Non riuscito",in_corso:"In corso",in_coda:"Tra poco",da_fare:"Dopo",saltata:"Saltato",persa:"Non so com'è andato",guardare:"Da guardare"};
 function percorso(tappe){
   const l=el("ol","percorso");
   for(const x of tappe){const stato=COME_VA_LA_TAPPA[x.stato]?x.stato:"da_fare", li=el("li",stato);
@@ -648,12 +657,28 @@ function sezioneGiro(){
   z.append(el("p","tenue","Partito "+quando(g.inizio)+". Va avanti da solo, una tappa alla volta: puoi chiudere questa pagina. Alla fine il riepilogo è la prima delle ultime operazioni."));
   z.append(percorso(g.tappe));return z;
 }
-/* le righe "Che cosa è stato fatto" del riepilogo di un giro: "nome: com'è andata" */
+/* le righe "Che cosa è stato fatto" del riepilogo di un giro: "nome: com'è andata". Come riga_del_giro nella console:
+   il nome di un'installazione rifatta da sola ha gia' i due punti, li' si divide dopo la parentesi */
+const DOPO_L_AGGIORNAMENTO=" dopo l'aggiornamento dello stack)";
 function tappeDelRiepilogo(righe){
   return righe.filter(r=>r.tipo==="ok"||r.tipo==="errore"||r.tipo==="avviso").map(r=>{
-    if(r.tipo==="avviso")return {nome:"",stato:"nota",detto:maiuscola(r.testo)};
-    const i=r.testo.indexOf(": ");
-    return {nome:i>0?r.testo.slice(0,i):r.testo,stato:r.tipo==="ok"?"fatta":"male",detto:i>0?maiuscola(r.testo.slice(i+2)):""};});
+    if(r.tipo==="avviso")return {nome:"",stato:"guardare",detto:maiuscola(r.testo)};
+    const d=r.testo.indexOf(DOPO_L_AGGIORNAMENTO), i=d>=0?d+DOPO_L_AGGIORNAMENTO.length:r.testo.indexOf(": ");
+    const nome=i>0?r.testo.slice(0,i):r.testo, detto=i>0?r.testo.slice(i).replace(/^:?\s*/,""):"";
+    return {nome:nome,stato:r.tipo==="ok"?"fatta":"male",detto:maiuscola(detto)};});
+}
+/* (12/12/2026) finito il giro, il suo riepilogo resta in cima al Riepilogo finche' non lo si toglie: chi preme
+   "Aggiorna tutto" e torna dopo mezz'ora lo trova subito. Il "visto" resta su questo dispositivo. */
+function sezioneGiroFinito(){
+  const f=stato.giro_finito;if(!f||stato.giro)return null;
+  try{if(localStorage.getItem("takit-giro-visto")===f.id)return null;}catch(e){}
+  const z=el("section");z.id="giro-finito";
+  z.append(el("h2",null,f.tipo==="errore"?"Aggiornamento: qualcosa non è riuscito":f.tipo==="avviso"?"Aggiornamento finito, con qualcosa da guardare":"Aggiornamento finito"));
+  z.append(el("p","tenue",(f.breve?f.breve+" ":"")+"Finito "+quando(f.fine)+"."));
+  if(Array.isArray(f.tappe)&&f.tappe.length)z.append(percorso(f.tappe));
+  const b=el("button","piccolo","Ho visto, togli dal Riepilogo");b.type="button";
+  b.addEventListener("click",()=>{try{localStorage.setItem("takit-giro-visto",f.id);}catch(e){}disegna(true);});
+  z.append(b);return z;
 }
 const eIlPercorso=(e,s)=>e.azione==="aggiorna-tutto"&&/^che cosa è stato fatto$/i.test(s.titolo);
 function corpoRisultato(e,conTitolo){
@@ -1071,11 +1096,28 @@ function faiDaRifare(m){return {nome:"Aggiorna l'installazione",si:"Sì, aggiorn
     "Il TAK Server può ripartire: due-cinque minuti in cui i telefoni si scollegano e rientrano da soli. Fallo quando nessuno lo sta usando.":
     "Può ripartire una volta: qualche secondo."),
   fai:()=>lancia({modulo:m.id,azione:"sistema-installa"},null,"Aggiorna l'installazione")};}
+/* (12/12/2026, Andrea: "anche il 'cosa cambia in questa versione' mi piace") Prima di premere "Aggiorna": le voci di
+   docs/novita.md delle versioni tra quella di questo server e quella nuova, lette dal controllo degli aggiornamenti
+   dalla versione scaricata (non installata). Ogni voce dice anche se il TAK Server riparte. Il controllo puo' essere
+   di qualche ora fa: lo si dice, e la domanda sul TAK Server la fa comunque il pulsante, guardando al momento. */
+function novitaDelloStack(nv){
+  if(!nv||!nv.nuova)return null;
+  const d=el("details","novita");d.open=true;
+  if(nv.nuova===nv.adesso){d.append(el("summary",null,"Che cosa cambia"));
+    d.append(el("p",null,"Il numero resta la "+nv.adesso+": non ci sono novità da leggere. Di solito sono modifiche ai documenti o alle prove, che non cambiano niente su questo server."));}
+  else{const voci=nv.voci||[];
+    d.append(el("summary",null,voci.length>1?"Che cosa cambia, dalla "+nv.adesso+" alla "+nv.nuova:"Che cosa cambia nella "+nv.nuova));
+    for(const v of voci){if(voci.length>1)d.append(el("div","titolino",v.versione+(v.data?" ("+v.data+")":"")));
+      const l=el("ul");for(const x of v.punti||[])l.append(el("li",null,x));d.append(l);}
+    if(!voci.length)d.append(el("p",null,"Le novità di questa versione non si sono potute leggere."));}
+  if(nv.visto)d.append(el("p","tenue","Dal controllo degli aggiornamenti di "+quando(nv.visto)+": se nel frattempo è uscita un'altra versione, si scarica quella."));
+  return d;
+}
 function cosaDaFare(contenitore,c){
   const riga=el("div","faccenda"), zona=el("div","conferma");zona.hidden=true;
   if(!contenitore.querySelector(".faccenda"))riga.classList.add("prima");
   riga.append(segno(c.tipo));const t=el("div","testo");t.append(el("b",null,c.titolo));
-  if(c.dettaglio){t.append(" ");t.append(el("span",null,c.dettaglio));}riga.append(t);
+  if(c.dettaglio){t.append(" ");t.append(el("span",null,c.dettaglio));}if(c.dentro){t.append(c.dentro);riga.classList.add("con-dentro");}riga.append(t);
   const a=c.azione;
   if(a&&a.vai){const b=el("button","piccolo",a.nome);b.type="button";b.addEventListener("click",()=>vai(a.vai,true));riga.append(b);}
   else if(a){const b=pulsante(a.nome,"piccolo"+(a.classe?" "+a.classe:""),()=>{
@@ -1168,8 +1210,9 @@ function pannelloRiepilogo(p){
   if(stato.giro&&!sezioneGiro())cose.push({tipo:"neutro",titolo:"Aggiornamento in corso",
     dettaglio:"Sta facendo "+stato.giro.sta_facendo+" (partito "+quando(stato.giro.inizio)+"). Va avanti da solo, un passo alla volta: alla fine il riepilogo è la prima delle ultime operazioni, qui sotto."});
   if(stato.stack&&stato.stack.nuove>0){const a=delSistema("aggiorna-stack"), n=stato.stack.nuove,
-      cambiano=(stato.stack.cambiano||[]).map(id=>stato.moduli.find(m=>m.id===id)).filter(Boolean);
-    cose.push({tipo:"neutro",titolo:"È uscita una versione nuova dello stack",
+      cambiano=(stato.stack.cambiano||[]).map(id=>stato.moduli.find(m=>m.id===id)).filter(Boolean), nv=stato.stack.novita||{};
+    cose.push({tipo:"neutro",titolo:nv.nuova&&nv.nuova!==nv.adesso?"È uscita la versione "+nv.nuova+" dello stack":"È uscita una versione nuova dello stack",
+      dentro:novitaDelloStack(nv),
       dettaglio:(n===1?"Una modifica":n+" modifiche")+" dopo la versione di questo server. Aggiornando, la console riparte per qualche secondo"+(cambiano.length?
         " e poi rifà da sola l'installazione di "+eNomi(cambiano.map(m=>m.nome))+".":
         "; se la versione nuova cambia l'installazione di un modulo, poi la rifà da sola.")+" I dati non vengono toccati.",
@@ -1221,7 +1264,7 @@ function pannelloRiepilogo(p){
     azione:stato.diretto?null:{nome:"Chiudi",si:"Sì, chiudi",conferma:"Chiudere il secondo accesso? Da quel momento si entra solo dal login. Per riaprirlo serve un comando sul server.",
       fai:()=>lancia({},"/api/accesso","Chiudi il secondo accesso")}});
   /* (12/12/2026) mentre "Aggiorna tutto" lavora, il suo percorso viene prima di tutto il resto */
-  const giro=sezioneGiro();if(giro)p.append(giro);
+  const giro=sezioneGiro()||sezioneGiroFinito();if(giro)p.append(giro);
   /* su un server nuovo la guida viene prima di tutto: e' quello che c'e' da fare adesso */
   if(stato.guida&&!stato.errori.length)p.append(cartaGuida(daAvere));
   /* (11/12/2026) la cordata: i moduli necessari in fila, nell'ordine in cui si installano, cioe' in cui uno si regge
@@ -1965,6 +2008,14 @@ function disegnaLavoro(){
   if(ultimoErrore){const r=el("div","cartello");r.append(segno("errore"));const t=el("div");t.append(el("strong",null,"Non avviato"));
     t.append(el("span","tenue",ultimoErrore));r.append(t);k.append(r);c.replaceChildren(k);return;}
   const r=el("div","cartello");r.append(el("span","giro"));const t=el("div");const corso=stato.in_corso;
+  /* (12/12/2026) durante "Aggiorna tutto" il percorso a tappe dice gia' tutto, e la tappa in corso ha il suo anello
+     che gira: nel Riepilogo e in Sistema, dove il percorso si vede, questo riquadro non c'e'; nelle altre pagine e'
+     una riga sola. Prima ripeteva sul telefono, sopra le tappe, un terzo di schermo. */
+  if(stato.giro&&Array.isArray(stato.giro.tappe)&&stato.giro.tappe.length){k.classList.add("breve");
+    if(scheda==="stato"||scheda==="sistema"){c.replaceChildren();return;}
+    t.append(el("strong",null,"Aggiornamento in corso"));
+    t.append(el("span","tenue","le tappe sono nel Riepilogo"));
+    r.append(t);k.append(r);c.replaceChildren(k);return;}
   t.append(el("strong",null,corso?corso.nome:"Sta partendo…"));
   const sotto=el("span","tenue",corso?("in corso da "):"Parte tra un momento.");
   if(corso){const cron=el("span",null,durata(Date.now()/1000-corso.inizio));cron.id="cronometro";cron.dataset.inizio=corso.inizio;sotto.append(cron);

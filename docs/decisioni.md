@@ -2152,5 +2152,46 @@ pubblicato).**
 - Resta diverso, e non l'ho toccato: nella pagina della rete la scheda attiva e la scelta della mappa sono arancioni.
 - Alla pubblicazione, con il sì di Andrea: prima mesh2tak 1.33.0 su `main` (esce la release), poi lo stack (numero di
   versione, voce in `docs/novita.md`); sul server "Aggiorna tutto" e, nella pagina della rete, "Aggiorna il server".
-  Cambiano console, `strumenti/aggiorna_tutto.py` e `marca/`: nessuna installazione da rifare, il TAK Server non
-  riparte.
+  Il TAK Server non riparte (per l'ingresso vedi la voce dopo).
+
+**Sei ritocchi proposti da Claude (12/12/2026, stesso ramo, non pubblicato).**
+
+- Andrea, 10:02: "Hai dei ritocchi da proporre?"; 10:14, sui cinque proposti e su quello che Claude non avrebbe fatto
+  subito: "Fai tutto da 1 a5 e anche il 'cosa cambia in questa versione' mi piace".
+- **Aggiornamento finito in primo piano.** La console legge l'ultimo giro finito (`giro_finito`: l'ultimo risultato
+  di "Aggiorna tutto" del giro stesso che non sia un passaggio) e la pagina lo mette in cima al Riepilogo, con le
+  tappe, finché non si preme "Ho visto, togli dal Riepilogo" (resta sul dispositivo, nel browser) o per una settimana.
+  Un giro finito male lo dice nel titolo. Se dopo ne parte un altro, conta quello.
+- **Durante il giro, niente riquadro doppio.** Nel Riepilogo e in Sistema il riquadro del lavoro in corso sparisce:
+  il percorso dice tutto e la tappa in corso ha il suo anello che gira. Nelle altre pagine è una riga, "Aggiornamento
+  in corso · le tappe sono nel Riepilogo". Lo stato "da guardare" delle tappe si chiama `guardare`: `nota` era già il
+  riquadro giallo della console, e la tappa ne prendeva l'aspetto.
+- **Pagina per entrare dal secondo accesso** con lo stesso carattere (la console lo consegna anche lì).
+- **Rete radio** (mesh2tak 1.33.0, ramo `prove/carattere-e-pallini`): dentro lo stack scheda attiva, sfondo della
+  mappa scelto, figura scelta, riquadro della versione nuova e codice di controllo non sono più arancioni. Restano
+  arancioni i pulsanti principali e i collegamenti, come nella console; i grafici tengono il loro colore.
+- **Login con il carattere dello stack.** Letto sul sorgente di Authentik 2026.8.3: il foglio di stile del marchio
+  finisce nella testata della pagina (`base/skeleton.html`, `<style data-id="brand-css">`), quindi i `@font-face`
+  valgono; Authentik cambia solo `<`, `>`, `&` (`brands/utils.py`) e non manda limiti ai caratteri (nessuna
+  Content-Security-Policy nei suoi middleware). I nomi delle variabili sono quelli di
+  `web/src/styles/global/theme/fonts.css` (`--ak-generic-*`) e quelli di PatternFly che ne derivano: si scrivono tutti
+  e due. `marca/authentik-custom.css` prende i file da `/takit-marca/caratteri/`, cioè dallo stesso indirizzo del
+  login; l'ingresso ora pubblica lì anche i `.woff2`, con il loro tipo. Non provato su un Authentik vero: se un nome
+  di variabile non regge, il login resta con il suo carattere, nient'altro.
+- **Come arriva sul server.** I file del login li riscrive già `aggiorna.sh` (`motore.py sistema`); quello
+  dell'ingresso no, finché non si installa qualcosa. Nuovo: subito dopo un aggiornamento dello stack chi lavora
+  confronta il file dell'ingresso con quello che scriverebbe la versione nuova (`rileggi_se_cambiati`); se è diverso
+  mette in coda "Rileggi gli indirizzi dei moduli", che lo riscrive e **fa ripartire l'ingresso: qualche secondo
+  senza pagine** (i telefoni collegati al TAK Server non passano dall'ingresso). Vale per questa versione e per ogni
+  versione futura che cambi quel file. Nel percorso e nel riepilogo del giro compare come "(da solo, dopo
+  l'aggiornamento dello stack)"; il controllo degli aggiornamenti che lo stack fa da solo non compare (il giro lo
+  rifà subito dopo).
+- **"Che cosa cambia in questa versione."** Il controllo degli aggiornamenti, dopo aver scaricato l'elenco, legge dalla
+  versione nuova (`git show @{upstream}`, senza installarla) il numero e `docs/novita.md`, e tiene le voci delle
+  versioni tra quella del server e quella nuova (`novita_in_arrivo`, `strumenti/novita.py` → `nuove`). La console le
+  controlla (`novita_valide`) e la riga "È uscita la versione 2.4.5 dello stack" del Riepilogo le mostra, aperte, con
+  l'ora del controllo: può essere uscita un'altra versione dopo, e la domanda sul TAK Server la fa sempre il pulsante,
+  guardando al momento. Con lo stesso numero (diario, prove) lo dice. Alla fine di "Aggiorna lo stack" la sezione
+  "Che cosa cambia" usa le stesse voci al posto dei titoli dei commit, quando il numero cambia.
+- Da qui in avanti le voci di `docs/novita.md` le legge anche chi amministra prima di aggiornare: vanno scritte per
+  lui (lo dicevano già le regole del file).

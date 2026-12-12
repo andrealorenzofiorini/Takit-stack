@@ -19,7 +19,8 @@ Scelto da Andrea il 26/11/2026. Dalla alfa.46 lo stack lo applica da solo: non c
 ## Come arriva sul server
 
 1. L'ingresso (Caddy) pubblica le figure di questa cartella sotto l'indirizzo del login:
-   `https://authentik.<dominio>/takit-marca/...` (solo `.svg` e `.png`, in sola lettura).
+   `https://authentik.<dominio>/takit-marca/...` (solo `.svg`, `.png` e, dal 12/12/2026, i caratteri `.woff2`, in sola
+   lettura). `authentik-custom.css` prende i caratteri da lì: stesso indirizzo del login, niente da fuori.
 2. Il motore scrive per Authentik il file `login/takit-marca.yaml`: nome "takit", logo, iconcina, sfondo, colori,
    tema scuro di partenza, e la figura di ogni applicazione.
 3. Authentik lo legge e lo applica da solo, entro qualche minuto.

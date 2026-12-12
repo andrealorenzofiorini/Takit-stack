@@ -25,6 +25,7 @@ import urllib.request
 from typing import Dict, List, Tuple
 
 import misure
+import novita
 import posta
 from impianto import (Impianto, almeno, carica_stack, e_installato, impronte_dei_servizi, indirizzo_della_console,
                       leggi_impianto, leggi_installati, leggi_json, moduli_in_uso, scrivi_json)
@@ -56,6 +57,32 @@ def novita_dello_stack(radice: str) -> Tuple[int, str]:
         return int(r.stdout.strip()), ""
     except (OSError, subprocess.SubprocessError, ValueError):
         return -1, "non riesco a chiedere al repository se c'è una versione nuova"
+
+
+def novita_in_arrivo(radice: str) -> Dict[str, object]:
+    """(12/12/2026, Andrea: "anche il 'cosa cambia in questa versione' mi piace") Che cosa cambia nella versione nuova
+    dello stack (gia' scaricata da novita_dello_stack, non installata): il numero di adesso, quello nuovo e le voci di
+    docs/novita.md delle versioni in mezzo, lette dalla versione nuova. {} se non si sa."""
+    ambiente = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+
+    def nella_nuova(percorso: str) -> str:
+        r = subprocess.run([GIT, "-C", radice, "show", f"@{{upstream}}:{percorso}"], check=True, capture_output=True,
+                           text=True, timeout=30, env=ambiente)
+        return r.stdout
+
+    try:
+        with open(os.path.join(radice, "console", "takit_console.py"), encoding="utf-8") as f:
+            adesso = novita.versione(f.read())
+        nuova = novita.versione(nella_nuova("console/takit_console.py"))
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+        return {}
+    if not (adesso and nuova):
+        return {}
+    try:
+        voci = novita.nuove(nella_nuova("docs/novita.md"), adesso) if nuova != adesso else []
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+        voci = []
+    return {"adesso": adesso, "nuova": nuova, "voci": voci}
 
 
 def moduli_che_cambiano(radice: str) -> List[str]:
@@ -392,8 +419,12 @@ def controlla(imp: Impianto) -> int:
     # dove l'impianto guarda un GitHub finto (le prove) non si va a cercare nemmeno il repository vero dello stack
     quante, perche = novita_dello_stack(imp.radice) if imp.github == GITHUB_VERO else (-1, "su questo impianto il controllo non si fa")
     cambiano = moduli_che_cambiano(imp.radice) if quante > 0 else []
+    arrivo = novita_in_arrivo(imp.radice) if quante > 0 else {}
     if quante > 0:
-        print(f"  ! Stack: {'è uscita una modifica' if quante == 1 else f'sono uscite {quante} modifiche'} dopo la versione di questo server")
+        print(f"  ! Stack: {'è uscita una modifica' if quante == 1 else f'sono uscite {quante} modifiche'} dopo la versione di questo server"
+              + (f" (dalla {arrivo['adesso']} alla {arrivo['nuova']})" if arrivo and arrivo["nuova"] != arrivo["adesso"] else ""))
+        for v in arrivo.get("voci") or []:
+            print(f"    {v['versione']}: " + " ".join(v["punti"][:2])[:300])
     elif quante == 0:
         print("  ✔ Stack: è all'ultima versione")
     else:
@@ -401,7 +432,7 @@ def controlla(imp: Impianto) -> int:
     # Il conto delle modifiche vale per la versione dello stack che c'e' adesso: la si scrive accanto, cosi' dopo
     # un aggiornamento dello stack la console sa che quel conto non dice piu' niente.
     scrivi_json(imp.p(*FILE), {"quando": int(time.time()), "moduli": dopo,
-                               "stack": {"nuove": quante, "errore": perche, "cambiano": cambiano,
+                               "stack": {"nuove": quante, "errore": perche, "cambiano": cambiano, "novita": arrivo,
                                          "versione": misure.versione_dello_stack(imp.radice)}}, 0o644)
     if scoperte and imp.posta:
         righe = [f"{v.get('riga') or v['nome'] + ': è uscita la ' + v['ultima']} (installata {v['installata']})" for v in scoperte]

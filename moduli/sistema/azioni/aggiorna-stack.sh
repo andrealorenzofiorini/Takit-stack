@@ -120,8 +120,19 @@ else
   # modifiche pubblicate senza cambiare numero (documenti, prove, ritocchi): il numero resta, cambia solo il codice
   echo "✔ Stack aggiornato: resta la versione $n_dopo, con le modifiche pubblicate dopo (codice ${dopo:0:7})."
 fi
-echo "Che cosa e' cambiato:"
-"$GIT" -C "$TAKIT_RADICE" log --format='  - %s' "$prima..$dopo" 2>/dev/null | head -n 12
+# (12/12/2026) Con un numero nuovo si dice che cosa cambia con le parole di docs/novita.md, scritte per chi amministra;
+# senza (documenti, prove) o se le novita' non si leggono, i titoli delle modifiche, come prima.
+novita=""
+if [ -n "$n_prima" ] && [ -n "$n_dopo" ] && [ "$n_prima" != "$n_dopo" ]; then
+  novita=$(python3 -I "$TAKIT_RADICE/strumenti/novita.py" dopo "$n_prima" 2>/dev/null) || novita=""
+fi
+if [ -n "$novita" ]; then
+  echo "Che cosa cambia:"
+  printf '%s\n' "$novita" | head -n 40
+else
+  echo "Che cosa e' cambiato:"
+  "$GIT" -C "$TAKIT_RADICE" log --format='  - %s' "$prima..$dopo" 2>/dev/null | head -n 12
+fi
 da_premere=$(accesi_tra "$(cambiati_tra "$prima" "$dopo")" | cut -f2 | paste -sd, - | sed 's/,/, /g')
 if [ -n "$da_premere" ]; then
   echo "Questa versione cambia il modo in cui sono installati: $da_premere."

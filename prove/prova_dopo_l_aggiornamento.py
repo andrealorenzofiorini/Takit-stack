@@ -136,6 +136,71 @@ class RifaDaSolo(Banco):
         self.assertEqual(leggi_json(self.imp.p(*c.STATO))["rifa_da_solo"], ["ingresso", "nucleo-tak"])
 
 
+class RileggeGliIndirizzi(Banco):
+    """(12/12/2026) I file del login li riscrive aggiorna.sh; quello dell'ingresso no. Se la versione nuova lo
+    scriverebbe diverso (per esempio perche' pubblica i caratteri del login), lo stack rilegge gli indirizzi da solo."""
+
+    def setUp(self):
+        super().setUp()
+        self.motore_dir = os.path.join(self.t, "motore")
+        os.makedirs(self.motore_dir)
+        self.imp.motore = self.motore_dir
+        import motore
+        self.motore = motore
+
+    def scritto_dalla_versione(self, uguale):
+        solo = set(leggi_json(self.imp.p("installati.json"))) | {
+            x for x in moduli_in_uso(self.s, self.imp) if self.s.moduli[x]["origine"]["uso"] == "interno"}
+        testo = self.motore.caddyfile(self.s, self.imp, solo)[0]
+        with open(os.path.join(self.motore_dir, "Caddyfile"), "w", encoding="utf-8") as f:
+            f.write(testo if uguale else testo.replace("*.woff2", ""))
+
+    def coda(self):
+        return [(x["modulo"], x["azione"]) for x in self.in_coda() if x.get("tipo") == "azione"]
+
+    def test_se_il_file_dell_ingresso_cambia_lo_rilegge_dopo_le_installazioni(self):
+        self.gia_visto("aaaaaaa")
+        self.installati(ingresso="uguale", identita="cambiato")
+        self.scritto_dalla_versione(uguale=False)
+        self.assertEqual(c.dopo_l_aggiornamento(self.imp, "bbbbbbb"), ["identita"])
+        self.assertEqual(self.coda(), [("identita", "sistema-installa"), ("sistema", "rileggi-indirizzi"),
+                                       ("sistema", "aggiornamenti")])
+        rilegge = [x for x in self.in_coda() if x.get("azione") == "rileggi-indirizzi"][0]
+        self.assertEqual(rilegge["utente"], c.UTENTE_DOPO_L_AGGIORNAMENTO)
+        self.assertTrue(c.lavoro_valido(rilegge))
+
+    def test_se_il_file_e_uguale_non_fa_ripartire_niente(self):
+        self.gia_visto("aaaaaaa")
+        self.installati(ingresso="uguale")
+        self.scritto_dalla_versione(uguale=True)
+        c.dopo_l_aggiornamento(self.imp, "bbbbbbb")
+        self.assertEqual(self.coda(), [("sistema", "aggiornamenti")])
+
+    def test_se_l_ingresso_si_rifa_da_solo_ci_pensa_la_sua_installazione(self):
+        self.gia_visto("aaaaaaa")
+        self.installati(ingresso="cambiato")
+        self.scritto_dalla_versione(uguale=False)
+        c.dopo_l_aggiornamento(self.imp, "bbbbbbb")
+        self.assertEqual(self.coda(), [("ingresso", "sistema-installa"), ("sistema", "aggiornamenti")])
+
+    def test_senza_ingresso_o_senza_il_suo_file_non_fa_niente(self):
+        self.gia_visto("aaaaaaa")
+        self.installati(identita="uguale")
+        self.scritto_dalla_versione(uguale=False)
+        c.dopo_l_aggiornamento(self.imp, "bbbbbbb")                     # l'ingresso non c'e'
+        self.assertEqual(self.coda(), [("sistema", "aggiornamenti")])
+        os.remove(os.path.join(self.motore_dir, "Caddyfile"))
+        self.installati(ingresso="uguale")
+        self.assertFalse(c.rileggi_se_cambiati(self.imp, self.s, leggi_json(self.imp.p("installati.json")), []))
+
+    def test_un_guasto_nel_confronto_non_ferma_chi_lavora(self):
+        self.installati(ingresso="uguale")
+        self.scritto_dalla_versione(uguale=False)
+        with mock.patch.object(self.motore, "caddyfile", side_effect=RuntimeError("rotto")):
+            self.assertFalse(c.rileggi_se_cambiati(self.imp, self.s, leggi_json(self.imp.p("installati.json")), []))
+        self.assertEqual(self.coda(), [])
+
+
 class ChiLavora(Banco):
     def test_appena_ripartito_con_una_versione_nuova_le_esegue_una_dopo_l_altra(self):
         self.gia_visto("0000000")                     # la versione di prima: quella del repository e' un'altra

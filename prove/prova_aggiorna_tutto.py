@@ -417,11 +417,11 @@ class LeTappe(Banco):
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             pagina = f.read()
         # nel Riepilogo, prima di tutto il resto, e nella pagina Sistema, sopra i pulsanti
-        self.assertIn("const giro=sezioneGiro();if(giro)p.append(giro);", pagina)
+        self.assertIn("const giro=sezioneGiro()||sezioneGiroFinito();if(giro)p.append(giro);", pagina)
         self.assertIn('if(m.id==="sistema"){const giro=sezioneGiro();if(giro)p.append(giro);}', pagina)
         # ogni stato che la console manda ha la sua parola: il colore non e' l'unico segno
         parole = pagina[pagina.index("const COME_VA_LA_TAPPA={"):pagina.index("};", pagina.index("const COME_VA_LA_TAPPA={"))]
-        for stato in ("fatta", "male", "in_corso", "in_coda", "da_fare", "saltata", "persa"):
+        for stato in ("fatta", "male", "in_corso", "in_coda", "da_fare", "saltata", "persa", "guardare"):
             self.assertIn(stato + ':"', parole)
         # nomi e testi finiscono nella pagina come testo (el), mai come pezzi di pagina
         disegno = pagina[pagina.index("function percorso(tappe){"):pagina.index("function sezioneGiro(){")]
@@ -432,6 +432,143 @@ class LeTappe(Banco):
         self.assertIn("const altre=sez.filter(s=>!eBreve(s)&&!(tappe.length&&s===fatto));", pagina)
         # chi ha chiesto meno movimento non vede girare l'anello
         self.assertIn("@media (prefers-reduced-motion:reduce){.percorso li.in_corso .punto{animation:none;", pagina)
+
+
+class DaSoloNelPercorso(Banco):
+    """(12/12/2026) Nel percorso, sotto lo stack, quello che lo stack fa da solo dopo l'aggiornamento: le installazioni
+    rifatte e gli indirizzi riletti. Non il suo controllo degli aggiornamenti: il giro lo rifa' subito dopo."""
+
+    def test_installazioni_e_indirizzi_si_vedono_il_controllo_no(self):
+        self.premi()
+        self.esegui(breve="Copia fatta")
+        self.continua()
+        self.esegui(breve="Stack aggiornato.")
+        rilegge, controlla = os.urandom(8).hex(), os.urandom(8).hex()
+        for ident, azione in ((rilegge, "rileggi-indirizzi"), (controlla, "aggiornamenti")):
+            c.metti_in_coda(self.imp, {"tipo": "azione", "id": ident, "utente": c.UTENTE_DOPO_L_AGGIORNAMENTO,
+                                       "modulo": "sistema", "azione": azione})
+        self.continua()
+
+        def tappe(corso=None):
+            giro = c.giro_dal_vivo(self.imp, sorted(os.listdir(self.imp.p(*c.LAVORI))), corso)
+            return [(x["nome"], x["stato"]) for x in giro["tappe"]]
+        dopo = c.UTENTE_DOPO_L_AGGIORNAMENTO
+        corso = {"id": rilegge, "nome": "Sistema: Rileggi gli indirizzi dei moduli", "utente": dopo, "azione": "rileggi-indirizzi"}
+        self.assertIn(("Sistema: Rileggi gli indirizzi dei moduli (da solo, dopo l'aggiornamento dello stack)", "in_corso"),
+                      tappe(corso))
+        corso = {"id": controlla, "nome": "Sistema: Controlla gli aggiornamenti", "utente": dopo, "azione": "aggiornamenti"}
+        self.assertFalse([n for n, _ in tappe(corso) if "Controlla gli aggiornamenti" in n])
+        self.esegui(breve="Indirizzi riletti.")
+        nomi = [n for n, _ in tappe()]
+        self.assertIn("sistema: rileggi-indirizzi (da solo, dopo l'aggiornamento dello stack)", nomi)
+        self.assertFalse([n for n in nomi if "aggiornamenti (" in n])
+        # e nel riepilogo alla fine del giro, con la riga che la pagina sa dividere
+        self.continua()
+        self.esegui()
+        self.continua()
+        self.esegui()
+        codice, testo = self.continua()
+        self.assertIn("  ✔ sistema: rileggi-indirizzi (da solo, dopo l'aggiornamento dello stack): Indirizzi riletti.", testo)
+        self.assertNotIn("aggiornamenti (da solo", testo)
+
+
+class IlGiroFinito(Banco):
+    """(12/12/2026) Finito il giro, il suo riepilogo resta in cima al Riepilogo: la console lo da' alla pagina."""
+
+    def salva(self, codice, testo, utente=tutto.UTENTE):
+        """Quello che fa la console quando il programma del giro finisce: ne salva il risultato."""
+        adesso = int(time.time())
+        c.salva_esito(self.imp, {"id": os.urandom(8).hex(), "tipo": "azione", "modulo": "sistema", "azione": "aggiorna-tutto",
+                                 "nome": "Sistema: Aggiorna tutto", "utente": utente, "inizio": adesso, "fine": adesso,
+                                 "codice": codice, "uscita": testo})
+
+    def giro_intero(self, breve="a posto"):
+        self.installati("ingresso")
+        self.salva(*self.premi(), utente="anna")
+        for _ in range(3):
+            self.esegui(breve=breve)
+            self.salva(*self.continua())
+        self.esegui(breve=breve)
+        codice, testo = self.continua()
+        self.salva(codice, testo)
+        return codice, testo
+
+    def test_dopo_il_giro_la_pagina_ha_il_riepilogo_con_le_tappe(self):
+        self.assertIsNone(c.giro_finito(self.imp))
+        codice, testo = self.giro_intero()
+        self.assertEqual(codice, 0, testo)
+        f = c.giro_finito(self.imp)
+        self.assertEqual(f["tipo"], "ok")
+        self.assertTrue(f["breve"].startswith("Tutto aggiornato e collaudato, in "), f["breve"])
+        self.assertEqual([(x["nome"], x["stato"]) for x in f["tappe"]],
+                         [("Backup prima di cominciare", "fatta"), ("Aggiornamento dello stack", "fatta"),
+                          ("Controllo delle versioni nuove dei moduli", "fatta"), ("Collaudo del server", "fatta")])
+        self.assertEqual(f["tappe"][0]["detto"], "A posto")
+        self.assertRegex(f["id"], r"^[0-9a-f]{16}$")
+        self.assertEqual(c.genera_stato(self.imp)["giro_finito"], f)
+        # "un giro e' gia' in corso" non e' un giro nuovo; una persona che ne fa partire un altro si'
+        self.salva(1, "== In breve\n! Un giro di aggiornamento è già in corso", utente="anna")
+        self.assertEqual(c.giro_finito(self.imp), f)
+        self.salva(*self.premi(), utente="anna")
+        self.assertIsNone(c.giro_finito(self.imp))
+
+    def test_un_giro_finito_male_lo_dice(self):
+        self.installati("ingresso")
+        self.salva(*self.premi(), utente="anna")
+        self.esegui(codice=1, breve="il disco delle copie e' pieno")
+        codice, testo = self.continua()
+        self.assertEqual(codice, 1, testo)
+        self.salva(codice, testo)
+        f = c.giro_finito(self.imp)
+        self.assertEqual((f["tipo"], f["tappe"]), ("errore", []))
+        self.assertTrue(f["breve"].startswith("Il backup non è riuscito, quindi non ho aggiornato niente"), f["breve"])
+
+    def test_un_giro_a_meta_o_vecchio_non_e_finito(self):
+        self.installati("ingresso")
+        self.salva(*self.premi(), utente="anna")
+        self.esegui()
+        self.salva(*self.continua())                       # un passaggio del giro: e' a meta'
+        self.assertIsNone(c.giro_finito(self.imp))
+        for n in os.listdir(self.imp.p(*c.ESITI)):
+            os.remove(self.imp.p(*c.ESITI, n))
+        self.giro_intero()
+        for n in os.listdir(self.imp.p(*c.ESITI)):
+            e = leggi_json(self.imp.p(*c.ESITI, n))
+            scrivi_json(self.imp.p(*c.ESITI, n), dict(e, fine=int(time.time()) - 8 * 86400))
+        self.assertIsNone(c.giro_finito(self.imp))         # piu' di una settimana fa
+
+    def test_le_righe_del_riepilogo_si_dividono_anche_con_i_due_punti_nel_nome(self):
+        uscita = ("== Che cosa è stato fatto\n  ✔ Backup prima di cominciare: Backup fatto: 54,8 MB\n"
+                  "  ✔ Ingresso (Caddy): Aggiorna l'installazione (rifatta da sola dopo l'aggiornamento dello stack): è acceso.\n"
+                  "  ✖ Collaudo del server\n  ! i backup non sono attivi\n\n== In breve\n! Giro di aggiornamento finito in 6 minuti, "
+                  "con una cosa da guardare (nell'elenco).\n")
+        tappe, breve, tipo = c.riepilogo_del_giro(uscita)
+        self.assertEqual(tappe, [
+            {"nome": "Backup prima di cominciare", "stato": "fatta", "detto": "Backup fatto: 54,8 MB"},
+            {"nome": "Ingresso (Caddy): Aggiorna l'installazione (rifatta da sola dopo l'aggiornamento dello stack)",
+             "stato": "fatta", "detto": "È acceso."},
+            {"nome": "Collaudo del server", "stato": "male", "detto": ""},
+            {"nome": "", "stato": "guardare", "detto": "I backup non sono attivi"}])
+        self.assertEqual((breve, tipo), ("Giro di aggiornamento finito in 6 minuti, con una cosa da guardare (nell'elenco).", "avviso"))
+        # la pagina divide le righe allo stesso modo, quando le legge dalla storia
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        self.assertIn("const DOPO_L_AGGIORNAMENTO=\" dopo l'aggiornamento dello stack)\";", pagina)
+        self.assertEqual(c.DOPO_L_AGGIORNAMENTO, " dopo l'aggiornamento dello stack)")
+
+    def test_la_pagina_lo_mette_in_cima_finche_non_lo_si_toglie(self):
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        self.assertIn("const giro=sezioneGiro()||sezioneGiroFinito();if(giro)p.append(giro);", pagina)
+        f = pagina[pagina.index("function sezioneGiroFinito(){"):pagina.index("}", pagina.index("z.append(b);return z;"))]
+        self.assertIn('const f=stato.giro_finito;if(!f||stato.giro)return null;', f)
+        self.assertIn('try{if(localStorage.getItem("takit-giro-visto")===f.id)return null;}catch(e){}', f)
+        self.assertIn('localStorage.setItem("takit-giro-visto",f.id)', f)
+        self.assertNotIn("innerHTML", f)
+        # durante il giro il riquadro del lavoro e' una riga: le tappe dicono il resto
+        lavoro = pagina[pagina.index("function disegnaLavoro(){"):pagina.index("function schedaDi(e)")]
+        self.assertIn('if(stato.giro&&Array.isArray(stato.giro.tappe)&&stato.giro.tappe.length){k.classList.add("breve");', lavoro)
+        self.assertIn('if(scheda==="stato"||scheda==="sistema"){c.replaceChildren();return;}', lavoro)
 
 
 class LeTappeSenzaBackup(Banco):

@@ -223,11 +223,14 @@ def caddyfile(s, imp: Impianto, solo=None, prova: str = "") -> Tuple[str, List[s
                     "\t}"]
             elif "accesso_protetto" in m.get("servizi", {}) and i["accesso"] == "pubblico" and marchio(imp):
                 # La pagina del login pubblica anche i file del marchio, dalla cartella dello stack: solo figure,
-                # senza elenco della cartella, e aperte da sole non possono eseguire niente.
+                # senza elenco della cartella, e aperte da sole non possono eseguire niente. (12/12/2026) Anche i
+                # caratteri (.woff2), che il foglio di stile del login prende da qui: stesso indirizzo, niente da fuori.
                 r += [f"\thandle_path {PERCORSO_MARCA}/* {{",
                       f"\t\troot * {MARCA_NELL_INGRESSO}",
-                      "\t\t@altro not path *.svg *.png",
+                      "\t\t@altro not path *.svg *.png *.woff2",
                       "\t\trespond @altro 404",
+                      "\t\t@carattere path *.woff2",
+                      "\t\theader @carattere Content-Type font/woff2",
                       '\t\theader Cache-Control "public, max-age=3600"',
                       "\t\theader X-Content-Type-Options nosniff",
                       "\t\theader Content-Security-Policy \"default-src 'none'; style-src 'unsafe-inline'; sandbox\"",
