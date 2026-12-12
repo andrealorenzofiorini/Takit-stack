@@ -2220,3 +2220,6 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
   di 30 secondi nuovo e manda quello giusto: questa volta il passo nuovo è cominciato subito, dentro il secondo di
   freno. Non c'entra con la 2.4.5 (non tocca il login). `prove/secondo_fattore.py` ora aspetta almeno 3 secondi dal
   codice sbagliato e calcola il codice dopo l'attesa; laboratorio rifatto.
+- Il laboratorio rifatto (`fa68b87`) è passato per intero: codice per chi amministra (anche "con il codice giusto
+  akadmin entra"), backup e ripristino, relay, "Aggiorna tutto" con l'installazione cambiata rifatta da sola, collaudo
+  dopo l'aggiornamento, Authentik 2026.11. **Sul server vero la 2.4.5 non è ancora stata vista.**
