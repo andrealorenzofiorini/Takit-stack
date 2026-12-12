@@ -332,6 +332,34 @@ class VesteDiTutteLePagine(unittest.TestCase):
         self.assertIn('self.send_header("Cache-Control", f"public, max-age={tieni}" if tieni else "no-store")', programma)
 
 
+class IntestazioneFerma(unittest.TestCase):
+    """(12/12/2026) Andrea: "l'intestazione con logo e nome takit nella vista da pc non devono sparire con lo
+    scrolling". La colonna di sinistra era gia' ferma mentre scorreva la pagina, ma scorreva tutta quando l'elenco
+    dei moduli era piu' alto dello schermo (su un portatile da 760 punti: 1036 di colonna, marchio fuori vista)."""
+
+    def setUp(self):
+        self.t = pagina()
+        inizio = self.t.index("@media (min-width:900px){\n #lato{overflow:hidden}")
+        self.computer = self.t[inizio:self.t.index("\n}\n", inizio)]
+
+    def test_sul_computer_scorre_solo_l_elenco_tra_marchio_e_piede(self):
+        c = self.computer
+        self.assertIn("#lato{overflow:hidden}", c)
+        self.assertIn("#lato .marca,#lato .piede{flex:none}", c)
+        self.assertIn("#menu{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;", c)
+        self.assertIn("#lato .marca{padding-bottom:16px;margin-bottom:10px;border-bottom:1px solid var(--bordo)}", c)
+        # la colonna resta ferma mentre scorre la pagina, come prima
+        self.assertIn("#lato{position:sticky;top:0;height:100vh;", self.t)
+        # e viene prima delle regole del telefono, che restano le ultime: li' il menu sale da sotto e scorre tutto
+        self.assertLess(self.t.index(self.computer), self.t.index("/* ---- telefono (e tavoletta in piedi)"))
+
+    def test_la_voce_della_pagina_aperta_si_porta_dove_si_vede(self):
+        vai = funzione(self.t, "vai")
+        self.assertIn('const voce=document.querySelector(\'#menu [aria-current="page"]\');'
+                      'if(voce&&window.matchMedia("(min-width:900px)").matches)voce.scrollIntoView({block:"nearest"});', vai)
+        self.assertLess(vai.index("disegna(true);"), vai.index("scrollIntoView"))
+
+
 class Telefono(unittest.TestCase):
     """Sul telefono la console ha una colonna sola e, dal 12/12/2026, una barra in basso con quattro voci; "Moduli"
     apre il menu intero: le stesse voci del computer, nello stesso ordine. Fino alla alfa.13 c'era una fila di

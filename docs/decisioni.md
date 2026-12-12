@@ -2223,3 +2223,20 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
 - Il laboratorio rifatto (`fa68b87`) è passato per intero: codice per chi amministra (anche "con il codice giusto
   akadmin entra"), backup e ripristino, relay, "Aggiorna tutto" con l'installazione cambiata rifatta da sola, collaudo
   dopo l'aggiornamento, Authentik 2026.11. **Sul server vero la 2.4.5 non è ancora stata vista.**
+- Il commit dopo (`3a32f9e`, solo il diario) le prove su GitHub non le ha fatte: "The job was not started because
+  recent account payments have failed or your spending limit needs to be increased". I minuti gratuiti di GitHub
+  Actions per i repository privati sono finiti per questo mese (takit-stack è privato; mesh2tak è pubblico e non ha
+  il limite). Finché non si azzerano: niente prove automatiche, laboratorio automatico, etichette e release delle
+  versioni nuove (il lavoro "Versioni" si potrà rifare dopo). Le prove le fa girare chi lavora, al banco.
+
+**L'intestazione della colonna di sinistra resta ferma (12/12/2026, sera, ramo `intestazione-ferma`).**
+
+- Andrea, 19:41: "da migliorare nella parte grafica: l'intestazione con logo e nome takit nella vista da pc non
+  devono sparire con lo scrolling".
+- Visto nell'anteprima con un browser vero, su un portatile (1366×760): la colonna era già ferma mentre scorreva la
+  pagina (`position:sticky`), ma era alta 1036 punti e scorreva da sola (`overflow-y:auto`): con la rotella sopra il
+  menu il marchio usciva di 258 punti. Con la 2.4.5 l'elenco è diventato più alto (carattere più grande, più
+  spazio), e su un server con più moduli lo è di più.
+- Ora, solo sul computer (da 900 punti in su): marchio in alto e piede in basso fermi, scorre solo l'elenco in mezzo,
+  tra due righe sottili; la voce della pagina aperta si porta dove si vede quando si cambia pagina da fuori dal
+  menu. Il telefono resta com'è.

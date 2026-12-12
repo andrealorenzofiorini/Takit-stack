@@ -388,6 +388,17 @@ h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
 .giro{border-top-color:var(--testo)}
 .piede button[data-tema]{justify-content:flex-start;padding:0;border:0;background:none;color:var(--testo2);text-decoration:underline;text-underline-offset:3px}
 .piede button[data-tema]:hover{color:var(--testo);background:none}
+/* ---- (12/12/2026, Andrea: "l'intestazione con logo e nome takit nella vista da pc non devono sparire con lo
+   scrolling") Sul computer la colonna di sinistra resta ferma mentre scorre la pagina, ma se l'elenco dei moduli e'
+   piu' alto dello schermo (su un portatile succede) scorreva tutta, marchio compreso. Ora marchio in alto e piede
+   (chi e' entrato, "Tema chiaro") in basso restano fermi: scorre solo l'elenco in mezzo, tra due righe sottili. Il
+   telefono ha il menu in basso e resta com'e'. ---- */
+@media (min-width:900px){
+ #lato{overflow:hidden}
+ #lato .marca,#lato .piede{flex:none}
+ #lato .marca{padding-bottom:16px;margin-bottom:10px;border-bottom:1px solid var(--bordo)}
+ #menu{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;margin:0 -4px;padding:0 4px 8px;scrollbar-width:thin}
+}
 /* ---- telefono (e tavoletta in piedi): una colonna, il menu in basso, tutto a portata di pollice ---- */
 @media (max-width:899px){
  body{font-size:16px}.app{display:block}.cima{display:flex}
@@ -557,6 +568,8 @@ async function lancia(corpo,percorso,nome){
 function pulsante(testo,classe,azione){const b=el("button",classe,testo);b.type="button";b.disabled=fermi();
   b.addEventListener("click",azione);return b;}
 function vai(id,fuoco){scheda=id;history.replaceState(null,"","#"+encodeURIComponent(id));const dalMenu=menuAperto();apriMenu(false,false);disegna(true);
+  /* sul computer l'elenco del menu scorre da solo: la voce della pagina nuova si porta dove si vede */
+  const voce=document.querySelector('#menu [aria-current="page"]');if(voce&&window.matchMedia("(min-width:900px)").matches)voce.scrollIntoView({block:"nearest"});
   /* chi arriva dal menu del telefono o da un pulsante riparte dall'inizio della pagina nuova, anche con la tastiera */
   if(fuoco||dalMenu){const p=document.getElementById("pannello");if(p)p.focus({preventScroll:true});}window.scrollTo({top:0});}
 /* il tema: scuro di base, chiaro a richiesta; la scelta resta su questo dispositivo */
