@@ -182,5 +182,5 @@ lo dice.
   server di prova; sorveglianza, copie e ripristino sono ancora provati solo con servizi finti (vedi
   [laboratorio.md](laboratorio.md)).
 
-A ogni tappa l'estensione di esempio cresce insieme allo stack: se il modulo di esempio smette di entrare senza
-modifiche, le prove si fermano.
+L'estensione di esempio cresce insieme allo stack: se il modulo di esempio smette di entrare senza modifiche, le
+prove si fermano.

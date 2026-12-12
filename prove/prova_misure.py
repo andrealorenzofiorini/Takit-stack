@@ -147,7 +147,7 @@ class NellaConsole(unittest.TestCase):
         self.assertEqual(leggi_json(self.imp.p(*misure.CONTENITORI)), {ID1: "takit-identita-db-1", ID2: "takit-nucleo-tak-server-1"})
         self.assertEqual(stat.S_IMODE(os.stat(self.imp.p(*misure.CONTENITORI)).st_mode), 0o644)       # lo legge chi serve la pagina
         stato = c.Servizio(self.imp).stato("andrea")
-        self.assertEqual(stato["stack"], {"versione": misure.versione_dello_stack(RADICE), "nuove": 0, "cambiano": [],
+        self.assertEqual(stato["stack"], {"versione": misure.versione_dello_stack(RADICE), "nuove": 0, "cambiano": [], "novita": {},
                                           "sorgente": misure.sorgente_dello_stack(RADICE)})
         self.assertEqual(stato["rifa_da_solo"], [])                    # nessuna installazione si sta rifacendo da sola
         self.assertEqual((stato["radice"], stato["impianto"]), (RADICE, self.imp.file))
@@ -235,6 +235,41 @@ class AggiornaLoStack(Deposito):
         dopo = self.git(self.copia, "rev-parse", "--short=7", "HEAD")
         self.assertIn(f"✔ Stack aggiornato: resta la versione 2.0.1, con le modifiche pubblicate dopo (codice {dopo}).", r.stdout)
         self.assertIn("  - diario", r.stdout)
+
+    def test_con_un_numero_nuovo_dice_che_cosa_cambia_con_le_parole_delle_novita(self):
+        """(12/12/2026) Alla fine dell'aggiornamento: le voci di docs/novita.md delle versioni nuove, non i titoli delle
+        modifiche. Senza numero nuovo, o senza il file, i titoli come prima."""
+        os.makedirs(os.path.join(self.origine, "strumenti"), exist_ok=True)
+        shutil.copy(os.path.join(RADICE, "strumenti", "novita.py"), os.path.join(self.origine, "strumenti", "novita.py"))
+
+        def versione(numero, voci):
+            scrivi(os.path.join(self.origine, "console", "takit_console.py"), f'VERSIONE = "{numero}"\n')
+            scrivi(os.path.join(self.origine, "docs", "novita.md"), "# Novità\n\n" + voci)
+        versione("2.4.4", "## 2.4.4 (11/12/2026)\n\n- Quella di prima.\n")
+        self.pubblica("2.4.4")
+        self.assertEqual(self.premi("aggiorna-stack.sh").returncode, 0)
+        versione("2.4.6", "## 2.4.6 (13/12/2026)\n\n- **Menu** in basso sul telefono.\n- Non fa ripartire il TAK Server.\n\n"
+                          "## 2.4.5 (12/12/2026)\n\n- Solo pallini.\n\n## 2.4.4 (11/12/2026)\n\n- Quella di prima.\n")
+        self.pubblica("2.4.6: un titolo per chi cura lo stack")
+        r = self.premi("aggiorna-stack.sh")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ Stack aggiornato dalla versione 2.4.4 alla 2.4.6.\nChe cosa cambia:\n  2.4.6 (13/12/2026)\n"
+                      "    - Menu in basso sul telefono.\n    - Non fa ripartire il TAK Server.\n  2.4.5 (12/12/2026)\n"
+                      "    - Solo pallini.\n", r.stdout)
+        self.assertNotIn("Quella di prima", r.stdout)
+        self.assertNotIn("un titolo per chi cura lo stack", r.stdout)
+        # una modifica senza numero nuovo: i titoli, come prima
+        scrivi(os.path.join(self.origine, "docs", "diario.md"), "x\n")
+        self.pubblica("diario")
+        r = self.premi("aggiorna-stack.sh")
+        self.assertIn("Che cosa e' cambiato:\n  - diario", r.stdout)
+        # il file delle novita' rovinato o senza programma: i titoli, e l'aggiornamento riesce lo stesso
+        os.remove(os.path.join(self.origine, "strumenti", "novita.py"))
+        versione("2.4.7", "")
+        self.pubblica("2.4.7 senza voci")
+        r = self.premi("aggiorna-stack.sh")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Che cosa e' cambiato:\n  - 2.4.7 senza voci", r.stdout)
 
     def test_scarica_la_versione_nuova_e_dice_che_cosa_cambia_e_che_cosa_premere(self):
         prima = self.git(self.copia, "rev-parse", "--short=7", "HEAD")
@@ -420,6 +455,11 @@ class NovitaDelloStack(Deposito):
         vero_cambiano = aggiornamenti.moduli_che_cambiano
         self.addCleanup(setattr, aggiornamenti, "moduli_che_cambiano", vero_cambiano)
         aggiornamenti.moduli_che_cambiano = lambda radice: ["ingresso", "nucleo-tak", "portale"]
+        vero_arrivo = aggiornamenti.novita_in_arrivo
+        self.addCleanup(setattr, aggiornamenti, "novita_in_arrivo", vero_arrivo)
+        arrivo = {"adesso": "2.4.4", "nuova": "2.4.5", "voci": [{"versione": "2.4.5", "data": "12/12/2026",
+                                                                 "punti": ["Solo pallini.", "Il TAK Server riparte."]}]}
+        aggiornamenti.novita_in_arrivo = lambda radice: arrivo
         scrivi_json(imp.p("installati.json"), {"ingresso": {"quando": 1, "acceso": True}, "nucleo-tak": {"quando": 1, "acceso": True},
                                                "portale": {"quando": 1, "acceso": False}})
         with redirect_stdout(io.StringIO()) as testo:
@@ -441,10 +481,35 @@ class NovitaDelloStack(Deposito):
         # il conto e' scritto insieme alla versione per cui vale, e con i moduli di cui cambia l'installazione
         nota = leggi_json(imp.p(*aggiornamenti.FILE))
         self.assertEqual(nota["stack"], {"nuove": 3, "errore": "", "cambiano": ["ingresso", "nucleo-tak", "portale"],
-                                         "versione": misure.versione_dello_stack(RADICE)})
+                                         "novita": arrivo, "versione": misure.versione_dello_stack(RADICE)})
+        # (12/12/2026) che cosa cambia: il controllo lo dice, e la pagina lo riceve
+        self.assertIn("! Stack: sono uscite 3 modifiche dopo la versione di questo server (dalla 2.4.4 alla 2.4.5)", testo.getvalue())
+        self.assertIn("    2.4.5: Solo pallini. Il TAK Server riparte.", testo.getvalue())
+        self.assertEqual(c.genera_stato(imp)["stack"]["novita"], dict(arrivo, visto=nota["quando"]))
         self.assertTrue(nota["stack"]["versione"])
         # la pagina sa quali, tra quelli accesi su questo server: per il TAK Server chiede conferma prima di aggiornare
         self.assertEqual(c.genera_stato(imp)["stack"]["cambiano"], ["ingresso", "nucleo-tak"])
+
+    def test_le_novita_rovinate_non_arrivano_alla_pagina(self):
+        imp = c.Impianto("centrale", radice=RADICE, dominio="esempio.it", lavoro=os.path.join(self.t, "lavoro4"))
+        os.makedirs(imp.lavoro)
+        adesso = misure.versione_dello_stack(RADICE)
+
+        def con(novita):
+            scrivi_json(imp.p(*aggiornamenti.FILE), {"quando": 1795000000, "moduli": {},
+                                                     "stack": {"nuove": 1, "errore": "", "versione": adesso, "novita": novita}})
+            return c.genera_stato(imp)["stack"]["novita"]
+        buona = {"adesso": "2.4.4", "nuova": "2.4.5", "voci": [{"versione": "2.4.5", "data": "12/12/2026", "punti": ["Uno."]}]}
+        self.assertEqual(con(buona), dict(buona, visto=1795000000))
+        for rotta in ("tante", [1], {"adesso": "2.4.4"}, {"adesso": "2.4.4", "nuova": "<b>"}, {"adesso": 2, "nuova": "2.4.5"}):
+            self.assertEqual(con(rotta), {}, rotta)
+        # voci e punti rovinati si saltano; quelli buoni restano, tagliati alla misura
+        mista = dict(buona, voci=["x", {"versione": "../x"}, {"versione": "2.4.5", "data": 7, "punti": ["a" * 900, 3, "  ", "b"]}])
+        self.assertEqual(con(mista)["voci"], [{"versione": "2.4.5", "data": "", "punti": ["a" * 600, "b"]}])
+        # senza una versione nuova non si raccontano novita'
+        scrivi_json(imp.p(*aggiornamenti.FILE), {"quando": 1, "moduli": {}, "stack": {"nuove": 0, "errore": "", "versione": adesso,
+                                                                                      "novita": buona}})
+        self.assertEqual(c.genera_stato(imp)["stack"]["novita"], {})
 
     def test_dopo_aver_aggiornato_lo_stack_l_avviso_della_versione_nuova_sparisce(self):
         """19/11/2026: Andrea aggiorna lo stack e il portale; la nota del portale sparisce, quella dello stack no.
@@ -461,6 +526,35 @@ class NovitaDelloStack(Deposito):
         self.assertEqual(con_la_nota(nuove=2, errore=""), 0)                               # una nota scritta da uno stack di prima
         self.assertEqual(con_la_nota(nuove=-1, errore="non so", versione=adesso), 0)       # non si e' riusciti a saperlo
         self.assertEqual(con_la_nota(nuove="tante", errore="", versione=adesso), 0)        # una nota rovinata non ferma la pagina
+
+    def test_legge_che_cosa_cambia_dalla_versione_nuova_senza_installarla(self):
+        """(12/12/2026) Le voci di docs/novita.md delle versioni tra quella del server e quella nuova, lette dalla
+        versione scaricata (non ancora installata)."""
+        def versione(numero, voci):
+            scrivi(os.path.join(self.origine, "console", "takit_console.py"), f'VERSIONE = "{numero}"\n')
+            scrivi(os.path.join(self.origine, "docs", "novita.md"), "# Novità\n\n" + voci)
+            self.pubblica(numero)
+        versione("2.4.4", "## 2.4.4 (11/12/2026)\n\n- Quella di prima.\n")
+        self.git(self.copia, "pull", "-q", "--ff-only")
+        self.assertEqual(aggiornamenti.novita_dello_stack(self.copia), (0, ""))
+        versione("2.4.5", "## 2.4.5 (12/12/2026)\n\n- Solo pallini.\n\n## 2.4.4 (11/12/2026)\n\n- Quella di prima.\n")
+        self.assertEqual(aggiornamenti.novita_dello_stack(self.copia), (1, ""))
+        self.assertEqual(aggiornamenti.novita_in_arrivo(self.copia),
+                         {"adesso": "2.4.4", "nuova": "2.4.5",
+                          "voci": [{"versione": "2.4.5", "data": "12/12/2026", "punti": ["Solo pallini."]}]})
+        # i file del server non cambiano
+        with open(os.path.join(self.copia, "console", "takit_console.py"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), 'VERSIONE = "2.4.4"\n')
+        # una modifica senza numero nuovo: niente da leggere, ma si sa che il numero resta
+        scrivi(os.path.join(self.origine, "docs", "diario.md"), "x\n")
+        self.pubblica("diario")
+        self.git(self.copia, "pull", "-q", "--ff-only")
+        scrivi(os.path.join(self.origine, "docs", "altro.md"), "y\n")
+        self.pubblica("altro")
+        self.assertEqual(aggiornamenti.novita_dello_stack(self.copia), (1, ""))
+        self.assertEqual(aggiornamenti.novita_in_arrivo(self.copia), {"adesso": "2.4.5", "nuova": "2.4.5", "voci": []})
+        # uno stack senza il numero (o non scaricato con git): non si sa
+        self.assertEqual(aggiornamenti.novita_in_arrivo(os.path.join(self.t, "lavoro")), {})
 
     def test_dice_di_quali_moduli_la_versione_nuova_cambia_l_installazione(self):
         self.assertEqual(aggiornamenti.moduli_che_cambiano(self.copia), [])

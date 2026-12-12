@@ -2,14 +2,20 @@
 utente di servizio. Gira dentro il contenitore di Authentik, che ha gia' la libreria per parlare LDAP:
 sul server non serve installare niente. La password arriva dall'ambiente (P), non dalla riga di comando.
 
-Stampa una riga sola, che legge servizi/elenco/controlla.sh:
+L'ultima riga che stampa e' l'esito, e la legge servizi/elenco/controlla.sh:
   PRONTO <utenti> <canali, separati da una virgola, ognuno con quanti utenti ha>
   NON-RISPONDE <motivo>      il contenitore dell'elenco non risponde
   RIFIUTATO <motivo>         risponde, ma non accetta l'utente di servizio
   SOLO-SE-STESSO             lo accetta, ma non gli lascia leggere l'elenco intero
+Prima dell'esito, quando l'elenco ha accettato l'utente di servizio, una riga in piu' (9/12/2026):
+  TEMPO <millesimi>          quanto dura un controllo di nome e password rifatto subito dopo il primo
+Dice se l'elenco risponde davvero dalla sua memoria: dalla memoria un controllo dura pochi millesimi di secondo, senza
+dura quanto un accesso completo dentro Authentik (sul server di prova, il 9/12/2026: da 840 a 1067). L'impostazione
+"cached" non basta a saperlo: con Authentik 2026.11 l'elenco era impostato cosi' e la memoria la saltava.
 """
 import os
 import sys
+import time
 
 BASE = "dc=takldap"
 UTENTE = "cn=adm_ldapservice,ou=users," + BASE
@@ -47,6 +53,29 @@ def quanti_utenti(voce) -> int:
     return 0
 
 
+def tempo_di_un_controllo(Connection, Server, volte: int = 2) -> int:
+    """I millesimi di secondo di un controllo di nome e password dell'utente di servizio, rifatto dopo che l'elenco lo
+    ha gia' accettato una volta: il migliore di due, cosi' un intoppo non conta. -1 se non si riesce a misurare."""
+    migliore = -1
+    for _ in range(volte):
+        try:
+            collegamento = Connection(Server("takit-elenco", port=3389, connect_timeout=5), user=UTENTE,
+                                      password=os.environ.get("P", ""), receive_timeout=40)
+            inizio = time.monotonic()
+            accettato = collegamento.bind()
+            millesimi = int((time.monotonic() - inizio) * 1000)
+        except Exception:
+            return -1
+        try:
+            collegamento.unbind()
+        except Exception:
+            pass
+        if not accettato:
+            return -1
+        migliore = millesimi if migliore < 0 else min(migliore, millesimi)
+    return migliore
+
+
 def main() -> int:
     try:
         from ldap3 import Connection, Server
@@ -81,6 +110,9 @@ def main() -> int:
             collegamento.unbind()
         except Exception:
             pass
+    millesimi = tempo_di_un_controllo(Connection, Server)
+    if millesimi >= 0:
+        print(f"TEMPO {millesimi}")
     if utenti < 2:                   # chi non puo' leggere tutto vede soltanto se' stesso
         print("SOLO-SE-STESSO")
         return 6

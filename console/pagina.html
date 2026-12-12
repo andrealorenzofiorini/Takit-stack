@@ -9,13 +9,19 @@
 :root{--fondo:#14181d;--piano:#191e24;--carta:#1e242b;--carta2:#262d36;--bordo:#2e3640;--testo:#f2f4f6;--testo2:#c2cad3;--tenue:#a9b4c0;
 --accento:#ff7a1a;--accento-t:#14181d;--bene:#3ecf8e;--male:#ff6b5e;--avviso:#ffc02e;--spento:#6b7684;
 --bene-s:rgba(62,207,142,.15);--male-s:rgba(255,107,94,.15);--avviso-s:rgba(255,192,46,.15);--codice:#10141a;--raggio:12px;
---mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+--mono:"Atkinson Hyperlegible Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 html[data-tema=chiaro]{--fondo:#eef2f7;--piano:#fff;--carta:#fff;--carta2:#f1f5fa;--bordo:#d5deea;--testo:#101826;--testo2:#3a4658;--tenue:#5d6b80;
 --accento:#b4500b;--accento-t:#fff;--bene:#0b8a5a;--male:#c8372d;--avviso:#9a6500;--spento:#9aa5b6;
 --bene-s:#dff5ea;--male-s:#fde6e3;--avviso-s:#fdf1d3;--codice:#f1f5fa}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--fondo);color:var(--testo);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+/* (11/12/2026) Il carattere e' Atkinson Hyperlegible: e' disegnato perche' le lettere non si confondano (0 e O, 1, l
+   e I), e questa pagina e' piena di porte, nomi di certificati e password. I file stanno nello stack e li consegna
+   la console (marca/caratteri/LEGGIMI.md): la pagina non carica niente da fuori. Se non arrivano, resta il
+   carattere del dispositivo. */
+@font-face{font-family:"Atkinson Hyperlegible Next";font-style:normal;font-weight:200 800;font-display:swap;src:url("/caratteri/AtkinsonHyperlegibleNext-wght.woff2") format("woff2")}
+@font-face{font-family:"Atkinson Hyperlegible Mono";font-style:normal;font-weight:200 800;font-display:swap;src:url("/caratteri/AtkinsonHyperlegibleMono-wght.woff2") format("woff2")}
+body{margin:0;background:var(--fondo);color:var(--testo);font:15px/1.5 "Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
 .app{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100vh}
 /* --- colonna di sinistra --- */
 #lato{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--piano);border-right:1px solid var(--bordo);display:flex;flex-direction:column;padding:18px 12px 14px}
@@ -40,8 +46,7 @@ body{margin:0;background:var(--fondo);color:var(--testo);font:15px/1.5 system-ui
 .cima div{flex:1 1 auto;min-width:0}
 .cima .spia{width:11px;height:11px;margin-right:4px}
 #sotto{color:var(--tenue);font-size:.82rem;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#apri-menu{flex:none;width:44px;height:44px;min-height:44px;padding:0}
-#apri-menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#barra{display:none}
 #velo{position:fixed;inset:0;z-index:19;background:rgba(4,8,14,.62)}
 #pannello:focus{outline:none}
 /* --- parte centrale --- */
@@ -149,6 +154,10 @@ button:focus-visible,summary:focus-visible,a:focus-visible,[tabindex]:focus-visi
 .campi input:focus-visible{outline:3px solid var(--accento);outline-offset:2px}
 .campi .mostra{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-weight:400;color:var(--testo2)}
 .campi .mostra input{width:18px;height:18px;accent-color:var(--accento)}
+.campi fieldset.scelte{border:0;padding:0;margin:12px 0 0;min-width:0}.campi fieldset.scelte:first-child{margin-top:0}
+.campi fieldset.scelte legend{font-weight:600;padding:0;margin:0 0 2px}
+.campi fieldset.scelte .mostra{margin:0;padding:9px 0;min-height:26px;color:var(--testo);overflow-wrap:anywhere}
+.campi fieldset.scelte .elenco{max-height:34em;overflow-y:auto;border:1px solid var(--bordo);border-radius:10px;background:var(--carta);padding:2px 12px;margin-top:6px}
 .campi p{margin:8px 0 0}.campi p.sopra{margin:0 0 14px}
 .campi input.corto{max-width:7em;text-transform:uppercase}
 .campi input::placeholder{text-transform:none;color:var(--tenue)}
@@ -204,7 +213,7 @@ pre{background:var(--codice);border:1px solid var(--bordo);border-radius:10px;pa
 .avanzo{height:100%;width:0;background:var(--accento);transition:width .2s linear}
 .giro{flex:none;width:22px;height:22px;margin:4px;border-radius:50%;border:3px solid var(--bordo);border-top-color:var(--accento);animation:giro 1s linear infinite}
 @keyframes giro{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.giro{animation:none;border-right-color:var(--accento)}}
+@media (prefers-reduced-motion:reduce){.giro{animation:none;border-right-color:var(--testo)}}
 #vivo{margin-top:10px;display:grid;gap:4px;font-size:.9rem;color:var(--testo2);max-height:9.5em;overflow:hidden}
 #vivo div{display:flex;gap:8px;align-items:flex-start}
 #avviso-basso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9;max-width:calc(100% - 32px);background:var(--testo);color:var(--fondo);padding:11px 16px;border-radius:12px;font-weight:600;display:none;box-shadow:0 6px 20px rgba(0,0,0,.3)}
@@ -276,20 +285,161 @@ a.bottone.verso{background:var(--accento);color:var(--accento-t);border-color:va
 /* sul telefono il dominio accanto al campo non ci sta: il nome intero si legge nella riga sotto, mentre si scrive */
 @media (max-width:600px){.con-dominio .dominio{display:none}.con-dominio input{border-radius:10px!important}}
 .campi p.intero{color:var(--testo)}
-/* il Riepilogo, una colonna sola: la striscia del server sotto il verdetto, poi quello che c'e' da fare e i moduli */
+/* il Riepilogo, una colonna sola: la frase, la cordata, quello che c'e' da fare, il server, i moduli, la storia */
 #server{box-shadow:0 14px 30px -24px rgba(0,0,0,.75)}
-/* ---- telefono (e tavoletta in piedi): una colonna, il menu in un cassetto, tutto a portata di pollice ---- */
+/* ---- (11/12/2026) Il Riepilogo comincia con una frase e con la cordata. Proposta grafica dell'11/12, scelta da
+   Andrea ("L'impianto generale e' ottimo, mi piace particolarmente il riepilogo"; poi "Procedi"). Primo passo: solo
+   il Riepilogo.
+   - La frase: il verdetto non e' piu' un riquadro con la barra colorata ma la prima cosa che si legge, in grande. Il
+     titolo "Riepilogo" resta per chi usa un lettore di schermo.
+   - La cordata: i moduli necessari legati in fila, nell'ordine in cui si reggono uno sull'altro, fino a chi si
+     collega. Dal primo che non risponde in poi la corda e' tratteggiata. Prende il posto delle tessere "Moduli".
+   - I segni di stato sono pallini (Andrea, 12/12: "Lascia solo pallini, niente rombi o triangoli"): verde a posto,
+     giallo da guardare, rosso fermo. Chi non distingue i colori ha la parola accanto e, dove la parola non c'e'
+     (menu, cima del telefono), la grandezza: chi sta bene ha un punto piccolo, gli altri un pallino pieno. */
+h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.verdetto,.verdetto.ok,.verdetto.errore{display:block;padding:6px 0 4px;border:0;border-radius:0;background:none;overflow:visible}
+.verdetto::before{content:none}
+.verdetto .dentro{display:block}
+.verdetto strong{display:block;font-size:clamp(2rem,5vw,3.5rem);line-height:1.04;font-weight:800;letter-spacing:-.028em;overflow-wrap:anywhere}
+.verdetto strong::after{content:"."}
+.verdetto .dentro .tenue{display:block;margin-top:12px;max-width:40em;font-size:1.16rem;line-height:1.45;color:var(--testo2)}
+.verdetto .conti{margin-top:12px;flex-wrap:wrap}
+.cordata{display:grid;grid-template-columns:repeat(var(--anelli,5),minmax(0,1fr));align-items:start}
+.anello{display:block;min-width:0;min-height:0;padding:0;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.anello:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.anello .filo{display:flex;align-items:center;height:26px}
+.anello .filo i{flex:1 1 auto;height:3px;background:var(--spento)}
+.anello.rotta .filo i{height:0;background:none;border-top:3px dashed var(--spento)}
+.nodo{flex:none;width:20px;height:20px;border-radius:50%;background:var(--spento);margin-right:5px}
+.nodo.ok{background:var(--bene)}
+.nodo.errore{background:var(--male)}.nodo.avviso{background:var(--avviso)}
+.nodo.vuoto{background:none;border:3px solid var(--spento)}
+.nodo.fine{background:none;border:3px solid var(--testo)}
+.anello .scritte{display:block;margin-top:8px;padding-right:16px}
+.anello b{display:block;font-size:1.1rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.anello .come{display:block;margin-top:2px;font-weight:600;color:var(--testo2)}
+.anello .come.ok{color:var(--bene)}.anello .come.errore{color:var(--male)}
+.anello .fatto{display:block;margin-top:4px;font-size:.88rem;line-height:1.4;color:var(--tenue)}
+#cordata>p.tenue,#giro>p.tenue,#giro-finito>p.tenue{margin:2px 0 18px;max-width:42em}
+#giro-finito>.percorso{margin-bottom:6px}
+/* ---- (12/12/2026) Il percorso di "Aggiorna tutto": le tappe una sotto l'altra, legate come la cordata. Mentre il
+   giro va si vede dove si e'; alla fine il riepilogo ha la stessa forma. Solo pallini: pieno verde fatto, pieno rosso
+   non riuscito, anello che gira adesso, anello vuoto dopo, anello tratteggiato saltato. La parola e' sempre accanto. */
+.faccenda.con-dentro{align-items:flex-start}.faccenda.con-dentro>.segno{margin-top:1px}
+.faccenda details.novita{margin-top:8px}
+.faccenda details.novita>summary{font-weight:600;color:var(--testo)}
+.faccenda details.novita ul{margin:6px 0 0;padding-left:1.15em;color:var(--testo2)}.faccenda details.novita li{margin:.2em 0}
+.faccenda details.novita p{margin:6px 0 0;color:var(--testo2)}.faccenda details.novita .titolino{margin-top:8px}
+.percorso{list-style:none;margin:0;padding:0}
+.percorso li{display:flex;gap:14px}
+.percorso .filo{flex:none;width:22px;display:flex;flex-direction:column;align-items:center}
+.percorso .filo i{flex:1 1 auto;width:3px;min-height:12px;background:var(--bordo)}
+.percorso li.fatta .filo i{background:var(--bene)}
+.percorso li:last-child .filo i{display:none}
+.percorso .punto{flex:none;box-sizing:border-box;width:20px;height:20px;margin-top:2px;border-radius:50%;border:3px solid var(--spento)}
+.percorso li.fatta .punto{border-color:var(--bene);background:var(--bene)}
+.percorso li.male .punto{border-color:var(--male);background:var(--male)}
+.percorso li.guardare .punto{border-color:var(--avviso);background:var(--avviso)}
+.percorso li.in_corso .punto{border-color:var(--bordo);border-top-color:var(--testo);animation:giro 1s linear infinite}
+.percorso li.in_coda .punto{border-color:var(--testo2)}
+.percorso li.saltata .punto,.percorso li.persa .punto{border-style:dashed}
+.percorso .scritte{flex:1 1 auto;min-width:0;padding:0 0 18px}
+.percorso b{font-weight:700;font-size:1.04rem;margin-right:10px}
+.percorso .come{font-weight:600;color:var(--testo2);white-space:nowrap}
+.percorso li.fatta .come{color:var(--bene)}.percorso li.male .come{color:var(--male)}.percorso li.guardare .come{color:var(--avviso)}
+.percorso li.da_fare b,.percorso li.saltata b{color:var(--testo2);font-weight:600}
+.percorso .detto{display:block;margin-top:2px;color:var(--testo2);overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){.percorso li.in_corso .punto{animation:none;border-right-color:var(--testo)}}
+/* ---- (11/12/2026) La veste nuova sul resto della console (Andrea: "Procedi con la nuova versione grafica di tutto
+   lo stack"). Solo stile: quello che i pulsanti fanno non cambia.
+   - L'arancio vuol dire "premi qui": resta al marchio e ai pulsanti che fanno partire qualcosa. Le icone, i segni
+     delle righe e la voce attiva del menu non sono piu' arancioni.
+   - Nel menu chi sta bene ha un punto piccolo: i segni con la forma restano a chi ha bisogno di uno sguardo.
+   - Nella pagina di un modulo il nome e' in grande, e "Cosa puoi fare" e "Scheda" sono un titolo con le sue righe,
+     non due riquadri: il riquadro resta a quello che chiede attenzione (un avviso, il lavoro in corso).
+   - Sotto il nome di un'azione, "chiede 2 dati" e "ti da' un file" sono scritte, non pillole. */
+#menu button[aria-current=page]{box-shadow:none;font-weight:700}
+#menu .spia.ok{width:7px;height:7px;margin:0 2px;box-shadow:none}
+#menu .spia.errore,#menu .spia.avviso{width:11px;height:11px}
+.icona,.glifo{color:var(--testo2)}
+.glifo{background:none;border-color:transparent}
+.fila:hover:not(:disabled) .glifo{border-color:transparent;color:var(--testo)}
+.fila.pericolo .glifo{color:var(--male)}details.delicate>summary .glifo{color:var(--avviso)}
+.tessera:hover{border-color:var(--testo2)}
+.tessera .stato .versione.nuova{color:var(--testo)}
+.testata h1{font-size:clamp(1.9rem,4.2vw,2.9rem);line-height:1.05;font-weight:800;letter-spacing:-.026em}
+.testata p{font-size:1.06rem}
+.due{gap:22px 48px}
+.due>section.carta{background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+.due>section.carta>h2:first-child{margin:0 0 6px;padding:0 0 10px;background:none;border-radius:0;font-size:1.22rem;letter-spacing:-.012em}
+.etichette{gap:2px 14px;margin-top:4px}
+.fila .etichetta{padding:0;border:0;border-radius:0;font-size:.84rem;line-height:1.35;font-weight:400;color:var(--tenue)}
+.fila .etichetta.lunga{color:var(--avviso)}
+#pannello>h1:not(.per-chi-ascolta){font-size:clamp(1.9rem,4.2vw,2.9rem);line-height:1.05;font-weight:800;letter-spacing:-.026em}
+.aiuto{gap:34px}
+.aiuto>section.carta,#pannello>section.carta.premessa{background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+.aiuto>section.carta>h2:first-child{margin:0 0 12px;padding:0 0 10px;background:none;border-radius:0;font-size:1.22rem;letter-spacing:-.012em}
+#pannello>section.carta.premessa p{max-width:46em;color:var(--testo2);font-size:1.06rem}
+#lavoro .carta{border-color:var(--testo2)}
+#lavoro .carta.breve{padding:10px 16px}#lavoro .carta.breve .cartello{align-items:center}
+#lavoro .carta.breve .cartello>div{min-width:0}#lavoro .carta.breve strong{display:inline;margin-right:8px}
+#lavoro .carta.breve .giro{width:18px;height:18px;margin:0}
+.giro{border-top-color:var(--testo)}
+.piede button[data-tema]{justify-content:flex-start;padding:0;border:0;background:none;color:var(--testo2);text-decoration:underline;text-underline-offset:3px}
+.piede button[data-tema]:hover{color:var(--testo);background:none}
+/* (12/12/2026) il piede in tre righe corte: chi e' entrato e la versione; sorgente e licenza; "Tema chiaro" */
+.piede{grid-template-columns:minmax(0,1fr);gap:3px;padding:10px 8px 0;font-size:.78rem;line-height:1.35}
+.piede #chi{display:flex;gap:0 8px;min-width:0;white-space:nowrap}
+.piede #chi .utente{overflow:hidden;text-overflow:ellipsis;color:var(--testo2)}
+.piede #chi .versione{flex:none}.piede #chi .versione::before{content:"·";margin-right:8px;color:var(--tenue)}
+.piede button[data-tema]{justify-self:start}
+.solo-voce{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* ---- (12/12/2026, Andrea: "l'intestazione con logo e nome takit nella vista da pc non devono sparire con lo
+   scrolling") Sul computer la colonna di sinistra resta ferma mentre scorre la pagina, ma se l'elenco dei moduli e'
+   piu' alto dello schermo (su un portatile succede) scorreva tutta, marchio compreso. Ora marchio in alto e piede
+   (chi e' entrato, "Tema chiaro") in basso restano fermi: scorre solo l'elenco in mezzo, tra due righe sottili. Il
+   telefono ha il menu in basso e resta com'e'. ---- */
+@media (min-width:900px){
+ #lato{overflow:hidden}
+ #lato .marca,#lato .piede{flex:none}
+ #lato .marca{padding-bottom:16px;margin-bottom:10px;border-bottom:1px solid var(--bordo)}
+ .piede button[data-tema]{min-height:0;font-size:inherit;line-height:inherit}
+ #menu{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;margin:0 -4px;padding:0 4px 8px;scrollbar-width:thin}
+}
+/* ---- telefono (e tavoletta in piedi): una colonna, il menu in basso, tutto a portata di pollice ---- */
 @media (max-width:899px){
  body{font-size:16px}.app{display:block}.cima{display:flex}
- /* il menu: lo stesso della colonna di sinistra, fuori dallo schermo finche' non lo si apre */
- #lato{position:fixed;top:0;bottom:0;left:0;z-index:20;width:min(86vw,330px);height:auto;padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom));
-  transform:translateX(-104%);visibility:hidden;transition:transform .2s ease,visibility 0s linear .2s}
+ /* (12/12/2026, Andrea: "procedi con ... il menu in basso per i cellulari") in basso, dove arriva il pollice, le
+    quattro pagine che servono di piu'. "Moduli" apre il menu intero: lo stesso della colonna di sinistra, con le
+    stesse voci nello stesso ordine, che sale da sotto e resta sopra la barra. Fino all'11/12 era un cassetto che
+    usciva da sinistra, aperto da un pulsante in alto. */
+ #barra{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:21;padding-bottom:env(safe-area-inset-bottom);background:var(--piano);border-top:1px solid var(--bordo)}
+ #barra button{flex:1 1 0;min-width:0;min-height:62px;flex-direction:column;gap:3px;padding:7px 2px 6px;border:0;border-radius:0;background:none;color:var(--tenue);font-size:.8rem;font-weight:500;line-height:1.2}
+ #barra button svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+ #barra button[aria-current=page],#barra button.qui,#barra button[aria-expanded=true]{color:var(--testo);font-weight:700}
+ #barra button:hover:not(:disabled){background:none}
+ #barra button[hidden]{display:none}
+ #lato{position:fixed;top:auto;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:20;width:auto;height:auto;
+  max-height:calc(100vh - 130px - env(safe-area-inset-bottom));max-height:calc(100dvh - 130px - env(safe-area-inset-bottom));
+  padding:14px 12px 12px;border-right:0;border-top:1px solid var(--bordo);border-radius:18px 18px 0 0;
+  transform:translateY(104%);visibility:hidden;transition:transform .2s ease,visibility 0s linear .2s}
+ #lato .marca{display:none}
  body.menu-aperto #lato{transform:none;visibility:visible;transition:transform .2s ease;box-shadow:0 0 44px rgba(0,0,0,.55)}
+ #avviso-basso{bottom:calc(74px + env(safe-area-inset-bottom))}
  body.menu-aperto{overflow:hidden}
  #lato{overscroll-behavior:contain}
  #menu button{min-height:44px;font-size:1rem}#menu button span.nome{white-space:normal;overflow:visible}
- main{padding:14px 14px calc(64px + env(safe-area-inset-bottom));gap:16px}#pannello{gap:16px}.due{grid-template-columns:1fr;gap:16px}
- h1{font-size:1.3rem}.verdetto{padding:11px 14px}.conti{gap:14px;flex-wrap:wrap}
+ main{padding:14px 14px calc(110px + env(safe-area-inset-bottom));gap:16px}#pannello{gap:16px}.due{grid-template-columns:1fr;gap:16px}
+ h1{font-size:1.3rem}.verdetto{padding:4px 0 0}.conti{gap:14px;flex-wrap:wrap}
+ .verdetto .dentro .tenue{font-size:1.06rem}
+ .cordata{grid-template-columns:1fr}
+ .anello{display:flex;align-items:stretch;justify-content:flex-start;gap:12px;min-height:58px;padding:0}
+ .anello .filo{flex:none;flex-direction:column;width:22px;height:auto}
+ .anello .filo i{flex:1 1 auto;width:3px;height:auto;min-height:14px;margin:0 auto}
+ .anello.rotta .filo i{width:0;border-top:0;border-left:3px dashed var(--spento)}
+ .nodo{margin:0}
+ .anello .scritte{flex:1 1 auto;min-width:0;margin:0;padding:0 0 16px}
  .carta{padding:16px}.dafare{padding:2px 14px}.carta>h2:first-child{margin:-16px -16px 14px;padding:12px 16px}
  main{background-size:420px auto;background-position:right -90px top -70px}
  /* tutto quello che si tocca e' alto almeno 44 punti */
@@ -316,15 +466,15 @@ a.bottone.verso{background:var(--accento);color:var(--accento-t);border-color:va
 <div class="app">
 <aside id="lato"><div class="marca"><img src="/icona.svg" alt=""><div><b>takit</b><span id="sotto-marca">console</span></div></div>
 <nav id="menu" aria-label="Sezioni della console"></nav>
-<div class="piede"><div id="chi"></div><button type="button" class="piccolo" data-tema>Tema chiaro</button></div></aside>
+<div class="piede"><div id="chi"></div><div id="licenza"></div><button type="button" class="piccolo" data-tema>Tema chiaro</button></div></aside>
 <div class="centro">
-<header class="cima"><button type="button" id="apri-menu" aria-label="Apri il menu" aria-controls="lato" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-<img src="/icona.svg" alt=""><div><b>takit</b><span id="sotto">Carico…</span></div><span class="spia" id="spia-cima"></span></header>
+<header class="cima"><img src="/icona.svg" alt=""><div><b>takit</b><span id="sotto">Carico…</span></div><span class="spia" id="spia-cima"></span></header>
 <main>
 <div id="lavoro" role="status" aria-live="polite"></div>
 <div id="pannello" tabindex="-1"></div>
 </main></div></div>
 <div id="velo" hidden></div>
+<nav id="barra" aria-label="Pagine principali"><button type="button" id="barra-stato" data-va="stato"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 20H3Z"/><path d="m8.5 18 3.5-6 3.5 6"/></svg><span>Riepilogo</span></button><button type="button" id="apri-menu" aria-label="Moduli: apri il menu" aria-controls="lato" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Moduli</span></button><button type="button" id="barra-sistema" data-va="sistema"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Sistema</span></button><button type="button" id="barra-aiuto" data-va="aiuto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 2M12 17h.01"/></svg><span>Aiuto</span></button></nav>
 <div id="avviso-basso" role="status" aria-live="polite"></div>
 <script>
 "use strict";
@@ -426,6 +576,8 @@ async function lancia(corpo,percorso,nome){
 function pulsante(testo,classe,azione){const b=el("button",classe,testo);b.type="button";b.disabled=fermi();
   b.addEventListener("click",azione);return b;}
 function vai(id,fuoco){scheda=id;history.replaceState(null,"","#"+encodeURIComponent(id));const dalMenu=menuAperto();apriMenu(false,false);disegna(true);
+  /* sul computer l'elenco del menu scorre da solo: la voce della pagina nuova si porta dove si vede */
+  const voce=document.querySelector('#menu [aria-current="page"]');if(voce&&window.matchMedia("(min-width:900px)").matches)voce.scrollIntoView({block:"nearest"});
   /* chi arriva dal menu del telefono o da un pulsante riparte dall'inizio della pagina nuova, anche con la tastiera */
   if(fuoco||dalMenu){const p=document.getElementById("pannello");if(p)p.focus({preventScroll:true});}window.scrollTo({top:0});}
 /* il tema: scuro di base, chiaro a richiesta; la scelta resta su questo dispositivo */
@@ -507,6 +659,49 @@ function rigaDettaglio(r){
   else if(r.tipo==="punto")d.append(segno("neutro"));
   d.append(el("span","t"+(r.tipo==="testo"?" tenue":""),r.testo));return d;
 }
+/* ---- (12/12/2026) Il percorso di "Aggiorna tutto" (Andrea: "procedi con l'aggiornamento a tappe"). Le tappe le da'
+   la console, lette a ogni richiesta (takit_console.py, giro_dal_vivo): fatta, male, in_corso, in_coda, da_fare,
+   saltata, persa. Il riepilogo alla fine del giro ha la stessa forma: lo si ricava dalle sue righe. ---- */
+const COME_VA_LA_TAPPA={fatta:"Fatto",male:"Non riuscito",in_corso:"In corso",in_coda:"Tra poco",da_fare:"Dopo",saltata:"Saltato",persa:"Non so com'è andato",guardare:"Da guardare"};
+function percorso(tappe){
+  const l=el("ol","percorso");
+  for(const x of tappe){const stato=COME_VA_LA_TAPPA[x.stato]?x.stato:"da_fare", li=el("li",stato);
+    const f=el("span","filo");f.setAttribute("aria-hidden","true");f.append(el("span","punto"));f.append(el("i"));li.append(f);
+    const s=el("div","scritte");if(x.nome)s.append(el("b",null,x.nome));s.append(el("span","come",COME_VA_LA_TAPPA[stato]));
+    if(x.detto)s.append(el("span","detto",x.detto));li.append(s);
+    if(stato==="in_corso")li.setAttribute("aria-current","step");l.append(li);}
+  return l;
+}
+function sezioneGiro(){
+  const g=stato.giro;if(!g||!Array.isArray(g.tappe)||!g.tappe.length)return null;
+  const z=el("section");z.id="giro";z.append(el("h2",null,"Aggiornamento in corso"));
+  z.append(el("p","tenue","Partito "+quando(g.inizio)+". Va avanti da solo, una tappa alla volta: puoi chiudere questa pagina. Alla fine il riepilogo è la prima delle ultime operazioni."));
+  z.append(percorso(g.tappe));return z;
+}
+/* le righe "Che cosa è stato fatto" del riepilogo di un giro: "nome: com'è andata". Come riga_del_giro nella console:
+   il nome di un'installazione rifatta da sola ha gia' i due punti, li' si divide dopo la parentesi */
+const DOPO_L_AGGIORNAMENTO=" dopo l'aggiornamento dello stack)";
+function tappeDelRiepilogo(righe){
+  return righe.filter(r=>r.tipo==="ok"||r.tipo==="errore"||r.tipo==="avviso").map(r=>{
+    if(r.tipo==="avviso")return {nome:"",stato:"guardare",detto:maiuscola(r.testo)};
+    const d=r.testo.indexOf(DOPO_L_AGGIORNAMENTO), i=d>=0?d+DOPO_L_AGGIORNAMENTO.length:r.testo.indexOf(": ");
+    const nome=i>0?r.testo.slice(0,i):r.testo, detto=i>0?r.testo.slice(i).replace(/^:?\s*/,""):"";
+    return {nome:nome,stato:r.tipo==="ok"?"fatta":"male",detto:maiuscola(detto)};});
+}
+/* (12/12/2026) finito il giro, il suo riepilogo resta in cima al Riepilogo finche' non lo si toglie: chi preme
+   "Aggiorna tutto" e torna dopo mezz'ora lo trova subito. Il "visto" resta su questo dispositivo. */
+function sezioneGiroFinito(){
+  const f=stato.giro_finito;if(!f||stato.giro)return null;
+  try{if(localStorage.getItem("takit-giro-visto")===f.id)return null;}catch(e){}
+  const z=el("section");z.id="giro-finito";
+  z.append(el("h2",null,f.tipo==="errore"?"Aggiornamento: qualcosa non è riuscito":f.tipo==="avviso"?"Aggiornamento finito, con qualcosa da guardare":"Aggiornamento finito"));
+  z.append(el("p","tenue",(f.breve?f.breve+" ":"")+"Finito "+quando(f.fine)+"."));
+  if(Array.isArray(f.tappe)&&f.tappe.length)z.append(percorso(f.tappe));
+  const b=el("button","piccolo","Ho visto, togli dal Riepilogo");b.type="button";
+  b.addEventListener("click",()=>{try{localStorage.setItem("takit-giro-visto",f.id);}catch(e){}disegna(true);});
+  z.append(b);return z;
+}
+const eIlPercorso=(e,s)=>e.azione==="aggiorna-tutto"&&/^che cosa è stato fatto$/i.test(s.titolo);
 function corpoRisultato(e,conTitolo){
   const k=el("div");const sez=analizza(e.uscita), righe=inBreve(e,sez), riuscito=e.codice===0;
   const tipo=!riuscito?"errore":righe.some(r=>r.tipo==="avviso")?"avviso":"ok";
@@ -515,7 +710,10 @@ function corpoRisultato(e,conTitolo){
     t.append(el("span","tenue",daChi(e.utente)+", "+quando(e.fine)));c.append(t);k.append(c);}
   if(righe.length){const l=el("div","elenco");for(const r of righe){const d=el("div","el");d.append(segno(r.tipo));d.append(el("span","t",r.testo));l.append(d);}k.append(l);}
   if(e.consegna)k.append(bloccoConsegna(e));
-  const altre=sez.filter(s=>!eBreve(s));
+  /* il riepilogo di un giro di aggiornamento: le sue tappe in vista, non tra i dettagli */
+  const fatto=sez.find(s=>eIlPercorso(e,s)), tappe=fatto?tappeDelRiepilogo(fatto.righe):[];
+  if(tappe.length){const l=percorso(tappe);l.style.marginTop="16px";k.append(l);}
+  const altre=sez.filter(s=>!eBreve(s)&&!(tappe.length&&s===fatto));
   if(altre.some(s=>s.titolo)||((e.uscita||"").trim().split("\n").length>3)){
     const d=el("details");d.append(el("summary",null,"Dettagli"));
     for(const s of altre){if(s.titolo)d.append(el("div","titolino",s.titolo));const l=el("div","elenco");l.style.marginTop="6px";
@@ -697,7 +895,6 @@ function icona(nome,classe){
 }
 
 /* ---- a che punto e' ogni modulo ---- */
-const OGGI={"infra-TAK":"Oggi lo fa infra-TAK.","takit":"Oggi lo fa takit.","esterno":"È un servizio esterno.","nessuno":"Oggi non c'è."};
 const TIPI={"servizio":"Servizio che resta acceso","strumento":"Strumento che si lancia quando serve","esterno":"Sistema esterno, gestito da altri"};
 const USI={"immagine-ufficiale":"immagine ufficiale","pacchetto-ufficiale":"pacchetto ufficiale","richiamato":"richiamato dal suo repository",
   "interno":"scritto in questo repository","servizio-esterno":"servizio esterno","da-scrivere":"da scrivere"};
@@ -751,6 +948,12 @@ function disegnaSchede(){
   menu.append(el("div","gruppo-menu","Quando serve"));
   voce("aiuto","Aiuto",null);
   if(aFuoco){const b=document.getElementById(aFuoco);if(b)b.focus({preventScroll:true});}
+  /* telefono: la barra in basso dice dove si e'. "Moduli" vale per tutte le pagine che non hanno una voce loro */
+  const inBarra=[];
+  for(const b of document.querySelectorAll("#barra [data-va]")){const id=b.dataset.va;
+    b.hidden=!PAGINE_FISSE.includes(id)&&!stato.moduli.some(m=>m.id===id);if(!b.hidden)inBarra.push(id);
+    if(id===scheda)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
+  document.getElementById("apri-menu").classList.toggle("qui",!inBarra.includes(scheda));
   /* telefono: la spia in alto dice come va tutto, anche quando si sta guardando un'altra pagina */
   const tipi=stato.moduli.filter(conta).map(m=>statoModulo(m).tipo), spia=document.getElementById("spia-cima");
   const come=stato.fermo||tipi.includes("errore")||daGuardare().some(x=>x.tipo==="errore")?"errore":tipi.includes("ok")?"ok":"";
@@ -758,22 +961,24 @@ function disegnaSchede(){
   spia.setAttribute("aria-label",come==="errore"?"C'è qualcosa da guardare":come==="ok"?"Tutto a posto":"Nessun modulo misurato");
 }
 
-/* ---- telefono: il menu sta in un cassetto che si apre dal pulsante in alto a sinistra. E' la stessa colonna
-   del computer, con le stesse voci nello stesso ordine: una cosa sola da imparare. Fino al 19/11/2026 c'era una
-   fila di linguette da far scorrere di lato, dove con otto sezioni non si capiva dove si era. ---- */
+/* ---- telefono: in basso una barra con Riepilogo, Moduli, Sistema e Aiuto (dal 12/12/2026). "Moduli" apre il menu
+   intero, che e' la stessa colonna del computer, con le stesse voci nello stesso ordine: una cosa sola da imparare.
+   Fino al 19/11/2026 c'era una fila di linguette da far scorrere di lato, dove con otto sezioni non si capiva dove
+   si era; fino all'11/12 un cassetto aperto da un pulsante in alto a sinistra. ---- */
 const stretto=matchMedia("(max-width:899px)");
 function menuAperto(){return document.body.classList.contains("menu-aperto");}
 function apriMenu(aperto,fuoco){
   const lato=document.getElementById("lato"), b=document.getElementById("apri-menu");
   aperto=aperto&&stretto.matches;
   document.body.classList.toggle("menu-aperto",aperto);document.getElementById("velo").hidden=!aperto;
-  b.setAttribute("aria-expanded",aperto?"true":"false");b.setAttribute("aria-label",aperto?"Chiudi il menu":"Apri il menu");
+  b.setAttribute("aria-expanded",aperto?"true":"false");b.setAttribute("aria-label",aperto?"Moduli: chiudi il menu":"Moduli: apri il menu");
   /* chiuso, sul telefono, il menu non si raggiunge nemmeno con la tastiera o con il lettore di schermo */
   lato.inert=stretto.matches&&!aperto;
   if(aperto){const qui=lato.querySelector('[aria-current="page"]')||lato.querySelector("button");if(qui)qui.focus();}
   else if(fuoco)b.focus();
 }
 document.getElementById("apri-menu").addEventListener("click",()=>apriMenu(!menuAperto(),true));
+for(const b of document.querySelectorAll("#barra [data-va]"))b.addEventListener("click",()=>vai(b.dataset.va,true));
 document.getElementById("velo").addEventListener("click",()=>apriMenu(false,true));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&menuAperto())apriMenu(false,true);});
 stretto.addEventListener("change",()=>apriMenu(false,false));
@@ -875,7 +1080,7 @@ function pannelloAggiuntivi(p){
   cartelloFermo(p);
   const inPiu=stato.moduli.filter(m=>classe(m)==="aggiuntivo").map(m=>({m:m,st:statoModulo(m)}));
   const messi=inPiu.filter(x=>inUso(x.m)), pronti=inPiu.filter(x=>siPuoAggiungere(x.m)), futuri=inPiu.filter(x=>!inUso(x.m)&&!siPuoAggiungere(x.m));
-  const k=el("section","carta");
+  const k=el("section","carta premessa");
   k.append(el("p",null,"Tutti i moduli aggiuntivi: funzioni in più, il sistema si usa anche senza. Uno si aggiunge dalla sua pagina solo quando serve, "+
     "e dalla stessa pagina si toglie, tra le azioni delicate. Quando lo togli i suoi dati restano sul server."));
   p.append(k);
@@ -912,11 +1117,28 @@ function faiDaRifare(m){return {nome:"Aggiorna l'installazione",si:"Sì, aggiorn
     "Il TAK Server può ripartire: due-cinque minuti in cui i telefoni si scollegano e rientrano da soli. Fallo quando nessuno lo sta usando.":
     "Può ripartire una volta: qualche secondo."),
   fai:()=>lancia({modulo:m.id,azione:"sistema-installa"},null,"Aggiorna l'installazione")};}
+/* (12/12/2026, Andrea: "anche il 'cosa cambia in questa versione' mi piace") Prima di premere "Aggiorna": le voci di
+   docs/novita.md delle versioni tra quella di questo server e quella nuova, lette dal controllo degli aggiornamenti
+   dalla versione scaricata (non installata). Ogni voce dice anche se il TAK Server riparte. Il controllo puo' essere
+   di qualche ora fa: lo si dice, e la domanda sul TAK Server la fa comunque il pulsante, guardando al momento. */
+function novitaDelloStack(nv){
+  if(!nv||!nv.nuova)return null;
+  const d=el("details","novita");d.open=true;
+  if(nv.nuova===nv.adesso){d.append(el("summary",null,"Che cosa cambia"));
+    d.append(el("p",null,"Il numero resta la "+nv.adesso+": non ci sono novità da leggere. Di solito sono modifiche ai documenti o alle prove, che non cambiano niente su questo server."));}
+  else{const voci=nv.voci||[];
+    d.append(el("summary",null,voci.length>1?"Che cosa cambia, dalla "+nv.adesso+" alla "+nv.nuova:"Che cosa cambia nella "+nv.nuova));
+    for(const v of voci){if(voci.length>1)d.append(el("div","titolino",v.versione+(v.data?" ("+v.data+")":"")));
+      const l=el("ul");for(const x of v.punti||[])l.append(el("li",null,x));d.append(l);}
+    if(!voci.length)d.append(el("p",null,"Le novità di questa versione non si sono potute leggere."));}
+  if(nv.visto)d.append(el("p","tenue","Dal controllo degli aggiornamenti di "+quando(nv.visto)+": se nel frattempo è uscita un'altra versione, si scarica quella."));
+  return d;
+}
 function cosaDaFare(contenitore,c){
   const riga=el("div","faccenda"), zona=el("div","conferma");zona.hidden=true;
   if(!contenitore.querySelector(".faccenda"))riga.classList.add("prima");
   riga.append(segno(c.tipo));const t=el("div","testo");t.append(el("b",null,c.titolo));
-  if(c.dettaglio){t.append(" ");t.append(el("span",null,c.dettaglio));}riga.append(t);
+  if(c.dettaglio){t.append(" ");t.append(el("span",null,c.dettaglio));}if(c.dentro){t.append(c.dentro);riga.classList.add("con-dentro");}riga.append(t);
   const a=c.azione;
   if(a&&a.vai){const b=el("button","piccolo",a.nome);b.type="button";b.addEventListener("click",()=>vai(a.vai,true));riga.append(b);}
   else if(a){const b=pulsante(a.nome,"piccolo"+(a.classe?" "+a.classe:""),()=>{
@@ -941,13 +1163,18 @@ function pannelloRiepilogo(p){
   const v=el("section","verdetto "+(stato.errori.length||giu.length||gravi.length?"errore":bene.length&&!mancano.length?"ok":""));const d=el("div","dentro");
   if(stato.errori.length){d.append(el("strong",null,"Le schede hanno errori: i pulsanti sono fermi"));
     d.append(el("span","tenue","Vanno sistemate nel repository. Finché ci sono errori la console non lancia nulla."));}
-  else if(giu.length){d.append(el("strong",null,giu.length===1?"Un modulo da guardare":giu.length+" moduli da guardare"));
-    d.append(el("span","tenue",giu.map(x=>x.m.nome).join(", ")));}
+  else if(giu.length===1){const x=giu[0], come=x.st.testo;
+    /* uno solo: lo si chiama per nome, e sotto c'e' il perche' */
+    d.append(el("strong",null,come==="Non risponde"?x.m.nome+" non risponde":come==="Da guardare"?x.m.nome+" è da guardare":x.m.nome+": "+come.charAt(0).toLowerCase()+come.slice(1)));
+    d.append(el("span","tenue",x.st.perche?maiuscola(x.st.perche)+".":"Che cosa fare è scritto qui sotto."));}
+  else if(giu.length){d.append(el("strong",null,giu.length+" moduli da guardare"));
+    d.append(el("span","tenue",giu.map(x=>x.m.nome).join(", ")+"."));}
   else if(mancano.length){d.append(el("strong",null,mancano.length===1?"Manca un modulo necessario":"Mancano "+mancano.length+" moduli necessari"));
     d.append(el("span","tenue",mancano.map(m=>m.nome).join(", ")+". Qui sotto c'è l'ordine in cui installarli."));}
   else if(gravi.length){d.append(el("strong",null,"I moduli rispondono, ma il server va guardato"));
     d.append(el("span","tenue",gravi.map(x=>x.nome).join(", ")));}
-  else if(bene.length){d.append(el("strong",null,"Tutto a posto"));d.append(el("span","tenue","Controllato "+quando(stato.generato)));}
+  else if(bene.length){d.append(el("strong",null,"Tutto a posto"));
+    d.append(el("span","tenue",(bene.length===1?"Un modulo risponde":bene.length+" moduli rispondono")+". Ultimo controllo "+quando(stato.generato)+"."));}
   else{d.append(el("strong",null,"Nessun modulo acceso"));d.append(el("span","tenue","Lo stack non ha ancora acceso nulla su questo server."));}
   v.append(d);
   const conti=el("div","conti");
@@ -956,7 +1183,9 @@ function pannelloRiepilogo(p){
   conto(bene.length,"a posto","ok");if(giu.length)conto(giu.length,"da guardare","errore");
   if(mancano.length)conto(mancano.length,"da installare","");
   if(altri>0)conto(altri,"non misurati","");
-  v.append(conti);p.append(v);
+  /* (11/12/2026) quando va tutto bene i conti ripetono la frase: si vedono solo se c'e' qualcosa da distinguere */
+  if(giu.length||mancano.length||altri>0)v.append(conti);
+  p.append(v);
   /* ---- Da fare: tutto quello che aspetta chi amministra, dalla cosa piu' urgente in giu' ---- */
   const cose=[], sistema=stato.moduli.find(m=>m.id==="sistema"), delSistema=id=>sistema&&sistema.azioni.find(a=>a.id===id);
   for(const x of giu)cose.push({tipo:"errore",titolo:x.m.nome+": "+x.st.testo.charAt(0).toLowerCase()+x.st.testo.slice(1),dettaglio:x.st.perche?maiuscola(x.st.perche)+".":"",
@@ -999,11 +1228,12 @@ function pannelloRiepilogo(p){
      (aggiorna-stack.sh); per questo la riga non chiede conferma e non promette che i moduli non verranno toccati */
   /* (4/12/2026) il giro "Aggiorna tutto" va avanti un passo alla volta: qui si dice a che punto e'. I suoi passaggi
      non stanno tra le ultime operazioni (takit_console.passaggio_del_giro): ci sta il riepilogo, alla fine */
-  if(stato.giro)cose.push({tipo:"neutro",titolo:"Aggiornamento in corso",
+  if(stato.giro&&!sezioneGiro())cose.push({tipo:"neutro",titolo:"Aggiornamento in corso",
     dettaglio:"Sta facendo "+stato.giro.sta_facendo+" (partito "+quando(stato.giro.inizio)+"). Va avanti da solo, un passo alla volta: alla fine il riepilogo è la prima delle ultime operazioni, qui sotto."});
   if(stato.stack&&stato.stack.nuove>0){const a=delSistema("aggiorna-stack"), n=stato.stack.nuove,
-      cambiano=(stato.stack.cambiano||[]).map(id=>stato.moduli.find(m=>m.id===id)).filter(Boolean);
-    cose.push({tipo:"neutro",titolo:"È uscita una versione nuova dello stack",
+      cambiano=(stato.stack.cambiano||[]).map(id=>stato.moduli.find(m=>m.id===id)).filter(Boolean), nv=stato.stack.novita||{};
+    cose.push({tipo:"neutro",titolo:nv.nuova&&nv.nuova!==nv.adesso?"È uscita la versione "+nv.nuova+" dello stack":"È uscita una versione nuova dello stack",
+      dentro:novitaDelloStack(nv),
       dettaglio:(n===1?"Una modifica":n+" modifiche")+" dopo la versione di questo server. Aggiornando, la console riparte per qualche secondo"+(cambiano.length?
         " e poi rifà da sola l'installazione di "+eNomi(cambiano.map(m=>m.nome))+".":
         "; se la versione nuova cambia l'installazione di un modulo, poi la rifà da sola.")+" I dati non vengono toccati.",
@@ -1054,8 +1284,32 @@ function pannelloRiepilogo(p){
     dettaglio:"Si entra anche con la password, dalla porta "+acc.porta+", senza passare dal login. "+(stato.diretto?"Sei entrato proprio da lì: per chiuderlo entra dal login, così sei sicuro di non restare fuori.":"Chiudilo quando il login funziona e non ti serve più."),
     azione:stato.diretto?null:{nome:"Chiudi",si:"Sì, chiudi",conferma:"Chiudere il secondo accesso? Da quel momento si entra solo dal login. Per riaprirlo serve un comando sul server.",
       fai:()=>lancia({},"/api/accesso","Chiudi il secondo accesso")}});
+  /* (12/12/2026) mentre "Aggiorna tutto" lavora, il suo percorso viene prima di tutto il resto */
+  const giro=sezioneGiro()||sezioneGiroFinito();if(giro)p.append(giro);
   /* su un server nuovo la guida viene prima di tutto: e' quello che c'e' da fare adesso */
   if(stato.guida&&!stato.errori.length)p.append(cartaGuida(daAvere));
+  /* (11/12/2026) la cordata: i moduli necessari in fila, nell'ordine in cui si installano, cioe' in cui uno si regge
+     sull'altro. La corda e' intera finche' i moduli rispondono, tratteggiata dal primo che non risponde in poi.
+     In fondo, chi si collega: dipende dal TAK Server, se su questo server c'e'; altrimenti da tutta la fila. */
+  if(daAvere.length&&!stato.errori.length){
+    const z=el("section");z.id="cordata";z.append(el("h2",null,"La cordata"));
+    z.append(el("p","tenue","Ogni modulo si regge su quello prima. Se uno si ferma, quelli dopo lo sentono."));
+    const g=el("div","cordata");g.style.setProperty("--anelli",String(daAvere.length+1));
+    let rotta=false;
+    const anello=(tipo,nome,come,fatto,ultimo,vai_a)=>{
+      const b=el(vai_a?"button":"div","anello"+(rotta?" rotta":""));if(vai_a){b.type="button";b.addEventListener("click",()=>vai(vai_a,true));}
+      const f=el("span","filo");f.setAttribute("aria-hidden","true");f.append(el("span","nodo "+tipo));if(!ultimo)f.append(el("i"));b.append(f);
+      const s=el("span","scritte");s.append(el("b",null,nome));s.append(el("span","come "+tipo,come));if(fatto)s.append(el("span","fatto",fatto));b.append(s);
+      g.append(b);};
+    for(const m of daAvere){const st=statoModulo(m), ver=m.versione;
+      if(st.tipo!=="ok")rotta=true;
+      anello(st.tipo==="ok"?"ok":st.tipo==="errore"?"errore":"vuoto",m.nome,st.testo,
+        st.perche?st.perche+".":ver&&eInstallato(m)?"Versione "+ver.installata+(ver.nuova?", è uscita la "+ver.ultima:""):"",false,m.id);}
+    const tak=daAvere.find(m=>m.id==="nucleo-tak"), come=tak?statoModulo(tak).tipo:(rotta?"":"ok");
+    anello(come==="ok"?"fine":"vuoto","Telefoni e gateway",come==="ok"?"Via libera":come==="errore"?"Scollegati":"In attesa",
+      come==="ok"?"Possono collegarsi":come==="errore"?"Si ricollegano da soli appena torna":"Finché la fila non è completa",true,null);
+    z.append(g);p.append(z);
+  }
   if(cose.length&&!stato.errori.length){const z=el("section");z.id="da-fare";z.append(el("h2",null,"Da fare"));
     const k=el("div","carta dafare");for(const c of cose)cosaDaFare(k,c);z.append(k);p.append(z);}
   if(mancano.length&&!stato.errori.length&&!stato.guida){
@@ -1098,7 +1352,10 @@ function pannelloRiepilogo(p){
     for(const x of lista)g.append(tessera(x));z.append(g);p.append(z);};
   const della=c=>stati.filter(x=>classe(x.m)===c);
   if(della("sistema").length)gruppo("Sistema",della("sistema"));
-  if(della("necessario").length)gruppo("Moduli",della("necessario"));
+  /* (11/12/2026) i moduli necessari stanno nella cordata, in cima. Qui resta solo chi non ci sta: un modulo
+     necessario senza servizi suoi, o tutti quanti con lo stato scritto da una console piu' vecchia */
+  const fuoriCordata=della("necessario").filter(x=>!daAvere.includes(x.m)||stato.errori.length);
+  if(fuoriCordata.length)gruppo("Moduli",fuoriCordata);
   const inPiu=stato.moduli.filter(m=>classe(m)==="aggiuntivo");
   if(inPiu.length){
     const z=el("section");z.append(el("h2",null,"Moduli aggiuntivi"));
@@ -1126,10 +1383,10 @@ function pannelloRiepilogo(p){
   if(stato.avvisi.length){const a=el("details");a.append(el("summary",null,"Note sulle schede ("+stato.avvisi.length+")"));
     const l=el("div","elenco");l.style.marginTop="4px";for(const x of stato.avvisi){const r=el("div","el");r.append(segno("neutro"));r.append(el("span","t tenue",x));l.append(r);}
     a.append(l);p.append(a);}
-  /* una colonna sola (Andrea, 20/11/2026: le due colonne non gli piacevano). Sotto il verdetto la striscia del
-     server, poi quello che c'e' da fare, i moduli, la storia; sul telefono e' lo stesso ordine. */
-  const sopra=[...p.children].filter(n=>n.tagName==="H1"||n.classList.contains("verdetto")||n.id==="fermo").pop();
-  if(srv&&sopra&&sopra!==srv)sopra.after(srv);
+  /* una colonna sola (Andrea, 20/11/2026: le due colonne non gli piacevano). (11/12/2026) L'ordine: la frase, la
+     cordata, quello che c'e' da fare, la striscia del server, i moduli, la storia; sul telefono e' lo stesso. La
+     striscia del server non risale piu' sotto il verdetto: quando il server e' sotto sforzo lo dice gia' una riga
+     tra le cose da fare. */
 }
 
 /* ---- Quello che non serve a prima vista sta in un elenco chiuso, con il conto tra parentesi, come "Note sulle
@@ -1198,7 +1455,9 @@ const REGOLA_TESTI="Si scrive tutto senza lettere accentate: solo lettere, cifre
    restano nella pagina; gli altri campi sono dati che restano, e si ritrovano gia' scritti la volta dopo */
 function apriCampi(zona,m,a,ritorno){
   campiAperti=true;zona.className="campi";zona.hidden=false;
-  const f=el("form");f.noValidate=true;f.autocomplete="off";const coppie=[],semplici=[],segrete=[],certificati=[];
+  const f=el("form");f.noValidate=true;f.autocomplete="off";const coppie=[],semplici=[],segrete=[],certificati=[],scelti=[];
+  /* (2.4.0) i canali del TAK Server che esistono, se la console li sa: nei campi "canali" si scelgono da un elenco */
+  const canaliNoti=stato&&stato.canali&&Array.isArray(stato.canali.noti)?stato.canali.noti:[];
   if(a.titolo)f.append(el("p","sopra",a.titolo));
   if(a.conferma)f.append(el("p","sbaglio sopra",a.conferma));
   /* la regola dei testi semplici si dice solo se i campi da scrivere sono tutti di quel genere: in un modulo che
@@ -1227,6 +1486,25 @@ function apriCampi(zona,m,a,ritorno){
         scelta.value="";area.focus();});
       certificati.push({c,i:area});
       const aiuto=((c.descrizione?c.descrizione+" ":"")+REGOLE_CAMPO.certificato).trim();f.append(el("p","tenue",aiuto));
+    }else if(c.tipo==="canali"&&canaliNoti.length){
+      /* i canali (2.4.0): una casella per ogni canale che esiste, gia' segnati quelli di adesso (l'ultima risposta
+         riuscita, se la scheda la fa ricordare, o quello che si era appena scelto). Un canale che nell'elenco non
+         c'e' (un gruppo creato da meno di cinque minuti) si puo' ancora scrivere a mano */
+      const prima=(scritti.has(base)?scritti.get(base):(c.risposta||"")).split(",").map(x=>x.trim()).filter(Boolean);
+      const bassi=new Set(canaliNoti.map(x=>x.toLowerCase())),haPrima=n=>prima.some(x=>x.toLowerCase()===n.toLowerCase());
+      const gruppo=el("fieldset","scelte");gruppo.append(el("legend",null,c.nome));
+      const elenco=el("div","elenco"),caselle=[];
+      for(const n of canaliNoti){const l=el("label","mostra"),v=el("input");v.type="checkbox";v.value=n;v.checked=haPrima(n);
+        l.append(v);l.append(n);elenco.append(l);caselle.push(v);}
+      gruppo.append(elenco);f.append(gruppo);
+      const fuori=prima.filter(x=>!bassi.has(x.toLowerCase()));
+      const altri=nuovo(base,"Un canale che non è nell'elenco (facoltativo)","text");altri.maxLength=128;
+      altri.autocapitalize="none";altri.setAttribute("autocorrect","off");altri.value=fuori.join(", ");
+      const letto=stato.canali.quando?" (letto "+quando(stato.canali.quando)+")":"";
+      f.append(el("p","tenue",((c.descrizione?c.descrizione+" ":"")+"L'elenco viene dai gruppi \"tak_\" del portale"+letto+
+        ". Un gruppo appena creato compare entro cinque minuti: intanto scrivilo qui sopra."+
+        (fuori.length?" Adesso c'è anche "+fuori.map(x=>"\""+x+"\"").join(", ")+", che tra i gruppi del portale non c'è.":"")).trim()));
+      scelti.push({c,caselle,altri});
     }else if(c.tipo==="password"){
       /* una password che esiste gia' (formato 7): si scrive una volta, com'e', e non resta nella pagina */
       const i=nuovo(base,c.nome,"password");i.maxLength=128;segrete.push({c,i});
@@ -1255,6 +1533,16 @@ function apriCampi(zona,m,a,ritorno){
       let v=x.i.value.trim().replace(/\s+/g," ");if(x.c.tipo==="paese")v=v.toUpperCase();
       if(!v)return sbaglia(x.c.nome+": va scritto.",x.i);
       x.i.value=v;campi[x.c.id]=v;scritti.set(x.i.id,v);
+    }
+    for(const x of scelti){
+      const visti=new Set(),tutti=[];
+      for(const n of [...x.caselle.filter(k=>k.checked).map(k=>k.value),...x.altri.value.split(",").map(s=>s.trim().replace(/\s+/g," ")).filter(Boolean)]){
+        if(!visti.has(n.toLowerCase())){visti.add(n.toLowerCase());tutti.push(n);}}
+      if(!tutti.length)return sbaglia(x.c.nome+": segnane almeno uno.",x.caselle[0]);
+      if(tutti.length>10)return sbaglia(x.c.nome+": al massimo dieci.",x.caselle[0]);
+      const valore=tutti.join(", ");
+      if(valore.length>128)return sbaglia(x.c.nome+": sono troppi per una volta sola, togline qualcuno.",x.caselle[0]);
+      campi[x.c.id]=valore;scritti.set(x.altri.id,valore);
     }
     for(const x of certificati){
       const letti=certificatiDa(x.i.value);
@@ -1432,7 +1720,8 @@ function cartaPacchetto(m){
   if(mio&&mio.errore){const n=el("div","nota");n.append(el("strong",null,"File non caricato"));n.append(el("div",null,mio.errore));k.append(n);}
   const z=el("div","gruppo"),scelta=el("input");z.style.marginTop="14px";scelta.type="file";scelta.accept=pk.estensione;scelta.hidden=true;
   scelta.addEventListener("change",()=>{if(scelta.files.length)caricaFile(m,scelta.files[0]);});
-  const b=pulsante(pk.caricato?"Carica un altro file":"Scegli il file da caricare",pk.caricato?"":"primo",()=>scelta.click());
+  /* (12/12/2026) arancione solo quando e' la cosa da fare: il pacchetto manca e il modulo e' ancora da installare */
+  const b=pulsante(pk.caricato?"Carica un altro file":"Scegli il file da caricare",pk.caricato||eInstallato(m)?"":"primo",()=>scelta.click());
   z.append(scelta);z.append(b);
   z.append(el("p","tenue","Si chiama "+pk.prefisso+"…"+pk.estensione+". Resta su questo server: non va altrove."));k.append(z);
   return k;
@@ -1536,8 +1825,10 @@ function pannelloModulo(p,m){
   const pil=el("span","pillola "+st.tipo);pil.append(el("span","spia "+st.tipo));pil.append(st.testo);r.append(pil);d.append(r);
   if(m.descrizione)d.append(el("p",null,m.descrizione));
   if(st.perche)d.append(el("p","perche",st.perche+"."));
+  if(m.id==="sistema")d.append(el("p","tenue",stato.profilo.nome+" · versione dello stack "+stato.console+(stato.stack&&stato.stack.versione?" ("+stato.stack.versione+")":"")+"."));
   t.append(d);p.append(t);
   cartelloFermo(p);
+  if(m.id==="sistema"){const giro=sezioneGiro();if(giro)p.append(giro);}
   if(m.pacchetto){const c=cartaPacchetto(m);
     if(m.pacchetto.caricato&&!(carico&&carico.modulo===m.id&&!carico.azione)){const d=elencoChiuso(m.pacchetto.nome+": caricato",0,"pacchetto");d.append(c);p.append(d);}
     else p.append(c);}
@@ -1712,7 +2003,6 @@ function pannelloModulo(p,m){
   /* i dati scritti all'installazione si danno una volta: stanno tra i dettagli, e si cambiano dalla Manutenzione */
   if(sis)for(const d of sis.domande)if(d.risposta)vt(d.nome,d.risposta);
   vt("Che cos'è",TIPI[m.tipo]||m.tipo);
-  vt("Oggi",(OGGI[m.oggi.fornitore]||"")+" "+m.oggi.nota);
   vt("Da dove viene",m.origine.progetto+", "+(USI[m.origine.uso]||m.origine.uso)+" (licenza "+m.origine.licenza+")");
   if(m.dati.length)vt("Dati nei backup",m.dati.join(", "));
   if(m.segreti)vt("Segreti",m.segreti===1?"uno":String(m.segreti));
@@ -1744,6 +2034,14 @@ function disegnaLavoro(){
   if(ultimoErrore){const r=el("div","cartello");r.append(segno("errore"));const t=el("div");t.append(el("strong",null,"Non avviato"));
     t.append(el("span","tenue",ultimoErrore));r.append(t);k.append(r);c.replaceChildren(k);return;}
   const r=el("div","cartello");r.append(el("span","giro"));const t=el("div");const corso=stato.in_corso;
+  /* (12/12/2026) durante "Aggiorna tutto" il percorso a tappe dice gia' tutto, e la tappa in corso ha il suo anello
+     che gira: nel Riepilogo e in Sistema, dove il percorso si vede, questo riquadro non c'e'; nelle altre pagine e'
+     una riga sola. Prima ripeteva sul telefono, sopra le tappe, un terzo di schermo. */
+  if(stato.giro&&Array.isArray(stato.giro.tappe)&&stato.giro.tappe.length){k.classList.add("breve");
+    if(scheda==="stato"||scheda==="sistema"){c.replaceChildren();return;}
+    t.append(el("strong",null,"Aggiornamento in corso"));
+    t.append(el("span","tenue","le tappe sono nel Riepilogo"));
+    r.append(t);k.append(r);c.replaceChildren(k);return;}
   t.append(el("strong",null,corso?corso.nome:"Sta partendo…"));
   const sotto=el("span","tenue",corso?("in corso da "):"Parte tra un momento.");
   if(corso){const cron=el("span",null,durata(Date.now()/1000-corso.inizio));cron.id="cronometro";cron.dataset.inizio=corso.inizio;sotto.append(cron);
@@ -1777,20 +2075,27 @@ function disegna(forza){
   firma=nuova;campiAperti=false;
   const chi=FINTO?"Anteprima: i pulsanti non fanno nulla":"Collegato come "+stato.utente;
   document.getElementById("sotto").textContent=chi;
-  const c=document.getElementById("chi");c.replaceChildren(el("b",null,stato.profilo.nome),el("div",null,chi),el("div",null,"Versione "+stato.console+(stato.stack&&stato.stack.versione?" · "+stato.stack.versione:"")));
+  /* (12/12/2026, Andrea: "vorrei che il piede seppur fermo occupasse meno spazio possibile", poi "il tema chiaro e
+     scuro mettilo su una terza linea, sulla prima linea aggiungi un'indicazione migliore per la versione") tre righe
+     corte: chi e' entrato e "versione X.Y.Z"; sorgente e licenza; "Tema chiaro". Il profilo del server e il codice
+     esatto della versione stanno nella pagina Sistema. */
+  const c=document.getElementById("chi"), u=el("span","utente");
+  if(FINTO)u.append("Anteprima");else{u.append(el("span","solo-voce","Collegato come "));u.append(stato.utente);}
+  u.title=chi;
+  const v=el("span","versione","versione "+stato.console);v.title="Versione dello stack "+stato.console+(stato.stack&&stato.stack.versione?" ("+stato.stack.versione+")":"");
+  c.replaceChildren(u,v);
   /* la licenza (AGPL-3.0) chiede che chi usa la pagina possa avere il sorgente di questa versione */
-  const lic=el("div");
+  const lic=document.getElementById("licenza");lic.replaceChildren();
   if(stato.stack&&stato.stack.sorgente){const a=el("a",null,"Sorgente");a.href=stato.stack.sorgente+(stato.stack.versione?"/tree/"+stato.stack.versione:"");a.target="_blank";a.rel="noopener";
     lic.append(a);lic.append(" · licenza AGPL-3.0");}
   else lic.append("Licenza AGPL-3.0");
-  c.append(lic);
   document.getElementById("sotto-marca").textContent=stato.dominio||"console";
   disegnaSchede();
   const p=document.getElementById("pannello");p.replaceChildren();
   const m=stato.moduli.find(x=>x.id===scheda);
   if(m)pannelloModulo(p,m);else if(scheda==="aiuto"){p.append(el("h1",null,"Aiuto"));pannelloAiuto(p);}
   else if(scheda==="aggiuntivi"){p.append(el("h1",null,"Catalogo dei moduli"));pannelloAggiuntivi(p);}
-  else{p.append(el("h1",null,"Riepilogo"));pannelloRiepilogo(p);}
+  else{p.append(el("h1","per-chi-ascolta","Riepilogo"));pannelloRiepilogo(p);}
 }
 window.addEventListener("hashchange",()=>{scheda=schedaDaIndirizzo();disegna(true);});
 async function aggiorna(){

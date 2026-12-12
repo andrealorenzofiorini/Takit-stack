@@ -171,7 +171,8 @@ if ! modo_dell_elenco; then
   echo "  Nella pagina del login premi \"Aggiorna l'installazione\", poi \"Controlla l'elenco di utenti e gruppi\", poi torna qui."
   exit 1
 fi
-[ "$MODO_ELENCO" != "MEMORIA" ] || echo "  ✔ l'elenco di utenti e gruppi risponde dalla sua memoria"
+# qui si guarda solo l'impostazione; che dalla memoria risponda davvero lo misura il login ("Controlla l'elenco")
+[ "$MODO_ELENCO" != "MEMORIA" ] || echo "  ✔ l'elenco di utenti e gruppi è impostato per rispondere dalla sua memoria"
 
 # ---------------------------------------------------------------------------------------------------
 echo "== Impostazioni"

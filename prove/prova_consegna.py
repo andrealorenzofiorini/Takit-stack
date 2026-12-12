@@ -151,7 +151,7 @@ class Formato4(unittest.TestCase):
         self.assertTrue(attrezzi.ha_servizi(m))
         self.assertTrue(controlla.almeno(m, 2) and controlla.almeno(m, 3) and controlla.almeno(m, 4))
         self.assertFalse(controlla.almeno(finto.modulo("x", formato=3), 4))
-        for strano in (True, "4", 18, None):     # 18: un formato che non esiste ancora
+        for strano in (True, "4", 99, None):     # 99: un formato che non esiste ancora
             self.assertFalse(controlla.almeno(finto.modulo("x", formato=strano), 1))
 
     def test_un_modulo_puo_fare_domande_all_installazione(self):

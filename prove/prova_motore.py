@@ -125,6 +125,16 @@ class Motore(Banco):
                          ["moduli/ingresso/servizi/compose.yaml", "moduli/identita/servizi/compose.yaml"])
         self.assertEqual(comando[:4], ["docker", "compose", "--project-name", "takit"])
 
+    def test_la_chiave_con_cui_firma_un_programma_e_lunga_abbastanza(self):
+        """(10/12/2026) Authentik (Django) a ogni avvio scrive un avviso di sicurezza se la sua chiave segreta ha meno di
+        50 caratteri: quella dello stack ne aveva 48. Le chiavi nuove ne hanno 64; gli altri segreti restano come prima."""
+        self.assertEqual(len(motore.segreto_nuovo("IDENTITA_CHIAVE_SEGRETA")), 64)
+        self.assertEqual(len(motore.segreto_nuovo("IDENTITA_DB_PASSWORD")), 48)
+        self.assertNotEqual(motore.segreto_nuovo("X_CHIAVE_SEGRETA"), motore.segreto_nuovo("X_CHIAVE_SEGRETA"))
+        # la scheda del login la chiama proprio cosi'
+        with open(os.path.join(RADICE, "moduli", "identita", "modulo.json"), encoding="utf-8") as f:
+            self.assertIn("IDENTITA_CHIAVE_SEGRETA", json.load(f)["segreti"])
+
     def test_i_segreti_si_creano_una_volta_sola(self):
         imp = self.prepara()
         codice, testo = self.lancia("prepara")

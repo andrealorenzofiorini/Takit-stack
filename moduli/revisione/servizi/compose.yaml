@@ -39,6 +39,9 @@ services:
       PYTHONDONTWRITEBYTECODE: "1"
       REVISIONE_DB_INDIRIZZO: tak-database
       REVISIONE_DB_PASSWORD: ${REVISIONE_DB_PASSWORD:?}
+      # La versione installata. Il programma non la legge: serve a Docker. Cambiata la versione cambia il contenitore,
+      # e Docker lo rifà invece di lasciare acceso quello di prima, con il programma vecchio in memoria (12/12/2026).
+      REVISIONE_VERSIONE: ${REVISIONE_VERSIONE:?}
       REVISIONE_DATI: /dati
     ports:
       - "127.0.0.1:19520:8000"

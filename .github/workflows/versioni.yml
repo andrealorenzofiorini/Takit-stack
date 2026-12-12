@@ -1,0 +1,77 @@
+name: Versioni
+
+# Etichetta e release di ogni versione (11/12/2026). Il numero di versione sta in console/takit_console.py; quando in
+# main arriva un numero che su GitHub non ha ancora la sua release, questo lavoro mette l'etichetta vX.Y.Z sul commit
+# arrivato e crea la release, con il testo della voce di quella versione in docs/novita.md.
+#
+# Perché lo fa GitHub: chi lavora da una sessione di Claude può spingere i rami ma non le etichette (il collegamento
+# con GitHub lo rifiuta), come per i rami da togliere (rami.yml).
+#
+# - Parte quando in main cambia il file con il numero, le novità o questo file.
+# - Una versione che ha già la sua release non si tocca: l'etichetta non si sposta mai.
+# - Solo le versioni a tre numeri (2.4.2): niente alfa e beta.
+# - Se in docs/novita.md manca la voce, il lavoro fallisce e non crea niente: si scrive la voce e riparte da solo.
+# - A mano (Actions → Versioni → Run workflow) con un commit: crea etichetta e release di una versione passata, sul
+#   commit con cui era stata pubblicata. Il commit deve essere nella storia di main.
+# Non fa partire nient'altro: nessun lavoro di questo repository parte da un'etichetta.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - console/takit_console.py
+      - docs/novita.md
+      - .github/workflows/versioni.yml
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Versione passata: il commit con cui era stata pubblicata (vuoto = la versione di adesso)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: versioni
+  cancel-in-progress: false
+
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Etichetta e release della versione, se mancano
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          if [ -n "${COMMIT:-}" ]; then
+            [[ "$COMMIT" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::non è un commit: scrivi il suo codice (da 7 a 40 caratteri)"; exit 1; }
+            DOVE="$(git rev-parse --verify "${COMMIT}^{commit}")"
+            git merge-base --is-ancestor "$DOVE" origin/main || { echo "::error::il commit $COMMIT non è nella storia di main"; exit 1; }
+          else
+            DOVE="$GITHUB_SHA"
+          fi
+          NUMERO="$(python3 strumenti/novita.py versione "$DOVE")"
+          ADESSO="$(python3 strumenti/novita.py versione)"
+          if ! [[ "$NUMERO" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "La versione \"$NUMERO\" non è a tre numeri: niente etichetta."
+            exit 0
+          fi
+          if gh release view "v$NUMERO" >/dev/null 2>&1; then
+            echo "La release v$NUMERO c'è già: non la tocco."
+            exit 0
+          fi
+          python3 strumenti/novita.py note "$NUMERO" > "$RUNNER_TEMP/note.md" \
+            || { echo "::error::in docs/novita.md manca la voce della versione $NUMERO"; exit 1; }
+          ULTIMA=false
+          [ "$NUMERO" = "$ADESSO" ] && ULTIMA=true
+          gh release create "v$NUMERO" --target "$DOVE" --title "takit-stack $NUMERO" \
+            --notes-file "$RUNNER_TEMP/note.md" --latest="$ULTIMA"
+          echo "Creata la release v$NUMERO sul commit ${DOVE:0:7}."

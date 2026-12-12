@@ -77,7 +77,7 @@ else
     esac
   fi
   until printf '%s' "$dominio" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'; do
-    read -r -p "  Dominio di questo server (per esempio lab.takit.org): " dominio
+    read -r -p "  Dominio di questo server (per esempio tak.example.org): " dominio
   done
   until [ -f "$QUI/profili/$profilo.json" ]; do
     read -r -p "  Profilo (centrale o campo) [centrale]: " profilo

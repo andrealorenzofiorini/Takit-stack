@@ -6,7 +6,6 @@
   "descrizione": "Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete.",
   "tipo": "servizio",
   "stato": "previsto",
-  "oggi": {"fornitore": "nessuno", "nota": "Non esiste. È uno dei due moduli che mancano rispetto all'obiettivo 'con o senza rete dati'. Va chiarito con il gestore di ICARO che cosa copre già l'app."},
   "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "da-scrivere"},
   "richiede": ["ingresso"],
   "offre": ["carte-pacchetti"],

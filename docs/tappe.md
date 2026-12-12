@@ -1,5 +1,9 @@
 # Tappe
 
+> **Documento dei primi giorni, fermo al 18/11/2026.** È il piano con cui lo stack è partito; lo si tiene come
+> storia. Da allora il lavoro procede per versioni: che cosa c'è in ognuna è in [novita.md](novita.md), il perché
+> di ogni scelta in [decisioni.md](decisioni.md), che cosa è provato e che cosa no nel [README](../README.md).
+
 Ogni tappa ha un risultato che si può provare. Non si passa alla successiva finché le prove non passano.
 Il server takit in funzione non viene toccato fino alla tappa 5, che è una decisione a parte.
 

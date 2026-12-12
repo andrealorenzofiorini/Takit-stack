@@ -4,26 +4,26 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 
 ## Moduli
 
-| Modulo | Cosa fa | Oggi lo fornisce | Viene da | Stato nello stack |
-|---|---|---|---|---|
-| Accesso al server (`accesso-server`) | Come si entra nel server dal terminale (SSH), per i lavori che la console non fa. Qui si accende il blocco dei tentativi, che ferma chi prova a indovinare la password, e si creano le chiavi che possono prenderne il posto. Riguarda l'amministratore del server (root). | nessuno | takit-stack | in-lavorazione |
-| Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | nessuno | takit-stack | previsto |
-| Collegamento (`collegamento`) | Rende raggiungibile da internet una macchina che da sola non lo è: dietro un router, dietro Starlink, dietro la rete di un operatore cellulare, o che si sposta. La macchina apre un tunnel cifrato verso un relay, una macchinetta in affitto con un indirizzo pubblico fisso, che le gira tutto quello che arriva. Dove c'è già un indirizzo pubblico non serve. | nessuno | takit-stack | in-lavorazione |
-| Backup (`copie`) | Ogni notte copia i dati di tutti i moduli (utenti, certificati, database), li cifra e li mette al sicuro, anche fuori dal server. Se a una copia manca qualcosa lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit | takit-stack | in-lavorazione |
-| Federazione (`federazione`) | Collega questo TAK Server ad altri server TAK (un nodo da campo, un'altra stazione, un altro ente): i canali scelti passano da un server all'altro, nelle due direzioni o in una sola. È la federazione del TAK Server, versione 2, sulla porta 9001. | nessuno | takit-stack | in-lavorazione |
-| Flussi di dati (Node-RED) (`flussi`) | Node-RED: flussi disegnati dalla sua pagina per portare sulla mappa i dati di altri sistemi, o i dati della mappa altrove. | infra-TAK | Node-RED | in-lavorazione |
-| Hub di ICARO (`hub-icaro`) | La parte server di ICARO (carte, meteo, pianificazione, ICARO Web) su questo stesso server, al posto dell'Hub che gira altrove. Lo stack scarica le immagini di una versione rilasciata dal registro del gestore di ICARO, le controlla, le dà il login unico e la mette nei backup. ICARO resta del suo gestore: qui non c'è il suo codice. | esterno | ICARO | in-lavorazione |
-| ICARO (`icaro`) | Carte, meteo e pianificazione per gli interventi, con l'app dei volontari. L'Hub è di un altro gestore e gira altrove: lo stack lo fa entrare con il login unico (icona, chi entra, ruoli e attributi di TAK Portal) e prepara i codici per l'Hub. | takit | takit-stack | in-lavorazione |
-| Login unico (Authentik) (`identita`) | Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali. | infra-TAK | authentik | in-lavorazione |
-| Ingresso (Caddy) (`ingresso`) | La porta d'ingresso di tutte le pagine: riceve le richieste https, tiene i certificati e le passa al modulo giusto. | infra-TAK | Caddy | in-lavorazione |
-| TAK Server (`nucleo-tak`) | Il server TAK ufficiale con il suo database: riceve e distribuisce posizioni, chat e oggetti, firma i certificati dei dispositivi. | infra-TAK | TAK Server | in-lavorazione |
-| Portale di arruolamento (TAK Portal) (`portale`) | Dove un volontario chiede l'accesso, un responsabile lo approva e arriva il QR. Gestisce utenti, gruppi, agenzie e nominativi: è l'unico posto da cui si creano. | infra-TAK | TAK Portal | in-lavorazione |
-| Posta di servizio (`posta`) | Gli avvisi dello stack mandati direttamente al fornitore di posta, senza passare da altri programmi del server: un modulo che non risponde o torna a posto, un rimedio che lo stack ha premuto da solo, il giro di notte quando ha qualcosa da dire, una copia da guardare, gli aggiornamenti usciti. Con la stessa posta il login manda le email di "Password dimenticata?" e il portale le sue (Locate, l'email ai nuovi utenti, le richieste di accesso). | infra-TAK | takit-stack | in-lavorazione |
-| Rete radio (mesh2tak) (`rete-radio`) | Porta sulla mappa TAK le radio LoRa (Meshtastic) attraverso i gateway su Raspberry, e ne gestisce la rete da una pagina: gateway, radio della squadra, copertura, avvisi. | takit | mesh2tak | in-lavorazione |
-| Revisione degli interventi (`revisione`) | Fa rivedere un intervento finito: su una mappa e una linea del tempo, chi era dove e che cosa si è scritto in chat. Legge il database del TAK Server senza poterlo cambiare e conserva gli interventi che si sceglie di salvare. | nessuno | After action review (takit) | in-lavorazione |
-| Sistema (`sistema`) | Il server e lo stack nel loro insieme: aggiornare lo stack, riavviare il server, preparare un rapporto per l'assistenza. Quello che riguarda un solo modulo sta nella pagina di quel modulo. | takit | takit-stack | in-lavorazione |
-| Sorveglianza (`sorveglianza`) | Ogni cinque minuti misura se i moduli rispondono, come dice la scheda di ciascuno, e controlla il server: disco, memoria, rete, contenitori, riavvii, orologio. Dove la posta è in uso manda un'email quando qualcosa si guasta e quando torna. Quello che sa riparare da sola lo ripara, al massimo tre volte in un giorno. Un modulo nuovo viene sorvegliato da solo. | takit | takit-stack | in-lavorazione |
-| Video (MediaMTX) (`video`) | Riceve e distribuisce video in diretta, per esempio quello di un drone. | infra-TAK | MediaMTX | previsto |
+| Modulo | Cosa fa | Viene da | Stato nello stack |
+|---|---|---|---|
+| Accesso al server (`accesso-server`) | Come si entra nel server dal terminale (SSH), per i lavori che la console non fa. Qui si accende il blocco dei tentativi, che ferma chi prova a indovinare la password, e si creano le chiavi che possono prenderne il posto. Riguarda l'amministratore del server (root). | takit-stack | in-lavorazione |
+| Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | takit-stack | previsto |
+| Collegamento (`collegamento`) | Rende raggiungibile da internet una macchina che da sola non lo è: dietro un router, dietro Starlink, dietro la rete di un operatore cellulare, o che si sposta. La macchina apre un tunnel cifrato verso un relay, una macchinetta in affitto con un indirizzo pubblico fisso, che le gira tutto quello che arriva. Dove c'è già un indirizzo pubblico non serve. | takit-stack | in-lavorazione |
+| Backup (`copie`) | Ogni notte copia i dati di tutti i moduli (utenti, certificati, database), li cifra e li mette al sicuro, anche fuori dal server. Se a una copia manca qualcosa lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono. | takit-stack | in-lavorazione |
+| Federazione (`federazione`) | Collega questo TAK Server ad altri server TAK (un nodo da campo, un'altra stazione, un altro ente): i canali scelti passano da un server all'altro, nelle due direzioni o in una sola. È la federazione del TAK Server, versione 2, sulla porta 9001. | takit-stack | in-lavorazione |
+| Flussi di dati (Node-RED) (`flussi`) | Node-RED: flussi disegnati dalla sua pagina per portare sulla mappa i dati di altri sistemi, o i dati della mappa altrove. | Node-RED | in-lavorazione |
+| Hub di ICARO (`hub-icaro`) | La parte server di ICARO (carte, meteo, pianificazione, ICARO Web) su questo server. Lo stack scarica le immagini di una versione rilasciata dal registro del gestore di ICARO, le controlla, le dà il login unico e la mette nei backup. ICARO resta del suo gestore: qui non c'è il suo codice. | ICARO | in-lavorazione |
+| ICARO (`icaro`) | Carte, meteo e pianificazione per gli interventi, con l'app dei volontari. L'Hub è di un altro gestore e gira altrove: lo stack lo fa entrare con il login unico (icona, chi entra, ruoli e attributi di TAK Portal) e prepara i codici per l'Hub. | takit-stack | in-lavorazione |
+| Login unico (Authentik) (`identita`) | Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali. | authentik | in-lavorazione |
+| Ingresso (Caddy) (`ingresso`) | La porta d'ingresso di tutte le pagine: riceve le richieste https, tiene i certificati e le passa al modulo giusto. | Caddy | in-lavorazione |
+| TAK Server (`nucleo-tak`) | Il server TAK ufficiale con il suo database: riceve e distribuisce posizioni, chat e oggetti, firma i certificati dei dispositivi. | TAK Server | in-lavorazione |
+| Portale di arruolamento (TAK Portal) (`portale`) | Dove un volontario chiede l'accesso, un responsabile lo approva e arriva il QR. Gestisce utenti, gruppi, agenzie e nominativi: è l'unico posto da cui si creano. | TAK Portal | in-lavorazione |
+| Posta di servizio (`posta`) | Gli avvisi dello stack mandati direttamente al fornitore di posta, senza passare da altri programmi del server: un modulo che non risponde o torna a posto, un rimedio che lo stack ha premuto da solo, il giro di notte quando ha qualcosa da dire, una copia da guardare, gli aggiornamenti usciti. Con la stessa posta il login manda le email di "Password dimenticata?" e il portale le sue (Locate, l'email ai nuovi utenti, le richieste di accesso). | takit-stack | in-lavorazione |
+| Rete radio (mesh2tak) (`rete-radio`) | Porta sulla mappa TAK le radio LoRa (Meshtastic) attraverso i gateway su Raspberry, e ne gestisce la rete da una pagina: gateway, radio della squadra, copertura, avvisi. | mesh2tak | in-lavorazione |
+| Revisione degli interventi (`revisione`) | Fa rivedere un intervento finito: su una mappa e una linea del tempo, chi era dove e che cosa si è scritto in chat. Legge il database del TAK Server senza poterlo cambiare e conserva gli interventi che si sceglie di salvare. | After action review (takit) | in-lavorazione |
+| Sistema (`sistema`) | Il server e lo stack nel loro insieme: aggiornare lo stack, riavviare il server, preparare un rapporto per l'assistenza. Quello che riguarda un solo modulo sta nella pagina di quel modulo. | takit-stack | in-lavorazione |
+| Sorveglianza (`sorveglianza`) | Ogni cinque minuti misura se i moduli rispondono, come dice la scheda di ciascuno, e controlla il server: disco, memoria, rete, contenitori, riavvii, orologio. Dove la posta è in uso manda un'email quando qualcosa si guasta e quando torna. Quello che sa riparare da sola lo ripara, al massimo tre volte in un giorno. Un modulo nuovo viene sorvegliato da solo. | takit-stack | in-lavorazione |
+| Video (MediaMTX) (`video`) | Riceve e distribuisce video in diretta, per esempio quello di un drone. | MediaMTX | previsto |
 
 ## Chi offre e chi usa ogni interfaccia
 
@@ -64,7 +64,7 @@ Domande aperte:
 
 ### Server centrale (`centrale`, previsto)
 
-Lo stack completo su un server sempre collegato a internet. Corrisponde a quello che oggi fa il server takit con infra-TAK e i programmi di takit.
+Lo stack completo su un server sempre collegato a internet.
 
 Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, sorveglianza, accesso-server.
 

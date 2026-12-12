@@ -30,6 +30,6 @@ case "$INVIO" in
   RIFIUTATA) echo "  Nome utente e chiave sono quelli della pagina \"Posta di servizio\": rifai \"Imposta la posta\" con quelli giusti." ;;
   MITTENTE) echo "  Dal fornitore, l'indirizzo che manda deve essere tra quelli verificati; poi rifai \"Imposta la posta\"." ;;
   NON-SO) echo "  Il login non risponde: guarda la sua pagina, poi riprova." ;;
-  *) echo "  La pagina \"Posta di servizio\" ha \"Manda un'email di prova\": se quella arriva e questa no, mandami il rapporto." ;;
+  *) echo "  La pagina \"Posta di servizio\" ha \"Manda un'email di prova\": se quella arriva e questa no, manda il rapporto a chi cura lo stack." ;;
 esac
 exit 1

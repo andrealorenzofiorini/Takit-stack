@@ -1781,6 +1781,93 @@ minuto la pagina del modulo mostra ancora l'errore di stamattina: Manutenzione, 
 Lezione: uno script che nessuna prova esegue non è provato. Il messaggio di un controllo deve dire il motivo che ha
 visto, non quello che si immagina.
 
+### Seconda installazione, riuscita (5/12/2026, 09:49, stack `2.1.2`, modulo 1.0.0)
+
+Dal registro incollato da Andrea dopo "Aggiorna lo stack": installazione finita, "Legge il database del TAK Server, in
+sola lettura. Canali: 2", posizioni dal 17/11/2026 02:10 al 27/11/2026 13:40 (ora italiana), interventi salvati 0.
+
+- **Il database del 5.8 hardened accetta l'utente di sola lettura dalla rete dello stack** (nome `tak-database`), e le
+  tre tabelle sono quelle lette sul sorgente 5.7.
+- Orari: l'ultima riga (27/11 13:40 italiane, 12:40 UTC) coincide con l'ultimo "Riavvia" del TAK Server di quel giorno
+  scritto in questo diario. Indizio che leggere `servertime` come ora universale sia giusto; non e' ancora una prova
+  con posizioni e chat insieme.
+- **Non ancora visti**: la pagina con tracce e chat vere (quella settimana nessun telefono era collegato), e le
+  carte di fondo. Chiesto ad Andrea; nessun riscontro fino all'11/12.
+
+### La figura nel login (`2.4.3`) e la Revisione 1.1.0 (11/12/2026)
+
+- Andrea: "bisogna aggiornare l'icona che viene mostrata in authentik perche' non e' nello stesso stile delle altre".
+  Mancava del tutto: la pagina compariva con le iniziali. Aggiunta `marca/icone/revisione.svg` e la riga in
+  `ICONE_DELLE_PAGINE` (`2.4.3`); una prova nuova pretende una figura per ogni pagina dietro al login.
+  **Da vedere sul laboratorio**: dopo "Aggiorna lo stack", entro qualche minuto, nella pagina iniziale del login.
+- Alla domanda "hai altri miglioramenti?" proposti cinque punti; Andrea: "Procedi con 1, 2, 3 e 4". Fatti nel
+  repository del modulo, **Revisione 1.1.0** (release dell'11/12, impronta `91cf9505...55784`, uguale a quella del
+  pacchetto rifatto in sessione; scaricata e accettata da `servizi/scarica.py`):
+  1. pagina nei colori del marchio (ardesia e arancio) e iconcina nello stile delle altre;
+  2. prove `PattoConLoStack`: fissano i dati di `/api/salute` e `/api/stato` che `servizi/stato.py` legge;
+  3. forme disegnate sulla mappa (zone, rettangoli, cerchi, linee, percorsi), anche nel KMZ e nel verbale;
+  4. linea del tempo che si ingrandisce fino a due minuti, con la striscia d'insieme per spostarsi.
+- Nello stack non cambia niente: il patto (`FORMATO`) resta 1, e dal 4/12 le versioni dei moduli non si alzano a mano.
+  **Sul laboratorio**: Sistema, "Controlla gli aggiornamenti"; la console propone "Revisione degli interventi 1.1.0";
+  "Aggiorna". Atteso nel risultato: "revisione 1.1.0 scaricata e controllata con la sua release".
+- Provato in sessione: prove del modulo con PostgreSQL vero, pagina in un browser vero su computer e telefono.
+  **Non provato**: forme disegnate da un telefono vero (sono lette come le scrive ATAK secondo quanto si sa del
+  formato; per le ellissi `major` e `minor` sono presi come semiassi, da confermare), carte di fondo, dati veri.
+- Non fatto (punto 5): il repository si chiama ancora `After-action-review-`, con il trattino in fondo.
+
+### La pagina che non si apre dopo l'aggiornamento alla 1.1.0, e l'orario delle posizioni (12/12/2026, `2.4.6` e 1.1.1)
+
+Andrea ha aggiornato la Revisione alla 1.1.0 dalla console (19:16) e ha incollato il registro del modulo: la pagina
+rispondeva `{"errore":"errore non previsto nella pagina della revisione: guarda il registro del modulo"}`, e nel
+registro c'era `FileNotFoundError: [Errno 2] No such file or directory: '/app/pagina.html'`, mentre `/api/salute` e
+`/api/stato` rispondevano 200.
+
+**Causa, errore dello stack dalla prima installazione (4/12)**: `servizi/prepara.sh` toglieva la cartella del programma
+(`rm -rf <dati>/revisione/programma`) e ci metteva quella nuova (`mv`). Il contenitore, acceso, continua a vedere la
+cartella che c'era quando e' partito: tolta, la vede cancellata e vuota. Il programma vecchio, gia' in memoria,
+continuava a rispondere ai controlli; ogni file letto a richiesta (la pagina) mancava. `docker compose up -d` non rifa'
+un contenitore se il suo file dei servizi non cambia, e la versione non c'era scritta. Quindi l'aggiornamento ha detto
+"fatto" con la 1.0.0 ancora in memoria, e il controllo finale ("risponde la versione 1.0.0", "legge il database") non
+ha visto niente di strano: non apriva la pagina e non confrontava la versione con quella installata. Lo stesso era
+successo con la reinstallazione del 5/12 alle 09:49 (fino al primo riavvio del contenitore, se c'e' stato).
+
+**Riprodotto in sessione con il kernel vero**: il programma vero in uno spazio di montaggi suo (`unshare -m`, cartella
+montata in sola lettura come fa Docker), poi le righe di `prepara.sh` della 2.4.5: pagina 500 con lo stesso
+`FileNotFoundError`, `/api/salute` con la versione di prima; dopo un riavvio, pagina 200 e versione nuova.
+
+**Corretto nella `2.4.6`**:
+- `prepara.sh` aggiorna i file dentro la cartella, uno per uno (copia accanto e `mv` sul nome), toglie quelli che la
+  versione non ha, e non toglie mai la cartella;
+- `compose.yaml`: `REVISIONE_VERSIONE` tra le variabili del contenitore (il programma non la legge): cambiata la
+  versione, Docker rifa' il contenitore;
+- `dopo.sh` chiede a `stato.py pronta` se risponde la versione installata e se la pagina si apre; se no fa ripartire il
+  contenitore una volta, e se non basta si ferma con il motivo. "Controlla la revisione" dice lo stesso (codici 4 e 5);
+- il controllo di ogni cinque minuti apre `/` invece di `/api/salute`: una pagina che non si apre rende il modulo
+  fermo, e la guardia lo fa ripartire.
+
+**Provato da capo a fondo in sessione**: release vere scaricate da GitHub, PostgreSQL vero, il "contenitore" con il
+montaggio vero e un Docker finto che lo fa ripartire. Con gli script della 2.4.5 si rifa' lo stato del laboratorio
+(aggiornamento "riuscito", pagina 500); con quelli nuovi la reinstallazione dopo "Aggiorna lo stack" se ne accorge e lo
+fa ripartire (anche nel caso peggiore, senza che Docker rifaccia il contenitore), l'aggiornamento alla 1.1.1 lo stesso,
+e una reinstallazione della stessa versione non fa ripartire niente; la cartella e' sempre la stessa (stesso inode).
+
+**Secondo errore, trovato cercando il primo (mio, del 4/12)**: avevo letto lo schema del TAK Server solo nella V7, dove
+`cot_router.servertime` non ha il fuso. Dalla V8 (2015) ce l'ha, e lo scrive il database (`now()`). La Revisione
+confrontava `servertime` con un orario senza fuso, che PostgreSQL legge con il fuso del database: il database del TAK
+Server ha l'orologio di New York (i suoi registri sono in EST), quindi la finestra delle posizioni cadeva cinque ore
+dopo quella chiesta, mentre le chat (confrontate con istanti) erano giuste. Con la tabella fatta come quella vera e il
+database di prova a New York, le prove della 1.1.0 non trovavano nessuna posizione. **Revisione 1.1.1** (impronta
+`c76a2e60...d910f`, uguale a quella rifatta in sessione): domande con istanti, sessione e ruolo in ora universale,
+`fuso_del_tak` sempre 0. Lo stack (`2.4.6`) non chiede piu' l'ora al TAK Server e toglie `impostazioni.json`.
+
+**Sul laboratorio**: "Aggiorna lo stack" (la console rifa' da sola l'installazione della Revisione, e la pagina si
+apre con la 1.1.0), poi Sistema, "Controlla gli aggiornamenti", "Aggiorna" sulla Revisione (1.1.1). Atteso alla fine:
+"Risponde la versione 1.1.1 e la pagina si apre". **Ancora da vedere**: le carte di fondo, e posizioni e chat vere
+nella stessa finestra.
+
+Lezione: un controllo che guarda solo le risposte del programma non dice che la pagina si apre. E una cartella montata
+in un contenitore non si toglie mai: si aggiorna dentro.
+
 ## La rete radio nei due sensi in laboratorio (`2.1.3` e mesh2tak 1.29.0, dal 5/12/2026)
 
 Mai provata con macchine vere: questa e' la prima prova. Il server takit e il gateway di casa non si toccano (il
@@ -1811,3 +1898,17 @@ Se qualcosa non torna: Rete radio, "Mostra il registro", e sul Raspberry `sudo j
 Per tornare indietro su quel gateway: scheda, "Gestisci il Raspberry", "Chi converte per il TAK Server i dati delle
 radio", "Questo Raspberry, con il suo certificato" (il certificato si carica nella stessa finestra, "Certificato del
 TAK Server").
+
+## I canali scelti da un elenco (`2.4.0`, dal 9/12/2026)
+
+Da provare su takit lab dopo l'aggiornamento:
+
+1. Riepilogo, "Aggiorna tutto". Aspetta cinque minuti (il primo giro di guardia rilegge i canali).
+2. Rete radio, "Certificato per i gateway in ascolto". Atteso: una casella per ogni gruppo `tak_` del portale, con
+   il nome senza `tak_`; niente di segnato la prima volta. Segna il canale di sempre e premi "Procedi". Atteso: come
+   prima, "scrive e legge nel solo canale".
+3. Riapri il pulsante: atteso il canale di prima gia' segnato.
+4. **Piu' canali (mai provato con un TAK Server vero)**: segnane due e premi. Atteso: "scrive e legge nei soli
+   canali ...". Se invece dice "il TAK Server non l'ha registrato", i canali di prima sono rimasti: segnalo, e intanto
+   si usa un canale solo.
+5. Nel portale crea un gruppo nuovo: entro cinque minuti compare tra le caselle.

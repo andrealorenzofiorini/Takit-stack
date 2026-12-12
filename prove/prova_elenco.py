@@ -70,15 +70,20 @@ class FileDiAuthentik(unittest.TestCase):
         self.assertIn("search_mode: cached", fornitore)
         self.assertNotIn("_mode: direct", fornitore)
         self.assertIn("authorization_flow: !KeyOf flusso", fornitore)
-        # il flusso e' solo per gli avamposti. Il suo ingresso e' senza durata: l'esito di un controllo resta in memoria finche'
-        # l'elenco non riparte. Con una durata, nell'avamposto di Authentik 2026.8.3 un controllo rifatto alla scadenza e fallito
+        # il flusso e' solo per gli avamposti. L'esito di un controllo deve restare in memoria finche' l'elenco non riparte.
+        # Con una durata breve, nell'avamposto di Authentik 2026.8.3 un controllo rifatto alla scadenza e fallito
         # per un guasto momentaneo resta in memoria come rifiuto senza scadenza (bind/memory/memory.go: la durata si calcola
         # dall'ingresso di prima, gia' scaduto, e una durata negativa per quella memoria vuol dire "mai")
         flusso = self.voce("authentik_flows.flow")
         self.assertIn("slug: takit-elenco-accesso", flusso)
         self.assertIn("designation: authentication", flusso)
         self.assertIn("authentication: require_outpost", flusso)
-        self.assertIn("session_duration: seconds=0", self.voce("authentik_stages_user_login.userloginstage"))
+        # (9/12/2026) dieci anni, non piu' "senza durata": dalla 2026.11 l'avamposto, se l'ingresso non ha una scadenza,
+        # la memoria la salta ("session cookie has no expiry (session_duration=0), skipping bind cache"). Con dieci anni
+        # l'esito resta finche' l'elenco non riparte, nella 2026.8 e nella 2026.11
+        ingresso = self.voce("authentik_stages_user_login.userloginstage")
+        self.assertIn("session_duration: days=3650", ingresso)
+        self.assertNotIn("seconds=0", ingresso)
         # la password vale anche se e' una chiave personale: sono quelle dei QR di arruolamento del portale
         password = self.voce("authentik_stages_password.passwordstage")
         self.assertIn("- authentik.core.auth.InbuiltBackend", password)
@@ -216,7 +221,9 @@ class LaProva(unittest.TestCase):
                 del sys.modules["ldap3"]
             else:
                 sys.modules["ldap3"] = vecchia
-        return codice, detto.getvalue().strip(), chiamate
+        # l'esito e' l'ultima riga; prima puo' esserci la riga TEMPO (9/12/2026), che resta in self.tutto
+        self.tutto = detto.getvalue().strip().split("\n")
+        return codice, self.tutto[-1], chiamate
 
     def test_fa_le_domande_del_tak_server_con_il_suo_utente(self):
         codice, detto, chiamate = self.lancia()
@@ -246,6 +253,42 @@ class LaProva(unittest.TestCase):
         """Questa prova la usa anche la guardia: un di piu' che non riesce non deve farla sembrare un guasto."""
         codice, detto, _ = self.lancia(senza_membri=True)
         self.assertEqual((codice, detto), (0, "PRONTO 3 Soccorso, Varese"))
+
+    def test_misura_un_controllo_rifatto_dopo_il_primo(self):
+        """(9/12/2026) Dopo che l'elenco ha accettato l'utente di servizio, lo stesso controllo rifatto due volte: se
+        l'elenco risponde dalla memoria dura pochi millesimi di secondo. La riga TEMPO sta prima dell'esito."""
+        codice, detto, chiamate = self.lancia()
+        self.assertEqual(self.tutto, ["TEMPO 0", "PRONTO 3 Soccorso (0 utenti), Varese (0 utenti)"])
+        collegamenti = [x for x in chiamate if x[0] == "collegamento"]
+        self.assertEqual(len(collegamenti), 3)                             # il primo, e due per misurare
+        self.assertEqual(len(set(collegamenti)), 1)                        # stesso elenco, stesso utente, stessa password
+        self.assertEqual(len([x for x in chiamate if x[0] == "chiude"]), 3)
+        # chi vede solo se' stesso e' stato accettato: si misura lo stesso. Un rifiuto o un guasto: niente riga TEMPO
+        self.lancia(utenti=("takit-elenco",))
+        self.assertEqual(self.tutto, ["TEMPO 0", "SOLO-SE-STESSO"])
+        self.lancia(accetta=False)
+        self.assertEqual(self.tutto, ["RIFIUTATO invalidCredentials"])
+        self.lancia(errore=OSError("rifiutata"))
+        self.assertEqual(self.tutto, ["NON-RISPONDE OSError"])
+        # il tempo e' quello del controllo piu' veloce dei due, in millesimi
+        modulo = carica(os.path.join(LOGIN, "servizi", "elenco", "prova.py"), "prova_elenco_tempo")
+
+        class Collegamento:
+            def __init__(self, *a, **k):
+                pass
+
+            def bind(self):
+                return True
+
+            def unbind(self):
+                pass
+        # due controlli: mezzo secondo il primo (un intoppo), 125 millesimi il secondo
+        orologio = iter((10.0, 10.5, 20.0, 20.125))
+        vero, modulo.time.monotonic = modulo.time.monotonic, lambda: next(orologio)
+        try:
+            self.assertEqual(modulo.tempo_di_un_controllo(Collegamento, lambda *a, **k: None), 125)
+        finally:
+            modulo.time.monotonic = vero
 
     def test_dice_che_cosa_non_va(self):
         self.assertEqual(self.lancia(accetta=False)[:2], (5, "RIFIUTATO invalidCredentials"))
@@ -325,6 +368,10 @@ esac
         with open(os.path.join(LOGIN, "servizi", "primo-amministratore.sh")) as f:
             programma = f.read()
         self.assertIn('"$D" exec -e H -e P "$LOGIN_PRIMO" ak shell -c', programma)
+        # (9/12/2026) dalla 2026.11 la password sta in un oggetto a parte, e quella dell'utente non si scrive piu': prima
+        # si prova la strada nuova, poi quelle di prima
+        self.assertLess(programma.index("PasswordDevice.set_password_from_hash(u, h)"), programma.index("u.set_password_from_hash(h)"))
+        self.assertIn("    except ImportError:\n        PasswordDevice = None", programma)
         # una password gia' sua non si tocca: lo decide il programma che gira dentro Authentik
         self.assertIn("elif u.has_usable_password() and not (p and u.check_password(p)):\n    print(\"TAKIT-SCELTA CAMBIATA\")", programma)
 
@@ -497,7 +544,7 @@ esac
         import json as _json
         with open(os.path.join(LOGIN, "modulo.json"), encoding="utf-8") as f:
             scheda = _json.load(f)
-        self.assertEqual([a["id"] for a in scheda["azioni"]][-1], "prova-posta")
+        self.assertEqual([a["id"] for a in scheda["azioni"]][2:], ["prova-posta", "togli-codice", "spegni-codice", "riaccendi-codice"])
         self.assertIn("posta", scheda["usa_se_presente"])
         self.assertNotIn("POSTA_PASSWORD", scheda["segreti"])            # sono della posta: il login non li crea
         with open(os.path.join(LOGIN, "servizi", "compose.yaml"), encoding="utf-8") as f:
@@ -617,10 +664,11 @@ esac
         return {"TAKIT_LOGIN_QUI": f"http://127.0.0.1:{server.server_address[1]}"}
 
     def test_dice_se_l_elenco_risponde_dalla_memoria_o_nel_modo_lento(self):
-        self.risponde("PRONTO 12 tak_Varese")
+        self.risponde("TEMPO 3\nPRONTO 12 tak_Varese")
         r = self.lancia("azioni", "controlla-elenco.sh", **self.login_finto(("cached", "cached")))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("✔ L'elenco risponde dalla sua memoria", r.stdout)
+        self.assertIn("✔ L'elenco di utenti e gruppi risponde: 12 utenti.", r.stdout)      # la riga TEMPO non confonde l'esito
+        self.assertIn("✔ L'elenco risponde dalla sua memoria (un controllo rifatto: 3 millesimi di secondo)", r.stdout)
         self.assertNotIn("per Authentik il file", r.stdout)
         self.assertNotIn("restart", self.chiamate())                       # il pulsante non cambia nulla
         # nel modo lento (anche solo per meta') il pulsante lo dice come errore, e dice dove premere: e' quello che il 18/11/2026
@@ -646,6 +694,69 @@ esac
             self.assertIn("! Non sono riuscito a sapere dal login in che modo lavora l'elenco", r.stdout)
         self.assertNotIn("chiave-della-gestione", r.stdout + r.stderr)
 
+    def test_la_memoria_dell_elenco_si_misura_e_non_si_crede_all_impostazione(self):
+        """(9/12/2026) Sul server di prova, passato ad Authentik 2026.11: l'elenco impostato "cached", la memoria saltata
+        a ogni domanda (840-1067 millesimi di secondo l'una), il login al 98% di un processore. Il controllo guardava
+        l'impostazione e diceva "risponde dalla sua memoria"."""
+        cached = self.login_finto(("cached", "cached"))
+        self.risponde("TEMPO 887\nPRONTO 6 tak_Varese")
+        r = self.lancia("azioni", "controlla-elenco.sh", **cached)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("✔ L'elenco di utenti e gruppi risponde: 6 utenti.", r.stdout)
+        self.assertIn("ERRORE: l'elenco e' impostato per rispondere dalla sua memoria, ma non lo fa", r.stdout)
+        self.assertIn("dura 887 millesimi di secondo", r.stdout)
+        self.assertIn("Nella pagina del login premi \"Aggiorna l'installazione\"", r.stdout)
+        self.assertNotIn("✔ L'elenco risponde dalla sua memoria", r.stdout)
+        self.assertNotIn("restart", self.chiamate())                       # il pulsante non cambia nulla
+        # la soglia: 150 millesimi vanno ancora bene, 151 no; si puo' spostare
+        for tempo, codice in ((0, 0), (150, 0), (151, 1)):
+            self.risponde(f"TEMPO {tempo}\nPRONTO 6 tak_Varese")
+            self.assertEqual(self.lancia("azioni", "controlla-elenco.sh", **cached).returncode, codice, tempo)
+        self.risponde("TEMPO 887\nPRONTO 6 tak_Varese")
+        self.assertEqual(self.lancia("azioni", "controlla-elenco.sh", TAKIT_ELENCO_MEMORIA_MS="1000", **cached).returncode, 0)
+        # una prova che non ha misurato (o una riga TEMPO che non e' un numero) non e' un errore, e non si dice "risponde"
+        for riga in ("PRONTO 6 tak_Varese", "TEMPO tanto\nPRONTO 6 tak_Varese", "TEMPO -1\nPRONTO 6 tak_Varese"):
+            self.risponde(riga)
+            r = self.lancia("azioni", "controlla-elenco.sh", **cached)
+            self.assertEqual(r.returncode, 0, riga)
+            self.assertIn("✔ L'elenco e' impostato per rispondere dalla sua memoria", r.stdout)
+            self.assertNotIn("✔ L'elenco risponde dalla sua memoria", r.stdout)
+        # la guardia (ogni cinque minuti) guarda solo se l'elenco e' pronto: non preme il rimedio per questo, che e' far
+        # ripartire l'elenco e qui non rimedierebbe
+        self.risponde("TEMPO 887\nPRONTO 6 tak_Varese")
+        r = self.lancia("servizi", "elenco/guardia.sh")
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "elenco di utenti e gruppi pronto (6 utenti)"))
+
+    def test_dopo_l_installazione_una_memoria_che_non_risponde_e_un_errore(self):
+        self.risponde("TEMPO 950\nPRONTO 3 tak_Varese")
+        r = self.lancia("servizi", "dopo.sh", TAKIT_ATTESA_MEMORIA="3", **self.login_finto(("cached", "cached")))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("  ✔ Authentik ha applicato il file dell'elenco\n  faccio ripartire l'elenco", r.stdout)
+        self.assertIn("  ✔ L'elenco di utenti e gruppi risponde: 3 utenti.", r.stdout)
+        self.assertIn("  ERRORE: l'elenco e' impostato per rispondere dalla sua memoria, ma non lo fa", r.stdout)
+        self.assertIn("dura 950 millesimi di secondo", r.stdout)
+        self.assertNotIn("✔ L'elenco risponde dalla sua memoria", r.stdout)
+        # prima di dirlo ha riprovato: Authentik applica il file nuovo dell'elenco qualche secondo dopo che lo stack lo scrive
+        self.assertEqual(self.chiamate().count("exec -i -e P"), 1 + 3)
+        self.assertEqual(self.chiamate().count("restart"), 1)                       # l'elenco riparte una volta sola
+
+    def test_dopo_l_installazione_aspetta_che_la_memoria_cominci_a_rispondere(self):
+        """Aggiornando da una versione con l'ingresso senza durata: la prima prova dopo la ripartenza puo' arrivare prima
+        che Authentik abbia applicato il file nuovo. Non e' un errore se poco dopo la memoria risponde."""
+        with open(self.docker) as f:
+            programma = f.read()
+        conta = os.path.join(self.base, "volte")
+        with open(self.docker, "w") as f:
+            f.write(programma.replace(f"cat {self.risposta} 2>/dev/null ;;",
+                                      f'echo x >> {conta}; if [ "$(wc -l < {conta})" -ge 3 ]; then echo "TEMPO 2"; else echo "TEMPO 900"; fi; '
+                                      f"cat {self.risposta} 2>/dev/null ;;"))
+        self.risponde("PRONTO 3 tak_Varese")
+        r = self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached")))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("  ✔ L'elenco risponde dalla sua memoria (un controllo rifatto: 2 millesimi di secondo)", r.stdout)
+        self.assertNotIn("ERRORE", r.stdout)
+        self.assertEqual(self.chiamate().count("restart"), 1)
+
     def test_un_elenco_che_risponde_piano_si_dice(self):
         self.risponde("PRONTO 12 tak_Varese")
         with open(self.docker) as f:
@@ -659,12 +770,14 @@ esac
         self.assertNotIn("e' lento", r.stdout)
 
     def test_dopo_l_installazione_l_elenco_riparte_e_viene_ricontrollato(self):
-        self.risponde("PRONTO 3 tak_Varese")
+        self.risponde("TEMPO 2\nPRONTO 3 tak_Varese")
         r = self.lancia("servizi", "dopo.sh", **self.login_finto(("cached", "cached")))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("✔ L'elenco risponde dalla sua memoria", r.stdout)
         self.assertIn("faccio ripartire l'elenco", r.stdout)
         self.assertIn("L'elenco di utenti e gruppi risponde: 3 utenti", r.stdout)
+        # (9/12/2026) che risponda dalla memoria si dice dopo la ripartenza, col tempo misurato, e non prima
+        self.assertIn("  ✔ L'elenco risponde dalla sua memoria (un controllo rifatto: 2 millesimi di secondo)", r.stdout)
+        self.assertLess(r.stdout.index("faccio ripartire l'elenco"), r.stdout.index("✔ L'elenco risponde dalla sua memoria"))
         # prima riparte (solo lui, non Authentik), poi gli si fa la prima domanda con l'utente di servizio
         righe = [x.strip() for x in self.chiamate().split("\n") if x.startswith(("restart", "exec"))]
         self.assertEqual(righe, ["restart takit-identita-ldap-1", "exec -i -e P takit-identita-server-1 sh -c"])

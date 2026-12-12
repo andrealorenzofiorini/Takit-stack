@@ -107,7 +107,7 @@ class PercorsiAperti(unittest.TestCase):
                 self.assertTrue(self.errori(aperti=cattivi))
 
     def test_il_formato_5_resta_valido_anche_ora_che_le_schede_nuove_nascono_nel_6(self):
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI), (17, (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)))
+        self.assertEqual((controlla.FORMATO, controlla.FORMATI), (18, (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)))
         self.assertIn("sorgente-ufficiale", controlla.USI)
 
 
@@ -450,7 +450,7 @@ exit 0
         self.login = accendi(self, type("Login", (LoginFinto,), {"elenco": ("cached", "cached")}))
         r = self.prepara()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("✔ l'elenco di utenti e gruppi risponde dalla sua memoria", r.stdout)
+        self.assertIn("✔ l'elenco di utenti e gruppi è impostato per rispondere dalla sua memoria", r.stdout)
 
     def test_se_il_login_e_spento_lo_dice_subito(self):
         r = self.prepara(TAKIT_LOGIN_QUI="http://127.0.0.1:9", TAKIT_ATTESA_CHIAVE="50", TAKIT_PAUSA_CHIAVE="5")

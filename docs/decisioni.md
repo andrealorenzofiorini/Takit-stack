@@ -1551,3 +1551,706 @@ rimasto dall'arresto di forza, con dentro un numero di processo che alla partenz
   altro browser e che non vale due volte, password debole rifiutata, password nuova scritta, utente disattivato che
   resta disattivato, nome che non c'è senza email). Non provato: il portale (il laboratorio automatico non ha il TAK
   Server); Authentik 2026.11 (quella del laboratorio vero: il codice letto è lo stesso); tutto questo con Brevo vero.
+
+**Da infra-TAK: il codice per chi amministra e il limite alle password sbagliate: `2.3.0` (7/12/2026).**
+
+- Andrea: "Il nostro stack è meglio o peggio di infratak? Sii il più schietto e sincero possibile". Risposta di
+  Claude: oggi infra-TAK è più affidabile perché usato sul campo e seguito dal suo autore (9.610 prove automatiche
+  contro 1.169, molte più funzioni); lo stack è più adatto al CNSAS ma non provato sul campo, e lo conosce solo Claude.
+  Poi Andrea: "Prendiamo tutto il codice possibile e migliora da infratak allora".
+- Detto ad Andrea: prendere *tutto* il codice non conviene (l'affidabilità di infra-TAK viene dall'uso, non dal
+  codice; il codice portato qui diventa codice nuovo da riprovare; ogni riga in più la conosce solo Claude). Si prende
+  l'esperienza, e il codice dove un pezzo delicato si adatta. Scelte di Andrea: nessuna funzione nuova per la squadra
+  ("Nessuna per ora": niente video, CloudTAK, Federation Hub); il secondo fattore "Sì, per chi amministra".
+- **Errore di Claude, corretto subito**: nel primo elenco aveva messo "pulizia automatica del disco" (c'è dal 19/11,
+  presa da infra-TAK) e "nome e logo CNSAS nel login" (il login ha il marchio takit; lo stemma del Soccorso Alpino
+  Andrea aveva deciso il 26/11 di non metterlo, perché lo stack sarà pubblicato). Aveva guardato lo studio del 18/11
+  invece del codice. Lezione: un elenco di "che cosa manca" si fa sul codice di oggi.
+- Andrea: "Non abbiamo installato fail2ban?". Sì, per l'accesso al server dal terminale (prigione `sshd`, pulsante
+  "Attiva il blocco dei tentativi", scelta del 21/11). infra-TAK usa fail2ban anche per il login, la sua console, le
+  pagine pubbliche di TAK Portal e la 8089. Per il login lo stack usa invece il conto che Authentik tiene già: un
+  blocco di fail2ban sulle porte delle pagine, con Docker, ha bisogno di regole del firewall in più, facili da
+  sbagliare. Pagine pubbliche del portale e 8089: da guardare dopo.
+- Come funziona: `docs/console.md`, "Il codice per chi amministra e il limite alle password sbagliate".
+- Scelte, letto sul sorgente di Authentik 2026.8.7 e 2026.11.0 (uguali in questo):
+  - il passo di fabbrica del secondo fattore (ordine 30) resta com'è: chiede il codice a chi ne ha uno, salta gli
+    altri. Un passo in più (ordine 31) lo fa configurare a chi amministra e non l'ha (`not_configured_action:
+    configure`), deciso da una regola valutata quando il passo arriva (`ak_is_group_member`,
+    `ak_user_has_authenticator`). Un passo uguale per tutti chiederebbe il codice due volte: il "ricordati" del
+    secondo fattore (un biscotto) vale per un passo solo (`stages/authenticator_validate/stage.py`);
+  - Authentik, aprendo il collegamento dell'email di "Password dimenticata?", non fa entrare: il recupero finisce con
+    l'uscita, poi si entra dal login con il codice. Il recupero non scavalca il codice;
+  - il limite: la regola "reputation" di Authentik (`policies/reputation`) con un passo di rifiuto all'ordine 15. Il
+    conto scende di uno a ogni password sbagliata, fino a -5 e non oltre (impostazioni di sistema di Authentik: per
+    questo il limite è di 5 password, non 10 come nel primo giro, dove il login non si fermava mai). Ogni accesso
+    riuscito ridà un punto, fino a +5 (secondo giro del laboratorio: dopo un accesso riuscito, 5 password sbagliate
+    lasciavano il conto a -4 e il login non si fermava): chi è entrato da poco ha fino a 10 tentativi; di fabbrica vale un giorno, qui 30 minuti
+    (`AUTHENTIK_REPUTATION__EXPIRY`). Per nome e non per indirizzo: con il relay il ritorno è mascherato
+    (`moduli/collegamento/relay/relay.sh`) e tutti arriverebbero dallo stesso indirizzo, quindi un blocco per
+    indirizzo fermerebbe tutti per gli errori di uno (vale anche per fail2ban). Chi amministra è escluso: lo
+    protegge il codice, e un blocco sul suo nome sarebbe un modo di chiuderlo fuori;
+  - un interruttore per spegnere il codice, per un guasto (per esempio l'orologio del server sbagliato: i codici
+    dipendono dall'ora). Stessa regola di sempre: chi amministra non deve poter restare chiuso fuori.
+- Non preso: il resto di "Hardened" di infra-TAK (secondo fattore per tutti gli utenti, blocco dopo un periodo di
+  inattività): per i volontari che entrano dal portale con il telefono, sul campo, costa più di quello che protegge.
+- Pubblicata su `main` il 7/12/2026 alle 12:38, su decisione di Andrea ("Sì"), dopo il resoconto con che cosa
+  cambia al primo accesso e che cosa non è provato.
+- Provato (giro 47807418503 sul commit `fd2286c`, Authentik 2026.8.7): 1194 prove al banco; laboratorio automatico con
+  un programma che entra come una persona e calcola i codici come l'app del telefono (`prove/secondo_fattore.py`):
+  akadmin configura il codice dal QR, poi entra solo con il codice giusto (uno sbagliato no); chi non amministra entra
+  con la sola password; dopo cinque password sbagliate il login si ferma per quel nome, anche con quella giusta;
+  akadmin, dopo sei password sbagliate col suo nome, arriva comunque al codice; "Togli il codice di un utente",
+  "Spegni" e "Riaccendi" fanno quello che dicono, e Authentik applica il cambio da solo in pochi secondi. Ci sono
+  voluti tre giri: il primo con una soglia di -10 (il conto non ci arriva mai), il secondo con un accesso riuscito
+  appena prima delle prove (+1). Non provato: Authentik 2026.11 (quella del laboratorio vero: il codice letto è lo
+  stesso), un'app vera su un telefono vero, il relay.
+
+**Il gateway nei due sensi per takit e takit lab insieme: mesh2tak 1.30.0 (7/12/2026).**
+
+- Andrea, 7/12: "Fino a quando chiuderemo la piattaforma di InfraTac e quindi faremo il passaggio allo stack come
+  server ufficiale. La trasmissione e la ricezione da parte del Raspberry devono funzionare in parallelo su entrambi i
+  server." E sui nomi: lo stack (lab.takit.org) si chiama **takit lab**, il server ufficiale di oggi (infra-TAK) si
+  chiama **takit**.
+- Quindi la guida del 5/12 (spostare il gateway di casa sul laboratorio, togliendolo da takit) non vale piu'.
+- Prima della 1.30.0 un gateway trasmetteva alle radio per un server solo, il principale; gli altri ricevevano la
+  copia dei pacchetti e basta. Con la 1.30.0 il Raspberry puo' permettere anche agli altri server di far trasmettere
+  (`--inoltro-trasmette=si`, spento di serie). Tutto in mesh2tak: nello stack non cambia niente (il certificato dei
+  convertitori legge e scrive dalla `2.1.3`).
+- Il gateway di casa: principale resta takit (il Raspberry converte e trasmette per takit come prima, takit non si
+  aggiorna); a takit lab manda la copia e da takit lab accetta pacchetti da trasmettere. Che cosa va in aria lo
+  decide il Raspberry: solo pacchetti TAK, canale della squadra, per gli altri server al massimo il tempo radio
+  impostato (a parte quello di takit: in tutto fino al doppio); lo stesso oggetto arrivato da tutti e due va in aria
+  una volta.
+- Da fare: takit lab con la rete radio alla 1.30.0 e il pulsante del certificato ripremuto; sul Raspberry
+  `sudo bash installa-ponte-meshtastic.sh --inoltro-trasmette=si`. Passi nel documento del progetto
+  "gateway-casa-takit-e-takit-lab".
+- Provato: prove automatiche di mesh2tak con due TAK Server finti (dai due verso le radio, una volta sola lo stesso
+  oggetto, senza permesso niente). Non provato con il Raspberry, le radio e i due TAK Server veri.
+
+**Revisione della 1.30.0 e mesh2tak 1.30.1 (9/12/2026).**
+
+- Andrea, 9/12: "Rivedi il lavoro fatto da opus e dimmi se cambi qualcosa", poi "Fai tutte le correzioni del caso".
+- In mesh2tak 1.30.1: lo stesso oggetto arrivato dai due server nello stesso istante non va piu' in aria due volte
+  (controllo del doppione nello stesso lucchetto della trasmissione); il tempo radio di gateway e altri server
+  insieme non supera il 10% di legge (agli altri il tempo impostato solo fin dove resta spazio: 3 e 3, 8 e 2).
+- Nello stack: solo il commento del pulsante del certificato, che diceva ancora "per un gateway in ascolto il
+  convertitore non trasmette mai".
+- Da sapere, e scritto nella guida: con `--inoltro-trasmette=si` le prove su takit lab non sono piu' silenziose.
+  Quello che si scrive nel canale del certificato va in aria sulle radio vere.
+- Controllato: la regola "una volta sola" tiene anche con i contrassegni che ogni TAK Server aggiunge al messaggio
+  (provato con la libreria vera). Resta non provato con Raspberry, radio e TAK Server veri.
+
+**2.3.1: l'elenco di utenti e gruppi torna a rispondere dalla memoria con Authentik 2026.11 (9/12/2026).**
+
+- Come è venuto fuori. Andrea, 9/12: "Rivedi il lavoro fatto da opus e dimmi se cambi qualcosa". Rileggendo il
+  sorgente di Authentik per la `2.3.0` (limite alle password), nel file dell'avamposto LDAP
+  (`internal/outpost/ldap/bind/memory/memory.go`) le due versioni non sono uguali: nella 2026.8.7 l'esito di un
+  controllo di nome e password va in memoria per `time.Until(scadenza dell'ingresso)`; nella 2026.11.0, prima, c'è
+  "session cookie has no expiry (session_duration=0), skipping bind cache". Lo stack scriveva apposta un ingresso
+  senza durata (`seconds=0`, decisione del 18/11): nella 2026.8 una scadenza che non c'è diventa una durata negativa,
+  che per quella memoria vuol dire "per sempre"; nella 2026.11 vuol dire "non mettere in memoria".
+- Il rapporto del laboratorio vero, mandato da Andrea lo stesso giorno, lo conferma: nel registro dell'elenco quella
+  riga a ogni domanda del TAK Server, ogni controllo dell'utente di servizio da 840 a 1067 millesimi di secondo, il
+  login al 98% di un processore e il suo database al 68%, carico 3 su 4 processori, con sei utenti e nessun telefono.
+  È il sovraccarico del 18/11. Il laboratorio reggeva perché è vuoto.
+- Perché nessuno se n'è accorto: il controllo dello stack ("Controlla l'elenco", il passo dopo l'installazione, la
+  prova di una versione nuova su una copia) guardava l'impostazione (`bind_mode: cached`), non che cosa l'elenco fa.
+  Nello stesso rapporto diceva "✔ L'elenco risponde dalla sua memoria". La prova sulla copia ha dato la 2026.11 per
+  compatibile.
+- Che cosa cambia:
+  - l'ingresso del flusso dell'elenco dura dieci anni (`days=3650`): una scadenza vera e lontana, cioè "in memoria
+    finché l'elenco non riparte", nella 2026.8 e nella 2026.11. Stesso prezzo deciso il 18/11: una password cambiata
+    o una chiave di arruolamento scaduta, per l'elenco, restano buone finché l'elenco non riparte. Non una durata
+    breve (infra-TAK usa un'ora): nella 2026.8 un controllo rifatto alla scadenza e fallito per un guasto momentaneo
+    resta in memoria come rifiuto senza scadenza, e capiterebbe all'utente di servizio. La 2026.11 questo non lo fa
+    più: quando lo stack non girerà più con la 2026.8 una durata più breve si può riprendere in mano;
+  - la prova dell'elenco misura: dopo il primo controllo dell'utente di servizio lo rifà due volte e scrive il tempo
+    del più veloce (riga `TEMPO`). Dalla memoria sono pochi millesimi di secondo; oltre 150 non è memoria
+    (`TAKIT_ELENCO_MEMORIA_MS`). "Controlla l'elenco" e il passo dopo l'installazione lo dicono come errore; la
+    prova di una versione nuova su una copia dà la versione per non compatibile;
+  - il portale, che guarda solo l'impostazione, ora dice "è impostato per rispondere dalla sua memoria".
+- Non cambiato, da decidere: la guardia ogni cinque minuti guarda ancora solo se l'elenco è pronto. Il suo rimedio è
+  far ripartire l'elenco, che qui non rimedierebbe; servirebbe un avviso senza rimedio, che oggi la sorveglianza dei
+  moduli non ha.
+- Da studiare a parte: `updateinterval="60"` nella configurazione del TAK Server. infra-TAK sostiene, citando la guida
+  di configurazione 5.7 e 5.8, che l'unità sia il millesimo di secondo: se è così, il TAK Server non tiene mai in
+  memoria i gruppi e chiede all'elenco a ogni domanda, che è quello che si vede. Era già tra le cose da vedere
+  (`docs/laboratorio.md`, `docs/studio-infra-tak.md`). Va letto sulla guida ufficiale prima di toccarlo.
+- Andrea, 9/12, dopo il resoconto della revisione: "Fai una sola pubblicazione con dentro tutto gli aggiornamenti".
+  Nella stessa versione, quindi:
+  - **chi amministra senza il codice.** Chi amministra e non ha ancora configurato il codice è escluso dal limite
+    alle password e non ha il codice: akadmin, se si entra sempre con un altro nome; tutti, con "Spegni il codice".
+    La proposta fatta ad Andrea era togliere l'esclusione a chi non ha ancora il codice. Scrivendola, non regge:
+    "akadmin" è un nome che conosce chiunque, e cinque password sbagliate ogni mezz'ora lo terrebbero fuori dal
+    login proprio mentre deve entrare per configurare il codice; e con "Spegni il codice", che serve quando qualcosa
+    è già rotto, chi amministra diventerebbe bloccabile. La regola scritta il 7/12 vale di più: "chi amministra non
+    deve poter restare chiuso fuori". L'esclusione resta com'è. Si aggiunge un controllo tra quelli del server
+    (gruppo sicurezza, `vigilanza._codice`): chiede al login chi amministra e chi ha un codice confermato, e dopo un
+    giorno senza lo dice come avviso, per nome, con che cosa fare; lo stesso se il codice resta spento più di un
+    giorno. Guarda e basta;
+  - **il messaggio del blocco**: "al massimo 30 minuti", perché il conto vale dal primo errore e non dall'ultimo;
+  - **Authentik 2026.11 nel laboratorio automatico**: il login sale alla 2026.11 per la strada di chi amministra, e
+    lì si riprovano l'elenco, il codice per chi amministra e il limite alle password.
+- Trovato dal primo giro del laboratorio sulla 2026.11 (48271594344): **dalla 2026.11 la password di un utente non
+  si scrive più sull'utente** (`User.set_password` risponde "Use PasswordDevice.set_password()"; sta in un oggetto a
+  parte, `authentik.stages.password.models.PasswordDevice`). Si era fermato lì il programma di prova, che crea il suo
+  utente. Nello stack lo fa un posto solo: la password scelta per akadmin alla prima installazione
+  (`servizi/primo-amministratore.sh`), che sulla 2026.11 sarebbe rimasta "in attesa" per sempre. Ora prova prima la
+  strada nuova. **Scritto leggendo il sorgente, non provato sulla 2026.11**: quella strada non si percorre finché le
+  installazioni nuove partono dalla 2026.8 (la scheda), e la prova da zero del laboratorio automatico la percorrerà
+  il giorno che la scheda passerà alla 2026.11. Sulla 2026.8 non cambia nulla (provato). Da sapere anche: la 2026.11
+  ha un blocco suo dopo N password sbagliate (`failed_attempts_before_lockout`, spento di fabbrica, e si sblocca solo
+  a mano): non lo usiamo, resta quello della `2.3.0`.
+- Lasciato fuori, e detto ad Andrea: il limite alle password sulla porta dell'arruolamento (8446). Lì nome e password
+  si provano senza limite, e gli errori fatti lì contano per il blocco della pagina del login. Un blocco messo nel
+  flusso dell'elenco finirebbe nella memoria dell'elenco: un rifiuto dato a nome e password giusti resta finché
+  l'elenco non riparte (lo documenta anche infra-TAK), cioè mezz'ora di blocco diventerebbe un blocco senza fine. E
+  nel laboratorio automatico non c'è il TAK Server per provarlo. Serve prima un modo di svuotare quella memoria.
+- Provato (giro 48278109150 sul commit `200ce8d`): 1202 prove al banco; laboratorio automatico, 26 minuti. Sulla
+  2026.8.7: "Controlla l'elenco" dice che risponde dalla memoria, 4 millesimi di secondo; il giro di sorveglianza
+  chiede al login vero chi amministra e chi ha il codice. Poi il login sale alla **2026.11.0** per la strada di chi
+  amministra: la prova sulla copia misura la memoria (4 millesimi) e dà la versione per compatibile; dopo
+  l'aggiornamento l'elenco risponde dalla memoria (nel suo registro "authenticated from session", 0 millesimi,
+  nessun "skipping bind cache"); akadmin configura il codice dal QR, uno sbagliato non entra, chi non amministra
+  entra con la sola password, dopo cinque password sbagliate il login si ferma per quel nome e per akadmin no; la
+  sorveglianza dice "Non ha ancora configurato il codice: akadmin" e poi "Chi amministra ha il codice (1 su 1)".
+  Due giri: il primo si è fermato nel programma di prova (la password dell'utente di prova, vedi sopra).
+- Non provato: il passaggio dalla `2.3.0` alla `2.3.1` su un login già alla 2026.11 con il TAK Server e il portale
+  accesi (è quello che farà il laboratorio vero); la password di akadmin scelta alla prima installazione su una
+  2026.11; l'avviso dopo un giorno intero senza codice (al banco sì, su un server no).
+- Pubblicata su `main` il 9/12/2026, su decisione di Andrea ("Fai una sola pubblicazione con dentro tutto gli
+  aggiornamenti"), dopo il giro riuscito.
+- **Confermata sul laboratorio vero il 10/12/2026** (due rapporti mandati da Andrea, 18:55 e 18:58 UTC, stack
+  `0cac84b`, cioè la `2.4.0` che la contiene; Authentik 2026.11, TAK Server e portale accesi). "Aggiorna tutto" delle
+  16:57 UTC: login reinstallato in 19 secondi, collaudo 12 su 12. Poi: "✔ L'elenco risponde dalla sua memoria (un
+  controllo rifatto: 3 millesimi di secondo)"; nel registro dell'elenco ogni controllo dell'utente di servizio è
+  "authenticated from session" in 0 millesimi, nessun "skipping bind cache"; a cinque minuti dall'avvio il login
+  lavora al 2% di un processore e il suo database al 2% (il 9/12: 98% e 68%), carico 0,86; il TAK Server risponde
+  al portale in 0,0-0,1 secondi (il 9/12: 0,6-0,9). Era il "non provato" di questa versione: l'aggiornamento su un
+  login già alla 2026.11 con TAK Server e portale accesi. Il primo dei due rapporti è di un minuto dopo un riavvio
+  del server (chiesto da Andrea dalla console alle 18:52, dopo il nucleo nuovo del sistema installato la mattina):
+  lì il carico e i "CHIUSO" del TAK Server sono quelli dell'avvio, non un guasto. Misurato a cinque minuti
+  dall'avvio e senza telefoni: sotto carico vero resta da vedere.
+
+**I canali scelti da un elenco: `2.4.0` (9/12/2026), sul ramo `canali-a-scelta`.**
+
+- Andrea, 9/12, davanti a "Certificato per i gateway in ascolto": "non posso scegliere il/i gruppi da assegnare da un
+  elenco a discesa? e poterli modificare nel tempo?".
+- Che cos'e': nei campi `canali` la pagina mostra una casella per ogni canale che esiste, piu' una riga per uno che
+  non c'e' ancora. I canali che esistono sono i gruppi `tak_` del login (TAK Portal), senza i ruoli: li rilegge il
+  giro di guardia con la chiave con cui lo stack gestisce il login (`strumenti/canali.py`); il servizio web la chiave
+  non la vede. Formato 17 delle schede: `"ricorda": true` su un campo `canali`.
+- La rete radio: il pulsante del certificato accetta piu' canali (la stessa opzione di `certmod` ripetuta) e
+  ritrova segnati quelli dell'ultima volta riuscita. Ripremuto, li sostituisce.
+- Scelte fatte scrivendola:
+  - caselle e non un menu a discesa: se ne scelgono piu' d'uno, e su un telefono un menu a scelta multipla si usa
+    male;
+  - l'elenco si rilegge ogni cinque minuti e non all'apertura del pulsante: chi serve la pagina non ha la chiave del
+    login, e non la deve avere. Per un gruppo appena creato resta la riga da scrivere;
+  - "ricorda" lo chiede la scheda, campo per campo: nella federazione ogni volta si parla di un altro server, e
+    ritrovare segnati i canali di quello di prima sarebbe sbagliato;
+  - un modulo alla volta: "Crea il certificato per un programma" e Node-RED restano con un canale scritto a mano.
+- Provato: prove al banco (login finto, pagina aperta in un browser con un elenco finto); nel laboratorio automatico
+  l'elenco letto dal login vero. **Non provato: piu' canali su un TAK Server vero** (`certmod -g A -g B`: lo dice la
+  guida, qui non c'e' un TAK Server per provarlo). Se il TAK Server lo rifiuta il pulsante si ferma e i canali di
+  prima restano: con un canale solo il comando e' quello di sempre.
+- In `main` dal 9/12 sera: Andrea, "Cerchiamo di non avere troppi rami aperti. Quelli conclusi direi che possono
+  tornare nel principale".
+- **Per il ramo `hub-icaro`** (ancora aperto, di un'altra sessione): anche li' c'e' un "formato 17" delle schede,
+  per un'altra cosa (`pagina.altre`). Il 17 adesso e' questo, dei canali ricordati: al rientro in `main` quello di
+  `hub-icaro` diventa il **18** (`strumenti/controlla.py`, la sua scheda, le sue prove e `contratto-moduli.md`).
+
+**I rami: pochi e corti (9/12/2026).**
+
+- Andrea, 9/12: "Cerchiamo di non avere troppi rami aperti. Quelli conclusi direi che possono tornare nel
+  principale, no? O e' meglio lasciare molti rami come stiamo facendo ora?".
+- Regola: un ramo per un lavoro non finito; quando e' provato e Andrea lo decide entra in `main` e **il ramo si
+  cancella subito**. Un ramo gia' entrato che resta non serve a niente e fa credere che ci sia lavoro in sospeso; due
+  rami aperti a lungo finiscono per pestarsi (vedi sopra: due "formato 17").
+- Da una sessione di Claude un ramo non si puo' cancellare (GitHub lo rifiuta su quel collegamento: per questo si
+  erano accumulati). Li toglie GitHub da solo, a ogni arrivo in `main` (`.github/workflows/rami.yml`): i rami il cui
+  ultimo commit e' gia' nella storia di `main` e ha piu' di dodici ore (uno appena aperto non si tocca), e quelli
+  scritti in `.github/rami-superati.txt` con il loro ultimo commit (lavoro entrato in `main` per un'altra strada).
+  Un ramo tolto per sbaglio si riapre spingendolo di nuovo.
+- Il 9/12 vanno via cosi': `collegamento`, `da-infratak`, `due-uno`, `guida`, `posta-moduli`, `rete-radio-due-sensi`,
+  `rifiniture`, `tre-zero` (tutti in `main`), `canali-a-scelta` e `rete-radio-ascolto-legge` (superati: le due
+  modifiche del secondo sono in `main` dalla `2.1.3`). `elenco-memoria` al primo arrivo in `main` dopo dodici ore.
+  Resta `hub-icaro`, che ha lavoro suo. In mesh2tak lo stesso file toglie i rami di prova `prove/...` gia' pubblicati.
+- Nel laboratorio automatico l'elenco dei rami provati torna a essere solo `main`: chi apre un ramo di lavoro
+  aggiunge il suo nome, e lo toglie quando entra.
+
+**Dopo "Riaccendi il codice" il login puo' metterci tre minuti (9/12/2026, sera).**
+
+- Portando la `2.4.0` in `main` il laboratorio automatico si e' fermato due volte di fila al passo del codice per chi
+  amministra, fase "riacceso": dopo 120 secondi akadmin entrava ancora con la sola password. A mezzogiorno, con lo
+  stesso codice, erano bastati 56 secondi. Con un'attesa piu' lunga (`prove/secondo_fattore.py`, fino a otto minuti,
+  e dice quanto ci ha messo): **175 secondi**, poi tutto il giro e' passato, canali compresi. Non era un guasto dei
+  canali: e' Authentik che applica il file quando gli pare.
+- Il pulsante diceva "in pochi secondi": ora dice che puo' metterci fino a tre minuti e che fino ad allora si entra
+  ancora senza codice. Da guardare, per chi cura il login: se tre minuti sono troppi dopo un guasto, serve un modo
+  per farglielo applicare subito.
+
+**2.4.1 (pubblicata l'11/12/2026, preparata sul ramo `in-attesa`): il rapporto dice che cosa scrive il TAK Server di `updateinterval`; via la riga "Oggi" dalle schede (10/12/2026).**
+
+- Andrea, 10/12, sui due punti rimasti dalla revisione del 9/12: "Non so su che base scegliere quei due punti". Scelto
+  da Claude, con le ragioni, e accettato: il limite alle password sulla porta dell'arruolamento (8446) si rimanda a
+  prima di spegnere infra-TAK, con le prove dei telefoni (corretto male blocca gli arruolamenti fino a un riavvio
+  dell'elenco); `updateinterval` non si tocca finché non si sa l'unità, perché cambiarlo ritarda l'arrivo ai
+  telefoni di un cambio di gruppo, e oggi ogni domanda all'elenco costa zero (login al 2%).
+- Il rapporto per l'assistenza riporta le righe dello schema del TAK Server (`CoreConfig.xsd`, accanto a
+  `CoreConfig.xml`) che parlano di `updateinterval`. Legge e basta; se lo schema non c'è lo dice.
+- Andrea: "Ok teniamo lì pronta questa modifica, vediamo se ce ne sono altre da far uscire assieme". Tenuta
+  sul ramo `in-attesa`, provata al banco, fino alla pubblicazione (in fondo a questa voce). Il laboratorio automatico non ha il TAK Server, quindi
+  lì quella riga dirà solo che lo schema non c'è.
+- Nello stesso messaggio: "C'è anche la parte scheda e dettagli tecnici da rivedere, dentro ci sono continui
+  raffronti e rimandi con infra tak. Che non hanno senso su una release pubblica". Guardato che cosa la console
+  mostra davvero di un modulo: l'unico posto era la riga **"Oggi"** dei "Dettagli tecnici" ("Oggi lo fa infra-TAK."
+  più una nota), che veniva dalla voce `oggi` di ogni scheda: chi faceva quel lavoro sul server takit in funzione.
+  Serviva a noi per il passaggio; a chi installa lo stack altrove non dice niente, e in tre schede c'erano nomi,
+  date e indirizzi nostri.
+  - **Tolta la voce `oggi`**: dalle 17 schede, dalla pagina, dallo stato che la console dà alla pagina, dal quadro
+    (`docs/quadro.md`, via la colonna "Oggi lo fornisce") e dalla scheda di un modulo nuovo. Il formato delle schede
+    resta 16: una scheda scritta prima (un'estensione) può averla ancora, viene accettata e non si guarda.
+  - Restano "Che cos'è", "Da dove viene" (progetto, come lo si usa, licenza: sono la provenienza, e vanno dette),
+    "Dati nei backup", "Segreti".
+  - Tolti anche: il confronto con infra-TAK dalla descrizione del profilo `centrale`; "preso da collega-icaro.sh di
+    Takit-admin" dalla provenienza di ICARO; `pc-andrea` come esempio di nome di una chiave (ora `pc-ufficio`); il
+    dominio `takit.org` come esempio nella domanda di `installa.sh` e in un errore (ora `tak.example.org`).
+  - Una prova tiene pulite schede, profili e quadro: niente infra-TAK, console di prima, nomi di persone, "deciso
+    con".
+  - **Non toccato, e detto ad Andrea**: i commenti nel codice e le intestazioni di provenienza (dove c'è codice
+    adattato da infra-TAK vanno tenute: lo chiede la licenza, vedi `docs/provenienza.md`); i documenti in `docs/`
+    (questo diario, `laboratorio.md`, `studio-infra-tak.md`, la storia dentro `console.md`, `architettura.md`,
+    `tappe.md`): sono la storia del lavoro, pieni di rimandi a infra-TAK, al laboratorio e alle decisioni. Per una
+    pubblicazione vanno separati dalla guida per chi installa: è un lavoro a parte, da decidere.
+  - Le note tolte, perché non si perdano (com'era il server takit in funzione per ogni modulo, al 10/12/2026):
+
+  | Modulo | Chi lo faceva | Nota |
+  |---|---|---|
+  | `accesso-server` | nessuno | Sul server in funzione l'accesso dal terminale si imposta a mano. |
+  | `carte-offline` | nessuno | Non esiste. È uno dei due moduli che mancano rispetto all'obiettivo 'con o senza rete dati'. Va chiarito con il gestore di ICARO che cosa copre già l'app. |
+  | `collegamento` | nessuno | Deciso con Andrea il 2/12/2026: lo stesso stack e lo stesso file di installazione per un server fisso e per una macchina portatile; questo modulo si accende solo dove serve. Fatto come il Connectivity di infra-TAK, da cui vengono lo schema del relay e le classi di rete (docs/provenienza.md). Provato nel laboratorio automatico con un relay finto; mai con un relay vero. |
+  | `copie` | takit | Sul server in funzione c'è la copia di Takit-admin verso Cloudflare R2, con un elenco fisso di cose da copiare. Questa legge le schede. |
+  | `federazione` | nessuno | Sul server takit la federazione non è accesa. |
+  | `flussi` | infra-TAK | Node-RED installato dalla console infra-TAK. Il flusso degli elicotteri scrive sul canale Elicotteri con un certificato dedicato. |
+  | `icaro` | takit | Sul server takit il collegamento al login l'ha creato collega-icaro.sh di Takit-admin il 15/11/2026 (funziona dal 16/11). Questo modulo fa lo stesso dalla console. |
+  | `identita` | infra-TAK | Authentik con il suo collegamento LDAP, installati dalla console infra-TAK. L'indirizzo pubblico va rilevato dal server. |
+  | `ingresso` | infra-TAK | Caddy installato e configurato dalla console infra-TAK; le nostre righe stanno sotto il marcatore dei blocchi aggiunti. |
+  | `nucleo-tak` | infra-TAK | TAK Server 5.8 installato come pacchetto di sistema (non in Docker), in /opt/tak. Nello stack nuovo andrà in Docker: è un passaggio da provare. |
+  | `portale` | infra-TAK | TAK Portal installato dalla console infra-TAK, su takportal.takit.org. ICARO dipende dagli attributi che scrive sugli utenti. |
+  | `posta` | infra-TAK | Email Relay di infra-TAK verso Brevo. I nostri programmi oggi passano da un indirizzo interno di Guard Dog: è il primo filo da tagliare. |
+  | `rete-radio` | takit | mesh2tak: pagina della rete su meshtastic.takit.org e un gateway a casa, accanto a infra-TAK. Dalla 1.21.0 mesh2tak si installa anche dentro lo stack, con questo modulo. |
+  | `revisione` | nessuno | Sul server takit non c'è: le posizioni restano nel database del TAK Server e nessuno le riguarda. |
+  | `sistema` | takit | Sul server in funzione c'è la console 1.4 di Takit-admin (admin.takit.org), che lancia gli script elencati in catalogo.json. Questa console, che legge le schede dei moduli, gira solo in prova. |
+  | `sorveglianza` | takit | Sul server in funzione c'è la sorveglianza di Takit-admin, con un elenco fisso di cose da guardare. Questa legge le schede. |
+  | `video` | infra-TAK | Disponibile come modulo della console infra-TAK. Se e come è usato oggi va rilevato dal server. |
+
+- Sui documenti, Andrea (10/12): "Fai come è meglio". Deciso: **l'uscita pubblica del repository è un lavoro a parte**,
+  non di questa versione. Non cambia niente di ciò che gira su un server, e una copia pulita fatta adesso sarebbe
+  vecchia il giorno della pubblicazione. Misurato su `ec83bcc`: la storia dei commit non si può pubblicare (92 righe
+  dei messaggi di 187 commit nominano Andrea o infra-TAK), quindi il repository pubblico sarà nuovo, fatto da una
+  copia pulita, e questo resta privato; documenti di sola storia da non copiare (questo diario, `laboratorio.md`,
+  `studio-infra-tak.md`, `tappe.md`, `laboratorio-automatico.md`); documenti misti da riscrivere come guida
+  (`console.md`, `architettura.md`, `README.md`, `installazione.md`); 52 righe di commento in 32 file di codice che
+  nominano Andrea; `provenienza.md` e le intestazioni di provenienza restano. Servirà un programma che fa la copia e
+  controlla che non restino nomi, il dominio del laboratorio e rimandi al server di oggi. Da fare con le prove prima
+  di spegnere infra-TAK.
+- Regola da adesso: nei testi che la console mostra (schede, profili, pagina, risultati dei pulsanti) niente nomi di
+  persone, niente infra-TAK, niente server takit di oggi. La storia va in questo diario.
+- Andrea, 10/12 sera: "Ci sono altre cose da aggiungere prima della nuova versione? Facciamo tutto e pubblichiamo".
+  Aggiunte tre cose piccole, tutte venute dai rapporti di questi giorni, e nient'altro:
+  - **il rapporto dice se il server è appena partito.** Il primo rapporto del 10/12 era di un minuto dopo un riavvio:
+    carico 10, TAK Server "CHIUSO" perché stava ancora partendo; è servito un secondo rapporto per sapere che non
+    era un guasto. Sotto i dieci minuti dall'accensione lo scrive in testa al file e nel risultato del pulsante;
+  - **i testi dicono "a chi cura lo stack"**, non "mandami" (nove risultati di pulsanti) né "allegalo alla
+    conversazione" (il rapporto): erano scritti per questa conversazione, non per chi installa lo stack altrove;
+  - **la chiave segreta del login, per le installazioni nuove, ha 64 caratteri** invece di 48: Authentik (Django) a
+    ogni avvio scrive nel registro un avviso di sicurezza sotto i 50 ("security.W009"). Non era debole, ma chi legge
+    quel registro non lo sa. Su un server già installato la chiave **non si cambia** (cambiarla butta fuori chi è
+    entrato): lì l'avviso resta, ed è innocuo.
+- Lasciato fuori anche stavolta: un avviso senza rimedio nella guardia per una memoria dell'elenco che smette di
+  rispondere (oggi lo dicono l'installazione, "Controlla l'elenco" e la prova di una versione nuova); il limite
+  sulla 8446; `updateinterval` (si aspetta la riga nuova del rapporto).
+- Dal laboratorio automatico (giro 48635940307, fallito): **la prova di una versione nuova su una copia poteva
+  fallire a caso** con "la copia del database non si carica". Non c'entrano le modifiche di questa versione: un
+  database nuovo, mentre si prepara, accende per qualche secondo un PostgreSQL provvisorio che risponde solo dalla
+  porta interna; la prova chiedeva "sei pronto?" da lì, cominciava a caricare e il provvisorio le si spegneva sotto.
+  Ora lo chiede dalla rete (`pg_isready -h 127.0.0.1`), dove risponde solo quello definitivo, e se il caricamento
+  fallisce dice la riga dell'errore (senza i dati). Su un server vero voleva dire una prova "non si è potuta fare"
+  ogni tanto, da ripremere.
+- Dalle prove automatiche (giro 48635940115, fallito): una prova del rapporto cercava le due parole "appena
+  partito" in tutto il file, e il rapporto riporta anche il titolo dell'ultima modifica dello stack, che quella
+  volta le conteneva. Solo la prova era sbagliata: ora cerca la riga dell'avviso.
+- **Pubblicata l'11/12/2026 alle 07:41 UTC** (commit `ce3a4c1`; le prove automatiche su `main` sono passate). Andrea, il 10/12: "Ci sono altre cose da aggiungere prima della nuova versione? Facciamo
+  tutto e pubblichiamo". Prima: 1224 prove al banco; laboratorio automatico passato (giro 48641594660, sul commit
+  `bbfa907`: installazione da zero con la chiave lunga 64 caratteri e senza l'avviso W009, prova su una copia e
+  aggiornamento del login alla 2026.11.0, elenco dalla memoria in 2-4 millesimi di secondo). Non provato dal
+  laboratorio, che non ha il TAK Server: la riga del rapporto su `updateinterval` (lì dice solo che lo schema non
+  c'è); la dirà il primo rapporto fatto sul laboratorio vero.
+
+**2.4.1 confermata sul laboratorio vero; `updateinterval` è in secondi e resta a 60 (11/12/2026).**
+
+- Rapporto di Andrea delle 08:22 UTC, stack `1fc454c`. "Aggiorna tutto" in 6 minuti: backup, stack dalla 2.4.0 alla
+  2.4.1, installazione rifatta da sola di login, TAK Server e portale, collaudo 12 moduli e 12 prove su 12. Elenco
+  dalla memoria in 3 millesimi di secondo ("authenticated from session", `took-ms` 0), login al 2% di un processore,
+  il TAK Server risponde al portale in 0,0 secondi, nessun processo fermato per memoria.
+- La "cosa da guardare" del giro è l'avviso che la versione ha rifatto l'installazione del TAK Server (ripartito
+  alle 08:18:52, di nuovo in ascolto alle 08:19:33). **Causa: una riga di testo** ("mandami" diventato "a chi cura
+  lo stack") in `moduli/nucleo-tak/servizi/per-i-servizi.sh`: ogni file cambiato in `servizi/` fa rifare
+  l'installazione. Claude non l'aveva detto ad Andrea prima di pubblicare. In laboratorio non c'erano telefoni; su
+  un server in uso sarebbero stati due-cinque minuti di telefoni scollegati per un ritocco di testo. Regola per
+  ogni sessione: un ritocco di solo testo dentro `moduli/nucleo-tak/servizi/` si tiene per una versione che fa
+  già ripartire il TAK Server, e prima di pubblicare si dice ad Andrea se la versione lo fa ripartire.
+- **`updateinterval`**: la riga nuova del rapporto non dà l'unità. Lo schema del 5.8 dice solo
+  `<xs:attribute name="updateinterval" type="xs:int" use="optional"/>`, senza spiegazioni: Claude aveva detto che
+  il rapporto l'avrebbe data, e non è così. L'unità è stata letta sul sorgente del TAK Server 5.7-RELEASE-14 (il
+  5.8 non è pubblicato; la riga dello schema è la stessa): `LdapAuthenticator.java` passa il valore a
+  `setUpdateIntervalSeconds`, e `AbstractAuthenticator.java` programma il controllo con
+  `scheduleWithFixedDelay(auth, 0, updateIntervalSeconds, TimeUnit.SECONDS)`; senza valore sono 300 secondi.
+  Quindi **sono secondi**: 60 vuol dire che i gruppi di ogni utente collegato si rileggono ogni minuto. Quello che
+  sostiene infra-TAK (millesimi di secondo) non trova riscontro nel sorgente. **Non si cambia**: un cambio di
+  gruppo arriva ai telefoni entro un minuto e ogni domanda all'elenco costa pochi millesimi.
+- Da fare alla prossima versione che fa già ripartire il TAK Server, non prima: togliere dal rapporto la riga
+  dello schema su `updateinterval` (non dice niente); far dire al rapporto "appena partito" anche quando è un
+  modulo a essere ripartito da meno di dieci minuti (questo rapporto è stato preso 4 minuti dopo la ripartenza del
+  TAK Server, con il server acceso da 13 ore: l'avviso non è comparso, e il carico di 2,4 era quello dell'avvio).
+
+**2.4.2 (pubblicata l'11/12/2026, preparata sul ramo `certificato-maschera`): il pulsante del certificato lancia
+mesh2tak con la maschera normale; il convertitore non partiva sul laboratorio vero.**
+
+- **Che cosa è successo.** Prima prova vera del gateway di casa nei due sensi con takit lab (mesh2tak 1.30.1 sul
+  Raspberry e sul server). Il Raspberry ha aperto il collegamento alle 09:53; sul server la scheda è rimasta "non
+  risponde" per un'ora e mezza. Nel registro di `mesh2tak-rete-converte@casa`: `Failed to execute
+  /opt/mesh2tak-rete/convertitore/venv/bin/python: Permission denied`, `status=203/EXEC`, 530 ripartenze.
+- **Causa.** `moduli/rete-radio/azioni/certificato-ascolto.sh` ha `umask 077` (giusto per i suoi file) e con quella
+  maschera lanciava `certificato-convertitore` di mesh2tak, che alla prima volta installa anche le librerie del
+  convertitore (`python -m venv` e `pip`). Le librerie nascevano 700/600 di root; il convertitore gira con un utente
+  senza privilegi e non poteva nemmeno entrare nella cartella. Nello stack il certificato viene sempre prima del
+  primo gateway convertito, quindi le librerie nascevano **sempre** così: la conversione nel server non era mai
+  partita su un server vero dello stack. Accanto a infra-TAK lo stesso comando si lancia a mano con la maschera
+  normale, e lì funziona.
+- **Perché non si era visto.** Il laboratorio automatico non ha il TAK Server, quindi non preme quel pulsante; le
+  prove di mesh2tak usano un interprete finto al posto delle librerie scaricate. Nessuna prova faceva partire il
+  convertitore con il suo utente dopo un'installazione fatta dallo stack.
+- **Correzione, in due posti, ognuno per la sua parte.** In mesh2tak **1.30.2**: i permessi li decide il programma
+  e non chi lo lancia (`umask 022` all'inizio di ogni comando di root; quello che è riservato aveva già i permessi
+  scritti file per file), e a ogni preparazione del convertitore le librerie tornano leggibili (ripara i server già
+  installati così, all'aggiornamento). Nello stack, questa versione: il pulsante lancia mesh2tak con la maschera
+  normale, così vale anche con un mesh2tak di prima della 1.30.2. Lo stack non tocca le cartelle di mesh2tak.
+- **Sul laboratorio vero**, intanto, a mano: `chmod -R go+rX /opt/mesh2tak-rete/convertitore/venv` e riavvio del
+  servizio; `systemctl is-active` risponde `active` (11:30).
+- Questa versione cambia un file in `azioni/` e la prova: non rifà nessuna installazione e non fa ripartire il TAK
+  Server.
+- mesh2tak `v1.30.2` pubblicata l'11/12 (commit `61eb049`): prove su GitHub passate, 224 controlli
+  dell'installatore, file della release controllati con SHA256SUMS e uguali alla costruzione locale. Server
+  `455f8cda39225b67708fdf093a733541f5f271a311abffa962e41885ca11a0c2`. Sul laboratorio vero va ancora installata
+  ("Aggiorna il server" dalla pagina della rete): fino ad allora tiene la correzione fatta a mano.
+- Prove di questa versione: `prova_rete_radio` (27, tutte), tutte le prove in locale (1225, fallisce solo
+  `prova_collaudo...test_il_file_resta_da_scaricare_anche_se_il_collaudo_non_passa`, che è di questo ambiente e su
+  GitHub passa), Prove su GitHub passate sul ramo. Non provata sul laboratorio vero.
+- **In `main` l'11/12 alle 12:50, su richiesta di Andrea** ("Unisci i rami e pubblica gli aggiornamenti"). Il ramo
+  si toglie da solo.
+- **Chiesto da Andrea l'11/12 (11:50): "le funzionalità devono essere complete su ogni server".** Un gateway
+  collegato a due server deve offrire tutto su tutti e due (radio da lontano, gestione del Raspberry), non solo sul
+  principale. È lavoro di mesh2tak (prossima versione, la 1.31.0), non dello stack: lo permette il Raspberry con un
+  suo comando, come per la trasmissione.
+- **Resta da fare, se Andrea lo chiede:** "Mostra il registro" di Rete radio non mostra il registro dei
+  convertitori (`mesh2tak-rete-converte@NOME`): con quelle righe la causa si leggeva dalla console, senza terminale.
+- Il laboratorio automatico sulla 2.4.2 in `main` (`9393059`) si è fermato al passo "Codice per chi amministra":
+  subito dopo "Spegni il codice" il login ha risposto **500** a un accesso, mentre applicava i file nuovi, e lo
+  script della prova non lo metteva in conto (aspettava solo la pagina giusta). Non c'entra con la 2.4.2, che cambia
+  il pulsante del certificato. `prove/secondo_fattore.py`: dentro l'attesa un 500 del login vuol dire "non ancora
+  pronto" e si riprova; fuori dall'attesa resta un errore.
+
+**mesh2tak 1.31.0: un gateway con due server, tutti e due con tutte le funzioni (11/12/2026).**
+
+- Chiesto da Andrea alle 11:50 ("le funzionalità devono essere complete su ogni server") e confermato alle 12:50
+  ("Fai tutto. Unisci i rami e pubblica gli aggiornamenti"). È tutto in mesh2tak: **nello stack non cambia niente**.
+- Come: se il Raspberry lo permette (`--inoltro-completo=si`, spento di serie), per l'altro server il gateway è un
+  gateway normale i cui dati converte il server, cioè quello che lo stack sa già fare. Lo stack gli pubblica
+  l'indirizzo `meshtastic-NOME` come a ogni gateway (`pagine.json`). Restano del server principale il certificato
+  del TAK Server del gateway, chi converte e l'elenco degli altri server.
+- Un gateway che sullo stack era "in ascolto" va tolto dalla pagina della rete e poi, tra quelli tolti, "Lascia
+  rientrare": dalla 1.31.0 rientra come chiede adesso (gateway normale), non com'era quando è stato tolto.
+- Pubblicata: `v1.31.0`, commit `2d8f61f`. GitHub 812 prove (con sshd e Caddy veri), 231 controlli
+  dell'installatore, file della release controllati con SHA256SUMS e uguali alla costruzione locale. Server
+  `da8d0e1017df32687efae8df219e066de84e30c5daae971f2c9dfb9d94ee44ea`.
+- **Non provato sul vero.** In particolare sul laboratorio vero non è mai stato approvato un gateway normale
+  (finora solo "in ascolto"): è la prima cosa da guardare quando Andrea segue la guida
+  (`claude/gateway-casa-takit-e-takit-lab.md` nel progetto).
+- La 2.4.2 è in `main` (`bc722d3`): Prove e laboratorio automatico passati al secondo giro (il primo si era fermato
+  sul 500 del login, vedi sopra).
+
+**Etichette e release su GitHub per ogni versione (11/12/2026).**
+
+- Andrea: "ho visto che su github nemmeno takit stack ha una release, corretto?" (lo aveva appena letto di ICARO).
+  Era così: zero etichette, zero release; il numero stava solo in `console/takit_console.py`. Poi: "si cerchiamo di
+  essere il più a posto e puliti possibili su github", e sulla proposta di farlo fare a GitHub: "procedi con la 1".
+- Da una sessione di Claude le etichette non si possono spingere (il collegamento con GitHub risponde 403; i rami
+  sì). Lo fa `.github/workflows/versioni.yml`, come `rami.yml` per i rami: quando in `main` arriva un numero di
+  versione che non ha ancora la sua release, mette l'etichetta `vX.Y.Z` sul commit arrivato e crea la release con
+  il testo della voce di quella versione in `docs/novita.md` (file nuovo, con le voci dalla 2.0.0). Una release che
+  c'è già non si tocca; niente alfa e beta. A mano, con un commit, crea quella di una versione passata.
+- **Regola per ogni sessione, che si aggiunge alla numerazione**: nello stesso commit che cambia `VERSIONE` si
+  scrive la voce in `docs/novita.md` (in alto, `## X.Y.Z (data)`), senza nomi di persone e senza rimandi ad altri
+  prodotti o server, e dicendo se la versione fa ripartire il TAK Server. Una prova al banco fallisce se la voce
+  della versione di adesso manca (`prove/prova_novita.py`).
+- Non cambia niente sui server: "Aggiorna tutto" prende ancora l'ultimo commit di `main`. Far aggiornare i server
+  all'ultima etichetta invece che all'ultimo commit è un lavoro a parte, da fare prima dell'uscita pubblica e da
+  provare in laboratorio: toglierebbe anche l'avviso "c'è una versione nuova" per i commit di soli documenti.
+- Il numero non cambia (resta 2.4.2): non cambia niente che gira su un server.
+
+**Repository riordinato (11/12/2026).** Andrea: "puliamo e aggiorniamo anche il repository". Solo documenti:
+
+- `README.md`: via il numero di versione scritto a mano (era fermo a "2.3.x"): rimanda alle release e a
+  `docs/novita.md`; aggiunti i lavori che GitHub fa da solo, il repository del programma della Revisione, le novità
+  e i due documenti dei primi giorni nell'indice.
+- `docs/architettura.md` era fermo al 24/11: diceva che il nucleo lo installava un altro prodotto e che il motore
+  "sarà" a Docker Compose. Riscritte le parti rimaste indietro (gruppi dei moduli, schema delle dipendenze, motore
+  e console), al presente e senza la storia, che sta in questo diario.
+- `docs/tappe.md`: in testa dice che è il piano dei primi giorni, fermo al 18/11, tenuto come storia.
+- `docs/installazione.md`: dove leggere che cosa cambia in una versione.
+- `.github/rami-superati.txt`: tolte le due righe di rami che non ci sono più.
+- Non toccati, perché sono il lavoro dell'uscita pubblica (repository nuovo da una copia pulita): `console.md`
+  (guida e storia insieme), i nomi nei commenti del codice, la storia dei commit.
+- Proposto ad Andrea e in attesa della sua risposta: descrizione e argomenti del repository su GitHub; lo stato
+  "in lavorazione" che le schede dei moduli portano ancora.
+
+**2.4.4 (pubblicata l'11/12/2026, preparata sul ramo `tema-pagine`): l'aspetto dello stack anche sulla pagina della
+rete radio.**
+
+- Chiesto da Andrea alle 19:39: "Sarebbe il caso di applicare lo stesso tema e gli stessi colori anche a tutta la
+  pagina della rete mesh". Era il punto 5 di "che cosa manca" del marchio (26/11).
+- **Dove sta il lavoro.** La pagina è di mesh2tak, che è pubblico e gira anche fuori dallo stack: il marchio non ci
+  entra. Lo stack pubblica i suoi colori come dati, `marca/tema.json` (due serie di nove colori, con i nomi della
+  console); mesh2tak **1.32.0** li legge dalla cartella dello stack quando riscrive la sua pagina e li mette al posto
+  dei suoi. Con due serie, in fondo alla pagina c'è "Tema chiaro" / "Tema scuro", come nella console; la scelta resta
+  nel browser. Accanto a infra-TAK, o senza il file, la pagina resta com'è.
+- **Alle 19:52, viste le prime figure con i soli colori:** "cerca di rendere il tutto il più coerente possibile.
+  Anche icone, carattere del testo, dimensione del testo, deve essere tutto omogeneo." Quindi nel file ci sono anche
+  il carattere, la grandezza del testo (15 px), l'arrotondamento dei riquadri (12 px) e la figura della pagina (la
+  stessa del login), e mesh2tak con un aspetto dato dallo stack prende anche la **forma** delle pagine della console:
+  titolo nel colore del testo con la figura accanto, stato in una pillola, gateway e ripetitori in riquadri,
+  pulsanti e campi arrotondati, titoli delle parti della stessa misura. La forma sta nel foglio di stile di mesh2tak
+  (senza marchio: vale per qualunque stack che pubblichi il suo aspetto); dal file arrivano solo valori controllati.
+- Le voci del file devono restare quelle di `console/pagina.html`: `prove/prova_marca.py` le confronta una per una.
+- Il file può servire anche ad altre pagine di moduli scritte fuori da questo repository (la Revisione).
+- Non rifà nessuna installazione e non fa ripartire il TAK Server. Sul server serve poi "Aggiorna il server" dalla
+  pagina della rete, per avere mesh2tak 1.32.0 e far riscrivere la pagina.
+- **Non fatto:** la pagina di gestione del singolo gateway (`meshtastic-NOME`, quella servita dal Raspberry) e TAK
+  Portal hanno ancora i loro colori. I comandi sopra la mappa restano chiari apposta (stanno sopra una carta chiara).
+- **Stato:** visto in sessione nel browser a misura di telefono e di computer, scuro e chiaro, accanto all'anteprima
+  della console. Prove dello stack passate su GitHub sul ramo; mesh2tak 1.32.0: 844 prove su GitHub (con le prove
+  della pagina nel browser), 231 controlli dell'installatore. **Non visto su un server.**
+- **In `main` alle 21:05, su richiesta di Andrea** ("Pubblica", dopo aver visto le figure della seconda versione).
+  mesh2tak 1.32.0 esce insieme (commit `f6a6dc1`). Sul server: "Aggiorna tutto" nella console, poi "Aggiorna il
+  server" sulla pagina della rete.
+- Il laboratorio automatico sulla 2.4.4 in `main` (`3d0e488`) si è fermato al passo "La macchina si fida dei
+  certificati interni": il contenitore dell'ingresso (`takit-ingresso-1`, Caddy) ripartiva di continuo. Dall'ultimo
+  giro passato (`bc722d3`, alle 13) nel repository non è cambiato niente che tocchi l'ingresso (solo documenti, prove,
+  la figura della Revisione e `marca/tema.json`): dal registro del giro la causa non si vede. Aggiunte al passo finale
+  le ultime righe dei contenitori che non restano accesi, e giro rifatto.
+- Il giro rifatto (`470d028`) è passato per intero: l'ingresso che ripartiva nel giro di prima non si è ripetuto, e
+  la causa resta non trovata (non era nel repository). Se ricapita, ora il registro del giro mostra le ultime righe
+  del contenitore.
+- mesh2tak `v1.32.0` pubblicata alle 22: file della release controllati con SHA256SUMS e uguali alla costruzione
+  locale. Server `9c1054e3b7b9d8b1b4c7b285fc29b5c52f808201c3814f7631eb6a12db1f156b`. Stack `v2.4.4`: etichetta e
+  release create da GitHub. **Sul server vero la pagina nuova non è ancora stata vista.**
+
+**Il Riepilogo comincia con una frase e con la cordata (11/12/2026, sul ramo `riepilogo-frase-e-cordata`, non
+pubblicato).**
+
+- Andrea, 19:54: "Se fossi un graphic designer, come cambieresti la vista o tutte le viste dello stack? Prova a farmi
+  una proposta estremamente curata." La proposta è una tela di otto tavole (computer e telefono), rifatta in due
+  giri: https://claude.ai/artifact/HMA33u1SzpUSmadFoVysRu. Le sue risposte: "L'impianto generale è ottimo, mi piace
+  particolarmente il riepilogo e la pagina di aggiornamento"; "Ok mi piace, ma non il cursore notte e giorno!"
+  (resta la scritta "Tema chiaro", com'è oggi); poi "Procedi", sulla proposta di cominciare dal solo Riepilogo, su
+  un ramo.
+- **Che cosa c'è in questo primo passo** (`console/pagina.html`, solo quella):
+  - il verdetto è una frase in grande al posto del riquadro con la barra colorata; un solo modulo fermo si chiama
+    per nome ("TAK Server non risponde."); il titolo "Riepilogo" resta per i lettori di schermo;
+  - la cordata: i moduli necessari in fila, nell'ordine in cui si installano, fino a "Telefoni e gateway"; corda
+    tratteggiata dal primo che non risponde in poi; ogni anello porta alla pagina del modulo; sul telefono è in
+    piedi. Prende il posto delle tessere "Moduli";
+  - l'ordine: frase, cordata, cose da fare, striscia del server, moduli, storia. La striscia del server non risale
+    più sotto il verdetto (quando il server è sotto sforzo lo dice già una riga tra le cose da fare);
+  - i segni di stato hanno una forma in tutta la console: cerchio a posto, rombo da guardare, triangolo fermo. Sono
+    quelli della pagina della rete radio (Andrea, 19:52, per quella pagina: "deve essere tutto omogeneo"). Nella
+    prima proposta erano cerchio, triangolo e quadrato: cambiati per questo.
+- **Che cosa non c'è, apposta**: il carattere nuovo (Atkinson Hyperlegible: va messo nel repository, la console
+  deve funzionare senza internet, e va deciso che cosa pubblica `marca/tema.json`, che la pagina della rete legge);
+  la colonna di sinistra con i punti piccoli; "Chi sorveglia e chi salva" e "Ultimi fatti" al posto delle tessere e
+  delle ultime operazioni; la pagina del modulo; le pagine dell'aggiornamento; il menu in basso sul telefono.
+  "Telefoni collegati", "acceso da" e simili nella cordata non ci sono perché lo stato della console non li porta:
+  sotto il nome c'è il perché, se il modulo non va, o la versione.
+- "Telefoni e gateway" guarda il modulo `nucleo-tak`, se è nella fila: è l'unico punto del pezzo nuovo che nomina un
+  modulo. Senza, vale tutta la fila.
+- Provato: 1244 prove al banco; la pagina vista in sessione dall'anteprima (`takit_console.py anteprima`) con tre
+  stati finti (tutto a posto, TAK Server fermo, server nuovo), a misura di computer e di telefono, scuro e chiaro.
+  **Non visto su un server.** Cambia solo la pagina: nessuna installazione da rifare, il TAK Server non riparte.
+- Da fare alla pubblicazione, quando Andrea lo decide: numero di versione, voce in `docs/novita.md`.
+
+**La veste nuova su tutte le pagine, e il carattere dentro lo stack (11/12/2026, stesso ramo, non pubblicato).**
+
+- Andrea, 22:23: "Procedi con la nuova versione grafica di tutto lo stack".
+- **Il carattere**: Atkinson Hyperlegible Next per il testo, Atkinson Hyperlegible Mono per indirizzi e comandi
+  (Braille Institute, licenza SIL OFL 1.1). I due file `.woff2` stanno in `console/caratteri/`, presi senza modifiche
+  dai repository ufficiali (i commit sono scritti in `console/caratteri/LEGGIMI.md`; dal 12/12 la cartella è `marca/caratteri/`), con le due licenze accanto:
+  la OFL lo chiede, non vanno tolte. La console li consegna da sé a `/caratteri/<file>`, solo i due dell'elenco,
+  anche prima del login (come l'icona: non dicono niente del server) e il browser li tiene 30 giorni. Niente viene
+  preso da internet: la console deve funzionare anche su un server senza uscita. Se il file manca, la pagina usa il
+  carattere del telefono o del computer, come prima.
+- `marca/tema.json` pubblica il carattere nuovo. **La pagina della rete radio non lo ha**: finché mesh2tak non
+  porta con sé il file, quella pagina resta con il carattere del sistema. Colori, misure e figura restano uguali.
+  È una differenza che si vede poco, ma c'è: va chiusa in mesh2tak, non qui.
+- **L'arancio vuol dire "premi qui"**: resta al marchio e ai pulsanti che fanno partire qualcosa. Icone, segni
+  delle righe e voce attiva del menu non sono più arancioni.
+- **Menu**: chi sta bene ha un punto piccolo; la forma (rombo, triangolo) resta a chi ha bisogno di uno sguardo.
+- **Meno riquadri**: nella pagina di un modulo il nome è in grande, "Cosa puoi fare" e "Scheda" sono un titolo con
+  le sue righe; lo stesso in Aiuto e nella premessa del Catalogo. Restano riquadri le cose da fare, gli avvisi, il
+  lavoro in corso, il risultato dell'ultima operazione, i moduli da compilare e il pacchetto del TAK Server.
+  Sotto il nome di un'azione, "chiede 2 dati" e "ti dà un file" sono scritte e non pillole.
+- È solo stile (più una classe, `premessa`, sul primo paragrafo del Catalogo): quello che i pulsanti fanno non cambia.
+- **Rimandato, da proporre a parte** perché non è solo grafica: la pagina dell'aggiornamento a tappe (la console
+  oggi non sa a che tappa è "Aggiorna tutto": servono dati nuovi dal motore); il menu in basso sul telefono (cambia
+  come ci si muove, e le prove del menu a cassetto); "Chi sorveglia e chi salva", "Ultimi fatti", i dati vitali e
+  il posto nella cordata nella pagina del modulo (dati che lo stato non porta).
+- Provato: prove al banco tutte verdi (il numero è nel messaggio del commit); richieste vere alla console per i caratteri
+  (consegnati, tenuti, e 404 per tutto il resto della cartella); pagine viste dall'anteprima: Riepilogo, un modulo,
+  Sistema, Catalogo, Aiuto, a misura di computer e di telefono, scuro e chiaro, con tutto a posto e con il TAK
+  Server fermo. **Non visto su un server.** Cambiano solo la pagina e la console: nessuna installazione da rifare,
+  il TAK Server non riparte.
+
+**Solo pallini, pulsante del pacchetto, menu in basso, aggiornamento a tappe, caratteri anche per la rete radio
+(12/12/2026, stesso ramo, non pubblicato).**
+
+- Andrea, 08:45: "Lascia solo pallini, niente rombi o triangoli. Adegua il pulsante per caricare i nuovi file di tak
+  server, adegua mesh2tak, e procedi con l'aggiornamento a tappe e il menu in basso per i cellulari".
+- **Solo pallini.** Verde a posto, giallo da guardare, rosso fermo, in tutta la console. La forma serviva a chi non
+  distingue i colori (in una squadra di soli uomini è uno su dodici): al suo posto, dove accanto al pallino non c'è
+  la parola (menu, e solo lì), chi sta bene ha un punto piccolo e gli altri un pallino più grande. Detto ad Andrea.
+- **Pulsante del pacchetto del TAK Server.** Era già arancione solo senza pacchetto caricato; nell'anteprima dell'11/12
+  lo si vedeva arancione perché lo stato finto non aveva un pacchetto, e ad Andrea avevo scritto che lo era sempre:
+  non era vero. Ora è arancione solo se il pacchetto manca **e** il modulo è ancora da installare (su un server che
+  funziona, caricare un pacchetto non è "la cosa da fare").
+- **Menu in basso sul telefono.** Barra fissa con Riepilogo, Moduli, Sistema, Aiuto. "Moduli" apre il menu intero
+  (la colonna del computer, stesse voci e stesso ordine), che sale da sotto e si ferma sopra la barra; il pulsante in
+  alto a sinistra non c'è più. Si chiude scegliendo, toccando fuori, toccando di nuovo "Moduli", con Esc. Il nome
+  che legge il lettore di schermo comincia con la scritta che si vede ("Moduli: apri il menu").
+- **Aggiornamento a tappe.** Il giro tiene già in un file i passi che ha messo in coda; mancava chi li leggesse
+  mentre va. `giro_dal_vivo` (in `takit_console.py`) lo fa a ogni richiesta dello stato: passi dal file, com'è andato
+  ognuno dai risultati, chi lavora dal lavoro in corso, quello che viene dopo dalla fase. La pagina disegna il
+  percorso in cima al Riepilogo e alla pagina Sistema; il riepilogo finale ha la stessa forma. Non c'è il tempo che
+  manca (non si sa) e non c'è "che cosa cambia in questa versione" (verrà dalle novità, a parte). Il riquadro del
+  lavoro in corso e l'anello che gira non sono più arancioni: non sono pulsanti.
+- **I caratteri per le pagine dei moduli.** I due file sono passati da `console/caratteri/` a `marca/caratteri/` e
+  `marca/tema.json` li elenca (`caratteri`, più `carattere_fisso`): così una pagina ospitata li può prendere dalla
+  cartella dello stack. La console li legge da lì. mesh2tak 1.32.0 ignora le voci nuove (provato con il suo
+  controllo); la **1.33.0** (ramo `prove/carattere-e-pallini` di mesh2tak, non pubblicata) li copia accanto alla sua
+  pagina, li consegna dopo il login e, dentro uno stack, mostra lo stato con soli pallini. Accanto a infra-TAK non
+  cambia niente. Vista in un browser vero con il marchio vero: il carattere si carica dalla pagina stessa.
+- Resta diverso, e non l'ho toccato: nella pagina della rete la scheda attiva e la scelta della mappa sono arancioni.
+- Alla pubblicazione, con il sì di Andrea: prima mesh2tak 1.33.0 su `main` (esce la release), poi lo stack (numero di
+  versione, voce in `docs/novita.md`); sul server "Aggiorna tutto" e, nella pagina della rete, "Aggiorna il server".
+  Il TAK Server non riparte (per l'ingresso vedi la voce dopo).
+
+**Sei ritocchi proposti da Claude (12/12/2026, stesso ramo, non pubblicato).**
+
+- Andrea, 10:02: "Hai dei ritocchi da proporre?"; 10:14, sui cinque proposti e su quello che Claude non avrebbe fatto
+  subito: "Fai tutto da 1 a5 e anche il 'cosa cambia in questa versione' mi piace".
+- **Aggiornamento finito in primo piano.** La console legge l'ultimo giro finito (`giro_finito`: l'ultimo risultato
+  di "Aggiorna tutto" del giro stesso che non sia un passaggio) e la pagina lo mette in cima al Riepilogo, con le
+  tappe, finché non si preme "Ho visto, togli dal Riepilogo" (resta sul dispositivo, nel browser) o per una settimana.
+  Un giro finito male lo dice nel titolo. Se dopo ne parte un altro, conta quello.
+- **Durante il giro, niente riquadro doppio.** Nel Riepilogo e in Sistema il riquadro del lavoro in corso sparisce:
+  il percorso dice tutto e la tappa in corso ha il suo anello che gira. Nelle altre pagine è una riga, "Aggiornamento
+  in corso · le tappe sono nel Riepilogo". Lo stato "da guardare" delle tappe si chiama `guardare`: `nota` era già il
+  riquadro giallo della console, e la tappa ne prendeva l'aspetto.
+- **Pagina per entrare dal secondo accesso** con lo stesso carattere (la console lo consegna anche lì).
+- **Rete radio** (mesh2tak 1.33.0, ramo `prove/carattere-e-pallini`): dentro lo stack scheda attiva, sfondo della
+  mappa scelto, figura scelta, riquadro della versione nuova e codice di controllo non sono più arancioni. Restano
+  arancioni i pulsanti principali e i collegamenti, come nella console; i grafici tengono il loro colore.
+- **Login con il carattere dello stack.** Letto sul sorgente di Authentik 2026.8.3: il foglio di stile del marchio
+  finisce nella testata della pagina (`base/skeleton.html`, `<style data-id="brand-css">`), quindi i `@font-face`
+  valgono; Authentik cambia solo `<`, `>`, `&` (`brands/utils.py`) e non manda limiti ai caratteri (nessuna
+  Content-Security-Policy nei suoi middleware). I nomi delle variabili sono quelli di
+  `web/src/styles/global/theme/fonts.css` (`--ak-generic-*`) e quelli di PatternFly che ne derivano: si scrivono tutti
+  e due. `marca/authentik-custom.css` prende i file da `/takit-marca/caratteri/`, cioè dallo stesso indirizzo del
+  login; l'ingresso ora pubblica lì anche i `.woff2`, con il loro tipo. Non provato su un Authentik vero: se un nome
+  di variabile non regge, il login resta con il suo carattere, nient'altro.
+- **Come arriva sul server.** I file del login li riscrive già `aggiorna.sh` (`motore.py sistema`); quello
+  dell'ingresso no, finché non si installa qualcosa. Nuovo: subito dopo un aggiornamento dello stack chi lavora
+  confronta il file dell'ingresso con quello che scriverebbe la versione nuova (`rileggi_se_cambiati`); se è diverso
+  mette in coda "Rileggi gli indirizzi dei moduli", che lo riscrive e **fa ripartire l'ingresso: qualche secondo
+  senza pagine** (i telefoni collegati al TAK Server non passano dall'ingresso). Vale per questa versione e per ogni
+  versione futura che cambi quel file. Nel percorso e nel riepilogo del giro compare come "(da solo, dopo
+  l'aggiornamento dello stack)"; il controllo degli aggiornamenti che lo stack fa da solo non compare (il giro lo
+  rifà subito dopo).
+- **"Che cosa cambia in questa versione."** Il controllo degli aggiornamenti, dopo aver scaricato l'elenco, legge dalla
+  versione nuova (`git show @{upstream}`, senza installarla) il numero e `docs/novita.md`, e tiene le voci delle
+  versioni tra quella del server e quella nuova (`novita_in_arrivo`, `strumenti/novita.py` → `nuove`). La console le
+  controlla (`novita_valide`) e la riga "È uscita la versione 2.4.5 dello stack" del Riepilogo le mostra, aperte, con
+  l'ora del controllo: può essere uscita un'altra versione dopo, e la domanda sul TAK Server la fa sempre il pulsante,
+  guardando al momento. Con lo stesso numero (diario, prove) lo dice. Alla fine di "Aggiorna lo stack" la sezione
+  "Che cosa cambia" usa le stesse voci al posto dei titoli dei commit, quando il numero cambia.
+- Da qui in avanti le voci di `docs/novita.md` le legge anche chi amministra prima di aggiornare: vanno scritte per
+  lui (lo dicevano già le regole del file).
+
+**2.4.5 in main (12/12/2026), su richiesta di Andrea** ("Pubblica", alle 11:17, dopo aver visto le anteprime dei
+ritocchi). Entrano insieme i cinque commit del ramo `riepilogo-frase-e-cordata`: Riepilogo con la frase e la cordata,
+veste nuova e carattere, solo pallini, menu in basso, aggiornamento a tappe, caratteri per le pagine dei moduli, i sei
+ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
+
+- Nessun file `servizi/` cambia: nessuna installazione si rifà da sola e il TAK Server non riparte. Cambia
+  `strumenti/motore.py` (l'ingresso pubblica i `.woff2` del marchio): sui server con il login lo stack, ripartito,
+  preme da solo "Rileggi gli indirizzi dei moduli" e l'ingresso riparte una volta.
+- Questa volta l'aggiornamento lo fanno la console e lo script di prima: la riga della versione nuova non mostra
+  ancora "Che cosa cambia", e alla fine di "Aggiorna lo stack" ci sono i titoli delle modifiche. Le tappe di "Aggiorna
+  tutto" si vedono dal passo dopo lo stack, quando la console è ripartita con il codice nuovo.
+- Sul server: "Aggiorna tutto" nella console, poi "Aggiorna il server" sulla pagina della rete (per mesh2tak 1.33.0).
+- **Controllato dopo la pubblicazione.** mesh2tak `v1.33.0` (release delle 11:48, commit `ec92c31`): i file scaricati
+  passano il controllo con `SHA256SUMS`; l'installatore del Raspberry è identico alla costruzione locale; il file del
+  server lo è tranne i byte del gateway compresso dentro di lui (il Python della sessione usa zlib-ng, GitHub zlib):
+  decompresso è identico byte per byte. Stack: Prove su `main` (`dce8586`) passate; GitHub ha messo l'etichetta
+  `v2.4.5` e creato la release con la voce di `docs/novita.md`.
+- **Il laboratorio automatico su `dce8586` si è fermato** al passo "Codice per chi amministra", fase "con il codice
+  giusto akadmin entra": "Invalid Token". Letto sul sorgente di Authentik (2026.8.3,
+  `stages/authenticator/models.py`, `ThrottlingMixin`): dopo un codice sbagliato il successivo non viene verificato
+  per un secondo (poi 2, 4...) e conta come un altro sbagliato. La prova manda un codice sbagliato, aspetta il passo
+  di 30 secondi nuovo e manda quello giusto: questa volta il passo nuovo è cominciato subito, dentro il secondo di
+  freno. Non c'entra con la 2.4.5 (non tocca il login). `prove/secondo_fattore.py` ora aspetta almeno 3 secondi dal
+  codice sbagliato e calcola il codice dopo l'attesa; laboratorio rifatto.
+- Il laboratorio rifatto (`fa68b87`) è passato per intero: codice per chi amministra (anche "con il codice giusto
+  akadmin entra"), backup e ripristino, relay, "Aggiorna tutto" con l'installazione cambiata rifatta da sola, collaudo
+  dopo l'aggiornamento, Authentik 2026.11. **Sul server vero la 2.4.5 non è ancora stata vista.**
+- Il commit dopo (`3a32f9e`, solo il diario) le prove su GitHub non le ha fatte: "The job was not started because
+  recent account payments have failed or your spending limit needs to be increased". I minuti gratuiti di GitHub
+  Actions per i repository privati sono finiti per questo mese (takit-stack è privato; mesh2tak è pubblico e non ha
+  il limite). Finché non si azzerano: niente prove automatiche, laboratorio automatico, etichette e release delle
+  versioni nuove (il lavoro "Versioni" si potrà rifare dopo). Le prove le fa girare chi lavora, al banco.
+
+**L'intestazione della colonna di sinistra resta ferma (12/12/2026, sera, ramo `intestazione-ferma`).**
+
+- Andrea, 19:41: "da migliorare nella parte grafica: l'intestazione con logo e nome takit nella vista da pc non
+  devono sparire con lo scrolling".
+- Visto nell'anteprima con un browser vero, su un portatile (1366×760): la colonna era già ferma mentre scorreva la
+  pagina (`position:sticky`), ma era alta 1036 punti e scorreva da sola (`overflow-y:auto`): con la rotella sopra il
+  menu il marchio usciva di 258 punti. Con la 2.4.5 l'elenco è diventato più alto (carattere più grande, più
+  spazio), e su un server con più moduli lo è di più.
+- Ora, solo sul computer (da 900 punti in su): marchio in alto e piede in basso fermi, scorre solo l'elenco in mezzo,
+  tra due righe sottili; la voce della pagina aperta si porta dove si vede quando si cambia pagina da fuori dal
+  menu. Il telefono resta com'è.
+- Andrea, 20:35: "vorrei che il piede seppur fermo occupasse meno spazio possibile". Il piede era di cinque righe
+  (profilo, "Collegato come", versione con il codice, sorgente e licenza, "Tema chiaro": 158 punti); ora due (48):
+  nome di chi è entrato e versione, con "Tema chiaro" accanto, poi "Sorgente · licenza AGPL-3.0" (la licenza chiede
+  che il sorgente resti a portata di chi usa la pagina: resta lì). "Collegato come" lo sente ancora chi usa un
+  lettore di schermo; la versione con il codice esatto è nel titolo che compare passandoci sopra. Il profilo del
+  server e il codice della versione sono nella pagina Sistema, sotto la descrizione. Sul portatile l'elenco ha 110
+  punti in più. Sul telefono "Tema chiaro" resta grande da toccare.
+- Andrea, 21:29: "il tema chiaro e scuro mettilo su una terza linea, sulla prima linea aggiungi un'indicazione
+  migliore per la versione poi pubblica". Ora tre righe (68 punti): nome di chi è entrato e "versione X.Y.Z" (prima
+  c'era solo il numero, che accanto al nome non si capiva che cosa fosse); sorgente e licenza; "Tema chiaro", largo
+  quanto la scritta. Sul telefono il pulsante resta alto 44 punti.
+- Pubblicata come **2.4.7**: nel frattempo un'altra sessione aveva pubblicato la 2.4.6 (Revisione). Il ramo è stato
+  rimesso sopra quel `main` prima di pubblicare; le prove automatiche di GitHub erano tornate a girare (Prove e
+  Versioni verdi sulla 2.4.6). Laboratorio non chiesto: cambia solo la pagina della console.

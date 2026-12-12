@@ -13,10 +13,10 @@ la rete dati sia senza.
   ------------------------+--------------------------------------------------+-----------------
   Interfacce        TAK (8089, 8443, 8446)    login unico (OIDC)    pagine https dietro il login
   ------------------------+--------------------------------------------------+-----------------
-  Moduli            nucleo-tak   identita   portale   ingresso   posta       <- il nucleo
-                    console      copie      sorveglianza                     <- la gestione
-                    rete-radio   icaro      flussi    video                  <- le funzioni
-                    carte-offline           federazione                      <- quello che manca
+  Moduli            ingresso     identita   nucleo-tak   portale             <- il nucleo
+                    sistema      sorveglianza   accesso-server   copie   posta   <- la gestione
+                    rete-radio   icaro   flussi   federazione   collegamento   revisione   <- le funzioni
+                    video        carte-offline                              <- previsti, non ancora fatti
 ```
 
 Il punto fermo è lo strato di mezzo. Finché le interfacce restano standard:
@@ -28,20 +28,23 @@ Il punto fermo è lo strato di mezzo. Finché le interfacce restano standard:
 
 L'elenco completo, sempre aggiornato, è in [quadro.md](quadro.md). In sintesi:
 
-| Gruppo | Moduli | Oggi |
+| Gruppo | Moduli | Che cosa sono |
 |---|---|---|
-| Nucleo | `ingresso`, `identita`, `nucleo-tak`, `portale`, `posta` | Li installa e li aggiorna infra-TAK |
-| Gestione | `sistema` (la console), `copie`, `sorveglianza`, `accesso-server` (chiavi per entrare dal terminale) | Programmi di takit (`Takit-admin`); l'accesso dal terminale si imposta a mano |
-| Funzioni | `rete-radio`, `icaro`, `flussi`, `video` | In parte takit, in parte infra-TAK, ICARO è di un altro gestore. La mappa nel browser (CloudTAK, modulo `mappa-web`) non si usa dal 20/11/2026 ed è stata tolta dallo stack il 24/11/2026 |
-| Mancanti | `carte-offline`, `federazione` | Non esistono |
+| Nucleo | `ingresso` (Caddy), `identita` (Authentik), `nucleo-tak` (TAK Server), `portale` (TAK Portal) | Programmi di altri, richiamati per versione: lo stack li installa, li collega tra loro e li aggiorna |
+| Gestione | `sistema` (la console), `sorveglianza`, `accesso-server`, `copie` (backup), `posta` | Programmi dello stack |
+| Funzioni | `rete-radio` (mesh2tak), `icaro`, `flussi` (Node-RED), `federazione`, `collegamento`, `revisione` | Si aggiungono dalla console solo se servono, e si possono togliere |
+| Previsti | `video` (MediaMTX), `carte-offline` | C'è solo la scheda: non si installano ancora |
+
+Su un server i moduli **necessari** sono `ingresso`, `identita`, `nucleo-tak`, `portale`, `sistema`, `sorveglianza` e
+`accesso-server`; gli altri sono **aggiuntivi**.
 
 ## Le interfacce
 
 Un modulo non parla "con Authentik" o "con Caddy": usa un'interfaccia (`oidc`, `https`, `posta`...). Chi la offre
 è scritto nella scheda di un altro modulo. È questo che rende i moduli sostituibili.
 
-Esempio concreto. Oggi tre nostri programmi mandano gli avvisi passando da un indirizzo interno di infra-TAK
-(la posta di Guard Dog). Nello stack usano l'interfaccia `posta`: quale programma la offra non li riguarda più.
+Esempio concreto. Backup, sorveglianza, login e portale mandano le loro email attraverso l'interfaccia `posta`:
+quale programma la offra, e quale fornitore spedisca davvero, non li riguarda.
 
 Due interfacce sono **esterne**, cioè fornite da un servizio fuori dallo stack: il fornitore di posta (`smtp-esterno`,
 oggi Brevo) e l'archivio delle copie (`archivio-s3`, oggi Cloudflare R2). Il nodo da campo non ne ha nessuna:
@@ -51,7 +54,7 @@ deve funzionare senza internet.
 
 Un profilo è l'elenco dei moduli accesi su una macchina.
 
-- **`centrale`**: lo stack completo su un server sempre collegato. Corrisponde a quello che fa oggi il server takit.
+- **`centrale`**: lo stack completo su un server sempre collegato a internet. È il profilo che si installa oggi.
 - **`campo`**: la valigetta. TAK completo vicino al posto di comando anche senza internet, LoRa per chi è lontano,
   carte offline, riallineamento con il centrale quando c'è un'uscita. È ancora una bozza: le domande aperte sono
   scritte nel profilo stesso.
@@ -61,8 +64,7 @@ interfacce che usa, e nessun indirizzo è usato due volte.
 
 ## Come si allarga
 
-Lo stack deve poter crescere con moduli che oggi non immaginiamo, senza essere modificato ogni volta. È il
-limite che ci ha fatto lasciare la console di infra-TAK, e non va ricreato qui. Le regole:
+Lo stack deve poter crescere con moduli che oggi non immaginiamo, senza essere modificato ogni volta. Le regole:
 
 - **Scoperta, non elenco.** Un modulo è una cartella con una scheda: gli strumenti la trovano da soli.
 - **Estensioni.** Un modulo può vivere in un'altra cartella o in un altro repository, anche di altri. Si passa
@@ -71,13 +73,13 @@ limite che ci ha fatto lasciare la console di infra-TAK, e non va ricreato qui. 
   che esistono. Per cambiare un pezzo si scrive un modulo che offre le stesse interfacce e un profilo che lo usa.
 - **Profili che estendono profili.** `"estende": "centrale"` aggiunge moduli al server centrale senza modificarne
   il profilo.
-- **Una sola fonte.** Controllo, piano e, più avanti, motore, console, copie e sorveglianza leggono le stesse
-  schede. Un modulo nuovo compare ovunque senza toccare nessuno di loro.
+- **Una sola fonte.** Controllo, piano, motore, console, backup e sorveglianza leggono le stesse schede. Un modulo
+  nuovo compare ovunque senza toccare nessuno di loro.
 - **Formato numerato.** Le voci nuove arrivano con un formato nuovo; le schede vecchie restano valide.
 
 La guida è in [aggiungere-un-modulo.md](aggiungere-un-modulo.md). L'estensione di esempio
-(`esempi/estensione-di-esempio`) è la prova vivente: cresce a ogni tappa, e se smette di entrare senza modifiche
-allo stack le prove si fermano.
+(`esempi/estensione-di-esempio`) è la prova vivente: se smette di entrare senza modifiche allo stack, le prove si
+fermano.
 
 ## Cosa dipende da cosa
 
@@ -86,14 +88,17 @@ ingresso ──> identita ──> nucleo-tak ──> portale ──> icaro
                 │              │
                 │              ├──> rete-radio
                 │              ├──> flussi
+                │              ├──> revisione
                 │              └──> federazione
-                └──> console
-posta, copie, sorveglianza: non richiedono altri moduli per partire
+                └──> sistema (la console)
+posta, copie, sorveglianza, accesso-server, collegamento: non richiedono altri moduli per partire
 ```
+
+È quello che dicono le schede (`richiede`); il programma di controllo lo verifica a ogni modifica.
 
 ## Cosa chiede ICARO al nucleo
 
-ICARO è l'app scelta per i volontari, ed è costruita sopra l'impianto di oggi. Chiede quattro cose, e sono il
+ICARO è l'app scelta per i volontari. Chiede quattro cose al nucleo, e sono il
 motivo per cui `identita` e `portale` restano Authentik e TAK Portal:
 
 1. TAK Server ufficiale (`tak-dati`, `tak-api`, `tak-arruolamento`);
@@ -101,18 +106,26 @@ motivo per cui `identita` e `portale` restano Authentik e TAK Portal:
 3. portale con agenzie, QR e nominativo calcolato (`arruolamento-utenti`);
 4. gruppi `tak_...` che diventano canali (`ldap`).
 
-## Il motore (tappa 1)
+## Il motore e la console
 
-"Motore" è il programma che legge un profilo e accende i moduli su una macchina. Oggi questo lavoro lo fa
-infra-TAK, che però non accetta moduli di terzi. Il motore di takit-stack sarà a Docker Compose: ogni modulo
-porta il proprio file di servizi, il motore li mette insieme secondo il profilo.
+Il **motore** (`strumenti/motore.py`) legge il profilo di una macchina e accende i moduli con Docker Compose. Ogni
+modulo porta nella sua cartella `servizi/` il proprio file dei servizi e, se servono, quello che va fatto prima e
+dopo l'accensione; il motore li mette insieme, prepara i segreti che mancano e dice all'ingresso quali pagine
+pubblicare.
 
-Nasce e si prova su una macchina di laboratorio. Il server takit di oggi passa al motore nuovo solo con una
-decisione separata, a prove fatte (tappa 5).
+La **console** (`console/`, modulo `sistema`) è la pagina web da cui si fa tutto il resto: installare e togliere i
+moduli, premere i pulsanti che ogni scheda dichiara, aggiornare, fare e rimettere i backup, collaudare. Non ha un
+elenco suo: mostra quello che trova nelle schede. I segreti stanno in un file sul server che legge solo
+l'amministratore; nelle schede c'è soltanto il loro nome.
+
+Che cosa c'è su una macchina (profilo, dominio, estensioni, dove stanno dati e segreti) è scritto in un file solo,
+l'**impianto**, che tutti gli strumenti leggono.
+
+Come si installa: [installazione.md](installazione.md). Come è fatta la console, pagina per pagina:
+[console.md](console.md).
 
 ## Cosa non è deciso
 
-- Le domande aperte dei due profili (in `profili/*.json`, riportate in [quadro.md](quadro.md)).
-- Dove tenere, su una macchina, l'elenco delle estensioni da caricare (si decide con il motore).
-- Come passare il TAK Server di oggi, installato come pacchetto di sistema, a quello in Docker senza far rifare
-  l'arruolamento ai dispositivi.
+- Le domande aperte dei due profili (in `profili/*.json`, riportate in [quadro.md](quadro.md)): riguardano quasi
+  tutte il nodo da campo, che è ancora sulla carta.
+- Se il modulo video serve davvero.

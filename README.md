@@ -4,7 +4,8 @@ Un server TAK completo che si installa e si amministra **da una pagina web**, se
 comando. Mette insieme il TAK Server ufficiale, il login unico, il portale per arruolare i telefoni, i backup, la
 sorveglianza e, per chi li vuole, la rete radio LoRa, Node-RED e altro. Nasce dall'esperienza di takit (CNSAS Varese).
 
-**Versione 2.2.x.** Repository ancora privato.
+La versione di adesso e quello che cambia in ognuna: pagina **Releases** di questo repository, oppure
+[docs/novita.md](docs/novita.md). Repository ancora privato.
 
 ## A che punto è, detto chiaro
 
@@ -15,7 +16,9 @@ sorveglianza e, per chi li vuole, la rete radio LoRa, Node-RED e altro. Nasce da
 - backup cifrati ogni notte, mandati anche fuori dal server, e **un backup rimesso davvero**;
 - spegnimento brusco del server: alla riaccensione riparte tutto da solo, e arriva l'avviso;
 - aggiornamento del TAK Server a un pacchetto nuovo, e ritorno a quello di prima;
-- "Aggiorna tutto": backup, stack, moduli, collaudo, con un pulsante.
+- "Aggiorna tutto": backup, stack, moduli, collaudo, con un pulsante;
+- il login aggiornato a una versione principale nuova (Authentik 2026.11): ha fatto emergere un difetto che la prova
+  su una copia non aveva visto, corretto nella 2.3.1 e da allora misurato a ogni installazione.
 
 **Non ancora provato**, e quindi da non dare per buono:
 
@@ -62,6 +65,7 @@ senza modificare lo stack, anche da un altro repository.
 | File | Che cosa trovi |
 |---|---|
 | [docs/installazione.md](docs/installazione.md) | Come si installa, passo per passo |
+| [docs/novita.md](docs/novita.md) | Che cosa cambia in ogni versione (è il testo delle release) |
 | [docs/console.md](docs/console.md) | La console: come è fatta, gli aggiornamenti, i backup, la sorveglianza |
 | [docs/relay-guida.md](docs/relay-guida.md) | Rendere raggiungibile una macchina con un relay |
 | [docs/quadro.md](docs/quadro.md) | Tutti i moduli in una tabella |
@@ -71,11 +75,16 @@ senza modificare lo stack, anche da un altro repository.
 | [docs/provenienza.md](docs/provenienza.md) | Da dove viene ogni pezzo |
 | [docs/decisioni.md](docs/decisioni.md), [docs/laboratorio.md](docs/laboratorio.md) | Il diario: decisioni e prove, con la data |
 | [docs/laboratorio-automatico.md](docs/laboratorio-automatico.md) | La prova automatica di installazione da zero |
+| [docs/tappe.md](docs/tappe.md), [docs/studio-infra-tak.md](docs/studio-infra-tak.md) | Documenti dei primi giorni (novembre 2026), tenuti come storia |
 
 ## Le versioni
 
-Tre numeri (`2.2.0`): il terzo sale a ogni correzione, il secondo quando entra un modulo o una funzione nuova. Sulla
+Tre numeri (`2.4.2`): il terzo sale a ogni correzione, il secondo quando entra un modulo o una funzione nuova. Sulla
 console il numero è in alto nella pagina; "Aggiorna tutto" porta il server all'ultima.
+
+Ogni versione ha su GitHub la sua etichetta (`v2.4.2`) e la sua release, dalla 2.4.2 in poi: le crea GitHub da solo
+quando il numero nuovo arriva in `main`, con il testo scritto in [docs/novita.md](docs/novita.md). Chi cambia il
+numero scrive lì la voce, nello stesso commit.
 
 ## Per chi ci lavora
 
@@ -100,13 +109,21 @@ python3 strumenti/controlla.py --estensione esempi/estensione-di-esempio
 python3 strumenti/piano.py centrale-con-meteo --estensione esempi/estensione-di-esempio
 ```
 
-Le stesse verifiche girano da sole su GitHub a ogni modifica.
+## Che cosa fa GitHub da solo
+
+| Lavoro | Quando | Che cosa fa |
+|---|---|---|
+| Prove | a ogni modifica | Controlla schede e profili e fa girare tutte le prove |
+| Laboratorio automatico | quando lo si chiede nel messaggio di una modifica | Installa lo stack da zero su una macchina usa e getta e lo prova (vedi `docs/laboratorio-automatico.md`) |
+| Versioni | quando in `main` arriva un numero di versione nuovo | Mette l'etichetta e crea la release |
+| Rami già entrati in main | a ogni arrivo in `main` | Toglie i rami il cui lavoro è già in `main` |
 
 ## Gli altri repository
 
 | Repository | Che cosa contiene | Rapporto con questo |
 |---|---|---|
 | `mesh2tak` (pubblico) | Gateway radio e pagina della rete | Resta dov'è: qui è richiamato come modulo, per versione |
+| `After-action-review-` | Il programma del modulo Revisione degli interventi | Resta dov'è: qui è richiamato come modulo, per versione |
 | `Takit-admin` (privato) | La console di prima, in funzione sul server takit con infra-TAK | Resta dov'è finché quel server non viene sostituito |
 
 ## Regole

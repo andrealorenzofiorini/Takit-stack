@@ -1,0 +1,4 @@
+# Rami il cui lavoro è entrato in main per un'altra strada (vedi .github/workflows/rami.yml).
+# Una riga per ramo: il nome, uno spazio, il suo ultimo commit (intero). Il ramo si toglie solo se è ancora lì.
+# Una riga si toglie da qui quando il suo ramo non c'è più (11/12/2026: tolte canali-a-scelta e
+# rete-radio-ascolto-legge, già cancellati).

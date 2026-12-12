@@ -1,0 +1,153 @@
+# Novità di ogni versione
+
+Che cosa cambia, versione per versione, per chi amministra un server. La storia completa delle scelte è nel diario
+(`decisioni.md`); qui c'è solo quello che serve sapere prima di aggiornare.
+
+Regole di questo file:
+
+- una voce per versione, la più nuova in alto, con il titolo `## X.Y.Z (giorno/mese/anno)`;
+- la voce si scrive **nello stesso commit che cambia il numero** (`VERSIONE` in `console/takit_console.py`): quando quel
+  commit arriva in `main`, GitHub mette da solo l'etichetta `vX.Y.Z` e crea la release con questo testo
+  (`.github/workflows/versioni.yml`);
+- se la versione fa ripartire il TAK Server, la voce lo dice;
+- niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
+
+## 2.4.7 (12/12/2026)
+
+- Console, sul computer: il marchio in alto e il piede in basso della colonna di sinistra restano fermi. Quando
+  l'elenco dei moduli non ci sta nello schermo scorre solo l'elenco, e la voce della pagina aperta si porta dove si
+  vede.
+- Il piede della colonna occupa meno spazio: tre righe corte con chi è entrato e la versione dello stack
+  ("versione X.Y.Z"), sorgente e licenza, "Tema chiaro". Il profilo del server e il codice esatto della versione sono
+  nella pagina Sistema, sotto la descrizione.
+- Dopo l'aggiornamento riparte solo la console. Non rifà nessuna installazione e non fa ripartire il TAK Server.
+
+## 2.4.6 (12/12/2026)
+
+- Revisione degli interventi: dopo un aggiornamento del modulo il contenitore continuava a usare il programma di prima,
+  e la pagina rispondeva "errore non previsto" mentre l'aggiornamento diceva che era andato bene. Ora l'installazione
+  aggiorna il programma dentro la sua cartella senza toglierla, Docker rifà il contenitore quando cambia la versione,
+  e il controllo finale apre la pagina e guarda quale versione risponde: se serve, fa ripartire il contenitore una
+  volta.
+- Revisione: il controllo di ogni cinque minuti apre la pagina. Se la pagina non si apre il modulo risulta fermo, e la
+  sorveglianza lo fa ripartire.
+- Revisione: non si chiede più l'ora al TAK Server (gli orari del suo database sono già istanti). Con la Revisione
+  1.1.1 la finestra delle posizioni è quella chiesta anche quando il database del TAK Server ha un altro fuso orario;
+  con le versioni di prima, in quel caso, le posizioni cadevano ore dopo le chat. Dopo questo aggiornamento: Sistema,
+  "Controlla gli aggiornamenti", poi "Aggiorna" sulla Revisione.
+- Dopo l'aggiornamento la console rifà da sola l'installazione della Revisione, se è installata: per qualche secondo la
+  sua pagina non risponde.
+- Non fa ripartire il TAK Server.
+
+## 2.4.5 (12/12/2026)
+
+- Console: una veste nuova su tutte le pagine. Il carattere è Atkinson Hyperlegible, fatto per leggersi bene anche con
+  poca luce; sta dentro lo stack, e la pagina non prende niente da internet. Lo stato di ogni modulo è un pallino
+  (verde a posto, giallo da guardare, rosso fermo) con la parola accanto; l'arancio resta ai pulsanti che fanno
+  partire qualcosa.
+- Riepilogo: comincia con una frase in grande che dice come va, e con la cordata: i moduli necessari in fila, fino ai
+  telefoni e ai gateway. Dal primo che non risponde in poi la corda è tratteggiata.
+- Telefono: il menu è in basso (Riepilogo, Moduli, Sistema, Aiuto); "Moduli" apre l'elenco completo.
+- "Aggiorna tutto": mentre lavora si vedono le tappe, nel Riepilogo e nella pagina Sistema; alla fine il riepilogo resta
+  in cima al Riepilogo finché non lo si toglie.
+- Prima di aggiornare, la riga della versione nuova nel Riepilogo dice che cosa cambia, con queste note. Vale dalla
+  prossima versione: questo aggiornamento lo fa ancora la console di prima.
+- Il login e la pagina del secondo accesso scrivono con lo stesso carattere. La pagina della rete radio lo prende da
+  mesh2tak 1.33.0: dopo questo aggiornamento, sulla pagina della rete, "Aggiorna il server".
+- Subito dopo l'aggiornamento l'ingresso riparte una volta, da solo, per pubblicare il carattere del login: per qualche
+  secondo le pagine (console, login, portale) non rispondono. I telefoni già collegati al TAK Server non se ne
+  accorgono. Succede di nuovo solo con una versione che cambi gli indirizzi delle pagine.
+- Non rifà nessuna installazione e non fa ripartire il TAK Server.
+
+## 2.4.4 (11/12/2026)
+
+- Rete radio: la pagina della rete prende l'aspetto dello stack, come la console e il login: colori (ardesia e
+  arancio, con la serie chiara a scelta in fondo alla pagina), carattere e grandezza del testo, riquadri, pulsanti e
+  la figura della pagina. Serve mesh2tak 1.32.0 o successiva: dopo questo aggiornamento, sulla pagina della rete,
+  "Aggiorna il server". Con una versione di prima la pagina resta com'è.
+- Lo stack pubblica il suo aspetto anche come dati (`marca/tema.json`), per le pagine dei moduli che lo sanno prendere.
+- Non rifà nessuna installazione e non fa ripartire il TAK Server.
+
+## 2.4.3 (11/12/2026)
+
+- Login: la pagina della Revisione degli interventi ha la sua figura, nello stile delle altre applicazioni. Prima
+  compariva con le iniziali. Arriva da sola entro qualche minuto dall'aggiornamento.
+- Non rifà nessuna installazione e non fa ripartire il TAK Server.
+
+## 2.4.2 (11/12/2026)
+
+- Rete radio: il pulsante che prepara il certificato dei convertitori lancia mesh2tak con i permessi normali. Prima,
+  alla prima installazione, le librerie del convertitore potevano nascere leggibili solo dall'amministratore del
+  server, e il convertitore non partiva ("Permission denied").
+- Non rifà nessuna installazione e non fa ripartire il TAK Server.
+
+## 2.4.1 (11/12/2026)
+
+- Schede dei moduli: tolta dai "Dettagli tecnici" la riga "Oggi".
+- Rapporto per l'assistenza: avvisa se il server è acceso da meno di dieci minuti (i numeri sono quelli dell'avvio)
+  e riporta che cosa dice lo schema del TAK Server di `updateinterval`.
+- I risultati dei pulsanti dicono di mandare il rapporto "a chi cura lo stack".
+- Installazioni nuove: la chiave segreta del login è più lunga. Su un server già installato non cambia.
+- "Prova la versione nuova su una copia" del login aspetta il database definitivo della copia: prima poteva fallire
+  a caso con "la copia del database non si carica".
+- **Rifà l'installazione del TAK Server, che riparte**: per qualche minuto i telefoni possono restare scollegati,
+  poi si ricollegano da soli.
+
+## 2.4.0 (9/12/2026)
+
+- I canali del TAK Server si scelgono da un elenco.
+- La rete radio accetta più di un canale.
+- "Riaccendi il codice per chi amministra" dice che il login può metterci fino a tre minuti.
+
+## 2.3.1 (9/12/2026)
+
+- Con Authentik 2026.11 l'elenco di utenti e gruppi risponde di nuovo dalla sua memoria: senza, ogni domanda del
+  TAK Server diventava un accesso completo e il login restava sotto sforzo anche a server vuoto.
+- "Controlla l'elenco" misura la risposta invece di guardare solo l'impostazione; la prova di una versione nuova
+  del login su una copia fa lo stesso.
+- Sorveglianza: avviso per chi amministra da più di un giorno senza il codice dal telefono.
+- Il messaggio del blocco per troppe password sbagliate dice "al massimo 30 minuti".
+
+## 2.3.0 (7/12/2026)
+
+- Codice dal telefono (app di autenticazione) per chi amministra: si configura al primo accesso con un QR.
+- Limite alle password sbagliate nel login: dopo cinque errori sullo stesso nome utente il login si ferma per quel
+  nome, 30 minuti al massimo. Non vale per chi amministra, che è protetto dal codice.
+- Pagina Login unico: "Togli il codice di un utente" e "Spegni/Riaccendi il codice per chi amministra".
+
+## 2.2.0 (5/12/2026)
+
+- La posta di servizio dello stack serve anche al login e al portale: nel login compare "Password dimenticata?",
+  e c'è il pulsante "Manda un'email di prova dal login".
+- Quando la posta cambia, la console rifà da sola l'installazione di login e portale.
+
+## 2.1.3 (5/12/2026)
+
+- Rete radio nei due sensi: il certificato dei convertitori legge e scrive.
+
+## 2.1.2 (5/12/2026)
+
+- Revisione degli interventi: il controllo finale dell'installazione non si ferma più su un apostrofo.
+
+## 2.1.1 (4/12/2026)
+
+- Prima installazione guidata, in cima al Riepilogo: i passi di chi amministra e quelli che fa la console.
+- La password del primo amministratore del login la chiede il terminale durante l'installazione.
+
+## 2.1.0 (4/12/2026)
+
+- Su un server nuovo i moduli necessari si installano da soli; gli aggiuntivi restano una scelta di chi amministra.
+- Il primo amministratore del login lo crea lo stack: il login non resta aperto al primo che ne apre l'indirizzo.
+- Pagina Sistema riordinata: "Aggiorna tutto" è la prima riga.
+
+## 2.0.1 (4/12/2026)
+
+- Rifiniture senza funzioni nuove: l'aggiornamento dice i numeri di versione, il giro "Aggiorna tutto" lascia un
+  riepilogo più pulito, i risultati non riportano più l'avanzamento di Docker.
+
+## 2.0.0 (4/12/2026)
+
+- Prima versione con la numerazione a tre numeri.
+- "Aggiorna tutto": backup, stack, moduli con una versione nuova compatibile, collaudo e riepilogo con un pulsante.
+- Un modulo installato per la prima volta parte dalla sua versione più recente che risulta compatibile.
+- Moduli Collegamento e Revisione degli interventi.

@@ -112,7 +112,7 @@ class Formato11(unittest.TestCase):
 
     def test_un_pulsante_puo_ricevere_un_file_e_consegnarne_uno_grande_con_il_nome_scelto(self):
         self.assertEqual(self.errori(), [])
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (17, 17))
+        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (18, 18))
 
     def test_prima_del_formato_11_non_si_puo(self):
         errori = self.errori(formato=10)

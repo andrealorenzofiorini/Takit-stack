@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# "Controlla la revisione": la pagina risponde? Legge il database del TAK Server? Da quando a quando ci sono
-# posizioni, e quanti interventi sono salvati. Non cambia nulla.
+# "Controlla la revisione": la pagina risponde con la versione installata, e si apre? Legge il database del TAK
+# Server? Da quando a quando ci sono posizioni, e quanti interventi sono salvati. Non cambia nulla.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}"
 QUI=$(cd "$(dirname "$0")" && pwd)
@@ -16,6 +16,7 @@ case $? in
   0) ;;
   1) echo "ERRORE: la revisione non legge il database del TAK Server."; exit 1 ;;
   2) echo "ERRORE: la pagina della revisione è accesa ma non risponde: premi \"Riavvia\" in questa pagina."; exit 1 ;;
+  4|5) echo "ERRORE: la pagina della revisione usa ancora il programma di prima: premi \"Riavvia\" in questa pagina."; exit 1 ;;
   *) echo "ERRORE: la pagina della revisione risponde in modo strano: serve un rapporto per l'assistenza."; exit 1 ;;
 esac
 kb=$(du -sk "$CARTELLA/interventi" 2>/dev/null | cut -f1)

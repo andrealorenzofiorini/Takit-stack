@@ -48,6 +48,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE_STACK = os.path.dirname(QUI)
 sys.path.insert(0, os.path.join(RADICE_STACK, "strumenti"))
 import aggiornamenti  # noqa: E402
+import canali  # noqa: E402
 import controlla  # noqa: E402
 import copie as backup  # noqa: E402
 import misure as macchina  # noqa: E402  (qui dentro "misure" sono gia' quelle della salute dei moduli)
@@ -88,7 +89,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.2.0"
+VERSIONE = "2.4.7"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -114,6 +115,27 @@ FASI_DEL_GIRO = {"backup": "il backup", "stack": "l'aggiornamento dello stack",
                  "controllo": "il controllo delle versioni nuove", "fine": "gli aggiornamenti dei moduli e il collaudo"}
 
 
+RE_NUMERO_DI_VERSIONE = re.compile(r"^[0-9A-Za-z.+-]{1,40}$")
+
+
+def novita_valide(d, visto=None) -> dict:
+    """Le novita' della versione nuova scritte dal controllo degli aggiornamenti, controllate prima di darle alla
+    pagina: {"adesso", "nuova", "voci": [{"versione", "data", "punti"}], "visto"}, oppure {} se non ci sono o sono
+    rovinate. "visto": quando le ha lette il controllo (puo' essere uscita un'altra versione, dopo)."""
+    if not isinstance(d, dict) or not all(isinstance(d.get(k), str) and RE_NUMERO_DI_VERSIONE.match(d[k])
+                                          for k in ("adesso", "nuova")):
+        return {}
+    voci = []
+    for v in d.get("voci") if isinstance(d.get("voci"), list) else []:
+        if not (isinstance(v, dict) and isinstance(v.get("versione"), str) and RE_NUMERO_DI_VERSIONE.match(v["versione"])):
+            continue
+        punti = [x[:600] for x in (v.get("punti") if isinstance(v.get("punti"), list) else []) if isinstance(x, str) and x.strip()]
+        voci.append({"versione": v["versione"], "data": v["data"][:40] if isinstance(v.get("data"), str) else "",
+                     "punti": punti[:12]})
+    return {"adesso": d["adesso"], "nuova": d["nuova"], "voci": voci[:8],
+            "visto": visto if isinstance(visto, int) and not isinstance(visto, bool) and visto > 0 else 0}
+
+
 def passaggio_del_giro(esito: dict) -> bool:
     """Il giro "Aggiorna tutto" tra un passo e l'altro si rimette in coda, e ogni volta lascia un risultato di una riga
     ("Backup fatto. Adesso aggiorno lo stack."). Tra le ultime operazioni farebbero cinque voci uguali: si vedono i
@@ -135,6 +157,176 @@ def giro_in_corso(imp: Impianto) -> Optional[dict]:
     if not 0 <= time.time() - inizio < 6 * 3600:
         return None
     return {"fase": giro["fase"], "sta_facendo": FASI_DEL_GIRO[giro["fase"]], "inizio": inizio}
+
+
+# ---- (12/12/2026) Il giro a tappe: la pagina fa vedere il percorso mentre lo si percorre ----
+# Il giro tiene in un file i passi che ha gia' messo in coda ("passi": nome e numero del lavoro). Com'e' andato ognuno
+# lo dicono i risultati; se sta lavorando adesso lo dice il lavoro in corso; se aspetta, la coda. Quello che viene
+# dopo non e' ancora in coda (il giro lo decide un passo alla volta): lo si sa dalla fase.
+TAPPE_CHE_RESTANO = {"backup": ("stack", "controllo", "moduli", "collaudo"), "stack": ("controllo", "moduli", "collaudo"),
+                     "controllo": ("moduli", "collaudo"), "fine": ()}
+NOMI_DELLE_TAPPE = {"stack": "Aggiornamento dello stack", "controllo": "Controllo delle versioni nuove dei moduli",
+                    "moduli": "Moduli con una versione nuova", "collaudo": "Collaudo del server"}
+# le tappe che esistono solo se il Sistema ha quel pulsante (come fa il giro)
+PULSANTE_DELLA_TAPPA = {"controllo": "aggiornamenti", "collaudo": "collaudo"}
+TAPPE_MASSIME = 40
+
+
+def prima_riga_in_breve(esito: Optional[dict]) -> str:
+    """La prima riga che un pulsante ha scritto dopo "== In breve", senza il segno davanti."""
+    testo = str((esito or {}).get("uscita") or "")
+    dopo = testo.split("== In breve", 1)[1] if "== In breve" in testo else testo
+    for riga in dopo.splitlines():
+        riga = riga.strip()
+        if riga and not riga.startswith("=="):
+            for segno in ("✔ ", "! ", "ERRORE: ", "✖ "):
+                if riga.startswith(segno):
+                    riga = riga[len(segno):]
+            return riga[:220]
+    return ""
+
+
+# (12/12/2026) Finito il giro, il suo riepilogo resta in cima al Riepilogo finche' chi amministra non lo toglie (la
+# pagina se lo ricorda sul dispositivo), al massimo per una settimana.
+GIRO_FINITO_GIORNI = 7
+SEGNO_DELLA_RIGA = (("✔ ", "fatta"), ("✖ ", "male"), ("! ", "guardare"))
+DOPO_L_AGGIORNAMENTO = " dopo l'aggiornamento dello stack)"
+# i pulsanti che lo stack preme da solo dopo un aggiornamento e che il percorso fa vedere, con come lo dice
+DA_SOLO_NEL_PERCORSO = {"sistema-installa": "rifatta", "rileggi-indirizzi": "da solo,"}
+
+
+def riga_del_giro(testo: str) -> Tuple[str, str]:
+    """Una riga "nome: com'e' andata" del riepilogo di un giro, divisa. Il nome di un'installazione rifatta da sola ha
+    gia' i due punti ("Ingresso (Caddy): Aggiorna l'installazione (rifatta ...)"): li' si divide dopo la parentesi."""
+    if DOPO_L_AGGIORNAMENTO in testo:
+        fine = testo.index(DOPO_L_AGGIORNAMENTO) + len(DOPO_L_AGGIORNAMENTO)
+        return testo[:fine], testo[fine:].lstrip(": ").strip()
+    if ": " in testo:
+        nome, detto = testo.split(": ", 1)
+        return nome, detto
+    return testo, ""
+
+
+def riepilogo_del_giro(uscita: str) -> Tuple[List[dict], str, str]:
+    """Il riepilogo di un giro "Aggiorna tutto": le righe "Che cosa è stato fatto" come tappe {"nome", "stato",
+    "detto"}, la riga "in breve" senza il segno davanti, e il suo tipo (ok, avviso, errore)."""
+    tappe: List[dict] = []
+    breve, tipo, sezione = "", "", ""
+    for riga in uscita.splitlines():
+        pulita = riga.strip()
+        if pulita.startswith("== "):
+            sezione = pulita[3:].strip().lower()
+            continue
+        if not pulita:
+            continue
+        if sezione == "che cosa è stato fatto":
+            for segno, stato in SEGNO_DELLA_RIGA:
+                if pulita.startswith(segno):
+                    testo = pulita[len(segno):]
+                    if stato == "guardare":
+                        tappe.append({"nome": "", "stato": "guardare", "detto": (testo[:1].upper() + testo[1:])[:300]})
+                    else:
+                        nome, detto = riga_del_giro(testo)
+                        tappe.append({"nome": nome[:160], "stato": stato, "detto": (detto[:1].upper() + detto[1:])[:300]})
+                    break
+        elif sezione == "in breve" and not breve:
+            for segno, quale in (("✔ ", "ok"), ("! ", "avviso"), ("ERRORE: ", "errore"), ("✖ ", "errore")):
+                if pulita.startswith(segno):
+                    pulita, tipo = pulita[len(segno):], quale
+                    break
+            breve = (pulita[:1].upper() + pulita[1:])[:300]
+    return tappe[:TAPPE_MASSIME], breve, tipo
+
+
+def giro_finito(imp: Impianto) -> Optional[dict]:
+    """L'ultimo giro "Aggiorna tutto" finito (bene o male) negli ultimi giorni: {"id", "fine", "tipo", "breve",
+    "tappe"}. None se non ce n'e', o se dopo ne e' partito un altro (lo fa vedere giro_dal_vivo)."""
+    try:
+        nomi = sorted(os.listdir(imp.p(*ESITI)), reverse=True)
+    except OSError:
+        return None
+    for n in nomi[:ESITI_TENUTI]:
+        e = leggi_json(imp.p(*ESITI, n))
+        if not isinstance(e, dict) or e.get("azione") != "aggiorna-tutto":
+            continue
+        if e.get("utente") != UTENTE_AGGIORNA_TUTTO:
+            if e.get("codice") == 0:
+                return None        # dopo, una persona ha fatto partire un altro giro
+            continue               # "un giro e' gia' in corso", schede con errori: non e' partito niente
+        if passaggio_del_giro(e):
+            return None            # un giro e' a meta'
+        try:
+            fine = int(e.get("fine") or 0)
+        except (TypeError, ValueError):
+            return None
+        if fine < time.time() - GIRO_FINITO_GIORNI * 86400 or not RE_LAVORO.match(str(e.get("id") or "")):
+            return None
+        tappe, breve, tipo = riepilogo_del_giro(str(e.get("uscita") or ""))
+        return {"id": e["id"], "fine": fine, "tipo": tipo or ("ok" if e.get("codice") == 0 else "errore"),
+                "breve": breve, "tappe": tappe}
+    return None
+
+
+def giro_dal_vivo(imp: Impianto, coda: List[str], corso: Optional[dict], pulsanti: Optional[set] = None) -> Optional[dict]:
+    """Il giro "Aggiorna tutto" letto adesso, con le sue tappe: quello di giro_in_corso piu' "tappe", un elenco di
+    {"nome", "stato", "detto"}. "stato": "fatta", "male", "in_corso", "in_coda" (e' il prossimo), "da_fare", "saltata",
+    "persa" (il risultato non c'e' piu'). "pulsanti": quelli che il Sistema ha su questo server, se si sanno.
+    Lo stato scritto da chi lavora resta fermo per tutta la durata di un passo: questo si legge a ogni richiesta."""
+    giro = giro_in_corso(imp)
+    if giro is None:
+        return None
+    scritto = leggi_json(imp.p(*GIRO_DI_AGGIORNAMENTO)) or {}
+    passi = [p for p in scritto.get("passi") or [] if isinstance(p, dict) and isinstance(p.get("nome"), str)
+             and RE_LAVORO.match(str(p.get("id") or ""))][:TAPPE_MASSIME]
+    # i risultati lasciati da quando il giro e' partito (il nome del file comincia con il suo millesimo di secondo)
+    fatti: Dict[str, dict] = {}
+    rifatte: List[dict] = []
+    try:
+        nomi = sorted(os.listdir(imp.p(*ESITI)))
+    except OSError:
+        nomi = []
+    for n in nomi:
+        if not n[:15].isdigit() or int(n[:15]) < giro["inizio"] * 1000:
+            continue
+        e = leggi_json(imp.p(*ESITI, n))
+        if not isinstance(e, dict):
+            continue
+        fatti[str(e.get("id") or "")] = e
+        if e.get("utente") == UTENTE_DOPO_L_AGGIORNAMENTO and e.get("azione") in DA_SOLO_NEL_PERCORSO:
+            rifatte.append(e)
+    in_corso = str((corso or {}).get("id") or "")
+
+    def tappa(nome: str, stato: str, detto: str = "") -> dict:
+        return {"nome": nome[:120], "stato": stato, "detto": detto[:220]}
+
+    tappe: List[dict] = []
+    if not any(p["nome"].startswith("Backup") for p in passi):
+        tappe.append(tappa("Backup prima di cominciare", "saltata", "I backup non sono attivi: si aggiorna senza una copia fatta prima."))
+    for i, p in enumerate(passi):
+        e = fatti.get(p["id"])
+        if e is not None:
+            tappe.append(tappa(p["nome"], "fatta" if e.get("codice") == 0 else "male", prima_riga_in_breve(e)))
+        elif p["id"] == in_corso:
+            tappe.append(tappa(p["nome"], "in_corso"))
+        elif any(n.endswith(f"-{p['id']}.json") for n in coda) or not any(q["id"] in fatti for q in passi[i + 1:]):
+            tappe.append(tappa(p["nome"], "in_coda"))
+        else:
+            tappe.append(tappa(p["nome"], "persa"))
+        if p["nome"] == "Aggiornamento dello stack" and i == max(j for j, q in enumerate(passi) if q["nome"] == p["nome"]):
+            # le installazioni che la console rifa' da sola dopo l'aggiornamento dello stack: il giro le aspetta
+            for e in rifatte:
+                tappe.append(tappa(f"{e.get('nome') or e.get('modulo')} ({DA_SOLO_NEL_PERCORSO[e['azione']]}"
+                                   f"{DOPO_L_AGGIORNAMENTO}", "fatta" if e.get("codice") == 0 else "male", prima_riga_in_breve(e)))
+            if corso and corso.get("utente") == UTENTE_DOPO_L_AGGIORNAMENTO and corso.get("azione", "sistema-installa") in DA_SOLO_NEL_PERCORSO:
+                tappe.append(tappa(f"{corso.get('nome') or 'Installazione'} "
+                                   f"({DA_SOLO_NEL_PERCORSO[corso.get('azione', 'sistema-installa')]}{DOPO_L_AGGIORNAMENTO}", "in_corso"))
+    for chiave in TAPPE_CHE_RESTANO[giro["fase"]]:
+        if pulsanti is not None and chiave in PULSANTE_DELLA_TAPPA and PULSANTE_DELLA_TAPPA[chiave] not in pulsanti:
+            continue
+        tappe.append(tappa(NOMI_DELLE_TAPPE[chiave], "da_fare",
+                           "Quali, lo dice il controllo delle versioni." if chiave == "moduli" else ""))
+    tappe.append(tappa("Riepilogo", "da_fare", "Che cosa è stato fatto e che cosa resta da guardare."))
+    return dict(giro, tappe=tappe[:TAPPE_MASSIME])
 STACK_AL_LAVORO = ("servizio", "stack-al-lavoro.txt")     # la versione dello stack con cui chi lavora e' partito
 # (24/11/2026) Mentre lo stack rifa' da solo delle installazioni i moduli si fermano apposta per qualche minuto: gli
 # avvisi per posta della sorveglianza si trattengono, come fa gia' il ripristino. La pausa e' segnata come sua ("chi"),
@@ -253,7 +445,7 @@ def _apri(imp: Impianto, m: dict) -> Optional[dict]:
     base = f"https://{nome_della_pagina(imp, m['id'], pagina['sottodominio'])}.{imp.dominio}"
     voce = {"nome": pagina["nome"], "url": base + "/"}
     # dal formato 17: altri pulsanti "Apri" verso percorsi della stessa pagina (la gestione di un programma)
-    if controlla.almeno(m, 17) and isinstance(pagina.get("altre"), list):
+    if controlla.almeno(m, 18) and isinstance(pagina.get("altre"), list):
         voce["altre"] = [{"nome": a["nome"], "url": base + a["percorso"]} for a in pagina["altre"]
                          if isinstance(a, dict) and isinstance(a.get("nome"), str) and isinstance(a.get("percorso"), str)]
     return voce
@@ -563,6 +755,20 @@ def genera_stato(imp: Impianto) -> dict:
     # stack" restava anche dopo aver aggiornato: un modulo aggiornato corregge la sua nota, lo stack non lo faceva.)
     # Un conto senza versione, scritto da uno stack di prima, non si sa a che cosa si riferisce: non si mostra.
     versione_adesso = macchina.versione_dello_stack(imp.radice)
+    # (2.4.0) l'ultima risposta dei campi "canali" che la scheda dice di ricordare: la pagina la ripropone segnata
+    ricordati = canali.ricordati(imp)
+
+    def campi_di(mid: str, m: dict, a: dict) -> List[dict]:
+        campi = []
+        for c in chiede_di(m, a):
+            campo = {k: c[k] for k in ("id", "nome", "descrizione", "tipo", "esempio") if k in c}
+            if c.get("ricorda") is True and c["tipo"] == "canali":
+                r = canali.ricordato(ricordati, mid, a["id"], c["id"])
+                if r and not difetto_del_campo("canali", r):
+                    campo["risposta"] = r
+            campi.append(campo)
+        return campi
+
     conto = trovati.get("stack") if isinstance(trovati.get("stack"), dict) else {}
     try:
         stack_nuove = max(0, int(conto.get("nuove") or 0)) if versione_adesso and conto.get("versione") == versione_adesso else 0
@@ -572,6 +778,9 @@ def genera_stato(imp: Impianto) -> dict:
     # soli, e la pagina lo dice prima (per il TAK Server chiede conferma: i telefoni si scollegano)
     stack_cambiano = [x for x in (conto.get("cambiano") if stack_nuove and isinstance(conto.get("cambiano"), list) else [])
                       if isinstance(x, str) and x in s.moduli and (installati.get(x) or {}).get("acceso")][:20]
+    # (12/12/2026) che cosa cambia nella versione nuova (le voci di docs/novita.md, lette dal controllo): la pagina lo
+    # fa leggere prima che si prema "Aggiorna"
+    stack_novita = novita_valide(conto.get("novita"), trovati.get("quando")) if stack_nuove else {}
 
     moduli = []
     for mid in moduli_in_uso(s, imp):
@@ -589,14 +798,12 @@ def genera_stato(imp: Impianto) -> dict:
             "senza": {"titolo": senza[0], "testo": senza[1]} if senza else None,
             "estensione": s.estensione_di.get(mid) or "",
             "icona": m.get("icona", "") if controlla.almeno(m, 2) else "",
-            "oggi": {"fornitore": m["oggi"]["fornitore"], "nota": m["oggi"]["nota"]},
             "origine": {k: m["origine"][k] for k in ("progetto", "indirizzo", "licenza", "uso")},
             "indirizzi": [_indirizzo(imp, mid, m, i) for i in m["indirizzi"]],
             "dati": [d["nome"] for d in m["dati"]], "segreti": len(m["segreti"]),
             "azioni": [{"id": a["id"], "nome": a["nome"], "descrizione": a["descrizione"],
                         "evidenza": bool(a.get("evidenza")), "conferma": a.get("conferma") or "",
-                        "chiede": [{k: c[k] for k in ("id", "nome", "descrizione", "tipo", "esempio") if k in c}
-                                   for c in chiede_di(m, a)],
+                        "chiede": campi_di(mid, m, a),
                         "consegna": consegna_di(m, a, imp.dominio), "ogni_notte": ogni_notte(m, a),
                         "riceve": riceve_di(m, a),
                         # quanto puo' durare, se si e' detto (formato 9): la pagina lo dice per quelli lunghi
@@ -623,10 +830,14 @@ def genera_stato(imp: Impianto) -> dict:
         "accesso_diretto": {"aperto": accesso_aperto(imp) is not None, "porta": imp.porta_diretta},
         "stack": {"versione": versione_adesso, "sorgente": macchina.sorgente_dello_stack(imp.radice),
                   # quante modifiche sono uscite dopo questa versione; 0 anche quando non si e' riusciti a saperlo
-                  "nuove": stack_nuove, "cambiano": stack_cambiano},
+                  "nuove": stack_nuove, "cambiano": stack_cambiano, "novita": stack_novita},
         "radice": imp.radice, "impianto": imp.file or "",
         "fermo": bool(errori), "errori": errori[:30], "avvisi": list(s.avvisi)[:30],
-        "moduli": moduli, "esiti": esiti, "giro": giro_in_corso(imp), "prima_installazione": prima_installazione(imp),
+        "moduli": moduli, "esiti": esiti, "giro": giro_in_corso(imp), "giro_finito": giro_finito(imp),
+        "prima_installazione": prima_installazione(imp),
+        # (2.4.0) i canali del TAK Server che esistono (i gruppi "tak_" del login), letti dall'ultimo giro di guardia:
+        # nei campi "canali" la pagina li fa scegliere da un elenco. Vuoto: non si sanno, si scrivono a mano
+        "canali": canali.noti(imp),
         # i controlli del server fatti dall'ultimo giro di sorveglianza (vigilanza.py), e la pausa degli avvisi
         "controlli": [x for x in (sorvegliato.get("server") or []) if isinstance(x, dict) and x.get("id")][:20],
         "controllati": int(sorvegliato.get("quando") or 0),
@@ -938,7 +1149,7 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         if not imp.file:
             return chiudi(2, "ERRORE: manca il file dell'impianto: il motore non sa dove lavorare.")
         scrivi_json(imp.p(*IN_CORSO), {"id": esito["id"], "nome": esito["nome"], "utente": utente,
-                                       "inizio": esito["inizio"]})
+                                       "azione": str(lavoro.get("azione") or ""), "inizio": esito["inizio"]})
         # il motore e' quello che sta accanto a questa console, non uno preso dalla cartella delle schede
         comando = [sys.executable, os.path.join(RADICE_STACK, "strumenti", "motore.py"), "modulo", "--fai", aid[8:],
                    "--modulo", mid, "--impianto", imp.file]
@@ -987,7 +1198,7 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     in_piu["TAKIT_INTERFACCE_PRONTE"] = " ".join(interfacce_pronte(s, imp))
     scelta, arrivato = "", ""
     scrivi_json(imp.p(*IN_CORSO), {"id": esito["id"], "nome": esito["nome"], "utente": utente,
-                                   "inizio": esito["inizio"]})
+                                   "azione": str(lavoro.get("azione") or ""), "inizio": esito["inizio"]})
     if regole or riceve:
         os.makedirs(imp.p(*PREPARAZIONE), mode=0o700, exist_ok=True)
         os.chmod(imp.p(*PREPARAZIONE), 0o700)
@@ -1020,6 +1231,13 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     # i segreti si rileggono: un pulsante puo' averne cambiati (un ripristino rimette quelli del backup)
     nascosti.update({f"dopo {n}": v for n, v in leggi_segreti(imp).items()})
     uscita = nascondi_segreti(uscita, nascosti)
+    if codice == 0:
+        # (2.4.0) i campi "canali" che la scheda dice di ricordare: riuscito il pulsante, quelli sono i canali di adesso
+        try:
+            canali.ricorda(imp, mid, aid, {c["id"]: campi[c["id"]] for c in chiede
+                                           if c.get("ricorda") is True and c["tipo"] == "canali"})
+        except OSError:
+            pass
     if di_notte and codice == 0 and not uscita.strip():
         # di notte un pulsante che non aveva niente da fare non dice niente, e non lascia un risultato:
         # nella console restano solo le notti in cui e' successo qualcosa
@@ -1191,6 +1409,32 @@ def lascia_gli_avvisi(imp: Impianto) -> None:
                                            "chiusa": True}, 0o644)
 
 
+def rileggi_se_cambiati(imp: Impianto, s, installati: Dict[str, dict], fatti: List[str]) -> bool:
+    """(12/12/2026) Una versione nuova puo' cambiare il file che il motore scrive per l'ingresso (per esempio: il login
+    prende i caratteri dello stack, e l'ingresso deve pubblicarli). I file del login li riscrive gia' aggiorna.sh
+    (motore.py sistema, che apposta non tocca l'ingresso); quello dell'ingresso resta della versione di prima finche'
+    non si installa qualcosa. Qui, subito dopo l'aggiornamento: se la versione nuova lo scriverebbe diverso si mette in
+    coda "Rileggi gli indirizzi dei moduli", che lo riscrive e fa ripartire l'ingresso (qualche secondo senza pagine).
+    Se l'ingresso si rifa' gia' da solo, ci pensa la sua installazione. Restituisce True se ha messo in coda la
+    rilettura. Non deve mai fermare chi lavora."""
+    if not os.path.isdir(imp.motore) or "sistema" not in s.moduli \
+            or not any(a["id"] == "rileggi-indirizzi" for a in s.moduli["sistema"].get("azioni", [])):
+        return False
+    try:
+        import motore                                  # il motore di questa versione, accanto alla console
+        solo = set(installati) | {x for x in moduli_in_uso(s, imp) if s.moduli[x]["origine"]["uso"] == "interno"}
+        ingresso = next((x for x in installati if x in s.moduli and "https" in s.moduli[x].get("offre", [])
+                         and (installati.get(x) or {}).get("acceso")), None)
+        attuale = leggi(os.path.join(imp.motore, "Caddyfile")) if ingresso and ingresso not in fatti else ""
+        if not attuale or motore.caddyfile(s, imp, solo)[0] == attuale:
+            return False
+    except Exception:                                  # noqa: BLE001 - non deve fermare chi lavora
+        return False
+    metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DOPO_L_AGGIORNAMENTO,
+                        "modulo": "sistema", "azione": "rileggi-indirizzi"})
+    return True
+
+
 def rifai_da_soli(imp: Impianto, moduli: List[str]) -> List[str]:
     """Mette in coda "Aggiorna l'installazione" di questi moduli come la premerebbe lo stack da solo
     (UTENTE_DOPO_L_AGGIORNAMENTO): la pagina li mostra tra le installazioni che si rifanno da sole, e gli avvisi per
@@ -1245,6 +1489,7 @@ def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
              if mid in s.moduli and ha_servizi(s.moduli[mid]) and (installati.get(mid) or {}).get("acceso")
              and servizi_cambiati((installati.get(mid) or {}).get("servizi"), impronte_dei_servizi(s.cartella_di[mid]))]
     rifai_da_soli(imp, fatti)
+    rileggi_se_cambiati(imp, s, installati, fatti)
     if "sistema" in s.moduli and any(a["id"] == "aggiornamenti" for a in s.moduli["sistema"].get("azioni", [])):
         metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DOPO_L_AGGIORNAMENTO,
                             "modulo": "sistema", "azione": "aggiornamenti"})
@@ -1514,8 +1759,8 @@ def cmd_lavora(imp: Impianto, sempre: bool = False) -> int:
                     continue
                 if lavoro and lavoro_valido(lavoro):
                     # prima si dice che e' in corso, poi si toglie la richiesta: la pagina non vede mai un vuoto
-                    scrivi_json(imp.p(*IN_CORSO), {"id": lavoro["id"], "nome": "Sta partendo…",
-                                                   "utente": lavoro["utente"], "inizio": int(time.time())})
+                    scrivi_json(imp.p(*IN_CORSO), {"id": lavoro["id"], "nome": "Sta partendo…", "utente": lavoro["utente"],
+                                                   "azione": str(lavoro.get("azione") or ""), "inizio": int(time.time())})
                 togli(percorso)
                 if lavoro:
                     esito = esegui_lavoro(imp, lavoro)
@@ -1674,6 +1919,9 @@ def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Option
     mette in coda "Libera spazio sul disco", una volta al giorno. Lo esegue chi lavora, e nella console resta il risultato,
     premuto da "lo stack, da solo". Non preme nulla a server appena acceso, subito dopo un altro rimedio, oltre
     tre volte in un giorno, o mentre la console sta gia' facendo un lavoro."""
+    # (2.4.0) a ogni giro si rileggono dal login i canali che esistono, per farli scegliere nei campi "canali".
+    # Prima di tutto il resto: vale anche quando la guardia poi non preme nulla. Non solleva mai.
+    canali.aggiorna(imp)
     s = carica_stack(imp)
     if s.errori:
         print("ERRORE: le schede hanno errori: la guardia non preme nulla.")
@@ -1944,6 +2192,11 @@ class Servizio:
             corso["uscita"] = leggi(self.imp.p(*IN_CORSO_TESTO))[-3000:]
         stato["in_corso"] = corso
         stato["guida"] = self.guida(coda, corso)
+        # (12/12/2026) il giro "Aggiorna tutto" con le sue tappe, letto adesso: lo stato scritto da chi lavora
+        # resta fermo per tutta la durata di un passo
+        sistema = next((m for m in stato.get("moduli") or [] if isinstance(m, dict) and m.get("id") == "sistema"), None)
+        stato["giro"] = giro_dal_vivo(self.imp, coda, corso,
+                                      {a.get("id") for a in sistema.get("azioni") or [] if isinstance(a, dict)} if sistema else None)
         stato["in_coda"] = not corso and any(e_lavoro_vero(n) for n in coda)
         stato["aggiorno"] = bool(coda)
         return stato
@@ -2077,6 +2330,24 @@ def leggi_icona() -> bytes:
         return f.read()
 
 
+# (11/12/2026) I caratteri della console stanno nello stack (marca/caratteri/LEGGIMI.md): la pagina non carica
+# niente da fuori, e la console deve funzionare anche su un server senza internet. Si consegnano solo questi file,
+# con questi nomi; se uno manca la pagina usa il carattere del dispositivo.
+CARATTERI = ("AtkinsonHyperlegibleNext-wght.woff2", "AtkinsonHyperlegibleMono-wght.woff2")
+GIORNI_DEI_CARATTERI = 30
+
+
+def leggi_caratteri() -> Dict[str, bytes]:
+    letti = {}
+    for nome in CARATTERI:
+        try:
+            with open(os.path.join(os.path.dirname(QUI), "marca", "caratteri", nome), "rb") as f:
+                letti[nome] = f.read()
+        except OSError:
+            pass
+    return letti
+
+
 # --------------------------------------------------------------------------
 # Il secondo accesso: una password al posto del login
 # --------------------------------------------------------------------------
@@ -2135,8 +2406,9 @@ POLITICA_DELLA_PAGINA = ("default-src 'self'; script-src 'self' 'unsafe-inline';
 PAGINA_ACCESSO = """<!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Console takit</title><link rel="icon" href="/icona.svg">
-<style>body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#14181d;color:#f2f4f6;
-font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+<style>@font-face{font-family:"Atkinson Hyperlegible Next";font-style:normal;font-weight:200 800;font-display:swap;src:url("/caratteri/AtkinsonHyperlegibleNext-wght.woff2") format("woff2")}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#14181d;color:#f2f4f6;
+font:16px/1.5 "Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{width:min(92vw,400px);background:#1e242b;border:1px solid #2e3640;border-radius:14px;padding:26px}
 img{width:44px;height:44px;border-radius:11px}h1{font-size:1.3rem;margin:14px 0 4px;letter-spacing:-.01em}
 p{margin:0 0 18px;color:#c2cad3}label{display:block;font-weight:600;margin-bottom:6px}
@@ -2160,7 +2432,7 @@ NOTE_DI_ERRORE = ("1", "2")
 def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
     """Il gestore delle richieste. Con "diretto" e' quello del secondo accesso: li' conta solo la password,
     e quello che il browser dice di essere (le intestazioni del login) non viene nemmeno letto."""
-    pagina, icona = leggi_pagina().encode("utf-8"), leggi_icona()
+    pagina, icona, caratteri = leggi_pagina().encode("utf-8"), leggi_icona(), leggi_caratteri()
 
     class Gestore(http.server.BaseHTTPRequestHandler):
         server_version = "takit-console"
@@ -2170,11 +2442,13 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
         def log_message(self, *a):
             pass
 
-        def _manda(self, codice: int, dati, tipo: str = "application/json; charset=utf-8", in_piu=()) -> None:
+        def _manda(self, codice: int, dati, tipo: str = "application/json; charset=utf-8", in_piu=(), tieni: int = 0) -> None:
             corpo = dati if isinstance(dati, bytes) else json.dumps(dati, ensure_ascii=False).encode("utf-8")
             self.send_response(codice)
             self.send_header("Content-Type", tipo)
-            self.send_header("Cache-Control", "no-store")
+            # tutto quello che la console risponde vale per adesso e non si tiene da parte; solo i caratteri, che
+            # non dicono niente del server e non cambiano, il browser li tiene ("tieni", in secondi)
+            self.send_header("Cache-Control", f"public, max-age={tieni}" if tieni else "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
             # La pagina e' un file solo, con il suo programma e il suo stile dentro: puo' parlare solo con la console,
@@ -2241,6 +2515,12 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
             u = urllib.parse.urlsplit(self.path)
             if u.path == "/icona.svg":
                 return self._manda(200, icona, "image/svg+xml")
+            if u.path.startswith("/caratteri/"):
+                # solo i file dell'elenco, cercati per nome: quello che arriva nell'indirizzo non diventa mai un percorso
+                carattere = caratteri.get(u.path[len("/caratteri/"):])
+                if carattere is None:
+                    return self._manda(404, {"errore": "non trovato"})
+                return self._manda(200, carattere, "font/woff2", tieni=GIORNI_DEI_CARATTERI * 86400)
             utente = self._utente()
             if not utente:
                 if diretto is not None and u.path in ("/", "/index.html"):
@@ -2495,6 +2775,9 @@ def anteprima(imp: Impianto, utente: str = "anteprima") -> str:
     finto = json.dumps({"stato": stato, "esiti": esiti}, ensure_ascii=False).replace("</", "<\\/")
     icona = "data:image/svg+xml;base64," + base64.b64encode(leggi_icona()).decode("ascii")
     pagina = leggi_pagina().replace("/icona.svg", icona)
+    # l'anteprima e' un file solo: anche i caratteri ci stanno dentro
+    for nome, dati in leggi_caratteri().items():
+        pagina = pagina.replace(f"/caratteri/{nome}", "data:font/woff2;base64," + base64.b64encode(dati).decode("ascii"))
     return pagina.replace("<script>", f"<script>window.STATO_FINTO={finto};</script>\n<script>", 1)
 
 

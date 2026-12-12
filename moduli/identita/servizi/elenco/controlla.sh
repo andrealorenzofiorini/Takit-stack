@@ -11,8 +11,9 @@ password_dell_elenco() {
   sed -n 's/^LDAP_SERVIZIO_PASSWORD=//p' "$TAKIT_SEGRETI" 2>/dev/null | head -n 1
 }
 
-# Fa la prova e lascia in ELENCO_ESITO la riga di risposta (vedi prova.py) e in ELENCO_SECONDI quanto ci ha
-# messo. Restituisce 0 solo se l'elenco e' pronto.
+# Fa la prova e lascia in ELENCO_ESITO la riga di risposta (vedi prova.py), in ELENCO_SECONDI quanto ci ha
+# messo e in ELENCO_MS i millesimi di secondo di un controllo di nome e password rifatto subito dopo il primo
+# (vuoto se la prova non l'ha misurato). Restituisce 0 solo se l'elenco e' pronto.
 prova_l_elenco() {
   local inizio=$SECONDS codice=0
   _prova_l_elenco || codice=$?
@@ -22,12 +23,16 @@ prova_l_elenco() {
 _prova_l_elenco() {
   local p; p=$(password_dell_elenco)
   if [ -z "$p" ]; then ELENCO_ESITO="RIFIUTATO sul server manca il segreto LDAP_SERVIZIO_PASSWORD"; return 1; fi
+  local detto
+  ELENCO_MS=""
   # il programma passa dall'ingresso, la password dall'ambiente; python e' quello di Authentik
-  ELENCO_ESITO=$(P="$p" "$D" exec -i -e P "$LOGIN" sh -c '
+  detto=$(P="$p" "$D" exec -i -e P "$LOGIN" sh -c '
       for p in /ak-root/.venv/bin/python /ak-root/venv/bin/python python3 python; do
         if command -v "$p" >/dev/null 2>&1; then exec "$p" -; fi
       done
-      echo "NON-RISPONDE nel contenitore di Authentik non trovo python"; exit 3' < "$QUI_ELENCO/prova.py" 2>/dev/null | tail -n 1)
+      echo "NON-RISPONDE nel contenitore di Authentik non trovo python"; exit 3' < "$QUI_ELENCO/prova.py" 2>/dev/null)
+  ELENCO_ESITO=$(printf '%s\n' "$detto" | tail -n 1)
+  ELENCO_MS=$(printf '%s\n' "$detto" | sed -n 's/^TEMPO \([0-9]\{1,7\}\)$/\1/p' | tail -n 1)
   case "$ELENCO_ESITO" in
     PRONTO\ *) return 0 ;;
     "") ELENCO_ESITO="NON-RISPONDE il contenitore di Authentik non e' acceso"; return 1 ;;
@@ -154,10 +159,40 @@ else:
   [ "$MODO_ELENCO" = "MEMORIA" ]
 }
 
-# Dice in parole in che modo lavora l'elenco. Restituisce 1 solo se lavora nel modo lento.
+# La memoria dell'elenco, misurata (9/12/2026). L'impostazione "cached" dice che cosa l'elenco dovrebbe fare, non che
+# cosa fa: con Authentik 2026.11 e l'ingresso "senza durata" che lo stack scriveva fino alla 2.3.0, l'elenco aveva
+# l'impostazione giusta e la memoria la saltava (nel suo registro: "session cookie has no expiry (session_duration=0),
+# skipping bind cache"). Sul server di prova ogni controllo durava da 840 a 1067 millesimi di secondo e il login
+# lavorava al 98% di un processore con sei utenti e nessun telefono; il controllo dello stack, che guardava solo
+# l'impostazione, diceva "risponde dalla sua memoria". Qui si guarda il tempo che la prova ha misurato (ELENCO_MS):
+# dalla memoria un controllo dura pochi millesimi, senza dura quanto un accesso completo dentro Authentik.
+# Lascia in MEMORIA_ELENCO: SI | NO | NON-SO (la prova non ha misurato). Restituisce 1 solo per NO.
+memoria_dell_elenco() {
+  case "${ELENCO_MS:-}" in
+    ''|*[!0-9]*) MEMORIA_ELENCO=NON-SO; return 0 ;;
+  esac
+  if [ "$ELENCO_MS" -le "${TAKIT_ELENCO_MEMORIA_MS:-150}" ]; then MEMORIA_ELENCO=SI; return 0; fi
+  MEMORIA_ELENCO=NO
+  return 1
+}
+
+# Dice in parole in che modo lavora l'elenco. Restituisce 1 se lavora nel modo lento, o se e' impostato per rispondere
+# dalla memoria e la prova ha misurato che non lo fa.
 racconta_il_modo() {
   case "${MODO_ELENCO:-NON-SO}" in
-    MEMORIA) echo "✔ L'elenco risponde dalla sua memoria: e' il modo che regge le domande continue del TAK Server." ;;
+    MEMORIA)
+      memoria_dell_elenco || true
+      case "$MEMORIA_ELENCO" in
+        SI) echo "✔ L'elenco risponde dalla sua memoria (un controllo rifatto: $ELENCO_MS millesimi di secondo): e' il modo che regge le domande continue del TAK Server." ;;
+        NO)
+          echo "ERRORE: l'elenco e' impostato per rispondere dalla sua memoria, ma non lo fa: un controllo dell'utente di servizio,"
+          echo "  rifatto subito dopo il primo, dura $ELENCO_MS millesimi di secondo (dalla memoria ne bastano pochi). Il TAK Server"
+          echo "  ne fa uno a ogni domanda che riceve: con i telefoni e il portale accesi il login va in sovraccarico."
+          echo "  Nella pagina del login premi \"Aggiorna l'installazione\": lo stack riscrive il file dell'elenco e lo fa ripartire."
+          echo "  Se resta cosi', nella pagina della Console premi \"Prepara un rapporto per l'assistenza\" e manda il file a chi cura lo stack."
+          return 1 ;;
+        *) echo "✔ L'elenco e' impostato per rispondere dalla sua memoria: e' il modo che regge le domande continue del TAK Server." ;;
+      esac ;;
     LENTO)
       echo "ERRORE: l'elenco chiede al login a ogni domanda. Con il TAK Server e il portale accesi il login va in sovraccarico."
       echo "  Nella pagina del login premi \"Aggiorna l'installazione\": Authentik deve applicare il file nuovo dell'elenco."
@@ -184,7 +219,7 @@ racconta_l_elenco() {
       fi ;;
     SOLO-SE-STESSO)
       echo "ERRORE: l'elenco risponde, ma l'utente di servizio non puo' leggerlo tutto: il TAK Server non vedrebbe i gruppi."
-      echo "  Nella pagina del login premi \"Aggiorna l'installazione\"; se resta cosi', mandami questa riga." ;;
+      echo "  Nella pagina del login premi \"Aggiorna l'installazione\"; se resta cosi', manda questa riga a chi cura lo stack." ;;
     RIFIUTATO)
       echo "ERRORE: l'elenco risponde, ma non accetta l'utente di servizio (${ELENCO_ESITO#RIFIUTATO })."
       echo "  Finche' e' cosi' il TAK Server non puo' leggere utenti e gruppi. L'elenco tiene in memoria anche un rifiuto"

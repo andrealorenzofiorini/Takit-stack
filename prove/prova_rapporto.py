@@ -34,6 +34,12 @@ class Rapporto(unittest.TestCase):
         with open(os.path.join(tak, "CoreConfig.xml"), "w") as f:
             f.write('<Configuration>\n<auth default="ldap">\n<ldap url="ldap://takit-elenco:3389" serviceAccountCredential="un-segreto-non-in-elenco"/>\n'
                     '</auth>\n</Configuration>\n')
+        self.schema = os.path.join(tak, "CoreConfig.xsd")
+        with open(self.schema, "w") as f:
+            f.write('<xs:schema>\n<xs:element name="ldap">\n<xs:attribute name="url" type="xs:string"/>\n'
+                    '<xs:attribute name="updateinterval" type="xs:int" use="optional">\n<xs:annotation>\n'
+                    '<xs:documentation>Frequenza di prova, scritta nello schema finto</xs:documentation>\n</xs:annotation>\n'
+                    '</xs:attribute>\n</xs:element>\n</xs:schema>\n')
         with open(os.path.join(tak, "logs", "takserver-api.log"), "w") as f:
             f.write("riga normale\nERROR exception connecting to LDAP con segreto-dei-certificati\n")
 
@@ -56,7 +62,7 @@ exit 0
 """)
         os.chmod(self.docker, 0o755)
 
-    def lancia(self):
+    def lancia(self, acceso_da="86400"):
         # due operazioni gia' fatte dalla console: una riuscita di una persona, una fallita premuta dallo stack
         esiti = os.path.join(self.base, "lavoro", "pubblico", "esiti")
         os.makedirs(esiti, exist_ok=True)
@@ -77,18 +83,43 @@ exit 0
                 json.dump(e, f)
         ambiente = {"PATH": os.environ["PATH"], "TAKIT_RADICE": RADICE, "TAKIT_DATI": os.path.join(self.base, "dati"), "TAKIT_IMPIANTO": impianto,
                     "TAKIT_SEGRETI": self.segreti, "TAKIT_DOCKER": self.docker, "TAKIT_DOMINIO": "prova.esempio.org",
-                    "TAKIT_CONSEGNA": self.consegna, "TAKIT_RAPPORTO_ATTESA": "0"}
+                    "TAKIT_CONSEGNA": self.consegna, "TAKIT_RAPPORTO_ATTESA": "0", "TAKIT_ACCESO_DA": acceso_da}
         return subprocess.run(["bash", RAPPORTO], capture_output=True, text=True, env=ambiente)
 
     def rapporto(self):
         with open(self.consegna, encoding="utf-8") as f:
             return f.read()
 
+    def test_un_rapporto_fatto_appena_dopo_un_riavvio_lo_dice(self):
+        """(10/12/2026) Un rapporto preso un minuto dopo un riavvio: carico 10 e TAK Server "CHIUSO" perche' stava ancora
+        partendo. Niente di rotto, ma e' servito un secondo rapporto per saperlo. Sotto i dieci minuti lo si dice."""
+        self.scrivi_docker()
+        r = self.lancia(acceso_da="75")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        frase = "Il server e' acceso da 1 minuti: carico, memoria e risposte dei moduli sono ancora quelli dell'avvio"
+        self.assertIn("! " + frase, r.stdout)
+        self.assertIn("rifai il rapporto quando e' acceso da almeno dieci minuti", r.stdout)
+        testo = self.rapporto()
+        self.assertIn("--- ATTENZIONE: server appena partito\n" + frase, testo)
+        self.assertLess(testo.index("server appena partito"), testo.index("======== Memoria e disco"))
+        # a dieci minuti non piu'; un valore che non e' un numero non ferma il rapporto
+        for da in ("600", "boh"):
+            r = self.lancia(acceso_da=da)
+            self.assertEqual(r.returncode, 0, da)
+            self.assertNotIn("ATTENZIONE: server appena partito", self.rapporto())
+
     def test_raccoglie_tutto_in_un_file_senza_segreti(self):
         self.scrivi_docker()
         r = self.lancia()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("✔ Rapporto pronto", r.stdout)
+        # (10/12/2026) il rapporto va a chi cura lo stack, chiunque sia: non "alla conversazione"
+        self.assertRegex(r.stdout, r"✔ Rapporto pronto \(\d+ righe\): scaricalo e mandalo a chi cura lo stack\.")
+        self.assertNotIn("conversazione", r.stdout)
+        # si cerca la riga dell'avviso, non due parole: il rapporto riporta anche il titolo dell'ultima modifica dello
+        # stack, e una modifica che si chiamava "...il server e' appena partito" faceva fallire questa prova
+        self.assertNotIn("ATTENZIONE: server appena partito", self.rapporto())
+        self.assertNotIn("Il server e' acceso da", r.stdout)
         self.assertEqual(stat.S_IMODE(os.stat(self.consegna).st_mode), 0o600)
         testo = self.rapporto()
         # le ultime operazioni della console, dalla piu' recente, con chi le ha premute e com'e' finita
@@ -120,6 +151,19 @@ exit 0
         self.assertIn("Collaudo passato: 12 moduli rispondono.", testo)
         self.assertIn("exception connecting to LDAP con •••", testo)
         self.assertIn('serviceAccountCredential=•••', testo)
+        # (10/12/2026) che cosa dice il TAK Server di updateinterval: le righe del suo schema su quell'impostazione, e basta
+        schema = testo.split("--- che cosa dice il TAK Server di updateinterval (dal suo schema, CoreConfig.xsd)\n")[1].split("\n---")[0]
+        self.assertIn('4:<xs:attribute name="updateinterval" type="xs:int" use="optional">', schema)
+        self.assertIn("Frequenza di prova, scritta nello schema finto", schema)
+        self.assertNotIn('name="url"', schema)
+        # uno schema che manca, o che non ne parla, si dice: il rapporto esce lo stesso
+        os.remove(self.schema)
+        self.assertEqual(self.lancia().returncode, 0)
+        self.assertIn("non trovo lo schema (CoreConfig.xsd) accanto all impostazione del TAK Server", self.rapporto())
+        with open(self.schema, "w") as f:
+            f.write("<xs:schema/>\n")
+        self.assertEqual(self.lancia().returncode, 0)
+        self.assertIn("nello schema non c e updateinterval", self.rapporto())
         # non resta niente in giro accanto al file consegnato
         self.assertEqual(os.listdir(os.path.dirname(self.consegna)), ["rapporto.txt"])
 

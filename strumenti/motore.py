@@ -62,6 +62,15 @@ def con_servizi(s, mid: str) -> bool:
     return almeno(m, 3) and isinstance(m.get("servizi"), dict)
 
 
+def segreto_nuovo(nome: str) -> str:
+    """Un segreto a caso per la voce con quel nome: 48 caratteri. Una chiave con cui un programma firma (il nome finisce
+    per _CHIAVE_SEGRETA) ne ha 64: Authentik, che e' fatto con Django, a ogni avvio scrive nel suo registro un avviso
+    di sicurezza se la sua ha meno di 50 caratteri ("security.W009 ... vulnerable to attack"). Con 48 a caso non era
+    debole, ma chi legge quel registro non lo sa (visto nel rapporto del 10/12/2026). Vale per i segreti creati da
+    adesso: una chiave che c'e' gia' non si cambia, perche' cambiarla butta fuori chi e' entrato."""
+    return secrets.token_urlsafe(48 if nome.endswith("_CHIAVE_SEGRETA") else 36)
+
+
 def prepara_segreti(s, imp: Impianto) -> Tuple[List[str], List[str]]:
     """Crea i segreti che mancano e che si possono creare da soli. Non tocca mai quelli che ci sono.
 
@@ -87,7 +96,7 @@ def prepara_segreti(s, imp: Impianto) -> Tuple[List[str], List[str]]:
             pass
         if vecchio and not vecchio.endswith("\n"):
             vecchio += "\n"
-        scrivi(imp.segreti, vecchio + "".join(f"{n}={secrets.token_urlsafe(36)}\n" for n in creati), 0o600)
+        scrivi(imp.segreti, vecchio + "".join(f"{n}={segreto_nuovo(n)}\n" for n in creati), 0o600)
     return creati, sorted(set(da_dare))
 
 
@@ -214,11 +223,14 @@ def caddyfile(s, imp: Impianto, solo=None, prova: str = "") -> Tuple[str, List[s
                     "\t}"]
             elif "accesso_protetto" in m.get("servizi", {}) and i["accesso"] == "pubblico" and marchio(imp):
                 # La pagina del login pubblica anche i file del marchio, dalla cartella dello stack: solo figure,
-                # senza elenco della cartella, e aperte da sole non possono eseguire niente.
+                # senza elenco della cartella, e aperte da sole non possono eseguire niente. (12/12/2026) Anche i
+                # caratteri (.woff2), che il foglio di stile del login prende da qui: stesso indirizzo, niente da fuori.
                 r += [f"\thandle_path {PERCORSO_MARCA}/* {{",
                       f"\t\troot * {MARCA_NELL_INGRESSO}",
-                      "\t\t@altro not path *.svg *.png",
+                      "\t\t@altro not path *.svg *.png *.woff2",
                       "\t\trespond @altro 404",
+                      "\t\t@carattere path *.woff2",
+                      "\t\theader @carattere Content-Type font/woff2",
                       '\t\theader Cache-Control "public, max-age=3600"',
                       "\t\theader X-Content-Type-Options nosniff",
                       "\t\theader Content-Security-Policy \"default-src 'none'; style-src 'unsafe-inline'; sandbox\"",
@@ -290,6 +302,15 @@ FILE_RECUPERO, FLUSSO_RECUPERO = "takit-recupero.yaml", "takit-recupero"
 # /templates/takit (vedi moduli/identita/servizi/compose.yaml)
 MODELLO_RECUPERO = "takit/recupero-password.html"
 GRUPPO_AMMINISTRATORI = "authentik Admins"
+# Il codice dal telefono per chi amministra (secondo fattore, 7/12/2026) e il limite alle password sbagliate: due
+# file suoi, per la stessa ragione degli altri. Vedi blueprint_del_codice e blueprint_dei_tentativi.
+FILE_CODICE, PASSO_CODICE, REGOLA_CODICE = "takit-codice.yaml", "takit-codice", "takit-codice-chi-amministra"
+FILE_TENTATIVI, PASSO_TENTATIVI = "takit-tentativi.yaml", "takit-troppi-tentativi"
+# password sbagliate per lo stesso nome, prima che il login si fermi. Non puo' essere di piu': il conto di Authentik
+# non scende sotto -5 (impostazioni di sistema, "reputation lower limit", di fabbrica -5; visto nel laboratorio
+# automatico il 7/12/2026: con una soglia di -10 il login non si fermava mai)
+TENTATIVI_SBAGLIATI = 5
+MINUTI_DI_FERMO = 30           # quanto vale il conto (AUTHENTIK_REPUTATION__EXPIRY, nel file dei servizi del login)
 # Il marchio (logo, iconcina, sfondo, icone delle applicazioni, colori): i file stanno nella cartella "marca" dello
 # stack. L'ingresso li pubblica cosi' come sono sotto l'indirizzo del login, e un terzo file per Authentik gli dice
 # di usarli (alfa.46). Authentik prende un indirizzo https cosi' com'e' (letto sul sorgente 2026.8.6:
@@ -299,7 +320,8 @@ PERCORSO_MARCA, MARCA_NELL_INGRESSO = "/takit-marca", "/srv/takit-marca"
 FILE_DEL_MARCHIO = ("logo-dark.svg", "logo-light.svg", "favicon.png", "sfondo-accesso.svg", "authentik-custom.css")
 NOME_DEL_MARCHIO = "takit"
 # quale figura per la pagina di quale modulo, nella pagina iniziale del login (file in marca/icone/<nome>.svg)
-ICONE_DELLE_PAGINE = {"sistema": "console", "portale": "tak-portal", "flussi": "node-red", "rete-radio": "rete-meshtastic"}
+ICONE_DELLE_PAGINE = {"sistema": "console", "portale": "tak-portal", "flussi": "node-red", "rete-radio": "rete-meshtastic",
+                      "revisione": "revisione"}
 RE_NOME_ICONA = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 CSS_MARCA_MAX = 20000
 # La pagina della console: nel login conserva la sigla e il nome di quando il suo modulo si chiamava "console"
@@ -626,6 +648,171 @@ def blueprint_del_recupero(attivo: bool) -> str:
     return "\n".join(r) + "\n"
 
 
+def blueprint_del_codice(acceso: bool) -> str:
+    """Il file che chiede a chi amministra il codice dal telefono, oltre alla password (secondo fattore).
+
+    (7/12/2026, Andrea, scegliendo che cosa prendere da infra-TAK: "Si', per chi amministra"; infra-TAK lo ha nella
+    sua impostazione "Hardened") Letto sul sorgente di Authentik 2026.8.7 e 2026.11.0, uguali in questo:
+      - il flusso di accesso di fabbrica ha gia' un passo del secondo fattore (default-authentication-mfa-validation,
+        ordine 30): chiede il codice a chi ne ha configurato uno, e salta chi non ce l'ha. Resta com'e', per tutti;
+      - qui si aggiunge, all'ordine 31, un passo che a chi amministra (gruppo "authentik Admins") e non ha ancora un
+        secondo fattore lo fa configurare (not_configured_action: configure), con il passo di fabbrica del codice a
+        tempo (default-authenticator-totp-setup: un'app sul telefono, sei cifre). Una regola scritta decide quando:
+        ak_is_group_member e ak_user_has_authenticator, funzioni di Authentik (lib/expression/evaluator.py);
+      - la regola si valuta quando il passo arriva (evaluate_on_plan falso, re_evaluate_policies vero): solo allora si
+        sa chi sta entrando. Un passo aggiunto per tutti avrebbe chiesto il codice due volte a chi ce l'ha (il passo di
+        fabbrica non salta il secondo: il "ricordati di me" del secondo fattore vale per un passo solo).
+    Non tocca: gli utenti che non amministrano (portale, Registrati), l'elenco del TAK Server (ha un flusso suo,
+    takit-elenco), "Password dimenticata?" (finisce con l'uscita: poi si entra da qui, con il codice).
+    Spento (pulsante "Spegni il codice per chi amministra", per un guasto): si toglie il passo, e con lui il suo
+    legame. Il passo di fabbrica resta: chi ha gia' un codice lo da' comunque, finche' non gli si toglie
+    ("Togli il codice di un utente")."""
+    testa = ["# Scritto dal motore di takit-stack. Non modificare a mano: alla prossima preparazione viene riscritto.",
+             "# Authentik lo legge e lo applica da solo.",
+             "version: 1",
+             "metadata:",
+             "  name: takit - codice per chi amministra",
+             "  labels:",
+             '    blueprints.goauthentik.io/description: "Il secondo fattore per chi amministra. Lo scrive il motore."',
+             "entries:"]
+    if not acceso:
+        return "\n".join(testa + [
+            "  # spento dalla console: via il passo (con lui va via il suo legame al flusso) e la sua regola",
+            "  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage",
+            "    state: absent",
+            "    identifiers:",
+            f"      name: {PASSO_CODICE}",
+            "  - model: authentik_policies_expression.expressionpolicy",
+            "    state: absent",
+            "    identifiers:",
+            f"      name: {REGOLA_CODICE}"]) + "\n"
+    testo = json.dumps
+    return "\n".join(testa + [
+        "  # prima i pezzi di fabbrica: il flusso di accesso e il passo che fa configurare il codice a tempo",
+        "  - model: authentik_blueprints.metaapplyblueprint",
+        "    attrs:",
+        "      identifiers:",
+        "        path: default/flow-default-authentication-flow.yaml",
+        "      required: false",
+        "  - model: authentik_blueprints.metaapplyblueprint",
+        "    attrs:",
+        "      identifiers:",
+        "        path: default/flow-default-authenticator-totp-setup.yaml",
+        "      required: false",
+        "  - model: authentik_policies_expression.expressionpolicy",
+        "    id: regola",
+        "    identifiers:",
+        f"      name: {REGOLA_CODICE}",
+        "    attrs:",
+        "      expression: |",
+        "        # chi amministra e non ha ancora un secondo fattore: questo passo glielo fa configurare",
+        f"        return ak_is_group_member(request.user, name={testo(GRUPPO_AMMINISTRATORI)}) and "
+        "not ak_user_has_authenticator(request.user)",
+        "  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage",
+        "    id: passo",
+        "    identifiers:",
+        f"      name: {PASSO_CODICE}",
+        "    attrs:",
+        "      not_configured_action: configure",
+        "      configuration_stages:",
+        "        - !Find [authentik_stages_authenticator_totp.authenticatortotpstage, [name, default-authenticator-totp-setup]]",
+        "  - model: authentik_flows.flowstagebinding",
+        "    id: legame",
+        "    identifiers:",
+        "      target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]",
+        "      stage: !KeyOf passo",
+        "      order: 31",
+        "    attrs:",
+        "      evaluate_on_plan: false",
+        "      re_evaluate_policies: true",
+        "      policy_engine_mode: any",
+        "      invalid_response_action: retry",
+        "  - model: authentik_policies.policybinding",
+        "    identifiers:",
+        "      order: 0",
+        "      target: !KeyOf legame",
+        "      policy: !KeyOf regola",
+        "    attrs:",
+        "      enabled: true",
+        "      timeout: 30"]) + "\n"
+
+
+def blueprint_dei_tentativi() -> str:
+    """Il file che ferma il login dopo troppe password sbagliate per lo stesso nome (7/12/2026, preso da infra-TAK
+    come idea: li' lo fa fail2ban, per indirizzo).
+
+    Con il "conto" che Authentik tiene gia' (policies/reputation, uguale nella 2026.8.7 e nella 2026.11.0): ogni
+    password sbagliata toglie un punto al nome usato (e all'indirizzo), fino a -5 e non oltre (impostazioni di sistema);
+    la regola "passa" quando il conto e' sceso fino alla soglia, e allora un passo di rifiuto, prima della password, dice
+    di riprovare piu' tardi. Il conto vale MINUTI_DI_FERMO minuti dal primo errore, non dall'ultimo (AUTHENTIK_REPUTATION__EXPIRY; di fabbrica e' un giorno).
+    Scelte, e perche':
+      - per nome e non per indirizzo: con il relay (modulo Collegamento) chi entra arriva tutto dallo stesso
+        indirizzo (il ritorno e' mascherato, moduli/collegamento/relay/relay.sh). Un conto per indirizzo fermerebbe
+        tutti per gli errori di uno;
+      - non per chi amministra: lo protegge il codice dal telefono, e cosi' nessuno lo puo' chiudere fuori sbagliando
+        apposta la password con il suo nome. Il blocco ha due regole che devono passare tutte e due: il conto, e "non
+        e' nel gruppo di chi amministra";
+      - solo nel flusso delle pagine: l'elenco del TAK Server ha un flusso suo, e i telefoni entrano con il loro
+        certificato."""
+    testo = json.dumps
+    return "\n".join([
+        "# Scritto dal motore di takit-stack. Non modificare a mano: alla prossima preparazione viene riscritto.",
+        "# Authentik lo legge e lo applica da solo.",
+        "version: 1",
+        "metadata:",
+        "  name: takit - troppe password sbagliate",
+        "  labels:",
+        '    blueprints.goauthentik.io/description: "Ferma il login dopo troppe password sbagliate. Lo scrive il motore."',
+        "entries:",
+        "  - model: authentik_blueprints.metaapplyblueprint",
+        "    attrs:",
+        "      identifiers:",
+        "        path: default/flow-default-authentication-flow.yaml",
+        "      required: false",
+        "  - model: authentik_policies_reputation.reputationpolicy",
+        "    id: conto",
+        "    identifiers:",
+        f"      name: {PASSO_TENTATIVI}",
+        "    attrs:",
+        "      check_ip: false",
+        "      check_username: true",
+        f"      threshold: -{TENTATIVI_SBAGLIATI}",
+        "  - model: authentik_stages_deny.denystage",
+        "    id: fermo",
+        "    identifiers:",
+        f"      name: {PASSO_TENTATIVI}",
+        "    attrs:",
+        # "al massimo": il conto vale MINUTI_DI_FERMO minuti dal primo errore, non dall'ultimo (9/12/2026)
+        "      deny_message: " + testo("Troppe password sbagliate per questo nome utente. Riprova tra poco: il blocco dura "
+                                       f"al massimo {MINUTI_DI_FERMO} minuti."),
+        "  - model: authentik_flows.flowstagebinding",
+        "    id: legame",
+        "    identifiers:",
+        "      target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]",
+        "      stage: !KeyOf fermo",
+        "      order: 15",
+        "    attrs:",
+        "      evaluate_on_plan: false",
+        "      re_evaluate_policies: true",
+        "      policy_engine_mode: all",
+        "  - model: authentik_policies.policybinding",
+        "    identifiers:",
+        "      order: 0",
+        "      target: !KeyOf legame",
+        "      policy: !KeyOf conto",
+        "    attrs:",
+        "      enabled: true",
+        "      timeout: 30",
+        "  - model: authentik_policies.policybinding",
+        "    identifiers:",
+        "      order: 1",
+        "      target: !KeyOf legame",
+        f"      group: !Find [authentik_core.group, [name, {testo(GRUPPO_AMMINISTRATORI)}]]",
+        "    attrs:",
+        "      negate: true",
+        "      enabled: true"]) + "\n"
+
+
 def marchio(imp: Impianto) -> Optional[dict]:
     """I file del marchio che lo stack ha con se': {"cartella", "css", "icone": {nome: file}}. None se la cartella
     "marca" non c'e' o le manca un pezzo: allora ingresso e login restano come li fa Authentik."""
@@ -835,6 +1022,9 @@ def scrivi_il_login(s, imp: Impianto, esce: str, solo=None) -> int:
         os.chmod(registrazione, 0o644)
     # "Password dimenticata?": solo se il login puo' mandare l'email (5/12/2026)
     scrivi_sul_posto(os.path.join(cartella, FILE_RECUPERO), blueprint_del_recupero(bool(posta_per_i_moduli(imp))))
+    # il codice dal telefono per chi amministra e il limite alle password sbagliate (7/12/2026)
+    scrivi_sul_posto(os.path.join(cartella, FILE_CODICE), blueprint_del_codice(imp.secondo_fattore))
+    scrivi_sul_posto(os.path.join(cartella, FILE_TENTATIVI), blueprint_dei_tentativi())
     # Le pagine di un elenco che non ci sono piu' (un gateway tolto, il modulo disinstallato) escono dal login. Restano
     # tra le "tolte" anche dopo (le ultime 50): se Authentik era fermo quando sono uscite, le toglie alla prima lettura
     # (una voce da togliere che non trova, Authentik la salta).
@@ -1681,6 +1871,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         if pagina_del_modulo(imp, mid):
             ambiente["TAKIT_PAGINA"] = pagina_del_modulo(imp, mid)
         ambiente.update(voci_della_posta(imp))
+        ambiente["TAKIT_SECONDO_FATTORE"] = "si" if imp.secondo_fattore else "no"
         ambiente.update(ambiente_delle_risposte(risposte_del_modulo(imp, mid)))
         if aggiornamenti.con_versione(m):
             # la versione da installare: quella scelta con un aggiornamento, altrimenti quella provata con lo stack

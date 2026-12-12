@@ -123,6 +123,36 @@ class SecondoAccesso(unittest.TestCase):
         self.assertEqual(os.stat(os.path.join(self.imp.accesso, "chiave.pem")).st_mode & 0o007, 0)
         self.assertTrue(c.genera_stato(self.imp)["accesso_diretto"]["aperto"])
 
+    def test_i_caratteri_si_consegnano_prima_del_login_e_solo_quelli_dell_elenco(self):
+        # (11/12/2026) come l'icona: non dicono niente del server, e servono anche alla pagina per entrare
+        k = http.client.HTTPConnection("127.0.0.1", self.interno, timeout=5)
+        self.addCleanup(k.close)
+        k.request("GET", "/caratteri/" + c.CARATTERI[0])
+        r = k.getresponse()
+        dati = r.read()
+        self.assertEqual((r.status, r.getheader("Content-Type"), dati[:4]), (200, "font/woff2", b"wOF2"))
+        self.assertEqual(r.getheader("Cache-Control"), "public, max-age=2592000")
+        self.assertEqual(r.getheader("X-Content-Type-Options"), "nosniff")
+        for brutto in ("/caratteri/", "/caratteri/../takit_console.py", "/caratteri/OFL-AtkinsonHyperlegibleNext.txt",
+                       "/caratteri/%2e%2e/pagina.html", "/caratteri/LEGGIMI.md"):
+            codice, _, intestazioni = self.chiedi(self.interno, "GET", brutto)
+            self.assertEqual(codice, 404, brutto)
+            self.assertEqual(intestazioni.get("Cache-Control"), "no-store")
+        # il resto resta chiuso a chi non e' entrato
+        self.assertEqual(self.chiedi(self.interno, "GET", "/api/stato")[0], 403)
+        # (12/12/2026) anche dal secondo accesso: la sua pagina per entrare scrive con lo stesso carattere
+        contesto = ssl.create_default_context()
+        contesto.check_hostname, contesto.verify_mode = False, ssl.CERT_NONE
+        k = http.client.HTTPSConnection("127.0.0.1", self.diretto, timeout=5, context=contesto)
+        self.addCleanup(k.close)
+        k.request("GET", "/caratteri/" + c.CARATTERI[0])
+        r = k.getresponse()
+        self.assertEqual((r.status, r.getheader("Content-Type"), r.read()[:4]), (200, "font/woff2", b"wOF2"))
+        codice, pagina, intestazioni = self.chiedi(self.diretto, "GET", "/")
+        self.assertIn('src:url("/caratteri/AtkinsonHyperlegibleNext-wght.woff2") format("woff2")', pagina)
+        self.assertIn('font:16px/1.5 "Atkinson Hyperlegible Next",system-ui,', pagina)
+        self.assertIn("default-src 'self'", intestazioni.get("Content-Security-Policy", ""))
+
     def test_senza_password_si_vede_solo_il_modulo_per_entrare(self):
         codice, pagina, _ = self.chiedi(self.diretto, "GET", "/")
         self.assertEqual(codice, 200)

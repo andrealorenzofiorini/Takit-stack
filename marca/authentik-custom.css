@@ -3,7 +3,24 @@
    Si cambiano solo variabili di colore: sono quelle che Authentik 2026.8 usa nei suoi fogli di stile
    (web/src/styles/global), ma non sono un'interfaccia documentata e una versione nuova puo' cambiarle.
    Il pulsante principale ha la scritta bianca: per questo l'arancio dei pulsanti e' piu' scuro di quello del
-   marchio (contrasto 4,5 a 1). */
+   marchio (contrasto 4,5 a 1).
+   (12/12/2026) Anche il carattere dello stack, come nella console: i file li pubblica l'ingresso sotto l'indirizzo del
+   login (/takit-marca/caratteri/, dalla cartella marca), quindi vengono dallo stesso indirizzo della pagina e niente
+   arriva da fuori. Authentik mette questo testo nella testata della pagina (base/skeleton.html, "brand-css"), dove
+   valgono anche i @font-face; i nomi delle variabili sono quelli di web/src/styles/global/theme/fonts.css. Se un file
+   non arriva, resta il carattere di Authentik (il secondo nome dell'elenco). */
+@font-face{font-family:"Atkinson Hyperlegible Next";font-style:normal;font-weight:200 800;font-display:swap;src:url("/takit-marca/caratteri/AtkinsonHyperlegibleNext-wght.woff2") format("woff2")}
+@font-face{font-family:"Atkinson Hyperlegible Mono";font-style:normal;font-weight:200 800;font-display:swap;src:url("/takit-marca/caratteri/AtkinsonHyperlegibleMono-wght.woff2") format("woff2")}
+:root {
+    --ak-generic-sans-serif: "Atkinson Hyperlegible Next", "RedHatText", sans-serif;
+    --ak-generic-display: "Atkinson Hyperlegible Next", "RedHatDisplay", sans-serif;
+    --ak-generic-monospace: "Atkinson Hyperlegible Mono", "RedHatMono", monospace;
+    --pf-global--FontFamily--sans-serif: "Atkinson Hyperlegible Next", "RedHatText", sans-serif;
+    --pf-global--FontFamily--heading--sans-serif: "Atkinson Hyperlegible Next", "RedHatDisplay", sans-serif;
+    --pf-global--FontFamily--redhat-updated--sans-serif: "Atkinson Hyperlegible Next", "RedHatText", sans-serif;
+    --pf-global--FontFamily--redhat-updated--heading--sans-serif: "Atkinson Hyperlegible Next", "RedHatDisplay", sans-serif;
+    --pf-global--FontFamily--monospace: "Atkinson Hyperlegible Mono", "RedHatMono", monospace;
+}
 :root {
     --ak-accent: #ff7a1a;
     --pf-global--primary-color--100: #c2570c;

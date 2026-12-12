@@ -84,7 +84,13 @@ if u is None:
 elif u.has_usable_password() and not (p and u.check_password(p)):
     print("TAKIT-SCELTA CAMBIATA")
 else:
-    if hasattr(u, "set_password_from_hash"):
+    try:
+        from authentik.stages.password.models import PasswordDevice
+    except ImportError:
+        PasswordDevice = None
+    if PasswordDevice is not None:
+        PasswordDevice.set_password_from_hash(u, h)
+    elif hasattr(u, "set_password_from_hash"):
         u.set_password_from_hash(h)
     else:
         from django.utils.timezone import now

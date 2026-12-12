@@ -6,7 +6,6 @@
   "descrizione": "Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
-  "oggi": {"fornitore": "infra-TAK", "nota": "Authentik con il suo collegamento LDAP, installati dalla console infra-TAK. L'indirizzo pubblico va rilevato dal server."},
   "origine": {"progetto": "authentik", "indirizzo": "https://github.com/goauthentik/authentik", "licenza": "MIT", "uso": "immagine-ufficiale"},
   "richiede": ["ingresso"],
   "offre": ["oidc", "ldap", "accesso-protetto", "identita-gestione"],
@@ -31,7 +30,18 @@
      "file": "azioni/riavvia-elenco.sh", "argomenti": []},
     {"id": "prova-posta", "nome": "Manda un'email di prova dal login",
      "descrizione": "Il login manda, con la posta della pagina Posta di servizio, un'email di prova a chi riceve gli avvisi dello stack. È la stessa strada delle email di \"Password dimenticata?\": se questa arriva, arrivano anche quelle.",
-     "file": "azioni/prova-posta.sh", "argomenti": []}
+     "file": "azioni/prova-posta.sh", "argomenti": []},
+    {"id": "togli-codice", "nome": "Togli il codice di un utente",
+     "descrizione": "Per un telefono perso o cambiato: toglie a quell'utente il codice (secondo fattore). Al prossimo accesso, se amministra, il login gliene fa configurare uno nuovo. Se non entra più nessuno, apri il secondo accesso della console dal terminale del server e premi questo da lì.",
+     "file": "azioni/togli-codice.sh", "argomenti": [],
+     "chiede": [{"id": "utente", "nome": "Nome utente", "tipo": "utente", "descrizione": "Quello con cui entra nel login."}]},
+    {"id": "spegni-codice", "nome": "Spegni il codice per chi amministra",
+     "descrizione": "Solo per un guasto, per esempio se i codici non vengono più accettati: chi amministra e non ha un codice entra con la sola password, finché non lo riaccendi. Chi ne ha già uno lo dà comunque: se non va, toglilo con \"Togli il codice di un utente\".",
+     "file": "azioni/spegni-codice.sh", "argomenti": [],
+     "conferma": "Spegnere il codice per chi amministra? Finché non lo riaccendi, per entrare nella console può bastare la password."},
+    {"id": "riaccendi-codice", "nome": "Riaccendi il codice per chi amministra",
+     "descrizione": "Chi amministra dà di nuovo, oltre alla password, il codice dal telefono. Chi non l'ha ancora configurato lo fa al prossimo accesso.",
+     "file": "azioni/riaccendi-codice.sh", "argomenti": []}
   ],
   "versione": {"variabile": "IDENTITA_VERSIONE", "provata": "2026.8.6", "novita": {"github": "goauthentik/authentik", "togli": "version/", "passo": 2},
                "prova": {"file": "prova/prova-versione.sh", "minuti": 2, "a_fondo": {"memoria_mb": 1600, "minuti": 45, "di_notte": true}}}

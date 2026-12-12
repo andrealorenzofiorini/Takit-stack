@@ -101,13 +101,13 @@ class Scheda(unittest.TestCase):
             {"nome": "Apri la gestione di ICARO", "url": "https://icaro.lab.esempio.org/hub-admin.html"}]})
 
     def test_gli_altri_pulsanti_apri_scritti_male_non_passano(self):
-        def errori(altre, formato=17, **pagina):
+        def errori(altre, formato=18, **pagina):
             m = dict(scheda(), formato=formato)
             m["pagina"] = dict({"nome": "Apri", "sottodominio": "icaro", "altre": altre}, **pagina)
             return [e for e in controlla.controlla_pagina("x", m) if "altre" in e]
         buona = [{"nome": "Gestione", "percorso": "/hub-admin.html"}]
         self.assertEqual(errori(buona), [])
-        self.assertTrue(any("formato 17" in e for e in errori(buona, formato=16)))
+        self.assertTrue(any("formato 18" in e for e in errori(buona, formato=17)))
         for cattive in ([], "x", [{}], [{"nome": "G"}], [{"nome": "G", "percorso": "gestione"}], [{"nome": "G", "percorso": "/"}],
                         [{"nome": "G", "percorso": "//altro.example/x"}], [{"nome": "G", "percorso": "/a/../b"}],
                         [{"nome": "G", "percorso": "/a b"}], [{"nome": "", "percorso": "/a"}], [{"nome": "G", "percorso": "/a", "url": "x"}],

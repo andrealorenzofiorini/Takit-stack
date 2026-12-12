@@ -58,6 +58,11 @@ primo_amministratore_detto() {
 primo_amministratore_detto
 # la posta del login e "Password dimenticata?" (5/12/2026): dice com'e', non fa fallire l'installazione
 posta_del_login
+# il codice dal telefono per chi amministra e il limite alle password sbagliate (7/12/2026): come la posta, dice
+# com'e' e non fa fallire l'installazione
+if [ -n "${TAKIT_IMPIANTO:-}" ] && [ -n "${TAKIT_RADICE:-}" ]; then
+  python3 "$TAKIT_RADICE/strumenti/codice.py" racconta --impianto "$TAKIT_IMPIANTO" || true
+fi
 
 echo "== Elenco di utenti e gruppi"
 echo "  aspetto che Authentik applichi il file dell'elenco (al primo avvio servono alcuni minuti)..."
@@ -71,22 +76,35 @@ racconta_l_indirizzo | sed 's/^/  /'
 
 case "${MODO_ELENCO:-NON-SO}" in
   MEMORIA)
-    racconta_il_modo | sed 's/^/  /'
+    echo "  ✔ Authentik ha applicato il file dell'elenco"
     echo "  faccio ripartire l'elenco: cosi' parte con le impostazioni di adesso e con la memoria vuota..."
     if riavvia_l_elenco; then
-      racconta_l_elenco | sed 's/^/  /'
-      exit 0
+      # (9/12/2026) L'impostazione non basta: si guarda se dalla memoria risponde davvero, col tempo misurato dalla
+      # prova. Authentik applica il file nuovo dell'elenco da solo, qualche secondo dopo che lo stack lo ha scritto:
+      # se la memoria non risponde ancora, prima di dirlo si riprova per un paio di minuti.
+      for _ in $(seq 1 "${TAKIT_ATTESA_MEMORIA:-12}"); do
+        memoria_dell_elenco && break
+        sleep "${TAKIT_PAUSA_ELENCO:-10}"
+        prova_l_elenco || break
+      done
     fi
     racconta_l_elenco | sed 's/^/  /'
+    if [ "${ELENCO_ESITO%% *}" = "PRONTO" ]; then
+      # una memoria che non risponde e' un errore dell'installazione: con i telefoni accesi il login non regge
+      codice=0
+      detto=$(racconta_il_modo) || codice=1
+      printf '%s\n' "$detto" | sed 's/^/  /'
+      exit "$codice"
+    fi
     echo "  Dopo la ripartenza l'elenco non e' pronto. Premi di nuovo \"Aggiorna l'installazione\"; se resta cosi', nella"
-    echo "  pagina della Console premi \"Prepara un rapporto per l'assistenza\" e mandami il file."
+    echo "  pagina della Console premi \"Prepara un rapporto per l'assistenza\" e manda il file a chi cura lo stack."
     exit 1 ;;
   LENTO)
     echo "  ERRORE: Authentik non ha ancora applicato il file nuovo dell'elenco, che lavora ancora nel modo lento"
     echo "  (chiede al login a ogni domanda). Finche' e' cosi' non accendere il portale."
     stato_dei_file_di_authentik
     echo "  Tra cinque minuti premi \"Controlla l'elenco di utenti e gruppi\". Se dice ancora cosi', nella pagina della"
-    echo "  Console premi \"Prepara un rapporto per l'assistenza\" e mandami il file."
+    echo "  Console premi \"Prepara un rapporto per l'assistenza\" e manda il file a chi cura lo stack."
     exit 1 ;;
 esac
 

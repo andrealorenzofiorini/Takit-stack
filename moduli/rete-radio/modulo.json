@@ -1,12 +1,11 @@
 {
-  "formato": 15,
+  "formato": 17,
   "id": "rete-radio",
   "nome": "Rete radio (mesh2tak)",
   "icona": "antenna",
   "descrizione": "Porta sulla mappa TAK le radio LoRa (Meshtastic) attraverso i gateway su Raspberry, e ne gestisce la rete da una pagina: gateway, radio della squadra, copertura, avvisi.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
-  "oggi": {"fornitore": "takit", "nota": "mesh2tak: pagina della rete su meshtastic.takit.org e un gateway a casa, accanto a infra-TAK. Dalla 1.21.0 mesh2tak si installa anche dentro lo stack, con questo modulo."},
   "origine": {"progetto": "mesh2tak", "indirizzo": "https://github.com/andrealorenzofiorini/mesh2tak", "licenza": "GPL-3.0", "uso": "richiamato"},
   "richiede": ["ingresso", "identita", "nucleo-tak"],
   "offre": [],
@@ -30,11 +29,11 @@
      "descrizione": "Quali gateway sono registrati, la porta del loro tunnel e se il tunnel è collegato adesso. Non cambia niente.",
      "file": "azioni/elenco.sh", "argomenti": []},
     {"id": "certificato-ascolto", "nome": "Certificato per i gateway in ascolto",
-     "descrizione": "Serve una volta, prima di approvare un gateway nuovo nella pagina della rete: i dati delle sue radio li converte questo server, nei due sensi (mesh2tak dalla 1.28.0). Vale anche per i gateway in ascolto. Crea un programma che scrive e legge in un solo canale del TAK Server. Ripremuto, cambia canale.",
+     "descrizione": "Serve una volta, prima di approvare un gateway nuovo nella pagina della rete: i dati delle sue radio li converte questo server, nei due sensi (mesh2tak dalla 1.28.0). Vale anche per i gateway in ascolto. Crea un programma che scrive e legge solo nei canali scelti. Ripremuto, li cambia.",
      "file": "azioni/certificato-ascolto.sh", "argomenti": [],
      "chiede": [
-       {"id": "canale", "nome": "Canale", "tipo": "testo",
-        "descrizione": "Il canale in cui compaiono le radio, scritto come nel TAK Server. Per il gruppo del portale \"tak_Squadra\" è \"Squadra\".",
+       {"id": "canali", "nome": "Canali", "tipo": "canali", "ricorda": true,
+        "descrizione": "I canali del TAK Server in cui compaiono le radio, e da cui parte quello che va alle radio. Ripremendo si cambiano: valgono quelli segnati.",
         "esempio": "Squadra"}
      ]}
   ]

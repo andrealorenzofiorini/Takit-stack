@@ -80,16 +80,7 @@ def esito_di(imp: Impianto, ident: str) -> Optional[dict]:
 
 def in_breve(esito: Optional[dict]) -> str:
     """La prima riga che un pulsante ha scritto dopo "== In breve", senza il segno davanti."""
-    testo = str((esito or {}).get("uscita") or "")
-    dopo = testo.split("== In breve", 1)[1] if "== In breve" in testo else testo
-    for riga in dopo.splitlines():
-        riga = riga.strip()
-        if riga and not riga.startswith("=="):
-            for segno in ("✔ ", "! ", "ERRORE: ", "✖ "):
-                if riga.startswith(segno):
-                    riga = riga[len(segno):]
-            return riga[:220]
-    return ""
+    return console.prima_riga_in_breve(esito)
 
 
 def premi(imp: Impianto, modulo: str, azione: str) -> str:
@@ -147,12 +138,14 @@ def riepilogo(imp: Impianto, stato: dict) -> int:
         righe.append(riga)
     visti = {p.get("id") for p in passi}
     for esito in esiti(imp):
-        if (esito.get("utente") == console.UTENTE_DOPO_L_AGGIORNAMENTO and esito.get("azione") == "sistema-installa"
+        if (esito.get("utente") == console.UTENTE_DOPO_L_AGGIORNAMENTO and esito.get("azione") in console.DA_SOLO_NEL_PERCORSO
                 and int(esito.get("inizio") or 0) >= int(stato.get("inizio") or 0) and esito.get("id") not in visti):
             bene = esito.get("codice") == 0
             male += 0 if bene else 1
-            righe.append(f"{'✔' if bene else '✖'} {esito.get('nome') or esito.get('modulo')} (rifatta da sola dopo "
-                         f"l'aggiornamento dello stack)" + (f": {in_breve(esito)}" if in_breve(esito) else ""))
+            # (12/12/2026) anche gli indirizzi che lo stack rilegge da solo quando la versione nuova li cambia
+            come = "rifatta da sola" if esito.get("azione") == "sistema-installa" else "da solo,"
+            righe.append(f"{'✔' if bene else '✖'} {esito.get('nome') or esito.get('modulo')} ({come}"
+                         f"{console.DOPO_L_AGGIORNAMENTO}" + (f": {in_breve(esito)}" if in_breve(esito) else ""))
     for avviso in stato.get("avvisi") or []:
         righe.append(f"! {avviso}")
     minuti = max(1, int((time.time() - int(stato.get("inizio") or time.time())) / 60 + 0.5))
@@ -164,12 +157,12 @@ def riepilogo(imp: Impianto, stato: dict) -> int:
     print("\n== In breve")
     if male:
         print(f"ERRORE: il giro di aggiornamento è finito, ma {male} "
-              f"{'passo non è riuscito' if male == 1 else 'passi non sono riusciti'} ({in_quanto}). Qui sopra quali; "
+              f"{'passo non è riuscito' if male == 1 else 'passi non sono riusciti'} ({in_quanto}). Nell'elenco quali; "
               "il dettaglio di ognuno è tra le ultime operazioni.")
         return 1
     print(f"✔ Tutto aggiornato e collaudato, {in_quanto}." if not da_guardare else
           f"! Giro di aggiornamento finito {in_quanto}, con "
-          f"{'una cosa' if da_guardare == 1 else str(da_guardare) + ' cose'} da guardare (qui sopra).")
+          f"{'una cosa' if da_guardare == 1 else str(da_guardare) + ' cose'} da guardare (nell'elenco).")
     return 0
 
 

@@ -25,8 +25,8 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 17               # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 18               # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)  # i formati che si leggono: le schede dei formati vecchi restano valide
 # dal formato 12 (21/11/2026) i servizi di un modulo possono dire in quali file scrivono i loro registri, oltre a quello
 # che mostrano Docker o systemd ("servizi.registri": file dentro la cartella dei dati del modulo, anche con * e ?). Li
 # legge "Mostra solo gli errori": il TAK Server scrive i suoi errori nei file, non nell'uscita del contenitore, e senza
@@ -47,7 +47,6 @@ FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)  # i forma
 TIPI = ("servizio", "strumento", "esterno")
 STATI_MODULO = ("previsto", "in-lavorazione", "pronto")
 STATI_PROFILO = ("bozza", "previsto", "in-lavorazione", "pronto")
-FORNITORI = ("infra-TAK", "takit", "esterno", "nessuno")
 USI = ("immagine-ufficiale", "pacchetto-ufficiale", "sorgente-ufficiale", "richiamato", "interno", "servizio-esterno",
        "da-scrivere")
 # dal formato 5 una pagina dietro al login puo' lasciare aperti alcuni percorsi a chi non e' entrato ("aperti"):
@@ -79,9 +78,13 @@ AZIONI_MASSIME = 16       # erano 12 fino alla alfa.49: il TAK Server ne ha 13 c
 
 CHIAVI_MODULO = {
     "formato": int, "id": str, "nome": str, "descrizione": str, "tipo": str, "stato": str,
-    "oggi": dict, "origine": dict, "richiede": list, "offre": list, "usa": list,
+    "origine": dict, "richiede": list, "offre": list, "usa": list,
     "usa_se_presente": list, "indirizzi": list, "segreti": list, "dati": list, "controllo": dict,
 }
+# (10/12/2026) "oggi" diceva chi faceva quel lavoro sul server da cui lo stack e' nato: una nota di quel passaggio,
+# che in un prodotto per tutti non ha senso. Le schede dello stack non ce l'hanno piu' e la console non la mostra.
+# Una scheda scritta prima (un'estensione) puo' averla ancora: si accetta e non si guarda.
+CHIAVI_MODULO_DI_PRIMA = ("oggi",)
 CHIAVI_PROFILO = {
     "formato": int, "id": str, "nome": str, "descrizione": str, "stato": str,
     "moduli": list, "esterni": list,
@@ -135,6 +138,11 @@ TIPI_CAMPO_FORMATO_7 = ("password", "utente", "email", "indirizzi", "riga")
 # base64 separati da una virgola, che arrivano al file del pulsante su una riga. "canali": da 1 a 10 canali del TAK
 # Server, separati da una virgola, scritti come nel TAK Server (con gli spazi).
 TIPI_CAMPO_FORMATO_10 = ("certificato", "canali")
+# Dal formato 17 (9/12/2026) un campo "canali" di un pulsante puo' dire "ricorda": true. La console mette da parte
+# l'ultima risposta andata a buon fine e la ripropone gia' segnata: serve ai pulsanti che dicono in quali canali
+# sta UNA cosa (un certificato), dove ripremere vuol dire cambiarli. Non a quelli che ogni volta parlano di una cosa
+# diversa (un altro server federato): li' la risposta di prima sarebbe quella di un altro.
+# (I canali che esistono la pagina li fa scegliere da un elenco in ogni campo "canali", di qualunque formato.)
 TIPI_CAMPO_DA_CONSERVARE = ("testo", "nome", "paese")     # quelli che si possono chiedere all'installazione
 CAMPI_MASSIMI = 8
 CHIAVI_CAMPO = ("id", "nome", "descrizione", "tipo", "esempio")
@@ -218,7 +226,7 @@ def _voci_sconosciute(dove: str, dati: dict, note: Tuple[str, ...]) -> List[str]
 
 def voci_note_del_modulo(m: dict) -> Tuple[str, ...]:
     formato = m.get("formato") if isinstance(m.get("formato"), int) else 1
-    return (tuple(CHIAVI_MODULO) + (CHIAVI_MODULO_FORMATO_2 if formato >= 2 else ())
+    return (tuple(CHIAVI_MODULO) + CHIAVI_MODULO_DI_PRIMA + (CHIAVI_MODULO_FORMATO_2 if formato >= 2 else ())
             + (CHIAVI_MODULO_FORMATO_3 if formato >= 3 else ()))
 
 
@@ -291,7 +299,7 @@ def almeno(m: dict, formato: int) -> bool:
     return isinstance(f, int) and not isinstance(f, bool) and f in FORMATI and f >= formato
 
 
-def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO) -> List[str]:
+def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO, ricorda: bool = False) -> List[str]:
     """Quello che la console chiede all'amministratore prima di lanciare un'azione o un'installazione (formato 4)."""
     if not isinstance(chiede, list) or not 1 <= len(chiede) <= CAMPI_MASSIMI:
         return [f"{qui}: 'chiede' deve essere un elenco da 1 a {CAMPI_MASSIMI} campi"]
@@ -303,7 +311,11 @@ def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO) -> L
             errori.append(f"{campo}: deve essere un oggetto")
             continue
         for k in sorted(c):
-            if k not in CHIAVI_CAMPO:
+            if k == "ricorda":
+                if not ricorda or c["ricorda"] is not True or c.get("tipo") != "canali":
+                    errori.append(f"{campo}: 'ricorda' (dal formato 17, solo nei pulsanti) si scrive solo come true, e "
+                                  "solo in un campo 'canali'")
+            elif k not in CHIAVI_CAMPO:
                 errori.append(f"{campo}: voce '{k}' non prevista in un campo")
         cid = c.get("id")
         if not isinstance(cid, str) or not RE_ID.match(cid):
@@ -424,7 +436,7 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
                               "puo' lavorare (senza, 15 come tutti)")
         if "chiede" in a and "chiede" in permesse:
             tipi = TIPI_CAMPO + (TIPI_CAMPO_FORMATO_7 if almeno(m, 7) else ()) + (TIPI_CAMPO_FORMATO_10 if almeno(m, 10) else ())
-            errori += _controlla_chiede(qui, a["chiede"], tipi)
+            errori += _controlla_chiede(qui, a["chiede"], tipi, ricorda=almeno(m, 17))
         if "consegna" in a and "consegna" in permesse:
             errori += _controlla_consegna(qui, a["consegna"], almeno(m, 10), almeno(m, 11), almeno(m, 15))
         if "riceve" in a and "riceve" in permesse:
@@ -490,12 +502,12 @@ def controlla_pagina(dove: str, m: dict) -> List[str]:
             errori.append(f"{dove}: 'pagina.sottodominio' deve essere uno dei sottodomini scritti in 'indirizzi'")
     elif not isinstance(pagina["indirizzo"], str) or not RE_URL.match(pagina["indirizzo"]):
         errori.append(f"{dove}: 'pagina.indirizzo' deve essere un indirizzo https://")
-    # dal formato 17 la pagina di un modulo puo' avere altri pulsanti "Apri", ognuno verso un percorso dello stesso
+    # dal formato 18 la pagina di un modulo puo' avere altri pulsanti "Apri", ognuno verso un percorso dello stesso
     # sottodominio ("altre": per esempio la pagina di gestione di un programma che ne ha una)
     if "altre" in pagina:
         altre = pagina["altre"]
-        if not almeno(m, 17):
-            errori.append(f"{dove}: voce 'altre' non prevista in 'pagina' (c'e' dal formato 17)")
+        if not almeno(m, 18):
+            errori.append(f"{dove}: voce 'altre' non prevista in 'pagina' (c'e' dal formato 18)")
         elif not ha_sottodominio or ha_indirizzo:
             errori.append(f"{dove}: 'pagina.altre' vale solo per una pagina con 'sottodominio'")
         elif not isinstance(altre, list) or not 1 <= len(altre) <= MASSIMO_ALTRE_PAGINE:
@@ -571,12 +583,6 @@ def controlla_modulo(cartella: str, m, interfacce: Dict[str, dict], dove: Option
         errori.append(f"{dove}: 'tipo' deve essere uno tra {', '.join(TIPI)}")
     if m["stato"] not in STATI_MODULO:
         errori.append(f"{dove}: 'stato' deve essere uno tra {', '.join(STATI_MODULO)}")
-
-    oggi = m["oggi"]
-    if oggi.get("fornitore") not in FORNITORI:
-        errori.append(f"{dove}: 'oggi.fornitore' deve essere uno tra {', '.join(FORNITORI)}")
-    if not isinstance(oggi.get("nota"), str) or not oggi["nota"].strip():
-        errori.append(f"{dove}: 'oggi.nota' deve dire com'e' la situazione di oggi")
 
     origine = m["origine"]
     for chiave in ("progetto", "indirizzo", "licenza", "uso"):
@@ -1172,15 +1178,15 @@ def quadro(s: Stack) -> str:
         "",
         "## Moduli",
         "",
-        "| Modulo | Cosa fa | Oggi lo fornisce | Viene da | Stato nello stack |",
-        "|---|---|---|---|---|",
+        "| Modulo | Cosa fa | Viene da | Stato nello stack |",
+        "|---|---|---|---|",
     ]
     for mid in sorted(s.moduli):
         m = s.moduli[mid]
         estensione = f" — estensione {s.estensione_di[mid]}" if s.estensione_di.get(mid) else ""
-        righe.append("| {nome} (`{mid}`){est} | {cosa} | {oggi} | {origine} | {stato} |".format(
+        righe.append("| {nome} (`{mid}`){est} | {cosa} | {origine} | {stato} |".format(
             nome=_cella(m["nome"]), mid=mid, est=estensione, cosa=_cella(m["descrizione"]),
-            oggi=m["oggi"]["fornitore"], origine=_cella(m["origine"]["progetto"]), stato=m["stato"]))
+            origine=_cella(m["origine"]["progetto"]), stato=m["stato"]))
     righe += ["", "## Chi offre e chi usa ogni interfaccia", "",
               "| Interfaccia | A cosa serve | La offre | La usa |", "|---|---|---|---|"]
     for iid in sorted(s.interfacce):

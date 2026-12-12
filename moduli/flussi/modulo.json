@@ -6,7 +6,6 @@
   "descrizione": "Node-RED: flussi disegnati dalla sua pagina per portare sulla mappa i dati di altri sistemi, o i dati della mappa altrove.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
-  "oggi": {"fornitore": "infra-TAK", "nota": "Node-RED installato dalla console infra-TAK. Il flusso degli elicotteri scrive sul canale Elicotteri con un certificato dedicato."},
   "origine": {"progetto": "Node-RED", "indirizzo": "https://github.com/node-red/node-red", "licenza": "Apache-2.0", "uso": "immagine-ufficiale"},
   "richiede": ["ingresso", "identita", "nucleo-tak"],
   "offre": [],

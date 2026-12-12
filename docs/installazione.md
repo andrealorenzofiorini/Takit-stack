@@ -1,6 +1,6 @@
 # Installare takit-stack
 
-Scritta il 4/12/2026, aggiornata alla versione 2.2.0. È la strada seguita sul server di prova; **non è ancora stata seguita da una
+Scritta il 4/12/2026, aggiornata alla versione 2.3.0. È la strada seguita sul server di prova; **non è ancora stata seguita da una
 persona diversa da chi ha scritto lo stack**: se un passo non torna, è la guida che va corretta.
 
 Nel terminale si lancia un comando solo. Tutto il resto si fa dal browser.
@@ -41,7 +41,9 @@ Finché il repository è privato, il secondo comando chiede un nome utente e una
 2. **Profilo**: `centrale` (premi Invio).
 3. **La password di `akadmin`**, scritta due volte. È il primo amministratore del login: con questo nome e questa
    password entrerai nel login e nella console. Almeno 12 caratteri, senza lettere accentate. Sul server non viene
-   conservata: se ne tiene solo l'impronta, finché il login non l'ha presa.
+   conservata: se ne tiene solo l'impronta, finché il login non l'ha presa. Al primo accesso dal login, a chi
+   amministra si chiede anche di configurare un **codice dal telefono** (secondo fattore): tieni pronta un'app per i
+   codici, per esempio Google Authenticator, Microsoft Authenticator o FreeOTP.
 4. **La password del secondo accesso**, scritta due volte. Serve per entrare nella console la prima volta, e per
    rientrare se un giorno il login non dovesse funzionare. Diversa dalla prima. Conservale tutte e due.
 
@@ -114,11 +116,17 @@ possono togliere. Due conviene metterli subito:
 - Pagina **TAK Server** → **"Prova l'arruolamento di un utente"**, dopo aver creato un utente dal portale.
 - Quando il login funziona, chiudi il **secondo accesso** dal Riepilogo (si riapre dal terminale, con
   `sudo python3 /opt/takit-stack/console/takit_console.py apri-accesso --impianto /etc/takit-stack/impianto.json`).
+  Il secondo accesso non chiede il codice dal telefono: per questo va tenuto chiuso.
+- **Telefono perso o cambiato**: pagina Login unico → **"Togli il codice di un utente"**; al prossimo accesso il login
+  ne fa configurare uno nuovo. Se non entra più nessun amministratore, riapri il secondo accesso dal terminale (comando
+  qui sopra) e premi lo stesso pulsante da lì.
 
 ## Dopo
 
 - **Utenti, gruppi e telefoni** si gestiscono dal portale: `https://takportal.<dominio>`. I gruppi creati lì diventano
   i canali del TAK Server.
+- **Che cosa cambia in una versione**: [novita.md](novita.md), che è anche il testo delle release su GitHub. Dice
+  se la versione fa ripartire il TAK Server.
 - **Aggiornare**: pagina Sistema → **"Aggiorna tutto"**. Fa un backup, aggiorna lo stack e i moduli che hanno una
   versione nuova compatibile, poi il collaudo, e alla fine dice che cosa ha fatto. Non parte mai da solo.
 - **Se serve aiuto**: pagina Sistema → **"Prepara un rapporto per l'assistenza"**. Il file non contiene password.

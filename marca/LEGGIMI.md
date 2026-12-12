@@ -13,21 +13,54 @@ Scelto da Andrea il 26/11/2026. Dalla alfa.46 lo stack lo applica da solo: non c
 | `icone/*.svg` | Figure delle applicazioni nella pagina iniziale del login |
 | `authentik-custom.css` | I colori del login |
 | `console-tema.css` | Gli stessi colori, come riferimento per altre pagine dello stack |
+| `tema.json` | Colori, carattere, misure e figura come dati, per le pagine dei moduli (vedi sotto) |
+| `caratteri/` | I due file del carattere dello stack, con la loro licenza (vedi `caratteri/LEGGIMI.md`) |
 
 ## Come arriva sul server
 
 1. L'ingresso (Caddy) pubblica le figure di questa cartella sotto l'indirizzo del login:
-   `https://authentik.<dominio>/takit-marca/...` (solo `.svg` e `.png`, in sola lettura).
+   `https://authentik.<dominio>/takit-marca/...` (solo `.svg`, `.png` e, dal 12/12/2026, i caratteri `.woff2`, in sola
+   lettura). `authentik-custom.css` prende i caratteri da lì: stesso indirizzo del login, niente da fuori.
 2. Il motore scrive per Authentik il file `login/takit-marca.yaml`: nome "takit", logo, iconcina, sfondo, colori,
    tema scuro di partenza, e la figura di ogni applicazione.
 3. Authentik lo legge e lo applica da solo, entro qualche minuto.
 
 Quale figura va a quale pagina lo dice `ICONE_DELLE_PAGINE` in `strumenti/motore.py`:
-Sistema → `console`, Portale → `tak-portal`, Flussi → `node-red`, Rete radio → `rete-meshtastic`.
+Sistema → `console`, Portale → `tak-portal`, Flussi → `node-red`, Rete radio → `rete-meshtastic`,
+Revisione degli interventi → `revisione`. Una pagina senza figura qui mostra nel login le sue iniziali: ogni modulo
+nuovo con una pagina dietro al login deve avere la sua (lo controlla `prove/prova_marca.py`).
 L'applicazione di ICARO tiene la figura che le dà l'Hub.
 
 Per tornare all'aspetto di fabbrica di Authentik su un server: togliere questa cartella e rimettere a mano il
 marchio da System > Brands (lo stack non lo riporta indietro da solo).
+
+## L'aspetto per le pagine dei moduli (`tema.json`)
+
+Dalla 2.4.4. Una pagina di un modulo che non è scritta in questo repository può avere lo stesso aspetto della console
+leggendo `marca/tema.json` nella cartella dello stack:
+
+| Voce | Che cos'è |
+|---|---|
+| `scuro`, `chiaro` | Due serie di nove colori scritti per esteso (`#rrggbb`), con i nomi della console (sotto) |
+| `predefinito` | Quale delle due serie vale di partenza |
+| `carattere` | Il carattere del testo, come nel foglio di stile della console. Il primo nome è Atkinson Hyperlegible Next; una pagina che non ha il file usa i nomi che seguono |
+| `carattere_fisso` | Il carattere a larghezza fissa (indirizzi, chiavi, comandi), come `--mono` nella console |
+| `caratteri` | I file dei caratteri nominati qui sopra: per ognuno `famiglia`, `file` (un `.woff2` di questa cartella) e `peso`. Una pagina che li sa prendere li copia accanto a sé e li usa da lì, senza internet |
+| `dimensione` | La grandezza del testo, in px |
+| `raggio` | L'arrotondamento dei riquadri, in px |
+| `icona` | La figura della pagina, un file `.svg` di questa cartella |
+
+I nove colori: `fondo`, `carta`, `bordo`, `testo`, `tenue`, `accento`, `bene`, `avviso`, `male`.
+
+- **Rete radio**: mesh2tak dalla 1.32.0 lo legge ogni volta che riscrive la sua pagina (installazione, aggiornamento,
+  gateway aggiunti o tolti) e ne prende colori, carattere, misure e figura (dalla 1.33.0 anche i file dei caratteri
+  e il carattere a larghezza fissa, e mostra lo stato con soli pallini; la 1.32.0 ignora le voci che non conosce e
+  scrive con il carattere del dispositivo); la pagina prende anche la forma delle
+  pagine della console (titolo con la figura accanto, stato in una pillola, riquadri, pulsanti). In fondo alla pagina
+  c'è il pulsante per passare dalla serie scura alla chiara, come nella console. Dopo un cambio dell'aspetto: pagina
+  della rete → "Aggiorna il server", oppure aspettare il prossimo cambiamento ai gateway.
+- Le voci devono restare quelle di `console/pagina.html`: lo controlla `prove/prova_marca.py`.
+- Senza questo file le pagine dei moduli restano con il loro aspetto.
 
 ## Colori
 

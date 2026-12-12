@@ -26,6 +26,8 @@ import re
 import socket
 import subprocess
 import time
+import urllib.parse
+import urllib.request
 from typing import Dict, List, Optional, Set, Tuple
 
 DISCO_AVVISO, DISCO_ERRORE = 80, 90        # per cento usato
@@ -224,6 +226,41 @@ class Sonde:
                 if porta.isdigit() and da_fuori(dove):
                     porte.add(int(porta))
         return porte
+
+    def amministratori_del_login(self, segreti: str) -> Optional[List[Tuple[str, bool]]]:
+        """Chi amministra il login dello stack, e se ha un secondo fattore: [(nome utente, ce l'ha)]. None se non si
+        riesce a saperlo. Lo chiede al login (Authentik) su questo server, con la chiave della gestione che lo stack
+        tiene tra i segreti: le persone attive del gruppo "authentik Admins" (non gli account di servizio, che
+        entrano con una chiave e non dalla pagina), e per ognuna i suoi secondi fattori confermati. Legge e basta."""
+        chiave = ""
+        try:
+            with open(segreti, encoding="utf-8") as f:
+                for riga in f:
+                    if riga.startswith("IDENTITA_TOKEN_GESTIONE="):
+                        chiave = riga.split("=", 1)[1].strip()
+        except OSError:
+            return None
+        if not chiave:
+            return None
+        qui = os.environ.get("TAKIT_LOGIN_QUI", "http://127.0.0.1:9000") + "/api/v3/"
+
+        def chiedi(percorso: str):
+            domanda = urllib.request.Request(qui + percorso, headers={"Authorization": "Bearer " + chiave,
+                                                                      "Accept": "application/json"})
+            with urllib.request.urlopen(domanda, timeout=10) as risposta:
+                return json.loads(risposta.read(4000000).decode("utf-8"))
+        try:
+            utenti = chiedi("core/users/?" + urllib.parse.urlencode({"groups_by_name": GRUPPO_CHI_AMMINISTRA,
+                                                                     "is_active": "true", "page_size": 200}))
+            chi = []
+            for u in utenti.get("results", []):
+                if u.get("type") in ("service_account", "internal_service_account"):
+                    continue
+                suoi = chiedi("authenticators/admin/all/?" + urllib.parse.urlencode({"user": u["pk"]}))
+                chi.append((str(u.get("username", ""))[:80], any(d.get("confirmed") for d in suoi)))
+            return chi
+        except Exception:      # noqa: BLE001  il login spento, che riparte o che risponde altro: non si sa
+            return None
 
     def diario_di_prima(self) -> Optional[str]:
         """Le ultime righe del diario del sistema prima dell'ultimo riavvio."""
@@ -440,6 +477,8 @@ def _lentezza(sonde: Sonde, imp, mem: dict) -> dict:
 # ---- sicurezza: come e' messo il server contro chi prova a entrarci. Si guarda e si dice; non si cambia nulla,
 # perche' cambiare da soli come si entra in un server e' il modo piu' rapido per restarne chiusi fuori.
 GIORNI_DI_ATTESA = 3           # un aggiornamento di sicurezza che aspetta da piu' di cosi' non si installa da solo
+GRUPPO_CHI_AMMINISTRA = "authentik Admins"     # come motore.GRUPPO_AMMINISTRATORI: chi entra nella console e nel portale
+ORE_SENZA_CODICE = 24          # chi amministra ha un giorno per configurare il codice prima che diventi un avviso
 PORTE_DI_SEMPRE = (22, 80, 443)
 
 
@@ -522,6 +561,41 @@ def _porte(sonde: Sonde, attese: Set[int]) -> dict:
     return _sicuro("porte", nome, "ok", "Aperte solo quelle previste: " + ", ".join(str(p) for p in sorted(aperte & previste)) + ".")
 
 
+def _codice(sonde: Sonde, imp, mem: dict, adesso: int, accesi: Set[str]) -> dict:
+    """(9/12/2026) Chi amministra da', oltre alla password, un codice dal telefono (2.3.0). Il login lo fa configurare
+    al primo accesso: finche' uno non entra, il suo conto ha solo la password. Ed e' un conto escluso dal limite alle
+    password sbagliate (perche' nessuno lo possa chiudere fuori sbagliando apposta col suo nome), quindi chi prova a
+    indovinarla non ha limiti, e il primo che entra con la password sceglie anche il codice. Capita ad akadmin, se si
+    entra sempre con un altro nome; capita a tutti finche' il codice resta spento dopo un guasto. Qui lo si dice."""
+    nome = "Codice dal telefono per chi amministra"
+    if "identita" not in accesi:
+        mem.pop("senza_codice_da", None)
+        return _sicuro("codice", nome, "ok", "Il login dello stack non è acceso: niente da guardare.")
+    chi = sonde.amministratori_del_login(getattr(imp, "segreti", ""))
+    if chi is None:
+        return _sicuro("codice", nome, "ignoto", "il login non ha detto chi amministra e chi ha il codice")
+    senza = sorted(n for n, ha in chi if not ha)
+    spento = getattr(imp, "secondo_fattore", True) is False
+    if not senza and not spento:
+        mem.pop("senza_codice_da", None)
+        return _sicuro("codice", nome, "ok", f"Chi amministra ha il codice ({len(chi)} su {len(chi)}).")
+    nomi = ", ".join(senza[:8]) + (f" e altri {len(senza) - 8}" if len(senza) > 8 else "")
+    da = adesso - int(mem.setdefault("senza_codice_da", adesso))
+    quanto = f"{da // 86400} giorni" if da >= 2 * 86400 else f"{max(1, da // 3600)} ore"
+    if spento:
+        frase = ("Il codice per chi amministra è spento (pulsante \"Spegni il codice per chi amministra\", nella pagina del login)"
+                 + (f": {nomi} entra con la sola password" if senza else "") + ". Passato il guasto va riacceso.")
+        return _sicuro("codice", nome, "avviso" if da >= ORE_SENZA_CODICE * 3600 else "ok",
+                       frase + (f" È così da {quanto}." if da >= ORE_SENZA_CODICE * 3600 else ""))
+    if da < ORE_SENZA_CODICE * 3600:
+        return _sicuro("codice", nome, "ok", f"Non ha ancora configurato il codice: {nomi}. Il login glielo fa configurare al "
+                       "prossimo accesso.")
+    return _sicuro("codice", nome, "avviso", f"Amministra senza il codice dal telefono, da {quanto}: {nomi}. Per entrare al suo "
+                   "posto basta indovinare la password, e per chi amministra i tentativi non hanno limite; il primo che entra con "
+                   "quella password sceglie anche il codice. Fai un accesso con quel nome (il login fa configurare il codice), "
+                   "oppure toglilo da chi amministra.")
+
+
 def controlli(imp, mem: Optional[dict], adesso: int, accesi: Set[str], sonde: Optional[Sonde] = None,
               porte_attese: Optional[Set[int]] = None) -> Tuple[List[dict], dict]:
     """Fa tutti i controlli. "mem" e' quello che questa funzione ha restituito al giro prima (contatori e storia)."""
@@ -536,9 +610,9 @@ def controlli(imp, mem: Optional[dict], adesso: int, accesi: Set[str], sonde: Op
              lambda: _contenitori(contenitori, mem, accesi), lambda: _riavvio(sonde, mem, adesso),
              lambda: _orologio(sonde, mem), lambda: _lentezza(sonde, imp, mem),
              lambda: _accesso(sonde), lambda: _aggiornamenti(sonde, mem, adesso), lambda: _segreti(sonde, imp),
-             lambda: _porte(sonde, set(porte_attese or ())))
+             lambda: _porte(sonde, set(porte_attese or ())), lambda: _codice(sonde, imp, mem, adesso, accesi))
     nomi = ("disco", "memoria", "uccisi", "rete", "contenitori", "riavvio", "orologio", "lentezza",
-            "accesso", "aggiornamenti", "segreti", "porte")
+            "accesso", "aggiornamenti", "segreti", "porte", "codice")
     fatti = []
     for cid, passo in zip(nomi, passi):
         try:

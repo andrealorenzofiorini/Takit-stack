@@ -36,6 +36,21 @@ coda della console e dagli stessi controlli della pagina.
     `prove/recupero_password.py` percorre "Password dimenticata?" come una persona (email in italiano, "Continua",
     collegamento che vale una volta, password debole rifiutata, password nuova scritta, utente disattivato che resta
     disattivato, nome che non c'è senza email). Alla fine: nel rapporto non c'è la chiave della posta.
+11. **Il codice per chi amministra e il limite alle password sbagliate** (dal 7/12/2026, `2.3.0`):
+    `prove/secondo_fattore.py` entra dalla pagina del login come una persona, legge il segreto dal QR e calcola i
+    codici come l'app del telefono. akadmin deve configurare il codice, poi entra solo con il codice giusto; un utente
+    che non amministra entra con la sola password, e dopo cinque password sbagliate il login si ferma per lui (per
+    akadmin no). Poi i pulsanti: "Togli il codice di un utente" (akadmin ne riconfigura uno), "Spegni" (akadmin
+    entra con la sola password), "Riaccendi" (il codice torna obbligatorio).
+12. **L'elenco risponde dalla sua memoria, e Authentik 2026.11** (dal 9/12/2026, `2.3.1`): "Controlla l'elenco" deve
+    dire che l'elenco risponde dalla memoria con il tempo misurato di un controllo rifatto, e nel registro
+    dell'elenco non deve esserci "skipping bind cache". Verso la fine il login, partito dalla 2026.8, sale alla
+    2026.11 per la strada di chi amministra ("Prova la versione nuova su una copia", poi "Aggiorna alla versione
+    nuova"): la prova sulla copia deve misurare la memoria, e dopo l'aggiornamento l'elenco deve rispondere ancora
+    dalla memoria. Poi, sulla 2026.11, di nuovo il codice per chi amministra e il limite alle password sbagliate.
+13. **I canali da scegliere** (dal 9/12/2026, `2.4.0`): `prove/canali_dal_login.py` crea nel login vero tre gruppi
+    (un canale, un ruolo, uno che non c'entra), fa quello che fa il giro di guardia e controlla che nello stato
+    della console ci sia solo il canale, senza `tak_`, e che tolto il gruppo sparisca.
 
 ## Che cosa non può provare
 

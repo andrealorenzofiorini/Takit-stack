@@ -22,12 +22,23 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
     in uso e la voce "Catalogo dei moduli" (fino alla `alfa.27` "Aggiungi o togli"), che apre la pagina con
     tutti: in uso, da aggiungere, non ancora disponibili.
 
-  Sul telefono (schermi sotto i 900 punti di larghezza) l'elenco è lo stesso, in un cassetto che si apre dal
-  pulsante con le tre righe in alto a sinistra: vedi "Sul telefono", più sotto.
+  Sul computer la colonna resta ferma mentre scorre la pagina; marchio in alto e piede in basso restano fermi
+  anche quando l'elenco non ci sta: scorre solo l'elenco in mezzo, e la voce della pagina aperta si porta dove si
+  vede (12/12/2026; prima, su un portatile, scorreva tutta la colonna e il marchio spariva). Il piede sono tre
+  righe corte: chi è entrato e la versione ("versione X.Y.Z"); sorgente e licenza; "Tema chiaro". Il profilo del
+  server ("Server centrale") e il codice esatto della versione sono nella pagina Sistema, sotto la descrizione.
+  Sul telefono (schermi sotto i 900 punti di larghezza) l'elenco è lo stesso, e si apre da "Moduli" nella barra
+  in basso: vedi "Sul telefono", più sotto.
 - **Riepilogo** (rifatto il 19/11, console `2.0.0-alfa.13`, perché gli avvisi erano riquadri alti e per agire
   bisognava cambiare pagina):
-  - **una riga** che dice come va ("Tutto a posto", "2 moduli da guardare", "Mancano 2 moduli necessari") con
-    i soli conti che dicono qualcosa;
+  - **una frase** che dice come va, in grande, al posto del titolo ("Tutto a posto.", "TAK Server non risponde.",
+    "2 moduli da guardare.", "Mancano 2 moduli necessari."), con sotto il perché o quanti moduli rispondono; i conti
+    compaiono solo se c'è qualcosa da distinguere (11/12/2026: prima era una riga in un riquadro);
+  - **la cordata** (11/12/2026): i moduli necessari in fila, nell'ordine in cui uno si regge sull'altro, fino a
+    "Telefoni e gateway". Ogni anello dice lo stato a parole e porta alla pagina del modulo; dal primo che non
+    risponde in poi la corda è tratteggiata. Sul telefono la fila è in piedi. Prende il posto delle tessere
+    "Moduli". I segni di stato sono pallini (verde a posto, giallo da guardare, rosso fermo); fino all'11/12 avevano una forma, come nella
+    pagina della rete radio;
   - **"Da fare"**: un elenco, una riga per ogni cosa che aspetta chi amministra, dalla più urgente, ognuna con
     il pulsante che la risolve lì dove si legge. Dalla `alfa.39` (Andrea, 24/11/2026: "mostrare un avviso solo se
     c'è un problema") il segno "!" vuol dire che qualcosa non va; una cosa da fare quando si vuole ha il punto.
@@ -102,18 +113,20 @@ versione per il telefono c'era già, ma era la pagina del computer rimpicciolita
 da far scorrere di lato, dove con otto sezioni non si capiva dove si era, e pulsanti alti 34 punti. Ora, sotto
 i 900 punti di larghezza:
 
-- **in alto resta ferma una barra** con il pulsante del menu, il nome e una spia che dice come va tutto
-  (verde, rossa se un modulo non risponde o la console è ferma), anche mentre si guarda un'altra pagina;
-- **il menu è un cassetto** che esce da sinistra: le stesse voci del computer, nello stesso ordine, con la
-  spia di ogni modulo. Si chiude scegliendo una voce, toccando fuori, con Esc. Chiuso, non si raggiunge
-  nemmeno con la tastiera o con un lettore di schermo;
+- **in alto resta ferma una barra** con il nome e una spia che dice come va tutto (verde, rossa se un modulo
+  non risponde o la console è ferma), anche mentre si guarda un'altra pagina;
+- **in basso c'è il menu** (dalla 2.4.5, 12/12/2026; prima era un cassetto che usciva da sinistra,
+  aperto da un pulsante in alto): quattro voci dove arriva il pollice, Riepilogo, Moduli, Sistema, Aiuto.
+  "Moduli" apre il menu intero, che sale da sotto e si ferma sopra la barra: le stesse voci del computer, nello
+  stesso ordine, con la spia di ogni modulo. Si chiude scegliendo una voce, toccando fuori, toccando di nuovo
+  "Moduli", con Esc. Chiuso, non si raggiunge nemmeno con la tastiera o con un lettore di schermo;
 - **tutto quello che si tocca è alto almeno 44 punti**;
 - nel Riepilogo **i moduli sono righe**, nome a sinistra e stato a destra; i pulsanti di "Da fare" stanno sotto
   il loro testo;
 - nella scheda di un modulo il nome di ogni voce sta sopra il suo valore;
 - la pagina tiene conto della tacca e dei bordi arrotondati dello schermo.
 
-Il confine a 900 punti vuol dire che anche una tavoletta tenuta in piedi ha il cassetto. Non c'è un'app da
+Il confine a 900 punti vuol dire che anche una tavoletta tenuta in piedi ha il menu in basso. Non c'è un'app da
 installare: è la stessa pagina, allo stesso indirizzo, e si può aggiungere alla schermata iniziale dal menu
 del browser del telefono.
 
@@ -141,6 +154,23 @@ le etichette di quello che comporta: "chiede un dato" o "chiede N dati", "ti dà
 computer", "anche ogni notte, da solo", "anche da solo, se serve" e, in giallo, "fino a N minuti" per i pulsanti che
 possono durare 20 minuti o più. Le tre voci chiuse hanno il loro segno: la luna per quello che lo stack fa da solo,
 la chiave inglese per la Manutenzione, il triangolo giallo per le Azioni delicate. La spiegazione resta sotto "info".
+
+**La veste dell'11/12/2026** (dalla 2.4.5). Tre regole, in un
+blocco solo del foglio di stile:
+
+- **l'arancio vuol dire "premi qui"**: lo hanno il marchio e i pulsanti che fanno partire qualcosa. Le icone, i
+  segni delle righe e la voce attiva del menu sono del colore del testo;
+- **lo stato è un pallino più una parola** (Andrea, 12/12: "Lascia solo pallini, niente rombi o triangoli"): verde
+  a posto, giallo da guardare, rosso fermo. Nel menu, dove la parola non c'è, chi sta bene ha un punto piccolo e
+  gli altri un pallino più grande: si distingue anche senza vedere i colori;
+- **il riquadro è per quello che chiede attenzione**: cose da fare, avvisi, lavoro in corso, risultato dell'ultima
+  operazione, moduli da compilare. Il resto è un titolo con le sue righe. Sotto il nome di un pulsante quello che
+  comporta ("chiede 2 dati", "ti dà un file") è una scritta, non una pillola.
+
+**Il carattere** è Atkinson Hyperlegible Next (Mono per indirizzi e comandi), fatto per leggersi bene anche con poca
+luce o con la vista stanca. I file stanno in `marca/caratteri/` con la loro licenza (SIL OFL 1.1: le due licenze
+restano accanto ai file) e la console li consegna da sé a `/caratteri/<file>`: la pagina non prende niente da
+internet. Se un file manca si vede il carattere del telefono o del computer.
 
 ### Quello che non serve a prima vista
 
@@ -240,6 +270,7 @@ server è il modo più rapido per restarne chiusi fuori.
 | Aggiornamenti di sicurezza del sistema | se il sistema non li installa da solo, o se aspettano da più di tre giorni |
 | File con i segreti | se il file dei segreti o quello dell'impianto si possono leggere da qualunque utente (errore) |
 | Porte aperte verso internet | se il server ascolta da qualunque indirizzo su porte che le schede dei moduli accesi non prevedono |
+| Codice dal telefono per chi amministra | se da più di un giorno qualcuno amministra senza aver configurato il codice (il login lo fa configurare al primo accesso: finché uno non entra ha solo la password, e per chi amministra i tentativi non hanno limite), o se il codice è rimasto spento dopo un guasto |
 
 **Ogni notte**: scadenze dei certificati, certificato pubblico, e "Controlla il database del TAK Server"
 (grandezza: avviso a 25 GB, errore a 40; pulizia ordinaria sopra un milione di righe cancellate da ripulire).
@@ -428,6 +459,40 @@ e mostra, ma l'avviso resta nella console.
 
 Nella pagina di un pezzo così il pulsante con `id` `attiva` c'è solo quando non è in uso, quello con `id`
 `disattiva` solo quando lo è: sono i due nomi riservati a questo (vedi `contratto-moduli.md`).
+
+**I canali si scelgono da un elenco** (`2.4.0`, 9/12/2026). Dove un pulsante chiede dei canali del TAK Server la
+pagina mostra una casella per ogni canale che esiste (i gruppi `tak_` del portale, riletti dal login a ogni giro di
+guardia: un gruppo appena creato compare entro cinque minuti) e una riga per scriverne uno che non c'è ancora. Se
+l'elenco non si sa, resta la riga da scrivere di prima. "Certificato per i gateway in ascolto" della rete radio
+accetta più canali e ritrova segnati quelli dell'ultima volta riuscita: per cambiarli si ripreme. La prima volta
+dopo l'aggiornamento non c'è niente di segnato, anche se un canale era già stato dato: la console comincia a
+ricordare da adesso. Gli altri pulsanti che chiedono **un** canale (certificato di un programma, Node-RED) restano
+con la riga da scrivere.
+
+**Il codice per chi amministra e il limite alle password sbagliate** (`2.3.0`, 7/12/2026). Presi da infra-TAK come
+idee (la sua impostazione "Hardened" e fail2ban), fatti con quello che Authentik ha già:
+
+- **Codice dal telefono**: chi sta nel gruppo "authentik Admins" (chi entra nella console e amministra il portale)
+  dà, dopo la password, un codice a sei cifre da un'app sul telefono. Chi non l'ha ancora lo configura al primo
+  accesso: il login mostra un QR da inquadrare con l'app. Chi non amministra entra come prima, con la sola password;
+  l'elenco del TAK Server e i telefoni (con il loro certificato) non cambiano. File `takit-codice.yaml`
+  (`motore.blueprint_del_codice`): il passo di fabbrica del secondo fattore resta per tutti; uno in più, subito
+  dopo, lo fa configurare a chi amministra e non l'ha ancora.
+- **Troppe password sbagliate**: dopo 5 per lo stesso nome il login si ferma per quel nome, per 30 minuti al massimo
+  (contati dal primo errore, non dall'ultimo), anche con
+  la password giusta (chi è entrato da poco ha qualche tentativo in più: ogni accesso riuscito ridà un punto, fino a
+  5) (file `takit-tentativi.yaml`, `motore.blueprint_dei_tentativi`). Per nome e non per indirizzo:
+  con il relay tutti arrivano dallo stesso indirizzo. Non per chi amministra: lo protegge il codice, e così nessuno lo
+  può chiudere fuori sbagliando apposta la password con il suo nome.
+- **Pulsanti della pagina Login unico**: "Togli il codice di un utente" (telefono perso o cambiato: al prossimo
+  accesso ne configura uno nuovo); "Spegni il codice per chi amministra", solo per un guasto (scrive
+  `"secondo_fattore": false` nel file dell'impianto; chi ha già un codice lo dà comunque, finché non gli si toglie);
+  "Riaccendi il codice per chi amministra". Il lavoro lo fa `strumenti/codice.py`.
+- **Se non entra più nessun amministratore**: dal terminale del server si riapre il secondo accesso della console
+  (`takit_console.py apri-accesso`), e da lì si preme "Togli il codice di un utente". Il secondo accesso non chiede
+  il codice: va richiuso appena finito.
+- Il risultato dell'installazione del login ha la parte "Codice per chi amministra": se è applicato, chi amministra
+  e chi ha già il codice, e il limite alle password sbagliate.
 
 **La posta del login e del portale** (`2.2.0`, 5/12/2026). Andrea: in infra-TAK c'è l'opzione che passa la posta ad
 Authentik ("so recovery emails ... use the same relay") e "se la impostiamo possiamo usare il servizio di reporting
@@ -703,9 +768,39 @@ stesso nome c'è sia qui sia caricato sia fuori, vale quello più vicino: su que
 5. "Fai il collaudo del server".
 6. Il riepilogo: una riga per ogni cosa fatta, con ✔ o ✖, e quello che non ha installato con il perché.
 
-Mentre va, il Riepilogo dice a che punto è ("Aggiornamento in corso: sta facendo ..."). Tra le ultime operazioni
+Mentre va, il Riepilogo dice a che punto è. Tra le ultime operazioni
 restano i passi veri (il backup, lo stack, il collaudo) e, per ultimo, il riepilogo: i passaggi con cui il giro si
 rimette in coda non si vedono (2.0.1), a meno che uno vada male.
+
+**Il percorso a tappe** (dalla 2.4.5, 12/12/2026; Andrea: "procedi con l'aggiornamento a tappe"). Fino a
+qui il Riepilogo aveva una riga sola tra le cose da fare ("Aggiornamento in corso: sta facendo ..."). Ora, in cima
+al Riepilogo e alla pagina Sistema, c'è "Aggiornamento in corso" con le tappe una sotto l'altra: quelle fatte (con
+la riga "in breve" del loro risultato), quella che sta lavorando, la prossima, quelle che vengono dopo, e in fondo
+il riepilogo. Una tappa non riuscita è rossa e dice perché; il backup saltato perché i backup non sono attivi lo
+dice. Sotto lo stack compaiono le installazioni che la console rifà da sola. I moduli da aggiornare si sanno solo
+dopo il controllo delle versioni: prima c'è la tappa "Moduli con una versione nuova".
+
+- Le tappe le legge il servizio web a ogni richiesta (`giro_dal_vivo` in `takit_console.py`): i passi già messi in
+  coda dal file del giro, com'è andato ognuno dai risultati, chi lavora adesso dal lavoro in corso, quello che viene
+  dopo dalla fase. Lo stato scritto da chi lavora resta fermo per tutta la durata di un passo: non basterebbe.
+- Alla fine il riepilogo ha la stessa forma: la pagina prende le righe "Che cosa è stato fatto" del risultato e le
+  disegna come tappe, in vista e non tra i dettagli. Quello che non è stato installato è una tappa gialla.
+- Il tempo che manca non c'è: la console non lo sa, e non lo inventa.
+- Durante il giro, nel Riepilogo e in Sistema il riquadro del lavoro in corso non c'è (il percorso dice tutto); nelle
+  altre pagine è una riga, "Aggiornamento in corso · le tappe sono nel Riepilogo".
+- **Finito il giro**, il suo riepilogo resta in cima al Riepilogo, con le tappe, finché non si preme "Ho visto, togli
+  dal Riepilogo" (vale su quel dispositivo) o per una settimana. Se finisce male, il titolo lo dice.
+- Subito dopo l'aggiornamento dello stack, se la versione nuova scriverebbe diverso il file dell'ingresso, lo stack
+  preme da solo "Rileggi gli indirizzi dei moduli": l'ingresso riparte, qualche secondo senza pagine. Nel percorso
+  compare sotto lo stack.
+
+**Che cosa cambia nella versione nuova** (dalla 2.4.5, 12/12/2026; Andrea: "anche il 'cosa cambia in questa
+versione' mi piace"). Nel Riepilogo la riga "È uscita la versione X dello stack" ha, aperto, l'elenco "Che cosa cambia":
+le voci di `docs/novita.md` delle versioni tra quella di questo server e quella nuova, lette dal controllo degli
+aggiornamenti dalla versione scaricata (non installata). Ogni voce dice anche se il TAK Server riparte. Sotto c'è l'ora
+del controllo: se nel frattempo è uscita un'altra versione si scarica quella, e se fa ripartire il TAK Server il
+pulsante lo chiede prima, come sempre. Con lo stesso numero di versione (modifiche al diario o alle prove) lo dice.
+Alla fine di "Aggiorna lo stack" il risultato riporta le stesse voci.
 
 Non fa niente di suo: mette in coda gli stessi pulsanti che si premerebbero a mano (`strumenti/aggiorna_tutto.py`), e
 tra un passo e l'altro si rimette in coda in fondo. A che punto è sta in `aggiorna-tutto.json`, tra i file di lavoro:

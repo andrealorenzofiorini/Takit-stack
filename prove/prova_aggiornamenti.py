@@ -578,7 +578,15 @@ exit {codice}
         self.assertIn('" su una copia è rimandata da "+c.rimandata+" notti"', riepilogo)
         # la versione nuova dello stack non e' un problema
         stack = pagina[pagina.index("if(stato.stack&&stato.stack.nuove>0)"):pagina.index("const inCoda=new Set(")]
-        self.assertIn('cose.push({tipo:"neutro",titolo:"È uscita una versione nuova dello stack"', stack)
+        self.assertIn('cose.push({tipo:"neutro",titolo:nv.nuova&&nv.nuova!==nv.adesso?"È uscita la versione "+nv.nuova+" dello stack":"È uscita una versione nuova dello stack",', stack)
+        # (12/12/2026) che cosa cambia, prima di premere: le voci delle novita', con il momento del controllo
+        self.assertIn("dentro:novitaDelloStack(nv),", stack)
+        f = pagina[pagina.index("function novitaDelloStack(nv){"):pagina.index("function cosaDaFare(")]
+        self.assertIn('"Che cosa cambia nella "+nv.nuova', f)
+        self.assertIn('for(const x of v.punti||[])l.append(el("li",null,x));', f)
+        self.assertIn('"Dal controllo degli aggiornamenti di "+quando(nv.visto)', f)
+        self.assertNotIn("innerHTML", f)
+        self.assertIn('if(c.dentro){t.append(c.dentro);riga.classList.add("con-dentro");}', pagina)
 
     def test_si_aggiorna_solo_con_il_pulsante_e_solo_se_c_e_una_versione_nuova(self):
         self.assertEqual(self.motore("aggiorna")[0], 2)                  # non e' installato

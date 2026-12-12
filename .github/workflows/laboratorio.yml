@@ -9,7 +9,8 @@ name: Laboratorio automatico
 
 on:
   push:
-    branches: [main, collegamento, rifiniture, due-uno, guida, posta-moduli]
+    # (chi vuole il laboratorio automatico su un ramo di lavoro aggiunge qui il suo nome, e lo toglie quando entra in main)
+    branches: [main]
 
 permissions:
   contents: read
@@ -18,7 +19,7 @@ jobs:
   installazione:
     if: contains(github.event.head_commit.message, '[laboratorio]') || contains(github.event.head_commit.message, '[solo-laboratorio]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       IMPIANTO: /etc/takit-stack/impianto.json
       MOTORE: /opt/takit-stack/strumenti/motore.py
@@ -290,6 +291,36 @@ jobs:
           curl -s http://127.0.0.1:8025/api/v1/messages | grep -q "authentik Test-Email"
           sudo python3 /opt/takit-stack/prove/recupero_password.py
 
+      # (2.3.0, 7/12/2026) Il codice dal telefono per chi amministra e il limite alle password sbagliate, provati come
+      # una persona: prove/secondo_fattore.py legge il segreto dal QR e calcola i codici come l'app del telefono
+      - name: Codice per chi amministra e limite alle password sbagliate
+        run: |
+          grep -A6 '^== Codice per chi amministra' /tmp/identita-posta.txt
+          grep -q "✔ chi amministra dà, oltre alla password, un codice dal telefono (secondo fattore)" /tmp/identita-posta.txt
+          grep -q "! akadmin: non ancora" /tmp/identita-posta.txt
+          ! grep -q "adm_takit-gestione" /tmp/identita-posta.txt     # un account di servizio: entra con la sua chiave, non dal login
+          grep -q "✔ dopo 5 password sbagliate per lo stesso nome il login si ferma, per 30 minuti al massimo" /tmp/identita-posta.txt
+          sudo python3 /opt/takit-stack/prove/secondo_fattore.py primo
+          echo "== telefono perso: si toglie il codice, e al prossimo accesso se ne configura uno nuovo"
+          $PREMI identita togli-codice --campo utente=akadmin | tee /tmp/togli-codice.txt
+          grep -q "✔ Tolti i codici di akadmin (1)." /tmp/togli-codice.txt
+          sudo python3 /opt/takit-stack/prove/secondo_fattore.py di-nuovo
+          echo "== un guasto: si spegne il codice per chi amministra, e akadmin entra con la sola password"
+          $PREMI identita spegni-codice | tee /tmp/spegni-codice.txt
+          grep -q "✔ Spento" /tmp/spegni-codice.txt
+          sudo grep -q '"secondo_fattore": false' /etc/takit-stack/impianto.json
+          $PREMI identita togli-codice --campo utente=akadmin
+          sudo python3 /opt/takit-stack/prove/secondo_fattore.py spento
+          $PREMI identita riaccendi-codice | tee /tmp/riaccendi-codice.txt
+          grep -q "✔ Riacceso" /tmp/riaccendi-codice.txt
+          sudo python3 /opt/takit-stack/prove/secondo_fattore.py riacceso
+
+      # (9/12/2026, 2.4.0) i canali che nella console si scelgono da un elenco: i gruppi "tak_" del login, letti come
+      # li legge il giro di guardia. Qui il login e' vero.
+      - name: I canali da scegliere, letti dal login
+        run: |
+          sudo python3 /opt/takit-stack/prove/canali_dal_login.py --impianto /etc/takit-stack/impianto.json
+
       - name: Backup, attivato, fatto e verificato
         run: |
           $PREMI copie attiva
@@ -301,6 +332,8 @@ jobs:
         run: |
           $PREMI sorveglianza giro | tee /tmp/giro.txt
           ! grep -q '^ERRORE' /tmp/giro.txt
+          # (2.3.1) tra i controlli del server: chi amministra ha il codice? Lo chiede al login vero, con la chiave della gestione
+          grep -q "✔ Codice dal telefono per chi amministra: Chi amministra ha il codice (" /tmp/giro.txt
 
       # "Rimetti un backup" deve riportare davvero i dati di prima: dopo il backup si lascia un segno nel database
       # del login, e dopo il ripristino il segno non deve esserci piu'.
@@ -400,6 +433,27 @@ jobs:
           sudo git -C /tmp/nuova push -q origin prova
           sudo git -C /tmp/nuova log --oneline -2
 
+      # (2.3.1, 9/12/2026) L'elenco di utenti e gruppi risponde davvero dalla sua memoria: non lo dice l'impostazione, lo
+      # dice il tempo di un controllo rifatto subito dopo il primo. Sul server di prova, con Authentik 2026.11,
+      # l'impostazione era giusta e la memoria veniva saltata a ogni domanda del TAK Server.
+      - name: L'elenco risponde dalla sua memoria, misurato
+        run: |
+          $PREMI identita controlla-elenco | tee /tmp/elenco.txt
+          grep -q "✔ L'elenco risponde dalla sua memoria (un controllo rifatto: " /tmp/elenco.txt
+          ! sudo docker logs takit-identita-ldap-1 2>&1 | grep "skipping bind cache"
+          # (2.4.1) la chiave segreta del login, creata da questa installazione, e' lunga abbastanza: Authentik non
+          # scrive nel registro l'avviso di sicurezza di Django sulla chiave corta. Si dice la lunghezza, non la chiave
+          sudo python3 - <<'PY'
+          import sys
+          sys.path.insert(0, "/opt/takit-stack/strumenti")
+          import impianto as lib
+          imp = lib.leggi_impianto("/etc/takit-stack/impianto.json")
+          lunga = len(lib.leggi_segreti(imp).get("IDENTITA_CHIAVE_SEGRETA", ""))
+          print("chiave segreta del login:", lunga, "caratteri")
+          sys.exit(0 if lunga >= 50 else 1)
+          PY
+          ! sudo docker logs takit-identita-server-1 2>&1 | grep "security.W009"
+
       # (4/12/2026) "Aggiorna tutto": un pulsante solo per backup, stack, moduli con una versione nuova compatibile e
       # collaudo. Qui lo stack ha davvero una versione nuova; i moduli dipende da che cosa e' uscito nel mondo.
       - name: Aggiorna tutto
@@ -485,6 +539,42 @@ jobs:
           ! sudo wg show takitrelay 2>/dev/null
           ! sudo grep -q '"collegamento"' "$IMPIANTO"
 
+      # (2.3.1, 9/12/2026) La versione principale nuova di Authentik, quella che il laboratorio vero ha gia': il login
+      # di questa macchina e' partito dalla 2026.8 (la scheda), e qui sale alla 2026.11 per la strada di chi amministra,
+      # "Prova la versione nuova su una copia" e poi "Aggiorna alla versione nuova". Con la 2026.11 l'avamposto
+      # dell'elenco salta la memoria se l'ingresso del suo flusso non ha una scadenza: si guarda che la prova sulla copia
+      # ora lo misuri, e che dopo l'aggiornamento l'elenco risponda ancora dalla memoria. Poi, sulla 2026.11, il codice
+      # per chi amministra e il limite alle password sbagliate (2.3.0), che finora erano provati solo sulla 2026.8.
+      # Quando la scheda del login partira' gia' dalla 2026.11 non c'e' niente da far salire: restano i controlli.
+      - name: Authentik 2026.11, l'elenco risponde ancora dalla memoria
+        run: |
+          in_uso=$(sudo docker inspect -f '{{.Config.Image}}' takit-identita-server-1 | sed 's/.*://')
+          echo "== in uso: Authentik $in_uso"
+          case "$in_uso" in
+            2026.8.*)
+              $PREMI identita sistema-prova-a-fondo | tee /tmp/a-fondo.txt
+              grep -q "✔ l'elenco risponde dalla sua memoria (un controllo rifatto: " /tmp/a-fondo.txt
+              grep -Eq "Authentik 2026\.11\.[0-9]+ parte con una copia dei dati di questo server e fa tutto quello che lo stack gli chiede" /tmp/a-fondo.txt
+              $PREMI identita sistema-aggiorna | tee /tmp/login-nuovo.txt
+              grep -Eq "è aggiornato alla versione 2026\.11\.[0-9]+" /tmp/login-nuovo.txt ;;
+            *) echo "il login e' gia' oltre la 2026.8: niente da far salire" ;;
+          esac
+          sudo docker inspect -f '{{.Config.Image}}' takit-identita-server-1 takit-identita-ldap-1
+          ! sudo docker inspect -f '{{.Config.Image}}' takit-identita-server-1 takit-identita-ldap-1 | grep -q ':2026\.8\.'
+          $PREMI identita controlla-elenco | tee /tmp/elenco-nuovo.txt
+          grep -q "✔ L'elenco risponde dalla sua memoria (un controllo rifatto: " /tmp/elenco-nuovo.txt
+          echo "== il registro dell'elenco: i controlli dell'utente di servizio"
+          sudo docker logs takit-identita-ldap-1 2>&1 | grep -E "Bind request|authenticated from session|skipping bind cache" | tail -n 12 | cut -c1-260
+          ! sudo docker logs takit-identita-ldap-1 2>&1 | grep -q "skipping bind cache"
+          sudo docker logs takit-identita-ldap-1 2>&1 | grep -q "authenticated from session"
+          echo "== sulla 2026.11: il codice per chi amministra e il limite alle password sbagliate"
+          $PREMI identita togli-codice --campo utente=akadmin
+          $PREMI sorveglianza giro | tee /tmp/giro-senza.txt
+          grep -q "Codice dal telefono per chi amministra: Non ha ancora configurato il codice: akadmin." /tmp/giro-senza.txt
+          sudo python3 /opt/takit-stack/prove/secondo_fattore.py primo
+          $PREMI sorveglianza giro | tee /tmp/giro-con.txt
+          grep -q "✔ Codice dal telefono per chi amministra: Chi amministra ha il codice (" /tmp/giro-con.txt
+
       - name: Rapporto per l'assistenza
         if: always()
         continue-on-error: true
@@ -507,3 +597,8 @@ jobs:
           echo "== immagini"; sudo docker images --format '{{.Repository}}:{{.Tag}}\t{{.Size}}' || true
           echo "== servizi"; systemctl --no-pager --plain list-units 'takit-*' || true
           echo "== registro dei servizi"; sudo journalctl --no-pager -n 80 -u 'takit-*' || true
+          # un contenitore che non resta acceso: le sue ultime righe dicono perche' (11/12/2026: l'ingresso ripartiva
+          # di continuo e da qui non si capiva)
+          for c in $(sudo docker ps -a --filter status=restarting --filter status=exited --format '{{.Names}}'); do
+            echo "== ultime righe di $c"; sudo docker logs --tail 40 "$c" 2>&1 || true
+          done
