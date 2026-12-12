@@ -12,6 +12,16 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.4.7 (12/12/2026)
+
+- Console, sul computer: il marchio in alto e il piede in basso della colonna di sinistra restano fermi. Quando
+  l'elenco dei moduli non ci sta nello schermo scorre solo l'elenco, e la voce della pagina aperta si porta dove si
+  vede.
+- Il piede della colonna occupa meno spazio: tre righe corte con chi è entrato e la versione dello stack
+  ("versione X.Y.Z"), sorgente e licenza, "Tema chiaro". Il profilo del server e il codice esatto della versione sono
+  nella pagina Sistema, sotto la descrizione.
+- Dopo l'aggiornamento riparte solo la console. Non rifà nessuna installazione e non fa ripartire il TAK Server.
+
 ## 2.4.6 (12/12/2026)
 
 - Revisione degli interventi: dopo un aggiornamento del modulo il contenitore continuava a usare il programma di prima,

@@ -24,8 +24,8 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
 
   Sul computer la colonna resta ferma mentre scorre la pagina; marchio in alto e piede in basso restano fermi
   anche quando l'elenco non ci sta: scorre solo l'elenco in mezzo, e la voce della pagina aperta si porta dove si
-  vede (12/12/2026; prima, su un portatile, scorreva tutta la colonna e il marchio spariva). Il piede sono due
-  righe corte: chi è entrato e la versione, con "Tema chiaro" accanto; poi sorgente e licenza. Il profilo del
+  vede (12/12/2026; prima, su un portatile, scorreva tutta la colonna e il marchio spariva). Il piede sono tre
+  righe corte: chi è entrato e la versione ("versione X.Y.Z"); sorgente e licenza; "Tema chiaro". Il profilo del
   server ("Server centrale") e il codice esatto della versione sono nella pagina Sistema, sotto la descrizione.
   Sul telefono (schermi sotto i 900 punti di larghezza) l'elenco è lo stesso, e si apre da "Moduli" nella barra
   in basso: vedi "Sul telefono", più sotto.

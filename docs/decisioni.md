@@ -2247,3 +2247,10 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
   lettore di schermo; la versione con il codice esatto è nel titolo che compare passandoci sopra. Il profilo del
   server e il codice della versione sono nella pagina Sistema, sotto la descrizione. Sul portatile l'elenco ha 110
   punti in più. Sul telefono "Tema chiaro" resta grande da toccare.
+- Andrea, 21:29: "il tema chiaro e scuro mettilo su una terza linea, sulla prima linea aggiungi un'indicazione
+  migliore per la versione poi pubblica". Ora tre righe (68 punti): nome di chi è entrato e "versione X.Y.Z" (prima
+  c'era solo il numero, che accanto al nome non si capiva che cosa fosse); sorgente e licenza; "Tema chiaro", largo
+  quanto la scritta. Sul telefono il pulsante resta alto 44 punti.
+- Pubblicata come **2.4.7**: nel frattempo un'altra sessione aveva pubblicato la 2.4.6 (Revisione). Il ramo è stato
+  rimesso sopra quel `main` prima di pubblicare; le prove automatiche di GitHub erano tornate a girare (Prove e
+  Versioni verdi sulla 2.4.6). Laboratorio non chiesto: cambia solo la pagina della console.
