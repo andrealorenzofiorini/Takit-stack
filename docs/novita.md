@@ -12,6 +12,23 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.4.6 (12/12/2026)
+
+- Revisione degli interventi: dopo un aggiornamento del modulo il contenitore continuava a usare il programma di prima,
+  e la pagina rispondeva "errore non previsto" mentre l'aggiornamento diceva che era andato bene. Ora l'installazione
+  aggiorna il programma dentro la sua cartella senza toglierla, Docker rifà il contenitore quando cambia la versione,
+  e il controllo finale apre la pagina e guarda quale versione risponde: se serve, fa ripartire il contenitore una
+  volta.
+- Revisione: il controllo di ogni cinque minuti apre la pagina. Se la pagina non si apre il modulo risulta fermo, e la
+  sorveglianza lo fa ripartire.
+- Revisione: non si chiede più l'ora al TAK Server (gli orari del suo database sono già istanti). Con la Revisione
+  1.1.1 la finestra delle posizioni è quella chiesta anche quando il database del TAK Server ha un altro fuso orario;
+  con le versioni di prima, in quel caso, le posizioni cadevano ore dopo le chat. Dopo questo aggiornamento: Sistema,
+  "Controlla gli aggiornamenti", poi "Aggiorna" sulla Revisione.
+- Dopo l'aggiornamento la console rifà da sola l'installazione della Revisione, se è installata: per qualche secondo la
+  sua pagina non risponde.
+- Non fa ripartire il TAK Server.
+
 ## 2.4.5 (12/12/2026)
 
 - Console: una veste nuova su tutte le pagine. Il carattere è Atkinson Hyperlegible, fatto per leggersi bene anche con

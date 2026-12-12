@@ -1769,6 +1769,59 @@ sola lettura. Canali: 2", posizioni dal 17/11/2026 02:10 al 27/11/2026 13:40 (or
   formato; per le ellissi `major` e `minor` sono presi come semiassi, da confermare), carte di fondo, dati veri.
 - Non fatto (punto 5): il repository si chiama ancora `After-action-review-`, con il trattino in fondo.
 
+### La pagina che non si apre dopo l'aggiornamento alla 1.1.0, e l'orario delle posizioni (12/12/2026, `2.4.6` e 1.1.1)
+
+Andrea ha aggiornato la Revisione alla 1.1.0 dalla console (19:16) e ha incollato il registro del modulo: la pagina
+rispondeva `{"errore":"errore non previsto nella pagina della revisione: guarda il registro del modulo"}`, e nel
+registro c'era `FileNotFoundError: [Errno 2] No such file or directory: '/app/pagina.html'`, mentre `/api/salute` e
+`/api/stato` rispondevano 200.
+
+**Causa, errore dello stack dalla prima installazione (4/12)**: `servizi/prepara.sh` toglieva la cartella del programma
+(`rm -rf <dati>/revisione/programma`) e ci metteva quella nuova (`mv`). Il contenitore, acceso, continua a vedere la
+cartella che c'era quando e' partito: tolta, la vede cancellata e vuota. Il programma vecchio, gia' in memoria,
+continuava a rispondere ai controlli; ogni file letto a richiesta (la pagina) mancava. `docker compose up -d` non rifa'
+un contenitore se il suo file dei servizi non cambia, e la versione non c'era scritta. Quindi l'aggiornamento ha detto
+"fatto" con la 1.0.0 ancora in memoria, e il controllo finale ("risponde la versione 1.0.0", "legge il database") non
+ha visto niente di strano: non apriva la pagina e non confrontava la versione con quella installata. Lo stesso era
+successo con la reinstallazione del 5/12 alle 09:49 (fino al primo riavvio del contenitore, se c'e' stato).
+
+**Riprodotto in sessione con il kernel vero**: il programma vero in uno spazio di montaggi suo (`unshare -m`, cartella
+montata in sola lettura come fa Docker), poi le righe di `prepara.sh` della 2.4.5: pagina 500 con lo stesso
+`FileNotFoundError`, `/api/salute` con la versione di prima; dopo un riavvio, pagina 200 e versione nuova.
+
+**Corretto nella `2.4.6`**:
+- `prepara.sh` aggiorna i file dentro la cartella, uno per uno (copia accanto e `mv` sul nome), toglie quelli che la
+  versione non ha, e non toglie mai la cartella;
+- `compose.yaml`: `REVISIONE_VERSIONE` tra le variabili del contenitore (il programma non la legge): cambiata la
+  versione, Docker rifa' il contenitore;
+- `dopo.sh` chiede a `stato.py pronta` se risponde la versione installata e se la pagina si apre; se no fa ripartire il
+  contenitore una volta, e se non basta si ferma con il motivo. "Controlla la revisione" dice lo stesso (codici 4 e 5);
+- il controllo di ogni cinque minuti apre `/` invece di `/api/salute`: una pagina che non si apre rende il modulo
+  fermo, e la guardia lo fa ripartire.
+
+**Provato da capo a fondo in sessione**: release vere scaricate da GitHub, PostgreSQL vero, il "contenitore" con il
+montaggio vero e un Docker finto che lo fa ripartire. Con gli script della 2.4.5 si rifa' lo stato del laboratorio
+(aggiornamento "riuscito", pagina 500); con quelli nuovi la reinstallazione dopo "Aggiorna lo stack" se ne accorge e lo
+fa ripartire (anche nel caso peggiore, senza che Docker rifaccia il contenitore), l'aggiornamento alla 1.1.1 lo stesso,
+e una reinstallazione della stessa versione non fa ripartire niente; la cartella e' sempre la stessa (stesso inode).
+
+**Secondo errore, trovato cercando il primo (mio, del 4/12)**: avevo letto lo schema del TAK Server solo nella V7, dove
+`cot_router.servertime` non ha il fuso. Dalla V8 (2015) ce l'ha, e lo scrive il database (`now()`). La Revisione
+confrontava `servertime` con un orario senza fuso, che PostgreSQL legge con il fuso del database: il database del TAK
+Server ha l'orologio di New York (i suoi registri sono in EST), quindi la finestra delle posizioni cadeva cinque ore
+dopo quella chiesta, mentre le chat (confrontate con istanti) erano giuste. Con la tabella fatta come quella vera e il
+database di prova a New York, le prove della 1.1.0 non trovavano nessuna posizione. **Revisione 1.1.1** (impronta
+`c76a2e60...d910f`, uguale a quella rifatta in sessione): domande con istanti, sessione e ruolo in ora universale,
+`fuso_del_tak` sempre 0. Lo stack (`2.4.6`) non chiede piu' l'ora al TAK Server e toglie `impostazioni.json`.
+
+**Sul laboratorio**: "Aggiorna lo stack" (la console rifa' da sola l'installazione della Revisione, e la pagina si
+apre con la 1.1.0), poi Sistema, "Controlla gli aggiornamenti", "Aggiorna" sulla Revisione (1.1.1). Atteso alla fine:
+"Risponde la versione 1.1.1 e la pagina si apre". **Ancora da vedere**: le carte di fondo, e posizioni e chat vere
+nella stessa finestra.
+
+Lezione: un controllo che guarda solo le risposte del programma non dice che la pagina si apre. E una cartella montata
+in un contenitore non si toglie mai: si aggiorna dentro.
+
 ## La rete radio nei due sensi in laboratorio (`2.1.3` e mesh2tak 1.29.0, dal 5/12/2026)
 
 Mai provata con macchine vere: questa e' la prima prova. Il server takit e il gateway di casa non si toccano (il

@@ -99,8 +99,10 @@ class Scheda(unittest.TestCase):
     def test_pagina_solo_per_gli_amministratori_e_porta_solo_sul_server(self):
         self.assertEqual(self.scheda["indirizzi"], [{"tipo": "sottodominio", "valore": "revisione",
                                                      "accesso": "login-amministratori", "porta_locale": 19520}])
+        # il controllo di ogni cinque minuti apre la pagina, non solo /api/salute: se la pagina non si apre il modulo
+        # risulta fermo, e la guardia lo fa ripartire (12/12/2026: il programma rispondeva, la pagina no)
         self.assertEqual(self.scheda["controllo"], {"tipo": "http", "bersaglio": "pagina della revisione",
-                                                    "porta": 19520, "percorso": "/api/salute"})
+                                                    "porta": 19520, "percorso": "/"})
         self.assertIn('      - "127.0.0.1:19520:8000"\n', self.servizi)
         self.assertEqual(self.servizi.count("ports:"), 1)
 
@@ -109,7 +111,9 @@ class Scheda(unittest.TestCase):
                      "    read_only: true\n", "    mem_limit: 512m\n",
                      "      - ${TAKIT_DATI:?}/revisione/programma:/app:ro\n",
                      "      - ${TAKIT_DATI:?}/revisione:/dati\n",
-                     "      REVISIONE_DB_PASSWORD: ${REVISIONE_DB_PASSWORD:?}\n"):
+                     "      REVISIONE_DB_PASSWORD: ${REVISIONE_DB_PASSWORD:?}\n",
+                     # cambiata la versione cambia il contenitore: Docker lo rifà (12/12/2026)
+                     "      REVISIONE_VERSIONE: ${REVISIONE_VERSIONE:?}\n"):
             self.assertIn(riga, self.servizi)
 
     def test_e_un_modulo_aggiuntivo_del_server_centrale(self):
@@ -186,6 +190,7 @@ class Preparazione(unittest.TestCase):
         cls.github.pubblica("9.9.9", pacchetto())
         cls.github.pubblica("9.9.7", pacchetto("9.9.7"), impronta="0" * 64)        # release con l'impronta sbagliata
         cls.github.pubblica("9.9.6", pacchetto("9.9.6", formato="2"))              # vuole uno stack piu' nuovo
+        cls.github.pubblica("9.9.8", pacchetto("9.9.8", cambi={"app/vecchio.js": "// solo nella 9.9.8\n"}))
 
     @classmethod
     def tearDownClass(cls):
@@ -196,7 +201,7 @@ class Preparazione(unittest.TestCase):
         self.addCleanup(shutil.rmtree, base, ignore_errors=True)
         return base
 
-    def lancia(self, scarto="+0000", pronto=0, password=PASSWORD, versione="9.9.9", base=None):
+    def lancia(self, pronto=0, password=PASSWORD, versione="9.9.9", base=None):
         base = base or self.base()
         docker = os.path.join(base, "docker")
         with open(docker, "w", encoding="utf-8") as f:
@@ -205,7 +210,6 @@ echo "$*" >> {base}/chiesto
 case "$*" in
   *pg_isready*) exit {pronto} ;;
   *psql*) cat > {base}/sql; exit 0 ;;
-  *"date +%z"*) echo "{scarto}"; exit 0 ;;
 esac
 exit 1
 """)
@@ -218,15 +222,14 @@ exit 1
                                     TAKIT_DOCKER=docker, REVISIONE_VERSIONE=versione, TAKIT_PROVA_GITHUB=self.github.url))
         return base, r
 
-    def test_scarica_prepara_cartelle_utente_e_orologio(self):
+    def test_scarica_prepara_cartelle_e_utente(self):
         base, r = self.lancia()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         cartella = os.path.join(base, "dati", "revisione")
         self.assertEqual(sorted(os.listdir(os.path.join(cartella, "programma"))),
                          ["icona.svg", "pagina.css", "pagina.html", "pagina.js", "pg.py", "revisione.py"])
         self.assertEqual(os.stat(os.path.join(cartella, "interventi")).st_mode & 0o777, 0o700)
-        with open(os.path.join(cartella, "impostazioni.json"), encoding="utf-8") as f:
-            self.assertEqual(json.load(f), {"fuso_del_tak": 0})
+        self.assertFalse(os.path.exists(os.path.join(cartella, "impostazioni.json")))     # niente orologio: vedi sotto
         with open(os.path.join(base, "sql"), encoding="utf-8") as f:
             sql = f.read()
         self.assertIn(f"PASSWORD '{PASSWORD}';", sql)                     # l'utente.sql del pacchetto, con la password
@@ -235,7 +238,7 @@ exit 1
             chiesto = f.read()
         self.assertIn("exec -i takit-nucleo-tak-db-1 psql -U postgres -d cot -v ON_ERROR_STOP=1", chiesto)
         self.assertNotIn(PASSWORD, chiesto + r.stdout + r.stderr)        # la password passa solo dall'ingresso
-        self.assertIn("ora universale", r.stdout)
+        self.assertNotIn("date", chiesto)                                # all'orologio del TAK Server non si chiede piu' nulla
         # una versione mai vista: la sua impronta e' annotata, e la seconda volta non si riscarica
         with open(os.path.join(cartella, "versioni-viste.txt"), encoding="utf-8") as f:
             self.assertRegex(f.read(), r"^9\.9\.9 [0-9a-f]{64}\n$")
@@ -266,12 +269,30 @@ exit 1
             self.assertFalse(os.path.exists(os.path.join(base, "sql")), versione)
             self.assertFalse(os.path.exists(os.path.join(base, "dati", "revisione", "programma")), versione)
 
-    def test_un_tak_server_con_un_altro_orologio(self):
-        for scarto, atteso in (("-0500", -18000), ("+0530", 19800), ("boh", 0)):
-            base, r = self.lancia(scarto)
-            self.assertEqual(r.returncode, 0, r.stdout)
-            with open(os.path.join(base, "dati", "revisione", "impostazioni.json"), encoding="utf-8") as f:
-                self.assertEqual(json.load(f), {"fuso_del_tak": atteso}, scarto)
+    def test_un_aggiornamento_non_toglie_la_cartella_del_programma(self):
+        """Il contenitore monta <dati>/revisione/programma. Finche' resta acceso vede la cartella che c'era quando e'
+        partito: se l'aggiornamento la toglie e la rifà, vede una cartella cancellata e vuota, e la pagina risponde
+        "errore non previsto" (laboratorio, 12/12/2026). La cartella deve restare la stessa, aggiornata file per file."""
+        base, r = self.lancia(versione="9.9.8")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        programma = os.path.join(base, "dati", "revisione", "programma")
+        prima = os.stat(programma).st_ino
+        self.assertIn("vecchio.js", os.listdir(programma))
+        # quello che le versioni di prima lasciavano in giro
+        with open(os.path.join(programma, ".pg.py.nuovo"), "w", encoding="utf-8") as f:
+            f.write("mezzo file di un aggiornamento interrotto")
+        os.makedirs(os.path.join(base, "dati", "revisione", ".programma.nuovo"))
+        with open(os.path.join(base, "dati", "revisione", "impostazioni.json"), "w", encoding="utf-8") as f:
+            f.write('{"fuso_del_tak": -18000}')                             # scritto dalle versioni fino alla 2.4.5
+        _, r = self.lancia(versione="9.9.9", base=base)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(os.stat(programma).st_ino, prima)                # la stessa cartella
+        self.assertEqual(sorted(os.listdir(programma)),                    # i file nuovi, e niente di vecchio
+                         ["icona.svg", "pagina.css", "pagina.html", "pagina.js", "pg.py", "revisione.py"])
+        with open(os.path.join(programma, "revisione.py"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), 'VERSIONE = "9.9.9"\n')
+        self.assertEqual(sorted(os.listdir(os.path.join(base, "dati", "revisione"))),
+                         ["interventi", "programma", "scaricate", "versioni-viste.txt"])
 
     def test_si_ferma_senza_database_o_con_un_segreto_strano(self):
         base, r = self.lancia(pronto=1)
@@ -298,22 +319,33 @@ exit 1
 
 
 class PaginaFinta:
-    """Risponde come la pagina della revisione: /api/salute e /api/stato, con quello che la prova decide."""
+    """Risponde come la pagina della revisione: /api/salute, /api/stato e la pagina (/). Fa anche da contenitore che
+    riparte: finche' non c'e' il file `segno` risponde come `prima` (il programma che girava), poi come `dopo` (il
+    programma installato). Il file lo crea il Docker finto quando gli si chiede "restart"."""
 
-    def __init__(self, stato):
-        self.stato = stato
+    def __init__(self, stato, segno, versione="1.1.1", pagina=200, dopo=None):
+        self.stato, self.segno = stato, segno
+        self.prima = {"versione": versione, "pagina": pagina}
+        self.dopo = dopo or self.prima
         finta = self
 
         class Gestore(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
+                ora = finta.dopo if os.path.exists(finta.segno) else finta.prima
+                codice, tipo = 200, "application/json"
                 if self.path == "/api/salute":
-                    corpo = b'{"versione":"1.0.0"}'
+                    corpo = json.dumps({"versione": ora["versione"]}).encode()
                 elif self.path == "/api/stato":
-                    corpo = finta.stato if isinstance(finta.stato, bytes) else json.dumps(finta.stato).encode()
+                    corpo = finta.stato if isinstance(finta.stato, bytes) else json.dumps(dict(finta.stato, versione=ora["versione"])).encode()
+                elif self.path == "/" and ora["pagina"] == 200:
+                    corpo, tipo = b"<!doctype html><html><head><title>Revisione degli interventi</title></head></html>", "text/html; charset=utf-8"
+                elif self.path == "/":
+                    codice = ora["pagina"]
+                    corpo = b'{"errore":"errore non previsto nella pagina della revisione: guarda il registro del modulo"}'
                 else:
-                    corpo = b'{"errore":"non trovato"}'
-                self.send_response(200 if self.path.startswith("/api/") else 404)
-                self.send_header("Content-Type", "application/json")
+                    codice, corpo = 404, b'{"errore":"non trovato"}'
+                self.send_response(codice)
+                self.send_header("Content-Type", tipo)
                 self.send_header("Content-Length", str(len(corpo)))
                 self.end_headers()
                 self.wfile.write(corpo)
@@ -337,7 +369,7 @@ def porta_libera():
         return so.getsockname()[1]
 
 
-TUTTO_BENE = {"versione": "1.0.0", "database": True, "canali": [{"nome": "Squadra", "bit": 2}, {"nome": "Elicotteri", "bit": 5}],
+TUTTO_BENE = {"versione": "1.1.1", "database": True, "canali": [{"nome": "Squadra", "bit": 2}, {"nome": "Elicotteri", "bit": 5}],
               "primo": 1795507200, "ultimo": 1795516200, "salvati": 2, "fuso_del_tak": 0, "massimo_ore": 72}
 
 
@@ -346,19 +378,22 @@ class ControlloFinale(unittest.TestCase):
     pagina finta. Fino al 5/12/2026 nessuna prova li eseguiva: in laboratorio il controllo finale si e' fermato su un
     apostrofo (Python scritto tra apici nello script) e ha detto, sbagliando, che il database non si leggeva."""
 
-    def lancia(self, script, stato=None, acceso="true"):
+    def lancia(self, script, stato=None, acceso="true", installata="1.1.1", **pagina):
+        """Lancia lo script contro una pagina finta. Restituisce (codice, testo, quante volte ha fatto ripartire)."""
         base = tempfile.mkdtemp(prefix="takit-revisione-dopo-")
         self.addCleanup(shutil.rmtree, base, ignore_errors=True)
-        pagina = None
+        segno = os.path.join(base, "ripartita")
+        finta = None
         if stato is not None:
-            pagina = PaginaFinta(stato)
-            self.addCleanup(pagina.chiudi)
+            finta = PaginaFinta(stato, segno, **pagina)
+            self.addCleanup(finta.chiudi)
         docker = os.path.join(base, "docker")
         with open(docker, "w", encoding="utf-8") as f:
             f.write(f"""#!/bin/bash
 case "$1" in
   inspect) echo "{acceso}" ;;
   logs) echo "riga del registro della revisione" ;;
+  restart) [ "$2" = takit-revisione-1 ] || exit 1; touch {segno}; echo x >> {base}/ripartenze ;;
   *) exit 1 ;;
 esac
 """)
@@ -367,62 +402,102 @@ esac
         r = subprocess.run(["bash", os.path.join(MODULO, *script.split("/"))], capture_output=True, text=True, timeout=60,
                            env=dict(os.environ, TAKIT_DATI=os.path.join(base, "dati"), TAKIT_DOMINIO="lab.example.org",
                                     TAKIT_DOCKER=docker, TAKIT_ATTESA_REVISIONE="3", TAKIT_PAUSA_REVISIONE="0.1",
-                                    TAKIT_PROVA_PORTA_REVISIONE=str(pagina.porta if pagina else porta_libera())))
-        return r.returncode, r.stdout + r.stderr
+                                    REVISIONE_VERSIONE=installata,
+                                    TAKIT_PROVA_PORTA_REVISIONE=str(finta.porta if finta else porta_libera())))
+        ripartenze = 0
+        if os.path.exists(os.path.join(base, "ripartenze")):
+            with open(os.path.join(base, "ripartenze"), encoding="utf-8") as f:
+                ripartenze = len(f.read().split())
+        return r.returncode, r.stdout + r.stderr, ripartenze
 
     def test_tutto_bene(self):
-        codice, testo = self.lancia("servizi/dopo.sh", TUTTO_BENE)
+        codice, testo, ripartenze = self.lancia("servizi/dopo.sh", TUTTO_BENE)
         self.assertEqual(codice, 0, testo)
-        for riga in ("✔ La pagina della revisione risponde (versione 1.0.0).",
+        for riga in ("✔ Risponde la versione 1.1.1 e la pagina si apre.",
+                     "✔ La pagina della revisione risponde (versione 1.1.1).", "✔ La pagina si apre.",
                      "✔ Legge il database del TAK Server, in sola lettura. Canali: 2.",
                      "Il TAK Server ha posizioni dal 24/11/2026 09:00 al 24/11/2026 11:30 (ora italiana).",
                      "Interventi salvati: 2.", "https://revisione.lab.example.org"):
             self.assertIn(riga, testo)
         self.assertNotIn("Traceback", testo)
         self.assertNotIn("Nota:", testo)
+        self.assertEqual(ripartenze, 0)
+
+    def test_risponde_ancora_la_versione_di_prima(self):
+        """Il contenitore non e' stato rifatto e usa il programma di prima: lo si fa ripartire, una volta."""
+        codice, testo, ripartenze = self.lancia("servizi/dopo.sh", TUTTO_BENE, versione="1.1.0",
+                                                dopo={"versione": "1.1.1", "pagina": 200})
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("Risponde ancora la versione 1.1.0, ma quella installata è la 1.1.1.", testo)
+        self.assertIn("La faccio ripartire perché usi il programma installato...", testo)
+        self.assertIn("✔ Risponde la versione 1.1.1 e la pagina si apre.", testo)
+        self.assertEqual(ripartenze, 1)
+
+    def test_la_pagina_non_si_apre_come_il_12_dicembre(self):
+        """Il programma risponde, la pagina no ("errore non previsto"): e' quello che si e' visto in laboratorio."""
+        codice, testo, ripartenze = self.lancia("servizi/dopo.sh", TUTTO_BENE, pagina=500,
+                                                dopo={"versione": "1.1.1", "pagina": 200})
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("Il programma risponde (versione 1.1.1), ma la pagina non si apre: risponde con un errore (500).", testo)
+        self.assertIn("✔ La pagina si apre.", testo)
+        self.assertEqual(ripartenze, 1)
+
+    def test_se_neanche_ripartendo_la_pagina_si_apre(self):
+        codice, testo, ripartenze = self.lancia("servizi/dopo.sh", TUTTO_BENE, pagina=500)
+        self.assertEqual(codice, 1, testo)
+        self.assertIn("ERRORE: anche dopo la ripartenza: Il programma risponde (versione 1.1.1), ma la pagina non si apre", testo)
+        self.assertIn("riga del registro della revisione", testo)
+        self.assertNotIn("Legge il database", testo)
+        self.assertEqual(ripartenze, 1)
 
     def test_il_database_non_si_legge(self):
         motivo = "l'utente takit_revisione non può entrare: password authentication failed"
-        codice, testo = self.lancia("servizi/dopo.sh", dict(TUTTO_BENE, database=False, motivo=motivo))
+        codice, testo, _ = self.lancia("servizi/dopo.sh", dict(TUTTO_BENE, database=False, motivo=motivo))
         self.assertEqual(codice, 1, testo)
         self.assertIn(motivo, testo)
         self.assertIn("Aggiorna l'installazione", testo)
         self.assertIn("ERRORE: la pagina è accesa ma non legge il database del TAK Server: il motivo è qui sopra.", testo)
         self.assertNotIn("Traceback", testo)
 
-    def test_ancora_nessuna_posizione_e_orologio_spostato(self):
-        codice, testo = self.lancia("servizi/dopo.sh", dict(TUTTO_BENE, primo=None, ultimo=None, salvati=0,
-                                                              fuso_del_tak=-18000))
+    def test_ancora_nessuna_posizione(self):
+        codice, testo, _ = self.lancia("servizi/dopo.sh", dict(TUTTO_BENE, primo=None, ultimo=None, salvati=0))
         self.assertEqual(codice, 0, testo)
         self.assertIn("Il TAK Server non ha ancora nessuna posizione", testo)
-        self.assertIn("spostato di -300 minuti", testo)
 
     def test_una_risposta_che_non_si_capisce_non_viene_scambiata_per_il_database(self):
         for strana in (b"[]", b"non sono JSON"):
-            codice, testo = self.lancia("servizi/dopo.sh", strana)
+            codice, testo, _ = self.lancia("servizi/dopo.sh", strana)
             self.assertEqual(codice, 1, testo)
             self.assertIn("ERRORE: la pagina è accesa ma non dà il suo stato", testo)
             self.assertNotIn("non legge il database", testo)
 
     def test_la_pagina_non_risponde(self):
-        codice, testo = self.lancia("servizi/dopo.sh", None, acceso="false")
+        codice, testo, ripartenze = self.lancia("servizi/dopo.sh", None, acceso="false")
         self.assertEqual(codice, 1, testo)
         self.assertIn("ERRORE: la pagina della revisione non risponde", testo)
         self.assertIn("riga del registro della revisione", testo)
+        self.assertEqual(ripartenze, 0)
 
     def test_controlla(self):
-        codice, testo = self.lancia("azioni/controlla.sh", TUTTO_BENE)
+        codice, testo, _ = self.lancia("azioni/controlla.sh", TUTTO_BENE)
         self.assertEqual(codice, 0, testo)
+        self.assertIn("✔ La pagina si apre.", testo)
         self.assertIn("Spazio occupato dagli interventi salvati: meno di 1 MB.", testo)
-        codice, testo = self.lancia("azioni/controlla.sh", TUTTO_BENE, acceso="false")
+        codice, testo, _ = self.lancia("azioni/controlla.sh", TUTTO_BENE, acceso="false")
         self.assertEqual(codice, 1)
         self.assertIn("è spenta", testo)
-        codice, testo = self.lancia("azioni/controlla.sh", None)
+        codice, testo, _ = self.lancia("azioni/controlla.sh", None)
         self.assertEqual(codice, 1)
         self.assertIn("accesa ma non risponde", testo)
-        codice, testo = self.lancia("azioni/controlla.sh", dict(TUTTO_BENE, database=False, motivo="rifiutato"))
+        codice, testo, _ = self.lancia("azioni/controlla.sh", dict(TUTTO_BENE, database=False, motivo="rifiutato"))
         self.assertEqual(codice, 1)
         self.assertIn("ERRORE: la revisione non legge il database del TAK Server.", testo)
+        # il programma di prima, o la pagina che non si apre: "Controlla" lo dice, e non fa ripartire niente da solo
+        for come in ({"versione": "1.1.0"}, {"pagina": 500}):
+            codice, testo, ripartenze = self.lancia("azioni/controlla.sh", TUTTO_BENE, **come)
+            self.assertEqual(codice, 1, testo)
+            self.assertIn("usa ancora il programma di prima: premi \"Riavvia\" in questa pagina", testo)
+            self.assertEqual(ripartenze, 0)
 
 
 class RegoleDegliScript(unittest.TestCase):

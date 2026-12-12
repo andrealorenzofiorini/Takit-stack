@@ -52,7 +52,7 @@
     "tipo": "http",
     "bersaglio": "pagina della revisione",
     "porta": 19520,
-    "percorso": "/api/salute"
+    "percorso": "/"
   },
   "versione": {
     "variabile": "REVISIONE_VERSIONE",
