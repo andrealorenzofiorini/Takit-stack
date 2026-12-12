@@ -241,12 +241,17 @@ class FraseECordata(unittest.TestCase):
         self.assertIn('const tak=daAvere.find(m=>m.id==="nucleo-tak"), come=tak?statoModulo(tak).tipo:(rotta?"":"ok");', t)
         self.assertIn('"Telefoni e gateway",come==="ok"?"Via libera":come==="errore"?"Scollegati":"In attesa"', t)
 
-    def test_i_segni_di_stato_hanno_una_forma_come_nella_pagina_della_rete_radio(self):
-        # cerchio a posto, rombo da guardare, triangolo fermo (mesh2tak, .semaforo): si distinguono anche senza colore
+    def test_i_segni_di_stato_sono_solo_pallini(self):
+        # (12/12/2026) Andrea: "Lascia solo pallini, niente rombi o triangoli". Verde, giallo, rosso; dove accanto
+        # non c'e' la parola (il menu) chi non sta bene ha il pallino piu' grande: si distingue anche senza colore
         t = self.t
-        self.assertIn(".spia.avviso{border-radius:1px;transform:rotate(45deg) scale(.86)}", t)
-        self.assertIn(".spia.errore{width:11px;height:10px;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);box-shadow:none}", t)
-        self.assertIn(".nodo.errore{width:22px;border-radius:0;background:var(--male);clip-path:polygon(50% 0,100% 100%,0 100%)}", t)
+        stile = t[:t.index("</style>")]
+        self.assertNotIn("clip-path:polygon", stile)
+        self.assertIsNone(re.search(r"\.(spia|nodo|segno)[^{}]*\{[^}]*(rotate|clip-path)", stile))
+        self.assertIn(".spia{flex:none;width:9px;height:9px;border-radius:50%;background:var(--spento)}", t)
+        self.assertIn(".nodo.errore{background:var(--male)}.nodo.avviso{background:var(--avviso)}", t)
+        self.assertIn("#menu .spia.ok{width:7px;height:7px;margin:0 2px;box-shadow:none}", t)
+        self.assertIn("#menu .spia.errore,#menu .spia.avviso{width:11px;height:11px}", t)
         # i colori restano le variabili del tema: il chiaro e la pagina della rete radio non cambiano
         nuovo = t[t.index("/* ---- (11/12/2026) Il Riepilogo comincia con una frase"):t.index("/* ---- telefono (e tavoletta in piedi)")]
         self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,6}\b", nuovo), "un colore scritto a mano nel pezzo nuovo")
@@ -271,11 +276,13 @@ class VesteDiTutteLePagine(unittest.TestCase):
         self.assertIn("#menu button[aria-current=page]{box-shadow:none;font-weight:700}", t)
         self.assertIn(".icona,.glifo{color:var(--testo2)}", t)
         self.assertIn(".glifo{background:none;border-color:transparent}", t)
+        # il pacchetto del TAK Server: arancione solo se manca e il modulo e' ancora da installare
+        self.assertIn('pk.caricato||eInstallato(m)?"":"primo"', t)
         # il pulsante deciso e' ancora l'unico pieno di arancio
         self.assertIn("button.deciso{background:var(--accento);color:var(--accento-t);border-color:var(--accento);font-weight:650}", t)
 
     def test_nel_menu_chi_sta_bene_ha_un_punto_piccolo(self):
-        self.assertIn("#menu .spia.ok{width:7px;height:7px;margin:0 1px;box-shadow:none}", self.t)
+        self.assertIn("#menu .spia.ok{width:7px;height:7px;margin:0 2px;box-shadow:none}", self.t)
 
     def test_nella_pagina_di_un_modulo_le_due_colonne_non_sono_riquadri(self):
         t = self.t
@@ -289,7 +296,7 @@ class VesteDiTutteLePagine(unittest.TestCase):
         self.assertIn("#pannello>h1:not(.per-chi-ascolta){font-size:clamp(1.9rem,4.2vw,2.9rem);", t)
         # quello che chiede attenzione resta un riquadro: le cose da fare e il lavoro in corso
         self.assertIn(".carta{background:var(--carta);border:1px solid var(--bordo);border-radius:var(--raggio);padding:18px 20px}", t)
-        self.assertIn("#lavoro .carta{border-color:var(--accento);", t)
+        self.assertIn("#lavoro .carta{border-color:var(--testo2)}\n.giro{border-top-color:var(--testo)}", t)
 
     def test_la_veste_nuova_non_scrive_colori_a_mano_e_viene_prima_delle_regole_del_telefono(self):
         t = self.t
@@ -324,24 +331,25 @@ class VesteDiTutteLePagine(unittest.TestCase):
 
 
 class Telefono(unittest.TestCase):
-    """Sul telefono la console ha una colonna sola e il menu in un cassetto: le stesse voci del computer,
-    nello stesso ordine. Fino alla alfa.13 c'era una fila di linguette da far scorrere di lato."""
+    """Sul telefono la console ha una colonna sola e, dal 12/12/2026, una barra in basso con quattro voci; "Moduli"
+    apre il menu intero: le stesse voci del computer, nello stesso ordine. Fino alla alfa.13 c'era una fila di
+    linguette da far scorrere di lato; fino all'11/12 un cassetto aperto da un pulsante in alto."""
 
     def setUp(self):
         self.t = pagina()
         self.telefono = self.t.split("@media (max-width:899px){")[1].split("\n}\n")[0]
 
     def test_le_linguette_non_ci_sono_piu(self):
-        for vecchio in ('id="schede"', 'id="barra"', "#schede", "#barra", '"scheda-"+', 'role="tablist"', '"role","tab"'):
+        for vecchio in ('id="schede"', "#schede", '"scheda-"+', 'role="tablist"', '"role","tab"'):
             self.assertNotIn(vecchio, self.t)
         self.assertEqual(self.t.count("@media (max-width:899px){"), 1)
 
     def test_il_menu_si_apre_da_un_pulsante_e_dice_in_che_stato_e(self):
-        self.assertIn('<button type="button" id="apri-menu" aria-label="Apri il menu" aria-controls="lato" aria-expanded="false">', self.t)
+        self.assertIn('<button type="button" id="apri-menu" aria-label="Moduli: apri il menu" aria-controls="lato" aria-expanded="false">', self.t)
         self.assertIn('<div id="velo" hidden></div>', self.t)
         a = funzione(self.t, "apriMenu")
         self.assertIn('document.body.classList.toggle("menu-aperto",aperto);document.getElementById("velo").hidden=!aperto;', a)
-        self.assertIn('b.setAttribute("aria-expanded",aperto?"true":"false");b.setAttribute("aria-label",aperto?"Chiudi il menu":"Apri il menu");', a)
+        self.assertIn('b.setAttribute("aria-expanded",aperto?"true":"false");b.setAttribute("aria-label",aperto?"Moduli: chiudi il menu":"Moduli: apri il menu");', a)
         # sul computer la colonna c'e' sempre: il cassetto non si apre
         self.assertIn("aperto=aperto&&stretto.matches;", a)
         self.assertIn('const stretto=matchMedia("(max-width:899px)");', self.t)
@@ -349,11 +357,42 @@ class Telefono(unittest.TestCase):
     def test_chiuso_il_menu_non_si_raggiunge_nemmeno_con_la_tastiera(self):
         a = funzione(self.t, "apriMenu")
         self.assertIn("lato.inert=stretto.matches&&!aperto;", a)
-        self.assertIn("transform:translateX(-104%);visibility:hidden;", self.telefono)
+        self.assertIn("transform:translateY(104%);visibility:hidden;", self.telefono)
         self.assertIn("body.menu-aperto #lato{transform:none;visibility:visible;", self.telefono)
         # all'apertura il fuoco va sulla voce della pagina in cui si e'; alla chiusura torna sul pulsante
         self.assertIn("""const qui=lato.querySelector('[aria-current="page"]')||lato.querySelector("button");if(qui)qui.focus();""", a)
         self.assertIn("else if(fuoco)b.focus();", a)
+
+    def test_in_basso_c_e_una_barra_con_le_quattro_pagine_che_servono_di_piu(self):
+        # (12/12/2026) Andrea: "procedi con ... il menu in basso per i cellulari"
+        t = self.t
+        barra = t[t.index('<nav id="barra" aria-label="Pagine principali">'):t.index("</nav>", t.index('<nav id="barra"'))]
+        self.assertEqual(re.findall(r"<span>([^<]+)</span>", barra), ["Riepilogo", "Moduli", "Sistema", "Aiuto"])
+        self.assertEqual(re.findall(r'data-va="([a-z]+)"', barra), ["stato", "sistema", "aiuto"])
+        # il nome che legge il lettore di schermo comincia con la scritta che si vede
+        self.assertIn('id="apri-menu" aria-label="Moduli: apri il menu"', barra)
+        # sul computer non c'e'; sul telefono sta in basso, sopra il velo, e tiene conto del bordo dello schermo
+        self.assertIn("\n#barra{display:none}\n", t)
+        self.assertIn("#barra{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:21;padding-bottom:env(safe-area-inset-bottom);", self.telefono)
+        self.assertIn("#velo{position:fixed;inset:0;z-index:19;", t)
+        # il menu sale da sotto e si ferma sopra la barra: "Moduli" resta li' per chiuderlo
+        self.assertIn("#lato{position:fixed;top:auto;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:20;", self.telefono)
+        # la pagina non finisce sotto la barra, e nemmeno l'avviso in basso
+        self.assertIn("main{padding:14px 14px calc(110px + env(safe-area-inset-bottom));", self.telefono)
+        self.assertIn("#avviso-basso{bottom:calc(74px + env(safe-area-inset-bottom))}", self.telefono)
+
+    def test_la_barra_porta_alle_pagine_e_dice_dove_si_e(self):
+        t = self.t
+        self.assertIn('for(const b of document.querySelectorAll("#barra [data-va]"))b.addEventListener("click",()=>vai(b.dataset.va,true));', t)
+        s = funzione(t, "disegnaSchede")
+        self.assertIn('if(id===scheda)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");', s)
+        # una voce che su questo server non ha la sua pagina non si vede
+        self.assertIn("b.hidden=!PAGINE_FISSE.includes(id)&&!stato.moduli.some(m=>m.id===id);if(!b.hidden)inBarra.push(id);", s)
+        # "Moduli" vale per tutte le altre pagine
+        self.assertIn('document.getElementById("apri-menu").classList.toggle("qui",!inBarra.includes(scheda));', s)
+        self.assertIn("#barra button[aria-current=page],#barra button.qui,#barra button[aria-expanded=true]{color:var(--testo);font-weight:700}", self.telefono)
+        # scegliere una voce della barra chiude il menu, se era aperto
+        self.assertIn("const dalMenu=menuAperto();apriMenu(false,false);disegna(true);", funzione(t, "vai"))
 
     def test_il_menu_si_chiude_scegliendo_toccando_fuori_e_con_esc(self):
         self.assertIn('document.getElementById("velo").addEventListener("click",()=>apriMenu(false,true));', self.t)
@@ -382,7 +421,7 @@ class Telefono(unittest.TestCase):
     def test_quello_che_si_tocca_e_alto_almeno_44_punti(self):
         self.assertIn("button.piccolo{min-height:44px;", self.telefono)
         self.assertIn("#menu button{min-height:44px;", self.telefono)
-        self.assertIn("#apri-menu{flex:none;width:44px;height:44px;min-height:44px;padding:0}", self.t)
+        self.assertIn("#barra button{flex:1 1 0;min-width:0;min-height:62px;", self.telefono)
         self.assertIn("details>summary{padding:12px 0}", self.telefono)
         # i campi: sotto i 16 punti di carattere il telefono ingrandisce la pagina a ogni tocco
         self.assertIn("body{font-size:16px}", self.telefono)
@@ -400,7 +439,7 @@ class Telefono(unittest.TestCase):
     def test_la_pagina_tiene_conto_dei_bordi_dello_schermo(self):
         self.assertIn('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">', self.t)
         self.assertIn("padding-top:max(8px,env(safe-area-inset-top));", self.t)
-        self.assertIn("main{padding:14px 14px calc(64px + env(safe-area-inset-bottom));", self.telefono)
+        self.assertIn("main{padding:14px 14px calc(110px + env(safe-area-inset-bottom));", self.telefono)
         self.assertIn('<meta name="theme-color" content="#1e242b">', self.t)
         self.assertIn("""const colore=document.querySelector('meta[name="theme-color"]');if(colore)colore.content=nome==="chiaro"?"#ffffff":"#1e242b";""", self.t)
         # chi ha chiesto meno movimento non vede scorrere il cassetto

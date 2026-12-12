@@ -22,8 +22,8 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
     in uso e la voce "Catalogo dei moduli" (fino alla `alfa.27` "Aggiungi o togli"), che apre la pagina con
     tutti: in uso, da aggiungere, non ancora disponibili.
 
-  Sul telefono (schermi sotto i 900 punti di larghezza) l'elenco è lo stesso, in un cassetto che si apre dal
-  pulsante con le tre righe in alto a sinistra: vedi "Sul telefono", più sotto.
+  Sul telefono (schermi sotto i 900 punti di larghezza) l'elenco è lo stesso, e si apre da "Moduli" nella barra
+  in basso: vedi "Sul telefono", più sotto.
 - **Riepilogo** (rifatto il 19/11, console `2.0.0-alfa.13`, perché gli avvisi erano riquadri alti e per agire
   bisognava cambiare pagina):
   - **una frase** che dice come va, in grande, al posto del titolo ("Tutto a posto.", "TAK Server non risponde.",
@@ -32,7 +32,7 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
   - **la cordata** (11/12/2026): i moduli necessari in fila, nell'ordine in cui uno si regge sull'altro, fino a
     "Telefoni e gateway". Ogni anello dice lo stato a parole e porta alla pagina del modulo; dal primo che non
     risponde in poi la corda è tratteggiata. Sul telefono la fila è in piedi. Prende il posto delle tessere
-    "Moduli". I segni di stato hanno una forma: cerchio a posto, rombo da guardare, triangolo fermo, come nella
+    "Moduli". I segni di stato sono pallini (verde a posto, giallo da guardare, rosso fermo); fino all'11/12 avevano una forma, come nella
     pagina della rete radio;
   - **"Da fare"**: un elenco, una riga per ogni cosa che aspetta chi amministra, dalla più urgente, ognuna con
     il pulsante che la risolve lì dove si legge. Dalla `alfa.39` (Andrea, 24/11/2026: "mostrare un avviso solo se
@@ -108,18 +108,20 @@ versione per il telefono c'era già, ma era la pagina del computer rimpicciolita
 da far scorrere di lato, dove con otto sezioni non si capiva dove si era, e pulsanti alti 34 punti. Ora, sotto
 i 900 punti di larghezza:
 
-- **in alto resta ferma una barra** con il pulsante del menu, il nome e una spia che dice come va tutto
-  (verde, rossa se un modulo non risponde o la console è ferma), anche mentre si guarda un'altra pagina;
-- **il menu è un cassetto** che esce da sinistra: le stesse voci del computer, nello stesso ordine, con la
-  spia di ogni modulo. Si chiude scegliendo una voce, toccando fuori, con Esc. Chiuso, non si raggiunge
-  nemmeno con la tastiera o con un lettore di schermo;
+- **in alto resta ferma una barra** con il nome e una spia che dice come va tutto (verde, rossa se un modulo
+  non risponde o la console è ferma), anche mentre si guarda un'altra pagina;
+- **in basso c'è il menu** (dal 12/12/2026, non ancora pubblicato; prima era un cassetto che usciva da sinistra,
+  aperto da un pulsante in alto): quattro voci dove arriva il pollice, Riepilogo, Moduli, Sistema, Aiuto.
+  "Moduli" apre il menu intero, che sale da sotto e si ferma sopra la barra: le stesse voci del computer, nello
+  stesso ordine, con la spia di ogni modulo. Si chiude scegliendo una voce, toccando fuori, toccando di nuovo
+  "Moduli", con Esc. Chiuso, non si raggiunge nemmeno con la tastiera o con un lettore di schermo;
 - **tutto quello che si tocca è alto almeno 44 punti**;
 - nel Riepilogo **i moduli sono righe**, nome a sinistra e stato a destra; i pulsanti di "Da fare" stanno sotto
   il loro testo;
 - nella scheda di un modulo il nome di ogni voce sta sopra il suo valore;
 - la pagina tiene conto della tacca e dei bordi arrotondati dello schermo.
 
-Il confine a 900 punti vuol dire che anche una tavoletta tenuta in piedi ha il cassetto. Non c'è un'app da
+Il confine a 900 punti vuol dire che anche una tavoletta tenuta in piedi ha il menu in basso. Non c'è un'app da
 installare: è la stessa pagina, allo stesso indirizzo, e si può aggiungere alla schermata iniziale dal menu
 del browser del telefono.
 
@@ -153,8 +155,9 @@ blocco solo del foglio di stile:
 
 - **l'arancio vuol dire "premi qui"**: lo hanno il marchio e i pulsanti che fanno partire qualcosa. Le icone, i
   segni delle righe e la voce attiva del menu sono del colore del testo;
-- **lo stato è una forma più una parola**: cerchio a posto, rombo da guardare, triangolo fermo. Nel menu chi sta
-  bene ha solo un punto piccolo;
+- **lo stato è un pallino più una parola** (Andrea, 12/12: "Lascia solo pallini, niente rombi o triangoli"): verde
+  a posto, giallo da guardare, rosso fermo. Nel menu, dove la parola non c'è, chi sta bene ha un punto piccolo e
+  gli altri un pallino più grande: si distingue anche senza vedere i colori;
 - **il riquadro è per quello che chiede attenzione**: cose da fare, avvisi, lavoro in corso, risultato dell'ultima
   operazione, moduli da compilare. Il resto è un titolo con le sue righe. Sotto il nome di un pulsante quello che
   comporta ("chiede 2 dati", "ti dà un file") è una scritta, non una pillola.
@@ -760,9 +763,24 @@ stesso nome c'è sia qui sia caricato sia fuori, vale quello più vicino: su que
 5. "Fai il collaudo del server".
 6. Il riepilogo: una riga per ogni cosa fatta, con ✔ o ✖, e quello che non ha installato con il perché.
 
-Mentre va, il Riepilogo dice a che punto è ("Aggiornamento in corso: sta facendo ..."). Tra le ultime operazioni
+Mentre va, il Riepilogo dice a che punto è. Tra le ultime operazioni
 restano i passi veri (il backup, lo stack, il collaudo) e, per ultimo, il riepilogo: i passaggi con cui il giro si
 rimette in coda non si vedono (2.0.1), a meno che uno vada male.
+
+**Il percorso a tappe** (12/12/2026, non ancora pubblicato; Andrea: "procedi con l'aggiornamento a tappe"). Fino a
+qui il Riepilogo aveva una riga sola tra le cose da fare ("Aggiornamento in corso: sta facendo ..."). Ora, in cima
+al Riepilogo e alla pagina Sistema, c'è "Aggiornamento in corso" con le tappe una sotto l'altra: quelle fatte (con
+la riga "in breve" del loro risultato), quella che sta lavorando, la prossima, quelle che vengono dopo, e in fondo
+il riepilogo. Una tappa non riuscita è rossa e dice perché; il backup saltato perché i backup non sono attivi lo
+dice. Sotto lo stack compaiono le installazioni che la console rifà da sola. I moduli da aggiornare si sanno solo
+dopo il controllo delle versioni: prima c'è la tappa "Moduli con una versione nuova".
+
+- Le tappe le legge il servizio web a ogni richiesta (`giro_dal_vivo` in `takit_console.py`): i passi già messi in
+  coda dal file del giro, com'è andato ognuno dai risultati, chi lavora adesso dal lavoro in corso, quello che viene
+  dopo dalla fase. Lo stato scritto da chi lavora resta fermo per tutta la durata di un passo: non basterebbe.
+- Alla fine il riepilogo ha la stessa forma: la pagina prende le righe "Che cosa è stato fatto" del risultato e le
+  disegna come tappe, in vista e non tra i dettagli. Quello che non è stato installato è una tappa gialla.
+- Il tempo che manca non c'è: la console non lo sa, e non lo inventa.
 
 Non fa niente di suo: mette in coda gli stessi pulsanti che si premerebbero a mano (`strumenti/aggiorna_tutto.py`), e
 tra un passo e l'altro si rimette in coda in fondo. A che punto è sta in `aggiorna-tutto.json`, tra i file di lavoro:

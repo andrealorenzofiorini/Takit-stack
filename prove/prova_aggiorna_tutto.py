@@ -151,7 +151,7 @@ class GiroIntero(Banco):
                      "  ✔ ingresso: sistema-installa (rifatta da sola dopo l'aggiornamento dello stack): è installato e acceso.",
                      "  ! Login unico (Authentik): la 2099.2.1 non l'ho installata (si salta la 2099.1)"):
             self.assertIn(riga, testo)
-        self.assertIn("\n== In breve\n! Giro di aggiornamento finito in un minuto, con una cosa da guardare (qui sopra).", testo)
+        self.assertIn("\n== In breve\n! Giro di aggiornamento finito in un minuto, con una cosa da guardare (nell'elenco).", testo)
         self.assertFalse(os.path.exists(self.stato))
         self.assertEqual(self.in_coda(), [])
 
@@ -289,7 +289,7 @@ class UnaVoceSola(Banco):
             self.assertIsNone(c.giro_in_corso(self.imp))
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             pagina = f.read()
-        self.assertIn('if(stato.giro)cose.push({tipo:"neutro",titolo:"Aggiornamento in corso",', pagina)
+        self.assertIn('if(stato.giro&&!sezioneGiro())cose.push({tipo:"neutro",titolo:"Aggiornamento in corso",', pagina)
         self.assertIn('u==="takit-aggiorna-tutto"?"il giro di aggiornamento":u', pagina)
         self.assertEqual((tutto.UTENTE, tutto.FILE), (c.UTENTE_AGGIORNA_TUTTO, c.GIRO_DI_AGGIORNAMENTO))
 
@@ -321,6 +321,127 @@ class Rifiniture(unittest.TestCase):
         self.assertIn("Schede a posto:", per_chi_amministra.stdout)
         with open(os.path.join(RADICE, "moduli", "sistema", "azioni", "controlla.sh"), encoding="utf-8") as f:
             self.assertIn("controlla.py\" --senza-note ", f.read())
+
+
+class LeTappe(Banco):
+    """(12/12/2026) Andrea: "procedi con l'aggiornamento a tappe". La console legge a ogni richiesta a che tappa e'
+    il giro: i passi gia' in coda dal file del giro, com'e' andato ognuno dai risultati, chi lavora adesso dal lavoro
+    in corso, e quello che viene dopo dalla fase."""
+
+    def tappe(self, corso=None, pulsanti=None):
+        giro = c.giro_dal_vivo(self.imp, sorted(os.listdir(self.imp.p(*c.LAVORI))), corso, pulsanti)
+        return [(x["nome"], x["stato"]) for x in giro["tappe"]] if giro else None
+
+    def test_senza_un_giro_non_ci_sono_tappe(self):
+        self.assertIsNone(self.tappe())
+        self.assertIsNone(c.Servizio(self.imp).stato("anna")["giro"])
+
+    def test_le_tappe_seguono_il_giro_un_passo_alla_volta(self):
+        self.installati("ingresso")
+        self.premi()
+        dopo = [("Aggiornamento dello stack", "da_fare"), ("Controllo delle versioni nuove dei moduli", "da_fare"),
+                ("Moduli con una versione nuova", "da_fare"), ("Collaudo del server", "da_fare"), ("Riepilogo", "da_fare")]
+        # il backup e' in coda, poi e' quello che sta lavorando
+        self.assertEqual(self.tappe(), [("Backup prima di cominciare", "in_coda")] + dopo)
+        backup = leggi_json(self.stato)["passi"][0]["id"]
+        self.assertEqual(self.tappe({"id": backup, "nome": "Backup: Fai un backup adesso", "utente": tutto.UTENTE})[0],
+                         ("Backup prima di cominciare", "in_corso"))
+        # fatto: con quello che ha detto in breve; lo stack e' il prossimo
+        self.esegui(breve="Copia fatta: 54,7 MB")
+        self.continua()
+        giro = c.giro_dal_vivo(self.imp, sorted(os.listdir(self.imp.p(*c.LAVORI))), None)
+        self.assertEqual(giro["tappe"][0], {"nome": "Backup prima di cominciare", "stato": "fatta", "detto": "Copia fatta: 54,7 MB"})
+        self.assertEqual((giro["fase"], giro["sta_facendo"]), ("stack", "l'aggiornamento dello stack"))
+        self.assertEqual(self.tappe()[1:], [("Aggiornamento dello stack", "in_coda")] + dopo[1:])
+        # lo stack e' aggiornato e la console rifa' da sola un'installazione: si vede sotto lo stack, mentre lavora e dopo
+        self.esegui(breve="Stack aggiornato.")
+        rifatta = os.urandom(8).hex()
+        c.metti_in_coda(self.imp, {"tipo": "azione", "id": rifatta, "utente": c.UTENTE_DOPO_L_AGGIORNAMENTO,
+                                   "modulo": "ingresso", "azione": "sistema-installa"})
+        self.continua()
+        corso = {"id": rifatta, "nome": "Ingresso (Caddy): Installa", "utente": c.UTENTE_DOPO_L_AGGIORNAMENTO}
+        self.assertEqual(self.tappe(corso)[1:3], [("Aggiornamento dello stack", "fatta"),
+                                                  ("Ingresso (Caddy): Installa (rifatta dopo l'aggiornamento dello stack)", "in_corso")])
+        self.esegui(breve="è installato e acceso.")
+        self.assertEqual(self.tappe()[1:3], [("Aggiornamento dello stack", "fatta"),
+                                             ("ingresso: sistema-installa (rifatta dopo l'aggiornamento dello stack)", "fatta")])
+        # il controllo, poi i moduli che ha trovato e il collaudo: adesso si sa quali
+        self.continua()
+        self.assertEqual(self.tappe()[3:], [("Controllo delle versioni nuove dei moduli", "in_coda"), ("Moduli con una versione nuova", "da_fare"),
+                                            ("Collaudo del server", "da_fare"), ("Riepilogo", "da_fare")])
+        self.esegui(breve="1 modulo ha una versione nuova")
+        self.versioni_nuove(ingresso=("9.9.9", "compatibile", "Caddy 9.9.9 legge il file dell'ingresso"))
+        self.continua()
+        self.assertEqual(self.tappe()[3:], [("Controllo delle versioni nuove dei moduli", "fatta"), ("Ingresso (Caddy) alla 9.9.9", "in_coda"),
+                                            ("Collaudo del server", "in_coda"), ("Riepilogo", "da_fare")])
+        # un passo non riuscito si vede, con il suo perche'
+        self.esegui(quanti=1, codice=1, breve="la versione nuova non parte")
+        giro = c.giro_dal_vivo(self.imp, sorted(os.listdir(self.imp.p(*c.LAVORI))), None)
+        self.assertEqual(giro["tappe"][4], {"nome": "Ingresso (Caddy) alla 9.9.9", "stato": "male", "detto": "la versione nuova non parte"})
+        # la pagina le riceve con lo stato, lette in quel momento
+        self.assertEqual(c.Servizio(self.imp).stato("anna")["giro"]["tappe"], giro["tappe"])
+        # finito il giro, niente piu' tappe
+        self.esegui()
+        self.continua()
+        self.assertIsNone(self.tappe())
+
+    def test_una_tappa_senza_pulsante_su_questo_server_non_si_promette(self):
+        self.premi()
+        nomi = [n for n, _ in self.tappe(pulsanti={"aggiorna-stack", "aggiorna-tutto"})]
+        self.assertEqual(nomi, ["Backup prima di cominciare", "Aggiornamento dello stack", "Moduli con una versione nuova", "Riepilogo"])
+
+    def test_un_risultato_che_non_c_e_piu_non_resta_in_attesa_per_sempre(self):
+        self.premi()
+        self.esegui()
+        self.continua()
+        self.esegui()
+        # il risultato del backup e' sparito (la console ne tiene quaranta): lo stack dopo di lui pero' c'e'
+        backup = leggi_json(self.stato)["passi"][0]["id"]
+        for n in os.listdir(self.imp.p(*c.ESITI)):
+            if n.endswith(f"-{backup}.json"):
+                os.unlink(self.imp.p(*c.ESITI, n))
+        self.assertEqual(self.tappe()[:2], [("Backup prima di cominciare", "persa"), ("Aggiornamento dello stack", "fatta")])
+
+    def test_un_file_del_giro_scritto_male_non_rompe_la_pagina(self):
+        self.premi()
+        giro = leggi_json(self.stato)
+        scrivi_json(self.stato, dict(giro, passi=[{"nome": "x" * 500, "id": "../../etc/passwd"}, "boh", {"nome": 3, "id": "0" * 16},
+                                                  {"nome": "<b>Backup</b>", "id": "ab" * 8}]))
+        tappe = c.giro_dal_vivo(self.imp, [], None)["tappe"]
+        self.assertEqual((tappe[0]["nome"], tappe[0]["stato"]), ("Backup prima di cominciare", "saltata"))
+        self.assertEqual(tappe[1], {"nome": "<b>Backup</b>", "stato": "in_coda", "detto": ""})    # la pagina lo scrive come testo
+        scrivi_json(self.stato, dict(giro, passi="tanti"))
+        self.assertEqual(c.giro_dal_vivo(self.imp, [], None)["tappe"][0]["stato"], "saltata")
+
+    def test_la_pagina_disegna_il_percorso_mentre_va_e_alla_fine(self):
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        # nel Riepilogo, prima di tutto il resto, e nella pagina Sistema, sopra i pulsanti
+        self.assertIn("const giro=sezioneGiro();if(giro)p.append(giro);", pagina)
+        self.assertIn('if(m.id==="sistema"){const giro=sezioneGiro();if(giro)p.append(giro);}', pagina)
+        # ogni stato che la console manda ha la sua parola: il colore non e' l'unico segno
+        parole = pagina[pagina.index("const COME_VA_LA_TAPPA={"):pagina.index("};", pagina.index("const COME_VA_LA_TAPPA={"))]
+        for stato in ("fatta", "male", "in_corso", "in_coda", "da_fare", "saltata", "persa"):
+            self.assertIn(stato + ':"', parole)
+        # nomi e testi finiscono nella pagina come testo (el), mai come pezzi di pagina
+        disegno = pagina[pagina.index("function percorso(tappe){"):pagina.index("function sezioneGiro(){")]
+        self.assertNotIn("innerHTML", disegno)
+        self.assertIn('if(stato==="in_corso")li.setAttribute("aria-current","step");', disegno)
+        # il riepilogo alla fine ha la stessa forma, in vista e non tra i dettagli
+        self.assertIn('const eIlPercorso=(e,s)=>e.azione==="aggiorna-tutto"&&/^che cosa è stato fatto$/i.test(s.titolo);', pagina)
+        self.assertIn("const altre=sez.filter(s=>!eBreve(s)&&!(tappe.length&&s===fatto));", pagina)
+        # chi ha chiesto meno movimento non vede girare l'anello
+        self.assertIn("@media (prefers-reduced-motion:reduce){.percorso li.in_corso .punto{animation:none;", pagina)
+
+
+class LeTappeSenzaBackup(Banco):
+    con_i_backup = False
+
+    def test_senza_i_backup_la_prima_tappa_e_saltata_e_dice_perche(self):
+        self.premi()
+        primo = c.giro_dal_vivo(self.imp, sorted(os.listdir(self.imp.p(*c.LAVORI))), None)["tappe"][0]
+        self.assertEqual((primo["nome"], primo["stato"]), ("Backup prima di cominciare", "saltata"))
+        self.assertIn("I backup non sono attivi", primo["detto"])
 
 
 class SenzaBackup(Banco):
