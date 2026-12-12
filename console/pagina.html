@@ -388,6 +388,13 @@ h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
 .giro{border-top-color:var(--testo)}
 .piede button[data-tema]{justify-content:flex-start;padding:0;border:0;background:none;color:var(--testo2);text-decoration:underline;text-underline-offset:3px}
 .piede button[data-tema]:hover{color:var(--testo);background:none}
+/* (12/12/2026) il piede in due righe corte: chi e' entrato e versione, con "Tema chiaro" a destra; sorgente e licenza */
+.piede{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:3px 12px;padding:10px 8px 0;font-size:.78rem;line-height:1.35}
+.piede #chi{display:flex;gap:0 8px;min-width:0;white-space:nowrap}
+.piede #chi .utente{overflow:hidden;text-overflow:ellipsis;color:var(--testo2)}
+.piede #chi .versione{flex:none}.piede #chi .versione::before{content:"·";margin-right:8px;color:var(--tenue)}
+.piede #licenza{grid-column:1/-1}
+.solo-voce{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* ---- (12/12/2026, Andrea: "l'intestazione con logo e nome takit nella vista da pc non devono sparire con lo
    scrolling") Sul computer la colonna di sinistra resta ferma mentre scorre la pagina, ma se l'elenco dei moduli e'
    piu' alto dello schermo (su un portatile succede) scorreva tutta, marchio compreso. Ora marchio in alto e piede
@@ -397,6 +404,7 @@ h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
  #lato{overflow:hidden}
  #lato .marca,#lato .piede{flex:none}
  #lato .marca{padding-bottom:16px;margin-bottom:10px;border-bottom:1px solid var(--bordo)}
+ .piede button[data-tema]{min-height:0;font-size:inherit;line-height:inherit}
  #menu{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;margin:0 -4px;padding:0 4px 8px;scrollbar-width:thin}
 }
 /* ---- telefono (e tavoletta in piedi): una colonna, il menu in basso, tutto a portata di pollice ---- */
@@ -458,7 +466,7 @@ h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
 <div class="app">
 <aside id="lato"><div class="marca"><img src="/icona.svg" alt=""><div><b>takit</b><span id="sotto-marca">console</span></div></div>
 <nav id="menu" aria-label="Sezioni della console"></nav>
-<div class="piede"><div id="chi"></div><button type="button" class="piccolo" data-tema>Tema chiaro</button></div></aside>
+<div class="piede"><div id="chi"></div><button type="button" class="piccolo" data-tema>Tema chiaro</button><div id="licenza"></div></div></aside>
 <div class="centro">
 <header class="cima"><img src="/icona.svg" alt=""><div><b>takit</b><span id="sotto">Carico…</span></div><span class="spia" id="spia-cima"></span></header>
 <main>
@@ -1817,6 +1825,7 @@ function pannelloModulo(p,m){
   const pil=el("span","pillola "+st.tipo);pil.append(el("span","spia "+st.tipo));pil.append(st.testo);r.append(pil);d.append(r);
   if(m.descrizione)d.append(el("p",null,m.descrizione));
   if(st.perche)d.append(el("p","perche",st.perche+"."));
+  if(m.id==="sistema")d.append(el("p","tenue",stato.profilo.nome+" · versione dello stack "+stato.console+(stato.stack&&stato.stack.versione?" ("+stato.stack.versione+")":"")+"."));
   t.append(d);p.append(t);
   cartelloFermo(p);
   if(m.id==="sistema"){const giro=sezioneGiro();if(giro)p.append(giro);}
@@ -2062,13 +2071,19 @@ function disegna(forza){
   firma=nuova;campiAperti=false;
   const chi=FINTO?"Anteprima: i pulsanti non fanno nulla":"Collegato come "+stato.utente;
   document.getElementById("sotto").textContent=chi;
-  const c=document.getElementById("chi");c.replaceChildren(el("b",null,stato.profilo.nome),el("div",null,chi),el("div",null,"Versione "+stato.console+(stato.stack&&stato.stack.versione?" · "+stato.stack.versione:"")));
+  /* (12/12/2026, Andrea: "vorrei che il piede seppur fermo occupasse meno spazio possibile") due righe corte: chi e'
+     entrato e la versione, con "Tema chiaro" accanto; poi sorgente e licenza. Il profilo del server e il codice
+     esatto della versione stanno nella pagina Sistema. */
+  const c=document.getElementById("chi"), u=el("span","utente");
+  if(FINTO)u.append("Anteprima");else{u.append(el("span","solo-voce","Collegato come "));u.append(stato.utente);}
+  u.title=chi;
+  const v=el("span","versione",stato.console);v.title="Versione dello stack "+stato.console+(stato.stack&&stato.stack.versione?" ("+stato.stack.versione+")":"");
+  c.replaceChildren(u,v);
   /* la licenza (AGPL-3.0) chiede che chi usa la pagina possa avere il sorgente di questa versione */
-  const lic=el("div");
+  const lic=document.getElementById("licenza");lic.replaceChildren();
   if(stato.stack&&stato.stack.sorgente){const a=el("a",null,"Sorgente");a.href=stato.stack.sorgente+(stato.stack.versione?"/tree/"+stato.stack.versione:"");a.target="_blank";a.rel="noopener";
     lic.append(a);lic.append(" · licenza AGPL-3.0");}
   else lic.append("Licenza AGPL-3.0");
-  c.append(lic);
   document.getElementById("sotto-marca").textContent=stato.dominio||"console";
   disegnaSchede();
   const p=document.getElementById("pannello");p.replaceChildren();

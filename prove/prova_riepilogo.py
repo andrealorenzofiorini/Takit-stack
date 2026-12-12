@@ -353,6 +353,27 @@ class IntestazioneFerma(unittest.TestCase):
         # e viene prima delle regole del telefono, che restano le ultime: li' il menu sale da sotto e scorre tutto
         self.assertLess(self.t.index(self.computer), self.t.index("/* ---- telefono (e tavoletta in piedi)"))
 
+    def test_il_piede_e_in_due_righe_corte(self):
+        # (12/12/2026) Andrea: "vorrei che il piede seppur fermo occupasse meno spazio possibile". Da cinque righe
+        # (158 punti) a due (48): chi e' entrato e versione con "Tema chiaro" accanto, poi sorgente e licenza
+        t = self.t
+        self.assertIn('<div class="piede"><div id="chi"></div><button type="button" class="piccolo" data-tema>Tema chiaro</button>'
+                      '<div id="licenza"></div></div></aside>', t)
+        self.assertIn(".piede{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:3px 12px;padding:10px 8px 0;"
+                      "font-size:.78rem;line-height:1.35}", t)
+        self.assertIn(".piede #licenza{grid-column:1/-1}", t)
+        d = funzione(t, "disegna")
+        # chi legge con la voce sente ancora "Collegato come"; la versione esatta e' nel titolo
+        self.assertIn('u.append(el("span","solo-voce","Collegato come "));u.append(stato.utente);', d)
+        self.assertIn('v.title="Versione dello stack "+stato.console+', d)
+        self.assertIn('const lic=document.getElementById("licenza");lic.replaceChildren();', d)
+        # sul telefono "Tema chiaro" resta grande da toccare: il pulsante piccolo vale solo sul computer
+        self.assertIn(" .piede button[data-tema]{min-height:0;font-size:inherit;line-height:inherit}", self.computer)
+        self.assertNotIn(".piede button[data-tema]{min-height:0", t.replace(self.computer, ""))
+        # il profilo del server e il codice esatto della versione stanno nella pagina Sistema
+        self.assertIn('if(m.id==="sistema")d.append(el("p","tenue",stato.profilo.nome+" · versione dello stack "+stato.console+',
+                      funzione(t, "pannelloModulo"))
+
     def test_la_voce_della_pagina_aperta_si_porta_dove_si_vede(self):
         vai = funzione(self.t, "vai")
         self.assertIn('const voce=document.querySelector(\'#menu [aria-current="page"]\');'

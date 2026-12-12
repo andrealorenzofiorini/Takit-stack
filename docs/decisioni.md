@@ -2240,3 +2240,10 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
 - Ora, solo sul computer (da 900 punti in su): marchio in alto e piede in basso fermi, scorre solo l'elenco in mezzo,
   tra due righe sottili; la voce della pagina aperta si porta dove si vede quando si cambia pagina da fuori dal
   menu. Il telefono resta com'è.
+- Andrea, 20:35: "vorrei che il piede seppur fermo occupasse meno spazio possibile". Il piede era di cinque righe
+  (profilo, "Collegato come", versione con il codice, sorgente e licenza, "Tema chiaro": 158 punti); ora due (48):
+  nome di chi è entrato e versione, con "Tema chiaro" accanto, poi "Sorgente · licenza AGPL-3.0" (la licenza chiede
+  che il sorgente resti a portata di chi usa la pagina: resta lì). "Collegato come" lo sente ancora chi usa un
+  lettore di schermo; la versione con il codice esatto è nel titolo che compare passandoci sopra. Il profilo del
+  server e il codice della versione sono nella pagina Sistema, sotto la descrizione. Sul portatile l'elenco ha 110
+  punti in più. Sul telefono "Tema chiaro" resta grande da toccare.
