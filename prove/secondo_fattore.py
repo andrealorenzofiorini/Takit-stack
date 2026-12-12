@@ -118,8 +118,15 @@ def primo(login: str, password: str) -> None:
          "akadmin, al secondo accesso, deve dare il codice", c)
     sbagliato = "000000" if totp(segreto, int(time.time() // 30)) != "000000" else "111111"
     c = b.flusso(FLUSSO, dati={"component": CODICE, "code": sbagliato})
+    sbagliato_alle = time.time()
     deve(c.get("component") == CODICE and bool(c.get("response_errors")), "un codice sbagliato non fa entrare", c)
-    passo = passo_nuovo(usato)
+    passo_nuovo(usato)
+    # (12/12/2026) Dopo un codice sbagliato Authentik non verifica il successivo per un secondo, e lo conta come un
+    # altro sbagliato (ThrottlingMixin in authentik/stages/authenticator/models.py: 1, 2, 4... secondi). Nel laboratorio
+    # della 2.4.5 il passo nuovo e' cominciato subito dopo il codice sbagliato: "Invalid Token". Si aspetta che il freno
+    # sia passato, e il codice si calcola dopo l'attesa (il passo puo' essere cambiato intanto).
+    time.sleep(max(0.0, 3 - (time.time() - sbagliato_alle)))
+    passo = int(time.time() // 30)
     c = b.flusso(FLUSSO, dati={"component": CODICE, "code": totp(segreto, passo)})
     deve(c.get("component") == FATTO, "con il codice giusto akadmin entra", c)
     # 3. chi non amministra entra con la sola password

@@ -2208,3 +2208,15 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
   ancora "Che cosa cambia", e alla fine di "Aggiorna lo stack" ci sono i titoli delle modifiche. Le tappe di "Aggiorna
   tutto" si vedono dal passo dopo lo stack, quando la console è ripartita con il codice nuovo.
 - Sul server: "Aggiorna tutto" nella console, poi "Aggiorna il server" sulla pagina della rete (per mesh2tak 1.33.0).
+- **Controllato dopo la pubblicazione.** mesh2tak `v1.33.0` (release delle 11:48, commit `ec92c31`): i file scaricati
+  passano il controllo con `SHA256SUMS`; l'installatore del Raspberry è identico alla costruzione locale; il file del
+  server lo è tranne i byte del gateway compresso dentro di lui (il Python della sessione usa zlib-ng, GitHub zlib):
+  decompresso è identico byte per byte. Stack: Prove su `main` (`dce8586`) passate; GitHub ha messo l'etichetta
+  `v2.4.5` e creato la release con la voce di `docs/novita.md`.
+- **Il laboratorio automatico su `dce8586` si è fermato** al passo "Codice per chi amministra", fase "con il codice
+  giusto akadmin entra": "Invalid Token". Letto sul sorgente di Authentik (2026.8.3,
+  `stages/authenticator/models.py`, `ThrottlingMixin`): dopo un codice sbagliato il successivo non viene verificato
+  per un secondo (poi 2, 4...) e conta come un altro sbagliato. La prova manda un codice sbagliato, aspetta il passo
+  di 30 secondi nuovo e manda quello giusto: questa volta il passo nuovo è cominciato subito, dentro il secondo di
+  freno. Non c'entra con la 2.4.5 (non tocca il login). `prove/secondo_fattore.py` ora aspetta almeno 3 secondi dal
+  codice sbagliato e calcola il codice dopo l'attesa; laboratorio rifatto.
