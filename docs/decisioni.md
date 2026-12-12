@@ -2295,3 +2295,7 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
   `controlla.py`. Mai acceso su un server: restano da provare sul laboratorio lo scaricamento vero, l'Hub dietro
   l'ingresso, il login, ICARO Web che si arruola al TAK Server dello stack, backup e ripristino; dopo la prova, le
   impronte delle tre immagini in `versioni-provate.txt`. Prima dell'uso vero: il permesso d'uso firmato.
+- **2.5.0 in main** (12/12/2026, 22:55, Andrea: "pubblica"). Il numero di mezzo sale perché cambia il formato delle
+  schede (18), come con la 2.4.0 per il 17. Prove al banco: 1337, tutte a posto. Laboratorio automatico non chiesto:
+  l'Hub non lo installa, e il resto è coperto dalle prove al banco. La prova vera la fa Andrea sul laboratorio:
+  "Aggiorna tutto", poi nella pagina "Hub di ICARO" "Accesso alle immagini di ICARO" e "Installa".

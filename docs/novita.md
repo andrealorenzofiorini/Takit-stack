@@ -12,6 +12,22 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.5.0 (12/12/2026)
+
+- Nuovo modulo aggiuntivo del server centrale: **Hub di ICARO**, la parte server di ICARO (carte, meteo,
+  pianificazione, ICARO Web) su questo server. Lo stack scarica le immagini di una versione rilasciata dal registro
+  privato del gestore di ICARO, le controlla, le collega al login unico e mette database e dati nei backup. È in
+  lavorazione: non è ancora stato acceso su un server.
+- Per installarlo, nella pagina "Hub di ICARO": prima "Accesso alle immagini di ICARO" (nome utente GitHub di un
+  account a cui il gestore di ICARO ha dato la lettura delle immagini, e un suo token classic con il solo permesso
+  `read:packages`), poi "Installa", che chiede l'email di contatto per la pagina pubblica sulla privacy e il ruolo di
+  chi non amministra. Si installa la versione che lo stack conosce (0.3.0).
+- Le versioni nuove di ICARO le annuncia il controllo degli aggiornamenti, nella console e per email; si installano
+  con "Aggiorna alla ..." nella pagina del modulo, quando lo stack le conosce.
+- Schede dei moduli: formato 18 (altri pulsanti "Apri" per la pagina di un modulo; versioni prese da un registro
+  privato di immagini).
+- Dopo l'aggiornamento riparte solo la console. Non rifà nessuna installazione e non fa ripartire il TAK Server.
+
 ## 2.4.7 (12/12/2026)
 
 - Console, sul computer: il marchio in alto e il piede in basso della colonna di sinistra restano fermi. Quando
