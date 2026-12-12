@@ -2190,7 +2190,7 @@ def leggi_icona() -> bytes:
         return f.read()
 
 
-# (11/12/2026) I caratteri della console stanno nello stack (console/caratteri/LEGGIMI.md): la pagina non carica
+# (11/12/2026) I caratteri della console stanno nello stack (marca/caratteri/LEGGIMI.md): la pagina non carica
 # niente da fuori, e la console deve funzionare anche su un server senza internet. Si consegnano solo questi file,
 # con questi nomi; se uno manca la pagina usa il carattere del dispositivo.
 CARATTERI = ("AtkinsonHyperlegibleNext-wght.woff2", "AtkinsonHyperlegibleMono-wght.woff2")
@@ -2201,7 +2201,7 @@ def leggi_caratteri() -> Dict[str, bytes]:
     letti = {}
     for nome in CARATTERI:
         try:
-            with open(os.path.join(QUI, "caratteri", nome), "rb") as f:
+            with open(os.path.join(os.path.dirname(QUI), "marca", "caratteri", nome), "rb") as f:
                 letti[nome] = f.read()
         except OSError:
             pass

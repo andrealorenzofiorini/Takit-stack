@@ -2,6 +2,11 @@
  "formato": 1,
  "predefinito": "scuro",
  "carattere": "\"Atkinson Hyperlegible Next\",system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",sans-serif",
+ "carattere_fisso": "\"Atkinson Hyperlegible Mono\",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace",
+ "caratteri": [
+  {"famiglia": "Atkinson Hyperlegible Next", "file": "caratteri/AtkinsonHyperlegibleNext-wght.woff2", "peso": "200 800"},
+  {"famiglia": "Atkinson Hyperlegible Mono", "file": "caratteri/AtkinsonHyperlegibleMono-wght.woff2", "peso": "200 800"}
+ ],
  "dimensione": 15,
  "raggio": 12,
  "icona": "icone/rete-meshtastic.svg",

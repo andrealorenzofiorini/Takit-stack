@@ -163,7 +163,7 @@ blocco solo del foglio di stile:
   comporta ("chiede 2 dati", "ti dà un file") è una scritta, non una pillola.
 
 **Il carattere** è Atkinson Hyperlegible Next (Mono per indirizzi e comandi), fatto per leggersi bene anche con poca
-luce o con la vista stanca. I file stanno in `console/caratteri/` con la loro licenza (SIL OFL 1.1: le due licenze
+luce o con la vista stanca. I file stanno in `marca/caratteri/` con la loro licenza (SIL OFL 1.1: le due licenze
 restano accanto ai file) e la console li consegna da sé a `/caratteri/<file>`: la pagina non prende niente da
 internet. Se un file manca si vede il carattere del telefono o del computer.
 

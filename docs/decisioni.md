@@ -2095,7 +2095,7 @@ pubblicato).**
 - Andrea, 22:23: "Procedi con la nuova versione grafica di tutto lo stack".
 - **Il carattere**: Atkinson Hyperlegible Next per il testo, Atkinson Hyperlegible Mono per indirizzi e comandi
   (Braille Institute, licenza SIL OFL 1.1). I due file `.woff2` stanno in `console/caratteri/`, presi senza modifiche
-  dai repository ufficiali (i commit sono scritti in `console/caratteri/LEGGIMI.md`), con le due licenze accanto:
+  dai repository ufficiali (i commit sono scritti in `console/caratteri/LEGGIMI.md`; dal 12/12 la cartella è `marca/caratteri/`), con le due licenze accanto:
   la OFL lo chiede, non vanno tolte. La console li consegna da sé a `/caratteri/<file>`, solo i due dell'elenco,
   anche prima del login (come l'icona: non dicono niente del server) e il browser li tiene 30 giorni. Niente viene
   preso da internet: la console deve funzionare anche su un server senza uscita. Se il file manca, la pagina usa il
@@ -2120,3 +2120,37 @@ pubblicato).**
   Sistema, Catalogo, Aiuto, a misura di computer e di telefono, scuro e chiaro, con tutto a posto e con il TAK
   Server fermo. **Non visto su un server.** Cambiano solo la pagina e la console: nessuna installazione da rifare,
   il TAK Server non riparte.
+
+**Solo pallini, pulsante del pacchetto, menu in basso, aggiornamento a tappe, caratteri anche per la rete radio
+(12/12/2026, stesso ramo, non pubblicato).**
+
+- Andrea, 08:45: "Lascia solo pallini, niente rombi o triangoli. Adegua il pulsante per caricare i nuovi file di tak
+  server, adegua mesh2tak, e procedi con l'aggiornamento a tappe e il menu in basso per i cellulari".
+- **Solo pallini.** Verde a posto, giallo da guardare, rosso fermo, in tutta la console. La forma serviva a chi non
+  distingue i colori (in una squadra di soli uomini è uno su dodici): al suo posto, dove accanto al pallino non c'è
+  la parola (menu, e solo lì), chi sta bene ha un punto piccolo e gli altri un pallino più grande. Detto ad Andrea.
+- **Pulsante del pacchetto del TAK Server.** Era già arancione solo senza pacchetto caricato; nell'anteprima dell'11/12
+  lo si vedeva arancione perché lo stato finto non aveva un pacchetto, e ad Andrea avevo scritto che lo era sempre:
+  non era vero. Ora è arancione solo se il pacchetto manca **e** il modulo è ancora da installare (su un server che
+  funziona, caricare un pacchetto non è "la cosa da fare").
+- **Menu in basso sul telefono.** Barra fissa con Riepilogo, Moduli, Sistema, Aiuto. "Moduli" apre il menu intero
+  (la colonna del computer, stesse voci e stesso ordine), che sale da sotto e si ferma sopra la barra; il pulsante in
+  alto a sinistra non c'è più. Si chiude scegliendo, toccando fuori, toccando di nuovo "Moduli", con Esc. Il nome
+  che legge il lettore di schermo comincia con la scritta che si vede ("Moduli: apri il menu").
+- **Aggiornamento a tappe.** Il giro tiene già in un file i passi che ha messo in coda; mancava chi li leggesse
+  mentre va. `giro_dal_vivo` (in `takit_console.py`) lo fa a ogni richiesta dello stato: passi dal file, com'è andato
+  ognuno dai risultati, chi lavora dal lavoro in corso, quello che viene dopo dalla fase. La pagina disegna il
+  percorso in cima al Riepilogo e alla pagina Sistema; il riepilogo finale ha la stessa forma. Non c'è il tempo che
+  manca (non si sa) e non c'è "che cosa cambia in questa versione" (verrà dalle novità, a parte). Il riquadro del
+  lavoro in corso e l'anello che gira non sono più arancioni: non sono pulsanti.
+- **I caratteri per le pagine dei moduli.** I due file sono passati da `console/caratteri/` a `marca/caratteri/` e
+  `marca/tema.json` li elenca (`caratteri`, più `carattere_fisso`): così una pagina ospitata li può prendere dalla
+  cartella dello stack. La console li legge da lì. mesh2tak 1.32.0 ignora le voci nuove (provato con il suo
+  controllo); la **1.33.0** (ramo `prove/carattere-e-pallini` di mesh2tak, non pubblicata) li copia accanto alla sua
+  pagina, li consegna dopo il login e, dentro uno stack, mostra lo stato con soli pallini. Accanto a infra-TAK non
+  cambia niente. Vista in un browser vero con il marchio vero: il carattere si carica dalla pagina stessa.
+- Resta diverso, e non l'ho toccato: nella pagina della rete la scheda attiva e la scelta della mappa sono arancioni.
+- Alla pubblicazione, con il sì di Andrea: prima mesh2tak 1.33.0 su `main` (esce la release), poi lo stack (numero di
+  versione, voce in `docs/novita.md`); sul server "Aggiorna tutto" e, nella pagina della rete, "Aggiorna il server".
+  Cambiano console, `strumenti/aggiorna_tutto.py` e `marca/`: nessuna installazione da rifare, il TAK Server non
+  riparte.

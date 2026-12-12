@@ -14,6 +14,7 @@ Scelto da Andrea il 26/11/2026. Dalla alfa.46 lo stack lo applica da solo: non c
 | `authentik-custom.css` | I colori del login |
 | `console-tema.css` | Gli stessi colori, come riferimento per altre pagine dello stack |
 | `tema.json` | Colori, carattere, misure e figura come dati, per le pagine dei moduli (vedi sotto) |
+| `caratteri/` | I due file del carattere dello stack, con la loro licenza (vedi `caratteri/LEGGIMI.md`) |
 
 ## Come arriva sul server
 
@@ -41,7 +42,9 @@ leggendo `marca/tema.json` nella cartella dello stack:
 |---|---|
 | `scuro`, `chiaro` | Due serie di nove colori scritti per esteso (`#rrggbb`), con i nomi della console (sotto) |
 | `predefinito` | Quale delle due serie vale di partenza |
-| `carattere` | Il carattere del testo, come nel foglio di stile della console. Il primo nome è Atkinson Hyperlegible Next: i file stanno in `console/caratteri/` e li ha solo la console; una pagina che non li ha usa i nomi che seguono |
+| `carattere` | Il carattere del testo, come nel foglio di stile della console. Il primo nome è Atkinson Hyperlegible Next; una pagina che non ha il file usa i nomi che seguono |
+| `carattere_fisso` | Il carattere a larghezza fissa (indirizzi, chiavi, comandi), come `--mono` nella console |
+| `caratteri` | I file dei caratteri nominati qui sopra: per ognuno `famiglia`, `file` (un `.woff2` di questa cartella) e `peso`. Una pagina che li sa prendere li copia accanto a sé e li usa da lì, senza internet |
 | `dimensione` | La grandezza del testo, in px |
 | `raggio` | L'arrotondamento dei riquadri, in px |
 | `icona` | La figura della pagina, un file `.svg` di questa cartella |
@@ -49,7 +52,9 @@ leggendo `marca/tema.json` nella cartella dello stack:
 I nove colori: `fondo`, `carta`, `bordo`, `testo`, `tenue`, `accento`, `bene`, `avviso`, `male`.
 
 - **Rete radio**: mesh2tak dalla 1.32.0 lo legge ogni volta che riscrive la sua pagina (installazione, aggiornamento,
-  gateway aggiunti o tolti) e ne prende colori, carattere, misure e figura; la pagina prende anche la forma delle
+  gateway aggiunti o tolti) e ne prende colori, carattere, misure e figura (dalla 1.33.0 anche i file dei caratteri
+  e il carattere a larghezza fissa, e mostra lo stato con soli pallini; la 1.32.0 ignora le voci che non conosce e
+  scrive con il carattere del dispositivo); la pagina prende anche la forma delle
   pagine della console (titolo con la figura accanto, stato in una pillola, riquadri, pulsanti). In fondo alla pagina
   c'è il pulsante per passare dalla serie scura alla chiara, come nella console. Dopo un cambio dell'aspetto: pagina
   della rete → "Aggiorna il server", oppure aspettare il prossimo cambiamento ai gateway.

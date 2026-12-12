@@ -19,6 +19,9 @@ sys.path.insert(0, QUI)
 import controlla  # noqa: E402
 import impianto as lib  # noqa: E402
 import motore  # noqa: E402
+
+sys.path.insert(0, os.path.join(RADICE, "console"))
+from takit_console import CARATTERI as CARATTERI_DELLA_CONSOLE  # noqa: E402
 from prova_motore import Banco  # noqa: E402
 
 CSS = ':root {\n    --ak-accent: #ff7a1a;\n}\nhtml[data-theme="dark"] {\n    --x: "a";\n}\n'
@@ -215,8 +218,8 @@ class FileVeri(unittest.TestCase):
             testo = f.read()
         self.assertLess(len(testo), 16384)
         tema = json.loads(testo)
-        self.assertEqual(sorted(tema), ["carattere", "chiaro", "dimensione", "formato", "icona", "predefinito",
-                                        "raggio", "scuro"])
+        self.assertEqual(sorted(tema), ["carattere", "carattere_fisso", "caratteri", "chiaro", "dimensione", "formato", "icona",
+                                        "predefinito", "raggio", "scuro"])
         self.assertEqual((tema["formato"], tema["predefinito"]), (1, "scuro"))
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             pagina = f.read()
@@ -236,6 +239,27 @@ class FileVeri(unittest.TestCase):
         self.assertEqual((tema["dimensione"], tema["carattere"]), (int(corpo.group(1)), corpo.group(2)))
         self.assertEqual(tema["raggio"], int(re.search(r"--raggio:(\d+)px", della_console["scuro"]).group(1)))
         self.assertRegex(tema["carattere"], r"^[A-Za-z0-9 ,\"'_-]{1,200}$")
+        # (12/12/2026) i file del carattere: la pagina di un modulo non li ha, lo stack glieli da'. Sono quelli che la
+        # console consegna, con la famiglia e i pesi scritti nel suo foglio di stile, e la licenza accanto
+        self.assertEqual(tema["carattere_fisso"], re.search(r"--mono:([^;}]+)[;}]", pagina).group(1))
+        self.assertRegex(tema["carattere_fisso"], r"^[A-Za-z0-9 ,\"'_-]{1,200}$")
+        self.assertEqual([os.path.basename(x["file"]) for x in tema["caratteri"]], list(CARATTERI_DELLA_CONSOLE))
+        for x in tema["caratteri"]:
+            self.assertEqual(sorted(x), ["famiglia", "file", "peso"])
+            self.assertRegex(x["famiglia"], r"^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}$")
+            self.assertRegex(x["file"], r"^caratteri/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.woff2$")
+            self.assertRegex(x["peso"], r"^[1-9]00( [1-9]00)?$")
+            with open(os.path.join(self.cartella, x["file"]), "rb") as f:
+                dati = f.read()
+            self.assertEqual(dati[:4], b"wOF2")
+            self.assertLess(len(dati), 200000)
+            nome = os.path.basename(x["file"])
+            self.assertIn(f'@font-face{{font-family:"{x["famiglia"]}";font-style:normal;font-weight:{x["peso"]};'
+                          f'font-display:swap;src:url("/caratteri/{nome}") format("woff2")}}', pagina)
+        self.assertIn(f'"{tema["caratteri"][0]["famiglia"]}"', tema["carattere"])
+        self.assertIn(f'"{tema["caratteri"][1]["famiglia"]}"', tema["carattere_fisso"])
+        for licenza in ("OFL-AtkinsonHyperlegibleNext.txt", "OFL-AtkinsonHyperlegibleMono.txt"):
+            self.assertTrue(os.path.isfile(os.path.join(self.cartella, "caratteri", licenza)), licenza)
         # la figura della pagina della rete: la stessa che ha nel login
         self.assertEqual(tema["icona"], "icone/" + motore.ICONE_DELLE_PAGINE["rete-radio"] + ".svg")
         self.assertTrue(os.path.isfile(os.path.join(self.cartella, tema["icona"])))

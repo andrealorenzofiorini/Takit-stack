@@ -1,11 +1,13 @@
-# I caratteri della console
+# I caratteri dello stack
 
 La console scrive con **Atkinson Hyperlegible Next** e, per indirizzi, porte e comandi, con **Atkinson Hyperlegible
 Mono**. Sono caratteri disegnati perché le lettere non si confondano tra loro (0 e O, 1, l e I): in una pagina
 piena di porte, nomi di certificati e password è quello che serve.
 
 Stanno qui dentro perché la console deve funzionare anche su un server senza internet: la pagina non carica niente
-da fuori. La console li consegna da `/caratteri/<file>`, e solo questi due file.
+da fuori. La console li consegna da `/caratteri/<file>`, e solo questi due file. Stanno tra i file del marchio, e
+`tema.json` li elenca (voce `caratteri`), perché li possano prendere anche le pagine dei moduli: la pagina della rete
+radio lo fa da mesh2tak 1.33.0.
 
 | File | Che cos'è | Da dove viene |
 |---|---|---|

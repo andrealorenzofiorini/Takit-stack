@@ -307,7 +307,7 @@ class VesteDiTutteLePagine(unittest.TestCase):
         t = self.t
         for nome in c.CARATTERI:
             self.assertIn(f'src:url("/caratteri/{nome}") format("woff2")', t)
-            with open(os.path.join(RADICE, "console", "caratteri", nome), "rb") as f:
+            with open(os.path.join(RADICE, "marca", "caratteri", nome), "rb") as f:
                 self.assertEqual(f.read(4), b"wOF2", nome)
         self.assertEqual(sorted(c.leggi_caratteri()), sorted(c.CARATTERI))
         self.assertIn('font:15px/1.5 "Atkinson Hyperlegible Next",system-ui,', t)
@@ -316,7 +316,7 @@ class VesteDiTutteLePagine(unittest.TestCase):
         self.assertNotIn("fonts.googleapis", t)
         # la licenza sta accanto ai file (la OFL lo chiede)
         for licenza in ("OFL-AtkinsonHyperlegibleNext.txt", "OFL-AtkinsonHyperlegibleMono.txt"):
-            with open(os.path.join(RADICE, "console", "caratteri", licenza), encoding="utf-8") as f:
+            with open(os.path.join(RADICE, "marca", "caratteri", licenza), encoding="utf-8") as f:
                 self.assertIn("SIL Open Font License, Version 1.1", f.read())
 
     def test_nell_anteprima_i_caratteri_stanno_dentro_il_file(self):
