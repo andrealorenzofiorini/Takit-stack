@@ -110,7 +110,7 @@ i 900 punti di larghezza:
 
 - **in alto resta ferma una barra** con il nome e una spia che dice come va tutto (verde, rossa se un modulo
   non risponde o la console è ferma), anche mentre si guarda un'altra pagina;
-- **in basso c'è il menu** (dal 12/12/2026, non ancora pubblicato; prima era un cassetto che usciva da sinistra,
+- **in basso c'è il menu** (dalla 2.4.5, 12/12/2026; prima era un cassetto che usciva da sinistra,
   aperto da un pulsante in alto): quattro voci dove arriva il pollice, Riepilogo, Moduli, Sistema, Aiuto.
   "Moduli" apre il menu intero, che sale da sotto e si ferma sopra la barra: le stesse voci del computer, nello
   stesso ordine, con la spia di ogni modulo. Si chiude scegliendo una voce, toccando fuori, toccando di nuovo
@@ -150,7 +150,7 @@ computer", "anche ogni notte, da solo", "anche da solo, se serve" e, in giallo, 
 possono durare 20 minuti o più. Le tre voci chiuse hanno il loro segno: la luna per quello che lo stack fa da solo,
 la chiave inglese per la Manutenzione, il triangolo giallo per le Azioni delicate. La spiegazione resta sotto "info".
 
-**La veste dell'11/12/2026** (non ancora pubblicata: è sul ramo `riepilogo-frase-e-cordata`). Tre regole, in un
+**La veste dell'11/12/2026** (dalla 2.4.5). Tre regole, in un
 blocco solo del foglio di stile:
 
 - **l'arancio vuol dire "premi qui"**: lo hanno il marchio e i pulsanti che fanno partire qualcosa. Le icone, i
@@ -767,7 +767,7 @@ Mentre va, il Riepilogo dice a che punto è. Tra le ultime operazioni
 restano i passi veri (il backup, lo stack, il collaudo) e, per ultimo, il riepilogo: i passaggi con cui il giro si
 rimette in coda non si vedono (2.0.1), a meno che uno vada male.
 
-**Il percorso a tappe** (12/12/2026, non ancora pubblicato; Andrea: "procedi con l'aggiornamento a tappe"). Fino a
+**Il percorso a tappe** (dalla 2.4.5, 12/12/2026; Andrea: "procedi con l'aggiornamento a tappe"). Fino a
 qui il Riepilogo aveva una riga sola tra le cose da fare ("Aggiornamento in corso: sta facendo ..."). Ora, in cima
 al Riepilogo e alla pagina Sistema, c'è "Aggiornamento in corso" con le tappe una sotto l'altra: quelle fatte (con
 la riga "in breve" del loro risultato), quella che sta lavorando, la prossima, quelle che vengono dopo, e in fondo
@@ -789,7 +789,7 @@ dopo il controllo delle versioni: prima c'è la tappa "Moduli con una versione n
   preme da solo "Rileggi gli indirizzi dei moduli": l'ingresso riparte, qualche secondo senza pagine. Nel percorso
   compare sotto lo stack.
 
-**Che cosa cambia nella versione nuova** (12/12/2026, non ancora pubblicato; Andrea: "anche il 'cosa cambia in questa
+**Che cosa cambia nella versione nuova** (dalla 2.4.5, 12/12/2026; Andrea: "anche il 'cosa cambia in questa
 versione' mi piace"). Nel Riepilogo la riga "È uscita la versione X dello stack" ha, aperto, l'elenco "Che cosa cambia":
 le voci di `docs/novita.md` delle versioni tra quella di questo server e quella nuova, lette dal controllo degli
 aggiornamenti dalla versione scaricata (non installata). Ogni voce dice anche se il TAK Server riparte. Sotto c'è l'ora

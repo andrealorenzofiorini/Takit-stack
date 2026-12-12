@@ -2195,3 +2195,16 @@ pubblicato).**
   "Che cosa cambia" usa le stesse voci al posto dei titoli dei commit, quando il numero cambia.
 - Da qui in avanti le voci di `docs/novita.md` le legge anche chi amministra prima di aggiornare: vanno scritte per
   lui (lo dicevano già le regole del file).
+
+**2.4.5 in main (12/12/2026), su richiesta di Andrea** ("Pubblica", alle 11:17, dopo aver visto le anteprime dei
+ritocchi). Entrano insieme i cinque commit del ramo `riepilogo-frase-e-cordata`: Riepilogo con la frase e la cordata,
+veste nuova e carattere, solo pallini, menu in basso, aggiornamento a tappe, caratteri per le pagine dei moduli, i sei
+ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
+
+- Nessun file `servizi/` cambia: nessuna installazione si rifà da sola e il TAK Server non riparte. Cambia
+  `strumenti/motore.py` (l'ingresso pubblica i `.woff2` del marchio): sui server con il login lo stack, ripartito,
+  preme da solo "Rileggi gli indirizzi dei moduli" e l'ingresso riparte una volta.
+- Questa volta l'aggiornamento lo fanno la console e lo script di prima: la riga della versione nuova non mostra
+  ancora "Che cosa cambia", e alla fine di "Aggiorna lo stack" ci sono i titoli delle modifiche. Le tappe di "Aggiorna
+  tutto" si vedono dal passo dopo lo stack, quando la console è ripartita con il codice nuovo.
+- Sul server: "Aggiorna tutto" nella console, poi "Aggiorna il server" sulla pagina della rete (per mesh2tak 1.33.0).

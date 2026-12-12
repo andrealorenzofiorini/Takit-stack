@@ -12,6 +12,26 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.4.5 (12/12/2026)
+
+- Console: una veste nuova su tutte le pagine. Il carattere è Atkinson Hyperlegible, fatto per leggersi bene anche con
+  poca luce; sta dentro lo stack, e la pagina non prende niente da internet. Lo stato di ogni modulo è un pallino
+  (verde a posto, giallo da guardare, rosso fermo) con la parola accanto; l'arancio resta ai pulsanti che fanno
+  partire qualcosa.
+- Riepilogo: comincia con una frase in grande che dice come va, e con la cordata: i moduli necessari in fila, fino ai
+  telefoni e ai gateway. Dal primo che non risponde in poi la corda è tratteggiata.
+- Telefono: il menu è in basso (Riepilogo, Moduli, Sistema, Aiuto); "Moduli" apre l'elenco completo.
+- "Aggiorna tutto": mentre lavora si vedono le tappe, nel Riepilogo e nella pagina Sistema; alla fine il riepilogo resta
+  in cima al Riepilogo finché non lo si toglie.
+- Prima di aggiornare, la riga della versione nuova nel Riepilogo dice che cosa cambia, con queste note. Vale dalla
+  prossima versione: questo aggiornamento lo fa ancora la console di prima.
+- Il login e la pagina del secondo accesso scrivono con lo stesso carattere. La pagina della rete radio lo prende da
+  mesh2tak 1.33.0: dopo questo aggiornamento, sulla pagina della rete, "Aggiorna il server".
+- Subito dopo l'aggiornamento l'ingresso riparte una volta, da solo, per pubblicare il carattere del login: per qualche
+  secondo le pagine (console, login, portale) non rispondono. I telefoni già collegati al TAK Server non se ne
+  accorgono. Succede di nuovo solo con una versione che cambi gli indirizzi delle pagine.
+- Non rifà nessuna installazione e non fa ripartire il TAK Server.
+
 ## 2.4.4 (11/12/2026)
 
 - Rete radio: la pagina della rete prende l'aspetto dello stack, come la console e il login: colori (ardesia e
