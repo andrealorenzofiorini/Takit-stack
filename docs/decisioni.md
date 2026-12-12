@@ -2254,3 +2254,44 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
 - Pubblicata come **2.4.7**: nel frattempo un'altra sessione aveva pubblicato la 2.4.6 (Revisione). Il ramo è stato
   rimesso sopra quel `main` prima di pubblicare; le prove automatiche di GitHub erano tornate a girare (Prove e
   Versioni verdi sulla 2.4.6). Laboratorio non chiesto: cambia solo la pagina della console.
+
+**Hub di ICARO: il "cambiamento solo" sul ramo `hub-icaro` (12/12/2026, sera).**
+
+- Il 9/12 Andrea aveva deciso "aspettiamo la versione ufficiale e facciamo un cambiamento solo". La 0.3.0 è uscita e
+  il 12/12 alle 21:29 Andrea vede le tre immagini nei Packages del repository di ICARO; alle 21:55: "ok usa il ramo
+  icaro". Il passaggio su `main` aspetta il suo sì, come sempre.
+- **Ramo unito con `main` 2.4.7.** `main` aveva già pubblicato un formato 17 suo (canali ricordati, usato dalla rete
+  radio): le "altre" pagine "Apri" che il ramo chiamava formato 17 diventano il **formato 18**. Dalla scheda tolti
+  "oggi" e il nome di persona negli esempi (regole del 10/12).
+- **La versione dal meccanismo comune** (revisione del 9/12, punti 2 e 4). Nuova voce di scheda, formato 18:
+  `versione.novita.registro` (un'immagine "host/proprietario/nome") con `accesso` (i nomi dei due segreti con utente e
+  token di sola lettura), al posto di `github`. `strumenti/registri.py` legge le etichette (lo usano il controllo
+  degli aggiornamenti e i pulsanti del modulo); `aggiornamenti.ultima_nel_registro` la versione più alta. "Installa"
+  non chiede più il numero; le versioni nuove arrivano come le altre: avviso nella console e per email, e "Aggiorna
+  alla ..." quando lo stack le conosce.
+- **Scostamento, voluto.** La regola del 4/12 ("le installazioni nuove partono dall'ultima rimasta senza correzioni
+  per tre giorni") per un registro non si può applicare: il registro non dice quando è uscita ogni versione. Un Hub
+  nuovo parte dalla versione che lo stack conosce (`provata`, oggi la 0.3.0); le più nuove arrivano come avviso.
+- **Niente controllo automatico di compatibilità** (`versione.prova`): le immagini di ICARO non portano l'etichetta
+  del patto chiesta al gestore il 7/12. Una versione nuova si annuncia con "si potrà installare quando chi cura lo
+  stack l'avrà provata" e diventa installabile quando un aggiornamento dello stack la aggiunge a
+  `servizi/versioni-provate.txt` e alza `provata`. Tolto da `prepara.sh` il ramo del patto, che non serviva più.
+- **Avvisi per email** (punto 4): le versioni nuove le manda il controllo degli aggiornamenti; l'accesso perso e il
+  token in scadenza li manda "Versioni di ICARO pubblicate" di notte, con `posta.manda_per_un_modulo` (rispetta la
+  pausa degli avvisi), una volta sola.
+- **Privacy** (punto 1, e lettura dell'11/12): "Installa" chiede l'email di contatto della pagina pubblica sulla
+  privacy (`ICARO_CONTACT_EMAIL`: senza, ICARO ci mette quella del suo autore); `prepara.sh` la controlla e la scrive in
+  `<dati>/hub-icaro/hub.env` con `ICARO_PUBLIC_HUB` (il nome pubblico di questo Hub: senza, la gestione di ICARO
+  chiede lo stato all'Hub del gestore). Resta da chiedere al gestore la frase della pagina che dice chi gestisce il
+  server.
+- **"Provata" detto com'è** (punto 3): `versioni-provate.txt` dice che la 0.3.0 è stata letta (7/12 e 11/12, dopo il
+  rilascio) e non ancora accesa; `prepara.sh` dice "provata" solo per una riga con le impronte. File dei servizi
+  riletto sul commit `85da868f`: la configurazione delle pagine è dentro l'immagine (il pacchetto ci monta sopra lo
+  stesso file), il bot Telegram resta fuori, il resto come il 7/12.
+- **Spazio** (punto 5): "Controlla l'Hub di ICARO" dice quanto è pieno il disco dei backup di ICARO e se è lo stesso
+  del database; oltre l'80 per cento (la soglia della sorveglianza) consiglia di spegnere quei backup dalla gestione
+  di ICARO.
+- Provato: tutte le prove al banco (`prova_hub_icaro.py` 49, più `RegistroPrivato` in `prova_aggiornamenti.py`),
+  `controlla.py`. Mai acceso su un server: restano da provare sul laboratorio lo scaricamento vero, l'Hub dietro
+  l'ingresso, il login, ICARO Web che si arruola al TAK Server dello stack, backup e ripristino; dopo la prova, le
+  impronte delle tre immagini in `versioni-provate.txt`. Prima dell'uso vero: il permesso d'uso firmato.

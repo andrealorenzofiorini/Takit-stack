@@ -937,5 +937,155 @@ exit {codice}
         self.assertEqual(controlla.controlla_modulo("uno", finto.modulo("uno", formato=3, versione=VERSIONE), {}), [])
 
 
+
+UTENTE_REGISTRO, TOKEN_REGISTRO = "chi-legge", "ghp_" + "t" * 36
+REGISTRO = {"variabile": "IMMAGINI_VERSIONE", "provata": "0.3.0",
+            "novita": {"registro": "ghcr.io/esempio/programma-api", "accesso": ["IMMAGINI_UTENTE", "IMMAGINI_TOKEN"]}}
+
+
+class RegistroFinto(http.server.BaseHTTPRequestHandler):
+    """Un registro di immagini come ghcr.io: /token (con utente e token) e poi l'elenco delle etichette."""
+    etichette = ["0.3.0", "0.3.1", "0.4.0", "latest", "sha256-abc", "0.10.0-rc1"]
+    leggibili = True
+    chieste: list = []
+
+    def log_message(self, *a):
+        pass
+
+    def manda(self, codice, corpo):
+        dati = json.dumps(corpo).encode()
+        self.send_response(codice)
+        self.send_header("Content-Length", str(len(dati)))
+        self.end_headers()
+        self.wfile.write(dati)
+
+    def do_GET(self):  # noqa: N802
+        type(self).chieste.append(self.path)
+        auth = self.headers.get("Authorization") or ""
+        if self.path == "/token?service=ghcr.io&scope=repository:esempio/programma-api:pull":
+            import base64
+            if auth != "Basic " + base64.b64encode(f"{UTENTE_REGISTRO}:{TOKEN_REGISTRO}".encode()).decode():
+                return self.manda(401, {"errors": [{"code": "UNAUTHORIZED"}]})
+            return self.manda(200, {"token": "dal-registro"})
+        if self.path == "/v2/esempio/programma-api/tags/list?n=1000":
+            if auth != "Bearer dal-registro" or not self.leggibili:
+                return self.manda(403, {"errors": [{"code": "DENIED"}]})
+            return self.manda(200, {"name": "esempio/programma-api", "tags": self.etichette})
+        self.manda(404, {})
+
+
+class RegistroPrivato(unittest.TestCase):
+    """(formato 18, revisione dell'Hub di ICARO del 9/12/2026) Un modulo le cui versioni sono le etichette di
+    un'immagine in un registro privato, letto con l'accesso di sola lettura che l'amministratore da' al modulo."""
+
+    def setUp(self):
+        self.R = type("R", (RegistroFinto,), {"etichette": list(RegistroFinto.etichette), "chieste": []})
+        registro = http.server.ThreadingHTTPServer(("127.0.0.1", 0), self.R)
+        threading.Thread(target=registro.serve_forever, daemon=True).start()
+        self.posta = PostaFinta()
+        for server in (registro, self.posta):
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        ambiente = mock.patch.dict(os.environ, {"TAKIT_REGISTRO_DI_PROVA": f"http://127.0.0.1:{registro.server_address[1]}"})
+        ambiente.start()
+        self.addCleanup(ambiente.stop)
+        self.registro = registro
+        moduli = {"immagini": finto.modulo("immagini", formato=18, stato="pronto", servizi={"file": "servizi/compose.yaml"},
+                                           segreti=["IMMAGINI_UTENTE", "IMMAGINI_TOKEN"],
+                                           segreti_forniti=["IMMAGINI_UTENTE", "IMMAGINI_TOKEN"], versione=REGISTRO)}
+        radice = finto.scrivi_repository(self, {"moduli": moduli, "profili": {"centrale": finto.profilo("centrale", ["immagini"])}},
+                                         grezzi={"moduli/immagini/servizi/compose.yaml": "services: {}\n"})
+        base = finto.cartella_temporanea(self)
+        self.file = os.path.join(base, "impianto.json")
+        dati = {"formato": 1, "profilo": "centrale", "dominio": "esempio.org", "radice": radice, "lavoro": os.path.join(base, "lavoro"),
+                "segreti": os.path.join(base, "segreti.env"), "dati": os.path.join(base, "dati"), "motore": os.path.join(base, "motore"),
+                "github": f"http://127.0.0.1:{porta_chiusa()}",
+                "posta": {"server": "127.0.0.1", "porta": self.posta.server_address[1], "sicurezza": "nessuna",
+                          "mittente": "takit@esempio.org", "destinatari": ["anna@esempio.org"]}}
+        with open(self.file, "w") as f:
+            json.dump(dati, f)
+        self.imp = lib.leggi_impianto(self.file)
+        os.makedirs(self.imp.lavoro)
+        lib.scrivi_json(self.imp.p("installati.json"), {"immagini": {"quando": 1, "acceso": True}}, 0o644)
+        lib.scrivi_json(self.imp.p(*aggiornamenti.VERSIONI), {"immagini": "0.3.0"}, 0o644)
+        self.dai_accesso()
+
+    def dai_accesso(self, token=TOKEN_REGISTRO):
+        with open(self.imp.segreti, "w") as f:
+            f.write(f"IMMAGINI_UTENTE={UTENTE_REGISTRO}\nIMMAGINI_TOKEN={token}\n")
+        os.chmod(self.imp.segreti, 0o600)
+
+    def test_la_voce_si_scrive_cosi_e_non_altrimenti(self):
+        def errori(versione, formato=18, segreti=("IMMAGINI_UTENTE", "IMMAGINI_TOKEN")):
+            m = finto.modulo("uno", formato=formato, segreti=list(segreti), versione=versione)
+            return [e for e in controlla.controlla_modulo("uno", m, {}) if "'versione'" in e]
+        self.assertEqual(errori(REGISTRO), [])
+        novita = REGISTRO["novita"]
+        for formato, cambio in ((17, {}),                                                           # prima del formato 18
+                                (18, {"github": "a/b"}), (18, {"togli": "v"}),                       # o l'uno o l'altro
+                                (18, {"accesso": None}), (18, {"accesso": ["IMMAGINI_UTENTE"]}),
+                                (18, {"accesso": ["IMMAGINI_UTENTE", "IMMAGINI_UTENTE"]}),
+                                (18, {"accesso": ["IMMAGINI_UTENTE", "NON_DEL_MODULO"]}),
+                                (18, {"registro": "esempio/programma"}), (18, {"registro": "GHCR.io/a/b"}),
+                                (18, {"registro": "ghcr.io/a/../b"}), (18, {"registro": "ghcr.io/a/b c"})):
+            with self.subTest(formato=formato, cambio=cambio):
+                nuova = {k: v for k, v in dict(novita, **cambio).items() if v is not None}
+                self.assertTrue(errori(dict(REGISTRO, novita=nuova), formato=formato))
+        self.assertTrue(errori(dict(REGISTRO, novita={"accesso": novita["accesso"]})))           # accesso senza registro
+
+    def test_l_ultima_versione_e_la_piu_alta_tra_le_etichette_di_tre_numeri(self):
+        dove = REGISTRO["novita"]
+        self.assertEqual(aggiornamenti.ultima_nel_registro(self.imp, dove), ("0.4.0", ""))
+        self.R.etichette.append("0.10.0")
+        self.assertEqual(aggiornamenti.ultima_nel_registro(self.imp, dove), ("0.10.0", ""))
+
+    def test_quando_non_si_sa_lo_dice_e_il_token_non_compare(self):
+        dove = REGISTRO["novita"]
+        for prepara, atteso in ((lambda: self.dai_accesso(token=""), "manca l'accesso alle immagini"),
+                                (lambda: self.dai_accesso(token="ghp_" + "x" * 36), "il registro non fa leggere le immagini"),
+                                (lambda: setattr(self.R, "leggibili", False), "il registro non fa leggere le immagini"),
+                                (lambda: setattr(self.R, "etichette", ["latest"]), "nel registro non c'è ancora nessuna versione")):
+            with self.subTest(atteso=atteso):
+                self.dai_accesso()
+                self.R.leggibili, self.R.etichette = True, list(RegistroFinto.etichette)
+                prepara()
+                ultima, perche = aggiornamenti.ultima_nel_registro(self.imp, dove)
+                self.assertEqual(ultima, "")
+                self.assertIn(atteso, perche)
+                self.assertNotIn("ghp_", perche)
+        with mock.patch.dict(os.environ, {"TAKIT_REGISTRO_DI_PROVA": f"http://127.0.0.1:{porta_chiusa()}"}):
+            self.dai_accesso()
+            self.assertEqual(aggiornamenti.ultima_nel_registro(self.imp, dove)[0], "")
+            self.assertIn("non raggiungo il registro delle immagini", aggiornamenti.ultima_nel_registro(self.imp, dove)[1])
+
+    def test_il_controllo_degli_aggiornamenti_lo_annuncia_ma_non_lo_fa_installare_se_lo_stack_non_lo_conosce(self):
+        codice, testo = Aggiornamenti.zitto(self, aggiornamenti.controlla, self.imp)
+        self.assertEqual(codice, 0, testo)
+        voce = lib.leggi_json(self.imp.p(*aggiornamenti.FILE))["moduli"]["immagini"]
+        self.assertEqual((voce["installata"], voce["ultima"], voce["nuova"], voce["errore"]), ("0.3.0", "0.4.0", True, ""))
+        self.assertIn("per questo modulo il controllo automatico non c'è, si potrà installare quando chi cura lo stack l'avrà provata",
+                      voce["riga"])
+        # un avviso per email, una volta sola
+        self.assertEqual(len(self.posta.arrivate), 1)
+        self.assertIn("ci sono aggiornamenti", self.posta.arrivate[0])
+        Aggiornamenti.zitto(self, aggiornamenti.controlla, self.imp)
+        self.assertEqual(len(self.posta.arrivate), 1)
+        # e non e' "compatibile": nella console niente "Aggiorna", e il motore non la installerebbe
+        s = lib.carica_stack(self.imp)
+        c_ = aggiornamenti.compatibilita(self.imp, "immagini", s.moduli["immagini"], "0.4.0", s.cartella_di["immagini"])
+        self.assertEqual(c_["esito"], "da-provare")
+        # un'installazione nuova parte da quella che lo stack conosce: il registro non dice quando e' uscita ogni versione
+        self.assertEqual(aggiornamenti.per_una_installazione_nuova(self.imp.github, s.moduli["immagini"]), ([], ""))
+
+    def test_il_registro_che_oggi_non_risponde_non_fa_dimenticare_la_versione_trovata_ieri(self):
+        Aggiornamenti.zitto(self, aggiornamenti.controlla, self.imp)
+        self.dai_accesso(token="ghp_" + "x" * 36)          # per esempio il token appena scaduto
+        Aggiornamenti.zitto(self, aggiornamenti.controlla, self.imp)
+        voce = lib.leggi_json(self.imp.p(*aggiornamenti.FILE))["moduli"]["immagini"]
+        self.assertEqual((voce["ultima"], voce["nuova"]), ("0.4.0", True))
+        self.assertIn("il registro non fa leggere le immagini", voce["errore"])
+        self.assertEqual(len(self.posta.arrivate), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

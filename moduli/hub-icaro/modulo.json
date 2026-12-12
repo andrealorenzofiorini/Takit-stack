@@ -8,6 +8,8 @@
   "stato": "in-lavorazione",
   "origine": {"progetto": "ICARO", "indirizzo": "https://github.com/drmauro82/icaro", "licenza": "proprietaria, con permesso d'uso scritto", "uso": "immagine-ufficiale",
               "nota": "Repository privato. Il gestore rilascia le immagini di ogni versione (etichetta vX.Y.Z) nel suo registro privato ghcr.io/drmauro82, con il permesso d'uso (LICENZA-USO.md del suo pacchetto). Lo stack le scarica con un token di sola lettura dell'amministratore e le controlla. Il file dei servizi ricalca deploy/docker/compose.takit.yml di ICARO."},
+  "versione": {"variabile": "HUB_ICARO_VERSIONE", "provata": "0.3.0",
+               "novita": {"registro": "ghcr.io/drmauro82/icaro-hub-api", "accesso": ["HUB_ICARO_REGISTRO_UTENTE", "HUB_ICARO_REGISTRO_TOKEN"]}},
   "richiede": ["ingresso", "identita", "nucleo-tak", "portale"],
   "offre": [],
   "usa": ["https", "oidc", "identita-gestione", "arruolamento-utenti", "tak-dati", "tak-api", "tak-arruolamento"],
@@ -27,8 +29,8 @@
   "servizi": {
     "file": "servizi/compose.yaml", "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh",
     "chiede": [
-      {"id": "versione", "nome": "Versione di ICARO da installare", "tipo": "testo", "esempio": "0.3.0",
-       "descrizione": "Una versione che il gestore di ICARO ha rilasciato, senza la v davanti (\"Versioni di ICARO pubblicate\" le elenca). Per cambiarla dopo: cambia questo dato, poi Manutenzione, \"Aggiorna l'installazione\"."},
+      {"id": "contatto", "nome": "Email di contatto per la privacy", "tipo": "testo", "esempio": "privacy@esempio.org",
+       "descrizione": "La mostra la pagina pubblica sulla privacy dell'Hub, come indirizzo a cui scrivere per i propri dati. Deve essere di chi gestisce questo server: se manca, ICARO mostra quella del suo autore."},
       {"id": "ruolo", "nome": "Ruolo in ICARO di chi non amministra", "tipo": "testo", "esempio": "user",
        "descrizione": "user, oppure sar, dispatcher, geodata manager, guest. Chi amministra TAK Portal è admin; chi amministra un'agenzia, superuser."}
     ]
@@ -40,10 +42,10 @@
      "chiede": [{"id": "utente", "nome": "Nome utente GitHub", "tipo": "riga", "esempio": "nome-utente", "descrizione": "Quello con cui entri in GitHub, senza @."},
                 {"id": "token", "nome": "Token classic (solo read:packages)", "tipo": "password", "descrizione": "Inizia con ghp_. Meglio con una scadenza, per esempio un anno: un mese prima la console lo dice."}]},
     {"id": "versioni", "nome": "Versioni di ICARO pubblicate", "ogni_notte": true,
-     "descrizione": "Quali versioni il gestore di ICARO ha rilasciato, quale è in uso e quali questo stack conosce. Lo stack lo guarda anche ogni notte e lo dice quando esce una versione nuova, quando l'accesso alle immagini non va più o quando il token sta per scadere. Non cambia nulla.",
+     "descrizione": "Quali versioni il gestore di ICARO ha rilasciato, qual è in uso e quali lo stack conosce. Ogni notte guarda anche se l'accesso alle immagini funziona e se il token sta per scadere, e lo dice una volta, anche per email. Le versioni nuove le annuncia il controllo degli aggiornamenti. Non cambia nulla.",
      "file": "azioni/versioni.sh", "argomenti": []},
     {"id": "controlla", "collaudo": true, "nome": "Controlla l'Hub di ICARO",
-     "descrizione": "Dice se l'Hub risponde e con che versione, se usa il login di questo server, se lavoratore e database sono accesi e quanto spazio occupano carte, meteo e dati. Non cambia nulla.",
+     "descrizione": "Dice se l'Hub risponde e con che versione, se usa il login di questo server, se lavoratore e database sono accesi, quanto spazio occupano carte, meteo e dati e se il disco del database si sta riempiendo. Non cambia nulla.",
      "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true}
   ]
 }

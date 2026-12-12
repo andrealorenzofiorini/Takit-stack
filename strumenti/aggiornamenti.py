@@ -2,7 +2,8 @@
 """Aggiornamenti dei moduli: controlla se c'e' una versione nuova di ogni modulo e avvisa. Non installa nulla.
 
 Per ogni modulo la scheda dice (voce "versione", formato 3) quale versione e' stata provata con questo stack
-e dove guardare se ne e' uscita una nuova (per ora: i rilasci di un progetto su GitHub). Installare la versione
+e dove guardare se ne e' uscita una nuova: i rilasci di un progetto su GitHub o, dal formato 18, le etichette di
+un'immagine in un registro privato, con l'accesso di sola lettura che il modulo tiene tra i suoi segreti. Installare la versione
 nuova resta una scelta dell'amministratore, con un pulsante nella console: un aggiornamento che parte da solo
 durante un intervento puo' lasciare senza server.
 
@@ -27,8 +28,9 @@ from typing import Dict, List, Tuple
 import misure
 import novita
 import posta
+import registri
 from impianto import (Impianto, almeno, carica_stack, e_installato, impronte_dei_servizi, indirizzo_della_console,
-                      leggi_impianto, leggi_installati, leggi_json, moduli_in_uso, scrivi_json)
+                      leggi_impianto, leggi_installati, leggi_json, leggi_segreti, moduli_in_uso, scrivi_json)
 
 FILE = ("aggiornamenti.json",)
 VERSIONI = ("versioni.json",)
@@ -318,6 +320,8 @@ def per_una_installazione_nuova(base: str, m: dict) -> Tuple[List[str], str]:
     che alla prima installazione non si fa). ([], perche') se non c'e' niente di piu' nuovo o non si sa."""
     riserva, dove = str(m["versione"]["provata"]), m["versione"].get("novita") or {}
     if not dove.get("github"):
+        # anche un registro privato (formato 18): non dice quando e' uscita ogni versione, e "rimasta senza correzioni
+        # per tre giorni" non si puo' sapere. Vale quella di riserva; le piu' nuove arrivano come avviso.
         return [], ""
     passo = int(dove.get("passo") or 0)
     rilasci, errore = rilasci_su_github(base, dove["github"], dove.get("togli", ""), RILASCI_CON_IL_PASSO if passo else RILASCI_GUARDATI)
@@ -361,6 +365,26 @@ def ultima_su_github(base: str, progetto: str, togli: str = "", attuale: str = "
     return migliore, ""
 
 
+def ultima_nel_registro(imp: Impianto, dove: dict) -> Tuple[str, str]:
+    """(formato 18) La versione piu' nuova tra le etichette di un'immagine in un registro privato, con l'accesso di sola
+    lettura scritto tra i segreti del modulo (i due nomi di "accesso"). Restituisce (versione, "") oppure ("", perche'
+    non si sa). Il registro non dice quando e' uscita ogni versione: per un'installazione nuova vale quella provata
+    con lo stack (per_una_installazione_nuova guarda solo GitHub), le piu' nuove arrivano come avviso."""
+    segreti = leggi_segreti(imp)
+    utente, token = (segreti.get(n, "") for n in dove["accesso"])
+    if not (utente and token):
+        return "", "manca l'accesso alle immagini: si dà con il pulsante del modulo"
+    try:
+        trovate = registri.versioni(dove["registro"], utente, token)
+    except registri.Errore as e:
+        return "", str(e)
+    if trovate is None:
+        return "", "il registro non fa leggere le immagini con l'accesso dato (token scaduto o revocato, o lettura tolta)"
+    if not trovate:
+        return "", "nel registro non c'è ancora nessuna versione"
+    return trovate[-1], ""
+
+
 def principale(versione: str, passo: int) -> Tuple[int, ...]:
     """I primi "passo" numeri di una versione: la sua versione principale ("2026.8.6" con passo 2 = (2026, 8))."""
     return tuple(int(x) for x in re.findall(r"\d+", versione)[:passo])
@@ -387,9 +411,12 @@ def controlla(imp: Impianto) -> int:
             continue
         attuale, dove = installata(imp, mid, m), m["versione"].get("novita") or {}
         voce = {"nome": m["nome"], "installata": attuale, "ultima": "", "nuova": False, "errore": ""}
-        if dove.get("github"):
-            voce["ultima"], voce["errore"] = ultima_su_github(imp.github, dove["github"], dove.get("togli", ""), attuale,
-                                                              int(dove.get("passo") or 0))
+        if dove.get("github") or dove.get("registro"):
+            if dove.get("github"):
+                voce["ultima"], voce["errore"] = ultima_su_github(imp.github, dove["github"], dove.get("togli", ""), attuale,
+                                                                  int(dove.get("passo") or 0))
+            else:
+                voce["ultima"], voce["errore"] = ultima_nel_registro(imp, dove)
             # (24/11/2026) GitHub che oggi non risponde non fa dimenticare la versione trovata ieri: prima spariva dalla
             # console (con il suo "Aggiorna") e, tornato GitHub, ripartiva l'email come per una versione appena uscita
             gia = str((prima.get(mid) or {}).get("ultima") or "")

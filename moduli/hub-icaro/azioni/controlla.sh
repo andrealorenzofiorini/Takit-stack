@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pulsante "Controlla l'Hub di ICARO": dice se l'Hub risponde e con che versione, se usa il login di questo server,
-# se database e lavoratore sono accesi e quanto spazio occupano le sue cartelle. Non cambia nulla.
+# se database e lavoratore sono accesi, quanto spazio occupano le sue cartelle e se il disco del database si sta
+# riempiendo (anche con i backup che ICARO fa da se'). Non cambia nulla.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}" "${TAKIT_SEGRETI:?}"
 source "$(cd "$(dirname "$0")" && pwd)/../servizi/comune.sh"
@@ -35,9 +36,29 @@ done
 libero=$(df -Pk "$CARTELLA/carte" 2>/dev/null | awk 'NR==2 {print int($4/1048576)}')
 echo "  spazio libero dove stanno le carte: ${libero:-?} GB"
 [ -n "$(ls -A "$CARTELLA/carte/icaro-tiles" 2>/dev/null)" ] || echo "  ! la cartella delle carte e' vuota: l'Hub non ha carte proprie"
+# ICARO fa da se' un backup ogni giorno (database e impostazioni, ne tiene 7) e ogni settimana delle tabelle OSM (decine
+# di GB, ne tiene 2), in backup-icaro: di solito sullo stesso disco del database. La soglia e' quella della sorveglianza.
+stretto=""
+disco=$(df -Pk "$CARTELLA/backup-icaro" 2>/dev/null | awk 'NR==2 {printf "%d %d %d %s", $2/1048576, $4/1048576, $5+0, $6}')
+if [ -n "$disco" ]; then
+  read -r totale_gb libero_gb pieno punto <<< "$disco"
+  punto_db=$(df -Pk "$CARTELLA/database" 2>/dev/null | awk 'NR==2 {print $6}')
+  stesso=""; [ "$punto_db" != "$punto" ] || stesso=", lo stesso del database"
+  echo "  disco dei backup di ICARO$stesso: liberi $libero_gb GB su $totale_gb, pieno al $pieno%"
+  if [ "$pieno" -ge "${TAKIT_DISCO_AVVISO:-80}" ]; then
+    stretto=1
+    echo "  ! lo spazio stringe. ICARO fa da se' un backup ogni giorno e uno delle carte OSM ogni settimana, in"
+    echo "    backup-icaro. Lo stack mette gia' database e dati dell'Hub nei suoi backup: quelli di ICARO si possono"
+    echo "    spegnere dalla sua gestione (\"Apri la gestione di ICARO\", pagina Backup)."
+  fi
+fi
 echo "== In breve"
 if [ "$male" = 0 ]; then
-  echo "✔ L'Hub di ICARO funziona e usa il login di questo server."
+  if [ -n "$stretto" ]; then
+    echo "✔ L'Hub di ICARO funziona e usa il login di questo server, ma il disco del database si sta riempiendo: vedi sopra."
+  else
+    echo "✔ L'Hub di ICARO funziona e usa il login di questo server."
+  fi
   exit 0
 fi
 echo "ERRORE: L'Hub di ICARO e' acceso, ma qualcosa non va: vedi sopra."

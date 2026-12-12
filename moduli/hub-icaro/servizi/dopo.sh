@@ -31,6 +31,9 @@ echo "  - Entrano gli utenti del portale che hanno almeno un canale; nessun altr
 echo "  - Nelle app di ICARO l'indirizzo dell'Hub e' https://$NOME_PUBBLICO."
 echo "  - Carte e altimetria non arrivano da sole: vanno portate in $CARTELLA/carte o importate dall'Hub."
 echo "  - ICARO usa il TAK Server di questo stack (takserver.$TAKIT_DOMINIO) per arruolare chi usa ICARO Web."
+echo "  - La pagina pubblica sulla privacy (https://$NOME_PUBBLICO/privacy) mostra come contatto l'email data all'installazione."
+echo "  - Le versioni nuove di ICARO le annuncia il controllo degli aggiornamenti dello stack; quando lo stack le conosce,"
+echo "    nella pagina del modulo compare \"Aggiorna alla ...\"."
 echo "  - ICARO fa anche i suoi backup (pagina Backup della sua gestione) in $CARTELLA/backup-icaro: restano su questo"
 echo "    server e non entrano nei backup dello stack, che il database e i dati dell'Hub li hanno gia'."
 exit 0

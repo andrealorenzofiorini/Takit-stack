@@ -105,6 +105,10 @@ RE_PEZZO_DI_NOME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$")
 RE_DENTRO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}(/[A-Za-z0-9][A-Za-z0-9._-]{0,60}){0,4}/?$")
 RE_VERSIONE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]{0,40}$")
 RE_PROGETTO_GITHUB = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}/[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
+# (formato 18) un'immagine in un registro privato, al posto dei rilasci di un progetto su GitHub: "host/proprietario/nome"
+# (per esempio ghcr.io/esempio/programma-api). Le versioni sono le sue etichette fatte di tre numeri.
+RE_IMMAGINE_IN_REGISTRO = re.compile(r"^(?P<host>[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)"
+                         r"/(?P<immagine>[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*){1,3})$")
 RE_RELATIVO = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}){0,5}$")
 RE_FILE_SERVIZI = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}(/[a-z0-9][a-z0-9._-]{0,60}){0,3}\.ya?ml$")
 RE_UNITA_DI_SISTEMA = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,60}\.(service|path|timer|socket)$")
@@ -792,21 +796,35 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
     if "versione" in m:
         v = m["versione"]
         novita = v.get("novita", {}) if isinstance(v, dict) else None
+        segreti = m.get("segreti") if isinstance(m.get("segreti"), list) else []
+        chiavi_novita = ({"github", "togli"} | ({"passo"} if almeno(m, 14) else set())
+                         | ({"registro", "accesso"} if almeno(m, 18) else set()))
         buona = (isinstance(v, dict) and set(v) <= {"variabile", "provata", "novita"} | ({"prova"} if almeno(m, 13) else set())
                  and isinstance(v.get("variabile"), str) and RE_SEGRETO.match(v["variabile"])
                  and isinstance(v.get("provata"), str) and RE_VERSIONE.match(v["provata"])
-                 and isinstance(novita, dict) and set(novita) <= {"github", "togli"} | ({"passo"} if almeno(m, 14) else set())
+                 and isinstance(novita, dict) and set(novita) <= chiavi_novita
                  and ("github" not in novita or (isinstance(novita["github"], str) and RE_PROGETTO_GITHUB.match(novita["github"])))
                  and isinstance(novita.get("togli", ""), str) and len(novita.get("togli", "")) <= 30
                  # (formato 14) "passo": quanti numeri fanno la versione principale di un programma che si aggiorna una
                  # principale alla volta (Authentik: 2, "2026.8"). Lo stack propone la principale subito dopo quella in uso
                  and ("passo" not in novita or (isinstance(novita["passo"], int) and not isinstance(novita["passo"], bool)
-                                                and 1 <= novita["passo"] <= 3 and "github" in novita)))
+                                                and 1 <= novita["passo"] <= 3 and "github" in novita))
+                 # (formato 18) "registro": le versioni sono le etichette di un'immagine in un registro privato, al posto
+                 # dei rilasci su GitHub; "accesso" nomina i due segreti del modulo con nome utente e token di sola lettura
+                 and ("registro" not in novita or (isinstance(novita["registro"], str) and RE_IMMAGINE_IN_REGISTRO.match(novita["registro"])
+                                                   and "github" not in novita and "togli" not in novita
+                                                   and isinstance(novita.get("accesso"), list) and len(novita["accesso"]) == 2
+                                                   and len(set(map(str, novita["accesso"]))) == 2
+                                                   and all(isinstance(x, str) and x in segreti for x in novita["accesso"])))
+                 and ("accesso" not in novita or "registro" in novita))
         if not buona:
             errori.append(f"{dove}: 'versione' deve avere 'variabile' e 'provata'; 'novita' dice dove guardare se ne esce una nuova"
                           + (" ('prova' c'e' dal formato 13)" if isinstance(v, dict) and "prova" in v else "")
                           + (" ('passo', da 1 a 3, c'e' dal formato 14 e vuole 'github')"
-                             if isinstance(novita, dict) and "passo" in novita else ""))
+                             if isinstance(novita, dict) and "passo" in novita else "")
+                          + (" ('registro', un'immagine come host/proprietario/nome, c'e' dal formato 18, sta al posto di "
+                             "'github' e vuole 'accesso': i nomi di due segreti del modulo, utente e token)"
+                             if isinstance(novita, dict) and ("registro" in novita or "accesso" in novita) else ""))
         elif "prova" in v:
             # (formato 13) il controllo di compatibilita' di una versione nuova con lo stack: leggero, senza accendere
             # nulla (file, minuti); se il modulo la sa fare, anche la prova su una copia, solo a mano (a_fondo)

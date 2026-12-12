@@ -3,8 +3,8 @@
 # rilascia le immagini gia' pronte nel suo registro privato: servizi/prepara.sh scarica quelle di una versione, le
 # controlla e le mette in uso con il nome dello stack. Per questo qui non si scaricano mai (pull_policy: never).
 #
-# Ricalca deploy/docker/compose.takit.yml di ICARO (letto il 7/12/2026, commit 4f8279be, versione 0.3.0), con queste
-# differenze volute:
+# Ricalca deploy/docker/compose.takit.yml di ICARO (letto il 7/12/2026 sul commit 4f8279be e riletto l'11/12/2026 sul
+# commit 85da868f, dopo il rilascio della 0.3.0), con queste differenze volute:
 # - i nomi dei servizi iniziano con il nome del modulo; le cartelle stanno sotto i dati dello stack;
 # - la password del database e' un segreto dello stack; il login unico arriva da un file scritto dallo stack
 #   (login.env: indirizzo, codici, ruoli), non da variabili da compilare a mano;
@@ -12,10 +12,14 @@
 # - nessun amministratore di emergenza (ICARO_ADMIN_*): gli utenti vengono solo dal login;
 # - nessun certificato TAK condiviso (ICARO_TAK_TLS_*): ognuno usa il suo, la cartella resta vuota e in sola lettura;
 # - nessun account di servizi esterni del gestore (ICARO_WEKEO_*): quei lavori restano senza dati finche' non si decide;
-# - il login per la revisione di Apple resta spento e la pagina della privacy senza contatto, finche' non si decide;
+# - il login per la revisione di Apple resta spento;
+# - il contatto della pagina sulla privacy e' quello chiesto all'installazione, e il nome pubblico che la gestione di
+#   ICARO controlla ("Tunnel pubblico") e' quello di questo server: li scrive prepara.sh in hub.env;
+# - la configurazione delle pagine (nginx-edge.conf) e' quella dentro l'immagine: il pacchetto di ICARO ci monta sopra
+#   lo stesso file, qui non serve;
+# - niente bot Telegram (servizio facoltativo di ICARO, con il profilo "telegram");
 # - ogni contenitore senza privilegi in piu', con un limite di memoria e un limite ai registri.
-# Una versione che questo stack non ha ancora provato si installa solo se le sue immagini portano un "patto" con lo
-# stack che questo modulo conosce (etichetta org.icaro.patto-stack): altrimenti prepara.sh si ferma.
+# Si installano solo le versioni che questo stack conosce (servizi/versioni-provate.txt): le sceglie il motore.
 
 x-registro: &registro
   driver: json-file
@@ -91,6 +95,8 @@ services:
     environment: *hub-ambiente
     env_file:
       - path: ${TAKIT_DATI:?}/hub-icaro/login.env
+        required: false
+      - path: ${TAKIT_DATI:?}/hub-icaro/hub.env
         required: false
     volumes: *hub-cartelle
     networks:

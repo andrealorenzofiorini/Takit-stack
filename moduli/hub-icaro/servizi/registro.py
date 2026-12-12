@@ -7,12 +7,13 @@
                          token che puo' fare di piu' non deve stare su un server.
   registro.py versioni   "Versioni di ICARO pubblicate": quali versioni il registro fa leggere, quale e' in uso e
                          quali questo stack conosce. Di notte (TAKIT_DI_NOTTE=1) non scrive niente, tranne quando c'e'
-                         da dire qualcosa una volta sola: una versione nuova, l'accesso che non va piu', il token che
-                         scade entro 30 giorni.
+                         da dire qualcosa una volta sola: l'accesso che non va piu', il token che scade entro 30 giorni.
+                         Lo dice anche per email, con la posta dello stack. Le versioni nuove le annuncia il controllo
+                         degli aggiornamenti dello stack (voce "versione" della scheda), che le fa anche installare.
 
-Usa solo la libreria di Python. Il token non compare mai sullo schermo.
+Usa solo la libreria di Python. Il token non compare mai sullo schermo. Le versioni si leggono con
+strumenti/registri.py, lo stesso pezzo che usa il controllo degli aggiornamenti.
 """
-import base64
 import json
 import os
 import re
@@ -28,9 +29,11 @@ HOST, _, PROPRIETARIO = REGISTRO.partition("/")
 URL_REGISTRO = (os.environ.get("TAKIT_HUB_ICARO_REGISTRO_URL") or f"https://{HOST}").rstrip("/")
 URL_GITHUB = (os.environ.get("TAKIT_HUB_ICARO_API_GITHUB") or "https://api.github.com").rstrip("/")
 IMMAGINE = "icaro-hub-api"        # le tre immagini escono insieme: per sapere le versioni basta guardarne una
+sys.path.insert(0, os.path.join(RADICE, "strumenti"))
+import registri  # noqa: E402
 RE_UTENTE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
 RE_TOKEN = re.compile(r"^ghp_[A-Za-z0-9]{30,250}$")
-RE_VERSIONE = re.compile(r"^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$")
+RE_VERSIONE = registri.RE_VERSIONE
 PERMESSI_GIUSTI = {"read:packages"}
 GIORNI_DI_AVVISO = 30
 
@@ -39,8 +42,7 @@ class Errore(Exception):
     pass
 
 
-def chiave(versione: str):
-    return tuple(int(x) for x in RE_VERSIONE.match(versione).groups())
+chiave = registri.chiave
 
 
 def chiedi(url: str, intestazioni: dict):
@@ -57,8 +59,7 @@ def chiedi(url: str, intestazioni: dict):
         return codice, testa, None
 
 
-def motivo(e: Exception) -> str:
-    return re.sub(r"[^\w .:/()'-]", "", str(getattr(e, "reason", e)))[:120]
+motivo = registri.motivo
 
 
 def il_token(utente: str, token: str):
@@ -85,19 +86,10 @@ def il_token(utente: str, token: str):
 def versioni_pubblicate(utente: str, token: str):
     """Le versioni (X.Y.Z) delle immagini di ICARO che questo token fa leggere, dalla piu' vecchia; None se il registro
     non le fa leggere (versione non pubblicata, o lettura non data). Errore se il registro non si raggiunge."""
-    repo = f"{PROPRIETARIO}/{IMMAGINE}"
-    base = "Basic " + base64.b64encode(f"{utente}:{token}".encode()).decode()
     try:
-        codice, _, corpo = chiedi(f"{URL_REGISTRO}/token?service={HOST}&scope=repository:{repo}:pull", {"Authorization": base})
-        if codice != 200 or not isinstance(corpo, dict) or not isinstance(corpo.get("token"), str):
-            return None
-        codice, _, corpo = chiedi(f"{URL_REGISTRO}/v2/{repo}/tags/list?n=1000", {"Authorization": "Bearer " + corpo["token"]})
-    except OSError as e:
-        raise Errore(f"non raggiungo il registro delle immagini ({motivo(e)})")
-    if codice != 200 or not isinstance(corpo, dict):
-        return None
-    etichette = corpo.get("tags") if isinstance(corpo.get("tags"), list) else []
-    return sorted({t for t in etichette if isinstance(t, str) and RE_VERSIONE.match(t)}, key=chiave)
+        return registri.versioni(f"{HOST}/{PROPRIETARIO}/{IMMAGINE}", utente, token, base=URL_REGISTRO)
+    except registri.Errore as e:
+        raise Errore(str(e))
 
 
 def quando(d: datetime) -> str:
@@ -188,7 +180,6 @@ def accesso() -> int:
         print(f"  ! non si leggono ancora: o il gestore di ICARO non ha ancora pubblicato una versione, o non ha dato a {chi}")
         print("    la lettura delle immagini (icaro-hub-api, icaro-hub-worker, icaro-hub-edge). Il token lo salvo lo stesso:")
         print("    all'installazione la prova si rifa'.")
-    sys.path.insert(0, os.path.join(RADICE, "strumenti"))
     from impianto import cambia_segreti, leggi_impianto  # noqa: E402
     try:
         cambia_segreti(leggi_impianto(os.environ["TAKIT_IMPIANTO"]),
@@ -210,7 +201,7 @@ def versioni() -> int:
         pubblicate = versioni_pubblicate(utente, token)
     except Errore as e:
         return 0 if notte else esci(1, str(e) + ".")
-    provate = versioni_in_elenco(os.path.join(QUI, "versioni-provate.txt"))
+    provate = versioni_in_elenco(os.environ.get("TAKIT_HUB_ICARO_PROVATE") or os.path.join(QUI, "versioni-provate.txt"))
     viste = versioni_in_elenco(os.path.join(cartella, "versioni-viste.txt"))
     if notte:
         return di_notte(cartella, in_uso, pubblicate, utente, token)
@@ -222,29 +213,28 @@ def versioni() -> int:
     if not pubblicate:
         return esci(0, "il gestore di ICARO non ha ancora pubblicato nessuna versione.")
     for v in pubblicate[-12:]:
-        note = [n for n, si in (("in uso", v == in_uso), ("provata con lo stack", v in provate),
+        note = [n for n, si in (("in uso", v == in_uso), ("lo stack la conosce", v in provate),
                                 ("gia' installata qui", v in viste and v != in_uso)) if si]
         print(f"  {v}" + (f"  ({', '.join(note)})" if note else ""))
     ultima = pubblicate[-1]
     if in_uso and chiave(ultima) > chiave(in_uso):
-        print(f"  Per passare alla {ultima}: Manutenzione, \"Cambia i dati scritti all'installazione\" (versione {ultima}),")
-        print("  poi \"Aggiorna l'installazione\". Se lo stack non la conosce ancora, l'installazione si ferma e l'Hub resta com'e'.")
+        conosciute = sorted((v for v in provate if chiave(v) > chiave(in_uso)), key=chiave)
+        if conosciute:
+            print(f"  Per passare alla {conosciute[-1]}: nella pagina dell'Hub di ICARO, \"Aggiorna alla {conosciute[-1]}\" (compare")
+            print("  dopo il controllo degli aggiornamenti, che lo stack fa ogni notte). Prima di cambiare mette da parte il database.")
+        if ultima not in provate:
+            print(f"  La {ultima} questo stack non la conosce ancora: si potra' installare dopo l'aggiornamento dello stack che la")
+            print("  aggiunge, quando chi cura lo stack l'avra' provata.")
         return esci(0, f"e' uscita la versione {ultima} di ICARO (in uso la {in_uso}).")
     return esci(0, f"in uso la {in_uso}, l'ultima pubblicata." if in_uso else f"l'ultima pubblicata e' la {ultima}.")
 
 
 def di_notte(cartella: str, in_uso: str, pubblicate, utente: str, token: str) -> int:
-    """Una riga solo quando c'e' qualcosa da dire, e una volta sola per ogni cosa: niente avvisi ripetuti ogni notte."""
+    """Una riga solo quando c'e' qualcosa da dire, e una volta sola per ogni cosa: niente avvisi ripetuti ogni notte.
+    Le versioni nuove non sono qui: le annuncia il controllo degli aggiornamenti dello stack, anche per email."""
     if not in_uso or not os.path.isdir(cartella):
         return 0
     righe = []
-    annunciata = os.path.join(cartella, "versione-annunciata")
-    if pubblicate:
-        ultima = pubblicate[-1]
-        if chiave(ultima) > chiave(in_uso) and leggi(annunciata) != ultima:
-            righe.append(f"E' uscita la versione {ultima} di ICARO (in uso la {in_uso}). Per installarla: pagina dell'Hub di "
-                         "ICARO, Manutenzione, \"Cambia i dati scritti all'installazione\", poi \"Aggiorna l'installazione\".")
-            scrivi(annunciata, ultima)
     senza = os.path.join(cartella, "accesso-perso")
     if pubblicate is None:
         if not os.path.exists(senza):
@@ -264,7 +254,27 @@ def di_notte(cartella: str, in_uso: str, pubblicate, utente: str, token: str) ->
         scrivi(avvisata, scade.isoformat())
     for r in righe:
         print(r)
+    if righe:
+        manda_per_email(righe)
     return 0
+
+
+def manda_per_email(righe) -> None:
+    """Gli stessi avvisi agli amministratori, con la posta dello stack (se e' impostata, e se gli avvisi non sono in
+    pausa). Non ferma niente se non riesce: l'avviso resta nella console."""
+    try:
+        from impianto import leggi_impianto  # noqa: E402
+        import posta  # noqa: E402
+        imp = leggi_impianto(os.environ["TAKIT_IMPIANTO"])
+        if not imp.posta:
+            return
+        testo = "\n\n".join(righe) + "\n\nL'Hub di ICARO continua a funzionare: questi avvisi riguardano solo i suoi aggiornamenti.\n"
+        esito = posta.manda_per_un_modulo(imp, json.dumps({"oggetto": f"takit {imp.dominio or ''}: Hub di ICARO, accesso alle immagini".replace("  ", " "),
+                                                          "testo": testo}))
+        if esito.get("esito") == "mandato":
+            print("(mandato anche per email agli amministratori)")
+    except (KeyError, OSError, ValueError, ImportError):
+        pass
 
 
 if __name__ == "__main__":

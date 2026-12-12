@@ -23,8 +23,9 @@ programma si aggiorna una versione principale alla volta (`versione.novita.passo
 pulsante di dire che è una prova del suo modulo (`collaudo`) e a un file da scaricare di restare anche quando il
 pulsante non riesce (`consegna.sempre`). Il formato 16 permette a una pagina dietro al login di dire dove si chiede
 un account (`registrazione`). Il formato 17 permette a un campo `canali` di un pulsante di farsi ricordare
-(`ricorda`). Il formato 18 permette a una pagina di avere altri pulsanti "Apri" (`pagina.altre`). Ogni formato tiene
-tutto quello dei precedenti. Una
+(`ricorda`). Il formato 18 permette a una pagina di avere altri pulsanti "Apri" (`pagina.altre`) e a un modulo di
+prendere le sue versioni da un registro privato di immagini (`versione.novita.registro`). Ogni formato tiene tutto
+quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
 Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md).
@@ -225,7 +226,7 @@ Senza questa voce il modulo ha il disegno generico (`cubo`).
 | scheda | `servizi.registri` (formato 12) | Da 1 a 10 file di registro dentro `<dati>/<modulo>`, anche con `*` e `?` (per esempio `pacchetto-aperto/tak/logs/takserver*.log`), senza `/` iniziale né `..`. Li legge "Mostra solo gli errori" insieme all'uscita dei contenitori: servono ai programmi che scrivono i loro errori nei file. Vale anche con `servizi.sistema` |
 | scheda | `servizi.sistema`, `servizi.togli` (formato 8) | Al posto di `servizi.file`: i servizi del modulo sono unità di systemd del server (da 1 a 6, per esempio `programma.service`, `programma.path`), per un programma che vive sul server con un installatore suo. Servono `servizi.prepara` (installa, o porta alla versione da installare, e accende) e `servizi.togli` (toglie tutto quando il modulo si disinstalla, e dice che cosa lascia). Lo stack le accende e le tiene accese dopo un riavvio (`systemctl enable --now`), le spegne apposta (`disable --now`), le riavvia e ne mostra il registro (`journalctl`); controlla che dopo l'installazione siano accese. Se il passaggio a una versione nuova non riesce, rilancia `servizi.prepara` con la versione di prima. Niente `servizi.file` e niente `accesso_protetto` insieme a `sistema`. Primo modulo così: la rete radio (mesh2tak) |
 | scheda | `servizi.chiede` (formato 4) | Le domande che la console fa all'amministratore **quando preme "Installa"**, prima di installare. Stessa forma dei campi di un pulsante, ma solo dei tipi `testo`, `nome` e `paese`: le risposte restano scritte. Senza tutte le risposte il modulo non si installa. I file del modulo le ricevono nelle variabili `TAKIT_RISPOSTA_<ID>` (maiuscolo, i trattini diventano `_`). Si possono cambiare dalla console: che cosa fare dopo lo decide il modulo, con i suoi pulsanti |
-| scheda | `versione` | `variabile` (il nome usato nel file dei servizi per la versione), `provata` (la versione provata con questo stack) e `novita` (dove guardare se ne esce una nuova: per ora `github`, un progetto, e `togli`, un prefisso da togliere al nome del rilascio; dal formato 14 anche `passo`, da 1 a 3: quanti numeri fanno la versione principale di un programma che si aggiorna una principale alla volta, come Authentik con `2`. Con `passo` lo stack propone l'ultima correzione della principale subito dopo quella in uso, non la versione più alta). I file `prepara` e `dopo` del modulo ricevono la versione da installare in una variabile con quel nome. Passare a una versione nuova è una scelta dell'amministratore (un pulsante), e passa dagli stessi due file di un'installazione: è lì che un modulo costruito sul server scarica e costruisce la versione nuova. Se il file `prepara` non riesce non viene acceso nulla e resta la versione di prima |
+| scheda | `versione` | `variabile` (il nome usato nel file dei servizi per la versione), `provata` (la versione provata con questo stack) e `novita` (dove guardare se ne esce una nuova: per ora `github`, un progetto, e `togli`, un prefisso da togliere al nome del rilascio; dal formato 14 anche `passo`, da 1 a 3: quanti numeri fanno la versione principale di un programma che si aggiorna una principale alla volta, come Authentik con `2`. Con `passo` lo stack propone l'ultima correzione della principale subito dopo quella in uso, non la versione più alta; dal formato 18, al posto di `github`, `registro` e `accesso`: vedi sotto). I file `prepara` e `dopo` del modulo ricevono la versione da installare in una variabile con quel nome. Passare a una versione nuova è una scelta dell'amministratore (un pulsante), e passa dagli stessi due file di un'installazione: è lì che un modulo costruito sul server scarica e costruisce la versione nuova. Se il file `prepara` non riesce non viene acceso nulla e resta la versione di prima |
 | scheda | `pacchetto` | Un file che l'amministratore carica dalla console: `nome`, `descrizione`, `prefisso` ed `estensione` del nome del file, `massimo_mb`, e `dentro` (le cartelle che deve contenere) |
 | scheda | `segreti_forniti` | Tra i `segreti`, quelli che deve dare l'amministratore. Gli altri li crea il motore |
 
@@ -360,6 +361,24 @@ interfacce che nessuno usa ancora, voci sconosciute.
   finiscono tra le cose da guardare, la prima riga con `ERRORE` dice perché non è passata.
 - **`"sempre": true`** in `consegna` lascia scaricare il file anche quando il pulsante esce con un codice diverso
   da 0, se il file è stato scritto. Senza, vale la regola di prima: file solo se il pulsante riesce.
+
+### Versioni da un registro privato di immagini (formato 18)
+
+Per un programma che il suo autore distribuisce come immagini già pronte in un registro privato (come `ghcr.io`), e
+non come rilasci pubblici su GitHub. Dentro `versione.novita`, al posto di `github` e `togli`:
+
+- **`"registro": "ghcr.io/proprietario/nome"`**: un'immagine del registro. Le versioni sono le sue etichette fatte di
+  tre numeri (`0.3.0`); `latest` e le altre non contano. Se il programma ha più immagini che escono insieme, basta
+  nominarne una;
+- **`"accesso": ["NOME_UTENTE", "NOME_TOKEN"]`**: i nomi di due segreti del modulo (di solito tra i `segreti_forniti`,
+  dati dall'amministratore con un pulsante del modulo) con il nome utente e un token di sola lettura.
+
+Il controllo degli aggiornamenti legge le etichette con quell'accesso (`strumenti/registri.py`; il token non compare
+mai e non segue un rinvio verso un altro indirizzo) e annuncia la versione più alta, come per GitHub. Il registro non
+dice quando è uscita ogni versione: un'installazione nuova parte da `provata`, non dall'ultima rimasta senza
+correzioni per tre giorni. Senza `versione.prova` una versione più nuova di `provata` si annuncia ma non si installa
+finché chi cura lo stack non alza `provata`. Le prove guardano un registro finto: `TAKIT_REGISTRO_DI_PROVA` (un
+indirizzo `http://127.0.0.1:<porta>`) vale al posto di ogni registro vero. Primo modulo così: l'Hub di ICARO.
 
 ### Altri pulsanti "Apri" (formato 18)
 

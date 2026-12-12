@@ -1,36 +1,49 @@
 #!/usr/bin/env bash
 # Prima dell'accensione: scarica dal registro del gestore di ICARO le immagini della versione da installare (con il
-# token di sola lettura dato dall'amministratore), controlla che siano quelle giuste e che questo stack le sappia
-# accendere, prepara le cartelle e collega l'Hub al login unico. Lo lancia il motore. Si puo' rilanciare: quello che
-# e' gia' a posto non viene rifatto.
+# token di sola lettura dato dall'amministratore), controlla che siano quelle giuste e che questo stack le conosca,
+# prepara le cartelle, scrive le impostazioni di questo server e collega l'Hub al login unico. Lo lancia il motore.
+# Si puo' rilanciare: quello che e' gia' a posto non viene rifatto.
 #
-# Per passare a un'altra versione: nella pagina del modulo, Manutenzione, "Cambia i dati scritti all'installazione"
-# (la versione), poi "Aggiorna l'installazione". Prima di cambiare, il database dell'Hub viene messo da parte; le
-# immagini della versione di prima restano sul server, per tornare indietro allo stesso modo.
+# La versione la sceglie il motore e arriva in HUB_ICARO_VERSIONE (voce "versione" della scheda): all'installazione
+# quella che lo stack conosce, poi quella scelta con "Aggiorna alla ..." nella pagina del modulo, che compare quando il
+# controllo degli aggiornamenti ne trova una nuova che lo stack conosce. Prima di cambiare, il database dell'Hub viene
+# messo da parte; le immagini della versione di prima restano sul server, e se l'aggiornamento non riesce il motore
+# rimette quella.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia il motore}" "${TAKIT_SEGRETI:?}" "${TAKIT_DOMINIO:?}" "${TAKIT_IMPIANTO:?}"
 QUI=$(cd "$(dirname "$0")" && pwd)
 source "$QUI/comune.sh"
 PROVATE=${TAKIT_HUB_ICARO_PROVATE:-$QUI/versioni-provate.txt}
-# I "patti" con lo stack che questo modulo conosce: il gestore di ICARO scrive il numero nell'etichetta
-# org.icaro.patto-stack delle immagini e lo alza quando cambia il modo di accenderle (variabili, cartelle, servizi).
-PATTI_NOTI=" 1 "
 [ -n "$PASS_DB" ] || { echo "ERRORE: tra i segreti manca quello del database dell'Hub. Premi di nuovo \"Installa\": lo crea il motore."; exit 1; }
-V=${TAKIT_RISPOSTA_VERSIONE:-}
-V=${V#v}
-if ! [[ $V =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "ERRORE: la versione di ICARO va scritta come tre numeri, per esempio 0.3.0 (ho letto \"$V\")."
-  echo "  E' una di quelle che il gestore di ICARO ha rilasciato: \"Versioni di ICARO pubblicate\" le elenca."
-  echo "  Correggila con \"Cambia i dati\" e riprova."
+V=${HUB_ICARO_VERSIONE:-}
+if ! [[ $V =~ ^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ ]]; then
+  echo "ERRORE: il motore non ha detto quale versione di ICARO installare (ho letto \"$V\"). Questo file lo lancia il motore."
   exit 1
 fi
 RUOLO=${TAKIT_RISPOSTA_RUOLO:-user}
+# L'indirizzo che la pagina pubblica sulla privacy dell'Hub mostra come contatto. Senza, ICARO mostra quello del suo
+# autore: per questo la domanda e' obbligatoria e qui si controlla che sia un indirizzo.
+CONTATTO=$(printf '%s' "${TAKIT_RISPOSTA_CONTATTO:-}" | tr -d '[:space:]')
+if ! [[ $CONTATTO =~ ^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63})+$ ]]; then
+  echo "ERRORE: l'email di contatto per la privacy non sembra un indirizzo (ho letto \"${CONTATTO:0:80}\")."
+  echo "  Correggila con \"Cambia i dati scritti all'installazione\" e riprova."
+  exit 1
+fi
 umask 077
 mkdir -p "$CARTELLA" "$REGISTRI"
 chmod 700 "$CARTELLA"
 
 # ---------------------------------------------------------------------------------------------------
 echo "== Immagini di ICARO $V"
+# Questo stack la conosce? Solo le versioni scritte in versioni-provate.txt: il motore ne sceglie una di quelle, e qui
+# si ricontrolla prima di scaricare. Le immagini di ICARO non dicono ancora se si accendono come lo stack sa fare
+# (l'etichetta org.icaro.patto-stack chiesta al gestore non c'e'): una versione nuova la aggiunge chi cura lo stack,
+# dopo averla letta.
+riga_provata=$(riga_della_versione "$V" "$PROVATE")
+if [ -z "$riga_provata" ]; then
+  echo "ERRORE: la versione $V di ICARO questo stack non la conosce ancora. Non la installo: l'Hub resta com'e'."
+  exit 1
+fi
 gia_qui=si
 for nome in api worker edge; do
   "$D" image inspect "takit/hub-icaro-$nome:$V" >/dev/null 2>&1 || gia_qui=""
@@ -59,8 +72,8 @@ else
     echo "  scarico $nome (la prima volta puo' volerci qualche minuto)..."
     if ! "$D" --config "$CONF" pull "$REGISTRO/icaro-hub-$nome:$V" > "$REGISTRI/scarico-$nome-$V.log" 2>&1; then
       if grep -qiE "manifest unknown|not found" "$REGISTRI/scarico-$nome-$V.log"; then
-        echo "ERRORE: nel registro di ICARO non c'e' la versione $V. \"Versioni di ICARO pubblicate\" dice quali ci sono:"
-        echo "  correggi il numero con \"Cambia i dati\"."
+        echo "ERRORE: nel registro di ICARO non c'e' la versione $V: forse il gestore l'ha tolta. \"Versioni di ICARO"
+        echo "  pubblicate\" dice quali ci sono. L'Hub resta com'e'."
       elif grep -qiE "denied|unauthori[sz]ed|forbidden" "$REGISTRI/scarico-$nome-$V.log"; then
         echo "ERRORE: il registro non lascia scaricare la versione $V a $UTENTE_REGISTRO: o il gestore di ICARO non gli ha"
         echo "  dato la lettura delle immagini, o la versione $V non c'e'. \"Versioni di ICARO pubblicate\" dice quali si leggono."
@@ -76,7 +89,6 @@ else
 
   # Le immagini sono quelle della versione? E sono le stesse di quando questa versione e' stata provata con lo stack,
   # o scaricata qui la prima volta? Un'etichetta del registro si puo' spostare; l'impronta di un'immagine no.
-  riga_provata=$(riga_della_versione "$V" "$PROVATE")
   riga_vista=$(riga_della_versione "$V" "$VISTE")
   nuova_riga=$V
   for nome in api worker edge; do
@@ -106,19 +118,10 @@ else
     fi
     nuova_riga+=" $nome=$impronta"
   done
-  # Questo stack la sa accendere? Si' se e' stata provata con lo stack, o se le immagini portano un patto che conosce.
-  if [ -n "$riga_provata" ]; then
+  if [ -n "$(impronta_in_riga "$riga_provata" api)" ]; then
     echo "  ✔ la versione $V e' stata provata con questo stack"
   else
-    patto=$("$D" image inspect --format '{{index .Config.Labels "org.icaro.patto-stack"}}' "$REGISTRO/icaro-hub-api:$V" 2>/dev/null) || patto=""
-    [ "$patto" != "<no value>" ] || patto=""
-    if [[ $patto =~ ^[0-9]{1,3}$ ]] && [[ $PATTI_NOTI == *" $patto "* ]]; then
-      echo "  ✔ la versione $V si accende come questo stack sa fare (patto $patto)"
-    else
-      echo "ERRORE: la versione $V di ICARO non e' ancora stata provata con questo stack${patto:+ (patto \"$patto\", che non conosce)}."
-      echo "  Non la installo: prima va aggiornato lo stack. L'Hub resta com'e'."
-      exit 1
-    fi
+    echo "  ✔ la versione $V e' una di quelle che questo stack conosce (le impronte di queste immagini restano annotate qui)"
   fi
   for nome in api worker edge; do
     "$D" tag "$REGISTRO/icaro-hub-$nome:$V" "takit/hub-icaro-$nome:$V" || { echo "ERRORE: non riesco a dare il nome dello stack all'immagine $nome."; exit 1; }
@@ -182,6 +185,19 @@ if [ -z "$(ls -A "$CARTELLA/carte/icaro-tiles" 2>/dev/null)" ]; then
   echo "  ! La cartella delle carte e' vuota: l'Hub parte, ma senza carte proprie finche' non vengono portate o importate"
   echo "    (sul Raspberry del gestore pesano circa 100 GB). Stanno in $CARTELLA/carte."
 fi
+
+# ---------------------------------------------------------------------------------------------------
+echo "== Impostazioni di questo server"
+# L'indirizzo di contatto della pagina sulla privacy, e il nome pubblico dell'Hub che la sua gestione controlla
+# ("Tunnel pubblico"): senza, ICARO chiederebbe lo stato all'Hub del suo gestore. Le legge Docker (env_file).
+impostazioni=$(mktemp "$CARTELLA/.hub.XXXXXX")
+printf 'ICARO_CONTACT_EMAIL=%s\nICARO_PUBLIC_HUB=%s\n' "$CONTATTO" "$NOME_PUBBLICO" > "$impostazioni"
+if ! cmp -s "$impostazioni" "$CARTELLA/hub.env"; then
+  chmod 600 "$impostazioni" && mv "$impostazioni" "$CARTELLA/hub.env"
+else
+  rm -f "$impostazioni"
+fi
+echo "  ✔ contatto della privacy: $CONTATTO; indirizzo pubblico: $NOME_PUBBLICO"
 
 # ---------------------------------------------------------------------------------------------------
 echo "== Login unico"
