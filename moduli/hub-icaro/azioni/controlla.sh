@@ -12,9 +12,9 @@ if salute_dell_hub; then
   in_uso=$(cat "$IN_USO" 2>/dev/null || true)
   [ -z "$in_uso" ] || [ -z "$VERSIONE_HUB" ] || [ "$in_uso" = "$VERSIONE_HUB" ] || echo "  ! lo stack ha installato la $in_uso, l'Hub dice di essere la $VERSIONE_HUB"
 elif [ "$SALUTE" = "PARTE" ]; then
-  male=1; echo "ERRORE: l'Hub risponde, ma dice di non essere a posto. Se e' appena partito, riprova tra un minuto."
+  male=1; echo "ERRORE: l'Hub risponde, ma segnala un'anomalia. Se e' appena stato avviato, riprovare tra un minuto."
 else
-  echo "ERRORE: l'Hub non risponde. Prova con \"Riavvia\" in questa pagina; se resta cosi', \"Mostra il registro\"."
+  echo "ERRORE: l'Hub non risponde. Provare con \"Riavvia\" in questa pagina; se la situazione non cambia, \"Mostra il registro\"."
   echo "== In breve"
   echo "ERRORE: L'Hub di ICARO non risponde."
   exit 1
@@ -22,13 +22,13 @@ fi
 if login_dell_hub; then
   echo "  ✔ usa il login di questo server"
 else
-  male=1; echo "ERRORE: non usa il login di questo server ($LOGIN_HUB): premi \"Aggiorna l'installazione\"."
+  male=1; echo "ERRORE: non usa il login di questo server ($LOGIN_HUB): premere \"Aggiorna l'installazione\"."
 fi
 for coppia in "$DB:database" "$LAVORATORE:lavoratore (meteo, radar, vento)" "$PAGINE:pagine"; do
   if acceso "${coppia%%:*}"; then echo "  ✔ ${coppia#*:}: acceso"; else male=1; echo "ERRORE: ${coppia#*:}: non e' acceso."; fi
 done
 echo "== Spazio"
-for coppia in "carte:carte e altimetria" "cache:meteo (si riscarica da solo)" "database:database" "dati:dati dell'Hub" \
+for coppia in "carte:carte e altimetria" "cache:meteo (si scarica di nuovo automaticamente)" "database:database" "dati:dati dell'Hub" \
               "backup-icaro:backup fatti da ICARO (restano qui, fuori dai backup dello stack)"; do
   quanto=$(du -sm "$CARTELLA/${coppia%%:*}" 2>/dev/null | cut -f1)
   echo "  ${coppia#*:}: ${quanto:-?} MB"
@@ -55,11 +55,11 @@ fi
 echo "== In breve"
 if [ "$male" = 0 ]; then
   if [ -n "$stretto" ]; then
-    echo "✔ L'Hub di ICARO funziona e usa il login di questo server, ma il disco del database si sta riempiendo: vedi sopra."
+    echo "✔ L'Hub di ICARO funziona e usa il login di questo server, ma il disco del database si sta riempiendo: vedere sopra."
   else
     echo "✔ L'Hub di ICARO funziona e usa il login di questo server."
   fi
   exit 0
 fi
-echo "ERRORE: L'Hub di ICARO e' acceso, ma qualcosa non va: vedi sopra."
+echo "ERRORE: L'Hub di ICARO e' acceso, ma presenta anomalie: vedere sopra."
 exit 1

@@ -81,14 +81,17 @@ def poche(non_va: List[str], da_guardare: List[str], spazio: int = RIGHE_DEL_VER
     che non ci sta si dice quanto e', e sta per intero nei dettagli e nel file."""
     righe = list(non_va)
     if len(non_va) > spazio - 1:
-        righe = non_va[:spazio - 2] + [f"✖ e altre {len(non_va) - (spazio - 2)} cose che non vanno (sono nei dettagli e nel file)"]
+        righe = non_va[:spazio - 2] + [f"✖ e altre {len(non_va) - (spazio - 2)} anomalie (nei dettagli e nel file)"]
     resta = spazio - len(righe)
     if len(da_guardare) <= resta:
         return righe + list(da_guardare)
     mostrate = da_guardare[:resta - 1]
     quante = len(da_guardare) - len(mostrate)
-    return righe + mostrate + [("! e altre " if mostrate else "! ") + (f"{quante} cose" if quante > 1 else "una cosa")
-                               + " da guardare (nei dettagli e nel file)"]
+    if mostrate:
+        resto = "! e altri " + str(quante) + " punti" if quante > 1 else "! e un altro punto"
+    else:
+        resto = f"! {quante} punti" if quante > 1 else "! un punto"
+    return righe + mostrate + [resto + " da verificare (nei dettagli e nel file)"]
 
 
 RE_INDIRIZZO_DI_POSTA = re.compile(r"\b([A-Za-z0-9])[A-Za-z0-9._%+-]*@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})\b")
@@ -101,7 +104,7 @@ def senza_indirizzi(testo: str) -> str:
 
 
 def tante(n: int, di: int) -> str:
-    return f"{n} prova passata su {di}" if n == 1 else f"{n} prove passate su {di}"
+    return f"{n} prova superata su {di}" if n == 1 else f"{n} prove superate su {di}"
 
 
 def quanto(secondi: float) -> str:
@@ -143,8 +146,8 @@ def collauda(imp: Impianto, consegna: Optional[str] = None) -> int:
             dici(f"✖ {nome}: {v.get('testo') or 'non risponde'}")
             non_va.append(f"✖ {nome}: {str(v.get('testo') or 'non risponde')[:200]}")
         elif v.get("tipo") == "avviso":
-            dici(f"! {nome}: {v.get('testo') or 'da guardare'}")
-            da_guardare.append(f"! {nome}: {str(v.get('testo') or 'da guardare')[:200]}")
+            dici(f"! {nome}: {v.get('testo') or 'da verificare'}")
+            da_guardare.append(f"! {nome}: {str(v.get('testo') or 'da verificare')[:200]}")
     # i due pezzi di cui si puo' fare a meno, ma non per un server in uso
     for mid in SERVONO:
         if mid in s.moduli and mid in moduli_in_uso(s, imp) and not in_uso(s, imp, mid):
@@ -157,16 +160,16 @@ def collauda(imp: Impianto, consegna: Optional[str] = None) -> int:
     controlli = [x for x in (visto.get("server") or []) if isinstance(x, dict) and x.get("id")]
     if controlli:
         fa = max(0, int((inizio - int(visto.get("quando") or 0)) // 60))
-        dici(f"\n== Il server (dall'ultimo giro di sorveglianza, {fa} minuti fa)")
-        dici(f"✔ {sum(1 for x in controlli if x.get('tipo') == 'ok')} controlli a posto su {len(controlli)}")
+        dici(f"\n== Il server (dall'ultimo controllo della sorveglianza, {fa} minuti fa)")
+        dici(f"✔ {sum(1 for x in controlli if x.get('tipo') == 'ok')} controlli superati su {len(controlli)}")
         for x in controlli:
             if x.get("tipo") in ("errore", "avviso"):
                 riga = f"{x.get('nome') or x['id']}: {str(x.get('testo') or '')[:200]}"
                 dici(("✖ " if x["tipo"] == "errore" else "! ") + riga)
                 (non_va if x["tipo"] == "errore" else da_guardare).append(("✖ " if x["tipo"] == "errore" else "! ") + riga)
     else:
-        dici("\n== Il server\n! La sorveglianza non ha ancora fatto un giro: i controlli del server non ci sono.")
-        da_guardare.append("! La sorveglianza non ha ancora fatto un giro.")
+        dici("\n== Il server\n! La sorveglianza non ha ancora eseguito alcun controllo: i controlli del server non sono disponibili.")
+        da_guardare.append("! La sorveglianza non ha ancora eseguito alcun controllo.")
 
     # 3. le prove dei moduli, una dopo l'altra
     prove = prove_del_collaudo(s, imp)
@@ -211,15 +214,15 @@ def collauda(imp: Impianto, consegna: Optional[str] = None) -> int:
             dici("   | " + r[:400], solo_nel_file=True)
 
     # 4. quello che resta da provare a mano
-    dici("\n== Quello che il collaudo non può provare da solo")
-    a_mano = ["Rimettere un backup (pagina Backup, \"Ripristina un backup\"): è la sola prova che i backup servano davvero. "
-              "Cambia i dati, quindi si fa a mano e quando il server non serve."]
+    dici("\n== Prove manuali, fuori dal collaudo")
+    a_mano = ["Ripristinare un backup (pagina Backup, \"Ripristina un backup\"): è l'unica prova che i backup funzionino davvero. "
+              "Modifica i dati, quindi si esegue manualmente e quando il server non è in uso."]
     if "nucleo-tak" in s.moduli and in_uso(s, imp, "nucleo-tak"):
         a_mano.append("L'arruolamento di un utente (pagina TAK Server, \"Prova l'arruolamento di un utente\"): chiede il "
                       "nome e la password di un utente.")
         a_mano.append("Un telefono vero che si arruola e resta collegato.")
     if imp.campanello:
-        a_mano.append("L'allarme da fuori fino in fondo: spegnere il server e vedere arrivare l'avviso del servizio esterno.")
+        a_mano.append("L'allarme esterno fino in fondo: spegnere il server e verificare che arrivi l'avviso del servizio esterno.")
     for riga in a_mano:
         dici("  - " + riga)
 
@@ -227,17 +230,17 @@ def collauda(imp: Impianto, consegna: Optional[str] = None) -> int:
     tutte = len(prove)
     dici("\n== In breve")
     if non_va:
-        dici(f"ERRORE: collaudo NON passato: {len(non_va)} " + ("cosa non va" if len(non_va) == 1 else "cose non vanno")
+        dici(f"ERRORE: collaudo NON superato: {len(non_va)} " + ("anomalia" if len(non_va) == 1 else "anomalie")
              + f" ({tante(passate, tutte)}).")
     else:
-        dici("✔ Collaudo passato: " + ("un modulo risponde" if rispondono == 1 else f"{rispondono} moduli rispondono")
+        dici("✔ Collaudo superato: " + ("un modulo risponde" if rispondono == 1 else f"{rispondono} moduli rispondono")
              + f", {tante(passate, tutte)}.")
     for r in poche(non_va, da_guardare):
         dici(r)
     dici(f"  Durata: {quanto(time.time() - inizio)}." + (" Il file con tutti i dettagli si scarica qui sotto: è quello da "
-                                                         "mandare a chi cura lo stack." if consegna else ""))
+                                                         "inviare ai manutentori dello stack." if consegna else ""))
     if non_va or da_guardare:              # nel file, l'elenco per intero
-        dici("\n== Tutto quello che non va o è da guardare", solo_nel_file=True)
+        dici("\n== Anomalie e punti da verificare", solo_nel_file=True)
         for r in non_va + da_guardare:
             dici(r, solo_nel_file=True)
     if consegna:
@@ -245,12 +248,12 @@ def collauda(imp: Impianto, consegna: Optional[str] = None) -> int:
             with open(os.open(consegna, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
                 f.write(nascondi_segreti("\n".join(intero) + "\n", segreti))
         except OSError as e:
-            print(f"! Non sono riuscito a scrivere il file dei dettagli: {e.strerror}.")
+            print(f"! Impossibile scrivere il file dei dettagli: {e.strerror}.")
     return 1 if non_va else 0
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Il collaudo del server: tutte le prove che non cambiano niente, in fila.")
+    ap = argparse.ArgumentParser(description="Il collaudo del server: tutte le prove che non modificano nulla, in sequenza.")
     ap.add_argument("--impianto", required=True)
     a = ap.parse_args(argv)
     try:

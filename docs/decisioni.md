@@ -2391,5 +2391,25 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
 - Non toccati apposta i file `servizi/` dei moduli: cambiarli fa rifare l'installazione dopo l'aggiornamento (login,
   portale, TAK Server). Tre messaggi rari lì dentro citano ancora i nomi di prima ("Fai ripartire l'elenco di utenti e
   gruppi", "Manda un'email di prova"): si allineano la prossima volta che quei file cambiano per altri motivi.
-- Ancora da fare: i risultati delle altre operazioni (backup, motore, collaudo, ripristino, aggiornamenti) e i
-  documenti per chi amministra.
+- **Seconda parte** (Andrea, 11:53: "prosegui e pubblichiamo una volta sola"): riscritti i risultati delle operazioni
+  (backup e archivio esterno, ripristino, motore, aggiornamenti e "Aggiorna tutto", collaudo, collegamento e relay,
+  posta, federazione, accesso al server, codice per gli amministratori, pacchetto e certificati del TAK Server, nomi
+  delle pagine, rapporto, pulizia del disco, prove di versione dei moduli), `installa.sh`, `aggiorna.sh` e i documenti
+  per chi amministra (`README.md`, `installazione.md`, `relay-guida.md`; in `console.md` nomi e termini). Le regole
+  per i risultati e le eccezioni sono in `docs/testi.md`; `prove/prova_testi.py` controlla anche questi programmi.
+- Altri pulsanti rinominati: "Server federati" → "Mostra i server federati", "Dati di questo server per la
+  federazione" → "Scarica i dati per la federazione", "Rifai autorità e certificati" → "Rigenera autorità e
+  certificati", "Crea o cambia un utente per l'arruolamento" → "Crea o modifica un utente per l'arruolamento". Nella
+  posta, i campi "Indirizzo che manda" e "Chi riceve gli avvisi" ora sono "Indirizzo mittente" e "Destinatari degli
+  avvisi" (stessi `id`).
+- Lasciati com'erano, apposta: i file `servizi/` (come sopra); i testi dei file generati per ingresso e login, che
+  vedono i volontari (cambiarli farebbe riscrivere quei file su ogni server); le parole che un programma legge (stati,
+  "Che cosa è stato fatto", "cambia l'installazione del TAK Server"); i messaggi di `strumenti/controlla.py`, che è
+  per chi sviluppa; quattro pulsanti citati fuori dalle schede ("Certificato per i gateway in ascolto" da mesh2tak,
+  "Torna al pacchetto di prima", "Accesso alle immagini di ICARO" e "Versioni di ICARO pubblicate" dai file
+  `servizi/`).
+- Corretto di passaggio: nel caricamento di un backup dalla console la data compariva come "del del 13/12/2026".
+- **2.5.4 in main** (13/12/2026, Andrea: "prosegui e pubblichiamo una volta sola"). `main` era alla 2.5.3, già unita
+  nel ramo: nessuna unione da rifare. Prove: 1347 al banco, tutte a posto. Nessun file di installazione dei moduli è
+  cambiato (`servizi/`) e i file generati per ingresso e login sono identici a quelli della 2.5.3 (confrontati
+  generandoli dalle due versioni): dopo l'aggiornamento riparte solo la console.

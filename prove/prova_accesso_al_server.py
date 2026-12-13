@@ -404,7 +404,7 @@ class CreaUnaChiave(Banco):
         prima = self.leggi(self.chiavi)
         r = self.crea()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("C'è già una chiave che si chiama pc-andrea", r.stdout)
+        self.assertIn("Esiste già una chiave chiamata pc-andrea", r.stdout)
         for nome, frase in (("pc", FRASE_DI_PROVA), ("pc andrea", FRASE_DI_PROVA), ("telefono", "")):
             r = self.crea(nome, frase)
             self.assertEqual(r.returncode, 1, nome)
@@ -466,7 +466,7 @@ class MostraEStato(Banco):
         self.scrivi(os.path.join(self.finti, "sshd-muto"), "")
         r = self.accesso("stato")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("non riesco a leggere come è impostato", r.stdout)
+        self.assertIn("impossibile leggere la configurazione dell'accesso dal terminale", r.stdout)
 
     def test_la_tastiera_con_pam_conta_come_password(self):
         os.unlink(os.path.join(self.cartella_d, "50-cloud-init.conf"))
@@ -492,7 +492,7 @@ class SpegniERiaccendi(Banco):
         self.assertEqual(self.crea().returncode, 0)
         r = self.accesso("spegni")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("nessun ingresso come amministratore con una delle chiavi", r.stdout)
+        self.assertIn("alcun accesso come amministratore con una delle chiavi", r.stdout)
         riga = self.leggi(self.chiavi).splitlines()[0]
         self.entrato(riga, giorni_fa=40)        # troppo vecchio
         self.assertEqual(self.accesso("spegni").returncode, 1)
@@ -501,8 +501,8 @@ class SpegniERiaccendi(Banco):
         r = self.accesso("spegni")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("la chiave pc-andrea ha funzionato", r.stdout)
-        self.assertIn("✔ spento: il programma in funzione offre solo: chiave", r.stdout)
-        self.assertIn("Da adesso nel server si entra solo con una chiave", r.stdout)
+        self.assertIn("✔ disattivato: il programma in funzione offre solo: chiave", r.stdout)
+        self.assertIn("Da ora nel server si entra solo con una chiave", r.stdout)
         testo = self.leggi(self.file_della_console)
         for voce in ("PasswordAuthentication no", "KbdInteractiveAuthentication no", "PermitRootLogin prohibit-password"):
             self.assertIn(voce, testo)
@@ -518,7 +518,7 @@ class SpegniERiaccendi(Banco):
         # rifatto: e' gia' spento, niente da cambiare
         r = self.accesso("spegni")
         self.assertEqual(r.returncode, 0)
-        self.assertIn("è già spento", r.stdout)
+        self.assertIn("è già disattivato", r.stdout)
 
     def test_un_altra_impostazione_che_tiene_la_password_non_si_scavalca(self):
         self.pronta()
@@ -534,7 +534,7 @@ class SpegniERiaccendi(Banco):
         self.scrivi(os.path.join(self.finti, "sshd_config"), "Rotto si\n")
         r = self.accesso("spegni")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("Il programma sshd rifiuta l'impostazione nuova", r.stdout)
+        self.assertIn("Il programma sshd rifiuta la nuova configurazione", r.stdout)
         self.assertIsNone(self.leggi(self.file_della_console))
 
     def test_se_il_programma_in_funzione_offre_ancora_la_password_si_torna_indietro(self):
@@ -550,7 +550,7 @@ class SpegniERiaccendi(Banco):
         self.scrivi(os.path.join(self.finti, "ricarico-rotto"), "")
         r = self.accesso("spegni")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("Non riesco a far rileggere l'impostazione a ssh.service (systemctl: Job for ssh.service failed.)", r.stdout)
+        self.assertIn("Impossibile far rileggere la configurazione a ssh.service (systemctl: Job for ssh.service failed.)", r.stdout)
         self.assertIsNone(self.leggi(self.file_della_console))
 
     def test_senza_registro_non_si_spegne(self):
@@ -558,7 +558,7 @@ class SpegniERiaccendi(Banco):
         self.scrivi(os.path.join(self.finti, "registro-rotto"), "")
         r = self.accesso("spegni")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("Non riesco a leggere nel registro di sistema chi è entrato", r.stdout)
+        self.assertIn("Impossibile leggere nel registro di sistema gli accessi", r.stdout)
 
     def test_un_journalctl_senza_ricerca_si_legge_lo_stesso(self):
         self.pronta()
@@ -578,7 +578,7 @@ class SpegniERiaccendi(Banco):
         self.assertEqual(self.accesso("spegni").returncode, 0)
         r = self.accesso("riaccendi")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("riacceso: si entra di nuovo anche con la password, anche come amministratore (root)", r.stdout)
+        self.assertIn("riattivato: si entra di nuovo anche con la password, anche come amministratore (root)", r.stdout)
         self.assertIsNone(self.leggi(self.file_della_console))
         self.assertTrue(os.path.exists(os.path.join(self.cartella_d, "50-cloud-init.conf")))
         r = self.accesso("riaccendi")
@@ -589,7 +589,7 @@ class SpegniERiaccendi(Banco):
         self.scrivi(os.path.join(self.cartella_d, "10-mio.conf"), "PasswordAuthentication no\n")
         r = self.accesso("riaccendi")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("La password non l'ha spenta la console", r.stdout)
+        self.assertIn("La password non è stata disattivata dalla console", r.stdout)
 
 
 class BloccoDeiTentativi(Banco):
@@ -600,8 +600,8 @@ class BloccoDeiTentativi(Banco):
     def test_lo_installa_lo_accende_e_lo_verifica(self):
         r = self.accesso("blocco")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("fail2ban non c'è: lo installo", r.stdout)
-        self.assertIn("✔ acceso: chi sbaglia la password 5 volte in 10 minuti non può più provare per un'ora", r.stdout)
+        self.assertIn("fail2ban non è presente: installazione dai pacchetti di Ubuntu", r.stdout)
+        self.assertIn("✔ attivo: chi sbaglia la password 5 volte in 10 minuti non può più provare per un'ora", r.stdout)
         self.assertIn("Blocca solo la porta di ssh (22): la console resta raggiungibile", r.stdout)
         self.assertIn("\"Rimuovi tutti i blocchi\"", r.stdout)
         installa = [c for c in self.chiamate("apt-get") if "install" in c][0]
@@ -628,7 +628,7 @@ class BloccoDeiTentativi(Banco):
 
     def test_senza_blocco_lo_dice_e_lo_propone(self):
         r = self.accesso("mostra")
-        self.assertIn("! spento: fail2ban non è installato. Chi prova a indovinare la password può provare senza fine", r.stdout)
+        self.assertIn("! non attivo: fail2ban non è installato. Chi prova a indovinare la password non ha limiti di tentativi", r.stdout)
         self.assertIn("senza blocco dei tentativi: \"Attiva il blocco dei tentativi\"", r.stdout)
         self.assertEqual(self.accesso("stato").stdout.strip(), "si entra anche con la password, senza blocco dei tentativi (nessuna chiave)")
 
@@ -638,7 +638,7 @@ class BloccoDeiTentativi(Banco):
         self.scrivi(os.path.join(self.jail_d, "zz-mio.local"), "rotto\n")
         r = self.accesso("blocco")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("Fail2ban rifiuta l'impostazione nuova", r.stdout)
+        self.assertIn("Fail2ban rifiuta la nuova configurazione", r.stdout)
         self.assertEqual(self.leggi(self.file_della_console), prima)
         os.unlink(os.path.join(self.jail_d, "zz-mio.local"))
         os.unlink(self.file_della_console)
@@ -657,7 +657,7 @@ class BloccoDeiTentativi(Banco):
     def test_togli_tutti_i_blocchi_e_spegnilo(self):
         r = self.accesso("sblocca")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("Il blocco dei tentativi non è acceso", r.stdout)
+        self.assertIn("Il blocco dei tentativi non è attivo", r.stdout)
         self.assertEqual(self.accesso("blocco").returncode, 0)
         r = self.accesso("sblocca")
         self.assertEqual(r.returncode, 0, r.stdout)
@@ -665,12 +665,12 @@ class BloccoDeiTentativi(Banco):
         self.assertIn("Indirizzi bloccati adesso: 0", self.accesso("mostra").stdout)
         r = self.accesso("spegni-blocco")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("✔ spento: chi sbaglia la password può riprovare senza limiti", r.stdout)
+        self.assertIn("✔ disattivato: chi sbaglia la password può riprovare senza limiti", r.stdout)
         self.assertIn("enabled = false", self.leggi(self.file_della_console))
         self.assertTrue(os.path.exists(self.fail2ban))                 # fail2ban resta installato
         self.assertEqual(self.accesso("stato").stdout.strip(), "si entra anche con la password, senza blocco dei tentativi (nessuna chiave)")
         r = self.accesso("spegni-blocco")
-        self.assertIn("è già spento", r.stdout)
+        self.assertIn("è già disattivato", r.stdout)
         # si riaccende senza reinstallare
         self.assertEqual(self.accesso("blocco").returncode, 0)
         self.assertIn("enabled = true", self.leggi(self.file_della_console))

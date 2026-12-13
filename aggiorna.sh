@@ -21,29 +21,29 @@ fatto()  { printf '  ✔ %s\n' "$*"; }
 errore() { printf 'ERRORE: %s\n' "$*" >&2; exit 1; }
 
 umask 022
-[ "$(id -u)" -eq 0 ] || errore "va lanciato come amministratore: sudo bash $0"
-[ -f "$IMPIANTO" ] || errore "su questo server lo stack non è installato: il primo comando è installa.sh"
+[ "$(id -u)" -eq 0 ] || errore "va eseguito come amministratore: sudo bash $0"
+[ -f "$IMPIANTO" ] || errore "su questo server lo stack non è installato: eseguire prima installa.sh"
 
 if [ "${1:-}" != "--seconda-parte" ]; then
-  dici "== Versione nuova"
+  dici "== Nuova versione"
   prima=$(git -C "$QUI" rev-parse --short HEAD)
   git -C "$QUI" pull --ff-only --quiet \
-    || errore "non riesco a scaricare la versione nuova. Se in $QUI sono stati cambiati dei file a mano, è quello il motivo."
+    || errore "impossibile scaricare la nuova versione. Se in $QUI sono stati modificati dei file a mano, il motivo è quello."
   dopo=$(git -C "$QUI" rev-parse --short HEAD)
-  if [ "$prima" = "$dopo" ]; then fatto "era già l'ultima ($dopo)"; else fatto "da $prima a $dopo"; fi
+  if [ "$prima" = "$dopo" ]; then fatto "già all'ultima versione ($dopo)"; else fatto "da $prima a $dopo"; fi
   # questo file può essere appena cambiato: il resto lo fa la versione nuova, letta da capo
   exec bash "$QUI/aggiorna.sh" --seconda-parte
 fi
 
 dici "== Servizi di sistema"
 python3 "$QUI/strumenti/motore.py" sistema --impianto "$IMPIANTO" >/dev/null \
-  || errore "il motore non riesce a scrivere i servizi: le schede di questa versione hanno un errore. La console resta quella di prima."
+  || errore "il motore non riesce a scrivere i servizi: le schede di questa versione contengono un errore. La console resta quella precedente."
 install -m 0644 "$ETC"/motore/systemd/takit-*.service "$ETC"/motore/systemd/takit-*.timer \
   "$ETC"/motore/systemd/takit-*.path /etc/systemd/system/
 systemctl daemon-reload
 # shellcheck disable=SC2046
 systemctl enable --now $(cat "$ETC/motore/systemd/da-accendere.txt") >/dev/null
-fatto "servizi di sistema al loro posto"
+fatto "servizi di sistema installati"
 systemctl restart takit-console.service
 fatto "console riavviata"
 # Chi lavora per la console riparte con il codice nuovo: vede che lo stack e' cambiato e rifa' da solo l'installazione
@@ -52,4 +52,4 @@ fatto "console riavviata"
 systemctl start --no-block takit-console-lavori.service 2>/dev/null || true
 
 dici ""
-dici "Fatto. Se questa versione cambia un modulo installato, la console rifà da sola la sua installazione, subito dopo."
+dici "Completato. Se questa versione modifica un modulo installato, la console ne ripete automaticamente l'installazione subito dopo."

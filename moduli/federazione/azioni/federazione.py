@@ -67,7 +67,7 @@ OPENSSL = os.environ.get("TAKIT_OPENSSL", "openssl")
 DOCKER = os.environ.get("TAKIT_DOCKER", "docker")
 FED_TRUSTSTORE = "fed-truststore.jks"
 DIREZIONI = {"entrambe": ("INBOUND", "OUTBOUND"), "manda": ("OUTBOUND",), "riceve": ("INBOUND",)}
-COME_SI_DICE = {"entrambe": "riceve e manda", "manda": "solo manda", "riceve": "solo riceve"}
+COME_SI_DICE = {"entrambe": "riceve e invia", "manda": "solo invia", "riceve": "solo riceve"}
 PAROLE_DIREZIONE = {
     "entrambe": "entrambe", "entrambi": "entrambe", "tutte e due": "entrambe", "tutti e due": "entrambe",
     "manda e riceve": "entrambe", "riceve e manda": "entrambe",
@@ -225,7 +225,7 @@ def segnaposto(posto) -> "Certificato":
                                      "-addext", "basicConstraints=critical,CA:TRUE",
                                      "-addext", "keyUsage=critical,keyCertSign,cRLSign")
         if codice or not os.path.exists(pem + ".nuovo"):
-            raise Errore("non riesco a fare il segnaposto per il deposito delle autorità della federazione: " + uscita[-200:])
+            raise Errore("impossibile creare il segnaposto per il deposito delle autorità della federazione: " + uscita[-200:])
         os.replace(pem + ".nuovo", pem)
         os.chmod(pem, 0o644)
     with open(pem, encoding="utf-8") as f:
@@ -316,8 +316,8 @@ class Tak:
             self.contesto.load_cert_chain(os.path.join(files, "takit-servizi.pem"), os.path.join(files, "takit-servizi.key"),
                                           password=password)
         except (OSError, ssl.SSLError):
-            raise Errore("non riesco a leggere il certificato con cui lo stack parla al TAK Server (takit-servizi): nella "
-                         "pagina del TAK Server premi \"Aggiorna l'installazione\"")
+            raise Errore("impossibile leggere il certificato con cui lo stack comunica con il TAK Server (takit-servizi): nella "
+                         "pagina del TAK Server premere \"Aggiorna l'installazione\"")
 
     def chiama(self, metodo: str, percorso: str, corpo=None, tipo: str = "application/json", attesa: int = 30):
         intestazioni = {"Accept": "application/json"}
@@ -336,7 +336,7 @@ class Tak:
             c.close()
         if r.status in (401, 403):
             raise ErroreTak(r.status, f"il TAK Server non accetta il certificato dei moduli (risposta {r.status}): nella "
-                                      "pagina del TAK Server premi \"Aggiorna l'installazione\"")
+                                      "pagina del TAK Server premere \"Aggiorna l'installazione\"")
         try:
             d = json.loads(testo.decode("utf-8")) if testo.strip() else None
         except ValueError:
@@ -542,7 +542,7 @@ def leggi_nome(testo: str) -> str:
 def leggi_canali(testo: str) -> List[str]:
     canali = [x.strip() for x in (testo or "").split(",") if x.strip()]
     if not 1 <= len(canali) <= 10 or not all(attrezzi.RE_CANALE.match(c) for c in canali):
-        raise Errore("scrivi da uno a dieci canali separati da una virgola, come si leggono nel TAK Server (per il gruppo "
+        raise Errore("indicare da uno a dieci canali separati da una virgola, come appaiono nel TAK Server (per il gruppo "
                      "\"tak_PROVA Squadra\" il canale è \"PROVA Squadra\")")
     if len({c.lower() for c in canali}) != len(canali):
         raise Errore("un canale è scritto due volte")
@@ -552,7 +552,7 @@ def leggi_canali(testo: str) -> List[str]:
 def leggi_direzione(testo: str) -> str:
     d = PAROLE_DIREZIONE.get(" ".join((testo or "").lower().split()))
     if not d:
-        raise Errore("alla domanda sulla direzione rispondi entrambe, manda oppure riceve")
+        raise Errore("alla domanda sulla direzione rispondere entrambe, manda oppure riceve")
     return d
 
 
@@ -610,7 +610,7 @@ def perche_non_si_collega(errore: str) -> str:
     if "timed out" in e or "timeout" in e or "no route" in e:
         return "l'altro server non si raggiunge (rete, firewall)"
     if "duplicate" in e:
-        return "l'altro server è già collegato a questo (si collega lui): un collegamento basta"
+        return "l'altro server è già collegato a questo (il collegamento parte da lì): un solo collegamento è sufficiente"
     return errore[:200]
 
 
@@ -669,7 +669,7 @@ def configurazione_con_federazione(testo: str, accesa: bool, deposito: str, pass
             return testo
         chiusure = vivi(r"</security>", testo)
         if not chiusure:
-            raise Errore("nella configurazione del TAK Server non trovo né la voce <federation> né la voce <security>: non la tocco")
+            raise Errore("nella configurazione del TAK Server mancano sia la voce <federation> sia la voce <security>: nessuna modifica")
         m = chiusure[0]
         return testo[:m.end()] + "\n\n    " + blocco + testo[m.end():]
     sostituisci(r"<federation(?=[\s>/])[^>]*>", lambda e: attributo(e, "enableFederation", "true" if accesa else "false"))
@@ -697,7 +697,7 @@ def cambia_la_configurazione(posto: Posto, accesa: bool) -> bool:
     """Scrive la federazione accesa o spenta in CoreConfig.xml. Restituisce True se il file e' cambiato."""
     deposito = posto.deposito()
     if accesa and not deposito:
-        raise Errore("non trovo il deposito del certificato del server (certs/files/" + posto.nome_server + ".jks)")
+        raise Errore("deposito del certificato del server non trovato (certs/files/" + posto.nome_server + ".jks)")
     with open(posto.configurazione, encoding="utf-8") as f:
         prima = f.read()
     testo = configurazione_con_federazione(prima, accesa, deposito, posto.password)
@@ -706,7 +706,7 @@ def cambia_la_configurazione(posto: Posto, accesa: bool) -> bool:
     try:
         minidom.parseString(testo.encode("utf-8"))
     except Exception as e:  # noqa: BLE001 - meglio non scrivere niente che un file che il server non legge
-        raise Errore(f"la configurazione cambiata non sarebbe più un file valido ({e}): non la scrivo")
+        raise Errore(f"la configurazione modificata non sarebbe più un file valido ({e}): non viene scritta")
     attrezzi.riscrivi(posto.configurazione, testo)
     return True
 
@@ -727,43 +727,43 @@ def riparti_con(posto: Posto, accesa: bool, rifai: bool = False) -> bool:
     with open(posto.configurazione, encoding="utf-8") as f:
         adesso = f.read()
     if configurazione_con_federazione(adesso, accesa, posto.deposito(), posto.password) == adesso and not rifai:
-        ok("la configurazione del TAK Server è già così: niente da cambiare, nessun riavvio")
+        ok("la configurazione del TAK Server è già questa: nessuna modifica, nessun riavvio")
         return False
-    nota("fermo il TAK Server: i telefoni si scollegano e rientrano da soli quando riparte (due-cinque minuti)...")
+    nota("arresto del TAK Server: i telefoni si scollegano e si ricollegano automaticamente al riavvio (due-cinque minuti)...")
     codice, uscita = docker("stop", "-t", "60", CONTENITORE, attesa=150)
     if codice != 0:
-        raise Errore(f"non riesco a fermare il TAK Server ({uscita.strip()[-200:]}): non ho cambiato niente")
+        raise Errore(f"impossibile fermare il TAK Server ({uscita.strip()[-200:]}): nessuna modifica")
     # a server fermo si rilegge: fino all'ultimo il TAK Server puo' aver riscritto il file
     with open(posto.configurazione, encoding="utf-8") as f:
         prima = f.read()
     try:
         if cambia_la_configurazione(posto, accesa):
-            ok("federazione " + ("accesa" if accesa else "spenta") + " nella configurazione del TAK Server")
+            ok("federazione " + ("attivata" if accesa else "disattivata") + " nella configurazione del TAK Server")
     finally:
         if rifai:
-            nota("rifaccio il contenitore del TAK Server, come \"Aggiorna l'installazione\" (qualche minuto)...")
+            nota("ricostruzione del contenitore del TAK Server, come \"Aggiorna l'installazione\" (qualche minuto)...")
             codice = rifai_il_contenitore(posto)
-            uscita = "il motore non è riuscito a rifarlo (il motivo è qui sopra)"
+            uscita = "il motore non è riuscito a ricostruirlo (il motivo è indicato qui sopra)"
             if codice != 0 and docker("inspect", "-f", "{{.State.Running}}", CONTENITORE)[1].strip() == "true":
                 codice = 0          # acceso: e' un passo dopo l'accensione che non e' riuscito, si guarda se risponde
         else:
             codice, uscita = docker("start", CONTENITORE)
     if codice != 0:
-        raise Errore(f"non riesco a riaccendere il TAK Server ({uscita.strip()[-200:]}): dalla sua pagina, \"Riavvia\"")
-    nota("lo riaccendo e aspetto che risponda...")
+        raise Errore(f"impossibile riavviare il TAK Server ({uscita.strip()[-200:]}): dalla sua pagina, \"Riavvia\"")
+    nota("riavvio e attesa della risposta...")
     tak = posto.api()
     if aspetta(tak.risponde, ATTESA_TAK):
         ok("il TAK Server è ripartito e risponde")
         return True
     # non torna: si rimette com'era, e si dice
-    avviso("il TAK Server non risponde dopo il cambio: rimetto la configurazione di prima")
+    avviso("il TAK Server non risponde dopo la modifica: ripristino della configurazione precedente")
     docker("stop", "-t", "60", CONTENITORE, attesa=150)
     attrezzi.riscrivi(posto.configurazione, prima)
     docker("start", CONTENITORE)
     if aspetta(tak.risponde, ATTESA_TAK):
-        raise Errore("con la federazione " + ("accesa" if accesa else "spenta") + " il TAK Server non ripartiva: ho rimesso "
-                     "la configurazione di prima e adesso risponde. Prepara un rapporto per l'assistenza (pagina Sistema)")
-    raise Errore("il TAK Server non risponde nemmeno con la configurazione di prima: dalla sua pagina, \"Manutenzione\", "
+        raise Errore("con la federazione " + ("attivata" if accesa else "disattivata") + " il TAK Server non si avviava: la configurazione precedente è stata ripristinata e ora "
+                     "risponde. Preparare un rapporto per l'assistenza (pagina Sistema)")
+    raise Errore("il TAK Server non risponde nemmeno con la configurazione precedente: dalla sua pagina, \"Manutenzione\", "
                  "\"Mostra il registro\", e prepara un rapporto per l'assistenza")
 
 
@@ -826,13 +826,13 @@ def perche_non_risponde(posto: Posto, perche: str) -> Tuple[str, bool]:
         return perche, False
     if porta_pubblicata(posto) is False:
         return (f"il contenitore del TAK Server non pubblica la porta {PORTA_FEDERAZIONE} (è stato creato prima della "
-                "versione dello stack che la pubblica, e un riavvio non basta: va rifatto)"), True
+                "versione dello stack che la pubblica, e un riavvio non basta: va ricostruito)"), True
     dentro = ascolta_dentro(posto)
     if dentro is False:
         righe = errori_della_federazione(posto)
         return (f"la porta {PORTA_FEDERAZIONE} è pubblicata, ma dentro il contenitore il TAK Server non ci ascolta: la sua "
                 "federazione non è partita" + (". Nel suo registro: " + " | ".join(righe) if righe else
-                                                " (nel suo registro non trovo errori della federazione: guarda \"Mostra il "
+                                                " (nel suo registro non ci sono errori della federazione: vedere \"Mostra il "
                                                 "registro\" del TAK Server)")), False
     if dentro:
         return (f"dentro il contenitore il TAK Server ascolta sulla {PORTA_FEDERAZIONE}, ma dal server non ci si arriva "
@@ -850,7 +850,7 @@ def rifai_il_contenitore(posto: Posto) -> int:
         p = subprocess.Popen([sys.executable, motore, "modulo", "--fai", "installa", "--modulo", "nucleo-tak", "--impianto",
                               posto.imp.file], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     except OSError as e:
-        print(f"    ERRORE: non riesco a lanciare il motore: {e.strerror}", flush=True)
+        print(f"    ERRORE: impossibile avviare il motore: {e.strerror}", flush=True)
         return 127
     for riga in iter(p.stdout.readline, b""):
         testo = attrezzi.nascondi_segreti(riga.decode("utf-8", "replace"), segreti).rstrip()
@@ -881,17 +881,17 @@ def accendi(percorso: str, imp) -> int:
         if not os.path.isfile(os.path.join(posto.files, nome)):
             raise Errore(f"manca {cosa} (certs/files/{nome}): lo crea lo script ufficiale dell'autorità radice")
     if not posto.deposito():
-        raise Errore("non trovo il deposito del certificato del server: nella pagina del TAK Server, \"Aggiorna l'installazione\"")
+        raise Errore("deposito del certificato del server non trovato: nella pagina del TAK Server, \"Aggiorna l'installazione\"")
     tak = posto.api()
     tak.chiama("GET", "version")        # prima di toccare: lo stack deve poter parlare con il TAK Server
     passo("Configurazione del TAK Server")
     rifatto = porta_pubblicata(posto) is False
     if rifatto:
         nota(f"il contenitore del TAK Server non pubblica ancora la porta {PORTA_FEDERAZIONE} (è stato creato prima della "
-             "versione dello stack che la pubblica): va rifatto, e lo faccio adesso")
+             "versione dello stack che la pubblica): viene ricostruito ora")
     riparti_con(posto, True, rifai=rifatto)
     passo("La federazione sulla porta 9001")
-    nota("aspetto che la federazione risponda (il TAK Server la fa partire dopo una trentina di secondi)...")
+    nota("attesa della risposta della federazione (il TAK Server la avvia dopo una trentina di secondi)...")
     risposta: List = []
 
     def prova() -> bool:
@@ -901,7 +901,7 @@ def accendi(percorso: str, imp) -> int:
     if not risponde:
         motivo, da_rifare = perche_non_risponde(posto, risposta[1] if risposta else "non risponde")
         if da_rifare and not rifatto:
-            nota(f"{motivo}: lo rifaccio")
+            nota(f"{motivo}: viene rigenerato")
             rifatto = True
             riparti_con(posto, True, rifai=True)
             risponde = aspetta(prova, ATTESA_FEDERAZIONE)
@@ -928,7 +928,7 @@ def accendi(percorso: str, imp) -> int:
              if fp != fp_segnaposto and fp not in {a['impronta'] for s in voce(imp)['server'] for a in s['autorita']}]
     if altre:
         avviso(f"la federazione si fida anche di {len(altre)} autorità che lo stack non conosce (aggiunte dalla pagina di "
-               "amministrazione del TAK Server): \"Server federati\" le elenca")
+               "amministrazione del TAK Server): \"Mostra i server federati\" le elenca")
     else:
         ok("si fida solo dei server federati che aggiungerai")
     v = voce(imp)
@@ -938,12 +938,12 @@ def accendi(percorso: str, imp) -> int:
     if not risponde:
         in_breve("  La federazione è scritta nella configurazione del TAK Server, ma non risponde: gli altri server non "
                  "possono collegarsi. Il motivo è qui sotto; \"Prepara un rapporto per l'assistenza\" (pagina Sistema) se "
-                 "non è chiaro come sistemarlo.")
+                 "la soluzione non è chiara.")
         return 1
-    in_breve(f"✔ La federazione è accesa: il TAK Server accetta collegamenti sulla porta {PORTA_FEDERAZIONE} solo dai server "
-             "federati che aggiungi qui.",
-             "  Adesso: \"Dati di questo server per la federazione\", e il file va all'amministratore dell'altro server; "
-             "il suo file lo aggiungi con \"Aggiungi un server federato\".",
+    in_breve(f"✔ La federazione è attiva: il TAK Server accetta collegamenti sulla porta {PORTA_FEDERAZIONE} solo dai server "
+             "federati aggiunti qui.",
+             "  Ora: \"Scarica i dati per la federazione\" e inviare il file all'amministratore dell'altro server; "
+             "il file dell'altro server si aggiunge con \"Aggiungi un server federato\".",
              f"  Da internet deve arrivare la porta {PORTA_FEDERAZIONE} (TCP): se il server ha un firewall nel pannello del "
              "fornitore, va aperta lì.")
     return 0
@@ -959,8 +959,8 @@ def spegni(percorso: str, imp) -> int:
     v["accesa"] = False
     scrivi_la_voce(percorso, v)
     ok("annotato nell'impianto: la federazione non è in uso")
-    in_breve("✔ La federazione è spenta: nessun server federato riceve o manda dati.",
-             "  Autorità, canali e collegamenti restano scritti: se la riaccendi, ripartono come prima.")
+    in_breve("✔ La federazione è disattivata: nessun server federato riceve o invia dati.",
+             "  Autorità, canali e collegamenti restano registrati: alla riattivazione ripartono come prima.")
     return 0
 
 
@@ -970,7 +970,7 @@ def dati(imp) -> int:
         raise Errore("questo server non ha ancora un dominio")
     mie = posto.mie()
     if not mie:
-        raise Errore("non trovo le autorità di questo server (certs/files/ca.pem): il TAK Server è installato?")
+        raise Errore("autorità di questo server non trovate (certs/files/ca.pem): il TAK Server è installato?")
     accesa = attrezzi.federazione_accesa(imp)
     passo("Le autorità di questo server")
     for c in mie:
@@ -1017,7 +1017,7 @@ def dati(imp) -> int:
 
 def serve_accesa(imp) -> None:
     if not attrezzi.federazione_accesa(imp):
-        raise Errore("la federazione è spenta: prima \"Attiva la federazione\"")
+        raise Errore("la federazione è disattivata: prima \"Attiva la federazione\"")
 
 
 def aggiungi(percorso: str, imp, righe: List[str]) -> int:
@@ -1029,8 +1029,8 @@ def aggiungi(percorso: str, imp, righe: List[str]) -> int:
     controlla_il_tak(posto)
     v = voce(imp)
     if any(s["nome"] == nome for s in v["server"]):
-        raise Errore(f"c'è già un server federato che si chiama \"{nome}\": per cambiarne i canali c'è \"Cambia i canali di "
-                     "un server federato\"; per cambiarne l'autorità, toglilo e aggiungilo di nuovo")
+        raise Errore(f"esiste già un server federato chiamato \"{nome}\": per modificarne i canali c'è \"Modifica i canali di "
+                     "un server federato\"; per cambiarne l'autorità, rimuoverlo e aggiungerlo di nuovo")
     if len(v["server"]) >= attrezzi.FEDERATI_MASSIMI:
         raise Errore(f"ci sono già {attrezzi.FEDERATI_MASSIMI} server federati, il massimo")
     passo("Le autorità dell'altro server")
@@ -1044,12 +1044,12 @@ def aggiungi(percorso: str, imp, righe: List[str]) -> int:
             saltati.append(c)
             continue
         if c.impronta in mie:
-            raise Errore(f"\"{c.nome}\" è l'autorità di questo stesso server: serve quella dell'altro server (il file che ti ha "
-                         "dato il suo amministratore)")
+            raise Errore(f"\"{c.nome}\" è l'autorità di questo stesso server: serve quella dell'altro server (il file fornito "
+                         "dal suo amministratore)")
         if c.impronta in usate:
             raise Errore(f"l'autorità \"{c.nome}\" è già del server federato \"{usate[c.impronta]}\"")
         if c.scaduto():
-            raise Errore(f"l'autorità \"{c.nome}\" è scaduta il {c.data()}: chiedi all'altro server quella di adesso")
+            raise Errore(f"l'autorità \"{c.nome}\" è scaduta il {c.data()}: chiedere all'altro server quella attuale")
         autorita.setdefault(c.impronta, c)
     if not autorita:
         if saltati:
@@ -1075,7 +1075,7 @@ def aggiungi(percorso: str, imp, righe: List[str]) -> int:
     presenti = tak.autorita()
     mancanti = [c.nome for fp, c in autorita.items() if fp not in presenti]
     if mancanti:
-        raise Errore("il TAK Server non ha preso le autorità " + ", ".join(mancanti) + ": nel suo registro c'è il perché")
+        raise Errore("il TAK Server non ha accettato le autorità " + ", ".join(mancanti) + ": il motivo è nel suo registro")
     ok("la federazione si fida delle sue autorità (" + ", ".join(c.nome for c in autorita.values()) + ")")
     for fp in autorita:
         for d in DIREZIONI[direzione]:
@@ -1086,8 +1086,8 @@ def aggiungi(percorso: str, imp, righe: List[str]) -> int:
     if noti:
         for canale in canali:
             if canale not in noti:
-                avviso(f"il canale \"{canale}\" non è tra quelli che il TAK Server conosce adesso: controlla di averlo scritto "
-                       "proprio così (anche le maiuscole)")
+                avviso(f"il canale \"{canale}\" non è tra quelli attualmente noti al TAK Server: verificare di averlo scritto "
+                       "esattamente così (maiuscole comprese)")
     v["server"].append({"nome": nome, "autorita": [{"impronta": fp, "nome": c.nome[:128]} for fp, c in autorita.items()],
                         "canali": canali, "direzione": direzione})
     scrivi_la_voce(percorso, v)
@@ -1129,11 +1129,11 @@ def collegati(percorso: str, imp, righe: List[str]) -> int:
     catena, perche = catena_di(ospite, porta)
     autorita = {a["impronta"] for a in s["autorita"]}
     if not catena:
-        avviso(f"adesso {perche}: scrivo lo stesso il collegamento, e il TAK Server riproverà da solo ogni 30 secondi")
+        avviso(f"al momento {perche}: il collegamento viene comunque registrato, e il TAK Server riproverà automaticamente ogni 30 secondi")
     else:
         foglia = catena[0]
         if not foglia.per_il_nome(ospite):
-            raise Errore(f"il server risponde con il certificato \"{foglia.nome}\": per collegarti devi scrivere proprio quel nome "
+            raise Errore(f"il server risponde con il certificato \"{foglia.nome}\": per il collegamento va indicato esattamente quel nome "
                          "(il TAK Server controlla che l'indirizzo e il nome nel certificato coincidano)")
         if foglia.scaduto():
             raise Errore(f"il certificato di quel server è scaduto il {foglia.data()}: va rinnovato là")
@@ -1142,8 +1142,8 @@ def collegati(percorso: str, imp, righe: List[str]) -> int:
                          "a collegarsi")
         if catena[1].impronta not in autorita and not any(c.impronta in autorita for c in catena[1:]):
             raise Errore(f"il server risponde, ma con un certificato firmato da \"{catena[1].nome}\" (impronta "
-                         f"{corta(catena[1].impronta)}), che non è l'autorità aggiunta per \"{nome}\": controlla di aver "
-                         "preso il file giusto, o che l'indirizzo sia quello del server giusto")
+                         f"{corta(catena[1].impronta)}), che non è l'autorità aggiunta per \"{nome}\": verificare di aver "
+                         "usato il file corretto, e che l'indirizzo sia quello del server corretto")
         ok(f"risponde con il certificato \"{foglia.nome}\", firmato da \"{catena[1].nome}\": è l'autorità aggiunta per \"{nome}\"")
     tak = posto.api()
     passo("Il collegamento")
@@ -1157,13 +1157,13 @@ def collegati(percorso: str, imp, righe: List[str]) -> int:
             tak.togli_uscita(tak_nome)
             ok(f"tolto il collegamento di prima (verso {u.get('address')}:{u.get('port')})")
         elif str(u.get("address") or "").lower() == ospite and int(u.get("port") or 0) == porta:
-            raise Errore(f"c'è già un collegamento verso {ospite}:{porta} con un altro nome (\"{u.get('displayName')}\"): uno basta")
+            raise Errore(f"esiste già un collegamento verso {ospite}:{porta} con un altro nome (\"{u.get('displayName')}\"): ne basta uno")
     else:
         tak.collegati_a(tak_nome, ospite, porta)
-        ok(f"collegamento scritto: verso {ospite}, porta {porta}, federazione versione 2, riprova ogni 30 secondi")
+        ok(f"collegamento registrato: verso {ospite}, porta {porta}, federazione versione 2, nuovo tentativo ogni 30 secondi")
     s["collegamento"] = {"indirizzo": ospite, "porta": porta}
     scrivi_la_voce(percorso, v)
-    nota("aspetto il primo collegamento...")
+    nota("attesa del primo collegamento...")
     trovato: List = []
 
     def collegato() -> bool:
@@ -1171,12 +1171,12 @@ def collegati(percorso: str, imp, righe: List[str]) -> int:
         return stato_di(trovato[0])[0] == "CONNECTED"
     if aspetta(collegato, ATTESA_COLLEGAMENTO):
         in_breve(f"✔ Collegato a \"{nome}\" ({ospite}): passano i canali {', '.join(s['canali'])} ({COME_SI_DICE[s['direzione']]}), "
-                 "per quello che sceglie anche l'altro server.",
-                 "  Se il collegamento cade, il TAK Server riprova da solo ogni 30 secondi.")
+                 "nei limiti scelti anche dall'altro server.",
+                 "  Se il collegamento cade, il TAK Server riprova automaticamente ogni 30 secondi.")
         return 0
     valore, errore = stato_di(trovato[0] if trovato else None)
-    in_breve(f"! Il collegamento verso \"{nome}\" è scritto, ma per ora non riesce: {perche_non_si_collega(errore)}.",
-             "  Il TAK Server riprova da solo ogni 30 secondi: \"Server federati\" dice se ce l'ha fatta.")
+    in_breve(f"! Il collegamento verso \"{nome}\" è registrato, ma per ora non riesce: {perche_non_si_collega(errore)}.",
+             "  Il TAK Server riprova automaticamente ogni 30 secondi: \"Mostra i server federati\" indica l'esito.")
     return 0
 
 
@@ -1229,7 +1229,7 @@ def togli(percorso: str, imp, righe: List[str]) -> int:
     posto = Posto(imp)
     controlla_il_tak(posto)
     tak = posto.api()
-    passo(f"Tolgo \"{nome}\"")
+    passo(f"Rimozione di \"{nome}\"")
     uscite = tak.uscite()
     federati = federati_del_server(s, v, tak.federati(), uscite)
     if uscita_del_server(s, uscite):
@@ -1251,8 +1251,8 @@ def togli(percorso: str, imp, righe: List[str]) -> int:
     v["server"] = [x for x in v["server"] if x["nome"] != nome]
     scrivi_la_voce(percorso, v)
     in_breve(f"✔ \"{nome}\" non è più un server federato: non si collega più, e se ci prova viene respinto.",
-             "  Chi era collegato da quel server è stato scollegato. Sull'altro server resta scritto questo: lo toglie il suo "
-             "amministratore.")
+             "  Gli utenti collegati da quel server sono stati scollegati. Sull'altro server questo resta registrato: lo rimuove "
+             "il suo amministratore.")
     return 0
 
 
@@ -1266,14 +1266,14 @@ def elenco(imp) -> int:
     if accesa:
         bene, perche, _ = federazione_risponde(posto)
         if bene:
-            ok(f"accesa: risponde sulla porta {PORTA_FEDERAZIONE} con il certificato di {posto.nome_server}")
+            ok(f"attiva: risponde sulla porta {PORTA_FEDERAZIONE} con il certificato di {posto.nome_server}")
         else:
             motivo, da_rifare = perche_non_risponde(posto, perche)
             avviso(f"la federazione non risponde: {motivo}"
-                   + (". Rimedio: nella pagina del TAK Server, Manutenzione, \"Aggiorna l'installazione\": rifà il suo "
-                      "contenitore con la porta (il TAK Server riparte una volta)" if da_rifare else ""))
+                   + (". Rimedio: nella pagina del TAK Server, Manutenzione, \"Aggiorna l'installazione\": ricostruisce il suo "
+                      "contenitore con la porta (il TAK Server si riavvia una volta)" if da_rifare else ""))
     else:
-        nota("spenta: i server qui sotto restano scritti, ma non si collegano")
+        nota("disattivata: i server qui sotto restano registrati, ma non si collegano")
     autorita, uscite, attivi, federati = tak.autorita(), tak.uscite(), tak.collegamenti_attivi(), tak.federati()
     righe = []
     conosciute = set()
@@ -1291,7 +1291,7 @@ def elenco(imp) -> int:
             voluti = {d: (set(s["canali"]) if d in DIREZIONI[s["direzione"]] else set()) for d in ("INBOUND", "OUTBOUND")}
             if ci_sono != voluti:
                 avviso(f"\"{s['nome']}\": nel TAK Server i canali dell'autorità \"{a['nome']}\" non sono quelli scelti qui "
-                       "(cambiati dalla pagina di amministrazione?): premi \"Modifica i canali di un server federato\"")
+                       "(modificati dalla pagina di amministrazione?): premere \"Modifica i canali di un server federato\"")
         nota(f"canali: {', '.join(s['canali'])} ({COME_SI_DICE[s['direzione']]})")
         suoi = federati_del_server(s, v, federati, uscite)
         attivi_suoi = [c for c in attivi if any(str(c.get("federateId") or "") == str(f.get("id") or "") for f in suoi)]
@@ -1315,8 +1315,8 @@ def elenco(imp) -> int:
         nomi_certificati = sorted({str(f.get("name") or "?") for f in suoi})
         if len(nomi_certificati) > 1:
             avviso(f"\"{s['nome']}\": si sono presentati {len(nomi_certificati)} certificati diversi ({', '.join(nomi_certificati)}). "
-                   "Dovrebbe essercene uno, quello del suo server (due, dopo un rinnovo): se uno non lo riconosci, togli il "
-                   "server federato e aggiungilo di nuovo")
+                   "Dovrebbe essercene uno, quello del suo server (due, dopo un rinnovo): se uno non è riconosciuto, rimuovere il "
+                   "server federato e aggiungerlo di nuovo")
     conosciute.add(impronta_del_segnaposto(posto))      # il segnaposto della federazione: lo mette lo stack
     estranee = [x for fp, x in autorita.items() if fp not in conosciute]
     uscite_estranee = [u for u in uscite if u.get("displayName") not in {nome_per_il_tak(s["nome"]) for s in v["server"]}]
@@ -1330,8 +1330,8 @@ def elenco(imp) -> int:
                "lo stack non li conosce e non li tocca")
     if not v["server"]:
         righe.append("  Nessun server federato: \"Aggiungi un server federato\".")
-    stato = "accesa" if accesa else "spenta"
-    in_breve(f"{'✔' if accesa else ' '} Federazione {stato}: {len(v['server'])} server federati, {collegati_adesso} collegati adesso.",
+    stato = "attiva" if accesa else "disattivata"
+    in_breve(f"{'✔' if accesa else ' '} Federazione {stato}: {len(v['server'])} server federati, {collegati_adesso} collegati ora.",
              *righe)
     return 0
 
@@ -1339,11 +1339,11 @@ def elenco(imp) -> int:
 def stato(imp) -> int:
     """Il controllo del modulo: la federazione e' scritta nella configurazione e risponde sulla sua porta."""
     if not attrezzi.federazione_accesa(imp):
-        print("federazione spenta")
+        print("federazione disattivata")
         return 1
     posto = Posto(imp)
     if not federazione_nella_configurazione(posto):
-        print("nella configurazione del TAK Server la federazione è spenta: premi \"Attiva la federazione\"")
+        print("nella configurazione del TAK Server la federazione è disattivata: premere \"Attiva la federazione\"")
         return 1
     bene, perche, _ = federazione_risponde(posto)
     if not bene:
@@ -1353,9 +1353,9 @@ def stato(imp) -> int:
     quanti = len(voce(imp)["server"])
     try:
         attivi = len(posto.api().collegamenti_attivi())
-        print(f"federazione accesa: {quanti} server federati, {attivi} collegamenti attivi")
+        print(f"federazione attiva: {quanti} server federati, {attivi} collegamenti attivi")
     except Errore:
-        print(f"federazione accesa: {quanti} server federati")
+        print(f"federazione attiva: {quanti} server federati")
     return 0
 
 

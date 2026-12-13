@@ -11,11 +11,11 @@ coda della console e dagli stessi controlli della pagina.
 
 1. `installa.sh` senza domande (`TAKIT_SENZA_DOMANDE=1`), con i **certificati interni** (`"certificati": "interni"`
    nel file dell'impianto): il nome `prova.test` non esiste su internet.
-2. "Guarda il collegamento a internet": deve accorgersi che da fuori questa macchina non si raggiunge.
+2. "Verifica il collegamento a internet": deve accorgersi che dall'esterno questa macchina non si raggiunge.
 3. Ingresso e login unico installati dalla coda della console. Il registro mostra da quale versione sono partiti
    (dal 4/12/2026 l'ultima pubblicata e assestata, chiesta davvero a GitHub, o quella di riserva con il perché).
 4. Backup attivato, fatto e verificato; giro di sorveglianza senza errori.
-5. "Rimetti un backup": dopo il backup si lascia un segno nel database del login, e dopo il ripristino non deve
+5. "Ripristina un backup": dopo il backup si lascia un segno nel database del login, e dopo il ripristino non deve
    esserci più.
 6. Collaudo, che deve passare.
 7. **Il modulo Collegamento con un relay finto**: un contenitore sulla stessa macchina, con un suo indirizzo e SSH
@@ -29,10 +29,10 @@ coda della console e dagli stessi controlli della pagina.
    righe e finire senza errori.
 9. "Scollega il relay"; rapporto per l'assistenza, stampato nel registro.
 10. **La posta del login** (dal 5/12/2026, `2.2.0`): un fornitore di posta finto (Mailpit, che tiene le email e le fa
-    leggere) con un certificato firmato da un'autorità finta, di cui la macchina si fida. "Imposta la posta" dal
+    leggere) con un certificato firmato da un'autorità finta, di cui la macchina si fida. "Configura la posta" dal
     pulsante vero; la console deve rifare da sola l'installazione del login, e il login deve dire che non riconosce
     chi ha firmato il certificato (Authentik lo controlla davvero) e mostrare "Password dimenticata?". Poi i suoi
-    contenitori si fidano dell'autorità finta: "Manda un'email di prova dal login" deve consegnare, e
+    contenitori si fidano dell'autorità finta: "Invia un'email di prova dal login" deve consegnare, e
     `prove/recupero_password.py` percorre "Password dimenticata?" come una persona (email in italiano, "Continua",
     collegamento che vale una volta, password debole rifiutata, password nuova scritta, utente disattivato che resta
     disattivato, nome che non c'è senza email). Alla fine: nel rapporto non c'è la chiave della posta.
@@ -40,9 +40,10 @@ coda della console e dagli stessi controlli della pagina.
     `prove/secondo_fattore.py` entra dalla pagina del login come una persona, legge il segreto dal QR e calcola i
     codici come l'app del telefono. akadmin deve configurare il codice, poi entra solo con il codice giusto; un utente
     che non amministra entra con la sola password, e dopo cinque password sbagliate il login si ferma per lui (per
-    akadmin no). Poi i pulsanti: "Togli il codice di un utente" (akadmin ne riconfigura uno), "Spegni" (akadmin
-    entra con la sola password), "Riaccendi" (il codice torna obbligatorio).
-12. **L'elenco risponde dalla sua memoria, e Authentik 2026.11** (dal 9/12/2026, `2.3.1`): "Controlla l'elenco" deve
+    akadmin no). Poi i pulsanti: "Rimuovi il codice di un utente" (akadmin ne riconfigura uno), "Disattiva il codice per gli
+    amministratori" (akadmin entra con la sola password), "Riattiva il codice per gli amministratori" (il codice torna
+    obbligatorio).
+12. **L'elenco risponde dalla sua memoria, e Authentik 2026.11** (dal 9/12/2026, `2.3.1`): "Controlla l'elenco di utenti e gruppi" deve
     dire che l'elenco risponde dalla memoria con il tempo misurato di un controllo rifatto, e nel registro
     dell'elenco non deve esserci "skipping bind cache". Verso la fine il login, partito dalla 2026.8, sale alla
     2026.11 per la strada di chi amministra ("Prova la versione nuova su una copia", poi "Aggiorna alla versione
@@ -55,7 +56,7 @@ coda della console e dagli stessi controlli della pagina.
 ## Che cosa non può provare
 
 Resta sul laboratorio vero (`lab.takit.org`), a mano: certificato pubblico e arruolamento con un telefono,
-spegnimento brusco e riavvio, allarme da fuori.
+spegnimento brusco e riavvio, allarme esterno.
 
 Manca ancora: TAK Server e portale (quindi anche la posta del portale). Serve il pacchetto di tak.gov in un deposito privato (non nel repository) e una
 chiave di sola lettura nei segreti di GitHub, messa da chi amministra: mai in una conversazione.
@@ -85,7 +86,7 @@ I due segni contano anche se scritti nel corpo del messaggio.
 ## Misure (2/12/2026)
 
 Macchina di GitHub: 2 processori, 7,8 GB di memoria, 16 GB di disco liberi all'arrivo e 41 dopo aver tolto programmi
-che lo stack non usa. Installare il login: tre minuti. "Rimetti un backup" di ingresso e login: 53 secondi.
+che lo stack non usa. Installare il login: tre minuti. "Ripristina un backup" di ingresso e login: 53 secondi.
 
 ## Misure (4/12/2026, giro 47308158360 sul commit `05b98c3`)
 

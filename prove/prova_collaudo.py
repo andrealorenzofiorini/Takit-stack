@@ -91,12 +91,12 @@ class Verdetto(unittest.TestCase):
         self.assertEqual(collaudo.poche(no[:2], guarda[:3]), no[:2] + guarda[:3])
         self.assertEqual(collaudo.poche([], guarda[:6]), guarda[:6])
         self.assertEqual(collaudo.poche(no[:5], []), no[:5])
-        self.assertEqual(collaudo.poche(no, guarda), no[:4] + ["✖ e altre 8 cose che non vanno (sono nei dettagli e nel file)",
-                                                              "! 9 cose da guardare (nei dettagli e nel file)"])
-        self.assertEqual(collaudo.poche(no[:3], guarda), no[:3] + guarda[:2] + ["! e altre 7 cose da guardare (nei dettagli e nel file)"])
+        self.assertEqual(collaudo.poche(no, guarda), no[:4] + ["✖ e altre 8 anomalie (nei dettagli e nel file)",
+                                                              "! 9 punti da verificare (nei dettagli e nel file)"])
+        self.assertEqual(collaudo.poche(no[:3], guarda), no[:3] + guarda[:2] + ["! e altri 7 punti da verificare (nei dettagli e nel file)"])
         self.assertEqual(collaudo.poche(no[:5], guarda[:1]), no[:5] + guarda[:1])
-        self.assertEqual(collaudo.poche(no[:5], guarda[:2])[-1], "! 2 cose da guardare (nei dettagli e nel file)")
-        self.assertEqual(collaudo.poche([], guarda[:7])[-1], "! e altre 2 cose da guardare (nei dettagli e nel file)")
+        self.assertEqual(collaudo.poche(no[:5], guarda[:2])[-1], "! 2 punti da verificare (nei dettagli e nel file)")
+        self.assertEqual(collaudo.poche([], guarda[:7])[-1], "! e altri 2 punti da verificare (nei dettagli e nel file)")
         for quante_no in range(14):
             for quante_guarda in range(11):
                 self.assertLessEqual(len(collaudo.poche(no[:quante_no], guarda[:quante_guarda])), 6, (quante_no, quante_guarda))
@@ -154,7 +154,7 @@ class IlCollaudo(Banco):
         self.assertFalse(os.path.exists(os.path.join(self.dati, "NON-DOVEVA-PARTIRE")))
         # il verdetto, in poche righe
         breve = testo[testo.index("== In breve"):]
-        self.assertIn("ERRORE: collaudo NON passato: 1 cosa non va (2 prove passate su 3).", breve)
+        self.assertIn("ERRORE: collaudo NON superato: 1 anomalia (2 prove superate su 3).", breve)
         self.assertIn("✖ Posta finta: Manda una prova: ERRORE: il fornitore rifiuta il nome utente.", breve)
         self.assertIn("! Posta finta: Guarda le scadenze: Il certificato scade tra 40 giorni.", breve)
         self.assertIn("Il file con tutti i dettagli si scarica qui sotto", breve)
@@ -163,8 +163,8 @@ class IlCollaudo(Banco):
         self.assertIn("-- Posta finta: Manda una prova\n✖ NON passata", testo)
         self.assertIn("-- Posta finta: Guarda le scadenze\n✔ passata", testo)
         self.assertIn("✔ Pagina", testo[testo.index("== I moduli rispondono?"):testo.index("== Il server")])
-        self.assertIn("La sorveglianza non ha ancora fatto un giro", testo)
-        self.assertIn("Rimettere un backup", testo[testo.index("== Quello che il collaudo non può provare da solo"):])
+        self.assertIn("La sorveglianza non ha ancora eseguito alcun controllo", testo)
+        self.assertIn("Ripristinare un backup", testo[testo.index("== Prove manuali, fuori dal collaudo"):])
         # il file ha tutto quello che le prove hanno scritto, senza i segreti; il risultato della console solo il riassunto
         with open(file, encoding="utf-8") as f:
             intero = f.read()
@@ -189,10 +189,10 @@ class IlCollaudo(Banco):
         codice, testo = self.collauda(imp)
         self.assertEqual(codice, 0, testo)
         breve = testo[testo.index("== In breve"):]
-        self.assertIn("✔ Collaudo passato: un modulo risponde, 3 prove passate su 3.", breve)
+        self.assertIn("✔ Collaudo superato: un modulo risponde, 3 prove superate su 3.", breve)
         self.assertIn("! Ingresso nel server dal terminale: si entra con una password", breve)
         self.assertNotIn("si scarica qui sotto", breve)                  # lanciato a mano, senza la console: nessun file
-        self.assertIn("✔ 1 controlli a posto su 2", testo)
+        self.assertIn("✔ 1 controlli superati su 2", testo)
 
     def test_un_modulo_che_non_risponde_e_un_controllo_del_server_in_errore_non_passano(self):
         moduli, grezzi = self.stack(porta_chiusa())
@@ -203,7 +203,7 @@ class IlCollaudo(Banco):
         codice, testo = self.collauda(imp)
         self.assertEqual(codice, 1, testo)
         breve = testo[testo.index("== In breve"):]
-        self.assertIn("collaudo NON passato: 2 cose non vanno (3 prove passate su 3)", breve)
+        self.assertIn("collaudo NON superato: 2 anomalie (3 prove superate su 3)", breve)
         self.assertIn("✖ Pagina: ", breve)
         self.assertIn("✖ Spazio sul disco: usato il 96%", breve)
 
@@ -246,11 +246,11 @@ class DallaConsole(unittest.TestCase):
         # un allarme da fuori mai impostato e' una cosa da fare, non una cosa rotta: non fa fallire il collaudo
         self.assertIn("-- Sorveglianza: Prova l'allarme esterno\n✔ passata", testo)
         self.assertIn("   ! Allarme esterno non configurato", testo)
-        self.assertIn("! e altre 2 cose da guardare (nei dettagli e nel file)", testo[testo.index("== In breve"):])
+        self.assertIn("! e altri 2 punti da verificare (nei dettagli e nel file)", testo[testo.index("== In breve"):])
         self.assertIn("! Posta di servizio non è in uso su questo server.", testo)
         self.assertIn("! Backup non è in uso su questo server.", testo)
         self.assertNotIn("ICARO", testo)                   # un aggiuntivo che qui non si usa non e' una cosa da dire
-        self.assertNotIn("TAK Server", testo[testo.index("== Le prove dei moduli"):testo.index("== Quello che il collaudo")])
+        self.assertNotIn("TAK Server", testo[testo.index("== Le prove dei moduli"):testo.index("== Prove manuali, fuori dal collaudo")])
         # con "consegna.sempre" il file c'e' anche se il pulsante e' finito con un errore
         self.assertEqual(esito["consegna"]["nome"], "takit-collaudo.txt")
         self.assertIn("✔ takit-collaudo.txt è pronto: si scarica una volta sola, entro 30 minuti.", testo)

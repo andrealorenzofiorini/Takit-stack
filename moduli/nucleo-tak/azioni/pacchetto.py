@@ -246,7 +246,7 @@ def docker(posto: Posto, *argomenti: str, attesa: int = 300) -> Tuple[int, str]:
     except subprocess.TimeoutExpired:
         return 124, "Docker non ha risposto in tempo"
     except OSError as e:
-        return 127, f"non riesco a lanciare Docker: {e.strerror}"
+        return 127, f"impossibile avviare Docker: {e.strerror}"
 
 
 def stato_contenitore(posto: Posto, contenitore: str) -> str:
@@ -276,7 +276,7 @@ def lancia_rientrato(posto: Posto, comando: List[str]) -> int:
     try:
         p = subprocess.Popen(comando, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     except OSError as e:
-        print(f"    ERRORE: non riesco a lanciare {os.path.basename(comando[1] if len(comando) > 1 else comando[0])}: "
+        print(f"    ERRORE: impossibile avviare {os.path.basename(comando[1] if len(comando) > 1 else comando[0])}: "
               f"{e.strerror}", flush=True)
         return 127
     for riga in iter(p.stdout.readline, b""):
@@ -356,7 +356,7 @@ def aspetta_la_versione(posto: Posto, versione: str, fino: float, inizio: float)
         if fermo >= 3:
             return False, "il contenitore del TAK Server si è fermato"
         if time.monotonic() - detto >= 60:
-            nota(f"aspetto ancora ({minuti(int((time.monotonic() - inizio) // 60))}): {perche}")
+            nota(f"attesa in corso ({minuti(int((time.monotonic() - inizio) // 60))}): {perche}")
             detto = time.monotonic()
         time.sleep(max(0.0, min(PAUSA, fino - time.monotonic())))
 
@@ -376,7 +376,7 @@ def il_volume(posto: Posto) -> Tuple[str, str]:
     codice, uscita = docker(posto, "volume", "inspect", "-f", "{{.Mountpoint}}", volume, attesa=60)
     dove = uscita.strip()
     if codice != 0 or not dove.startswith("/") or not os.path.isdir(dove):
-        raise Errore(f"non trovo i dati del database del TAK Server (volume {volume})")
+        raise Errore(f"dati del database del TAK Server non trovati (volume {volume})")
     return volume, dove
 
 
@@ -497,7 +497,7 @@ def configura(posto: Posto, cartella: str) -> None:
         attrezzi.togli(posto.da_riavviare)
     rientra((r.stdout or "") + (r.stderr or ""), posto)
     if r.returncode != 0:
-        raise Errore("non sono riuscito a scrivere la configurazione nel pacchetto nuovo (il motivo è qui sopra)")
+        raise Errore("impossibile scrivere la configurazione nel nuovo pacchetto (il motivo è indicato qui sopra)")
 
 
 def costruisci(posto: Posto, cartella: str, immagine: str, file: str, etichetta: str, detto: str, tempo: float) -> None:
@@ -508,9 +508,9 @@ def costruisci(posto: Posto, cartella: str, immagine: str, file: str, etichetta:
     comando = [posto.docker, "build", "--progress=plain", "--pull", "--no-cache", "-t", f"{immagine}:{etichetta}",
                "-f", file, "."]
     fine = time.monotonic() + tempo
-    troppo = Errore(f"costruire {detto} ci mette troppo: non resterebbe il tempo per accendere la versione nuova e, se "
-                    "serve, tornare indietro, entro il tempo del pulsante. Di solito è la rete del server, lenta in quel "
-                    "momento: riprova più tardi")
+    troppo = Errore(f"la costruzione di {detto} richiede troppo tempo: non resterebbe il tempo per avviare la nuova versione e, se "
+                    "necessario, tornare indietro entro il tempo del pulsante. Di solito la causa è la rete del server, lenta "
+                    "in quel momento: riprovare più tardi")
 
     def prova() -> bool:
         resta = fine - time.monotonic()
@@ -523,14 +523,14 @@ def costruisci(posto: Posto, cartella: str, immagine: str, file: str, etichetta:
             except subprocess.TimeoutExpired:
                 raise troppo
             except OSError as e:
-                f.write(f"non riesco a lanciare Docker: {e.strerror}\n")
+                f.write(f"impossibile avviare Docker: {e.strerror}\n")
                 return False
 
     if prova():
         return
     corretti = pt.rimedi(registro, [os.path.join(cartella, file)])
     if corretti:
-        nota("la costruzione si è fermata su un guaio noto: lo correggo e riprovo")
+        nota("la costruzione si è fermata su un problema noto: correzione e nuovo tentativo")
         for c in corretti:
             nota(f"corretto {c}")
         shutil.copy(registro, registro + ".primo-tentativo")
@@ -540,7 +540,7 @@ def costruisci(posto: Posto, cartella: str, immagine: str, file: str, etichetta:
         coda = f.readlines()[-40:]
     print(f"  ultime righe della costruzione (il resto è in {registro}):", flush=True)
     rientra("".join(coda), posto)
-    raise Errore(f"non sono riuscito a costruire {detto}")
+    raise Errore(f"impossibile costruire {detto}")
 
 
 def segna_corrente(posto: Posto, etichetta: str) -> bool:
@@ -575,7 +575,7 @@ def rimetti_il_database(copia: str, dove: str) -> None:
         togli_tutto(os.path.join(dove, voce))
     r = subprocess.run(["cp", "-a", copia + "/.", dove], capture_output=True, text=True)
     if r.returncode != 0:
-        raise Errore(f"non riesco a rimettere i dati del database: {(r.stderr or r.stdout).strip()[:200]}")
+        raise Errore(f"impossibile ripristinare i dati del database: {(r.stderr or r.stdout).strip()[:200]}")
 
 
 def dopo_lo_scambio(posto: Posto) -> None:
@@ -599,7 +599,7 @@ class Avvisi:
             try:
                 b.__enter__()
             except copie.Occupato:
-                raise Errore("una copia o un ripristino sono in corso: riprova quando hanno finito")
+                raise Errore("un backup o un ripristino sono in corso: riprovare al termine")
             self.blocco = b
         adesso = int(time.time())
         if salute.pausa_fino(self.imp) < adesso + PAUSA_AVVISI:
@@ -629,19 +629,19 @@ def fai_il_backup(posto: Posto) -> str:
     backup su questo server non sono impostati)."""
     imp = posto.imp
     if not imp.copie:
-        avviso("Su questo server i backup non sono impostati: vado avanti, e per tornare indietro resta la copia del "
-               "database che faccio a TAK Server fermo.")
+        avviso("Su questo server i backup non sono configurati: l'aggiornamento prosegue, e per tornare indietro resta la "
+               "copia del database eseguita a TAK Server fermo.")
         return ""
-    titolo("Backup di com'è adesso")
+    titolo("Backup dello stato attuale")
     da = int(time.time()) - 1
     lancia_rientrato(posto, [sys.executable, os.path.join(STRUMENTI, "copie.py"), "copia", "--impianto", imp.file])
     esito = attrezzi.leggi_json(imp.p("copie.json"))
     if not (isinstance(esito, dict) and int(esito.get("quando") or 0) >= da and esito.get("riuscita")
             and isinstance(esito.get("file"), str) and esito["file"]):
-        raise Errore("il backup di prima non è riuscito (il motivo è qui sopra): senza un backup non comincio")
+        raise Errore("backup preliminare non riuscito (il motivo è qui sopra): senza un backup l'operazione non viene avviata")
     if not esito.get("completa"):
-        avviso("Il backup è incompleto (qui sopra che cosa manca): vado avanti, perché per tornare indietro resta anche "
-               "la copia del database che faccio a TAK Server fermo.")
+        avviso("Backup incompleto (qui sopra i dati mancanti): l'aggiornamento prosegue, perché per tornare indietro resta "
+               "anche la copia del database eseguita a TAK Server fermo.")
     nome = esito["file"]
     return nome[:-len(".tar.gz.gpg")] if nome.endswith(".tar.gz.gpg") else nome
 
@@ -710,28 +710,28 @@ def torna_a_prima(posto: Posto, verso: dict, diario: dict, orologio: Orologio) -
     pacchetto_di_prima, database_di_prima = os.path.join(base, "pacchetto"), os.path.join(base, "database")
     diario["fase"] = "ritorno"
     scrivi_il_diario(posto, diario)
-    nota("fermo il TAK Server...")
+    nota("arresto del TAK Server...")
     if not ferma(posto):
-        return False, "non riesco a fermare il TAK Server"
+        return False, "impossibile fermare il TAK Server"
     if diario.get("avviato"):
         # la versione nuova e' partita: puo' aver cambiato il database, che torna quello copiato prima dello scambio
         if not os.path.isdir(database_di_prima):
-            return False, f"manca la copia del database di prima ({database_di_prima})"
-        nota("rimetto i dati del database com'erano...")
+            return False, f"manca la copia precedente del database ({database_di_prima})"
+        nota("ripristino dei dati precedenti del database...")
         rimetti_il_database(database_di_prima, diario["dati"])
-        ok("database di prima")
+        ok("database precedente")
     if os.path.isdir(posto.aperto) and etichetta_di(posto.aperto) != verso["etichetta"]:
         togli_tutto(posto.tolto)
         os.rename(posto.aperto, posto.tolto)
     if not os.path.isdir(posto.aperto) and os.path.isdir(pacchetto_di_prima):
         os.rename(pacchetto_di_prima, posto.aperto)
     if not os.path.isdir(posto.aperto) or etichetta_di(posto.aperto) != verso["etichetta"]:
-        return False, "non trovo più la cartella del pacchetto di prima"
-    ok(f"pacchetto di prima: {verso['nome']}")
+        return False, "cartella del pacchetto precedente non più presente"
+    ok(f"pacchetto precedente: {verso['nome']}")
     if not segna_corrente(posto, verso["etichetta"]):
-        nota("le immagini di prima non ci sono più: le rifà la preparazione (qualche minuto in più)")
+        nota("le immagini precedenti non sono più presenti: vengono rigenerate durante la preparazione (qualche minuto in più)")
     dopo_lo_scambio(posto)
-    nota("riaccendo il TAK Server...")
+    nota("riavvio del TAK Server...")
     inizio = time.monotonic()
     fino = min(inizio + ATTESA_RITORNO, orologio.fine - 60)
     codice = accendi(posto)
@@ -753,23 +753,23 @@ def controlla(posto: Posto) -> dict:
         raise Errore("il TAK Server non è installato su questo server: prima va installato dalla sua pagina")
     if os.path.exists(posto.tentativo):
         raise Errore(f"c'è la copia di sicurezza di un aggiornamento ({posto.tentativo}) senza il suo diario: potrebbe "
-                     "essere l'unica copia di una versione che funzionava, e non la tocco. Va guardata a mano: \"Prepara "
+                     "essere l'unica copia di una versione funzionante, e non viene modificata. Va verificata manualmente: \"Prepara "
                      "un rapporto per l'assistenza\" (pagina Sistema)")
     zip_nuovo = posto.caricato()
     if not zip_nuovo:
-        raise Errore("non c'è un pacchetto caricato: prima carica quello nuovo, scaricato da tak.gov, nel riquadro "
+        raise Errore("nessun pacchetto caricato: caricare prima quello nuovo, scaricato da tak.gov, nel riquadro "
                      "\"Pacchetto di TAK Server\" di questa pagina")
     da_nome, a_nome = leggi(os.path.join(posto.aperto, ".pacchetto")), os.path.basename(zip_nuovo)[:-len(".zip")]
     da_v, a_v = pt.versione_aperta(posto.aperto), pt.versione_del_pacchetto(zip_nuovo)
     if not pt.chiave(da_v):
-        raise Errore("non riesco a leggere la versione del pacchetto in uso (tak/version.txt): senza, non so se quello "
-                     "caricato è più nuovo")
+        raise Errore("impossibile leggere la versione del pacchetto in uso (tak/version.txt): senza, non si può stabilire se "
+                     "quello caricato è più recente")
     if not pt.chiave(a_v):
-        raise Errore("non riesco a leggere la versione del pacchetto caricato (tak/version.txt): senza, non so se è più "
-                     "nuovo di quello in uso")
+        raise Errore("impossibile leggere la versione del pacchetto caricato (tak/version.txt): senza, non si può stabilire se è "
+                     "più recente di quello in uso")
     if pt.chiave(a_v) < pt.chiave(da_v):
         raise Errore(f"il pacchetto caricato ({a_v}) è più vecchio di quello in uso ({da_v}): un database già aggiornato "
-                     "non torna indietro. Per tornare alla versione di prima di un aggiornamento c'è \"Torna al "
+                     "non torna indietro. Per tornare alla versione precedente a un aggiornamento c'è \"Torna al "
                      "pacchetto di prima\"")
     rifai = pt.chiave(a_v) == pt.chiave(da_v)
     try:
@@ -786,11 +786,11 @@ def controlla(posto: Posto) -> dict:
     files = posto.files(posto.aperto)
     if not all(os.path.isfile(os.path.join(files, f)) for f in ("takit-servizi.pem", "takit-servizi.key", "ca.pem")):
         raise Errore("manca il certificato con cui lo stack parla al TAK Server (takit-servizi): senza, dopo non potrei "
-                     "controllare che la versione nuova risponda. Prima premi \"Aggiorna l'installazione\" (Manutenzione)")
+                     "controllare che la versione nuova risponda. Prima premere \"Aggiorna l'installazione\" (Manutenzione)")
     # si parte da un TAK Server che funziona: dopo, si deve poter capire se la versione nuova va, e tornare a una che va
     if not (acceso(posto, SERVER) and acceso(posto, DATABASE)):
-        raise Errore("il TAK Server non è acceso: si aggiorna un TAK Server che funziona, così se la versione nuova non va "
-                     "si torna a una che va. Accendilo, poi riprova")
+        raise Errore("il TAK Server non è acceso: si aggiorna solo un TAK Server funzionante, così, se la nuova versione non "
+                     "funziona, si torna a una che funziona. Avviarlo, poi riprovare")
     pronto, perche = risponde_con(posto, da_v)
     if not pronto:
         raise Errore(f"prima di cominciare il TAK Server deve rispondere con la sua versione, e invece {perche}: dopo "
@@ -798,7 +798,7 @@ def controlla(posto: Posto) -> dict:
     volume, dati = il_volume(posto)
     pg = postgres_dei_dati(dati)
     if not pg:
-        raise Errore(f"nei dati del database ({dati}) non trovo la versione di PostgreSQL")
+        raise Errore(f"nei dati del database ({dati}) manca la versione di PostgreSQL")
     # lo spazio: mentre si prepara e a TAK Server fermo. Il punto di ritorno resta finche' l'aggiornamento non e' riuscito
     da_tak = os.path.join(posto.aperto, "tak")
     quali = da_portare(da_tak, nel_nuovo)
@@ -816,11 +816,11 @@ def controlla(posto: Posto) -> dict:
             if spazio_docker < SPAZIO_IMMAGINI:
                 raise Errore(f"dove Docker tiene le immagini ({radice_docker}) ci sono {grandezza(spazio_docker)} liberi: "
                              f"per costruire quelle nuove ne servono almeno {grandezza(SPAZIO_IMMAGINI)}. \"Libera spazio "
-                             "sul disco\" nella pagina Sistema, poi riprova")
+                             "sul disco\" nella pagina Sistema, poi riprovare")
     if spazio < pacchetto + immagini + MARGINE:
         raise Errore(f"sul disco ci sono {grandezza(spazio)} liberi, e per preparare la versione nuova ne servono "
                      f"{grandezza(pacchetto + immagini + MARGINE)}. \"Libera spazio sul disco\" nella pagina Sistema, "
-                     "poi riprova")
+                     "poi riprovare")
     al_fermo = spazio + occupa(posto.tolto)
     if al_fermo < pacchetto + immagini + db + MARGINE:
         ritorno = punto_di_ritorno(posto)
@@ -828,19 +828,19 @@ def controlla(posto: Posto) -> dict:
                      f"il pacchetto nuovo, le sue immagini e la copia del database ({grandezza(db)}) per tornare indietro"
                      + (f". Il punto di ritorno di adesso (la {ritorno['versione']}, {grandezza(occupa(posto.prima))}) resta "
                         "finché l'aggiornamento non è riuscito" if ritorno else "")
-                     + ". \"Libera spazio sul disco\" nella pagina Sistema, poi riprova; se non basta, il disco va ingrandito")
+                     + ". \"Libera spazio sul disco\" nella pagina Sistema, poi riprovare; se non basta, il disco va ingrandito")
     if imp.copie:
         import copie
         try:
             with copie.blocco(imp):
                 pass
         except copie.Occupato:
-            raise Errore("una copia o un ripristino sono in corso: riprova quando hanno finito")
+            raise Errore("un backup o un ripristino sono in corso: riprovare al termine")
     etichetta = a_nome
     if rifai or a_nome == etichetta_di(posto.aperto):
         etichetta = f"{a_nome[:100]}-r{time.strftime('%Y%m%d%H%M%S')}"
     if not RE_ETICHETTA.match(etichetta):
-        raise Errore(f"il nome del pacchetto caricato ({a_nome}) non va bene per le immagini: caricalo con il nome che "
+        raise Errore(f"il nome del pacchetto caricato ({a_nome}) non è valido per le immagini: caricarlo con il nome che "
                      "ha su tak.gov")
     return {"modo": "rifai" if rifai else "aggiorna", "volume": volume, "dati": dati, "postgres": pg, "grandezza_db": db,
             "quali": quali,
@@ -860,11 +860,11 @@ def aggiorna(imp) -> int:
     try:
         piano = controlla(posto)
     except Errore as e:
-        breve([f"ERRORE: {maiuscola(str(e))}. Non ho cambiato niente."])
+        breve([f"ERRORE: {maiuscola(str(e))}. Nessuna modifica."])
         return 2
     da, a = piano["da"], piano["a"]
     if piano["modo"] == "rifai":
-        ok(f"il pacchetto caricato è quello in uso ({da['versione']}): rifaccio le immagini da capo, con gli ultimi "
+        ok(f"il pacchetto caricato è quello in uso ({da['versione']}): le immagini vengono ricostruite da zero, con gli ultimi "
            "aggiornamenti di sicurezza del loro sistema operativo")
     else:
         ok(f"dalla {da['versione']} alla {a['versione']} (pacchetto {a['nome']})")
@@ -872,7 +872,7 @@ def aggiorna(imp) -> int:
     try:
         backup = fai_il_backup(posto)
     except Errore as e:
-        breve([f"ERRORE: {maiuscola(str(e))}. Non ho cambiato niente."])
+        breve([f"ERRORE: {maiuscola(str(e))}. Nessuna modifica."])
         return 1
     diario = {"fase": "preparazione", "modo": piano["modo"], "inizio": int(time.time()), "volume": piano["volume"],
               "dati": piano["dati"], "da": da, "a": {k: a[k] for k in ("nome", "versione", "etichetta")},
@@ -899,9 +899,9 @@ def aggiorna(imp) -> int:
         if orologio.restano() - dopo < 15 * 60:
             raise Errore("non resta abbastanza tempo per costruire le immagini nuove e poi, entro il tempo del pulsante, "
                          "accendere la versione nuova e, se serve, tornare indietro (il backup ci ha messo molto). "
-                         "Riprova; se succede di nuovo, \"Prepara un rapporto per l'assistenza\" (pagina Sistema)")
+                         "Riprovare; se si ripete, \"Prepara un rapporto per l'assistenza\" (pagina Sistema)")
         for immagine, file, detto in IMMAGINI:
-            nota(f"costruisco {detto} (può volerci una decina di minuti)...")
+            nota(f"costruzione di {detto} (può richiedere una decina di minuti)...")
             costruisci(posto, posto.nuovo, immagine, file, a["etichetta"], detto, orologio.restano() - dopo)
             ok(f"{detto}: costruita")
         pg_nuovo = postgres_dell_immagine(posto, f"takit/tak-db:{a['etichetta']}")
@@ -912,11 +912,11 @@ def aggiorna(imp) -> int:
         ok(f"stesso PostgreSQL dei dati di adesso ({pg_nuovo})")
         if orologio.restano() < dopo:
             raise Errore("la preparazione ha richiesto troppo tempo: non resterebbe quello per accendere la versione "
-                         "nuova e, se serve, tornare indietro entro il tempo del pulsante. Riprova più tardi")
+                         "nuova e, se necessario, tornare indietro entro il tempo del pulsante. Riprovare più tardi")
     except (Errore, OSError, ValueError, zipfile.BadZipFile) as e:
         togli_la_preparazione(posto, diario)
         breve([f"ERRORE: {maiuscola(str(e))}.",
-               "  Il TAK Server non è stato toccato: ha continuato a lavorare con la versione di prima."])
+               "  Il TAK Server non è stato modificato: ha continuato a funzionare con la versione precedente."])
         return 1
 
     # 2. Lo scambio e l'accensione, a TAK Server fermo
@@ -939,7 +939,7 @@ def _annulla_prima_dello_scambio(posto: Posto, diario: dict, perche: str) -> int
     togli_tutto(posto.tentativo)
     riaccendi_com_era(posto)
     togli_la_preparazione(posto, diario)
-    breve([f"ERRORE: {maiuscola(perche)}.", "  Non ho cambiato niente: ho riacceso il TAK Server com'era."])
+    breve([f"ERRORE: {maiuscola(perche)}.", "  Nessuna modifica: il TAK Server è stato riavviato com'era."])
     return 1
 
 
@@ -949,22 +949,22 @@ def _scambia_e_accendi(posto: Posto, piano: dict, diario: dict, backup: str, oro
     diario["fase"] = "fermo"
     scrivi_il_diario(posto, diario)
     fermo_da = time.monotonic()
-    nota("fermo il TAK Server: i telefoni si scollegano e rientrano da soli quando riparte...")
+    nota("arresto del TAK Server: i telefoni si scollegano e si ricollegano automaticamente al riavvio...")
     if not ferma(posto):
         riaccendi_com_era(posto)
         togli_la_preparazione(posto, diario)
-        breve(["ERRORE: non riesco a fermare il TAK Server. Non ho cambiato niente: è rimasto com'era."])
+        breve(["ERRORE: impossibile fermare il TAK Server. Nessuna modifica: è rimasto com'era."])
         return 1
     togli_tutto(posto.tolto)             # il tentativo non riuscito dell'altra volta, con i suoi registri
-    nota(f"copio i dati del database ({grandezza(piano['grandezza_db'])}): servono per tornare indietro...")
+    nota(f"copia dei dati del database ({grandezza(piano['grandezza_db'])}): servono per tornare indietro...")
     parte = os.path.join(posto.tentativo, "database.parte")
     os.makedirs(parte)
     r = subprocess.run(["cp", "-a", piano["dati"] + "/.", parte], capture_output=True, text=True)
     if r.returncode != 0:
-        return _annulla_prima_dello_scambio(posto, diario, "non riesco a copiare i dati del database "
+        return _annulla_prima_dello_scambio(posto, diario, "impossibile copiare i dati del database "
                                             f"({(r.stderr or r.stdout).strip()[:160]})")
     os.rename(parte, os.path.join(posto.tentativo, "database"))
-    ok("copia del database fatta")
+    ok("copia del database eseguita")
     try:
         # a TAK Server fermo, quello che e' di questo server e' quello definitivo: si riporta nel pacchetto nuovo
         porta(posto.aperto, posto.nuovo, piano["quali"])
@@ -980,7 +980,7 @@ def _scambia_e_accendi(posto: Posto, piano: dict, diario: dict, backup: str, oro
                          dict(da, quando=int(time.time()), volume=piano["volume"], verso=a["nome"], backup=backup), 0o600)
     segna_corrente(posto, a["etichetta"])
     dopo_lo_scambio(posto)
-    ok(f"in uso il pacchetto {a['nome']}; quello di prima è da parte")
+    ok(f"in uso il pacchetto {a['nome']}; quello precedente è conservato a parte")
 
     # 3. L'accensione, e la prova che risponde la versione nuova
     titolo("Accensione")
@@ -1001,8 +1001,8 @@ def _scambia_e_accendi(posto: Posto, piano: dict, diario: dict, backup: str, oro
         return _riuscito(posto, piano, backup, fermo, codice)
 
     # 4. Non risponde come deve: si torna a com'era
-    titolo("Ritorno al pacchetto di prima")
-    avviso(f"La versione {a['versione']} non è pronta: {perche}. Rimetto il TAK Server com'era.")
+    titolo("Ritorno al pacchetto precedente")
+    avviso(f"La versione {a['versione']} non è pronta: {perche}. Ripristino del TAK Server allo stato precedente.")
     try:
         tornato, perche_no = torna_a_prima(posto, da, diario, orologio)
     except (Errore, OSError) as e:
@@ -1010,15 +1010,15 @@ def _scambia_e_accendi(posto: Posto, piano: dict, diario: dict, backup: str, oro
     if tornato:
         pulisci_dopo_il_ritorno(posto, diario)
         breve([f"ERRORE: la versione {a['versione']} non è ripartita come doveva: {perche}.",
-               f"  Ho rimesso il TAK Server com'era, con la {da['versione']} e il database di prima: risponde, e i "
+               f"  Il TAK Server è stato ripristinato com'era, con la {da['versione']} e il database precedente: risponde, e i "
                "dispositivi possono collegarsi.",
                detto_del_punto_di_ritorno(posto),
                f"  I registri del tentativo sono in {os.path.join(posto.tolto, 'tak', 'logs')}: prima di riprovare, "
                "\"Prepara un rapporto per l'assistenza\" (pagina Sistema)."])
         return 1
-    breve([f"ERRORE: la versione {a['versione']} non è ripartita ({perche}), e non sono riuscito a rimettere quella di "
-           f"prima: {perche_no}.",
-           "  Premi \"Torna al pacchetto di prima\": riprende da dove si è fermato. Se non basta, \"Prepara un rapporto "
+    breve([f"ERRORE: la versione {a['versione']} non si è avviata ({perche}), e il ripristino di quella precedente non è "
+           f"riuscito: {perche_no}.",
+           "  Premere \"Torna al pacchetto di prima\": riprende dal punto in cui si è fermato. Se non basta, \"Prepara un rapporto "
            "per l'assistenza\" (pagina Sistema)."])
     return 1
 
@@ -1035,38 +1035,38 @@ def _riuscito(posto: Posto, piano: dict, backup: str, fermo: int, codice: int) -
                  "sicurezza del loro sistema operativo."]
     else:
         righe = [f"✔ Il TAK Server è passato dalla {da['versione']} alla {a['versione']}."]
-    righe.append("  Certificati, utenti, configurazione e database sono quelli di prima: i telefoni non devono rifare "
-                 "niente.")
+    righe.append("  Certificati, utenti, configurazione e database restano invariati: sui telefoni non serve alcuna "
+                 "operazione.")
     righe.append(f"  È rimasto fermo circa {minuti(fermo)}.")
     if backup:
-        righe.append(f"  Prima ho fatto il backup {backup}.")
+        righe.append(f"  Backup preliminare eseguito: {backup}.")
     righe.append(f"  Il punto di ritorno adesso è la {da['versione']}, che funzionava, con il database di questo momento: "
-                 "se la versione nuova dà problemi, \"Torna al pacchetto di prima\" (Azioni delicate) rimette quella, e "
+                 "se la nuova versione dà problemi, \"Torna al pacchetto di prima\" (Azioni delicate) ripristina quella, e "
                  "quello che arriva da adesso si perde. Occupa "
                  f"{grandezza(occupa(posto.prima))} e cambia solo con il prossimo aggiornamento riuscito.")
     if codice != 0:
-        righe.append("! L'ultima parte dell'accensione non è riuscita (qui sopra il motivo): premi \"Aggiorna "
+        righe.append("! L'ultima parte dell'avvio non è riuscita (motivo qui sopra): premere \"Aggiorna "
                      "l'installazione\" nella Manutenzione del TAK Server.")
     breve(righe)
     return 0
 
 
 def _guaio_inatteso(posto: Posto, diario: dict, e: Exception, orologio: Orologio) -> int:
-    avviso(f"Guaio inatteso: {type(e).__name__}: {str(e)[:200]}. Rimetto il TAK Server com'era.")
+    avviso(f"Errore imprevisto: {type(e).__name__}: {str(e)[:200]}. Ripristino del TAK Server allo stato precedente.")
     try:
         tornato, perche = torna_a_prima(posto, diario["da"], diario, orologio)
     except Exception as e2:  # noqa: BLE001
         tornato, perche = False, f"{type(e2).__name__}: {str(e2)[:200]}"
     if tornato:
         pulisci_dopo_il_ritorno(posto, diario)
-        breve([f"ERRORE: l'aggiornamento si è fermato su un guaio inatteso ({type(e).__name__}).",
-               f"  Ho rimesso il TAK Server com'era, con la {diario['da']['versione']}: risponde.",
+        breve([f"ERRORE: l'aggiornamento si è fermato per un errore imprevisto ({type(e).__name__}).",
+               f"  Il TAK Server è stato ripristinato com'era, con la {diario['da']['versione']}: risponde.",
                detto_del_punto_di_ritorno(posto),
-               "  \"Prepara un rapporto per l'assistenza\" (pagina Sistema): il guaio va guardato."])
+               "  \"Prepara un rapporto per l'assistenza\" (pagina Sistema): l'errore va analizzato."])
         return 1
-    breve([f"ERRORE: l'aggiornamento si è fermato su un guaio inatteso ({type(e).__name__}), e non sono riuscito a "
-           f"rimettere il TAK Server com'era: {perche}.",
-           "  Premi \"Torna al pacchetto di prima\": riprende da dove si è fermato. Se non basta, \"Prepara un rapporto "
+    breve([f"ERRORE: l'aggiornamento si è fermato per un errore imprevisto ({type(e).__name__}), e il ripristino del TAK "
+           f"Server allo stato precedente non è riuscito: {perche}.",
+           "  Premere \"Torna al pacchetto di prima\": riprende dal punto in cui si è fermato. Se non basta, \"Prepara un rapporto "
            "per l'assistenza\" (pagina Sistema)."])
     return 1
 
@@ -1078,21 +1078,21 @@ def torna(imp) -> int:
     """L'ultimo aggiornamento non va bene: si torna a com'era quel giorno, prima dello scambio."""
     orologio = Orologio(TEMPI["torna"])
     posto = Posto(imp)
-    print("== Ritorno al pacchetto di prima del TAK Server", flush=True)
+    print("== Ritorno al pacchetto precedente del TAK Server", flush=True)
     if os.path.exists(posto.diario):
         return riprendi(posto, orologio)
     verso = punto_di_ritorno(posto)
     if not verso:
-        breve(["ERRORE: non c'è un pacchetto di prima a cui tornare: il punto di ritorno si tiene dopo un aggiornamento "
-               "riuscito. Non ho cambiato niente."])
+        breve(["ERRORE: nessun pacchetto precedente a cui tornare: il punto di ritorno viene conservato dopo un aggiornamento "
+               "riuscito. Nessuna modifica."])
         return 2
     if MODULO not in attrezzi.leggi_installati(imp) or not os.path.isdir(posto.aperto):
-        breve(["ERRORE: il TAK Server non è installato su questo server. Non ho cambiato niente."])
+        breve(["ERRORE: il TAK Server non è installato su questo server. Nessuna modifica."])
         return 2
     try:
         volume, dati = il_volume(posto)
     except Errore as e:
-        breve([f"ERRORE: {maiuscola(str(e))}. Non ho cambiato niente."])
+        breve([f"ERRORE: {maiuscola(str(e))}. Nessuna modifica."])
         return 2
     adesso = {"nome": leggi(os.path.join(posto.aperto, ".pacchetto")), "versione": pt.versione_aperta(posto.aperto),
               "etichetta": etichetta_di(posto.aperto)}
@@ -1101,7 +1101,7 @@ def torna(imp) -> int:
     try:
         backup = fai_il_backup(posto)
     except Errore as e:
-        breve([f"ERRORE: {maiuscola(str(e))}. Non ho cambiato niente."])
+        breve([f"ERRORE: {maiuscola(str(e))}. Nessuna modifica."])
         return 1
     diario = {"fase": "ritorno", "modo": "torna", "inizio": int(time.time()), "volume": volume, "dati": dati,
               "da": {k: verso[k] for k in ("nome", "versione", "etichetta")}, "a": adesso, "portati": [],
@@ -1110,19 +1110,19 @@ def torna(imp) -> int:
     try:
         avvisi.apri()
     except Errore as e:
-        breve([f"ERRORE: {maiuscola(str(e))}. Non ho cambiato niente."])
+        breve([f"ERRORE: {maiuscola(str(e))}. Nessuna modifica."])
         return 1
     try:
         titolo("Ritorno")
         scrivi_il_diario(posto, diario)
-        nota("fermo il TAK Server: i telefoni si scollegano e rientrano da soli quando riparte...")
+        nota("arresto del TAK Server: i telefoni si scollegano e si ricollegano automaticamente al riavvio...")
         if not ferma(posto):
-            raise Errore("non riesco a fermare il TAK Server")
+            raise Errore("impossibile fermare il TAK Server")
         # i certificati fatti dopo l'aggiornamento (programmi, server federati) e gli utenti restano: sono file che il
         # TAK Server di prima legge uguale. La configurazione invece torna quella di prima: quella della versione nuova
         # puo' avere voci che la vecchia non conosce, e allora non partirebbe.
         porta(posto.aperto, posto.prima_pacchetto, ["certs/files", "UserAuthenticationFile.xml"])
-        ok("certificati e utenti di adesso portati nel pacchetto di prima")
+        ok("certificati e utenti attuali trasferiti nel pacchetto precedente")
         tornato, perche = torna_a_prima(posto, diario["da"], diario, orologio)
     except (Errore, OSError) as e:
         tornato, perche = False, str(e)
@@ -1134,13 +1134,13 @@ def torna(imp) -> int:
                "dispositivi possono collegarsi.",
                "  Quello che era arrivato dopo quel momento (posizioni, messaggi, missioni, pacchetti) non c'è più"
                + (f": è nel backup {backup}, fatto prima di tornare." if backup else "."),
-               "  La configurazione è quella di prima dell'aggiornamento: quello che hai cambiato dopo (per esempio un "
-               "server federato aggiunto) va rifatto. Certificati e utenti sono quelli di adesso.",
+               "  La configurazione è quella precedente all'aggiornamento: le modifiche successive (per esempio un "
+               "server federato aggiunto) vanno ripetute. Certificati e utenti sono quelli di adesso.",
                f"  Il pacchetto caricato resta {adesso['nome']}: per riprovare, \"Aggiorna il TAK Server al pacchetto "
                "caricato\"."])
         return 0
-    breve([f"ERRORE: non sono riuscito a tornare alla {verso['versione']}: {perche}.",
-           "  Premi di nuovo \"Torna al pacchetto di prima\": riprende da dove si è fermato. Se non basta, \"Prepara un "
+    breve([f"ERRORE: ritorno alla {verso['versione']} non riuscito: {perche}.",
+           "  Premere di nuovo \"Torna al pacchetto di prima\": riprende dal punto in cui si è fermato. Se non basta, \"Prepara un "
            "rapporto per l'assistenza\" (pagina Sistema)."])
     return 1
 
@@ -1162,13 +1162,13 @@ def riprendi(posto: Posto, orologio: Orologio) -> int:
         return 2
     da, a, fase = diario["da"], diario["a"], diario.get("fase")
     quando = time.strftime("%d/%m/%Y alle %H:%M", time.localtime(int(diario.get("inizio") or 0)))
-    cosa = "Un ritorno al pacchetto di prima" if diario.get("modo") == "torna" else "Un aggiornamento del pacchetto"
-    avviso(f"{cosa} cominciato il {quando} si è interrotto a metà (fase \"{fase}\"): prima di tutto sistemo quello.")
+    cosa = "Un ritorno al pacchetto precedente" if diario.get("modo") == "torna" else "Un aggiornamento del pacchetto"
+    avviso(f"{cosa} cominciato il {quando} si è interrotto a metà (fase \"{fase}\"): viene prima completato o annullato.")
     if fase == "preparazione":
         togli_la_preparazione(posto, diario)
         breve(["✔ L'aggiornamento si era fermato mentre preparava la versione nuova: il TAK Server non era stato toccato. "
-               "Ho tolto la preparazione rimasta a metà.",
-               "  Per riprovare, premi di nuovo \"Aggiorna il TAK Server al pacchetto caricato\"."])
+               "Preparazione incompleta rimossa.",
+               "  Per riprovare, premere di nuovo \"Aggiorna il TAK Server al pacchetto caricato\"."])
         return 0
     if fase == "avvio" and diario.get("modo") != "torna" and etichetta_di(posto.aperto) == a["etichetta"]:
         pronto, _ = risponde_con(posto, a["versione"])
@@ -1181,10 +1181,10 @@ def riprendi(posto: Posto, orologio: Orologio) -> int:
             togli_tutto(posto.tolto)
             togli_le_immagini(posto, {a["etichetta"], da["etichetta"]})
             righe = [f"✔ L'aggiornamento alla {a['versione']} si era interrotto dopo l'accensione, ma la versione nuova "
-                     "risponde: l'ho chiuso come riuscito.",
+                     "risponde: registrato come riuscito.",
                      f"  Per tornare alla {da['versione']} c'è \"Torna al pacchetto di prima\" (Azioni delicate)."]
             if codice != 0:
-                righe.append("! L'ultima parte dell'accensione non è riuscita (qui sopra il motivo): premi \"Aggiorna "
+                righe.append("! L'ultima parte dell'avvio non è riuscita (motivo qui sopra): premere \"Aggiorna "
                              "l'installazione\" nella Manutenzione del TAK Server.")
             breve(righe)
             return 0
@@ -1207,11 +1207,11 @@ def riprendi(posto: Posto, orologio: Orologio) -> int:
                  + ": risponde, e i dispositivi possono collegarsi."]
         if diario.get("modo") != "torna":
             righe.append(detto_del_punto_di_ritorno(posto))
-        righe.append("  Per riprovare, premi di nuovo il pulsante.")
+        righe.append("  Per riprovare, premere di nuovo il pulsante.")
         breve(righe)
         return 0
-    breve([f"ERRORE: non sono riuscito a rimettere il TAK Server com'era: {perche}.",
-           "  Premi di nuovo il pulsante: riprende da dove si è fermato. Se non basta, \"Prepara un rapporto per "
+    breve([f"ERRORE: ripristino del TAK Server allo stato precedente non riuscito: {perche}.",
+           "  Premere di nuovo il pulsante: riprende dal punto in cui si è fermato. Se non basta, \"Prepara un rapporto per "
            "l'assistenza\" (pagina Sistema)."])
     return 1
 

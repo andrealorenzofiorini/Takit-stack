@@ -36,7 +36,7 @@ if [ -n "$LE_CAMBIATO$CONNETTORE_CAMBIATO" ]; then
   permessi_del_pacchetto
   if ! "$D" restart "$SERVER" >/dev/null; then
     echo "== In breve"
-    echo "ERRORE: il certificato pubblico nuovo e' al suo posto, ma non riesco a riavviare il TAK Server. Prova con \"Riavvia\"."
+    echo "ERRORE: il certificato pubblico nuovo e' al suo posto, ma e' impossibile riavviare il TAK Server. Provare con \"Riavvia\"."
     exit 1
   fi
   sleep "${TAKIT_ATTESA_RIAVVIO:-15}"
@@ -60,7 +60,7 @@ inizio=$(date -d "$(openssl x509 -in "$LE_CRT" -noout -startdate 2>/dev/null | c
 fine=$(date -d "$(openssl x509 -in "$LE_CRT" -noout -enddate 2>/dev/null | cut -d= -f2)" +%s 2>/dev/null) || fine=""
 if [ -z "$inizio" ] || [ -z "$fine" ]; then
   echo "== In breve"
-  echo "ERRORE: non riesco a leggere le date del certificato pubblico di $NOME_SERVER."
+  echo "ERRORE: impossibile leggere le date del certificato pubblico di $NOME_SERVER."
   exit 1
 fi
 if [ $((fine - $(date +%s))) -lt $(((fine - inizio) / 6)) ]; then
@@ -71,4 +71,4 @@ if [ $((fine - $(date +%s))) -lt $(((fine - inizio) / 6)) ]; then
 fi
 [ -n "$DI_NOTTE" ] && exit 0
 echo "== In breve"
-echo "✔ Il certificato pubblico sulla porta dell'arruolamento e' gia' il piu' recente (vale fino al $(scadenza "$LE_CRT")): niente da fare."
+echo "✔ Il certificato pubblico sulla porta dell'arruolamento e' gia' il piu' recente (valido fino al $(scadenza "$LE_CRT")): nessuna operazione necessaria."

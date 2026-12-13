@@ -11,7 +11,7 @@ problemi=0
 
 echo "== Node-RED"
 if ! acceso; then
-  echo "  ✘ Node-RED è spento: premi \"Riavvia\" in questa pagina."
+  echo "  ✘ Node-RED è spento: premere \"Riavvia\" in questa pagina."
   problemi=1
 elif risponde; then
   echo "  ✔ Node-RED $VERSIONE_NODE_RED risponde: $FLUSSI_NODE_RED"
@@ -39,7 +39,7 @@ for f in "$CERTIFICATI"/*.pem; do
     canale="non è un programma di questa console"
   fi
   if ! openssl x509 -in "$f" -noout -checkend 0 >/dev/null 2>&1; then
-    echo "  ✘ $nome: scaduto il $quando. Premi \"Dai a Node-RED il certificato di un programma\" con un nome nuovo."
+    echo "  ✘ $nome: scaduto il $quando. Premere \"Dai a Node-RED il certificato di un programma\" con un nuovo nome."
     problemi=1; continue
   fi
   collegamento="non provato (Node-RED non è acceso)"
@@ -53,13 +53,13 @@ for f in "$CERTIFICATI"/*.pem; do
     *) echo "  - $nome: vale fino al $quando, $canale; collegamento $collegamento" ;;
   esac
 done
-[ "$n" -gt 0 ] || echo "  nessuno: per mandare o leggere dati del TAK Server premi \"Dai a Node-RED il certificato di un programma\""
+[ "$n" -gt 0 ] || echo "  nessuno: per inviare o leggere dati del TAK Server premere \"Dai a Node-RED il certificato di un programma\""
 
 echo
 echo "== In breve"
 if [ "$problemi" -eq 0 ]; then
-  echo "✔ Node-RED è a posto. L'editor è su https://${TAKIT_PAGINA:-flussi.$TAKIT_DOMINIO} (solo amministratori)."
+  echo "✔ Node-RED funziona. L'editor è su https://${TAKIT_PAGINA:-flussi.$TAKIT_DOMINIO} (solo amministratori)."
   exit 0
 fi
-echo "ERRORE: qualcosa non va: le righe con ✘ qui sopra dicono che cosa."
+echo "ERRORE: anomalie rilevate: le righe con ✘ qui sopra indicano quali."
 exit 1

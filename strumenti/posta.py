@@ -61,8 +61,8 @@ def rifai_chi_la_prende(imp: Impianto) -> List[Tuple[str, str]]:
                  if mid in CHI_LA_PRENDE_INSTALLANDOSI and mid in s.moduli and (installati.get(mid) or {}).get("acceso")]
         return [(mid, s.moduli[mid]["nome"]) for mid in console.rifai_da_soli(imp, quali)]
     except Exception as e:      # noqa: BLE001 - la posta e' gia' salvata: questo e' un di piu'
-        print(f"! Login e portale non li ho potuti far ripartire con la posta nuova ({type(e).__name__}): nelle loro pagine "
-              "premi \"Aggiorna l'installazione\".")
+        print(f"! Impossibile riavviare login e portale con la nuova posta ({type(e).__name__}): nelle loro pagine "
+              "premere \"Aggiorna l'installazione\".")
         return []
 
 
@@ -74,10 +74,10 @@ def detto_dei_rifatti(rifatti: List[Tuple[str, str]], tolta: bool = False) -> No
     if tolta:
         cosa = "smettono di usarla" if piu else "smette di usarla"
     else:
-        cosa = "la usano anche loro, per le loro email" if piu else "la usa anche lui, per le sue email"
-    print(f"✔ {nomi}: {cosa}. La console ne rifà adesso l'installazione, da sola.")
+        cosa = "la usano anche loro, per le proprie email" if piu else "la usa anche questo modulo, per le proprie email"
+    print(f"✔ {nomi}: {cosa}. La console ne ripete ora automaticamente l'installazione.")
     if any(mid == "identita" for mid, _ in rifatti):
-        print("! Per un paio di minuti il login non risponde: chi entra in quel momento riprova dopo.")
+        print("! Per un paio di minuti il login non risponde: chi accede in quel momento deve riprovare dopo.")
 
 
 def manda(imp: Impianto, oggetto: str, testo: str, segreti: Optional[Dict[str, str]] = None) -> Tuple[bool, str]:
@@ -94,17 +94,17 @@ def manda(imp: Impianto, oggetto: str, testo: str, segreti: Optional[Dict[str, s
 def _manda(imp: Impianto, oggetto: str, testo: str, segreti: Dict[str, str]) -> Tuple[bool, str]:
     c = imp.posta
     if not c:
-        return False, "la posta non e' impostata: nella pagina \"Posta di servizio\" premi \"Configura la posta\""
+        return False, "la posta non è configurata: nella pagina \"Posta di servizio\" premere \"Configura la posta\""
     utente, parola = segreti.get("POSTA_UTENTE"), segreti.get("POSTA_PASSWORD")
     if c["sicurezza"] != "nessuna" and not (utente and parola):
-        return False, "mancano nome utente e password del fornitore: nella pagina \"Posta di servizio\" premi \"Configura la posta\""
+        return False, "mancano nome utente e password del fornitore: nella pagina \"Posta di servizio\" premere \"Configura la posta\""
     return consegna(c, utente, parola, oggetto, testo)
 
 
 def in_parole(e: Exception, c: dict) -> str:
     """Perche' la consegna non e' riuscita, detto in modo che si capisca che cosa correggere."""
     if isinstance(e, socket.gaierror):
-        return "un server con questo nome non esiste (controlla come è scritto)"
+        return "non esiste un server con questo nome (verificare come è scritto)"
     if isinstance(e, ssl.SSLCertVerificationError):
         return "il certificato del server non è valido per quel nome"
     if isinstance(e, (socket.timeout, TimeoutError)):
@@ -112,11 +112,11 @@ def in_parole(e: Exception, c: dict) -> str:
     if isinstance(e, ConnectionRefusedError):
         return f"il server non accetta collegamenti sulla porta {c['porta']}"
     if isinstance(e, smtplib.SMTPSenderRefused):
-        return "il fornitore non accetta l'indirizzo che manda: deve essere uno di quelli verificati da lui"
+        return "il fornitore non accetta l'indirizzo mittente: deve essere tra quelli verificati presso il fornitore"
     if isinstance(e, smtplib.SMTPRecipientsRefused):
         return "il fornitore ha rifiutato tutti i destinatari"
     if isinstance(e, ssl.SSLError):
-        return "il collegamento cifrato non riesce (con la porta 465 la cifratura parte subito, con le altre dopo: controlla la porta)"
+        return "il collegamento cifrato non riesce (con la porta 465 la cifratura è immediata, con le altre successiva: verificare la porta)"
     return str(e)[:200]
 
 
@@ -153,7 +153,7 @@ def consegna(c: dict, utente: Optional[str], parola: Optional[str], oggetto: str
 
 
 CAMPI_DA_SCRIVERE = ("Server del fornitore", "Porta", "Nome utente del fornitore", "Password o chiave del fornitore",
-                     "Indirizzo che manda", "Chi riceve gli avvisi")
+                     "Indirizzo mittente", "Destinatari degli avvisi")
 
 
 def imposta(percorso: str, imp: Impianto, righe: List[str]) -> int:
@@ -161,7 +161,7 @@ def imposta(percorso: str, imp: Impianto, righe: List[str]) -> int:
     cosi' un errore di battitura non toglie una posta che funzionava."""
     righe = [r.strip() for r in righe[:len(CAMPI_DA_SCRIVERE)]]
     if len(righe) < len(CAMPI_DA_SCRIVERE) or not all(righe):
-        print("ERRORE: mancano dei dati: servono " + ", ".join(CAMPI_DA_SCRIVERE).lower() + ".")
+        print("ERRORE: dati mancanti: servono " + ", ".join(CAMPI_DA_SCRIVERE).lower() + ".")
         return 2
     server, porta, utente, parola, mittente, destinatari = righe
     server, difetti = server.lower(), []
@@ -172,34 +172,34 @@ def imposta(percorso: str, imp: Impianto, righe: List[str]) -> int:
     for nome, valore in (("Nome utente del fornitore", utente), ("Password o chiave del fornitore", parola)):
         if not RE_SEGRETO_SICURO.match(valore):
             difetti.append(f"{nome}: può contenere solo lettere senza accento, cifre e i segni . _ ~ + = @ : / -  "
-                           "(se la tua ha altri segni, dal fornitore fatti dare una chiave fatta apposta per mandare la posta)")
+                           "(se contiene altri segni, richiedere al fornitore una chiave dedicata all'invio della posta)")
     if not RE_EMAIL.match(mittente):
-        difetti.append("Indirizzo che manda: deve essere un indirizzo email")
+        difetti.append("Indirizzo mittente: deve essere un indirizzo email")
     a_chi = [x for x in re.split(r"[,;\s]+", destinatari) if x]
     if not 1 <= len(a_chi) <= 10 or not all(RE_EMAIL.match(x) for x in a_chi):
-        difetti.append("Chi riceve gli avvisi: da uno a dieci indirizzi email, separati da una virgola")
+        difetti.append("Destinatari degli avvisi: da uno a dieci indirizzi email, separati da una virgola")
     print("== In breve")
     if difetti:
         for d in difetti:
             print(f"ERRORE: {d}.")
-        print("  Non ho cambiato niente.")
+        print("  Nessuna modifica.")
         return 1
     nuova = {"server": server, "porta": int(porta), "sicurezza": "ssl" if int(porta) == 465 else "starttls",
              "mittente": mittente, "destinatari": a_chi}
-    come_era = "restano le impostazioni di prima" if imp.posta else "la posta resta da impostare"
+    come_era = "restano le impostazioni precedenti" if imp.posta else "la posta resta da configurare"
     dove = imp.dominio or "questo server"
-    riuscito, esito = consegna(nuova, utente, parola, f"takit {dove}: la posta è impostata",
-                               "Questa è l'email di prova mandata dalla console takit mentre impostavi la posta.\n\n"
-                               f"Da adesso gli avvisi di {dove} arrivano a: {', '.join(a_chi)}.\n"
-                               "Arrivano quando un modulo smette di rispondere o torna a posto, quando lo stack preme da solo "
-                               "un rimedio, quando il giro di notte ha qualcosa da dire (per esempio un certificato che sta per "
-                               "scadere), quando un backup è da guardare e quando escono aggiornamenti.\n")
+    riuscito, esito = consegna(nuova, utente, parola, f"takit {dove}: la posta è configurata",
+                               "Questa è l'email di prova inviata dalla console takit durante la configurazione della posta.\n\n"
+                               f"Da ora gli avvisi di {dove} vengono inviati a: {', '.join(a_chi)}.\n"
+                               "Arrivano quando un modulo smette di rispondere o torna a funzionare, quando lo stack esegue un "
+                               "ripristino automatico, quando le operazioni notturne hanno qualcosa da segnalare (per esempio "
+                               "un certificato in scadenza), quando un backup è da verificare e quando escono aggiornamenti.\n")
     if not riuscito:
-        print(f"ERRORE: l'email di prova non è partita: {esito}.")
+        print(f"ERRORE: invio dell'email di prova non riuscito: {esito}.")
         if "non accetta nome utente e password" in esito:
-            print("  Nome utente e chiave sono quelli che il fornitore dà per mandare la posta (pagina \"SMTP\"), "
-                  "non quelli con cui entri nel suo sito.")
-        print(f"  Non ho cambiato niente: {come_era}.")
+            print("  Nome utente e chiave sono quelli rilasciati dal fornitore per l'invio della posta (pagina \"SMTP\"), "
+                  "non quelli di accesso al suo sito.")
+        print(f"  Nessuna modifica: {come_era}.")
         return 1
     # la prova e' riuscita: adesso si scrive. Prima i segreti, poi il file dell'impianto, ricontrollato prima di metterlo al suo posto
     try:
@@ -215,17 +215,17 @@ def imposta(percorso: str, imp: Impianto, righe: List[str]) -> int:
         cambia_segreti(imp, {"POSTA_UTENTE": utente, "POSTA_PASSWORD": parola})
         riscrivi(percorso, json.dumps(dati, ensure_ascii=False, indent=2) + "\n")
     except (OSError, ValueError) as e:
-        print(f"ERRORE: l'email di prova è partita, ma non sono riuscito a salvare le impostazioni: {str(e)[:200]}.")
+        print(f"ERRORE: l'email di prova è stata inviata, ma è stato impossibile salvare le impostazioni: {str(e)[:200]}.")
         return 1
     try:
         scrivi_json(imp.p(*ULTIMO), {"quando": int(time.time()), "riuscito": True, "esito": esito,
-                                     "oggetto": "la posta è impostata"}, 0o600)
+                                     "oggetto": "la posta è configurata"}, 0o600)
     except OSError:
         pass
-    print(f"✔ Posta impostata: gli avvisi partono da {mittente} e arrivano a {', '.join(a_chi)}.")
+    print(f"✔ Posta configurata: gli avvisi partono da {mittente} e arrivano a {', '.join(a_chi)}.")
     print(f"✔ Email di prova {esito}.")
-    print("! Controlla che sia arrivata. Se entro qualche minuto non c'è, guarda nella posta indesiderata e, dal fornitore, "
-          "che l'indirizzo che manda sia tra quelli verificati: il fornitore può accettare un'email e poi non consegnarla.")
+    print("! Verificare che sia arrivata. Se dopo qualche minuto non è presente, controllare la posta indesiderata e, presso il "
+          "fornitore, che l'indirizzo mittente sia tra quelli verificati: il fornitore può accettare un'email e poi non consegnarla.")
     detto_dei_rifatti(rifai_chi_la_prende(imp))
     return 0
 
@@ -235,7 +235,7 @@ def togli_la_posta(percorso: str, imp: Impianto) -> int:
     restano sul disco. E' il "togli" di un modulo aggiuntivo che non ha servizi da disinstallare."""
     print("== In breve")
     if not imp.posta:
-        print("✔ La posta non era impostata: non c'era niente da togliere.")
+        print("✔ La posta non era configurata: nulla da rimuovere.")
         return 0
     try:
         with open(percorso, encoding="utf-8") as f:
@@ -249,17 +249,17 @@ def togli_la_posta(percorso: str, imp: Impianto) -> int:
             togli(prova)
         riscrivi(percorso, json.dumps(dati, ensure_ascii=False, indent=2) + "\n")
     except (OSError, ValueError) as e:
-        print(f"ERRORE: non sono riuscito a cambiare il file dell'impianto: {str(e)[:200]}. La posta resta com'era.")
+        print(f"ERRORE: impossibile modificare il file dell'impianto: {str(e)[:200]}. La posta resta invariata.")
         return 1
-    print("✔ La posta è stata tolta: da adesso lo stack non manda più email.")
+    print("✔ La posta è stata disattivata: da ora lo stack non invia più email.")
     try:
         togli_segreti(imp, ("POSTA_UTENTE", "POSTA_PASSWORD"))
         print("✔ Nome utente e chiave del fornitore non sono più su questo server.")
     except OSError as e:
         print(f"! Nome utente e chiave del fornitore sono rimasti nel file dei segreti ({str(e)[:120]}): non vengono più usati.")
-    print("! Da adesso un modulo che si ferma, un backup non riuscito o un certificato che sta per scadere si vedono "
+    print("! Da ora un modulo fermo, un backup non riuscito o un certificato in scadenza sono visibili "
           "solo aprendo la console.")
-    print("  Per rimetterla: \"Configura la posta\".")
+    print("  Per riattivarla: \"Configura la posta\".")
     detto_dei_rifatti(rifai_chi_la_prende(imp), tolta=True)
     return 0
 
@@ -308,25 +308,25 @@ def main(argomenti=None) -> int:
     if a.comando == "prova":
         print("== Email di prova")
         riuscito, esito = manda(imp, f"takit {imp.dominio or ''}: email di prova".replace("  ", " "),
-                                "Questa è un'email di prova mandata dalla console takit.\n"
-                                "Se la leggi, gli avvisi dello stack arrivano.\n")
+                                "Questa è un'email di prova inviata dalla console takit.\n"
+                                "Se viene ricevuta, gli avvisi dello stack arrivano a destinazione.\n")
         print(f"✔ {esito}" if riuscito else f"ERRORE: {esito}")
         if imp.posta:
-            print("== Le impostazioni di adesso")
+            print("== Impostazioni attuali")
             print(f"  - Fornitore: {imp.posta['server']}, porta {imp.posta['porta']}")
-            print(f"  - Parte da: {imp.posta['mittente']}")
-            print(f"  - Arriva a: {', '.join(imp.posta['destinatari'])}")
+            print(f"  - Mittente: {imp.posta['mittente']}")
+            print(f"  - Destinatari: {', '.join(imp.posta['destinatari'])}")
         if riuscito:
-            print("== Da sapere")
-            print("  - \"Consegnata\" vuol dire che il fornitore l'ha accettata. Se non arriva entro qualche minuto guarda nella "
-                  "posta indesiderata e, dal fornitore, che l'indirizzo che manda sia tra quelli verificati.")
+            print("== Note")
+            print("  - \"Consegnata\" significa che il fornitore l'ha accettata. Se non arriva entro qualche minuto, controllare la "
+                  "posta indesiderata e, presso il fornitore, che l'indirizzo mittente sia tra quelli verificati.")
         return 0 if riuscito else 1
     ultimo = leggi_json(imp.p(*ULTIMO))
     if not imp.posta:
-        print("non impostata: gli avvisi non partono. Premi \"Configura la posta\"")
+        print("non configurata: gli avvisi non vengono inviati. Premere \"Configura la posta\"")
         return 1
     if not isinstance(ultimo, dict):
-        print("impostata, nessuna email mandata finora")
+        print("configurata, nessuna email inviata finora")
         return 0
     print(("ultima email consegnata" if ultimo.get("riuscito") else "ultima email non consegnata") + ": "
           + str(ultimo.get("esito"))[:200])

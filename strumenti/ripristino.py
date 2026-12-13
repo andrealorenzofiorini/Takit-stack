@@ -118,7 +118,7 @@ def lancia_rientrato(comando: List[str], nascosti: Dict[str, str], cartella: str
         p = subprocess.Popen(comando, cwd=cartella, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, env=ambiente)
     except OSError as e:
-        print(f"    ERRORE: non riesco a lanciare {os.path.basename(comando[1] if len(comando) > 1 else comando[0])}: "
+        print(f"    ERRORE: impossibile avviare {os.path.basename(comando[1] if len(comando) > 1 else comando[0])}: "
               f"{e.strerror}")
         return 127
     for riga in iter(p.stdout.readline, b""):
@@ -205,15 +205,15 @@ def elenca(imp: Impianto) -> int:
     if errore:
         print(f"ERRORE: l'archivio fuori dal server non risponde ({errore[:120]}): qui sopra solo i backup di questo server.")
     if not tutti:
-        print("! Non c'è nessun backup da rimettere" + ("." if copie.archivio_di(imp) else
-              ": su questo server non ce ne sono, e l'archivio fuori dal server non è impostato. Su un server nuovo, "
-              "prima \"Configura l'archivio esterno\" con i dati di quello di prima."))
+        print("! Nessun backup da ripristinare" + ("." if copie.archivio_di(imp) else
+              ": su questo server non ce ne sono, e l'archivio esterno non è configurato. Su un server nuovo, "
+              "prima \"Configura l'archivio esterno\" con i dati di quello precedente."))
         return 1 if errore else 0
     ultimo = tutti[-1]
     print(f"✔ {len(qui)} backup su questo server" + (", 1 caricato dalla console" if caricati else "")
           + (f", {len(fuori)} nell'archivio fuori dal server" if copie.archivio_di(imp) else "")
           + f". Il più recente è {nome_corto(ultimo)}, {quando(ultimo)}.")
-    print("  Per rimetterne uno: \"Ripristina un backup\", scrivendo \"ultimo\" oppure il suo nome (per esempio "
+    print("  Per ripristinarne uno: \"Ripristina un backup\", indicando \"ultimo\" oppure il suo nome (per esempio "
           f"{nome_corto(ultimo)}) e la chiave dei backup.")
     return 1 if errore else 0
 
@@ -225,7 +225,7 @@ def trovati(imp: Impianto) -> Tuple[Dict[str, Tuple[str, int]], List[str]]:
     tutti = {n: ("fuori", b) for n, b in fuori}
     tutti.update({n: ("caricato", b) for n, b in backup_caricati(imp)})
     tutti.update({n: ("qui", b) for n, b in backup_qui(imp)})
-    note = [f"l'archivio fuori dal server non risponde ({errore[:120]}): ho guardato solo su questo server"] if errore else []
+    note = [f"l'archivio esterno non risponde ({errore[:120]}): ricerca eseguita solo su questo server"] if errore else []
     return tutti, note
 
 
@@ -270,17 +270,17 @@ def scarica(imp: Impianto, righe: List[str]) -> int:
         return 2
     quale = quale_scritto((righe + [""])[0])
     if not quale:
-        print("\n== In breve\nERRORE: scrivi \"ultimo\" oppure il nome di un backup, come takit-20261120-034000 (li mostra "
+        print("\n== In breve\nERRORE: indicare \"ultimo\" oppure il nome di un backup, come takit-20261120-034000 (sono elencati in "
               "\"Mostra i backup\").")
         return 2
     if not imp.copie:
-        print("\n== In breve\nERRORE: nel file dell'impianto manca la voce 'copie': non so dove cercare i backup.")
+        print("\n== In breve\nERRORE: nel file dell'impianto manca la voce 'copie': impossibile sapere dove cercare i backup.")
         return 2
     try:
         with copie.blocco(imp):
             return _scarica(imp, quale, dove_file, dove_nome)
     except copie.Occupato:
-        print("\n== In breve\nERRORE: una copia o un ripristino sono in corso. Riprova quando hanno finito.")
+        print("\n== In breve\nERRORE: un backup o un ripristino sono in corso. Riprovare al termine.")
         return 1
 
 
@@ -296,13 +296,13 @@ def _scarica(imp: Impianto, quale: str, dove_file: str, dove_nome: str) -> int:
     print(f"  backup: {nome_corto(nome)}, {quando(nome)}, {copie.grandezza(grande)} ({DOVE[dove]})", flush=True)
     libero = shutil.disk_usage(os.path.dirname(dove_file)).free
     if libero < grande + MARGINE:
-        print(f"\n== In breve\nERRORE: sul disco non c'è abbastanza spazio per prepararlo: servono "
+        print(f"\n== In breve\nERRORE: spazio su disco insufficiente per prepararlo: servono "
               f"{copie.grandezza(grande + MARGINE)}, liberi {copie.grandezza(libero)}. \"Libera spazio sul disco\", "
-              "nella pagina Sistema, e riprova.")
+              "nella pagina Sistema, poi riprovare.")
         return 1
     try:
         if dove == "fuori":
-            print("  lo scarico dall'archivio fuori dal server...", flush=True)
+            print("  download dall'archivio esterno...", flush=True)
             copie.archivio_di(imp).scarica(copie.cartella_fuori(imp) + nome, dove_file)
         else:
             shutil.copyfile(percorso_del_backup(imp, dove, nome), dove_file)
@@ -310,13 +310,13 @@ def _scarica(imp: Impianto, quale: str, dove_file: str, dove_nome: str) -> int:
         scrivi(dove_nome, nome + "\n", 0o600)
     except (archivio_s3.Errore, OSError) as e:
         togli(dove_file)
-        print(f"\n== In breve\nERRORE: non sono riuscito a prepararlo: {str(e)[:200]}")
+        print(f"\n== In breve\nERRORE: preparazione non riuscita: {str(e)[:200]}")
         return 1
     print("\n== In breve")
     print(f"✔ Il backup {nome_corto(nome)} ({quando(nome)}, {copie.grandezza(grande)}) è pronto da scaricare.")
     print("  È cifrato: senza la chiave dei backup non si apre. Conservalo lontano da questo server, e la chiave in un "
           "posto diverso dal backup.")
-    print("  Per rimetterlo, anche su un server nuovo: \"Carica un backup\", poi \"Ripristina un backup\".")
+    print("  Per ripristinarlo, anche su un server nuovo: \"Carica un backup\", poi \"Ripristina un backup\".")
     return 0
 
 
@@ -330,7 +330,7 @@ def carica(imp: Impianto) -> int:
         print("\n== In breve\nERRORE: questo comando lo lancia la console, con il file caricato dalla pagina.")
         return 2
     if not imp.copie:
-        print("\n== In breve\nERRORE: nel file dell'impianto manca la voce 'copie': non so dove mettere i backup.")
+        print("\n== In breve\nERRORE: nel file dell'impianto manca la voce 'copie': destinazione dei backup sconosciuta.")
         return 2
     if not copie.RE_NOME_COPIA.match(nome):
         print("\n== In breve\nERRORE: il file deve chiamarsi come lo chiama lo stack, per esempio "
@@ -338,18 +338,18 @@ def carica(imp: Impianto) -> int:
               "\" (1)\" in fondo), ridagli il suo nome e caricalo di nuovo.")
         return 2
     grande = os.path.getsize(file)
-    print(f"  file: {nome}, {copie.grandezza(grande)}, del {quando(nome)}", flush=True)
+    print(f"  file: {nome}, {copie.grandezza(grande)}, {quando(nome)}", flush=True)
     difetto = copie.difetto_del_backup(file)
     if difetto:
-        print(f"\n== In breve\nERRORE: {nome} non sembra un backup dello stack: {difetto}. Non l'ho tenuto.")
+        print(f"\n== In breve\nERRORE: {nome} non sembra un backup dello stack: {difetto}. Il file non è stato conservato.")
         return 2
     try:
         with copie.blocco(imp):
             if nome in copie.copie_presenti(imp):
                 print("\n== In breve")
-                print(f"✔ Il backup {nome_corto(nome)} c'è già su questo server: non serve caricarlo, non l'ho tenuto due "
-                      "volte.")
-                print("  Per rimetterlo: \"Ripristina un backup\", con il suo nome e la chiave dei backup.")
+                print(f"✔ Il backup {nome_corto(nome)} è già presente su questo server: non serve caricarlo, e non viene conservato "
+                      "due volte.")
+                print("  Per ripristinarlo: \"Ripristina un backup\", con il suo nome e la chiave dei backup.")
                 return 0
             cartella = copie.cartella_caricati(imp)
             os.makedirs(cartella, mode=0o700, exist_ok=True)
@@ -363,10 +363,10 @@ def carica(imp: Impianto) -> int:
                 if vecchio != nome:
                     togli(os.path.join(cartella, vecchio))
     except copie.Occupato:
-        print("\n== In breve\nERRORE: una copia o un ripristino sono in corso: caricalo di nuovo quando hanno finito.")
+        print("\n== In breve\nERRORE: un backup o un ripristino sono in corso: caricarlo di nuovo al termine.")
         return 1
     except OSError as e:
-        print(f"\n== In breve\nERRORE: non sono riuscito a metterlo tra i backup: {str(e)[:200]}")
+        print(f"\n== In breve\nERRORE: impossibile aggiungerlo ai backup: {str(e)[:200]}")
         return 1
     tolti = [n for n in prima if n != nome]
     print("\n== In breve")
@@ -374,9 +374,9 @@ def carica(imp: Impianto) -> int:
           "server.")
     if tolti:
         print(f"  Ha preso il posto di quello caricato prima ({', '.join(nome_corto(n) for n in tolti)}): se ne tiene uno solo.")
-    print(f"  Per rimetterlo: \"Ripristina un backup\", scrivendo {nome_corto(nome)} e la chiave dei backup del server che "
-          "l'ha fatto.")
-    print("  Le copie di ogni notte non lo toccano.")
+    print(f"  Per ripristinarlo: \"Ripristina un backup\", indicando {nome_corto(nome)} e la chiave dei backup del server che "
+          "l'ha eseguito.")
+    print("  I backup notturni non lo modificano.")
     return 0
 
 
@@ -388,11 +388,11 @@ def apri_il_backup(imp: Impianto, dove: str, nome: str, chiave: str, lavoro: str
     Restituisce (cartella con il contenuto, errore)."""
     if dove == "fuori":
         file = os.path.join(lavoro, nome)
-        print(f"  scarico {nome_corto(nome)} dall'archivio fuori dal server...", flush=True)
+        print(f"  download di {nome_corto(nome)} dall'archivio esterno...", flush=True)
         try:
             copie.archivio_di(imp).scarica(copie.cartella_fuori(imp) + nome, file)
         except (archivio_s3.Errore, OSError) as e:
-            return "", f"non riesco a scaricarlo dall'archivio fuori dal server: {str(e)[:200]}"
+            return "", f"impossibile scaricarlo dall'archivio esterno: {str(e)[:200]}"
     else:
         file = percorso_del_backup(imp, dove, nome)
     tar = os.path.join(lavoro, "backup.tar.gz")
@@ -401,9 +401,9 @@ def apri_il_backup(imp: Impianto, dove: str, nome: str, chiave: str, lavoro: str
         togli(file)
     if errore:
         if re.search(r"bad session key|bad key|decryption failed", errore, re.I):
-            return "", ("la chiave che hai scritto non apre questo backup. È quella scaricata con \"Scarica la chiave dei "
-                        "backup\" dal server che l'ha fatto: la parte dopo COPIE_CHIAVE_CIFRATURA=")
-        return "", f"il backup non si riapre: {errore[-200:]}"
+            return "", ("la chiave inserita non apre questo backup. Serve quella scaricata con \"Scarica la chiave dei "
+                        "backup\" dal server che lo ha eseguito: la parte dopo COPIE_CHIAVE_CIFRATURA=")
+        return "", f"il backup non si apre: {errore[-200:]}"
     dentro = os.path.join(lavoro, "dentro")
     os.makedirs(dentro, mode=0o700)
     try:
@@ -415,7 +415,7 @@ def apri_il_backup(imp: Impianto, dove: str, nome: str, chiave: str, lavoro: str
             except TypeError:      # Python piu' vecchio di 3.12 senza il filtro
                 t.extractall(dentro, numeric_owner=True)
     except (tarfile.TarError, OSError) as e:
-        return "", f"si riapre, ma il pacco dentro è rovinato ({str(e)[:160]})"
+        return "", f"si apre, ma l'archivio interno è danneggiato ({str(e)[:160]})"
     finally:
         togli(tar)
     return dentro, ""
@@ -465,33 +465,33 @@ def controlla_il_backup(s, imp: Impianto, nome: str, dentro: str) -> Piano:
     p = Piano(nome, dentro, inv if isinstance(inv, dict) else {})
     breve = nome_corto(nome)
     if not isinstance(inv, dict):
-        p.problemi.append(f"nel backup {breve} manca l'inventario: non è un backup dello stack, o è rovinato")
+        p.problemi.append(f"nel backup {breve} manca l'inventario: non è un backup dello stack, oppure è danneggiato")
         return p
     if not isinstance(inv.get("formato"), int) or inv["formato"] < 2:
-        p.problemi.append(f"il backup {breve} è stato fatto da una versione dello stack che non sapeva ancora rimettere i "
-                          "backup (fino alla 2.0.0-alfa.22): non dice quali moduli erano installati e con quali versioni. "
-                          "Si rimettono i backup fatti da questa versione in poi: per averne uno subito, \"Esegui un backup ora\"")
+        p.problemi.append(f"il backup {breve} è stato eseguito da una versione dello stack che non supportava ancora il ripristino dei "
+                          "backup (fino alla 2.0.0-alfa.22): non indica quali moduli erano installati e con quali versioni. "
+                          "Si ripristinano i backup eseguiti da questa versione in poi: per averne uno subito, \"Esegui un backup ora\"")
         return p
     if inv.get("dominio") != imp.dominio:
         p.problemi.append(f"il backup {breve} è del server {inv.get('dominio') or '(senza dominio)'}, questo è "
-                          f"{imp.dominio or '(senza dominio)'}: un backup si rimette solo su un server con lo stesso dominio, "
-                          "perché i certificati e gli indirizzi portano quel nome")
+                          f"{imp.dominio or '(senza dominio)'}: un backup si ripristina solo su un server con lo stesso dominio, "
+                          "perché i certificati e gli indirizzi contengono quel nome")
     if inv.get("profilo") != imp.profilo:
         p.problemi.append(f"il backup {breve} è di un server \"{inv.get('profilo')}\", questo è \"{imp.profilo}\"")
     if not inv.get("completa"):
         mancano = [f"{v.get('modulo')}: {v.get('nome')}" for v in inv.get("voci", []) if isinstance(v, dict)
                    and v.get("stato") == "mancante"]
-        p.problemi.append(f"il backup {breve} è incompleto (mancano: {'; '.join(mancano) or 'non si sa'}): rimetterlo "
-                          "lascerebbe dei moduli a metà. Scegline un altro con \"Mostra i backup\"")
+        p.problemi.append(f"il backup {breve} è incompleto (mancano: {'; '.join(mancano) or 'non determinabile'}): ripristinarlo "
+                          "lascerebbe alcuni moduli incompleti. Sceglierne un altro con \"Mostra i backup\"")
     fatto_con = str((inv.get("stack") or {}).get("versione") or "")
     questa = copie.versione_della_console(imp.radice)
     if fatto_con and questa and chiave_della_versione(fatto_con) > chiave_della_versione(questa):
-        p.problemi.append(f"il backup {breve} è stato fatto con lo stack {fatto_con}, più nuovo di questo ({questa}): "
-                          "prima aggiorna lo stack (pagina Sistema, \"Aggiorna lo stack all'ultima versione\"), poi riprova")
+        p.problemi.append(f"il backup {breve} è stato eseguito con lo stack {fatto_con}, più recente di questo ({questa}): "
+                          "prima aggiornare lo stack (pagina Sistema, \"Aggiorna lo stack all'ultima versione\"), poi riprovare")
     installati_la = inv.get("installati") if isinstance(inv.get("installati"), dict) else {}
     if not installati_la:
-        p.problemi.append(f"il backup {breve} non contiene nessun modulo installato: non c'è niente da rimettere (è il "
-                          "backup di un server appena installato?). Scegline un altro con \"Mostra i backup\"")
+        p.problemi.append(f"il backup {breve} non contiene alcun modulo installato: nulla da ripristinare (è il "
+                          "backup di un server appena installato?). Sceglierne un altro con \"Mostra i backup\"")
     del_profilo = moduli_in_uso(s, imp)
     sconosciuti = [mid for mid in installati_la if mid not in del_profilo or not ha_servizi(s.moduli[mid])]
     for mid in sconosciuti:
@@ -518,8 +518,8 @@ def controlla_il_backup(s, imp: Impianto, nome: str, dentro: str) -> Piano:
             elif d.get("esporta"):
                 rimetti = d.get("rimetti") if almeno(m, 9) else None
                 if not rimetti:
-                    p.problemi.append(f"{m['nome']}: la scheda non dice come si rimette \"{d['nome']}\" (manca la voce "
-                                      "\"rimetti\"): va aggiornato lo stack, o il modulo")
+                    p.problemi.append(f"{m['nome']}: la scheda non indica come si ripristina \"{d['nome']}\" (manca la voce "
+                                      "\"rimetti\"): occorre aggiornare lo stack, o il modulo")
                     continue
                 _, perche = file_sicuro(s.cartella_di[mid], rimetti)
                 if perche:
@@ -538,7 +538,7 @@ def controlla_il_backup(s, imp: Impianto, nome: str, dentro: str) -> Piano:
         if voluto and qui != voluto:
             p.problemi.append(f"{m['nome']} nel backup è installato con il pacchetto {voluto}: "
                               + ("su questo server non è ancora caricato" if not qui else f"qui è caricato {qui}")
-                              + f". Caricalo dalla pagina di {m['nome']} (\"Carica {m['pacchetto']['nome']}\"), poi riprova")
+                              + f". Caricarlo dalla pagina di {m['nome']} (\"Carica {m['pacchetto']['nome']}\"), poi riprovare")
 
     # i segreti: un modulo gia' installato qui deve avere gli stessi del backup, altrimenti dopo non parte piu'
     p.segreti = segreti_di(os.path.join(dentro, "impianto", "segreti.env"))
@@ -565,7 +565,7 @@ def controlla_il_backup(s, imp: Impianto, nome: str, dentro: str) -> Piano:
     except OSError:
         libero = 0
     if libero < 2 * byte + MARGINE:
-        p.problemi.append(f"sul disco dei dati c'è poco spazio: per rimetterlo servono almeno {copie.grandezza(2 * byte + MARGINE)}, "
+        p.problemi.append(f"spazio insufficiente sul disco dei dati: per ripristinarlo servono almeno {copie.grandezza(2 * byte + MARGINE)}, "
                           f"liberi {copie.grandezza(libero)}")
     for mid in p.lasciati:
         p.avvisi.append(f"{s.moduli[mid]['nome']} è installato qui ma non c'era nel backup: resta com'è. Quello che ha "
@@ -660,7 +660,7 @@ def rimetti_le_impostazioni(s, percorso: str, imp: Impianto, p: Piano) -> List[s
         cambia_segreti(imp, nuovi)
     scrivi_l_impianto(percorso, d)
     if "COPIE_CHIAVE_CIFRATURA" in nuovi:
-        detto.append("! Da adesso i backup di questo server si cifrano con la chiave che hai scritto (quella del backup).")
+        detto.append("! Da ora i backup di questo server vengono cifrati con la chiave inserita (quella del backup).")
     if tenuti:
         detto.append("  Restano quelle di questo server: " + ", ".join(tenuti) + ".")
     if presi:
@@ -733,7 +733,7 @@ def rimetti_i_dati(s, imp: Impianto, p: Piano, mid: str, nascosti: Dict[str, str
         posto = posto_del_dato(p, mid, d)
         if not d.get("esporta") or not os.path.exists(posto):
             continue
-        print(f"  rimetto \"{d['nome']}\" (può volerci qualche minuto)...", flush=True)
+        print(f"  ripristino di \"{d['nome']}\" (può richiedere qualche minuto)...", flush=True)
         file, _ = file_sicuro(cartella, d["rimetti"])
         ambiente = ambiente_azione(imp, mid, cartella, "copie", {"TAKIT_COPIA_CARTELLA": posto})
         codice, uscita = lancia_e_segui(["/bin/bash", file], cartella, ambiente, None, ATTESA_RIMETTI)
@@ -805,35 +805,35 @@ def rimetti(percorso: str, imp: Impianto, righe: List[str]) -> int:
         chiave = chiave[len(PREFISSO_CHIAVE):].strip()
     quale = quale_scritto(scritto)
     if not quale:
-        print("\n== In breve\nERRORE: scrivi \"ultimo\" oppure il nome di un backup, come takit-20261120-034000 (li mostra "
-              "\"Mostra i backup\"). Non ho toccato niente.")
+        print("\n== In breve\nERRORE: indicare \"ultimo\" oppure il nome di un backup, come takit-20261120-034000 (sono elencati in "
+              "\"Mostra i backup\"). Nessuna modifica.")
         return 2
     if len(chiave) < 20:
         print("\n== In breve\nERRORE: la chiave dei backup è lunga almeno 20 caratteri: è quella scaricata con \"Scarica la "
-              "chiave dei backup\", la parte dopo COPIE_CHIAVE_CIFRATURA=. Non ho toccato niente.")
+              "chiave dei backup\", la parte dopo COPIE_CHIAVE_CIFRATURA=. Nessuna modifica.")
         return 2
     if not imp.copie or not imp.file:
-        print("\n== In breve\nERRORE: nel file dell'impianto manca la voce 'copie': non so dove cercare i backup.")
+        print("\n== In breve\nERRORE: nel file dell'impianto manca la voce 'copie': impossibile sapere dove cercare i backup.")
         return 2
     try:
         with copie.blocco(imp):
             return _rimetti(percorso, imp, quale, chiave)
     except copie.Occupato:
-        print("\n== In breve\nERRORE: un'altra copia o un altro ripristino sono in corso. Riprova quando hanno finito. "
-              "Non ho toccato niente.")
+        print("\n== In breve\nERRORE: un altro backup o un altro ripristino sono in corso. Riprovare al termine. "
+              "Nessuna modifica.")
         return 1
 
 
 def _rimetti(percorso: str, imp: Impianto, quale: str, chiave: str) -> int:
     s = carica_stack(imp)
     if s.errori:
-        print("\n== In breve\nERRORE: le schede hanno errori, quindi non so che cosa rimettere: " + s.errori[0])
+        print("\n== In breve\nERRORE: le schede hanno errori: impossibile stabilire che cosa ripristinare: " + s.errori[0])
         return 2
     dove, nome, errore, note = scegli(imp, quale)
     for n in note:
         print(f"! {n[:1].upper()}{n[1:]}.")
     if errore:
-        print(f"\n== In breve\nERRORE: {errore[:1].upper()}{errore[1:]}. Non ho toccato niente.")
+        print(f"\n== In breve\nERRORE: {errore[:1].upper()}{errore[1:]}. Nessuna modifica.")
         return 2
     print(f"  backup: {nome_corto(nome)}, {quando(nome)} ({DOVE[dove]})", flush=True)
     # Un ripristino o una copia fermati a meta' (il pulsante oltre il suo tempo, il server spento) lasciano qui la loro
@@ -845,7 +845,7 @@ def _rimetti(percorso: str, imp: Impianto, quale: str, chiave: str) -> int:
         os.chmod(lavoro, 0o700)
         dentro, errore = apri_il_backup(imp, dove, nome, chiave, lavoro)
         if errore:
-            print(f"\n== In breve\nERRORE: {errore[:1].upper()}{errore[1:]}. Non ho toccato niente.")
+            print(f"\n== In breve\nERRORE: {errore[:1].upper()}{errore[1:]}. Nessuna modifica.")
             return 2
         p = controlla_il_backup(s, imp, nome, dentro)
         print("\n== Controlli prima di cominciare")
@@ -853,15 +853,15 @@ def _rimetti(percorso: str, imp: Impianto, quale: str, chiave: str) -> int:
             print(f"  ✘ {x}")
         if p.problemi:
             print("\n== In breve")
-            print(f"ERRORE: il backup {nome_corto(nome)} non si può rimettere su questo server: {p.problemi[0]}.")
+            print(f"ERRORE: il backup {nome_corto(nome)} non si può ripristinare su questo server: {p.problemi[0]}.")
             if len(p.problemi) > 1:
                 print(f"  E altri {len(p.problemi) - 1} motivi, scritti qui sopra.")
-            print("  Non ho toccato niente.")
+            print("  Nessuna modifica.")
             return 2
         inv = p.inventario
-        print(f"  ✔ backup completo, dello stesso server ({imp.dominio}), fatto con lo stack "
+        print(f"  ✔ backup completo, dello stesso server ({imp.dominio}), eseguito con lo stack "
               f"{(inv.get('stack') or {}).get('versione') or '?'}")
-        print("  moduli da rimettere, in quest'ordine: " + ", ".join(s.moduli[x]["nome"] for x in p.moduli))
+        print("  moduli da ripristinare, in quest'ordine: " + ", ".join(s.moduli[x]["nome"] for x in p.moduli))
         if p.da_installare:
             print("  da installare prima, perché su questo server non ci sono: "
                   + ", ".join(s.moduli[x]["nome"] for x in p.da_installare))
@@ -881,8 +881,8 @@ def _rimetti(percorso: str, imp: Impianto, quale: str, chiave: str) -> int:
             rientra(testo.getvalue(), nascosti)
             esito = leggi_json(imp.p(*copie.FILE)) or {}
             if not esito.get("riuscita") or not esito.get("file"):
-                print("\n== In breve\nERRORE: non sono riuscito a fare il backup di com'è adesso, quindi non rimetto niente "
-                      "(senza, non si potrebbe tornare indietro). Il motivo è qui sopra.")
+                print("\n== In breve\nERRORE: backup dello stato attuale non riuscito, quindi nessun ripristino "
+                      "(senza, non si potrebbe tornare indietro). Il motivo è indicato qui sopra.")
                 return 1
             di_prima = esito["file"]
         pausa = metti_in_pausa(imp)
@@ -894,8 +894,8 @@ def _rimetti(percorso: str, imp: Impianto, quale: str, chiave: str) -> int:
             try:
                 detto = rimetti_le_impostazioni(s, percorso, imp, p)
             except (OSError, ValueError) as e:
-                print(f"\n== In breve\nERRORE: non sono riuscito a rimettere segreti e impostazioni: {str(e)[:200]}. "
-                      "I moduli non sono stati toccati.")
+                print(f"\n== In breve\nERRORE: impossibile ripristinare segreti e impostazioni: {str(e)[:200]}. "
+                      "I moduli non sono stati modificati.")
                 return 1
             print("  ✔ segreti, versioni e risposte come nel backup")
             for r in detto:
@@ -921,30 +921,30 @@ def _rimetti(percorso: str, imp: Impianto, quale: str, chiave: str) -> int:
     riusciti = [s.moduli[x]["nome"] for x in p.moduli if not risultati.get(x)]
     falliti = [(x, risultati[x]) for x in p.moduli if risultati.get(x)]
     for mid, perche in fermi.items():
-        print(f"ERRORE: {s.moduli[mid]['nome']} è stato rimesso ed era ripartito, ma alla fine del ripristino non risponde: "
+        print(f"ERRORE: {s.moduli[mid]['nome']} è stato ripristinato e riavviato, ma al termine del ripristino non risponde: "
               f"{perche}.")
     if fermi:
         print("  I suoi dati sono quelli del backup. Nella sua pagina: Manutenzione, \"Riavvia\"; se dopo qualche minuto non "
-              "risponde, manda a chi cura lo stack il rapporto per l'assistenza.")
+              "risponde, inviare ai manutentori dello stack il rapporto per l'assistenza.")
     if riusciti:
-        print(f"✔ Rimesso il backup {nome_corto(nome)} ({quando(nome)}): " + ", ".join(riusciti) + ".")
+        print(f"✔ Ripristinato il backup {nome_corto(nome)} ({quando(nome)}): " + ", ".join(riusciti) + ".")
     for mid, perche in falliti:
         print(f"ERRORE: {s.moduli[mid]['nome']}: {perche}.")
     if di_prima:
-        print(f"✔ Prima di cominciare ho fatto un backup di com'era: {nome_corto(di_prima)}. Per tornare a com'era, rimetti quello.")
+        print(f"✔ Backup preliminare dello stato precedente: {nome_corto(di_prima)}. Per tornare allo stato precedente, ripristinare quello.")
     if falliti:
-        print("  Per un modulo che non è ripartito: nella sua pagina \"Aggiorna l'installazione\"; se non basta, "
-              + (f"rimetti {nome_corto(di_prima)}." if di_prima else "manda a chi cura lo stack il rapporto per l'assistenza."))
+        print("  Per un modulo che non si è riavviato: nella sua pagina \"Aggiorna l'installazione\"; se non basta, "
+              + (f"ripristinare {nome_corto(di_prima)}." if di_prima else "inviare ai manutentori dello stack il rapporto per l'assistenza."))
         for mid, cartelle in rimaste.items():
             if cartelle:
                 print(f"  I dati che {s.moduli[mid]['nome']} aveva prima sono rimasti accanto, con il nome che finisce in {PRIMA}.")
     if codice_indirizzi:
-        print("! Gli indirizzi dei moduli non sono stati riscritti: premi \"Aggiorna gli indirizzi dei moduli\" nella pagina Sistema.")
+        print("! Gli indirizzi dei moduli non sono stati riscritti: premere \"Aggiorna gli indirizzi dei moduli\" nella pagina Sistema.")
     if "identita" in p.moduli and not risultati.get("identita"):
-        print("! Il login è tornato com'era nel backup: si entra con gli utenti e le password di allora, e chi era già "
-              "entrato deve entrare di nuovo (ricarica la pagina).")
+        print("! Il login è tornato allo stato del backup: si entra con gli utenti e le password di allora, e chi era già "
+              "entrato deve accedere di nuovo (ricaricando la pagina).")
     if "nucleo-tak" in p.moduli and not risultati.get("nucleo-tak"):
-        print("  I telefoni arruolati prima del backup si ricollegano da soli: certificati e autorità sono gli stessi.")
+        print("  I telefoni arruolati prima del backup si ricollegano automaticamente: certificati e autorità sono gli stessi.")
     for a in p.lasciati:
         print(f"! {s.moduli[a]['nome']} non c'era nel backup: è rimasto com'era.")
     return 1 if falliti or fermi or codice_indirizzi else 0
@@ -956,7 +956,7 @@ def rimetti_un_modulo(s, imp: Impianto, p: Piano, mid: str, nascosti: Dict[str, 
     m = s.moduli[mid]
     print(f"\n== {m['nome']}", flush=True)
     if mid not in leggi_installati(imp):
-        print("  su questo server non c'è: lo installo, poi ci rimetto i dati", flush=True)
+        print("  non presente su questo server: installazione, poi ripristino dei dati", flush=True)
         usa_la_versione_del_backup(imp, p, mid)       # il motore, per un ripristino, tiene quella annotata
         if motore(imp, "installa", mid, nascosti):
             return "l'installazione non è riuscita (il motivo è nel risultato completo)"
@@ -966,7 +966,7 @@ def rimetti_un_modulo(s, imp: Impianto, p: Piano, mid: str, nascosti: Dict[str, 
         return "non si è spento, quindi i suoi dati non sono stati toccati"
     errore, prima = rimetti_i_dati(s, imp, p, mid, nascosti)
     usa_la_versione_del_backup(imp, p, mid)
-    print("  lo riaccendo con i dati e le versioni del backup...", flush=True)
+    print("  riavvio con i dati e le versioni del backup...", flush=True)
     riacceso = motore(imp, "installa", mid, nascosti) == 0
     if errore:
         return errore + (" (il modulo è ripartito con i dati di prima)" if riacceso else "; e non è ripartito")

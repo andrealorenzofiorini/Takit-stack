@@ -1228,7 +1228,7 @@ def solo_il_sistema(imp: Impianto, esce: str) -> int:
     chi non ha un account, dalla alfa.43) arriva con l'aggiornamento."""
     s = carica_stack(imp)
     if s.errori:
-        print("ERRORE: le schede hanno errori, quindi non scrivo nulla: " + s.errori[0])
+        print("ERRORE: le schede hanno errori: nessun file scritto: " + s.errori[0])
         return 2
     print("== Servizi di sistema")
     for nome in scrivi_le_unita(imp, esce):
@@ -1257,13 +1257,13 @@ def prepara(imp: Impianto, esce: str, zitto: bool = False, solo=None, prova: str
     dici("== Preparazione")
     s = carica_stack(imp)
     if s.errori:
-        dici("ERRORE: le schede hanno errori, quindi non preparo nulla: " + s.errori[0])
+        dici("ERRORE: le schede hanno errori: nessuna preparazione eseguita: " + s.errori[0])
         return 2, []
     if imp.profilo not in s.effettivi:
         dici(f"ERRORE: il profilo {imp.profilo} non esiste.")
         return 2, []
     if not imp.dominio:
-        dici("ERRORE: nel file dell'impianto manca il dominio: senza, non so che indirizzi pubblicare.")
+        dici("ERRORE: nel file dell'impianto manca il dominio: senza, non si sa quali indirizzi pubblicare.")
         return 2, []
     creati, da_dare = prepara_segreti(s, imp)
     comando, dentro, fuori = comando_compose(s, imp, esce)
@@ -1299,7 +1299,7 @@ def lancia(comando: List[str], a_secco: bool) -> int:
     try:
         return subprocess.run(comando).returncode
     except OSError as e:
-        print(f"ERRORE: non riesco a lanciare Docker: {e.strerror}")
+        print(f"ERRORE: impossibile avviare Docker: {e.strerror}")
         return 127
 
 
@@ -1405,14 +1405,14 @@ def mostra_gli_errori(imp: Impianto, m: dict, mid: str, sistema: bool, unita: Li
                 continue
             quante += righe_di_errore(os.path.basename(percorso), righe, da, trovati)
             letti.append(os.path.basename(percorso))
-    print("  Letti: " + (", ".join(letti) or "niente") + "." + (" Non letti: " + ", ".join(saltati) + "." if saltati else ""))
+    print("  Letti: " + (", ".join(letti) or "nessuno") + "." + (" Non letti: " + ", ".join(saltati) + "." if saltati else ""))
     voci = sorted(trovati.values(), key=lambda v: v["ora"])[-ERRORI_MOSTRATI:]
     for v in voci:
         volte = f" (×{v['volte']})" if v["volte"] > 1 else ""
         print(f"  {time.strftime('%d/%m %H:%M', time.localtime(v['ora']))}  {v['chi']}{volte}: {v['testo'][:300]}")
     print("\n== In breve")
     if not letti:
-        print("ERRORE: non sono riuscito a leggere nessun registro di " + m["nome"] + ".")
+        print("ERRORE: impossibile leggere i registri di " + m["nome"] + ".")
         return 1
     if not trovati:
         print(f"✔ Nessun errore nelle ultime {ORE_DEGLI_ERRORI} ore.")
@@ -1458,13 +1458,13 @@ def cancella_i_dati(imp: Impianto, s, m: dict, mid: str, installati: dict, base:
         print(f"ERRORE: {cartella} non è una cartella dei dati dello stack: non la tocco.")
         return 2
     if not os.path.isdir(cartella):
-        print("\n== In breve\n✔ Non c'è niente da cancellare: non sono rimasti dati.")
+        print("\n== In breve\n✔ Nulla da eliminare: non sono rimasti dati.")
         return 0
     if not sistema:
         try:
             r = subprocess.run(base + ["ps", "-a", "-q"], capture_output=True, text=True, env=ambiente_di_docker, timeout=60)
         except (OSError, subprocess.TimeoutExpired) as e:
-            print(f"ERRORE: non riesco a chiedere a Docker se i suoi contenitori ci sono ancora ({e}).")
+            print(f"ERRORE: impossibile verificare con Docker se i suoi contenitori sono ancora presenti ({e}).")
             return 1
         if r.returncode != 0 or r.stdout.strip():
             print(f"ERRORE: i contenitori di {m['nome']} ci sono ancora (o Docker non risponde): prima va disinstallato.")
@@ -1479,7 +1479,7 @@ def cancella_i_dati(imp: Impianto, s, m: dict, mid: str, installati: dict, base:
     else:
         shutil.rmtree(cartella, onerror=segna)
     if rimasti or os.path.exists(cartella):
-        print(f"ERRORE: non sono riuscito a cancellare tutto: restano {len(rimasti)} file, per esempio {rimasti[:1]}.")
+        print(f"ERRORE: eliminazione incompleta: restano {len(rimasti)} file, per esempio {rimasti[:1]}.")
         return 1
     print(f"  ✔ cancellata {cartella}: {quanti} file, {megabyte(byte)}")
     print("\n== In breve")
@@ -1573,7 +1573,7 @@ def prova_sulla_copia(imp: Impianto, m: dict, mid: str, versione: str, gancio, a
             pass
     finally:
         if a_fondo:
-            print("  tolgo la copia di prova...", flush=True)
+            print("  rimozione della copia di prova...", flush=True)
         togli_la_copia(imp, progetto)
         shutil.rmtree(cartella, ignore_errors=True)
     if codice == 0:
@@ -1581,7 +1581,7 @@ def prova_sulla_copia(imp: Impianto, m: dict, mid: str, versione: str, gancio, a
     if codice == 1:
         return "non-compatibile", detto or "il controllo non è passato"
     if codice == 4:
-        return "da-verificare", detto or "il controllo leggero non basta a dirlo"
+        return "da-verificare", detto or "il controllo leggero non è sufficiente a stabilirlo"
     if codice == 124:
         return "da-provare", "non ha finito in tempo"
     return "da-provare", detto or f"si è fermato (codice {codice})"
@@ -1609,7 +1609,7 @@ def versione_per_una_installazione_nuova(imp: Impianto, s, m: dict, mid: str, ga
         return riserva, f" (quella di riserva: è uscita la {candidate[0]}, ma per questo modulo il controllo di compatibilità non c'è)"
     giorni = aggiornamenti.GIORNI_SENZA_CORREZIONI
     for versione in candidate:
-        print(f"  è uscita la {versione}: controllo che vada d'accordo con lo stack...", flush=True)
+        print(f"  disponibile la {versione}: verifica della compatibilità con lo stack...", flush=True)
         esito, perche = prova_sulla_copia(imp, m, mid, versione, gancio)
         aggiornamenti.scrivi_la_prova(imp, mid, versione, esito, perche, s.cartella_di[mid])
         if esito == "compatibile":
@@ -1627,11 +1627,11 @@ def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool
     attuale = aggiornamenti.installata(imp, mid, m)
     versione = str(((leggi_json(imp.p(*aggiornamenti.FILE)) or {}).get("moduli", {}).get(mid) or {}).get("ultima") or "")
     if not (versione and aggiornamenti.RE_VERSIONE.match(versione) and aggiornamenti.piu_nuova(versione, attuale)):
-        print(f"ERRORE: per {m['nome']} non risulta una versione nuova da controllare. Lancia prima il controllo degli aggiornamenti.")
+        print(f"ERRORE: per {m['nome']} non risulta una nuova versione da verificare. Eseguire prima il controllo degli aggiornamenti.")
         return 2
     prova, cartella_modulo = m["versione"].get("prova"), s.cartella_di[mid]
     if a_fondo and not (prova or {}).get("a_fondo"):
-        print(f"ERRORE: per {m['nome']} la prova su una copia non c'è.")
+        print(f"ERRORE: per {m['nome']} la prova su una copia non è prevista.")
         return 2
     print(f"== {'Prova su una copia' if a_fondo else 'Controllo di compatibilità'}: {m['nome']} {versione} "
           f"(in uso la {attuale})", flush=True)
@@ -1644,9 +1644,9 @@ def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool
         print(f"\n== In breve\n! {m['nome']} {versione}: la prova su una copia {come} ({motivo}).")
         if volte == NOTTI_PRIMA_DI_AVVISARE:
             aggiornamenti.annuncia(imp, f"{m['nome']} {versione}: la prova su una copia non trova una notte libera",
-                                   f"{m['nome']} {versione}: da {volte} notti la prova su una copia si rimanda "
-                                   f"(l'ultima volta: {motivo}). Si può lanciare a mano dalla pagina del modulo, "
-                                   "\"Prova su una copia\", in un momento tranquillo")
+                                   f"{m['nome']} {versione}: da {volte} notti la prova su una copia viene rimandata "
+                                   f"(l'ultima volta: {motivo}). Si può avviare manualmente dalla pagina del modulo, "
+                                   "\"Prova su una copia\", in un momento di basso utilizzo")
         return RIMANDATA
 
     gia = aggiornamenti.compatibilita(imp, mid, m, versione, cartella_modulo)
@@ -1673,21 +1673,21 @@ def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool
                 elif spazio < SPAZIO_PER_LA_PROVA_MB:
                     motivo = f"spazio libero sul disco {spazio} MB, ne servono {SPAZIO_PER_LA_PROVA_MB}"
                 if motivo:
-                    return rimandata(motivo, "si rimanda alla notte dopo")
+                    return rimandata(motivo, "rimandata alla notte successiva")
             elif serve and 0 <= libera < serve:
-                print(f"ERRORE: memoria libera {libera} MB, ne servono {serve}: la copia non parte. "
-                      "Riprova quando il server è meno occupato.")
+                print(f"ERRORE: memoria libera {libera} MB, ne servono {serve}: la copia non viene avviata. "
+                      "Riprovare quando il server è meno occupato.")
                 return 2
             if spazio < SPAZIO_PER_LA_PROVA_MB:
-                print(f"ERRORE: spazio libero sul disco {spazio} MB, ne servono {SPAZIO_PER_LA_PROVA_MB}: la copia non parte. "
+                print(f"ERRORE: spazio libero sul disco {spazio} MB, ne servono {SPAZIO_PER_LA_PROVA_MB}: la copia non viene avviata. "
                       "Prima \"Libera spazio sul disco\" nella pagina Sistema.")
                 return 2
         esito, perche = prova_sulla_copia(imp, m, mid, versione, gancio, a_fondo)
         if a_fondo and esito == "da-provare":
             # una prova a fondo che non si e' potuta fare non cancella quello che aveva detto il controllo leggero
             if di_notte:
-                return rimandata(perche, "non si è potuta fare, si riprova la notte dopo")
-            print(f"\n== In breve\n! {m['nome']} {versione}: la prova su una copia non si è potuta fare ({perche}).")
+                return rimandata(perche, "non eseguita, nuovo tentativo la notte successiva")
+            print(f"\n== In breve\n! {m['nome']} {versione}: la prova su una copia non è stata possibile ({perche}).")
             return 1
     prima = aggiornamenti.scrivi_la_prova(imp, mid, versione, esito, perche, cartella_modulo)
     riga = aggiornamenti.come_si_dice(m["nome"], versione, {"esito": esito, "perche": perche}, bool(prova))
@@ -1701,7 +1701,7 @@ def prova_la_versione(imp: Impianto, s, m: dict, mid: str, gancio, a_fondo: bool
     elif esito in ("non-compatibile", "da-verificare"):
         print(f"! {riga}. Resta la {attuale}.")
     else:
-        print(f"! {m['nome']} {versione}: il controllo di compatibilità non si è potuto fare ({perche}): si riprova stanotte.")
+        print(f"! {m['nome']} {versione}: il controllo di compatibilità non è stato possibile ({perche}): nuovo tentativo stanotte.")
         # un guasto passeggero non si scrive a nessuno; al terzo tentativo di fila si', una volta sola
         tentativi = aggiornamenti.compatibilita(imp, mid, m, versione, cartella_modulo).get("tentativi", 0)
         if prova and tentativi == TENTATIVI_PRIMA_DI_AVVISARE:
@@ -1731,7 +1731,7 @@ def aspetta_che_risponda(s, imp: Impianto, mid: str) -> Tuple[int, str]:
     while True:
         try:
             esito = salute.misura(s, imp, mid)
-        except Exception as e:      # una misura che si rompe e' un "non so", detto come errore: meglio di un "✔" a caso
+        except Exception as e:      # una misura che si rompe e' un esito sconosciuto, detto come errore: meglio di un esito positivo a caso
             esito = {"tipo": "errore", "testo": f"la misura non è riuscita: {str(e)[:120]}"}
         passati = int(time.time() - inizio)
         if esito.get("tipo") != "errore":
@@ -1739,7 +1739,7 @@ def aspetta_che_risponda(s, imp: Impianto, mid: str) -> Tuple[int, str]:
         if time.time() - inizio >= attesa:
             return passati, " ".join((esito.get("testo") or "non risponde").split()).rstrip(".")[:240]
         if not detto:
-            print("  aspetto che risponda...", flush=True)
+            print("  attesa della risposta...", flush=True)
             detto = True
         time.sleep(min(5.0, max(0.2, attesa - (time.time() - inizio))))
 
@@ -1754,7 +1754,7 @@ def avvisa_il_relay(imp: Impianto) -> None:
         r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "collegamento.py"), "aggiorna", "--impianto", imp.file],
                            capture_output=True, text=True, timeout=300)
     except (OSError, ValueError, AttributeError, subprocess.SubprocessError) as e:
-        print(f"  ! non sono riuscito ad aggiornare il relay ({str(e)[:120]}): premi \"Aggiorna il relay\" nel modulo Collegamento")
+        print(f"  ! aggiornamento del relay non riuscito ({str(e)[:120]}): premere \"Aggiorna il relay\" nel modulo Collegamento")
         return
     ultima = (r.stdout.split("== In breve")[-1].strip().splitlines() or [""])[0]
     if r.returncode == 0:
@@ -1795,7 +1795,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
     def docker(*coda: str, senza_avanzamento: bool = False) -> int:
         if sistema:
             # senza il file di un modulo, Docker Compose lavorerebbe su tutti i contenitori dello stack: mai
-            print("ERRORE: questo modulo non ha contenitori: a Docker non chiedo nulla.")
+            print("ERRORE: questo modulo non ha contenitori: nessuna richiesta a Docker.")
             return 2
         try:
             if not senza_avanzamento:
@@ -1820,14 +1820,14 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
                     print("  " + riga.strip(), flush=True)
             return codice
         except OSError as e:
-            print(f"ERRORE: non riesco a lanciare Docker: {e.strerror}")
+            print(f"ERRORE: impossibile avviare Docker: {e.strerror}")
             return 127
 
     def systemctl(*coda: str) -> int:
         try:
             return subprocess.run([SYSTEMCTL, *coda]).returncode
         except OSError as e:
-            print(f"ERRORE: non riesco a lanciare systemctl: {e.strerror}")
+            print(f"ERRORE: impossibile avviare systemctl: {e.strerror}")
             return 127
 
     def accendi() -> int:
@@ -1845,7 +1845,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             except OSError:
                 spente.append(u)
         if spente:
-            print("ERRORE: non si accendono: " + ", ".join(spente) + ". Il motivo e' nel registro del modulo.")
+            print("ERRORE: non si avviano: " + ", ".join(spente) + ". Il motivo e' nel registro del modulo.")
             return 1
         return 0
 
@@ -1896,10 +1896,10 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
                         break
                     except (OSError, subprocess.TimeoutExpired):
                         continue
-                print(f"ERRORE: {file} non ha finito in tempo: l'ho fermato.")
+                print(f"ERRORE: {file} non ha terminato in tempo ed è stato fermato.")
                 return 124
         except OSError as e:
-            print(f"ERRORE: non riesco a lanciare {file}: {e.strerror}")
+            print(f"ERRORE: impossibile avviare {file}: {e.strerror}")
             return 127
 
     def ricarica_ingresso() -> None:
@@ -1926,7 +1926,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             try:
                 return subprocess.run(comando).returncode
             except OSError as e:
-                print(f"ERRORE: non riesco a lanciare journalctl: {e.strerror}")
+                print(f"ERRORE: impossibile avviare journalctl: {e.strerror}")
                 return 127
         return docker("logs", "--tail", "80", "--no-color")
     if fai != "installa" and mid not in installati:
@@ -1977,10 +1977,10 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         ricarica_ingresso()
         avvisa_il_relay(imp)
         print("\n== In breve")
-        print(f"✔ {m['nome']} è disinstallato: i suoi servizi sono stati tolti.")
+        print(f"✔ {m['nome']} è disinstallato: i suoi servizi sono stati rimossi.")
         if codice:
-            print("! Non sono riuscito a riscrivere i file dell'ingresso e del login: il suo indirizzo può rispondere "
-                  "ancora con un errore. Premi \"Aggiorna l'installazione\" sull'ingresso.")
+            print("! Impossibile riscrivere i file dell'ingresso e del login: il suo indirizzo può ancora rispondere "
+                  "con un errore. Premere \"Aggiorna l'installazione\" nella pagina dell'ingresso.")
         elif any(i["tipo"] == "sottodominio" for i in m["indirizzi"]):
             print("  Il suo indirizzo non risponde più.")
         if sistema:
@@ -1993,7 +1993,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         trovata = ((leggi_json(imp.p(*aggiornamenti.FILE)) or {}).get("moduli", {}).get(mid) or {})
         nuova, vecchia = trovata.get("ultima", ""), aggiornamenti.installata(imp, mid, m) if aggiornamenti.con_versione(m) else ""
         if not (vecchia and nuova and aggiornamenti.RE_VERSIONE.match(nuova) and aggiornamenti.piu_nuova(nuova, vecchia)):
-            print(f"ERRORE: per {m['nome']} non risulta una versione nuova. Lancia prima il controllo degli aggiornamenti.")
+            print(f"ERRORE: per {m['nome']} non risulta una nuova versione. Eseguire prima il controllo degli aggiornamenti.")
             return 2
         # (23/11/2026) si installa solo una versione compatibile: provata con lo stack, o passato il controllo di
         # compatibilita' (o la prova su una copia)
@@ -2003,7 +2003,7 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
                   + {"non-compatibile": f"non è compatibile con lo stack ({c['perche']})",
                      "da-verificare": f"è da verificare prima di installarla ({c['perche']})"}.get(
                          c["esito"], "non ha ancora passato il controllo di compatibilità con lo stack")
-                  + f": non la installo. Resta la {vecchia}.")
+                  + f": non viene installata. Resta la {vecchia}.")
             return 2
         print(f"== Aggiornamento di {m['nome']}: dalla {vecchia} alla {nuova}", flush=True)
         scelte = leggi_json(imp.p(*aggiornamenti.VERSIONI))
@@ -2020,19 +2020,19 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
             prepara(imp, esce, zitto=True, solo=set(installati))
             if sistema:
                 # niente contenitori vecchi che restano accesi: si rimette la versione di prima con il suo installatore
-                print(f"== Rimetto la versione {vecchia}", flush=True)
+                print(f"== Ripristino della versione {vecchia}", flush=True)
                 if gancio("prepara") or accendi():
-                    print(f"ERRORE: l'aggiornamento non è riuscito, e nemmeno rimettere la versione {vecchia}: "
-                          "premi \"Aggiorna l'installazione\". Il motivo è qui sopra.")
+                    print(f"ERRORE: l'aggiornamento non è riuscito, e nemmeno il ripristino della versione {vecchia}: "
+                          "premere \"Aggiorna l'installazione\". Il motivo è indicato qui sopra.")
                     return 1
-                print(f"ERRORE: l'aggiornamento alla {nuova} non è riuscito: è stata rimessa la versione {vecchia}, che "
-                      "è accesa. Il motivo è qui sopra.")
+                print(f"ERRORE: l'aggiornamento alla {nuova} non è riuscito: è stata ripristinata la versione {vecchia}, che "
+                      "è in funzione. Il motivo è indicato qui sopra.")
                 return 1
             if non_preparato:
-                print(f"ERRORE: la preparazione della versione {nuova} non è riuscita. Non è stato cambiato nulla: "
-                      f"è stata rimessa la versione {vecchia}, che resta in funzione.")
+                print(f"ERRORE: la preparazione della versione {nuova} non è riuscita. Nessuna modifica: "
+                      f"è stata ripristinata la versione {vecchia}, che resta in funzione.")
             else:
-                print(f"ERRORE: l'aggiornamento non è riuscito. È stata rimessa la versione {vecchia}: premi \"Aggiorna l'installazione\" per riaccenderla.")
+                print(f"ERRORE: l'aggiornamento non è riuscito. È stata ripristinata la versione {vecchia}: premere \"Aggiorna l'installazione\" per riavviarla.")
             return 1
         trovata.update(installata=nuova, nuova=False)
         tutto = leggi_json(imp.p(*aggiornamenti.FILE))
@@ -2130,8 +2130,8 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
         print("\n== In breve")
         if perche:
             print(f"ERRORE: {m['nome']} è stato riavviato, ma dopo {secondi} secondi non risponde: {perche}.")
-            print("  Riguarda la sua pagina tra qualche minuto: se resta così, prepara un rapporto per l'assistenza "
-                  "(pagina Sistema) e mandalo a chi cura lo stack.")
+            print("  Controllare di nuovo la sua pagina tra qualche minuto: se la situazione non cambia, preparare un rapporto per "
+                  "l'assistenza (pagina Sistema) e inviarlo ai manutentori dello stack.")
             return 1
         print(f"✔ {m['nome']} è stato riavviato e risponde" + (f" (dopo circa {secondi} secondi)." if secondi >= 5 else "."))
         return 0
@@ -2252,7 +2252,7 @@ def rileggi_gli_indirizzi(imp: Impianto, esce: str, prova: str = "") -> int:
     solo = set(installati) | {x for x in moduli_in_uso(s, imp) if s.moduli[x]["origine"]["uso"] == "interno"}
     codice, _ = prepara(imp, esce, zitto=True, solo=solo, prova=prova)
     if codice:
-        print("ERRORE: non sono riuscito a riscrivere i file dell'ingresso e del login.")
+        print("ERRORE: impossibile riscrivere i file dell'ingresso e del login.")
         return codice
     if prova:
         print(f"  ✔ l'ingresso risponde anche a {prova}, in prova")
@@ -2272,7 +2272,7 @@ def rileggi_gli_indirizzi(imp: Impianto, esce: str, prova: str = "") -> int:
     try:
         r = subprocess.run(comando, capture_output=True, text=True, env=dict(os.environ, COMPOSE_IGNORE_ORPHANS="true"))
     except OSError as e:
-        print(f"ERRORE: non riesco a lanciare Docker: {e.strerror}")
+        print(f"ERRORE: impossibile avviare Docker: {e.strerror}")
         return 127
     if r.returncode:
         print(f"ERRORE: l'ingresso non è ripartito (codice {r.returncode}). " + (r.stderr or "").strip()[-300:])
@@ -2304,7 +2304,7 @@ def main(argomenti=None) -> int:
     if a.comando == "indirizzi":
         if a.prova and not (a.prova.endswith("." + imp.dominio) and
                             re.match(r"^[a-z][a-z0-9-]{0,38}[a-z0-9]$", a.prova[:-len(imp.dominio) - 1])):
-            print(f"ERRORE: --prova vuole un nome intero che finisce con .{imp.dominio}")
+            print(f"ERRORE: --prova richiede un nome completo che termina con .{imp.dominio}")
             return 2
         return rileggi_gli_indirizzi(imp, esce, a.prova)
     if a.comando == "modulo":

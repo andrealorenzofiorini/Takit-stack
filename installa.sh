@@ -27,13 +27,13 @@ fatto()  { printf '  ✔ %s\n' "$*"; }
 errore() { printf 'ERRORE: %s\n' "$*" >&2; exit 1; }
 
 umask 022    # i permessi li decide ogni comando: non devono dipendere da come e' impostato il terminale
-[ "$(id -u)" -eq 0 ] || errore "va lanciato come amministratore: sudo bash $0"
+[ "$(id -u)" -eq 0 ] || errore "va eseguito come amministratore: sudo bash $0"
 SENZA_DOMANDE=${TAKIT_SENZA_DOMANDE:-}
 NUOVO=""                 # diventa 1 se questo comando scrive il file dell'impianto: il server e' nuovo
-[ -t 0 ] || [ -n "$SENZA_DOMANDE" ] || errore "va lanciato da un terminale: fa due domande e chiede di scegliere due password"
-[ -f "$QUI/console/takit_console.py" ] || errore "non trovo la console accanto a questo file"
+[ -t 0 ] || [ -n "$SENZA_DOMANDE" ] || errore "va eseguito da un terminale: pone due domande e richiede due password"
+[ -f "$QUI/console/takit_console.py" ] || errore "console non trovata accanto a questo file"
 
-dici "== Programmi che servono"
+dici "== Programmi necessari"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 # Docker si installa solo se manca: su una macchina che ne ha gia' uno completo (un altro pacchetto, un'altra
@@ -46,7 +46,7 @@ fi
 systemctl enable --now docker >/dev/null 2>&1 || true
 docker compose version >/dev/null 2>&1 || errore "Docker Compose non risponde dopo l'installazione"
 docker buildx version >/dev/null 2>&1 || errore "il costruttore di immagini (docker-buildx) non risponde dopo l'installazione"
-fatto "Python, Docker, gpg e openssl ci sono"
+fatto "Python, Docker, gpg e openssl presenti"
 
 dici "== Utente e cartelle"
 id "$UTENTE" >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin "$UTENTE"
@@ -59,7 +59,7 @@ fatto "utente $UTENTE e cartelle pronti"
 
 dici "== Il file dell'impianto"
 if [ -f "$IMPIANTO" ]; then
-  fatto "c'è già, non lo tocco: $IMPIANTO"
+  fatto "già presente, non modificato: $IMPIANTO"
 else
   dominio=""
   profilo=""
@@ -68,12 +68,12 @@ else
     dominio=${TAKIT_DOMINIO:-}
     profilo=${TAKIT_PROFILO:-centrale}
     printf '%s' "$dominio" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' \
-      || errore "senza domande serve TAKIT_DOMINIO, scritto come un dominio (per esempio prova.test)"
+      || errore "senza domande serve TAKIT_DOMINIO, nel formato di un dominio (per esempio prova.test)"
     [ -f "$QUI/profili/$profilo.json" ] || errore "il profilo $profilo non esiste"
     case "${TAKIT_CERTIFICATI:-pubblici}" in
       pubblici) ;;
       interni) certificati='  "certificati": "interni",' ;;
-      *) errore "TAKIT_CERTIFICATI puo' essere pubblici o interni" ;;
+      *) errore "TAKIT_CERTIFICATI deve valere pubblici o interni" ;;
     esac
   fi
   until printf '%s' "$dominio" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'; do
@@ -110,7 +110,7 @@ dici "== Servizi di sistema"
 # Solo i servizi di sistema: il file dell'ingresso e quello del login li scrive la console quando installa
 # un modulo, e rilanciando questo comando su un server già in uso non vanno toccati.
 python3 "$QUI/strumenti/motore.py" sistema --impianto "$IMPIANTO" >/dev/null \
-  || errore "il motore non riesce a scrivere i servizi: controlla le schede con  python3 $QUI/strumenti/controlla.py"
+  || errore "il motore non riesce a scrivere i servizi: verificare le schede con  python3 $QUI/strumenti/controlla.py"
 install -m 0644 "$ETC"/motore/systemd/takit-*.service "$ETC"/motore/systemd/takit-*.timer \
   "$ETC"/motore/systemd/takit-*.path /etc/systemd/system/
 systemctl daemon-reload
@@ -118,7 +118,7 @@ python3 "$QUI/console/takit_console.py" lavora --impianto "$IMPIANTO"
 # quali tenere accesi lo dice il motore, in un elenco: lo stesso che usa aggiorna.sh
 # shellcheck disable=SC2046
 systemctl enable --now $(cat "$ETC/motore/systemd/da-accendere.txt") >/dev/null
-fatto "console, sorveglianza, copie e giro di ogni notte installati"
+fatto "console, sorveglianza, backup e operazioni notturne installati"
 
 # (4/12/2026) Su un server nuovo i moduli necessari si installano da soli, uno alla volta: ingresso, login, e dopo il
 # TAK Server (che aspetta il suo pacchetto e le risposte di chi amministra) il portale. Gli aggiuntivi restano una
@@ -130,7 +130,7 @@ fatto "console, sorveglianza, copie e giro di ogni notte installati"
 if [ -n "$NUOVO" ]; then
   if [ -z "$SENZA_DOMANDE" ]; then
     python3 "$QUI/console/takit_console.py" scegli-password --impianto "$IMPIANTO" \
-      || dici "  ! password di akadmin non scelta: si sceglie dopo, il Riepilogo della console dice come"
+      || dici "  ! password di akadmin non impostata: si può impostare in seguito, il Riepilogo della console indica come"
   elif [ -n "${TAKIT_PASSWORD_AKADMIN_FILE:-}" ]; then
     python3 "$QUI/console/takit_console.py" scegli-password --impianto "$IMPIANTO" --da-file "$TAKIT_PASSWORD_AKADMIN_FILE"
   fi
@@ -141,9 +141,9 @@ fi
 # Un server nuovo ha subito la sua memoria di scambio (decisione del 18/11/2026). Se non riesce non e' un motivo
 # per fermare l'installazione: resta il pulsante "Crea la memoria di scambio" nella pagina della console.
 if bash "$QUI/moduli/sistema/azioni/memoria-di-scambio.sh" >/dev/null 2>&1; then
-  fatto "memoria di scambio a posto"
+  fatto "memoria di scambio attiva"
 else
-  dici "  ! memoria di scambio non creata: si fa dopo, dalla console (pagina \"Console takit\")"
+  dici "  ! memoria di scambio non creata: si può creare in seguito, dalla console (pagina \"Sistema\")"
 fi
 
 # Come e' collegata questa macchina a internet: si dice subito, perche' decide che cosa fare dopo. Guarda soltanto
@@ -154,7 +154,7 @@ python3 "$QUI/strumenti/collegamento.py" guarda --impianto "$IMPIANTO" 2>/dev/nu
 if [ -n "$SENZA_DOMANDE" ]; then
   dici ""
   dici "== In breve"
-  dici "✔ La console è installata, senza domande: il secondo accesso non è aperto (questa è una prova automatica)."
+  dici "✔ Console installata, senza domande: l'accesso diretto non è attivo (installazione di prova automatica)."
   exit 0
 fi
 
@@ -170,14 +170,14 @@ fi
 indirizzo=$(hostname -I 2>/dev/null | awk '{print $1}')
 dici ""
 dici "== In breve"
-dici "✔ La console è installata. Aprila nel browser: https://${indirizzo:-INDIRIZZO-DEL-SERVER}:19392/"
-dici "! Il browser avvisa del certificato: è previsto. Entra con la password che hai appena scelto."
-dici "! Se usi il firewall di Hetzner, apri lì la porta 19392 (meglio se solo per il tuo indirizzo)."
+dici "✔ Console installata. Aprirla nel browser: https://${indirizzo:-INDIRIZZO-DEL-SERVER}:19392/"
+dici "! L'avviso del browser sul certificato è previsto. Accedere con la password appena impostata."
+dici "! Con il firewall di Hetzner, aprire lì la porta 19392 (preferibilmente solo per il proprio indirizzo)."
 if [ -n "$NUOVO" ]; then
-  dici "  Ingresso e Login si stanno già installando da soli. Nel Riepilogo c'è la guida: ti chiede due cose, il"
-  dici "  pacchetto del TAK Server e i dati dei certificati; dati quelli, il resto va da solo."
-  dici "  Nel login e nella console entrerai come akadmin, con la password scelta qui sopra."
-  dici "  Quando il login funziona, chiudi il secondo accesso dal Riepilogo."
+  dici "  Ingresso e Login si stanno già installando automaticamente. Il Riepilogo contiene la guida, che richiede"
+  dici "  il pacchetto del TAK Server e i dati dei certificati; il resto prosegue automaticamente."
+  dici "  Nel login e nella console si accede come akadmin, con la password impostata qui sopra."
+  dici "  Quando il login funziona, disattivare l'accesso diretto dal Riepilogo."
 else
-  dici "  Quando il login funziona, chiudi il secondo accesso dal Riepilogo."
+  dici "  Quando il login funziona, disattivare l'accesso diretto dal Riepilogo."
 fi

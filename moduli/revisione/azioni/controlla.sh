@@ -8,15 +8,15 @@ source "$QUI/../servizi/comune.sh"
 
 echo "== In breve"
 if ! acceso; then
-  echo "ERRORE: la pagina della revisione è spenta: premi \"Riavvia\" in questa pagina."
+  echo "ERRORE: la pagina della revisione è spenta: premere \"Riavvia\" in questa pagina."
   exit 1
 fi
 dici_lo_stato
 case $? in
   0) ;;
   1) echo "ERRORE: la revisione non legge il database del TAK Server."; exit 1 ;;
-  2) echo "ERRORE: la pagina della revisione è accesa ma non risponde: premi \"Riavvia\" in questa pagina."; exit 1 ;;
-  4|5) echo "ERRORE: la pagina della revisione usa ancora il programma di prima: premi \"Riavvia\" in questa pagina."; exit 1 ;;
+  2) echo "ERRORE: la pagina della revisione è accesa ma non risponde: premere \"Riavvia\" in questa pagina."; exit 1 ;;
+  4|5) echo "ERRORE: la pagina della revisione usa ancora il programma precedente: premere \"Riavvia\" in questa pagina."; exit 1 ;;
   *) echo "ERRORE: la pagina della revisione risponde in modo strano: serve un rapporto per l'assistenza."; exit 1 ;;
 esac
 kb=$(du -sk "$CARTELLA/interventi" 2>/dev/null | cut -f1)

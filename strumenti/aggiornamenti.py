@@ -58,7 +58,7 @@ def novita_dello_stack(radice: str) -> Tuple[int, str]:
                            text=True, timeout=30, env=ambiente)
         return int(r.stdout.strip()), ""
     except (OSError, subprocess.SubprocessError, ValueError):
-        return -1, "non riesco a chiedere al repository se c'è una versione nuova"
+        return -1, "impossibile verificare nel repository la presenza di una nuova versione"
 
 
 def novita_in_arrivo(radice: str) -> Dict[str, object]:
@@ -225,7 +225,7 @@ def annuncia(imp: Impianto, oggetto: str, riga: str) -> None:
         return
     testo = (riga + ".\n\nNon è stato installato nulla." + (f" La console: {indirizzo_della_console(imp)}\n" if imp.dominio else "\n"))
     riuscito, esito = posta.manda(imp, f"takit {imp.dominio or ''}: {oggetto}".replace("  ", " "), testo)
-    print(("✔ avviso mandato: " if riuscito else "! avviso non mandato: ") + esito)
+    print(("✔ avviso inviato: " if riuscito else "! avviso non inviato: ") + esito)
 
 
 def come_si_dice(nome: str, versione: str, c: dict, si_prova: bool) -> str:
@@ -237,9 +237,9 @@ def come_si_dice(nome: str, versione: str, c: dict, si_prova: bool) -> str:
     if c["esito"] == "da-verificare":
         return f"{nome}: nuova versione {versione} disponibile, da provare su una copia prima di installarla ({c['perche']})"
     if si_prova:
-        return (f"{nome}: è uscita la {versione}: il controllo di compatibilità con lo stack non si è ancora potuto fare"
-                + (f" ({c['perche']})" if c.get("perche") else "") + ": si riprova stanotte")
-    return f"{nome}: è uscita la {versione}: per questo modulo il controllo automatico non c'è, si potrà installare quando chi cura lo stack l'avrà provata"
+        return (f"{nome}: disponibile la {versione}: il controllo di compatibilità con lo stack non è ancora stato possibile"
+                + (f" ({c['perche']})" if c.get("perche") else "") + ": nuovo tentativo stanotte")
+    return f"{nome}: disponibile la {versione}: per questo modulo il controllo automatico non è previsto, sarà installabile dopo la verifica dei manutentori dello stack"
 
 
 RILASCI_GUARDATI = 30
@@ -326,7 +326,7 @@ def per_una_installazione_nuova(base: str, m: dict) -> Tuple[List[str], str]:
     passo = int(dove.get("passo") or 0)
     rilasci, errore = rilasci_su_github(base, dove["github"], dove.get("togli", ""), RILASCI_CON_IL_PASSO if passo else RILASCI_GUARDATI)
     if errore:
-        return [], f"non so qual è l'ultima versione pubblicata ({errore})"
+        return [], f"ultima versione pubblicata sconosciuta ({errore})"
     candidate = [assestata(rilasci, passo=passo)]
     if passo:
         candidate.append(assestata([(v, q) for v, q in rilasci if principale(v, passo) == principale(riserva, passo)], passo=passo))
@@ -424,7 +424,7 @@ def controlla(imp: Impianto) -> int:
                 voce["ultima"] = gia
             voce["nuova"] = bool(voce["ultima"]) and piu_nuova(voce["ultima"], attuale)
         else:
-            voce["errore"] = "non c'è un posto dove controllare da soli: va guardato a mano"
+            voce["errore"] = "nessuna fonte per il controllo automatico: da verificare manualmente"
         if voce["nuova"]:
             # (23/11/2026) e se si puo' installare: lo dice il controllo di compatibilita', che e' leggero (non accende
             # nulla) e quindi si fa subito, qui; oppure la scheda, se chi cura lo stack l'ha gia' provata
@@ -437,11 +437,11 @@ def controlla(imp: Impianto) -> int:
             if (prima.get(mid) or {}).get("ultima") != voce["ultima"]:
                 scoperte.append(voce)
         elif voce["errore"]:
-            print(f"  {m['nome']}: non so, {voce['errore']}")
+            print(f"  {m['nome']}: esito sconosciuto, {voce['errore']}")
         if voce["nuova"] and voce["errore"]:
-            print(f"    (oggi non ho potuto guardare se ne è uscita un'altra: {voce['errore']})")
+            print(f"    (impossibile verificare oggi la presenza di un'altra versione: {voce['errore']})")
         else:
-            print(f"  ✔ {m['nome']}: {attuale}, è l'ultima")
+            print(f"  ✔ {m['nome']}: {attuale}, ultima versione")
         dopo[mid] = voce
     # dove l'impianto guarda un GitHub finto (le prove) non si va a cercare nemmeno il repository vero dello stack
     quante, perche = novita_dello_stack(imp.radice) if imp.github == GITHUB_VERO else (-1, "su questo impianto il controllo non si fa")
@@ -455,18 +455,18 @@ def controlla(imp: Impianto) -> int:
     elif quante == 0:
         print("  ✔ Stack: è all'ultima versione")
     else:
-        print(f"  Stack: non so, {perche}")
+        print(f"  Stack: esito sconosciuto, {perche}")
     # Il conto delle modifiche vale per la versione dello stack che c'e' adesso: la si scrive accanto, cosi' dopo
     # un aggiornamento dello stack la console sa che quel conto non dice piu' niente.
     scrivi_json(imp.p(*FILE), {"quando": int(time.time()), "moduli": dopo,
                                "stack": {"nuove": quante, "errore": perche, "cambiano": cambiano, "novita": arrivo,
                                          "versione": misure.versione_dello_stack(imp.radice)}}, 0o644)
     if scoperte and imp.posta:
-        righe = [f"{v.get('riga') or v['nome'] + ': è uscita la ' + v['ultima']} (installata {v['installata']})" for v in scoperte]
-        testo = ("\n".join(righe) + "\n\nNon è stato installato nulla. Quando vuoi, aggiorna dalla pagina del modulo nella console"
+        righe = [f"{v.get('riga') or v['nome'] + ': disponibile la ' + v['ultima']} (installata {v['installata']})" for v in scoperte]
+        testo = ("\n".join(righe) + "\n\nNon è stato installato nulla. L'aggiornamento si esegue dalla pagina del modulo nella console"
                  + (f": {indirizzo_della_console(imp)}\n" if imp.dominio else ".\n"))
         riuscito, esito = posta.manda(imp, f"takit {imp.dominio or ''}: ci sono aggiornamenti".replace("  ", " "), testo)
-        print(("✔ avviso mandato: " if riuscito else "! avviso non mandato: ") + esito)
+        print(("✔ avviso inviato: " if riuscito else "! avviso non inviato: ") + esito)
     nuove = [v for v in dopo.values() if v["nuova"]]
     print("\n== In breve")
     if nuove:
@@ -479,8 +479,8 @@ def controlla(imp: Impianto) -> int:
         # di quelli accesi su questo server: gli altri si rifanno quando si riaccendono
         accesi = leggi_installati(imp)
         nomi = [s.moduli[x]["nome"] for x in cambiano if x in s.moduli and (accesi.get(x) or {}).get("acceso")]
-        print("! C'è una versione nuova dello stack: nella pagina \"Sistema\" premi \"Aggiorna lo stack all'ultima versione\"."
-              + (" Dopo, si rifà da sola l'installazione di " + (", ".join(nomi[:-1]) + " e " if len(nomi) > 1 else "")
+        print("! Nuova versione dello stack disponibile: nella pagina \"Sistema\" premere \"Aggiorna lo stack all'ultima versione\"."
+              + (" Successivamente viene ripetuta automaticamente l'installazione di " + (", ".join(nomi[:-1]) + " e " if len(nomi) > 1 else "")
                  + nomi[-1] + "." if nomi else ""))
     return 0
 
@@ -493,7 +493,7 @@ def controlla_adesso(imp: Impianto, mid: str, m: dict, versione: str, trovata_pr
     moduli = tutti.get("moduli") if isinstance(tutti.get("moduli"), dict) else {}
     moduli[mid] = dict(trovata_prima, ultima=versione, nuova=True)
     scrivi_json(imp.p(*FILE), dict(tutti, moduli=moduli), 0o644)
-    print(f"  controllo la compatibilità di {m['nome']} {versione} con lo stack...", flush=True)
+    print(f"  verifica della compatibilità di {m['nome']} {versione} con lo stack...", flush=True)
     comando = [sys.executable, os.path.join(QUI, "motore.py"), "modulo", "--fai", "prova-versione", "--modulo", mid,
                "--impianto", imp.file]
     try:

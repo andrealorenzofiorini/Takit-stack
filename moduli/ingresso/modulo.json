@@ -3,7 +3,7 @@
   "id": "ingresso",
   "nome": "Ingresso (Caddy)",
   "icona": "porta",
-  "descrizione": "La porta d'ingresso di tutte le pagine: riceve le richieste https, tiene i certificati e le passa al modulo giusto.",
+  "descrizione": "La porta d'ingresso di tutte le pagine: riceve le richieste https, gestisce i certificati e inoltra ogni richiesta al modulo corretto.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
   "origine": {"progetto": "Caddy", "indirizzo": "https://github.com/caddyserver/caddy", "licenza": "Apache-2.0", "uso": "immagine-ufficiale"},

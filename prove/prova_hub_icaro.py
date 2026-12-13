@@ -889,7 +889,7 @@ exit 0
         self.assertEqual(codice, 0, testo)                  # e' un avviso: l'Hub funziona
         self.assertIn("! lo spazio stringe", testo)
         self.assertIn("(\"Apri la gestione di ICARO\", pagina Backup)", testo)
-        self.assertIn("ma il disco del database si sta riempiendo: vedi sopra.", testo)
+        self.assertIn("ma il disco del database si sta riempiendo: vedere sopra.", testo)
 
     def test_un_hub_che_usa_un_altro_login_o_nessuno(self):
         self.Hub.login = {"enabled": True, "issuer": "https://authentik.altro.example/application/o/icaro/"}
@@ -911,7 +911,7 @@ exit 0
         self.Hub.salute = {"ok": False, "version": "9.9.1"}
         codice, testo = self.lancia("azioni/controlla.sh")
         self.assertEqual(codice, 1)
-        self.assertIn("dice di non essere a posto", testo)
+        self.assertIn("segnala un'anomalia", testo)
         self.server.shutdown()
         self.server.server_close()
         codice, testo = self.lancia("servizi/dopo.sh")

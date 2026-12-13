@@ -40,7 +40,7 @@
     {
       "id": "togli-certificato",
       "nome": "Rimuovi un certificato da Node-RED",
-      "descrizione": "Il TAK Server non dà più nessun canale a quel programma e i suoi file escono da Node-RED. Non è una revoca: si torna indietro ridandolo con lo stesso nome. Se non ricordi il nome, scrivine uno qualunque: il risultato elenca i programmi che ci sono.",
+      "descrizione": "Il TAK Server non assegna più alcun canale a quel programma e i suoi file vengono rimossi da Node-RED. Non è una revoca del certificato: si annulla consegnandolo di nuovo con lo stesso nome. Se il nome non è noto, indicarne uno qualsiasi: il risultato elenca i programmi presenti.",
       "file": "azioni/togli-certificato.sh",
       "argomenti": [],
       "chiede": [

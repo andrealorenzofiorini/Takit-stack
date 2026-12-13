@@ -93,7 +93,7 @@ def aggiorna(imp: Impianto) -> dict:
     except NonLetti as e:
         voce["errore"] = str(e)
     except Exception as e:  # noqa: BLE001 - mai un errore da qui: lo chiama la guardia
-        voce["errore"] = f"non riesco a leggere i canali ({type(e).__name__})"
+        voce["errore"] = f"impossibile leggere i canali ({type(e).__name__})"
     try:
         scrivi_json(imp.p(*FILE), voce)
     except OSError:

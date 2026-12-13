@@ -44,7 +44,7 @@ def versione_di(commit: str = "", radice: Path = RADICE) -> str:
     fatto = subprocess.run(["git", "-C", str(radice), "show", f"{commit}:{CONSOLE}"],
                            capture_output=True, text=True, check=False)
     if fatto.returncode != 0:
-        raise ValueError(f"in {commit} non trovo {CONSOLE}")
+        raise ValueError(f"{CONSOLE} non trovato in {commit}")
     return versione(fatto.stdout)
 
 

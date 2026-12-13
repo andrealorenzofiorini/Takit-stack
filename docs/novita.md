@@ -12,6 +12,22 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.5.4 (13/12/2026)
+
+- Testi più chiari e uniformi in tutta la console: pagina, pulsanti, descrizioni, avvisi, email e risultati delle
+  operazioni. Niente più seconda persona né frasi in prima persona; le istruzioni sono all'infinito ("premere",
+  "verificare"). Le regole sono in `docs/testi.md`.
+- Pulsanti rinominati, con le stesse funzioni: per esempio "Rimetti un backup" ora è "Ripristina un backup", "Fai un
+  backup adesso" è "Esegui un backup ora", "Imposta l'allarme da fuori" è "Configura l'allarme esterno", "Spegni la
+  federazione" è "Disattiva la federazione", "Togli una chiave" è "Rimuovi una chiave", "Fai il collaudo del server" è
+  "Esegui il collaudo del server", "Server federati" è "Mostra i server federati". Per gli eventi della sorveglianza
+  "Ho visto" è diventato "Segna come letto".
+- Termini cambiati: l'accesso alla console con la sola password si chiama "accesso diretto"; i "rimedi automatici"
+  della sorveglianza sono i "ripristini automatici"; nella pagina "Posta di servizio" i campi "Indirizzo che manda" e
+  "Chi riceve gli avvisi" ora sono "Indirizzo mittente" e "Destinatari degli avvisi" (i valori salvati restano).
+- Corretto: nel caricamento di un backup dalla console la data compariva come "del del …".
+- Dopo l'aggiornamento riparte solo la console. Nessuna installazione viene ripetuta e il TAK Server non riparte.
+
 ## 2.5.3 (13/12/2026)
 
 - "Hub di ICARO": nella pagina iniziale del login l'applicazione ICARO ha una figura nella cornice e nei colori delle

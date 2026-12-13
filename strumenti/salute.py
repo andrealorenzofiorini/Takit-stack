@@ -392,7 +392,7 @@ def prova_il_campanello(imp: Impianto) -> int:
     riuscito, come = suona(indirizzo)
     dove = urllib.parse.urlsplit(indirizzo).hostname or "il servizio"
     if not riuscito:
-        print(f"ERRORE: ho chiamato {dove} e {come}.")
+        print(f"ERRORE: chiamata a {dove}: {come}.")
         print("  Se il controllo nel servizio è stato eliminato o modificato, l'allarme va configurato di nuovo.")
         return 1
     ultimo = str((leggi_json(imp.p(*FILE)) or {}).get("campanello") or "")

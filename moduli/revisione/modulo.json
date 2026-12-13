@@ -3,7 +3,7 @@
   "id": "revisione",
   "nome": "Revisione degli interventi",
   "icona": "mappa",
-  "descrizione": "Fa rivedere un intervento finito: su una mappa e una linea del tempo, chi era dove e che cosa si è scritto in chat. Legge il database del TAK Server senza poterlo cambiare e conserva gli interventi che si sceglie di salvare.",
+  "descrizione": "Consente di rivedere un intervento concluso: su una mappa e una linea del tempo, la posizione di ciascuno e i messaggi in chat. Legge il database del TAK Server senza poterlo modificare e conserva gli interventi che si sceglie di salvare.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
   "origine": {

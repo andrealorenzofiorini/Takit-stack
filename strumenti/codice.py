@@ -93,23 +93,23 @@ def togli(imp: Impianto, righe: List[str]) -> int:
     chi = (righe[0] if righe else "").strip()
     print("== Rimuovi il codice di un utente")
     if not RE_CHI.match(chi):
-        print("ERRORE: scrivi il nome utente (o l'indirizzo email) come lo usa per entrare: lettere, numeri, . _ - @ +.")
+        print("ERRORE: indicare il nome utente (o l'indirizzo email) usato per accedere: lettere, numeri, . _ - @ +.")
         return 2
     d = nel_login(imp, PY_TOGLI, TAKIT_CHI=chi)
     if d is None:
-        print("ERRORE: il login non risponde. Guarda la sua pagina; poi riprova.")
+        print("ERRORE: il login non risponde. Verificare la sua pagina, poi riprovare.")
         return 1
     if not d.get("trovato"):
-        print(f"ERRORE: nel login non c'è un utente {chi}. Il nome è quello con cui entra (nel portale, la colonna "
+        print(f"ERRORE: nel login non esiste l'utente {chi}. Il nome è quello usato per accedere (nel portale, la colonna "
               "del nome utente).")
         return 1
     nome, tolti = str(d.get("nome", chi)), int(d.get("tolti", 0))
     if not tolti:
-        print(f"✔ {nome} non aveva nessun codice: non c'era niente da togliere.")
+        print(f"✔ {nome} non aveva alcun codice: nulla da rimuovere.")
         return 0
-    print(f"✔ Tolti i codici di {nome} ({tolti}).")
-    print(f"  Al prossimo accesso, se amministra, il login gli fa configurare un codice nuovo: gli serve {APP}.")
-    print("  Se non amministra, entra con la sola password.")
+    print(f"✔ Codici di {nome} rimossi ({tolti}).")
+    print(f"  Al prossimo accesso, se è un amministratore, il login gli fa configurare un nuovo codice: serve {APP}.")
+    print("  Se non è un amministratore, accede con la sola password.")
     return 0
 
 
@@ -117,7 +117,7 @@ def cambia(imp: Impianto, acceso: bool) -> int:
     print("== Codice per chi amministra")
     dati = leggi_json(imp.file)
     if not isinstance(dati, dict):
-        print("ERRORE: non riesco a leggere il file dell'impianto.")
+        print("ERRORE: impossibile leggere il file dell'impianto.")
         return 1
     if acceso:
         dati.pop("secondo_fattore", None)
@@ -127,17 +127,17 @@ def cambia(imp: Impianto, acceso: bool) -> int:
     imp = leggi_impianto(imp.file)             # se non si rilegge, meglio saperlo subito
     s = carica_stack(imp)
     if not motore.indirizzo_del_login(s, imp, None):
-        print("! Il login non è installato: vale da quando lo installi.")
+        print("! Il login non è installato: l'impostazione vale dalla sua installazione.")
         return 0
     motore.scrivi_il_login(s, imp, imp.motore)
     if acceso:
-        print("✔ Riacceso: chi amministra dà di nuovo, oltre alla password, il codice dal telefono. Chi non l'ha ancora")
-        print(f"  configurato lo fa al prossimo accesso (gli serve {APP}).")
-        print("  Il login lo applica da solo: può metterci fino a tre minuti, e fino ad allora si entra ancora senza codice.")
+        print("✔ Riattivato: gli amministratori inseriscono di nuovo, oltre alla password, il codice dal telefono. Chi non l'ha")
+        print(f"  ancora configurato lo fa al prossimo accesso (serve {APP}).")
+        print("  Il login lo applica automaticamente: può richiedere fino a tre minuti, e fino ad allora si entra ancora senza codice.")
     else:
-        print("✔ Spento: chi amministra e non ha un codice entra con la sola password. Il login lo applica da solo, in pochi")
-        print("  secondi. Chi ha già un codice lo dà comunque: se non funziona, \"Rimuovi il codice di un utente\".")
-        print("! Riaccendilo appena il guasto è passato: la console può fare tutto, anche cancellare.")
+        print("✔ Disattivato: gli amministratori senza codice entrano con la sola password. Il login lo applica automaticamente,")
+        print("  in pochi secondi. Chi ha già un codice deve comunque inserirlo: se non funziona, \"Rimuovi il codice di un utente\".")
+        print("! Riattivarlo appena risolto il guasto: la console può eseguire qualsiasi operazione, anche eliminare dati.")
     return 0
 
 
@@ -154,27 +154,27 @@ def racconta(imp: Impianto) -> int:
         if volta + 1 < ATTESA:
             time.sleep(PAUSA)
     if d is None:
-        print("! il login non ha risposto: com'è messo il codice lo dice la prossima installazione")
+        print("! il login non ha risposto: lo stato del codice verrà indicato dalla prossima installazione")
         return 0
     if voluto and d.get("codice"):
-        print("✔ chi amministra dà, oltre alla password, un codice dal telefono (secondo fattore)")
+        print("✔ gli amministratori inseriscono, oltre alla password, un codice dal telefono (secondo fattore)")
     elif voluto:
-        print("! il login non ha ancora applicato il codice per chi amministra: lo fa da solo, ricontrolla tra qualche minuto")
+        print("! il login non ha ancora applicato il codice per gli amministratori: lo farà automaticamente, verificare tra qualche minuto")
     else:
-        print("! il codice per chi amministra è spento (pulsante \"Riattiva il codice per gli amministratori\")"
-              + ("; il login non l'ha ancora tolto, lo fa da solo" if d.get("codice") else ""))
+        print("! il codice per gli amministratori è disattivato (pulsante \"Riattiva il codice per gli amministratori\")"
+              + ("; il login non l'ha ancora rimosso, lo farà automaticamente" if d.get("codice") else ""))
     for nome, ha in d.get("chi") or []:
         if ha:
             print(f"✔ {nome}: ha il codice")
         elif voluto:
-            print(f"! {nome}: non ancora. Al prossimo accesso il login glielo fa configurare: serve {APP}")
+            print(f"! {nome}: non ancora. Al prossimo accesso il login lo farà configurare: serve {APP}")
         else:
-            print(f"! {nome}: entra con la sola password")
+            print(f"! {nome}: accede con la sola password")
     if d.get("tentativi"):
-        print(f"✔ dopo {motore.TENTATIVI_SBAGLIATI} password sbagliate per lo stesso nome il login si ferma, per "
-              f"{motore.MINUTI_DI_FERMO} minuti al massimo (non per chi amministra: lo protegge il codice)")
+        print(f"✔ dopo {motore.TENTATIVI_SBAGLIATI} password errate per lo stesso nome il login si blocca, per "
+              f"{motore.MINUTI_DI_FERMO} minuti al massimo (non per gli amministratori: li protegge il codice)")
     else:
-        print("! il limite alle password sbagliate non è ancora applicato: il login lo fa da solo")
+        print("! il limite alle password errate non è ancora applicato: il login lo farà automaticamente")
     return 0
 
 

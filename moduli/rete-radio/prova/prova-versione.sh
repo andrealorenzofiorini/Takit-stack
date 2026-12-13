@@ -44,7 +44,7 @@ try:
     somme = i.scarica(f"{indirizzo}/SHA256SUMS", 65536).decode("utf-8", "replace")
     script = i.scarica(f"{indirizzo}/{i.NOME}", i.SCRIPT_MAX)
 except i.Errore as e:
-    esito(3, f"la release {v} di mesh2tak non si legge: {e}")
+    esito(3, f"impossibile leggere la release {v} di mesh2tak: {e}")
 attesa = next((r.split()[0].lower() for r in somme.splitlines()
                if len(r.split()) == 2 and r.split()[1].lstrip("*") == i.NOME), "")
 if not re.match(r"^[0-9a-f]{64}$", attesa):
@@ -56,7 +56,7 @@ except i.Errore as e:
 testo = script.decode("utf-8", errors="replace")
 mancano = [o for o in OPZIONI if o not in testo]
 if mancano:
-    esito(1, f"mesh2tak {v} non sa più fare quello che lo stack gli chiede (manca {', '.join(mancano)})")
+    esito(1, f"mesh2tak {v} non supporta più le funzioni richieste dallo stack (manca {', '.join(mancano)})")
 # compatibile: l'impronta si annota adesso, ed e' quella che l'aggiornamento pretendera'
 if not provata and not vista:
     try:
@@ -64,6 +64,6 @@ if not provata and not vista:
         with open(os.open(viste, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a", encoding="utf-8") as f:
             f.write(f"{v} {impronta}\n")
     except OSError:
-        print("  ! non riesco ad annotare l'impronta della versione (la annoterà l'aggiornamento)")
-esito(0, f"mesh2tak {v} è quello della sua release e sa fare quello che lo stack gli chiede")
+        print("  ! impossibile annotare l'impronta della versione (verrà annotata dall'aggiornamento)")
+esito(0, f"mesh2tak {v} corrisponde alla sua release e supporta le funzioni richieste dallo stack")
 PY

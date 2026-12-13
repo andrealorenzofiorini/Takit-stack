@@ -40,7 +40,7 @@ if ! pronto; then
   database=no
   if dentro; then
     # non si tocca un PostgreSQL che sta partendo: fermarlo adesso vorrebbe dire ricominciare da capo
-    echo "  il database si sta avviando: aspetto che accetti collegamenti..."
+    echo "  il database si sta avviando: attesa dei primi collegamenti accettati..."
     aspetta_il_database && database=avviato
   else
     # Laboratorio, 26/11/2026 (alfa.53). Il contenitore del database non passa a PostgreSQL il segnale di arresto: ogni
@@ -49,8 +49,8 @@ if ! pronto; then
     # il suo o di nessuno; se e' quello di un altro programma acceso in quel momento (i numeri ricominciano da capo a
     # ogni avvio del contenitore) crede di essere gia' acceso e si chiude: "pg_ctl: could not start server". Lo
     # script del contenitore non riprova. Qui PostgreSQL non e' acceso, quindi quei file sono di sicuro vecchi.
-    echo "  nel contenitore del database PostgreSQL non e' acceso: tolgo i segni rimasti dall'ultimo arresto"
-    echo "  e faccio ripartire il contenitore..."
+    echo "  nel contenitore del database PostgreSQL non e' acceso: rimozione dei residui dell'ultimo arresto"
+    echo "  e riavvio del contenitore..."
     "$D" exec "$DB" sh -c 'rm -f /run/postgresql/.s.PGSQL.*.lock /var/run/postgresql/.s.PGSQL.*.lock /tmp/.s.PGSQL.*.lock
                            [ -n "${PGDATA:-}" ] && rm -f "$PGDATA/postmaster.pid"; :' >/dev/null 2>&1
     "$D" restart -t 20 "$DB" >/dev/null 2>&1
@@ -61,17 +61,17 @@ if ! pronto; then
     echo "== In breve"
     if dentro; then
       echo "ERRORE: il database del TAK Server e' acceso ma non accetta ancora collegamenti (forse sta rileggendo il suo diario)."
-      echo "  Il TAK Server non l'ho toccato. Riprova tra qualche minuto; se resta cosi', prepara un rapporto per l'assistenza."
+      echo "  Il TAK Server non e' stato modificato. Riprovare tra qualche minuto; se la situazione non cambia, preparare un rapporto per l'assistenza."
     else
-      echo "ERRORE: il database del TAK Server non accetta collegamenti nemmeno dopo averlo fatto ripartire."
-      echo "  Il TAK Server senza database non parte: non l'ho toccato. Prepara un rapporto per l'assistenza (pagina Sistema)"
-      echo "  e mandalo a chi cura lo stack: dentro c'e' il registro del database."
+      echo "ERRORE: il database del TAK Server non accetta collegamenti nemmeno dopo il riavvio."
+      echo "  Il TAK Server senza database non si avvia: non e' stato modificato. Preparare un rapporto per l'assistenza (pagina Sistema)"
+      echo "  e inviarlo ai manutentori dello stack: contiene il registro del database."
     fi
     exit 1
   fi
   echo "  ✔ il database risponde di nuovo"
 fi
-echo "  fermo e riaccendo il TAK Server: i telefoni si scollegano e rientrano da soli..."
+echo "  riavvio del TAK Server: i telefoni si scollegano e si ricollegano automaticamente..."
 "$D" restart -t 60 "$SERVER" >/dev/null 2>&1
 codice=$?
 # quello che c'era nei registri fino a qui e' gia' stato visto: il prossimo controllo guarda solo le righe nuove
@@ -81,14 +81,14 @@ for p in messaging api; do
 done
 passati=0; porta=""; web=""; motivo=""
 if [ "$codice" -eq 0 ]; then
-  echo "  aspetto che la porta 8089 risponda (di solito due-cinque minuti)..."
+  echo "  attesa della risposta della porta 8089 (di solito due-cinque minuti)..."
   while [ "$passati" -lt "$ATTESA" ]; do
     if python3 "$RISPONDE" tcp "${TAKIT_PORTA_DISPOSITIVI:-8089}" 2>/dev/null; then porta=si; break; fi
     sleep 5; passati=$(( passati + 5 ))
   done
   # poi la parte web: quella dei telefoni puo' partire anche quando lei no
   if [ -n "$porta" ]; then
-    echo "  aspetto che risponda anche la parte web (porta 8443)..."
+    echo "  attesa della risposta della parte web (porta 8443)..."
     partito=$("$D" inspect -f '{{.State.StartedAt}}' "$SERVER" 2>/dev/null)
     while [ "$passati" -lt "$ATTESA" ]; do
       motivo=$(python3 "$RISPONDE" tls "${TAKIT_PORTA_DEL_SERVER:-8443}" "$REGISTRI/takserver-api.log" "$partito" 2>/dev/null)
@@ -117,6 +117,6 @@ if [ -z "$web" ]; then
   echo "  Dalla sua pagina: \"Manutenzione\", \"Mostra il registro\". Se resta cosi', prepara un rapporto per l'assistenza."
   exit 1
 fi
-echo "✔ TAK Server ripartito: la porta 8089 e la parte web rispondono dopo circa $passati secondi."
-[ "$database" = si ] && echo "! Il database non era acceso: è ripartito anche lui. Se succede di nuovo, manda un rapporto per l'assistenza."
+echo "✔ TAK Server riavviato: la porta 8089 e la parte web rispondono dopo circa $passati secondi."
+[ "$database" = si ] && echo "! Il database non era acceso: è stato riavviato anche il database. Se si ripete, inviare un rapporto per l'assistenza."
 exit 0

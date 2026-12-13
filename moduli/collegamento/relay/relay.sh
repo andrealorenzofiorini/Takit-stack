@@ -41,7 +41,7 @@ case "$PORTA" in 443) ALTRA=51820 ;; 51820) ALTRA=443 ;; *) errore "la porta del
 for p in $TCP $UDP; do
   case "$p" in ''|*[!0-9]*) errore "porta non valida: $p" ;; esac
   [ "$p" -ge 1 ] && [ "$p" -le 65535 ] || errore "porta non valida: $p"
-  [ "$p" -ne 22 ] || errore "la porta 22 e' quella da cui si entra nel relay: non si gira"
+  [ "$p" -ne 22 ] || errore "la porta 22 e' quella di accesso al relay: non viene inoltrata"
 done
 
 con_systemd() { command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; }
@@ -55,7 +55,7 @@ installa() {
   elif command -v dnf >/dev/null 2>&1; then
     dnf install -y -q wireguard-tools iptables iproute >/dev/null
   else
-    errore "su questo relay non so installare WireGuard: serve Ubuntu, Debian o una distribuzione con dnf"
+    errore "impossibile installare WireGuard su questo relay: serve Ubuntu, Debian o una distribuzione con dnf"
   fi
 }
 
@@ -133,7 +133,7 @@ cmd_prepara() {
   installa
   echo 'net.ipv4.ip_forward=1' > /etc/sysctl.d/99-takit-relay.conf 2>/dev/null || true
   sysctl -q -w net.ipv4.ip_forward=1 2>/dev/null || [ "$(cat /proc/sys/net/ipv4/ip_forward)" = 1 ] \
-    || errore "su questo relay non riesco ad accendere l'inoltro dei pacchetti"
+    || errore "impossibile attivare l'inoltro dei pacchetti su questo relay"
   mkdir -p "$CARTELLA"; chmod 700 "$CARTELLA"
   if [ ! -s "$CARTELLA/$SCHEDA.chiave" ]; then
     ( umask 077; wg genkey > "$CARTELLA/$SCHEDA.chiave" )

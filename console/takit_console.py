@@ -89,7 +89,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.5.3"
+VERSIONE = "2.5.4"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -195,7 +195,7 @@ GIRO_FINITO_GIORNI = 7
 SEGNO_DELLA_RIGA = (("✔ ", "fatta"), ("✖ ", "male"), ("! ", "guardare"))
 DOPO_L_AGGIORNAMENTO = " dopo l'aggiornamento dello stack)"
 # i pulsanti che lo stack preme da solo dopo un aggiornamento e che il percorso fa vedere, con come lo dice
-DA_SOLO_NEL_PERCORSO = {"sistema-installa": "rifatta", "rileggi-indirizzi": "da solo,"}
+DA_SOLO_NEL_PERCORSO = {"sistema-installa": "ripetuta automaticamente", "rileggi-indirizzi": "automaticamente,"}
 
 
 def riga_del_giro(testo: str) -> Tuple[str, str]:
@@ -1688,7 +1688,7 @@ def cmd_scegli_password(imp: Impianto, chiedi=None, da_file: str = "") -> int:
     else:
         if chiedi is None:
             if not sys.stdin.isatty():
-                print("ERRORE: questo comando va lanciato da un terminale: chiede di scegliere una password.")
+                print("ERRORE: questo comando va eseguito da un terminale: richiede l'impostazione di una password.")
                 return 2
             chiedi = getpass.getpass
         print("== Primo amministratore del login")
@@ -2745,7 +2745,7 @@ def cmd_apri_accesso(imp: Impianto, chiedi=None) -> int:
     non viene mai mostrata, e sul server resta solo la sua impronta."""
     if chiedi is None:
         if not sys.stdin.isatty():
-            print("ERRORE: questo comando va lanciato da un terminale: chiede di scegliere una password.")
+            print("ERRORE: questo comando va eseguito da un terminale: richiede l'impostazione di una password.")
             return 2
         chiedi = getpass.getpass
     print("== Accesso diretto alla console")

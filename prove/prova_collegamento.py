@@ -43,22 +43,22 @@ class IlGiudizio(unittest.TestCase):
     def test_un_server_con_l_indirizzo_pubblico_suo(self):
         g, breve = self.giudica()
         self.assertEqual((g["rete"], g["raggiungibile"]), ("pubblica", True))
-        self.assertTrue(breve.startswith("✔ Questa macchina è raggiungibile da internet: ha un indirizzo pubblico suo (203.0.113.7)"))
+        self.assertTrue(breve.startswith("✔ Questa macchina è raggiungibile da internet: ha un indirizzo pubblico proprio (203.0.113.7)"))
         self.assertIn("Il relay non serve.", breve)
         self.assertEqual(g["consiglio"], "niente")
-        self.assertIn("Senza un relay le porte (8089, 8443, 8446) da qui dentro non si possono provare", breve)
+        self.assertIn("Senza un relay le porte (8089, 8443, 8446) non si possono provare da questa macchina", breve)
         self.assertIn("  certificato pubblico: c'è, vale fino al ", "\n".join(g["righe"]))
 
     def test_un_centro_dati_che_gira_l_indirizzo(self):
         g, breve = self.giudica(indirizzi=["10.0.0.5"], router="10.0.0.1")
         self.assertEqual((g["rete"], g["raggiungibile"]), ("fornitore", True))
-        self.assertIn("è in un centro dati, che le gira un indirizzo pubblico (203.0.113.7)", breve)
+        self.assertIn("è in un centro dati, che le inoltra un indirizzo pubblico (203.0.113.7)", breve)
 
     def test_dietro_il_router_di_casa(self):
         g, breve = self.giudica(indirizzi=["192.168.1.20"], router="192.168.1.1", centro_dati=False,
                                 certificato={"c_e": False, "riconosciuto": False, "scade": 0})
         self.assertEqual((g["rete"], g["raggiungibile"]), ("router", False))
-        self.assertTrue(breve.startswith("! Questa macchina sta dietro un router (su internet esce come 203.0.113.7, "
+        self.assertTrue(breve.startswith("! Questa macchina è dietro un router (su internet esce come 203.0.113.7, "
                                          "ma i suoi indirizzi sono 192.168.1.20)"))
         self.assertIn("si possono aprire le porte sul router", breve)
         self.assertIn("se si sposta serve un relay", breve)
@@ -71,7 +71,7 @@ class IlGiudizio(unittest.TestCase):
                      {"indirizzi": ["192.168.1.20"], "router": "100.64.0.1"}):
             g, breve = self.giudica(centro_dati=False, **dove)
             self.assertEqual((g["rete"], g["raggiungibile"]), ("operatore", False), dove)
-            self.assertIn("aprire le porte non si può", breve)
+            self.assertIn("non è possibile aprire le porte", breve)
             self.assertIn("Serve un relay", breve)
             self.assertEqual(g["consiglio"], "relay")
             self.assertNotIn("sul router", breve)
@@ -79,7 +79,7 @@ class IlGiudizio(unittest.TestCase):
     def test_senza_internet_non_giudica(self):
         g, breve = self.giudica(fuori="", nomi={n: None for n in NOMI})
         self.assertEqual((g["rete"], g["raggiungibile"]), ("niente", False))
-        self.assertIn("non esce su internet: non posso dire", breve)
+        self.assertIn("non raggiunge internet: impossibile stabilire", breve)
         self.assertNotIn("da qui dentro non si possono provare", breve)
 
     def test_un_indirizzo_pubblico_non_basta_se_i_nomi_non_portano_li(self):
@@ -96,7 +96,7 @@ class IlGiudizio(unittest.TestCase):
                      {"c_e": True, "riconosciuto": True, "scade": ADESSO - 5}):          # scaduto
             g, breve = self.giudica(certificato=cert)
             self.assertFalse(g["raggiungibile"])
-            self.assertIn("il certificato pubblico non c'è ancora", breve)
+            self.assertIn("il certificato pubblico non è ancora presente", breve)
             self.assertIn("le porte 80 e 443", breve)
 
     def test_i_certificati_interni_non_valgono_come_prova(self):
@@ -138,7 +138,7 @@ class LeClassiDallaStrada(unittest.TestCase):
         self.assertEqual((c["classe"], c["muta"]), ("A", True))
         g = collegamento.giudica(fatti(indirizzi=["192.168.1.20"], router="192.168.1.1", centro_dati=False, fuori="8.8.4.4",
                                        nomi={n: ["8.8.4.4"] for n in NOMI}, salti=["192.168.1.1", "", "", "8.8.8.8"]))
-        self.assertIn("i salti verso internet tacciono tutti", "\n".join(g["breve"]))
+        self.assertIn("nessun passaggio verso internet risponde", "\n".join(g["breve"]))
 
     def test_due_router_nel_giudizio(self):
         g = collegamento.giudica(fatti(indirizzi=["192.168.1.20"], router="192.168.1.1", centro_dati=False, fuori="8.8.4.4",
@@ -228,7 +228,7 @@ class IlRelay(unittest.TestCase):
                          ([80, 443], [8089], [], [8446]))
         testo = "\n".join(con_relay["righe"])
         self.assertIn("✔ 443   Ingresso: raggiunta passando dal relay (7 ms)", testo)
-        self.assertIn("✖ 8089  TAK Server: qui ascolta, ma passando dal relay non si raggiunge", testo)
+        self.assertIn("✖ 8089  TAK Server: in ascolto qui, ma non raggiungibile attraverso il relay", testo)
         self.assertIn("· 8446  TAK Server: su questa macchina nessuno ascolta", testo)
         # senza relay un collegamento fallito non prova niente: mai rosso
         senza = collegamento.prova_le_porte(porte, "", "lab.takit.org", prova=lambda dove, p: (False, 0), ascolta=ascolta)
@@ -250,7 +250,7 @@ class IlRelay(unittest.TestCase):
             with open(os.path.join(dove, "impianto.json"), "w") as f:
                 json.dump(imp, f)
             for righe, atteso in (("relay.example.org\nubuntu\n51820\n", "quattro numeri"),
-                                  ("9.9.9.9\nUbuntu Uno\n51820\n", "una parola sola"),
+                                  ("9.9.9.9\nUbuntu Uno\n51820\n", "una sola parola"),
                                   ("9.9.9.9\nubuntu\n8089\n", "51820")):
                 r = subprocess.run([sys.executable, os.path.join(RADICE, "strumenti", "collegamento.py"), "collega",
                                     "--impianto", os.path.join(dove, "impianto.json")], input=righe, capture_output=True,
@@ -304,13 +304,13 @@ class IlRelay(unittest.TestCase):
             # un "ssh" che fallisce sempre: se venisse chiamato, il comando uscirebbe con un errore
             r = self.lancia("aggiorna", file, {"TAKIT_SSH": "/bin/false"})
             self.assertEqual(r.returncode, 0, r.stdout)
-            self.assertIn("è già a posto", r.stdout)
+            self.assertIn("è già aggiornato", r.stdout)
             # il relay non risponde: lo dice, e l'impianto resta com'era (al prossimo giro riprova)
             file = self.impianto_con_relay(dove, porte=[80], script=giusto["script"])
             prima = leggi(file)
             r = self.lancia("aggiorna", file, {"TAKIT_SSH": "/bin/false"})
             self.assertEqual(r.returncode, 1)
-            self.assertIn("non si è lasciato aggiornare", r.stdout)
+            self.assertIn("aggiornamento del relay 9.9.9.9 non riuscito", r.stdout)
             self.assertEqual(leggi(file), prima)
 
     def test_aggiorna_con_un_relay_che_risponde_annota_le_porte_nuove(self):
@@ -330,12 +330,12 @@ class IlRelay(unittest.TestCase):
             r = self.lancia("aggiorna", file, {"TAKIT_SSH": finto, "TAKIT_WG": "/bin/false", "TAKIT_PING": "/bin/false",
                                                "TAKIT_ATTESA_TUNNEL": "1"})
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-            self.assertIn("ha preso le regole nuove, ma il tunnel non risponde", r.stdout)
+            self.assertIn("ha ricevuto le nuove regole, ma il tunnel non risponde", r.stdout)
             with open(file, "w") as f:                       # da capo, con il relay da aggiornare
                 json.dump(dict(json.loads(leggi(self.impianto_con_relay(dove, porte=[80], script="vecchio")))), f)
             r = self.lancia("aggiorna", file, {"TAKIT_SSH": finto, "TAKIT_WG": vivo, "TAKIT_PING": "/bin/true"})
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertIn("aggiornato: ora gira le porte 80, 443", r.stdout)
+            self.assertIn("aggiornato: ora inoltra le porte 80, 443", r.stdout)
             comando = leggi(os.path.join(dove, "comando"))
             self.assertIn("ubuntu@9.9.9.9 sudo -n env RELAY_PORTA=51820 RELAY_TCP='80 443' bash -s -- prepara", comando)
             self.assertIn("Adattato da infra-TAK", leggi(os.path.join(dove, "script")))   # lo script arriva da qui
@@ -355,7 +355,7 @@ class IlRelay(unittest.TestCase):
         self.assertEqual(subprocess.run(["bash", "-n", file]).returncode, 0)
         with open(file, encoding="utf-8") as f:
             testo = f.read()
-        for pezzo in ("MTU = 1280", "RETE_MACCHINA=172.31.99.2", 'la porta 22 e\' quella da cui si entra nel relay',
+        for pezzo in ("MTU = 1280", "RETE_MACCHINA=172.31.99.2", 'la porta 22 e\' quella di accesso al relay',
                       '! -i "$SCHEDA" -p tcp --dport "$p" -j DNAT', "Adattato da infra-TAK", "AGPL-3.0-or-later",
                       'iptables -t "$tabella" -F "$CATENA"'):
             self.assertIn(pezzo, testo)
@@ -387,7 +387,7 @@ class IlComando(unittest.TestCase):
                                env=dict(os.environ, TAKIT_FATTI_DI_PROVA=os.path.join(dove, "fatti.json")))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(r.stdout.startswith("== Collegamento a internet\n"))
-        self.assertIn("\n== In breve\n! Questa macchina sta dietro un router", r.stdout)
+        self.assertIn("\n== In breve\n! Questa macchina è dietro un router", r.stdout)
 
     def test_il_pulsante_della_pagina_sistema(self):
         with open(os.path.join(RADICE, "moduli", "sistema", "modulo.json"), encoding="utf-8") as f:

@@ -31,6 +31,32 @@ testo nuovo lo scrive così; `prove/prova_testi.py` controlla le forme più comu
 
 Un'azione ha lo stesso nome dappertutto: nel pulsante, nelle descrizioni che lo citano, nei documenti.
 
+## Risultati delle operazioni
+
+Quello che un pulsante scrive mentre lavora e alla fine (dal 13/12/2026, seconda parte della revisione):
+
+- **Le righe di avanzamento descrivono l'operazione con un sostantivo**: "download delle immagini…", "attesa della
+  risposta…", "rimozione della copia di prova…", non "scarico…", "aspetto…", "tolgo…".
+- **La riga "== In breve" chiude il risultato** e la prima riga dopo comincia con ✔, ! oppure ERRORE: è quella che
+  la console mostra senza aprire i dettagli.
+- **Un'operazione che si ferma senza modificare nulla lo dice**: "Nessuna modifica." (oppure "Nessuna modifica:
+  restano le impostazioni precedenti.").
+- **Gli errori seguono la forma della tabella**: "Impossibile …" o "… non riuscito", il motivo, poi che cosa fare
+  all'infinito ("Riprovare tra qualche minuto", "Preparare un rapporto per l'assistenza").
+
+## Eccezioni
+
+- **I file `moduli/<id>/servizi/` non si modificano per i soli testi**: un cambiamento lì fa ripetere l'installazione
+  del modulo dopo l'aggiornamento dello stack (login, portale, TAK Server). Alcuni messaggi lì dentro usano ancora le
+  forme precedenti e si allineano quando il file cambia per altri motivi.
+- **I testi dei file generati per l'ingresso (Caddy) e per il login (Authentik)**, quelli che vedono i volontari, non
+  si modificano per il solo stile: cambiarli fa riscrivere quei file su ogni server.
+- **Le parole che i programmi riconoscono** (stati, chiavi, intestazioni lette da un altro programma) restano come
+  sono, anche se oggi si scriverebbero diversamente.
+- **I nomi dei pulsanti citati fuori dalle schede restano**: "Certificato per i gateway in ascolto" (citato da
+  mesh2tak), "Torna al pacchetto di prima", "Accesso alle immagini di ICARO" e "Versioni di ICARO pubblicate" (citati
+  dai file `servizi/`).
+
 ## Parole
 
 | Da evitare | Da usare |
@@ -50,5 +76,9 @@ Un'azione ha lo stesso nome dappertutto: nel pulsante, nelle descrizioni che lo 
 | fare da solo, rifare da solo | automaticamente, ripetere automaticamente |
 | il lavoro, la cosa | l'operazione |
 | Ho visto | Segna come letto |
+| copia di sicurezza, copia (un backup) | backup |
+| non ho cambiato nulla, non ho toccato niente | Nessuna modifica |
+| a posto | funziona, corretto, aggiornato (secondo il caso) |
+| adesso | ora |
 
 "Intervento" vuol dire sempre un intervento di soccorso: non si usa per le operazioni sul server.

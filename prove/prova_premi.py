@@ -51,7 +51,7 @@ class Premi(unittest.TestCase):
     def test_una_richiesta_che_la_pagina_non_manderebbe_non_entra_in_coda(self):
         r = self.premi("Sistema!", "piano")
         self.assertEqual(r.returncode, 2)
-        self.assertIn("la pagina non la manderebbe", r.stderr)
+        self.assertIn("richiesta non valida per la pagina", r.stderr)
         self.assertFalse(os.path.isdir(os.path.join(self.lavoro, "servizio", "lavori"))
                          and os.listdir(os.path.join(self.lavoro, "servizio", "lavori")))
 

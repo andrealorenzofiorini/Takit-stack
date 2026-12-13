@@ -56,8 +56,8 @@ class Tak:
             self.contesto.load_cert_chain(os.path.join(files, "takit-servizi.pem"), os.path.join(files, "takit-servizi.key"),
                                           password=password)
         except (OSError, ssl.SSLError):
-            raise Errore("non riesco a leggere il certificato con cui lo stack parla al TAK Server (takit-servizi): nella "
-                         "pagina del TAK Server premi \"Aggiorna l'installazione\"")
+            raise Errore("impossibile leggere il certificato con cui lo stack comunica con il TAK Server (takit-servizi): nella "
+                         "pagina del TAK Server premere \"Aggiorna l'installazione\"")
 
     def chiama(self, metodo: str, percorso: str, corpo: Optional[bytes] = None, tipo: str = "application/json"):
         intestazioni = {"Accept": "application/json"}
@@ -74,7 +74,7 @@ class Tak:
             c.close()
         if r.status in (401, 403):
             raise Errore(f"il TAK Server non accetta il certificato dei moduli (risposta {r.status}): nella pagina del "
-                         "TAK Server premi \"Aggiorna l'installazione\"")
+                         "TAK Server premere \"Aggiorna l'installazione\"")
         if r.status >= 400:
             raise Errore(f"il TAK Server risponde {r.status} a {metodo} {percorso}")
         try:
@@ -118,11 +118,11 @@ def quanto(secondi: Optional[int]) -> str:
 def riassunto(regole: dict, orario: str) -> Tuple[str, str]:
     """(segno, frase) in una riga: "✔" se posizioni e chat hanno una durata e la pulizia ha un orario, "!" altrimenti."""
     if regole["cot"] is None and regole["geochat"] is None:
-        return "!", ("Conservazione dei dati: il TAK Server tiene posizioni e chat per sempre, e il database cresce senza "
-                     f"fine. Premi {PULSANTE}.")
+        return "!", ("Conservazione dei dati: il TAK Server conserva posizioni e chat per sempre, e il database cresce "
+                     f"senza limiti. Premere {PULSANTE}.")
     frase = f"posizioni {quanto(regole['cot'])}, chat {quanto(regole['geochat'])}"
     if orario == "-":
-        return "!", (f"Conservazione dei dati: {frase}, ma la pulizia non ha un orario e non parte mai. Premi {PULSANTE}.")
+        return "!", (f"Conservazione dei dati: {frase}, ma la pulizia non ha un orario e non si avvia mai. Premere {PULSANTE}.")
     return "✔", f"Conservazione dei dati: {frase}; missioni e file restano. La pulizia parte ogni notte."
 
 
@@ -142,7 +142,7 @@ def giorni_scritti(testo: str, nome: str) -> Optional[int]:
     """I giorni scritti nel campo, in secondi; None per 0 ("per sempre")."""
     t = testo.strip()
     if not t.isdigit() or len(t) > 4 or int(t) > MASSIMO_GIORNI:
-        raise Errore(f"{nome}: scrivi un numero di giorni da 1 a {MASSIMO_GIORNI}, oppure 0 per tenerli per sempre")
+        raise Errore(f"{nome}: indicare un numero di giorni da 1 a {MASSIMO_GIORNI}, oppure 0 per conservarli sempre")
     return int(t) * GIORNO if int(t) else None
 
 
@@ -158,14 +158,14 @@ def imposta(tak, posizioni: str, chat: str) -> int:
     orario = "-" if cot is None and geochat is None else ORARIO
     tak.chiama("PUT", "retention/service/schedule", orario.encode(), "text/plain")
     dopo, orario_dopo = leggi(tak)
-    print(f"  adesso: posizioni {quanto(dopo['cot'])}, chat {quanto(dopo['geochat'])}, pulizia " + ("mai" if orario_dopo == "-" else "ogni notte"))
+    print(f"  ora: posizioni {quanto(dopo['cot'])}, chat {quanto(dopo['geochat'])}, pulizia " + ("mai" if orario_dopo == "-" else "ogni notte"))
     print("\n== In breve")
     if (dopo["cot"], dopo["geochat"], orario_dopo) != (cot, geochat, orario):
-        print("ERRORE: il TAK Server ha risposto, ma rileggendo le regole non sono quelle chieste. Riprova; se si ripete, "
+        print("ERRORE: il TAK Server ha risposto, ma le regole rilette non corrispondono a quelle richieste. Riprovare; se si ripete, "
               "serve un rapporto per l'assistenza.")
         return 1
     if orario == "-":
-        print("✔ Il TAK Server tiene posizioni e chat per sempre: nessuna pulizia. Il database può solo crescere.")
+        print("✔ Il TAK Server conserva posizioni e chat per sempre: nessuna pulizia. Il database può solo crescere.")
         return 0
     print(f"✔ Il TAK Server tiene le posizioni per {quanto(cot)} e le chat per {quanto(geochat)}; missioni e file restano.")
     print("  La pulizia la fa il TAK Server, ogni notte: la prima cancella tutto quello che è più vecchio, e non si recupera.")

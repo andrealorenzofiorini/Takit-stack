@@ -105,7 +105,7 @@ class GiroIntero(Banco):
         # 1. una persona preme: parte il backup, e il giro si rimette in coda dopo di lui
         codice, testo = self.premi()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ Giro di aggiornamento avviato", testo)
+        self.assertIn("✔ Aggiornamento completo avviato", testo)
         self.assertEqual(self.nomi_in_coda(), ["copie/copia", "sistema/aggiorna-tutto"])
         self.assertTrue(all(x["utente"] == tutto.UTENTE for x in self.in_coda()))
         self.assertEqual(leggi_json(self.stato)["fase"], "backup")
@@ -113,7 +113,7 @@ class GiroIntero(Banco):
         self.assertEqual(self.esegui(breve="Copia fatta: 54,7 MB"), ["copie/copia"])
         codice, testo = self.continua()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ Backup fatto. Adesso aggiorno lo stack.", testo)
+        self.assertIn("✔ Backup eseguito. Ora l'aggiornamento dello stack.", testo)
         self.assertEqual(self.nomi_in_coda(), ["sistema/aggiorna-stack", "sistema/aggiorna-tutto"])
         # 3. lo stack si e' aggiornato e la console, ripartita, rifa' da sola due installazioni: il giro le lascia passare
         self.esegui(breve="Stack aggiornato dalla versione aaaaaaa alla bbbbbbb.")
@@ -122,13 +122,13 @@ class GiroIntero(Banco):
                                        "modulo": mid, "azione": "sistema-installa"})
         codice, testo = self.continua()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ Aspetto che finiscano 2 lavori in coda, poi continuo con l'aggiornamento dello stack.", testo)
+        self.assertIn("✔ Attesa del termine di 2 operazioni in coda, poi si prosegue con l'aggiornamento dello stack.", testo)
         self.assertEqual(self.nomi_in_coda(), ["ingresso/sistema-installa", "identita/sistema-installa", "sistema/aggiorna-tutto"])
         self.assertEqual(leggi_json(self.stato)["fase"], "stack")
         self.esegui(breve="è installato e acceso.")
         codice, testo = self.continua()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ Stack a posto. Adesso guardo le versioni nuove dei moduli.", testo)
+        self.assertIn("✔ Stack aggiornato. Ora il controllo delle nuove versioni dei moduli.", testo)
         self.assertEqual(self.nomi_in_coda(), ["sistema/aggiornamenti", "sistema/aggiorna-tutto"])
         # 4. il controllo ha trovato due versioni nuove: una compatibile, una no
         self.esegui(breve="2 moduli hanno una versione nuova")
@@ -136,7 +136,7 @@ class GiroIntero(Banco):
                             identita=("2099.2.1", "non-compatibile", "si salta la 2099.1"))
         codice, testo = self.continua()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ 1 modulo ha una versione nuova compatibile: Ingresso (Caddy) 9.9.9. Poi il collaudo.", testo)
+        self.assertIn("✔ 1 modulo ha una nuova versione compatibile: Ingresso (Caddy) 9.9.9. Poi il collaudo.", testo)
         self.assertEqual(self.nomi_in_coda(), ["ingresso/sistema-aggiorna", "sistema/collaudo", "sistema/aggiorna-tutto"])
         self.assertEqual(leggi_json(self.stato)["fase"], "fine")
         # 5. il riepilogo: una riga per ogni cosa fatta, comprese le installazioni rifatte da sole
@@ -148,10 +148,10 @@ class GiroIntero(Banco):
                      "  ✔ Controllo delle versioni nuove dei moduli: 2 moduli hanno una versione nuova",
                      "  ✔ Ingresso (Caddy) alla 9.9.9: a posto",
                      "  ✔ Collaudo del server: a posto",
-                     "  ✔ ingresso: sistema-installa (rifatta da sola dopo l'aggiornamento dello stack): è installato e acceso.",
-                     "  ! Login unico (Authentik): la 2099.2.1 non l'ho installata (si salta la 2099.1)"):
+                     "  ✔ ingresso: sistema-installa (ripetuta automaticamente dopo l'aggiornamento dello stack): è installato e acceso.",
+                     "  ! Login unico (Authentik): la 2099.2.1 non è stata installata (si salta la 2099.1)"):
             self.assertIn(riga, testo)
-        self.assertIn("\n== In breve\n! Giro di aggiornamento finito in un minuto, con una cosa da guardare (nell'elenco).", testo)
+        self.assertIn("\n== In breve\n! Aggiornamento completo terminato in un minuto, con un'anomalia da verificare (nell'elenco).", testo)
         self.assertFalse(os.path.exists(self.stato))
         self.assertEqual(self.in_coda(), [])
 
@@ -176,7 +176,7 @@ class GiroIntero(Banco):
         self.esegui(codice=1, breve="la cartella dei backup non si scrive")
         codice, testo = self.continua()
         self.assertEqual(codice, 1)
-        self.assertIn("ERRORE: il backup non è riuscito, quindi non ho aggiornato niente: la cartella dei backup non si scrive", testo)
+        self.assertIn("ERRORE: backup preliminare non riuscito, nessun aggiornamento eseguito (la cartella dei backup non si scrive).", testo)
         self.assertEqual(self.in_coda(), [])
         self.assertFalse(os.path.exists(self.stato))
         # e nemmeno se il suo risultato non si trova piu'
@@ -185,7 +185,7 @@ class GiroIntero(Banco):
             os.unlink(self.imp.p(*c.LAVORI, nome))
         codice, testo = self.continua()
         self.assertEqual(codice, 1)
-        self.assertIn("ERRORE: il backup non è riuscito, quindi non ho aggiornato niente.", testo)
+        self.assertIn("ERRORE: backup preliminare non riuscito, nessun aggiornamento eseguito.", testo)
 
     def test_lo_stack_che_avvisa_per_il_tak_server_si_preme_una_seconda_volta_sola(self):
         self.premi()
@@ -196,7 +196,7 @@ class GiroIntero(Banco):
         self.esegui(codice=1, uscita=avviso)
         codice, testo = self.continua()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("rifà l'installazione del TAK Server: procedo, come detto nella conferma", testo)
+        self.assertIn("ripete l'installazione del TAK Server: si procede, come indicato nella conferma", testo)
         self.assertEqual(self.nomi_in_coda(), ["sistema/aggiorna-stack", "sistema/aggiorna-tutto"])
         stato = leggi_json(self.stato)
         self.assertEqual([p["nome"] for p in stato["passi"]], ["Backup preliminare", "Aggiornamento dello stack"])
@@ -204,7 +204,7 @@ class GiroIntero(Banco):
         # se avvisa ancora non si insiste: lo stack non si e' aggiornato, e si va avanti con i moduli
         self.esegui(codice=1, uscita=avviso)
         codice, testo = self.continua()
-        self.assertIn("! Lo stack non si è aggiornato (lo dice il riepilogo alla fine). Vado avanti con i moduli.", testo)
+        self.assertIn("! Lo stack non si è aggiornato (il resoconto finale indica il motivo). Si prosegue con i moduli.", testo)
         self.assertEqual(self.nomi_in_coda(), ["sistema/aggiornamenti", "sistema/aggiorna-tutto"])
 
     def test_un_modulo_che_non_si_aggiorna_fa_finire_il_giro_con_un_errore(self):
@@ -223,14 +223,14 @@ class GiroIntero(Banco):
         self.assertEqual(codice, 1)
         self.assertIn("  ✖ Ingresso (Caddy) alla 9.9.9: l'immagine non si scarica", testo)
         self.assertIn("  ✔ Collaudo del server: 12 prove passate su 12", testo)
-        self.assertIn("ERRORE: il giro di aggiornamento è finito, ma 1 passo non è riuscito", testo)
+        self.assertIn("ERRORE: l'aggiornamento completo è terminato, ma 1 passo non è riuscito", testo)
         self.assertFalse(os.path.exists(self.stato))
 
     def test_mentre_un_giro_e_in_corso_il_pulsante_non_ne_fa_partire_un_altro(self):
         self.premi()
         codice, testo = self.premi("bruno")
         self.assertEqual(codice, 1)
-        self.assertIn("! Un giro di aggiornamento è già in corso: sta facendo il backup.", testo)
+        self.assertIn("! Un aggiornamento completo è già in corso: fase attuale: il backup.", testo)
         self.assertEqual(self.nomi_in_coda(), ["copie/copia", "sistema/aggiorna-tutto"])
         # un giro rimasto a meta' (la coda e' vuota: chi lavora si e' fermato) non blocca il pulsante per sempre
         for nome in os.listdir(self.imp.p(*c.LAVORI)):
@@ -242,7 +242,7 @@ class GiroIntero(Banco):
     def test_una_continuazione_senza_giro_non_fa_niente(self):
         codice, testo = self.continua()
         self.assertEqual((codice, self.in_coda()), (0, []), testo)
-        self.assertIn("Nessun giro di aggiornamento da continuare", testo)
+        self.assertIn("Nessun aggiornamento completo da proseguire", testo)
 
 
 class UnaVoceSola(Banco):
@@ -361,10 +361,10 @@ class LeTappe(Banco):
         self.continua()
         corso = {"id": rifatta, "nome": "Ingresso (Caddy): Installa", "utente": c.UTENTE_DOPO_L_AGGIORNAMENTO}
         self.assertEqual(self.tappe(corso)[1:3], [("Aggiornamento dello stack", "fatta"),
-                                                  ("Ingresso (Caddy): Installa (rifatta dopo l'aggiornamento dello stack)", "in_corso")])
+                                                  ("Ingresso (Caddy): Installa (ripetuta automaticamente dopo l'aggiornamento dello stack)", "in_corso")])
         self.esegui(breve="è installato e acceso.")
         self.assertEqual(self.tappe()[1:3], [("Aggiornamento dello stack", "fatta"),
-                                             ("ingresso: sistema-installa (rifatta dopo l'aggiornamento dello stack)", "fatta")])
+                                             ("ingresso: sistema-installa (ripetuta automaticamente dopo l'aggiornamento dello stack)", "fatta")])
         # il controllo, poi i moduli che ha trovato e il collaudo: adesso si sa quali
         self.continua()
         self.assertEqual(self.tappe()[3:], [("Controllo delle versioni nuove dei moduli", "in_coda"), ("Moduli con una nuova versione", "da_fare"),
@@ -454,13 +454,13 @@ class DaSoloNelPercorso(Banco):
             return [(x["nome"], x["stato"]) for x in giro["tappe"]]
         dopo = c.UTENTE_DOPO_L_AGGIORNAMENTO
         corso = {"id": rilegge, "nome": "Sistema: Aggiorna gli indirizzi dei moduli", "utente": dopo, "azione": "rileggi-indirizzi"}
-        self.assertIn(("Sistema: Aggiorna gli indirizzi dei moduli (da solo, dopo l'aggiornamento dello stack)", "in_corso"),
+        self.assertIn(("Sistema: Aggiorna gli indirizzi dei moduli (automaticamente, dopo l'aggiornamento dello stack)", "in_corso"),
                       tappe(corso))
         corso = {"id": controlla, "nome": "Sistema: Controlla gli aggiornamenti", "utente": dopo, "azione": "aggiornamenti"}
         self.assertFalse([n for n, _ in tappe(corso) if "Controlla gli aggiornamenti" in n])
         self.esegui(breve="Indirizzi riletti.")
         nomi = [n for n, _ in tappe()]
-        self.assertIn("sistema: rileggi-indirizzi (da solo, dopo l'aggiornamento dello stack)", nomi)
+        self.assertIn("sistema: rileggi-indirizzi (automaticamente, dopo l'aggiornamento dello stack)", nomi)
         self.assertFalse([n for n in nomi if "aggiornamenti (" in n])
         # e nel riepilogo alla fine del giro, con la riga che la pagina sa dividere
         self.continua()
@@ -468,7 +468,7 @@ class DaSoloNelPercorso(Banco):
         self.continua()
         self.esegui()
         codice, testo = self.continua()
-        self.assertIn("  ✔ sistema: rileggi-indirizzi (da solo, dopo l'aggiornamento dello stack): Indirizzi riletti.", testo)
+        self.assertIn("  ✔ sistema: rileggi-indirizzi (automaticamente, dopo l'aggiornamento dello stack): Indirizzi riletti.", testo)
         self.assertNotIn("aggiornamenti (da solo", testo)
 
 
@@ -521,7 +521,7 @@ class IlGiroFinito(Banco):
         self.salva(codice, testo)
         f = c.giro_finito(self.imp)
         self.assertEqual((f["tipo"], f["tappe"]), ("errore", []))
-        self.assertTrue(f["breve"].startswith("Il backup non è riuscito, quindi non ho aggiornato niente"), f["breve"])
+        self.assertTrue(f["breve"].startswith("Backup preliminare non riuscito, nessun aggiornamento eseguito"), f["breve"])
 
     def test_un_giro_a_meta_o_vecchio_non_e_finito(self):
         self.installati("ingresso")
@@ -587,7 +587,7 @@ class SenzaBackup(Banco):
     def test_senza_i_backup_attivi_lo_dice_e_va_avanti(self):
         codice, testo = self.premi()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("! i backup non sono attivi: vado avanti senza una copia", testo)
+        self.assertIn("! i backup non sono attivi: si procede senza backup", testo)
         self.assertEqual(self.nomi_in_coda(), ["sistema/aggiorna-tutto"])
         self.esegui()
         codice, testo = self.continua()
@@ -600,8 +600,8 @@ class SenzaBackup(Banco):
         self.esegui()
         codice, testo = self.continua()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("  ! i backup non sono attivi: ho aggiornato senza una copia fatta prima", testo)
-        self.assertIn("con una cosa da guardare", testo)
+        self.assertIn("  ! i backup non sono attivi: aggiornamento eseguito senza backup preliminare", testo)
+        self.assertIn("con un'anomalia da verificare", testo)
 
 
 class LaScheda(unittest.TestCase):

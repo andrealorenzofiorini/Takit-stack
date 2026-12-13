@@ -30,7 +30,7 @@ guarda() {
   fine=$(openssl x509 -enddate -noout -in "$file" 2>/dev/null | cut -d= -f2)
   quando=$(date -d "$fine" +%s 2>/dev/null) || quando=""
   if [ -z "$fine" ] || [ -z "$quando" ]; then
-    righe+=("  ! $nome: non riesco a leggere la scadenza dal file $(basename "$file")")
+    righe+=("  ! $nome: impossibile leggere la scadenza dal file $(basename "$file")")
     return 0
   fi
   giorni=$(( (quando - ADESSO) / 86400 ))
@@ -74,7 +74,7 @@ guarda() {
 if [ ! -d "$FILES" ]; then
   [ -n "$DI_NOTTE" ] && exit 0
   echo "== In breve"
-  echo "! Il TAK Server non e' ancora installato: non ci sono certificati da guardare."
+  echo "! Il TAK Server non e' ancora installato: nessun certificato da verificare."
   exit 0
 fi
 
@@ -87,9 +87,9 @@ guarda "$FILES/ca.pem" "L'autorita' intermedia" \
 guarda "$server" "Il certificato del server" \
   "Quando scade, telefoni e programmi non si collegano piu' al TAK Server: va rifatto prima."
 guarda "$FILES/admin.pem" "Il certificato dell'amministratore" \
-  "Quando scade, non si entra piu' nella pagina di amministrazione del TAK Server con quel file: va rifatto e consegnato di nuovo."
+  "Alla scadenza, non si entra piu' nella pagina di amministrazione del TAK Server con quel file: va rigenerato e consegnato di nuovo."
 guarda "$FILES/takit-servizi.pem" "Il certificato dei moduli" \
-  "Quando scade, il portale non parla piu' con il TAK Server: si rifa' da solo con \"Aggiorna l'installazione\" del TAK Server."
+  "Alla scadenza, il portale non comunica piu' con il TAK Server: si rigenera automaticamente con \"Aggiorna l'installazione\" del TAK Server."
 
 if [ -n "$DI_NOTTE" ]; then
   [ "${#avvisi[@]}" -eq 0 ] && exit 0
@@ -104,14 +104,14 @@ fi
 
 echo "== Scadenze dei certificati del TAK Server"
 if [ "${#righe[@]}" -eq 0 ]; then
-  echo "  non ho trovato certificati in $FILES"
+  echo "  nessun certificato trovato in $FILES"
 else
   printf '%s\n' "${righe[@]}"
 fi
 echo
 echo "== In breve"
 if [ "${#righe[@]}" -eq 0 ]; then
-  echo "! Non ho trovato certificati da guardare."
+  echo "! Nessun certificato da verificare."
 elif [ "$peggiore" -le 0 ]; then
   echo "ERRORE: c'e' almeno un certificato scaduto: l'elenco e' qui sopra."
   exit 1

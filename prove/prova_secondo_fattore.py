@@ -165,18 +165,18 @@ class IPulsanti(Banco):
         self.finto.risponde('una riga di Authentik\nTAKIT-CODICE {"trovato": true, "nome": "andrea", "tolti": 2}\n')
         r, uscita = self.premi("togli", "andrea\n")
         self.assertEqual(r, 0, uscita)
-        self.assertIn("✔ Tolti i codici di andrea (2).", uscita)
-        self.assertIn("Al prossimo accesso, se amministra, il login gli fa configurare un codice nuovo", uscita)
+        self.assertIn("✔ Codici di andrea rimossi (2).", uscita)
+        self.assertIn("Al prossimo accesso, se è un amministratore, il login gli fa configurare un nuovo codice", uscita)
         # il nome passa dall'ambiente, non dalla riga del comando; e nel contenitore del login
         self.assertEqual(self.finto.chiamate(), ["exec -e TAKIT_CHI takit-identita-server-1 ak shell -c CHI=andrea GRUPPO="])
         # nessun codice da togliere
         self.finto.risponde('TAKIT-CODICE {"trovato": true, "nome": "mario", "tolti": 0}\n')
-        self.assertIn("✔ mario non aveva nessun codice", self.premi("togli", "mario\n")[1])
+        self.assertIn("✔ mario non aveva alcun codice", self.premi("togli", "mario\n")[1])
         # un nome che non c'e', un nome scritto male, un login che non risponde
         self.finto.risponde('TAKIT-CODICE {"trovato": false}\n')
         r, uscita = self.premi("togli", "nessuno\n")
         self.assertEqual(r, 1)
-        self.assertIn("ERRORE: nel login non c'è un utente nessuno.", uscita)
+        self.assertIn("ERRORE: nel login non esiste l'utente nessuno.", uscita)
         prima = len(self.finto.chiamate())
         r, uscita = self.premi("togli", "rm -rf /\n")
         self.assertEqual(r, 2)
@@ -192,7 +192,7 @@ class IPulsanti(Banco):
         self.assertEqual(self.file_del_codice(), motore.blueprint_del_codice(True))
         r, uscita = self.premi("spegni")
         self.assertEqual(r, 0, uscita)
-        self.assertIn("✔ Spento", uscita)
+        self.assertIn("✔ Disattivato", uscita)
         with open(self.file) as f:
             self.assertIs(json.load(f)["secondo_fattore"], False)
         self.assertEqual(self.file_del_codice(), motore.blueprint_del_codice(False))
@@ -201,7 +201,7 @@ class IPulsanti(Banco):
         self.assertEqual(self.file_del_codice(), motore.blueprint_del_codice(False))
         r, uscita = self.premi("riaccendi")
         self.assertEqual(r, 0, uscita)
-        self.assertIn("✔ Riacceso", uscita)
+        self.assertIn("✔ Riattivato", uscita)
         with open(self.file) as f:
             self.assertNotIn("secondo_fattore", json.load(f))
         self.assertEqual(self.file_del_codice(), motore.blueprint_del_codice(True))
@@ -216,18 +216,18 @@ class IPulsanti(Banco):
         self.assertEqual(r, 0)
         self.assertEqual(uscita.splitlines(), [
             "== Codice per chi amministra",
-            "✔ chi amministra dà, oltre alla password, un codice dal telefono (secondo fattore)",
+            "✔ gli amministratori inseriscono, oltre alla password, un codice dal telefono (secondo fattore)",
             "✔ akadmin: ha il codice",
-            "! andrea: non ancora. Al prossimo accesso il login glielo fa configurare: serve " + codice.APP,
-            "✔ dopo 5 password sbagliate per lo stesso nome il login si ferma, per 30 minuti al massimo (non per chi amministra: lo "
+            "! andrea: non ancora. Al prossimo accesso il login lo farà configurare: serve " + codice.APP,
+            "✔ dopo 5 password errate per lo stesso nome il login si blocca, per 30 minuti al massimo (non per gli amministratori: li "
             "protegge il codice)"])
         self.assertEqual(self.finto.chiamate(), ["exec -e TAKIT_GRUPPO -e TAKIT_PASSO_CODICE -e TAKIT_PASSO_TENTATIVI "
                                                  "takit-identita-server-1 ak shell -c CHI= GRUPPO=authentik Admins"])
         # il login non ha ancora applicato i file: si aspetta (qui una volta sola), poi si dice
         self.finto.risponde('TAKIT-CODICE {"codice": false, "tentativi": false, "chi": []}\n')
         uscita = self.premi("racconta")[1]
-        self.assertIn("! il login non ha ancora applicato il codice per chi amministra", uscita)
-        self.assertIn("! il limite alle password sbagliate non è ancora applicato", uscita)
+        self.assertIn("! il login non ha ancora applicato il codice per gli amministratori", uscita)
+        self.assertIn("! il limite alle password errate non è ancora applicato", uscita)
         # login che non risponde: lo dice, e l'installazione non fallisce
         os.unlink(os.path.join(self.finto.base, "risposta"))
         r, uscita = self.premi("racconta")
@@ -238,9 +238,9 @@ class IPulsanti(Banco):
         self.banco(secondo_fattore=False)
         self.finto.risponde('TAKIT-CODICE {"codice": true, "tentativi": true, "chi": [["andrea", false]]}\n')
         uscita = self.premi("racconta")[1]
-        self.assertIn("! il codice per chi amministra è spento (pulsante \"Riattiva il codice per gli amministratori\"); "
-                      "il login non l'ha ancora tolto, lo fa da solo", uscita)
-        self.assertIn("! andrea: entra con la sola password", uscita)
+        self.assertIn("! il codice per gli amministratori è disattivato (pulsante \"Riattiva il codice per gli amministratori\"); "
+                      "il login non l'ha ancora rimosso, lo farà automaticamente", uscita)
+        self.assertIn("! andrea: accede con la sola password", uscita)
 
     def test_la_scheda_e_l_installazione_lo_usano(self):
         with open(os.path.join(LOGIN, "modulo.json"), encoding="utf-8") as f:

@@ -134,7 +134,7 @@ class IngressoELogin(unittest.TestCase):
         r = subprocess.run([sys.executable, os.path.join(RADICE, "strumenti", "motore.py"), "indirizzi", "--impianto", file,
                             "--prova", "pannello.altro.example"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
-        self.assertIn(f"finisce con .{DOMINIO}", r.stdout)
+        self.assertIn(f"termina con .{DOMINIO}", r.stdout)
 
 
 class CambiaIlNome(unittest.TestCase):
@@ -175,16 +175,16 @@ class CambiaIlNome(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(lib.leggi_impianto(self.file).nomi, {"sistema/admin": "console"})
         self.assertEqual(self.chiamate(), [f"indirizzi --prova console.{DOMINIO}", "indirizzi"])
-        self.assertIn(f"✔ console.{DOMINIO} arriva a questo server e ha il suo certificato", r.stdout)
-        self.assertIn(f"✔ admin.{DOMINIO} porta a console.{DOMINIO}", r.stdout)
+        self.assertIn(f"✔ console.{DOMINIO} punta a questo server e ha il suo certificato", r.stdout)
+        self.assertIn(f"✔ admin.{DOMINIO} rimanda a console.{DOMINIO}", r.stdout)
         breve = self.breve(r)
-        self.assertIn(f"✔ La pagina Sistema adesso si chiama console.{DOMINIO}. Il nome admin.{DOMINIO} resta e porta lì.", breve)
-        self.assertIn(f"Questa console adesso si apre da https://console.{DOMINIO}/", breve)
+        self.assertIn(f"✔ La pagina Sistema ora si chiama console.{DOMINIO}. Il nome admin.{DOMINIO} resta attivo e rimanda lì.", breve)
+        self.assertIn(f"Questa console ora si apre da https://console.{DOMINIO}/", breve)
         self.assertNotIn("!", breve)
         # di nuovo, con il nome intero: e' gia' cosi'
         r = self.cambia("console", f"https://console.{DOMINIO}/")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("niente da cambiare", self.breve(r))
+        self.assertIn("nessuna modifica", self.breve(r))
 
     def test_un_nome_che_non_ha_il_certificato_non_cambia_nulla(self):
         r = self.cambia("admin", "console", FINTO_SENZA_CERTIFICATO="1")
@@ -205,7 +205,7 @@ class CambiaIlNome(unittest.TestCase):
         r = self.cambia("admin", "console", TAKIT_PROVA_MOTORE=motore_due, FINTO_SBAGLIA="indirizzi")
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertEqual(lib.leggi_impianto(self.file).nomi, {})
-        self.assertIn("ho rimesso quello di prima", self.breve(r))
+        self.assertIn("è stato ripristinato quello precedente", self.breve(r))
 
     def test_il_portale_riscrive_le_sue_impostazioni(self):
         r = self.cambia(f"takportal.{DOMINIO}", "portale")
@@ -220,7 +220,7 @@ class CambiaIlNome(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertEqual(lib.leggi_impianto(self.file).nomi, {"portale/takportal": "takportal-nuovo"})
         self.assertIn("Aggiorna l'installazione", self.breve(r))
-        self.assertIn(f"portale.{DOMINIO} non porta più a nessuna pagina", self.breve(r))
+        self.assertIn(f"portale.{DOMINIO} non porta più ad alcuna pagina", self.breve(r))
 
     def test_torna_al_nome_di_fabbrica_senza_prova(self):
         self.assertEqual(self.cambia("admin", "console").returncode, 0)
@@ -229,15 +229,15 @@ class CambiaIlNome(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertEqual(lib.leggi_impianto(self.file).nomi, {})
         self.assertEqual(self.chiamate(), ["indirizzi"])               # il nome di fabbrica ha gia' il suo certificato
-        self.assertIn(f"✔ La pagina Sistema adesso si chiama admin.{DOMINIO}.", self.breve(r))
-        self.assertIn(f"console.{DOMINIO} non porta più a nessuna pagina", self.breve(r))
+        self.assertIn(f"✔ La pagina Sistema ora si chiama admin.{DOMINIO}.", self.breve(r))
+        self.assertIn(f"console.{DOMINIO} non porta più ad alcuna pagina", self.breve(r))
         with open(self.file) as f:
             self.assertNotIn("nomi", json.load(f))
 
     def test_il_nome_deve_esserci_nel_dns_e_portare_qui(self):
         r = self.cambia("admin", "pannello")
         self.assertEqual(r.returncode, 1)
-        self.assertIn(f"pannello.{DOMINIO} non c'è nel DNS", self.breve(r))
+        self.assertIn(f"pannello.{DOMINIO} non è presente nel DNS", self.breve(r))
         self.assertIn(f"un record A verso {QUESTO}", self.breve(r))
         self.dns[f"pannello.{DOMINIO}"] = ["198.51.100.7"]
         r = self.cambia("admin", "pannello", TAKIT_PROVA_DNS=json.dumps(self.dns))
@@ -248,11 +248,11 @@ class CambiaIlNome(unittest.TestCase):
     def test_i_nomi_fissi_e_quelli_che_non_si_possono_prendere(self):
         casi = [("authentik", "accedi", "ICARO"), ("takserver", "tak", "arruolamento di tutti"),
                 ("meshtastic", "radio", "mesh2tak"), ("meshtastic-cima", "radio", "gateway"),
-                ("boh", "nuovo", "nessuna pagina che si chiama \"boh\""),
+                ("boh", "nuovo", "Nessuna pagina si chiama \"boh\""),
                 ("flussi", "editor", "Flussi di dati (Node-RED) non è installato"),
-                ("admin", "Con Sole", "non va bene come nome"), ("admin", "a.b", "non va bene come nome"),
-                ("admin", "authentik", "è già di un'altra pagina"), ("admin", "flussi", "è già di un'altra pagina"),
-                ("admin", "takportal", "è già di un'altra pagina"), ("admin", "meshtastic-uno", "gateway della rete radio")]
+                ("admin", "Con Sole", "non è un nome valido"), ("admin", "a.b", "non è un nome valido"),
+                ("admin", "authentik", "appartiene già a un'altra pagina"), ("admin", "flussi", "appartiene già a un'altra pagina"),
+                ("admin", "takportal", "appartiene già a un'altra pagina"), ("admin", "meshtastic-uno", "gateway della rete radio")]
         for pagina, nuovo, detto in casi:
             r = self.cambia(pagina, nuovo)
             self.assertEqual(r.returncode, 1, (pagina, nuovo, r.stdout))

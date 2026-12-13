@@ -483,7 +483,7 @@ class UnModulo(Banco):
         with mock.patch.dict(os.environ, {"TAKIT_ATTESA_RISPOSTA": "1"}):
             codice, testo = self.fai("ingresso", "riavvia")
         self.assertEqual(codice, 1, testo)
-        self.assertIn("aspetto che risponda", testo)
+        self.assertIn("attesa della risposta", testo)
         breve = testo.split("== In breve")[1]
         self.assertIn("ERRORE: ", breve)
         self.assertIn("è stato riavviato, ma dopo", breve)
@@ -925,7 +925,7 @@ class ModuliAggiuntivi(Banco):
         self.assertIn("Restano i suoi segreti e i dati scritti all'installazione", testo)
         codice, testo = self.fai("meteo", "cancella-dati")
         self.assertEqual(codice, 0)
-        self.assertIn("Non c'è niente da cancellare", testo)
+        self.assertIn("Nulla da eliminare", testo)
         # una cartella che e' un collegamento verso fuori dai dati non si segue
         fuori = finto.cartella_temporanea(self)
         with open(os.path.join(fuori, "importante.txt"), "w") as f:
@@ -1864,7 +1864,7 @@ exit 0
         r = self.rifai()
         self.assertEqual(r.returncode, 1)
         self.assertIn("gli script si sono fermati", r.stdout)
-        self.assertIn("Ho rimesso i certificati di prima", r.stdout)
+        self.assertIn("Certificati precedenti ripristinati", r.stdout)
         self.assertEqual(sorted(os.listdir(self.files)), prima)
         self.assertIn("truststore-prova-intermedia.jks", self.configurazione())
 
@@ -1953,7 +1953,7 @@ class ServiziDiSistema(Banco):
         open(self.spenta, "w").close()
         codice, testo = self.fai("radio", "installa")
         self.assertEqual(codice, 1)
-        self.assertIn("non si accendono: radio.service, radio.path", testo)
+        self.assertIn("non si avviano: radio.service, radio.path", testo)
         self.assertNotIn("radio", lib.leggi_installati(self.imp))
 
     def test_registro_spegni_riavvia(self):
@@ -1987,7 +1987,7 @@ class ServiziDiSistema(Banco):
         self.assertEqual(codice, 1)
         self.assertEqual(self.righe(self.lavori)[-2:], [f"installa 1.2.0 {self.file}", f"installa 1.1.0 {self.file}"])
         self.assertEqual(lib.leggi_json(self.imp.p("versioni.json"))["radio"], "1.1.0")
-        self.assertIn("è stata rimessa la versione 1.1.0, che è accesa", testo)
+        self.assertIn("è stata ripristinata la versione 1.1.0, che è in funzione", testo)
 
     def test_disinstalla_con_il_suo_file_e_non_con_docker(self):
         self.assertEqual(self.fai("radio", "installa")[0], 0)

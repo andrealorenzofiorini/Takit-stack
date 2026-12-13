@@ -236,9 +236,9 @@ class IlProgramma(TakFinto):
         righe = detto.split("\n")
         self.assertEqual(righe[0], "== In breve")
         self.assertEqual(righe[1], "✔ Il TAK Server accetta nome e password di \"prova1lab\".")
-        self.assertRegex(righe[2], r"^✔ Gli firma il certificato: lo firma \"intermedia-di-prova\", vale fino al \d\d/\d\d/20\d\d\.$")
-        self.assertEqual(righe[3], "✔ Canali che gli da': PROVA Main, PROVA Squadra.")
-        self.assertEqual(righe[4], "✔ Non resta nulla: il certificato di prova e' stato tolto dal TAK Server e la sua chiave cancellata.")
+        self.assertRegex(righe[2], r"^✔ Il TAK Server firma il certificato: firmato da \"intermedia-di-prova\", valido fino al \d\d/\d\d/20\d\d\.$")
+        self.assertEqual(righe[3], "✔ Canali assegnati: PROVA Main, PROVA Squadra.")
+        self.assertEqual(righe[4], "✔ Nessun residuo: il certificato di prova e' stato rimosso dal TAK Server e la sua chiave eliminata.")
         self.assertIn("== I passi, uno per uno", detto)
         self.assertIn(f"certificato pubblico valido per {NOME}", detto)
         self.assertIn("Dati che il TAK Server vuole nel certificato: O=CNSAS, OU=Stazione di Varese.", detto)
@@ -256,7 +256,7 @@ class IlProgramma(TakFinto):
         self.assertIn("ERRORE: il TAK Server non accetta nome e password di \"prova1lab\".", detto)
         self.assertIn("l'elenco del login si aggiorna ogni minuto", detto)
         self.assertEqual(self.domande, [("GET", "/Marti/api/tls/config")], "non chiede nessun certificato")
-        self.assertNotIn("Non resta nulla", detto)        # non c'era nulla da togliere
+        self.assertNotIn("Nessun residuo", detto)        # non c'era nulla da togliere
         codice, detto = self.prova(utente="non-esiste")
         self.assertEqual(codice, 1)
         self.assertIn("non accetta nome e password di \"non-esiste\"", detto)
@@ -265,15 +265,15 @@ class IlProgramma(TakFinto):
         codice, detto = self.prova(utente="senza-gruppi")
         self.assertEqual(codice, 1)
         self.assertIn("✔ Il TAK Server accetta nome e password di \"senza-gruppi\".", detto)
-        self.assertIn("! Il TAK Server lo fa entrare ma non gli da' nessun canale", detto)
-        self.assertIn("✔ Non resta nulla", detto)
+        self.assertIn("! Il TAK Server lo fa entrare ma non gli assegna alcun canale", detto)
+        self.assertIn("✔ Nessun residuo", detto)
         self.assertEqual(self.certificati, [])
         # e se il TAK Server a chi non ha gruppi chiude la porta, si dice lo stesso che cosa manca
         del self.canali["senza-gruppi"]
         codice, detto = self.prova(utente="senza-gruppi")
         self.assertEqual(codice, 1)
         self.assertIn("risponde 403", detto)
-        self.assertIn("nel portale, mettilo in un gruppo", detto)
+        self.assertIn("nel portale, inserirlo in un gruppo", detto)
         self.assertEqual(self.certificati, [])
 
     def test_senza_certificato_pubblico_sull_arruolamento_avvisa_e_va_avanti(self):
@@ -283,7 +283,7 @@ class IlProgramma(TakFinto):
         self.assertIn("! Sulla porta dell'arruolamento", detto)
         self.assertIn("non c'e' un certificato pubblico valido per " + NOME, detto)
         self.assertIn("Aggiorna il certificato pubblico dell'arruolamento", detto)
-        self.assertIn("✔ Canali che gli da': PROVA Main, PROVA Squadra.", detto)
+        self.assertIn("✔ Canali assegnati: PROVA Main, PROVA Squadra.", detto)
         self.assertEqual(self.certificati, [])
         # un certificato che non e' ne' pubblico ne' dell'autorita' del server ferma la prova prima di dare la password
         # e un certificato che non e' ne' pubblico ne' dell'autorita' del server ferma la prova: la password non
@@ -298,7 +298,7 @@ class IlProgramma(TakFinto):
         codice, detto = self.prova()
         self.assertEqual(codice, 1)
         self.assertIn("ERRORE: il TAK Server accetta nome e password ma non firma il certificato (risposta 500).", detto)
-        self.assertNotIn("Non resta nulla", detto)
+        self.assertNotIn("Nessun residuo", detto)
         self.assertEqual(self.certificati, [])
 
     def test_se_il_certificato_di_prova_non_si_toglie_lo_dice_e_dice_come_riconoscerlo(self):
@@ -345,7 +345,7 @@ class IlPulsante(TakFinto):
     def test_dalla_console_la_prova_riesce_e_spiega_che_cosa_dimostra(self):
         r = self.premi()
         self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
-        self.assertIn("✔ Canali che gli da': PROVA Main, PROVA Squadra.", r.stdout)
+        self.assertIn("✔ Canali assegnati: PROVA Main, PROVA Squadra.", r.stdout)
         self.assertIn("== Che cosa vuol dire", r.stdout)
         self.assertIn("Nome e password li ha controllati il login", r.stdout)
         for segreto in (GIUSTA, DEI_CERTIFICATI, "segreto-del-database"):

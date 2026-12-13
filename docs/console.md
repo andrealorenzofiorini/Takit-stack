@@ -1,11 +1,14 @@
 # La console
 
-La console è la pagina unica da cui si gestisce lo stack. Non ha un elenco suo di cose da mostrare: legge le
-schede dei moduli e costruisce la pagina da lì. Un modulo nuovo, anche aggiunto con un'estensione, compare da
-solo con la sua linguetta e i suoi pulsanti.
+La console è la pagina unica da cui si gestisce lo stack. Non ha un elenco proprio di contenuti da mostrare: legge
+le schede dei moduli e costruisce la pagina a partire da quelle. Un nuovo modulo, anche aggiunto con un'estensione,
+compare automaticamente con la sua voce e i suoi pulsanti.
 
-Viene dalla console di `Takit-admin` (stesso autore, stessa licenza), che resta in servizio sul server di oggi
-e non viene toccata. Questa è la versione che legge le schede; per ora gira solo in prova.
+Deriva dalla console di `Takit-admin` (stesso autore, stessa licenza), che resta in servizio sul server takit attuale
+e non viene modificata. Questa versione costruisce la pagina dalle schede ed è in uso sul server di prova.
+
+I testi della console e dei moduli seguono le regole di [testi.md](testi.md) (dal 13/12/2026). Nelle note storiche
+qui sotto alcuni nomi di pulsanti e di voci sono quelli dell'epoca.
 
 ## Che cosa si vede
 
@@ -31,14 +34,14 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
   in basso: vedi "Sul telefono", più sotto.
 - **Riepilogo** (rifatto il 19/11, console `2.0.0-alfa.13`, perché gli avvisi erano riquadri alti e per agire
   bisognava cambiare pagina):
-  - **una frase** che dice come va, in grande, al posto del titolo ("Tutto a posto.", "TAK Server non risponde.",
-    "2 moduli da verificare.", "Mancano 2 moduli necessari."), con sotto il perché o quanti moduli rispondono; i conti
+  - **una frase** che dice come va, in grande, al posto del titolo ("Tutti i servizi funzionano", "TAK Server non risponde",
+    "2 moduli da verificare", "Mancano 2 moduli necessari"), con sotto il perché o quanti moduli rispondono; i conti
     compaiono solo se c'è qualcosa da distinguere (11/12/2026: prima era una riga in un riquadro);
   - **"Servizi essenziali"** (11/12/2026 come "La cordata", nome cambiato il 13/12 su richiesta di Andrea): i moduli
     necessari in fila, nell'ordine in cui uno si regge sull'altro, fino a
     "Telefoni e gateway". Ogni anello dice lo stato a parole e porta alla pagina del modulo; dal primo che non
     risponde in poi la corda è tratteggiata. Sul telefono la fila è in piedi. Prende il posto delle tessere
-    "Moduli". I segni di stato sono pallini (verde a posto, giallo da guardare, rosso fermo); fino all'11/12 avevano una forma, come nella
+    "Moduli". I segni di stato sono pallini (verde: funziona; giallo: da verificare; rosso: fermo); fino all'11/12 avevano una forma, come nella
     pagina della rete radio;
   - **"Da fare"**: un elenco, una riga per ogni cosa che aspetta chi amministra, dalla più urgente, ognuna con
     il pulsante che la risolve lì dove si legge. Dalla `alfa.39` (Andrea, 24/11/2026: "mostrare un avviso solo se
@@ -49,7 +52,7 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
     con il motivo ("Apri"); il controllo di compatibilità che non riesce due volte di fila ("Controlla adesso"); la
     prova su una copia rimandata da tre notti ("Apri"); il server da riavviare ("Riavvia", con la conferma scritta
     nella scheda); backup spenti ("Attiva i backup"); posta non in uso ("Apri Posta di servizio": chiede sei dati,
-    quindi porta alla sua pagina); l'accesso diretto ancora aperto ("Chiudi"); le installazioni che si stanno
+    quindi porta alla sua pagina); l'accesso diretto ancora attivo ("Disattiva"); le installazioni che si stanno
     rifacendo da sole dopo un aggiornamento dello stack (una riga, senza pulsanti); un modulo la cui installazione
     va rifatta e non si sta rifacendo da sola, perché non è riuscita ("Aggiorna l'installazione", vedi "Aggiornare
     lo stack su un server"). Se non c'è niente da fare l'elenco non c'è;
@@ -83,8 +86,8 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
   - i passi di chi amministra, numerati: la password di `akadmin` (scelta nel terminale: qui si dice solo se c'è, e
     se manca si dà il comando `scegli-password`), il pacchetto e i dati che i moduli necessari chiedono. Si fanno
     sul posto. Si possono mandare **anche mentre un modulo si installa**: il caricamento va comunque in coda, e
-    "Scrivi i dati" (`sistema-risposte`) in questo periodo non aspetta che la console sia libera. La carta dice
-    "Ricevuto" finché chi lavora non ci arriva;
+    "Inserisci i dati" (`sistema-risposte`) in questo periodo non aspetta che la console sia libera. La carta indica
+    "Richiesta registrata" finché chi lavora non la applica;
   - "Quello che fa la console": i moduli necessari e a che punto sono;
   - lo stato della carta è letto dal vivo dal servizio web (`guida` nello stato): quello scritto da chi lavora
     resta fermo per tutta la durata di un'installazione.
@@ -148,25 +151,25 @@ Dalla `alfa.28` il Riepilogo è di nuovo **una colonna sola** (Andrea, 20/11: "n
 riepilogo a 2 colonne"): sotto il verdetto la striscia del server, poi "Da fare", i moduli, le ultime operazioni. Sul
 telefono l'ordine è lo stesso.
 
-**"Cosa puoi fare"** (dalla `alfa.28`, Andrea: "bisogna migliorare l'infografica"): ogni pulsante ha a sinistra un
+**"Azioni"** (dalla `alfa.28` come "Cosa puoi fare", Andrea: "bisogna migliorare l'infografica"): ogni pulsante ha a sinistra un
 segno che dice che genere di cosa fa (prova, crea, scarica, carica, togli, riavvia, aggiorna, torna indietro,
 elenco, imposta, certificato, utente, spegni), scelto dal nome del pulsante e da quello che chiede o dà; sotto il nome
-le etichette di quello che comporta: "chiede un dato" o "chiede N dati", "ti dà un file", "riceve un file dal
-computer", "anche ogni notte, da solo", "anche da solo, se serve" e, in giallo, "fino a N minuti" per i pulsanti che
-possono durare 20 minuti o più. Le tre voci chiuse hanno il loro segno: la luna per quello che lo stack fa da solo,
+le etichette di quello che comporta: "chiede un dato" o "chiede N dati", "produce un file", "riceve un file dal
+computer", "anche automaticamente ogni notte", "anche automaticamente, se necessario" e, in giallo, "fino a N minuti"
+per i pulsanti che possono durare 20 minuti o più. Le tre voci chiuse hanno il loro segno: la luna per le operazioni automatiche,
 la chiave inglese per la Manutenzione, il triangolo giallo per le Azioni delicate. La spiegazione resta sotto "info".
 
 **La veste dell'11/12/2026** (dalla 2.4.5). Tre regole, in un
 blocco solo del foglio di stile:
 
-- **l'arancio vuol dire "premi qui"**: lo hanno il marchio e i pulsanti che fanno partire qualcosa. Le icone, i
+- **l'arancio indica ciò che si preme**: lo hanno il marchio e i pulsanti che fanno partire qualcosa. Le icone, i
   segni delle righe e la voce attiva del menu sono del colore del testo;
 - **lo stato è un pallino più una parola** (Andrea, 12/12: "Lascia solo pallini, niente rombi o triangoli"): verde
-  a posto, giallo da guardare, rosso fermo. Nel menu, dove la parola non c'è, chi sta bene ha un punto piccolo e
+  funziona, giallo da verificare, rosso fermo. Nel menu, dove la parola non c'è, chi sta bene ha un punto piccolo e
   gli altri un pallino più grande: si distingue anche senza vedere i colori;
 - **il riquadro è per quello che chiede attenzione**: cose da fare, avvisi, lavoro in corso, risultato dell'ultima
   operazione, moduli da compilare. Il resto è un titolo con le sue righe. Sotto il nome di un pulsante quello che
-  comporta ("chiede 2 dati", "ti dà un file") è una scritta, non una pillola.
+  comporta ("chiede 2 dati", "produce un file") è una scritta, non una pillola.
 
 **Il carattere** è Atkinson Hyperlegible Next (Mono per indirizzi e comandi), fatto per leggersi bene anche con poca
 luce o con la vista stanca. I file stanno in `marca/caratteri/` con la loro licenza (SIL OFL 1.1: le due licenze
@@ -180,7 +183,8 @@ quello di Note sulle schede"). Un elenco chiuso è una riga con il nome e, tra p
 dentro; si apre toccandola e resta aperto finché si sta sulla pagina. Ci stanno:
 
 - nel Riepilogo, **"Ultime operazioni (N)"**;
-- nella pagina di un modulo, **"Lo stack lo fa anche da solo (N)"**: i pulsanti che lo stack preme già da solo,
+- nella pagina di un modulo, **"Operazioni automatiche (N)"** (fino al 13/12/2026 "Lo stack lo fa anche da solo"): i
+  pulsanti che lo stack preme già da solo,
   ogni notte o quando la guardia lo decide (per il TAK Server: certificato pubblico, scadenze, database,
   ripartenza). Si possono premere lo stesso. Un pulsante che chiede conferma non finisce mai lì: resta tra le
   azioni delicate;
@@ -238,10 +242,10 @@ Quello che chiede qualcosa compare anche nel Riepilogo, tra le cose da fare, con
 - un modulo con i suoi servizi che **non risponde da tre giri** (un quarto d'ora): preme il suo "Riavvia". Non
   lo fa se il server è sotto sforzo (carico oltre 2 per processore): riavviare un server che non ce la fa lo
   carica di più;
-- il **controllo in più** di un modulo che non va da due giri: preme il rimedio della scheda (login: "Fai
-  ripartire l'elenco"; TAK Server: "Riavvia il TAK Server");
-- il **disco sopra l'80%**: preme "Libera spazio sul disco" (pagina Sistema), una volta al giorno. Toglie solo
-  avanzi delle costruzioni, immagini senza nome, diario del sistema oltre 500 MB. Mai dati, database,
+- il **controllo in più** di un modulo che non va da due giri: preme il rimedio della scheda (login: "Riavvia
+  l'elenco di utenti e gruppi"; TAK Server: "Riavvia il TAK Server");
+- il **disco sopra l'80%**: preme "Libera spazio sul disco" (pagina Sistema), una volta al giorno. Rimuove solo
+  residui della costruzione delle immagini, immagini senza nome, registro di sistema oltre 500 MB. Mai dati, database,
   certificati, backup, immagini con un nome.
 
 Sempre con le stesse protezioni: mai nel primo quarto d'ora dopo l'accensione del server, mai a meno di un
@@ -281,7 +285,7 @@ lavoro che ferma dei moduli apposta. La sorveglianza continua a misurare e a rip
 posta. Alla fine, se qualcosa non va ancora, arriva una email sola. Si chiude prima con "Riaccendi gli
 avvisi". Al massimo quattro ore.
 
-**L'allarme da fuori** (dalla `alfa.41`, 24/11/2026). La sorveglianza gira sul server che sorveglia: se il server si
+**L'allarme esterno** (dalla `alfa.41`, 24/11/2026, come "allarme da fuori"). La sorveglianza gira sul server che sorveglia: se il server si
 spegne, resta senza rete o si blocca, non può scrivere a nessuno. Serve qualcuno fuori che si aspetti di sentirlo. A
 ogni giro in cui tutto risponde (ogni cinque minuti) il server chiama un indirizzo di un servizio esterno; quando il
 servizio non lo sente più, scrive lui a chi amministra. Il meccanismo c'era dalla prima versione (voce `campanello`
@@ -302,7 +306,7 @@ durante una pausa degli avvisi, perché i moduli sono fermi apposta e il server 
 va avanti e nel Riepilogo compare "Allarme esterno non raggiungibile".
 
 **Avvisi trattenuti mentre lo stack lavora da solo** (dalla `alfa.41`). Quando, dopo un aggiornamento dello stack, la
-console rifà da sola delle installazioni, i moduli si fermano apposta per qualche minuto: gli avvisi per posta si
+console rifà da sola delle installazioni, i moduli si fermano apposta per qualche minuto: gli avvisi email si
 mettono in pausa da soli (30 minuti per installazione, mai più di 240) e la pausa finisce 6 minuti dopo l'ultima
 installazione, il tempo di un giro di sorveglianza. Se alla fine qualcosa non va, la sorveglianza lo scrive, come
 dopo ogni pausa. Una pausa messa da chi amministra non si tocca: se è più lunga resta, se è più corta torna alla fine.
@@ -312,15 +316,15 @@ Nel Riepilogo questa pausa non è una cosa da fare: lo dice la riga "Reinstallaz
 (`moduli/sistema/azioni/collaudo.sh`, che lancia `strumenti/collaudo.py`). Fa, in fila e senza cambiare niente di
 importante: 1) chiede a ogni modulo in uso se risponde, come fa la sorveglianza; 2) riporta i controlli del server
 dell'ultimo giro di sorveglianza (disco, memoria, certificato, ingresso dal terminale); 3) preme uno dopo l'altro i
-pulsanti di prova dei moduli in uso, quelli che nella scheda hanno `"collaudo": true` (oggi: schede, allarme da
-fuori, email di prova, backup e sua verifica, elenco di utenti e gruppi, scadenze dei certificati e database del TAK
-Server, collegamenti del portale e dei flussi, ICARO, federazione, rete radio); 4) elenca quello che non può provare
-da solo. Una prova che non passa non ferma le altre. Il verdetto è una riga ("Collaudo passato" o "collaudo NON
-passato: N cose non vanno"), seguita da quello che non va e da quello che è da guardare; il file
+pulsanti di prova dei moduli in uso, quelli che nella scheda hanno `"collaudo": true` (oggi: schede, allarme
+esterno, email di prova, backup e sua verifica, elenco di utenti e gruppi, scadenze dei certificati e database del TAK
+Server, collegamenti del portale e dei flussi, Hub di ICARO, federazione, rete radio); 4) elenca quello che non può provare
+da solo. Una prova che non passa non ferma le altre. Il verdetto è una riga ("Collaudo superato" o "collaudo NON
+superato: N anomalie"), seguita dalle anomalie e dai punti da verificare; il file
 `takit-collaudo.txt`, con tutto quello che ogni prova ha scritto e senza segreti, si scarica anche quando il
 collaudo non passa. Limiti: 55 minuti per le prove (il pulsante ne ha 60); ogni prova ha il tempo del suo pulsante.
-Le prove ricevono `TAKIT_COLLAUDO=1`: l'allarme da fuori lo usa per dire "non è impostato" come cosa da guardare e
-non come errore.
+Le prove ricevono `TAKIT_COLLAUDO=1`: l'allarme esterno lo usa per segnalare "non configurato" come punto da
+verificare e non come errore.
 
 ### L'accesso al server dal terminale (dalla `alfa.31`)
 
@@ -449,12 +453,11 @@ Non c'è niente da installare o disinstallare: sono **in uso** oppure no (`impia
 |---|---|---|---|
 | Posta di servizio | il file dell'impianto ha la voce `posta` | "Configura la posta" (prova prima di salvare) | "Disattiva la posta": toglie la voce e i due segreti del fornitore |
 | Backup | il file dell'impianto ha la voce `copie`, senza `"attive": false` | "Attiva i backup" | "Disattiva i backup": scrive `"attive": false`; cartella, numero di copie e archivio restano, e restano le copie già fatte |
-| ICARO (dalla `alfa.24`) | il file dell'impianto ha la voce `icaro` (indirizzo dell'Hub, ruolo degli utenti) | "Collega ICARO" | "Scollega ICARO": toglie dal login applicazione, icona, regola e mappa, e la voce |
 
 Su un server nuovo `installa.sh` scrive la voce `copie`: **i backup partono accesi**, la posta no (servono i
 dati del fornitore). Un pezzo non in uso non viene misurato, non fa partire avvisi e non è segnato in rosso;
-al suo posto il Riepilogo mostra un avviso che dice che cosa si perde ("Gli avvisi non arrivano a nessuno",
-"Nessun backup automatico"). Il giro di ogni notte lancia `copie.py copia --da-solo`, che a backup spenti non
+al suo posto il Riepilogo mostra un avviso che indica che cosa si perde. Fino alla 2.5.0 c'era in questa tabella anche
+ICARO ("Collega ICARO"): vedere più sotto. Le operazioni notturne lanciano `copie.py copia --da-solo`, che a backup spenti non
 fa nulla; il pulsante "Esegui un backup ora" funziona sempre. La sorveglianza lavora anche senza posta: misura
 e mostra, ma l'avviso resta nella console.
 
@@ -592,11 +595,11 @@ federati si scambiano i dati dei canali scelti: posizioni, chat, oggetti, missio
   questo stesso server**: lo script ufficiale della radice le mette in `fed-truststore.jks`, e con loro qualunque
   dispositivo arruolato qui potrebbe presentarsi sulla 9001 come server federato. Scrive nell'impianto `"federazione":
   {"accesa": true, ...}`. Due-cinque minuti in cui i telefoni si scollegano e rientrano da soli.
-- **"Server federati"**: per ogni server federato le autorità di cui ci si fida, i canali, chi si collega a chi e se è
+- **"Mostra i server federati"** (fino al 13/12/2026 "Server federati"): per ogni server federato le autorità di cui ci si fida, i canali, chi si collega a chi e se è
   collegato adesso (con il motivo, in parole, se il collegamento non riesce). Dice anche quello che nel TAK Server è
   stato cambiato dalla sua pagina di amministrazione (canali diversi, autorità o collegamenti che lo stack non conosce),
   e se da un server federato si sono presentati più certificati diversi. Non cambia niente.
-- **"Dati di questo server per la federazione"**: lascia da scaricare `federazione-<dominio>.pem`, da dare
+- **"Scarica i dati per la federazione"** (fino al 13/12/2026 "Dati di questo server per la federazione"): lascia da scaricare `federazione-<dominio>.pem`, da dare
   all'amministratore dell'altro server (anche per email: non contiene segreti). Dentro: indirizzo e porta, le impronte
   SHA-256 e le autorità di questo server, **prima quella che firma il certificato del server** (l'intermedia): un TAK
   Server senza lo stack, nella sua pagina "Manage Federate Certificate Authorities", legge solo il primo certificato di
@@ -628,7 +631,7 @@ il portale; i telefoni già collegati (8089) continuano. Il 20/11 in laboratorio
 tolto l'autorità di questo stesso server, che era l'unica: alla ripartenza dopo, la parte web non è partita. Adesso,
 prima di togliere un'autorità (accendendo, o togliendo un server federato), nel deposito si mette un **segnaposto**:
 `certs/files/takit-segnaposto-federazione.pem`, un'autorità fatta su questo server la cui chiave si butta appena fatta,
-quindi non fa entrare nessuno. "Server federati" non lo conta tra le autorità sconosciute. Un server con il deposito già
+quindi non fa entrare nessuno. "Mostra i server federati" non lo conta tra le autorità sconosciute. Un server con il deposito già
 vuoto si ripara con "Aggiorna l'installazione" del TAK Server: la preparazione lo trova vuoto, ci mette il segnaposto
 (con keytool, nel contenitore dell'immagine del TAK Server, senza rete) e lo fa ripartire.
 
@@ -651,12 +654,12 @@ errore, con il motivo.
 Limiti del TAK Server da sapere: mentre il collegamento manca, posizioni e chat non vengono recuperate; al ritorno si
 riallineano le missioni (Data Sync) delle ultime 12 ore. Chi ha un certificato firmato da un'autorità aggiunta può
 presentarsi come server federato e ricevere i canali scelti per lei: si federa solo con server di cui ci si fida (per
-questo "Server federati" dice quanti certificati diversi si sono presentati).
+questo "Mostra i server federati" dice quanti certificati diversi si sono presentati).
 
 Un ripristino porta la federazione con i dati del TAK Server (configurazione e certificati) e, dal backup, anche la voce
 `federazione` dell'impianto.
 
-### Rimettere un backup
+### Ripristinare un backup
 
 Dalla `2.0.0-alfa.23`. Un backup che non si è mai rimesso non è provato. Nella pagina Backup:
 
@@ -688,7 +691,7 @@ Che cosa fa, nell'ordine (`strumenti/ripristino.py`):
    spazio sul disco per i dati e per i database caricati accanto a quelli di prima.
 3. Se su questo server c'è qualcosa di installato, fa **un backup di com'è adesso**: il risultato dice il suo nome, ed
    è la strada per tornare indietro (rimettere quello).
-4. Mette in pausa gli avvisi per posta (al massimo 100 minuti; una pausa più lunga messa da chi amministra resta).
+4. Mette in pausa gli avvisi email (al massimo 100 minuti; una pausa più lunga messa da chi amministra resta).
 5. Rimette i segreti, le versioni dei moduli e le risposte date all'installazione come nel backup. Le impostazioni
    scritte a mano (posta, archivio fuori dal server, campanello) restano quelle di questo server, se le ha: sono
    quelle che funzionano adesso; altrimenti prende quelle del backup. Da quel momento i backup si cifrano con la
@@ -827,7 +830,7 @@ mai nulla da solo.** Se trova una versione nuova:
 - manda un'email, una volta sola per ogni versione;
 - dalla `alfa.37` (23/11/2026) il **controllo di compatibilità con lo stack**: parte da solo subito dopo, non accende
   nulla e dura pochi secondi (vedi "Il controllo di compatibilità", qui sotto). L'email dice già il verdetto. Una
-  versione già provata da chi cura lo stack (la versione provata della scheda è almeno quella) è compatibile senza
+  versione già provata dai manutentori dello stack (la versione provata della scheda è almeno quella) è compatibile senza
   controllo;
 - se è **compatibile**, la mostra nel Riepilogo, tra le cose da fare (una riga normale, non un avviso: dalla
   `alfa.39` un avviso vuol dire che qualcosa non va), e in cima alla pagina del modulo: in tutti e due i posti c'è il
@@ -855,7 +858,7 @@ mai nulla da solo.** Se trova una versione nuova:
   accende in un modo che lo stack conosce è compatibile, e il codice di quella versione si annota: se poi qualcuno
   sposta quel nome su un altro codice, l'aggiornamento se ne accorge e si ferma.
 - **Login (Authentik)**: le regole di Authentik. Le correzioni della versione principale in uso (2026.8.6, 2026.8.7…),
-  o di una che chi cura lo stack ha già verificato, sono compatibili: contengono solo riparazioni. Saltare una
+  o di una che i manutentori dello stack hanno già verificato, sono compatibili: contengono solo riparazioni. Saltare una
   versione principale non è compatibile (si sale una alla volta). Una versione principale nuova (2026.11) si prova su
   una copia. Quali principali sono uscite lo dice l'elenco dei rilasci su GitHub.
 - **Flussi (Node-RED)**: l'immagine che lo stack userebbe è pubblicata (se ne legge solo la descrizione); dentro la
@@ -938,7 +941,7 @@ Finché non si preme "Aggiorna l'installazione" il modulo gira come prima, senza
 TAK Server non rispondeva per questo. "Aggiorna lo stack" lo diceva solo nel suo risultato, che si legge una volta.
 Adesso ogni installazione riuscita fino in fondo (anche un aggiornamento di versione) annota in `installati.json` le
 impronte (sha256) dei file di `servizi/` del modulo; la console le confronta con i file di adesso e, se sono diversi,
-mette in **"Da fare"** e in cima alla pagina del modulo "va aggiornata l'installazione", con il pulsante (chiede
+mette in **"Da fare"** e in cima alla pagina del modulo "Aggiornamento dell'installazione necessario", con il pulsante (chiede
 conferma: per il TAK Server dice dei telefoni che si scollegano). La riga sparisce quando l'installazione è riuscita.
 Un modulo spento non la mostra: "Riaccendi" rifà già l'installazione. Per i moduli installati prima della `alfa.29`
 le impronte di allora le ricostruisce, una volta, il primo `aggiorna.sh` (`motore.py sistema`): il commit su cui era
@@ -968,7 +971,7 @@ pacchetto caricato"**: da mezz'ora a un'ora, con il TAK Server fermo solo per lo
    prima, e non `TAKIgniteConfig.xml`, che la versione nuova rifà dal suo esempio. La configurazione si scrive come
    all'installazione; le due immagini si costruiscono da capo (`--pull --no-cache`, etichetta il nome del pacchetto).
    Poi si guarda che il database nuovo usi la stessa versione principale di PostgreSQL dei dati: se no, ci si ferma.
-4. **Lo scambio, a TAK Server fermo** (avvisi per posta in pausa, nessun backup insieme): si copiano i dati del
+4. **Lo scambio, a TAK Server fermo** (avvisi email in pausa, nessun backup insieme): si copiano i dati del
    database, si riportano configurazione, utenti e certificati di quel momento, la cartella in uso va nella copia del
    tentativo (`tentativo/pacchetto`, con il database in `tentativo/database`) e quella nuova al suo posto.
 5. **L'accensione**, con il motore, come "Aggiorna l'installazione". Partendo, il database del TAK Server aggiorna da
@@ -1192,7 +1195,7 @@ dati dell'autorità di certificazione radice e dell'intermedia.
 - Le risposte sono controllate nella pagina, dal servizio web e da chi lavora. Restano scritte in
   `<lavoro>/risposte.json` e compaiono nella scheda del modulo: non sono segreti.
 - Dopo si possono cambiare ("Modifica i dati dell'installazione"). Cambiarle le salva e basta: quello che
-  il modulo ha già creato non cambia da solo. Per il TAK Server c'è il pulsante "Rifai autorità e certificati".
+  il modulo ha già creato non cambia da solo. Per il TAK Server c'è il pulsante "Rigenera autorità e certificati".
 - Un modulo installato prima che le domande esistessero mostra un avviso e chiede di scriverle.
 
 ### La posta: impostarla e che cosa manda
@@ -1207,8 +1210,8 @@ funzionava resta com'era. Se parte, scrive la voce `posta` nel file dell'impiant
 permessi: lo legge anche il servizio web) e nome utente e chiave tra i segreti (`POSTA_UTENTE`,
 `POSTA_PASSWORD`). La chiave non compare nel risultato.
 
-"Accettata dal fornitore" non vuol dire "arrivata": un fornitore può accettare un'email e poi non consegnarla
-se l'indirizzo che manda non è tra quelli che ha verificato. Il risultato lo ricorda.
+"Consegnata" vuol dire accettata dal fornitore, non arrivata: un fornitore può accettare un'email e poi non
+recapitarla se l'indirizzo mittente non è tra quelli che ha verificato. Il risultato lo ricorda.
 
 **"Invia un'email di prova"** la manda con le impostazioni di adesso e le mostra (senza i segreti).
 
@@ -1216,11 +1219,11 @@ se l'indirizzo che manda non è tra quelli che ha verificato. Il risultato lo ri
 
 | Quando | Chi la manda |
 |---|---|
-| Un modulo smette di rispondere (dopo due giri di sorveglianza andati male) o torna a posto | la sorveglianza |
+| Un modulo smette di rispondere (dopo due giri di sorveglianza non riusciti) o torna a funzionare | la sorveglianza |
 | Lo stack ha premuto da solo un rimedio: quale, perché, com'è andata, con le righe "In breve" | chi lavora per la console, appena il rimedio finisce |
 | Un rimedio premuto tre volte in un giorno non è bastato: lo stack si ferma e serve una persona | la guardia, una volta al giorno per modulo |
-| Un pulsante del giro di notte ha qualcosa da dire: un certificato che sta per scadere (a 90, 75, 60, 45 giorni, poi ogni giorno sotto i 30), il certificato pubblico rinnovato con il TAK Server riavviato, un errore | chi lavora per la console |
-| Una copia di sicurezza è da guardare | le copie |
+| Un pulsante delle operazioni notturne ha qualcosa da segnalare: un certificato che sta per scadere (a 90, 75, 60, 45 giorni, poi ogni giorno sotto i 30), il certificato pubblico rinnovato con il TAK Server riavviato, un errore | chi lavora per la console |
+| Un backup è da verificare | i backup |
 | Sono usciti aggiornamenti | il controllo di ogni mattina |
 | Un gateway della rete radio non risponde, perde la radio o il TAK Server, il suo certificato scade, un ripetitore tace (dal `2.0.0-alfa.20`) | la rete radio (mesh2tak), con `posta.py manda`: rispetta la pausa degli avvisi |
 
@@ -1352,7 +1355,7 @@ primo a usarlo è il TAK Server, con "Consegna il certificato dell'amministrator
   cancellata prima che il file parta. Non compare nei risultati, nello stato, nelle righe mostrate mentre il
   pulsante lavora.
 - Un pulsante può chiedere insieme anche campi che non sono segreti (un nome, una riga di testo): quelli nel
-  risultato si vedono. Lo usa "Crea o cambia un utente per l'arruolamento" del TAK Server.
+  risultato si vedono. Lo usa "Crea o modifica un utente per l'arruolamento" del TAK Server.
 - Il file consegnato sta in una cartella che legge solo il servizio web. Si scarica una volta sola, entro i
   minuti scritti nella scheda, e solo dalla pagina della console (un collegamento aperto da un altro sito non
   lo consuma). Poi viene cancellato dal server.
@@ -1393,7 +1396,7 @@ un'estensione scritta male o in malafede.
 ### Pulsanti che lo stack preme da solo, ogni notte
 
 Un pulsante la cui scheda dice `ogni_notte` resta un pulsante normale, ma in più lo stack lo preme da solo
-ogni notte alle 4:30, dopo la copia di sicurezza. Nella pagina, sotto la sua descrizione, c'è scritto.
+ogni notte alle 4:30, dopo il backup. Nella pagina, sotto la sua descrizione, è indicato.
 
 - Il servizio di sistema `takit-notte` lancia `takit_console.py notte`, che mette in coda una richiesta per
   ogni pulsante di questo tipo dei moduli installati. Le esegue chi lavora, come le altre: se la console è

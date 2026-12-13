@@ -12,7 +12,7 @@ IFS= read -r NUOVA || true
 VECCHIA=$(sed -n 's/^TAK_CERT_PASSWORD=//p' "$TAKIT_SEGRETI" | head -n 1)
 [ -n "$VECCHIA" ] || { echo "ERRORE: tra i segreti manca quello dei certificati del TAK Server."; exit 1; }
 for f in admin.pem admin.key; do
-  [ -s "$FILES/$f" ] || { echo "ERRORE: non trovo il certificato dell'amministratore ($f): prima va installato il TAK Server."; exit 1; }
+  [ -s "$FILES/$f" ] || { echo "ERRORE: certificato dell'amministratore non trovato ($f): occorre prima installare il TAK Server."; exit 1; }
 done
 command -v openssl >/dev/null 2>&1 || { echo "ERRORE: su questo server manca openssl."; exit 1; }
 
@@ -25,14 +25,14 @@ if ! errore=$(VECCHIA="$VECCHIA" NUOVA="$NUOVA" openssl pkcs12 -export \
       -name "Amministratore TAK Server" -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 \
       -out "$TAKIT_CONSEGNA" 2>&1); then
   rm -f "$TAKIT_CONSEGNA"
-  echo "ERRORE: non sono riuscito a preparare il certificato."
+  echo "ERRORE: impossibile preparare il certificato."
   printf '%s\n' "$errore" | tail -n 3
   exit 1
 fi
 # la prova: il file appena fatto si riapre con la password scelta
 if ! NUOVA="$NUOVA" openssl pkcs12 -in "$TAKIT_CONSEGNA" -passin env:NUOVA -noout >/dev/null 2>&1; then
   rm -f "$TAKIT_CONSEGNA"
-  echo "ERRORE: il certificato preparato non si riapre con la password scelta. Non te lo consegno: riprova."
+  echo "ERRORE: il certificato preparato non si apre con la password impostata. Non viene consegnato: riprovare."
   exit 1
 fi
 chmod 600 "$TAKIT_CONSEGNA"
@@ -40,10 +40,10 @@ scade=$(openssl x509 -in "$FILES/admin.pem" -noout -enddate 2>/dev/null | sed 's
 [ -z "$scade" ] || scade=$(date -u -d "$scade" '+%-d/%-m/%Y' 2>/dev/null || printf '%s' "$scade")
 
 echo "== In breve"
-echo "✔ Certificato dell'amministratore preparato e protetto dalla password che hai scelto."
-[ -z "$scade" ] || echo "  Vale fino al $scade."
-echo "  Se dimentichi la password premi di nuovo questo pulsante e scegline un'altra: non è stata salvata da nessuna parte."
-echo "== Come si usa"
-echo "  - Scarica il file e importalo nel browser (in Firefox: Impostazioni, Certificati, Importa) oppure nel computer con un doppio clic."
-echo "  - Poi apri https://takserver.${TAKIT_DOMINIO:-IL-TUO-DOMINIO}:8443 e, quando il browser lo chiede, scegli questo certificato."
-echo "  - Il browser avvisa che non riconosce il certificato del server: per ora è previsto, si prosegue lo stesso."
+echo "✔ Certificato dell'amministratore preparato e protetto dalla password impostata."
+[ -z "$scade" ] || echo "  Valido fino al $scade."
+echo "  In caso di smarrimento della password, premere di nuovo questo pulsante e impostarne un'altra: non è stata salvata da nessuna parte."
+echo "== Istruzioni"
+echo "  - Scaricare il file e importarlo nel browser (in Firefox: Impostazioni, Certificati, Importa) oppure nel computer con un doppio clic."
+echo "  - Poi aprire https://takserver.${TAKIT_DOMINIO:-DOMINIO-DEL-SERVER}:8443 e, quando il browser lo chiede, scegliere questo certificato."
+echo "  - Il browser avvisa che non riconosce il certificato del server: per ora è previsto, si può proseguire."

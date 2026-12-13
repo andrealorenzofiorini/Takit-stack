@@ -228,7 +228,7 @@ def impostazione() -> Dict[str, str]:
     """Come e' impostato l'ingresso dal terminale per un collegamento da internet come amministratore (sshd -T)."""
     codice, uscita, errore = _sshd("-T", "-C", CONNESSIONE)
     if codice != 0:
-        raise Errore("non riesco a leggere come è impostato l'ingresso dal terminale (sshd -T: "
+        raise Errore("impossibile leggere la configurazione dell'accesso dal terminale (sshd -T: "
                      f"{ultima_riga(errore, uscita)})")
     voci: Dict[str, str] = {}
     for riga in uscita.splitlines():
@@ -298,10 +298,10 @@ def ricarica() -> str:
     entra lo accende con l'impostazione nuova."""
     unita = unita_ssh()
     if not unita:
-        return "non trovo il servizio di sistema di ssh (né ssh.service né sshd.service)"
+        return "servizio di sistema di ssh non trovato (né ssh.service né sshd.service)"
     codice, uscita, errore = lancia([SYSTEMCTL, "try-reload-or-restart", unita], attesa=60)
     if codice != 0:
-        return f"non riesco a far rileggere l'impostazione a {unita} (systemctl: {ultima_riga(errore, uscita)})"
+        return f"impossibile far rileggere la configurazione a {unita} (systemctl: {ultima_riga(errore, uscita)})"
     return ""
 
 
@@ -345,7 +345,7 @@ def leggi_le_chiavi(percorsi: List[str]) -> List[dict]:
         except FileNotFoundError:
             continue
         except OSError as e:
-            avviso(f"non riesco a leggere {p} ({e.strerror})")
+            avviso(f"impossibile leggere {p} ({e.strerror})")
             continue
         for riga in righe:
             s = riga.strip()
@@ -552,7 +552,7 @@ def _scrivi_blocco(contenuto: str) -> Optional[bytes]:
     codice, uscita, errore = lancia([FAIL2BAN, "-t"], attesa=60)
     if codice != 0:
         _rimetti_blocco(prima)
-        raise Errore(f"fail2ban rifiuta l'impostazione nuova ({ultima_riga(errore, uscita)}): l'ho tolta, non è cambiato niente")
+        raise Errore(f"fail2ban rifiuta la nuova configurazione ({ultima_riga(errore, uscita)}): rimossa, nessuna modifica")
     return prima
 
 
@@ -580,7 +580,7 @@ def _aspetta_il_blocco(acceso: bool) -> Optional[dict]:
 
 
 def installa_fail2ban() -> None:
-    nota("fail2ban non c'è: lo installo dai pacchetti di Ubuntu (qualche minuto).")
+    nota("fail2ban non è presente: installazione dai pacchetti di Ubuntu (qualche minuto).")
     ambiente = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
     aspetta = ["-o", "DPkg::Lock::Timeout=300"]       # se gli aggiornamenti automatici stanno lavorando, si aspetta
     lancia([APT, *aspetta, "-q", "update"], ambiente=ambiente, attesa=300)      # se non riesce si prova lo stesso
@@ -613,14 +613,14 @@ def stato() -> int:
         print(f"si entra anche con la password, {con} ({quante})")
         return 0
     if not chiavi:
-        print("dal terminale non entra nessuno: la password è spenta e non c'è nessuna chiave")
+        print("dal terminale non entra nessuno: la password è disattivata e non c'è alcuna chiave")
         return 1
     print(f"si entra solo con una chiave ({quante})")
     return 0
 
 
 def mostra() -> int:
-    passo("Come si entra adesso")
+    passo("Modalità di accesso attuale")
     imp = impostazione()
     chiavi = leggi_le_chiavi(file_delle_chiavi(imp))
     password = con_la_password(imp)
@@ -631,10 +631,10 @@ def mostra() -> int:
             "si entra anche con la password" + (", anche come amministratore (root)" if root_con_la_password(imp) else
                                                 ", ma non come amministratore (root)") + ("." if b and b["attivo"] else ""))
     else:
-        ok("con la password non si entra")
+        ok("accesso con la password disattivato")
     adesso = offerti(imp)
     if adesso is None:
-        nota("Non sono riuscito a chiedere al programma in funzione che cosa offre (collegamento di prova da 127.0.0.1).")
+        nota("Impossibile chiedere al programma in funzione quali modalità offre (collegamento di prova da 127.0.0.1).")
     elif con_la_password_offerta(adesso) != password:
         avviso(f"il programma in funzione offre: {detti(adesso)}. Non è quello che dice la sua impostazione: va fatto "
                "ripartire (lo fanno i pulsanti che spengono e riaccendono la password)")
@@ -646,8 +646,8 @@ def mostra() -> int:
 
     passo("Blocco dei tentativi")
     if b is None:
-        (avviso if password else nota)("spento: fail2ban non è installato" + (". Chi prova a indovinare la password può "
-                                        "provare senza fine: \"Attiva il blocco dei tentativi\"" if password else ""))
+        (avviso if password else nota)("non attivo: fail2ban non è installato" + (". Chi prova a indovinare la password non ha "
+                                        "limiti di tentativi: \"Attiva il blocco dei tentativi\"" if password else ""))
     elif not b["attivo"]:
         (avviso if password else nota)(f"spento ({b['perche']})" + (": \"Attiva il blocco dei tentativi\"" if password else ""))
     else:
@@ -676,7 +676,7 @@ def mostra() -> int:
             parti.append("nel registro non risulta mai usata")
         (ok if x else nota)(". ".join([parti[0]] + [maiuscola(p) for p in parti[1:]]) + ".")
     if visti is None:
-        avviso("il registro di sistema non si legge: non so dire quando è stata usata ogni chiave")
+        avviso("registro di sistema illeggibile: impossibile indicare quando è stata usata ogni chiave")
     elif visti:
         passo("Ultimi ingressi")
         for x in visti[-QUANTI_INGRESSI:][::-1]:
@@ -706,14 +706,14 @@ def crea(righe: List[str]) -> int:
     passo("Chiave nuova")
     imp = impostazione()
     if imp.get("pubkeyauthentication", "yes").lower() != "yes":
-        raise Errore("questo server non accetta chiavi (PubkeyAuthentication no): va guardato dal terminale con chi cura lo stack")
+        raise Errore("questo server non accetta chiavi (PubkeyAuthentication no): da verificare dal terminale con i manutentori dello stack")
     percorsi = file_delle_chiavi(imp)
     if not percorsi:
-        raise Errore("questo server non legge le chiavi da nessun file (AuthorizedKeysFile none): va guardato dal "
-                     "terminale con chi cura lo stack")
+        raise Errore("questo server non legge le chiavi da alcun file (AuthorizedKeysFile none): da verificare dal "
+                     "terminale con i manutentori dello stack")
     chiavi = leggi_le_chiavi(percorsi)
     if any(c["nome"] == nome for c in chiavi):
-        raise Errore(f"c'è già una chiave che si chiama {nome}: scegli un altro nome, oppure prima toglila con \"Rimuovi una chiave\"")
+        raise Errore(f"esiste già una chiave chiamata {nome}: scegliere un altro nome, oppure rimuoverla prima con \"Rimuovi una chiave\"")
     if not os.access(FRASE, os.X_OK):
         try:
             os.chmod(FRASE, 0o755)
@@ -737,13 +737,13 @@ def crea(righe: List[str]) -> int:
         os.unlink(privata + ".pub")
         codice, uscita, _ = lancia([KEYGEN, "-y", "-f", privata], ambiente=con_la_frase, attesa=60)
         if codice != 0 or uscita.split()[:2] != pubblica.split()[:2]:
-            raise Errore("la chiave creata non si riapre con la password scelta: non te la consegno, riprova")
+            raise Errore("la chiave creata non si apre con la password impostata: non viene consegnata, riprovare")
         senza = {k: v for k, v in os.environ.items() if not k.startswith("SSH_ASKPASS")}
         codice, _, _ = lancia([KEYGEN, "-y", "-P", "", "-f", privata], ambiente=dict(senza, SSH_ASKPASS_REQUIRE="never"),
                               attesa=60)
         if codice == 0:
-            raise Errore("la chiave creata si apre anche senza password: questo ssh-keygen non ha preso la password scelta "
-                         "(serve OpenSSH 8.4 o più recente). Non te la consegno")
+            raise Errore("la chiave creata si apre anche senza password: questo ssh-keygen non ha applicato la password impostata "
+                         "(serve OpenSSH 8.4 o più recente). La chiave non viene consegnata")
         with open(privata, "rb") as f:
             dati = f.read()
         fd = os.open(consegna, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)     # mai leggibile da altri, nemmeno un attimo
@@ -760,26 +760,26 @@ def crea(righe: List[str]) -> int:
             os.unlink(consegna)
         except OSError:
             pass
-        raise Errore(f"non riesco a scrivere la chiave nel server ({percorsi[0]}: {e.strerror})")
+        raise Errore(f"impossibile scrivere la chiave nel server ({percorsi[0]}: {e.strerror})")
     fp = impronta(m.group(2))
-    ok(f"chiave {nome} creata: il server la accetta da adesso (ED25519 {fp})")
+    ok(f"chiave {nome} creata: il server la accetta da ora (ED25519 {fp})")
     dominio = os.environ.get("TAKIT_DOMINIO") or "INDIRIZZO-DEL-SERVER"
     server = impronte_del_server()
-    passo("Come si usa")
-    nota("1. Scarica il file qui sotto (si scarica una volta sola). Tienilo solo su quel computer o telefono: è protetto")
-    nota("   dalla password che hai scelto, e senza quella non serve a nessuno.")
-    nota("2. Dal computer: apri il Terminale (su Windows, PowerShell) e scrivi")
+    passo("Istruzioni")
+    nota("1. Scaricare il file qui sotto (si scarica una sola volta) e conservarlo solo su quel computer o telefono: è protetto")
+    nota("   dalla password impostata, e senza quella è inutilizzabile.")
+    nota("2. Dal computer: aprire il Terminale (su Windows, PowerShell) e scrivere")
     nota(f"     ssh -i PERCORSO-DEL-FILE root@{dominio}")
     nota("   al posto di PERCORSO-DEL-FILE, il file scaricato (si può trascinare nella finestra). Su macOS e Linux, la")
     nota("   prima volta, prima: chmod 600 PERCORSO-DEL-FILE")
-    nota("   Ti chiede la password della chiave, non quella del server.")
-    nota(f"3. Dal telefono: un'app come Termius. Tra le chiavi, importa questo file; poi un server {dominio}, utente root,")
+    nota("   Viene richiesta la password della chiave, non quella del server.")
+    nota(f"3. Dal telefono: un'app come Termius. Tra le chiavi, importare questo file; poi aggiungere un server {dominio}, utente root,")
     nota("   con questa chiave.")
     if server:
-        nota("4. La prima volta il programma chiede se fidarsi del server. Rispondi sì solo se mostra una di queste impronte:")
+        nota("4. La prima volta il programma chiede se fidarsi del server. Rispondere sì solo se mostra una di queste impronte:")
         for tipo, fp_server in server:
             nota(f"     {fp_server} ({tipo})")
-    nota(f"{5 if server else 4}. Quando sei entrato una volta con la chiave, torna qui: \"Disattiva l'accesso con la password\".")
+    nota(f"{5 if server else 4}. Dopo il primo accesso riuscito con la chiave, tornare qui: \"Disattiva l'accesso con la password\".")
     in_breve(f"✔ Chiave {nome} creata e già accettata dal server. Il file da scaricare è qui sotto.")
     return 0
 
@@ -798,7 +798,7 @@ def togli(righe: List[str]) -> int:
                      + (f". Quelle create qui: {', '.join(nomi)}" if nomi else ": dalla console non ne è stata creata nessuna"))
     if not con_la_password(imp) and len(chiavi) == len(sue):
         raise Errore("è l'ultima chiave e l'accesso con la password è spento: senza, dal terminale non entrerebbe più nessuno. "
-                     "Prima crea un'altra chiave, oppure riaccendi l'accesso con la password")
+                     "Prima creare un'altra chiave, oppure riattivare l'accesso con la password")
     tolte = 0
     for p in sorted({c["file"] for c in sue}):
         tolte += togli_la_chiave(p, nome)
@@ -824,25 +824,25 @@ def spegni() -> int:
     passo("Accesso con la password")
     imp = impostazione()
     if not con_la_password(imp):
-        ok("è già spento: si entra solo con una chiave")
-        in_breve("✔ Nel server si entra solo con una chiave. Non ho cambiato niente.")
+        ok("è già disattivato: si entra solo con una chiave")
+        in_breve("✔ Nel server si entra solo con una chiave. Nessuna modifica.")
         return 0
     chiavi = leggi_le_chiavi(file_delle_chiavi(imp))
     if not chiavi:
         raise Errore("nel server non c'è nessuna chiave: spenta la password, dal terminale non entrerebbe più nessuno. Prima "
-                     "\"Crea una chiave per entrare nel server\" ed entra una volta con quella")
+                     "\"Crea una chiave per entrare nel server\" ed entrare una volta con quella")
     visti = ingressi()
     if visti is None:
-        raise Errore("non riesco a leggere nel registro di sistema chi è entrato: senza vedere un tuo ingresso riuscito con "
-                     "una chiave non spengo la password")
+        raise Errore("impossibile leggere nel registro di sistema gli accessi: senza un accesso riuscito con una chiave "
+                     "la password non viene disattivata")
     per_impronta = {c["impronta"]: c for c in chiavi}
     da = time.time() - GIORNI_PER_SPEGNERE * 86400
     buoni = [x for x in visti if x["metodo"] == "publickey" and x["utente"] == "root" and x["impronta"] in per_impronta
              and x["quando"] >= da]
     if not buoni:
-        raise Errore(f"nel registro non vedo, negli ultimi {GIORNI_PER_SPEGNERE} giorni, nessun ingresso come "
-                     "amministratore con una delle chiavi che ci sono. Prima entra con la chiave (come spiega \"Crea una "
-                     "chiave per entrare nel server\"), poi premi di nuovo questo pulsante")
+        raise Errore(f"nel registro non risulta, negli ultimi {GIORNI_PER_SPEGNERE} giorni, alcun accesso come "
+                     "amministratore con una delle chiavi presenti. Prima entrare con la chiave (come spiega \"Crea una "
+                     "chiave per entrare nel server\"), poi premere di nuovo questo pulsante")
     ultimo = buoni[-1]
     ok(f"la chiave {etichetta(per_impronta[ultimo['impronta']])} ha funzionato: ingresso del {quando(ultimo['quando'])}, "
        f"da {ultimo['da']}")
@@ -855,8 +855,8 @@ def spegni() -> int:
     codice, uscita, errore = _sshd("-t")
     if codice != 0:
         _rimetti(prima)
-        raise Errore(f"il programma sshd rifiuta l'impostazione nuova ({ultima_riga(errore, uscita)}): l'ho tolta, non è "
-                     "cambiato niente")
+        raise Errore(f"il programma sshd rifiuta la nuova configurazione ({ultima_riga(errore, uscita)}): rimossa, nessuna "
+                     "modifica")
     try:
         dopo = impostazione()
     except Errore:
@@ -866,25 +866,25 @@ def spegni() -> int:
         _rimetti(prima)
         raise Errore(f"un'altra impostazione del server tiene accesa la password: un file in {CARTELLA_SSHD} che viene prima "
                      f"di {NOME_FILE}, una sezione Match in /etc/ssh/sshd_config, oppure /etc/ssh/sshd_config che non legge "
-                     "quella cartella (manca la riga Include). Ho lasciato tutto com'era: va guardato dal terminale con chi "
-                     "cura lo stack")
+                     "quella cartella (manca la riga Include). Nessuna modifica: da verificare dal terminale con i manutentori "
+                     "dello stack")
     perche = ricarica()
     if perche:
         _rimetti(prima)
-        raise Errore(f"{perche}: ho tolto l'impostazione nuova, non è cambiato niente")
+        raise Errore(f"{perche}: nuova configurazione rimossa, nessuna modifica")
     adesso = offerti(dopo)
     if adesso is not None and con_la_password_offerta(adesso):
         _rimetti(prima)
         ricarica()
         raise Errore(f"dopo averle fatto rileggere l'impostazione, il programma in funzione offre ancora: {detti(adesso)}. "
-                     "Ho rimesso com'era")
+                     "Configurazione precedente ripristinata")
     if adesso is None:
-        ok("spento nell'impostazione, e il programma ssh l'ha riletta")
-        avviso("non sono riuscito a fare la prova di collegamento da 127.0.0.1: \"Mostra le modalità di accesso\" la rifà")
+        ok("disattivato nella configurazione, che il programma ssh ha riletto")
+        avviso("prova di collegamento da 127.0.0.1 non riuscita: \"Mostra le modalità di accesso\" la ripete")
     else:
-        ok(f"spento: il programma in funzione offre solo: {detti(adesso)}")
-    in_breve("✔ Da adesso nel server si entra solo con una chiave. Chi è già collegato resta collegato.",
-             "  Se perdi le chiavi: da questa pagina, \"Riattiva l'accesso con la password\".")
+        ok(f"disattivato: il programma in funzione offre solo: {detti(adesso)}")
+    in_breve("✔ Da ora nel server si entra solo con una chiave. Chi è già collegato resta collegato.",
+             "  In caso di perdita delle chiavi: da questa pagina, \"Riattiva l'accesso con la password\".")
     return 0
 
 
@@ -896,33 +896,33 @@ def riaccendi() -> int:
         imp = impostazione()
         if con_la_password(imp):
             ok("è già acceso")
-            in_breve("✔ Nel server si entra anche con la password. Non ho cambiato niente.")
+            in_breve("✔ Nel server si entra anche con la password. Nessuna modifica.")
             return 0
-        raise Errore("la password non l'ha spenta la console: la tiene spenta un'altra impostazione del server. Da qui non la "
-                     "cambio: va guardato dal terminale con chi cura lo stack")
+        raise Errore("la password non è stata disattivata dalla console, ma da un'altra impostazione del server. Da qui non "
+                     "viene modificata: da verificare dal terminale con i manutentori dello stack")
     os.unlink(p)
     codice, uscita, errore = _sshd("-t")
     if codice != 0:
         _rimetti(prima)
-        raise Errore(f"senza il file della console il programma sshd rifiuta l'impostazione ({ultima_riga(errore, uscita)}): "
-                     "l'ho rimesso")
+        raise Errore(f"senza il file della console il programma sshd rifiuta la configurazione ({ultima_riga(errore, uscita)}): "
+                     "il file è stato ripristinato")
     perche = ricarica()
     if perche:
         _rimetti(prima)
-        raise Errore(f"{perche}: ho rimesso com'era")
+        raise Errore(f"{perche}: configurazione precedente ripristinata")
     imp = impostazione()
     adesso = offerti(imp)
     if not con_la_password(imp):
-        avviso("ho tolto l'impostazione della console, ma la password resta spenta per un'altra impostazione del server")
+        avviso("impostazione della console rimossa, ma la password resta disattivata per un'altra impostazione del server")
         in_breve("Nel server si entra ancora solo con una chiave.")
         return 1
     if root_con_la_password(imp):
-        ok("riacceso: si entra di nuovo anche con la password, anche come amministratore (root)")
+        ok("riattivato: si entra di nuovo anche con la password, anche come amministratore (root)")
     else:
-        ok("riacceso, ma non per l'amministratore (root): per lui l'impostazione del server lascia solo le chiavi")
+        ok("riattivato, ma non per l'amministratore (root): per questo utente l'impostazione del server ammette solo le chiavi")
     if adesso is not None and not con_la_password_offerta(adesso):
         avviso(f"il programma in funzione offre ancora solo: {detti(adesso)}")
-    in_breve("✔ Nel server si entra di nuovo anche con la password. Quando hai una chiave nuova, rispegnilo da qui.")
+    in_breve("✔ Nel server si entra di nuovo anche con la password. Con una nuova chiave, disattivarlo di nuovo da qui.")
     return 0
 
 
@@ -940,18 +940,18 @@ def blocco() -> int:
     if perche:
         _rimetti_blocco(prima)
         _riparti_fail2ban()
-        raise Errore(f"{perche}. Ho rimesso l'impostazione di prima")
+        raise Errore(f"{perche}. Configurazione precedente ripristinata")
     b = _aspetta_il_blocco(True)
     if not b or not b.get("attivo"):
         _rimetti_blocco(prima)
         _riparti_fail2ban()
         raise Errore("fail2ban è ripartito, ma il blocco per ssh non risulta acceso"
-                     + (f" ({b['perche']})" if b and b.get("perche") else "") + ". Ho rimesso l'impostazione di prima")
-    ok(f"acceso: {come_blocca()}")
-    nota(f"Blocca solo la porta di ssh ({porta}): la console resta raggiungibile. Riparte da solo con il server.")
-    nota(f"Indirizzi bloccati adesso: {b['bloccati_ora']}. Tentativi sbagliati già contati: {b['falliti']}.")
-    in_breve(f"✔ Blocco dei tentativi acceso: {come_blocca()}.",
-             "  Se blocca te, perché hai sbagliato la password più volte: da questa pagina \"Rimuovi tutti i blocchi\".")
+                     + (f" ({b['perche']})" if b and b.get("perche") else "") + ". Configurazione precedente ripristinata")
+    ok(f"attivo: {come_blocca()}")
+    nota(f"Blocca solo la porta di ssh ({porta}): la console resta raggiungibile. Si riattiva automaticamente al riavvio del server.")
+    nota(f"Indirizzi bloccati ora: {b['bloccati_ora']}. Tentativi errati già contati: {b['falliti']}.")
+    in_breve(f"✔ Blocco dei tentativi attivo: {come_blocca()}.",
+             "  Se blocca l'amministratore dopo più password errate: da questa pagina \"Rimuovi tutti i blocchi\".")
     return 0
 
 
@@ -959,7 +959,7 @@ def sblocca() -> int:
     passo("Blocco dei tentativi")
     b = blocco_adesso()
     if not b or not b.get("attivo"):
-        raise Errore("il blocco dei tentativi non è acceso: non c'è niente da sbloccare")
+        raise Errore("il blocco dei tentativi non è attivo: nulla da sbloccare")
     codice, uscita, errore = lancia([FAIL2BAN, "unban", "--all"], attesa=60)
     if codice != 0:
         raise Errore(f"fail2ban non è riuscito a togliere i blocchi ({ultima_riga(errore, uscita)})")
@@ -973,20 +973,20 @@ def spegni_blocco() -> int:
     passo("Blocco dei tentativi")
     b = blocco_adesso()
     if not b or not b.get("attivo"):
-        ok("è già spento")
-        in_breve("✔ Il blocco dei tentativi è spento. Non ho cambiato niente.")
+        ok("è già disattivato")
+        in_breve("✔ Il blocco dei tentativi è disattivato. Nessuna modifica.")
         return 0
     prima = _scrivi_blocco(BLOCCO_SPENTO)
     perche = _riparti_fail2ban()
     if perche:
         _rimetti_blocco(prima)
         _riparti_fail2ban()
-        raise Errore(f"{perche}. Ho rimesso l'impostazione di prima")
+        raise Errore(f"{perche}. Configurazione precedente ripristinata")
     b = _aspetta_il_blocco(False)
     if b and b.get("attivo"):
-        raise Errore("ho scritto di spegnerlo, ma fail2ban lo tiene acceso: un'altra impostazione di fail2ban lo accende")
-    ok("spento: chi sbaglia la password può riprovare senza limiti. fail2ban resta installato")
-    in_breve("✔ Blocco dei tentativi spento. Si riaccende da qui, \"Attiva il blocco dei tentativi\".")
+        raise Errore("disattivazione scritta, ma fail2ban lo mantiene attivo: lo attiva un'altra impostazione di fail2ban")
+    ok("disattivato: chi sbaglia la password può riprovare senza limiti. fail2ban resta installato")
+    in_breve("✔ Blocco dei tentativi disattivato. Si riattiva da qui, \"Attiva il blocco dei tentativi\".")
     return 0
 
 

@@ -32,24 +32,24 @@ canale_del_programma_valido "${CANALE:-}" || fine "$PROGRAMMA_DIFETTO" \
   "Per un gruppo del portale che si chiama \"tak_Elicotteri\" il canale è \"Elicotteri\"."
 command -v openssl >/dev/null 2>&1 || fine "su questo server manca openssl."
 "$D" inspect "$SERVER" >/dev/null 2>&1 || fine "il TAK Server non è acceso: prima va acceso dalla sua pagina."
-[ -s "$FILES/ca.pem" ] || fine "non trovo l'autorità del TAK Server: il TAK Server è installato?"
+[ -s "$FILES/ca.pem" ] || fine "autorità del TAK Server non trovata: il TAK Server è installato?"
 
 case "$DIREZIONE" in scrive) detto="scrive (senza leggere)" ;; legge) detto="legge (senza scrivere)" ;; *) detto="legge e scrive" ;; esac
 echo "== Certificato per il programma \"$NOME\", per Node-RED"
 if certificato_del_programma_presente "$NOME" && [ -f "$PROGRAMMI/$NOME" ]; then
-  echo "  il programma esiste già: rifaccio i suoi file per Node-RED"
+  echo "  il programma esiste già: rigenerazione dei suoi file per Node-RED"
 fi
 crea_il_programma "$NOME" || fine "$PROGRAMMA_DIFETTO"
-echo "  lo registro nel TAK Server, nel canale \"$CANALE\": $detto..."
+echo "  registrazione nel TAK Server, nel canale \"$CANALE\": $detto..."
 registra_il_programma "$NOME" "$CANALE" "$DIREZIONE" flussi || fine "$PROGRAMMA_DIFETTO" \
-  "Premi di nuovo il pulsante con lo stesso nome: il certificato c'è già, riprova solo la registrazione."
+  "Premere di nuovo il pulsante con lo stesso nome: il certificato è già presente, viene ripetuta solo la registrazione."
 
-echo "  preparo i file per Node-RED..."
-mkdir -p "$CERTIFICATI" && chmod 700 "$CERTIFICATI" || fine "non riesco a creare la cartella dei certificati di Node-RED."
+echo "  preparazione dei file per Node-RED..."
+mkdir -p "$CERTIFICATI" && chmod 700 "$CERTIFICATI" || fine "impossibile creare la cartella dei certificati di Node-RED."
 tmp="$CERTIFICATI/.$NOME.nuovo"
-rm -rf "$tmp"; mkdir -m 700 "$tmp" || fine "non riesco a preparare i file per Node-RED."
+rm -rf "$tmp"; mkdir -m 700 "$tmp" || fine "impossibile preparare i file per Node-RED."
 if ! VECCHIA="$PASS_CERT" openssl pkey -in "$FILES/$NOME.key" -passin env:VECCHIA -out "$tmp/$NOME.key" 2>/dev/null; then
-  rm -rf "$tmp"; fine "non riesco a togliere la password alla chiave del programma."
+  rm -rf "$tmp"; fine "impossibile rimuovere la password dalla chiave del programma."
 fi
 openssl x509 -in "$FILES/$NOME.pem" -out "$tmp/$NOME.pem" 2>/dev/null || { rm -rf "$tmp"; fine "il certificato del programma non si legge."; }
 # le autorita' per riconoscere il TAK Server: quella che firma e, se c'e', la radice
@@ -59,20 +59,20 @@ cat "$FILES/ca.pem" > "$tmp/ca.pem"
 chiave=$(openssl pkey -in "$tmp/$NOME.key" -pubout 2>/dev/null | openssl sha256 2>/dev/null)
 certificato=$(openssl x509 -in "$tmp/$NOME.pem" -noout -pubkey 2>/dev/null | openssl sha256 2>/dev/null)
 if [ -z "$chiave" ] || [ "$chiave" != "$certificato" ]; then
-  rm -rf "$tmp"; fine "la chiave non corrisponde al certificato del programma: non la do a Node-RED."
+  rm -rf "$tmp"; fine "la chiave non corrisponde al certificato del programma: non viene consegnata a Node-RED."
 fi
 chmod 400 "$tmp/$NOME.key"; chmod 444 "$tmp/$NOME.pem" "$tmp/ca.pem"
 di_node_red "$tmp/$NOME.key" "$tmp/$NOME.pem" "$tmp/ca.pem" "$CERTIFICATI"
 mv -f "$tmp/$NOME.pem" "$CERTIFICATI/$NOME.pem" && mv -f "$tmp/$NOME.key" "$CERTIFICATI/$NOME.key" \
-  && mv -f "$tmp/ca.pem" "$CERTIFICATI/ca.pem" || { rm -rf "$tmp"; fine "non riesco a mettere i file nella cartella di Node-RED."; }
+  && mv -f "$tmp/ca.pem" "$CERTIFICATI/ca.pem" || { rm -rf "$tmp"; fine "impossibile copiare i file nella cartella di Node-RED."; }
 rmdir "$tmp" 2>/dev/null || rm -rf "$tmp"
 
 echo
 echo "== In breve"
 echo "✔ Node-RED ha il certificato del programma \"$NOME\", valido fino al $(scadenza "$CERTIFICATI/$NOME.pem")."
 echo "✔ Nel TAK Server il programma $detto nel solo canale \"$CANALE\". Non è amministratore."
-echo "== Come si usa in Node-RED"
-echo "  Nel nodo che parla con il TAK Server (per esempio \"tcp out\"): Host $NOME_TAK, Port 8089,"
+echo "== Configurazione in Node-RED"
+echo "  Nel nodo che comunica con il TAK Server (per esempio \"tcp out\"): Host $NOME_TAK, Port 8089,"
 echo "  \"Use secure connection (SSL/TLS)\" acceso. Nella sua configurazione TLS, con \"Use key and certificates"
 echo "  from local files\":"
 echo "    Certificate      /certs/$NOME.pem"

@@ -393,7 +393,7 @@ class Controlla(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("✔ Node-RED 5.0.10 risponde: 2 flussi (1 spenti), 3 nodi", r.stdout)
         self.assertRegex(r.stdout, r'✔ flusso-uno: vale fino al \d+/\d+/\d{4}, scrive nel canale "Elicotteri"; da Node-RED il TAK Server lo accetta')
-        self.assertIn("✔ Node-RED è a posto. L'editor è su https://flussi.lab.esempio.org", r.stdout)
+        self.assertIn("✔ Node-RED funziona. L'editor è su https://flussi.lab.esempio.org", r.stdout)
 
     def test_un_collegamento_che_non_riesce_e_un_programma_tolto(self):
         with open(os.path.join(self.base, "collegamento"), "w") as f:

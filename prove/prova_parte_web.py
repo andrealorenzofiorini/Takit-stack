@@ -240,7 +240,7 @@ class Riparti(Banco):
         self.metti("partito", ora_utc(1, "%Y-%m-%dT%H:%M:%SZ"))
         r = self.riparti(TAKIT_PORTA_DISPOSITIVI=str(finto.server_tls(self)), TAKIT_PORTA_DEL_SERVER=str(finto.server_tls(self)))
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("✔ TAK Server ripartito: la porta 8089 e la parte web rispondono", r.stdout)
+        self.assertIn("✔ TAK Server riavviato: la porta 8089 e la parte web rispondono", r.stdout)
         self.assertEqual(self.finto("fatto"), "restart\n")
 
     def test_la_porta_dei_telefoni_si_ma_la_parte_web_no(self):

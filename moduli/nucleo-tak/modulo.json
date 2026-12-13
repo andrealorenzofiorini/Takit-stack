@@ -72,7 +72,7 @@
                  "descrizione": "Il nome utente con cui si accede, come indicato dal portale."},
                 {"id": "password", "nome": "Password dell'utente", "tipo": "password",
                  "descrizione": "Serve solo per questa prova: non viene conservata e non compare nel risultato."}]},
-    {"id": "utente", "nome": "Crea o cambia un utente per l'arruolamento",
+    {"id": "utente", "nome": "Crea o modifica un utente per l'arruolamento",
      "descrizione": "Un nome e una password con cui un dispositivo chiede il suo certificato. Serve solo dove non c'è il login: dove c'è, utenti e gruppi li gestisce il portale.",
      "file": "azioni/utente.sh", "argomenti": [],
      "chiede": [{"id": "utente", "nome": "Nome utente", "tipo": "nome", "esempio": "mario-rossi",
@@ -81,7 +81,7 @@
                  "descrizione": "Il TAK Server la vuole di almeno 15 caratteri, con maiuscole, minuscole, cifre e un segno."}]},
     {"id": "aggiorna-pacchetto", "nome": "Aggiorna il TAK Server al pacchetto caricato", "descrizione": "Porta il TAK Server al pacchetto caricato qui sopra, mantenendo certificati, utenti, configurazione e database: nulla da fare sui telefoni. Prima esegue un backup; resta fermo pochi minuti. Se la nuova versione non si avvia, torna alla precedente. Con lo stesso pacchetto ricostruisce le immagini.", "file": "azioni/aggiorna-pacchetto.sh", "argomenti": [], "minuti_massimi": 90, "conferma": "Aggiornare il TAK Server al pacchetto caricato? Richiede da mezz'ora a un'ora: verso la fine resta fermo qualche minuto, e i telefoni si scollegano e poi si ricollegano automaticamente. La versione attuale diventa il punto di ritorno solo se la nuova risponde."},
     {"id": "torna-indietro", "nome": "Torna al pacchetto di prima", "descrizione": "Rimette il TAK Server com'era prima dell'ultimo aggiornamento riuscito: la versione che funzionava, con il database di quel momento. Quello che è arrivato dopo si perde, ma prima finisce in un backup. Certificati e utenti restano quelli di adesso. Riprende anche un aggiornamento interrotto.", "file": "azioni/torna-indietro.sh", "argomenti": [], "minuti_massimi": 60, "conferma": "Tornare al pacchetto di prima? Il TAK Server si ferma qualche minuto e riparte con la versione e il database di prima dell'ultimo aggiornamento: posizioni, messaggi e missioni arrivati dopo si perdono (restano nel backup che si fa prima)."},
-    {"id": "rifai-certificati", "nome": "Rifai autorità e certificati",
+    {"id": "rifai-certificati", "nome": "Rigenera autorità e certificati",
      "descrizione": "Crea da capo autorità radice, intermedia e certificati con i dati scritti nella console.",
      "file": "azioni/rifai-certificati.sh", "argomenti": [],
      "conferma": "Rifare autorità e certificati? Il TAK Server si riavvia. Il certificato dell'amministratore va scaricato di nuovo e ogni dispositivo già collegato deve rifare l'arruolamento. I certificati di prima vengono messi da parte sul server."},
@@ -95,7 +95,7 @@
      "descrizione": "Per collegare al TAK Server un programma (un sensore, un ponte verso un altro sistema, l'Hub di ICARO): crea il suo certificato, lo abilita su un solo canale, in scrittura, in lettura o entrambe, e consegna il file. Non ha diritti di amministratore.",
      "file": "azioni/certificato-programma.sh", "argomenti": [], "chiede": [{"id": "nome", "nome": "Nome del programma", "tipo": "nome", "descrizione": "Come si chiamerà nel TAK Server. Per esempio: ponte-meshtastic.", "esempio": "ponte-meshtastic"}, {"id": "canale", "nome": "Canale", "tipo": "testo", "descrizione": "Il canale, scritto come nel TAK Server. Per il gruppo \"tak_PROVA Squadra\" è \"PROVA Squadra\"."}, {"id": "cosa", "nome": "Che cosa fa nel canale", "tipo": "testo", "esempio": "scrive e legge", "descrizione": "scrive (porta dati sulla mappa), legge (solo consultazione: per esempio l'Hub di ICARO in ascolto), oppure scrive e legge."}, {"id": "password", "nome": "Password per il file", "tipo": "password-nuova", "descrizione": "Va data al programma insieme al file."}], "consegna": {"nome": "programma-takserver.p12", "descrizione": "Il certificato del programma, con dentro quello dell'autorità.", "minuti": 15}},
     {"id": "togli-programma", "nome": "Revoca l'accesso a un programma",
-     "descrizione": "Per un programma creato con \"Crea il certificato per un programma\": il TAK Server non gli dà più nessun canale. Non è una revoca e si può tornare indietro ricreandolo con lo stesso nome. Se non ricordi il nome, scrivine uno qualunque: il risultato elenca i programmi che ci sono.",
+     "descrizione": "Per un programma creato con \"Crea il certificato per un programma\": il TAK Server non gli assegna più alcun canale. Non è una revoca del certificato: si annulla ricreandolo con lo stesso nome. Se il nome non è noto, indicarne uno qualsiasi: il risultato elenca i programmi presenti.",
      "file": "azioni/togli-programma.sh", "argomenti": [], "chiede": [{"id": "nome", "nome": "Nome del programma", "tipo": "nome", "descrizione": "Come è stato scritto quando è stato creato."}]}
   ]
 }

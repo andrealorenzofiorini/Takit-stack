@@ -118,8 +118,8 @@ def trova(pagine: List[Pagina], imp, scritto: str) -> Pagina:
     for p in pagine:
         if p.tipo == "sottodomini" and n.startswith(p.valore[:-1]):
             return p
-    raise Errore(f"non c'è nessuna pagina che si chiama \"{n or scritto.strip()}\". Si scrive il nome di adesso, la "
-                 "parte prima del dominio, come compare nella pagina dell'ingresso")
+    raise Errore(f"nessuna pagina si chiama \"{n or scritto.strip()}\". Indicare il nome attuale, la parte prima del "
+                 "dominio, come compare nella pagina dell'ingresso")
 
 
 def occupati(pagine: List[Pagina], imp, tranne: Pagina) -> Tuple[Set[str], List[str]]:
@@ -218,7 +218,7 @@ def motore(imp, *argomenti: str) -> int:
         p = subprocess.Popen([sys.executable, programma, *argomenti, "--impianto", imp.file], stdin=subprocess.DEVNULL,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     except OSError as e:
-        print(f"    ERRORE: non riesco a lanciare il motore: {e.strerror}", flush=True)
+        print(f"    ERRORE: impossibile avviare il motore: {e.strerror}", flush=True)
         return 127
     for riga in iter(p.stdout.readline, b""):
         testo = attrezzi.nascondi_segreti(riga.decode("utf-8", "replace"), segreti).rstrip()
@@ -250,9 +250,9 @@ def rimetti(imp, nomi_di_prima: Dict[str, str]) -> None:
         if attrezzi.leggi_impianto(imp.file).nomi != nomi_di_prima:
             scrivi_i_nomi(imp.file, nomi_di_prima)
     except (OSError, ValueError) as e:
-        avviso(f"non riesco a rimettere i nomi di prima nel file dell'impianto: {e}")
+        avviso(f"impossibile ripristinare i nomi precedenti nel file dell'impianto: {e}")
     if motore(imp, "indirizzi"):
-        avviso("l'ingresso non è ripartito con gli indirizzi di prima: nella pagina del Sistema premi "
+        avviso("l'ingresso non si è riavviato con gli indirizzi precedenti: nella pagina del Sistema premere "
                "\"Aggiorna gli indirizzi dei moduli\"")
     else:
         ok("ingresso e login sono tornati come prima")
@@ -273,43 +273,43 @@ def cambia(imp, righe: List[str]) -> int:
     attuale = attrezzi.nome_della_pagina(imp, p.mid, p.valore) if p.tipo == "sottodominio" else p.valore
     passo(f"La pagina {attuale}.{imp.dominio} ({p.nome_modulo})")
     if p.chiave not in attrezzi.NOMI_CHE_SI_CAMBIANO:
-        perche = attrezzi.PERCHE_FISSI.get(p.chiave, "per ora il nome di questa pagina non si cambia dalla console")
-        raise Errore(f"il nome di questa pagina resta com'è: {perche}")
+        perche = attrezzi.PERCHE_FISSI.get(p.chiave, "il nome di questa pagina non è ancora modificabile dalla console")
+        raise Errore(f"il nome di questa pagina resta invariato: {perche}")
     installati = attrezzi.leggi_installati(imp)
     if p.mid not in installati and s.moduli[p.mid]["origine"]["uso"] != "interno":
-        raise Errore(f"{p.nome_modulo} non è installato su questo server: il nome della sua pagina si cambia dopo "
-                     "averlo installato")
+        raise Errore(f"{p.nome_modulo} non è installato su questo server: il nome della sua pagina si modifica dopo "
+                     "l'installazione")
     nuovo = pulito(scritto_nuovo, imp.dominio)
     if not attrezzi.RE_NOME_PAGINA.match(nuovo):
-        raise Errore(f"\"{scritto_nuovo.strip()}\" non va bene come nome: servono da 2 a 40 caratteri tra lettere minuscole "
-                     "senza accento, cifre e trattini; comincia con una lettera, non finisce con un trattino, niente "
-                     f"punti. Si scrive solo la parte prima di .{imp.dominio}")
+        raise Errore(f"\"{scritto_nuovo.strip()}\" non è un nome valido: servono da 2 a 40 caratteri tra lettere minuscole "
+                     "senza accento, cifre e trattini; deve iniziare con una lettera, non può terminare con un trattino né "
+                     f"contenere punti. Va indicata solo la parte prima di .{imp.dominio}")
     if nuovo == attuale:
-        ok(f"si chiama già {nuovo}.{imp.dominio}: non cambio nulla")
+        ok(f"si chiama già {nuovo}.{imp.dominio}: nessuna modifica")
         print("\n== In breve")
-        print(f"✔ La pagina si chiama già {nuovo}.{imp.dominio}: niente da cambiare.")
+        print(f"✔ La pagina si chiama già {nuovo}.{imp.dominio}: nessuna modifica.")
         return 0
     nomi, prefissi = occupati(pagine, imp, p)
     if nuovo in nomi:
-        raise Errore(f"il nome {nuovo} è già di un'altra pagina dello stack (o lo sarà, quando si installa il suo "
-                     "modulo): scegline un altro")
+        raise Errore(f"il nome {nuovo} appartiene già a un'altra pagina dello stack (o le apparterrà, all'installazione del "
+                     "suo modulo): sceglierne un altro")
     if any(nuovo.startswith(x) for x in prefissi):
-        raise Errore(f"i nomi che cominciano con {next(x for x in prefissi if nuovo.startswith(x))} sono delle pagine "
-                     "dei gateway della rete radio: scegline un altro")
+        raise Errore(f"i nomi che iniziano con {next(x for x in prefissi if nuovo.startswith(x))} sono riservati alle "
+                     "pagine dei gateway della rete radio: sceglierne un altro")
     ospite, di_fabbrica, di_adesso = f"{nuovo}.{imp.dominio}", f"{p.valore}.{imp.dominio}", f"{attuale}.{imp.dominio}"
     torna_di_fabbrica = nuovo == p.valore
-    ok(f"il nome nuovo, {ospite}, è scritto bene e non è di un'altra pagina")
+    ok(f"il nuovo nome, {ospite}, è valido e non appartiene a un'altra pagina")
 
     passo("Il nome nel DNS")
     trovati = indirizzi_di(ospite)
     questo = indirizzi_di(imp.dominio) | indirizzi_di(di_adesso) | indirizzi_di(di_fabbrica)
     if not trovati:
         verso = ", ".join(sorted(questo)) if questo else "l'indirizzo di questo server"
-        raise Errore(f"il nome {ospite} non c'è nel DNS. Va creato prima, come gli altri nomi dello stack: un record A verso "
-                     f"{verso} (oppure un CNAME verso {di_adesso}). Poi aspetta qualche minuto e riprova")
+        raise Errore(f"il nome {ospite} non è presente nel DNS. Va creato prima, come gli altri nomi dello stack: un record A verso "
+                     f"{verso} (oppure un CNAME verso {di_adesso}). Poi attendere qualche minuto e riprovare")
     if questo and not trovati & questo:
         raise Errore(f"il nome {ospite} nel DNS porta a {', '.join(sorted(trovati))}, ma questo server è "
-                     f"{', '.join(sorted(questo))}: va corretto il record nel DNS, poi riprova")
+                     f"{', '.join(sorted(questo))}: va corretto il record nel DNS, poi riprovare")
     ok(f"{ospite} porta a questo server ({', '.join(sorted(trovati))})")
 
     nomi_di_prima = dict(imp.nomi)
@@ -321,24 +321,24 @@ def cambia(imp, righe: List[str]) -> int:
             raise Errore(f"il nome {ospite} non risponde come dovrebbe ({motivo}): il nome di adesso resta")
         ok(f"{ospite} risponde, con il suo certificato")
     else:
-        passo("Prova del nome nuovo")
-        nota("L'ingresso risponde anche al nome nuovo, con una riga e basta, e ne chiede il certificato. Riparte: "
+        passo("Prova del nuovo nome")
+        nota("L'ingresso risponde anche al nuovo nome, con una sola riga, e ne richiede il certificato. Si riavvia: "
              "qualche secondo senza pagine.")
         if motore(imp, "indirizzi", "--prova", ospite):
             rimetti(imp, nomi_di_prima)
             raise Errore("l'ingresso non è riuscito a provare il nome nuovo: non è cambiato nulla")
-        nota(f"Aspetto che {ospite} risponda con un certificato valido (fino a {int(attesa(ATTESA_CERTIFICATO))} secondi)...")
+        nota(f"Attesa della risposta di {ospite} con un certificato valido (fino a {int(attesa(ATTESA_CERTIFICATO))} secondi)...")
         riuscito, motivo = aspetta(ospite, lambda stato, testo, dove: stato == 200 and RIGA_DELLA_PROVA in testo,
                                    attesa(ATTESA_CERTIFICATO))
         if not riuscito:
-            nota("Tolgo il nome in prova.")
+            nota("Rimozione del nome in prova.")
             rimetti(imp, nomi_di_prima)
             raise Errore(f"il nome {ospite} non ha risposto con un certificato valido ({motivo}). Di solito il record nel DNS è "
-                         "appena stato creato e non è ancora arrivato dappertutto: riprova tra dieci minuti. Il nome "
+                         "appena stato creato e non si è ancora propagato ovunque: riprovare tra dieci minuti. Il nome "
                          f"della pagina resta {di_adesso}")
-        ok(f"{ospite} arriva a questo server e ha il suo certificato")
+        ok(f"{ospite} punta a questo server e ha il suo certificato")
 
-    passo("Il nome cambia")
+    passo("Cambio del nome")
     nuovi = dict(nomi_di_prima)
     if torna_di_fabbrica:
         nuovi.pop(p.chiave, None)
@@ -348,19 +348,19 @@ def cambia(imp, righe: List[str]) -> int:
         scrivi_i_nomi(imp.file, nuovi)
     except (OSError, ValueError) as e:
         rimetti(imp, nomi_di_prima)
-        raise Errore(f"non riesco a scrivere il nome nel file dell'impianto ({e}): non è cambiato nulla")
+        raise Errore(f"impossibile scrivere il nome nel file dell'impianto ({e}): nessuna modifica")
     imp = attrezzi.leggi_impianto(imp.file)
     if motore(imp, "indirizzi"):
         rimetti(imp, nomi_di_prima)
-        raise Errore("l'ingresso non è ripartito con il nome nuovo: ho rimesso quello di prima")
+        raise Errore("l'ingresso non si è riavviato con il nuovo nome: è stato ripristinato quello precedente")
     ok(f"la pagina risponde a {ospite}" + ("" if torna_di_fabbrica else f"; {di_fabbrica} porta lì"))
 
     if p.chiave == "portale/takportal":
         passo("Le impostazioni del portale")
-        nota("Il portale scrive il suo indirizzo nelle email che manda: rifaccio le sue impostazioni (riparte una volta).")
+        nota("Il portale scrive il suo indirizzo nelle email che invia: le sue impostazioni vengono riscritte (si riavvia una volta).")
         if motore(imp, "modulo", "--fai", "installa", "--modulo", "portale"):
-            avviso("le impostazioni del portale non sono state riscritte: nelle email c'è ancora il nome di prima. "
-                   "Nella pagina del portale, Manutenzione, premi \"Aggiorna l'installazione\"")
+            avviso("le impostazioni del portale non sono state riscritte: nelle email c'è ancora il nome precedente. "
+                   "Nella pagina del portale, Manutenzione, premere \"Aggiorna l'installazione\"")
         else:
             ok(f"il portale scrive {ospite} nelle sue email")
 
@@ -370,25 +370,25 @@ def cambia(imp, righe: List[str]) -> int:
     if riuscito:
         ok(f"{ospite} risponde")
     else:
-        avviso(f"il nome {ospite} non risponde ancora come dovrebbe ({motivo}): il login di solito ci mette meno di un minuto a "
-               "conoscere un nome nuovo. Se tra cinque minuti la pagina non si apre, nella pagina del Sistema premi "
+        avviso(f"il nome {ospite} non risponde ancora come previsto ({motivo}): di solito il login impiega meno di un minuto a "
+               "riconoscere un nuovo nome. Se tra cinque minuti la pagina non si apre, nella pagina del Sistema premere "
                "\"Aggiorna gli indirizzi dei moduli\"")
     if not torna_di_fabbrica:
         riuscito, motivo = aspetta(di_fabbrica, lambda stato, testo, dove: stato == 308 and dove.startswith(f"https://{ospite}"),
                                    attesa(10))
         if riuscito:
-            ok(f"{di_fabbrica} porta a {ospite}")
+            ok(f"{di_fabbrica} rimanda a {ospite}")
         else:
-            avviso(f"il nome {di_fabbrica} non porta ancora al nome nuovo ({motivo})")
+            avviso(f"il nome {di_fabbrica} non rimanda ancora al nuovo nome ({motivo})")
 
     print("\n== In breve")
-    print(f"✔ La pagina {p.nome_modulo} adesso si chiama {ospite}." +
-          ("" if torna_di_fabbrica else f" Il nome {di_fabbrica} resta e porta lì."))
+    print(f"✔ La pagina {p.nome_modulo} ora si chiama {ospite}." +
+          ("" if torna_di_fabbrica else f" Il nome {di_fabbrica} resta attivo e rimanda lì."))
     if p.chiave == "sistema/admin":
-        print(f"  Questa console adesso si apre da https://{ospite}/ : apri quell'indirizzo (quello di prima ti ci porta "
-              "da solo). Il login può chiederti di entrare di nuovo.")
+        print(f"  Questa console ora si apre da https://{ospite}/ : aprire quell'indirizzo (quello precedente vi rimanda "
+              "automaticamente). Il login può richiedere un nuovo accesso.")
     if di_adesso not in (ospite, di_fabbrica):
-        print(f"  {di_adesso} non porta più a nessuna pagina: il suo record nel DNS si può togliere.")
+        print(f"  {di_adesso} non porta più ad alcuna pagina: il suo record nel DNS si può rimuovere.")
     for a in AVVISI:
         print(f"! {maiuscola(a)}")
     return 0

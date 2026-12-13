@@ -1,31 +1,31 @@
 # Installare takit-stack
 
-Scritta il 4/12/2026, aggiornata alla versione 2.3.0. È la strada seguita sul server di prova; **non è ancora stata seguita da una
-persona diversa da chi ha scritto lo stack**: se un passo non torna, è la guida che va corretta.
+Guida scritta il 4/12/2026 e aggiornata alla versione 2.5.4. Descrive la procedura seguita sul server di prova;
+**non è ancora stata seguita da una persona diversa da chi ha scritto lo stack**: se un passo non corrisponde a quanto
+si vede, è la guida che va corretta.
 
-Nel terminale si lancia un comando solo. Tutto il resto si fa dal browser.
+Nel terminale si esegue un solo comando. Tutto il resto si svolge dal browser.
 
-## Che cosa serve prima di cominciare
+## Requisiti
 
-| Che cosa | Note |
+| Requisito | Note |
 |---|---|
-| Un server con **Ubuntu 24.04** | Una macchina dedicata: lo stack installa Docker e i suoi servizi |
-| **8 GB di memoria** | Il TAK Server da solo ne tiene circa 3. Con 8 GB e i moduli di serie restano liberi circa 2 GB: bastano, senza margine per altro |
-| **40 GB di disco** o più | È una stima: quanto cresce con l'uso vero non è stato misurato. La sorveglianza avvisa quando il disco passa l'80% |
-| Un **nome di dominio** che puoi gestire | Due righe di tipo A verso l'indirizzo del server: il nome (per esempio `tak.esempio.it`) e lo stesso con l'asterisco davanti (`*.tak.esempio.it`). Su Cloudflare con la nuvola **grigia** ("solo DNS") |
-| Le porte **80, 443, 8089, 8443, 8446** raggiungibili da internet | E la **19392** per il primo accesso, meglio se aperta solo al tuo indirizzo. Se il fornitore ha un suo firewall, vanno aperte anche lì |
-| Il **pacchetto Docker del TAK Server** | Si scarica da tak.gov con un conto gratuito: il file `takserver-docker-hardened-<versione>.zip`. Lo stack non lo può scaricare per te e non lo contiene. Provato con la 5.8 |
+| Un server con **Ubuntu 24.04** | Una macchina dedicata: lo stack installa Docker e i propri servizi |
+| **8 GB di memoria** | Il TAK Server da solo ne occupa circa 3. Con 8 GB e i moduli di serie restano liberi circa 2 GB: sufficienti, ma senza margine per altro |
+| **40 GB di disco** o più | È una stima: la crescita con l'uso reale non è stata misurata. La sorveglianza avvisa quando il disco supera l'80% |
+| Un **nome di dominio** gestibile | Due record di tipo A verso l'indirizzo del server: il nome (per esempio `tak.esempio.it`) e lo stesso preceduto dall'asterisco (`*.tak.esempio.it`). Su Cloudflare con la nuvola **grigia** ("solo DNS") |
+| Le porte **80, 443, 8089, 8443, 8446** raggiungibili da internet | Più la **19392** per il primo accesso, preferibilmente aperta solo al proprio indirizzo. Se il fornitore ha un proprio firewall, vanno aperte anche lì |
+| Il **pacchetto Docker del TAK Server** | Si scarica da tak.gov con un account gratuito: il file `takserver-docker-hardened-<versione>.zip`. Lo stack non può scaricarlo e non lo contiene. Verificato con la 5.8 |
 
-Facoltativi, si possono aggiungere dopo: un conto presso un fornitore di posta (per gli avvisi via email, per
-"Password dimenticata?" nel login e per le email del portale) e un archivio fuori dal server per i backup (per esempio
-Cloudflare R2).
+Facoltativi, aggiungibili in seguito: un account presso un fornitore di posta (per gli avvisi email, per "Password
+dimenticata?" nel login e per le email del portale) e un archivio esterno per i backup (per esempio Cloudflare R2).
 
-Se la macchina non è raggiungibile da internet (dietro un router di casa, Starlink, una rete cellulare) serve in più
-un relay: vedi [relay-guida.md](relay-guida.md).
+Se la macchina non è raggiungibile da internet (dietro un router domestico, Starlink, una rete cellulare) serve anche
+un relay: vedere [relay-guida.md](relay-guida.md).
 
 ## 1. Il comando nel terminale
 
-Entra nel server e lancia:
+Accedere al server ed eseguire:
 
 ```
 sudo apt-get update && sudo apt-get install -y git
@@ -33,120 +33,124 @@ sudo git clone https://github.com/andrealorenzofiorini/takit-stack /opt/takit-st
 sudo bash /opt/takit-stack/installa.sh
 ```
 
-Finché il repository è privato, il secondo comando chiede un nome utente e una chiave di lettura di GitHub.
+Finché il repository è privato, il secondo comando richiede un nome utente e una chiave di lettura di GitHub.
 
-`installa.sh` fa due domande e fa scegliere due password. Mentre scrivi una password non si vede niente: è normale.
+`installa.sh` pone due domande e richiede due password. Durante la digitazione di una password non compare nulla: è
+normale.
 
 1. **Dominio di questo server**: il nome preparato sopra (`tak.esempio.it`).
-2. **Profilo**: `centrale` (premi Invio).
-3. **La password di `akadmin`**, scritta due volte. È il primo amministratore del login: con questo nome e questa
-   password entrerai nel login e nella console. Almeno 12 caratteri, senza lettere accentate. Sul server non viene
-   conservata: se ne tiene solo l'impronta, finché il login non l'ha presa. Al primo accesso dal login, a chi
-   amministra si chiede anche di configurare un **codice dal telefono** (secondo fattore): tieni pronta un'app per i
-   codici, per esempio Google Authenticator, Microsoft Authenticator o FreeOTP.
-4. **La password dell'accesso diretto**, scritta due volte. Serve per entrare nella console la prima volta, e per
-   rientrare se un giorno il login non dovesse funzionare. Diversa dalla prima. Conservale tutte e due.
+2. **Profilo**: `centrale` (premere Invio).
+3. **La password di `akadmin`**, digitata due volte. `akadmin` è il primo amministratore del login: con questo nome e
+   questa password si accede al login e alla console. Almeno 12 caratteri, senza lettere accentate. Sul server non
+   viene conservata: ne resta solo l'impronta, finché il login non l'ha ricevuta. Al primo accesso dal login, agli
+   amministratori viene richiesto anche di configurare un **codice dal telefono** (secondo fattore): tenere pronta
+   un'app per i codici, per esempio Google Authenticator, Microsoft Authenticator o FreeOTP.
+4. **La password dell'accesso diretto**, digitata due volte. Serve per entrare nella console la prima volta e per
+   rientrare se il login non dovesse funzionare. Deve essere diversa dalla precedente. Conservarle entrambe.
 
-Alla fine dice l'indirizzo da aprire: `https://<indirizzo del server>:19392/`. Dice anche come vede il collegamento a
-internet della macchina: se avvisa che da fuori non è raggiungibile, sistemalo prima di andare avanti.
+Al termine il comando indica l'indirizzo da aprire, `https://<indirizzo del server>:19392/`, e riporta lo stato del
+collegamento a internet della macchina: se segnala che dall'esterno non è raggiungibile, risolvere prima di proseguire.
 
-Da questo momento **Ingresso e Login si installano da soli**, uno dopo l'altro: non serve aspettarli nel terminale.
+Da questo momento **Ingresso e Login si installano automaticamente**, uno dopo l'altro: non occorre attenderli nel
+terminale.
 
-Si può rilanciare senza danni: non tocca quello che c'è già.
+Il comando si può eseguire di nuovo senza rischi: non modifica ciò che è già presente.
 
 ## 2. Il primo accesso
 
-Apri `https://<indirizzo del server>:19392/` nel browser.
+Aprire `https://<indirizzo del server>:19392/` nel browser.
 
-- Il browser avvisa che il certificato non è riconosciuto: **è previsto** (il certificato vero arriva con il modulo
-  Ingresso). Vai avanti.
-- Entra con la password scelta al passo 1.
+- Il browser segnala che il certificato non è riconosciuto: **è previsto** (il certificato definitivo arriva con il
+  modulo Ingresso). Proseguire.
+- Accedere con la password dell'accesso diretto impostata al passo 1.
 
-Sei nel **Riepilogo** della console. In alto dice che cosa c'è da fare.
+Si apre il **Riepilogo** della console, che indica in alto le operazioni da svolgere.
 
 ## 3. La guida della prima installazione
 
-In cima al Riepilogo c'è la carta **"Prima installazione"**. La console installa da sola i moduli necessari, uno alla
-volta; la carta dice a che punto è e ti chiede, in ordine, le sole cose che puoi dare tu. Si fanno lì, senza cambiare
-pagina, e **anche mentre un modulo si sta installando**: quello che mandi viene sistemato appena la console è libera.
+In cima al Riepilogo compare la carta **"Prima installazione"**. La console installa automaticamente i moduli
+necessari, uno alla volta; la carta ne mostra l'avanzamento e richiede, in ordine, i soli dati che deve fornire
+l'amministratore. Si inseriscono lì, senza cambiare pagina, **anche mentre un modulo si sta installando**: quanto
+inviato viene applicato appena la console è libera.
 
-1. **La password del primo amministratore**: già fatta, l'hai scelta nel terminale. (Se l'avevi saltata, la carta ti
-   dà il comando da lanciare sul server.)
-2. **Carica il pacchetto del TAK Server**: il file `takserver-docker-hardened-<versione>.zip` scaricato da tak.gov.
-3. **Scrivi i dati dei certificati**: organizzazione, unità, città, regione, paese, e un nome per ciascuna delle due
-   autorità che li firmano (radice e intermedia: due nomi diversi). **Scegli con calma: non si cambiano senza
-   arruolare di nuovo tutti i telefoni.**
+1. **La password del primo amministratore**: già impostata nel terminale. Se il passo era stato saltato, la carta
+   mostra il comando da eseguire sul server.
+2. **Carica: Pacchetto di TAK Server**: il file `takserver-docker-hardened-<versione>.zip` scaricato da tak.gov.
+3. **Inserisci i dati per TAK Server**: organizzazione, unità, città, regione, paese e un nome per ciascuna delle due
+   autorità che firmano i certificati (radice e intermedia: due nomi diversi). **Sceglierli con attenzione: non si
+   possono cambiare senza arruolare di nuovo tutti i telefoni.**
 
-Che cosa fa la console da sola, nell'ordine:
+Operazioni che la console esegue automaticamente, nell'ordine:
 
-- **Ingresso (Caddy)**: si procura i certificati pubblici per i tuoi nomi. Se le due righe del dominio non sono a
-  posto, è qui che si vede.
-- **Login unico (Authentik)**: qualche minuto. Appena c'è, `akadmin` riceve la password che hai scelto, e la console
-  si apre anche dal suo indirizzo vero, `https://admin.<dominio>`.
-- **TAK Server**: parte da solo quando ha il pacchetto e i dati (passi 2 e 3). È il più lungo, una decina di minuti.
+- **Ingresso (Caddy)**: ottiene i certificati pubblici per i nomi del dominio. Se i due record DNS non sono corretti,
+  il problema emerge in questa fase.
+- **Login unico (Authentik)**: qualche minuto. Al termine `akadmin` riceve la password impostata e la console diventa
+  raggiungibile anche dal suo indirizzo definitivo, `https://admin.<dominio>`.
+- **TAK Server**: si avvia automaticamente quando dispone del pacchetto e dei dati (passi 2 e 3). È il più lungo,
+  circa dieci minuti.
 - **Portale di arruolamento (TAK Portal)**: subito dopo il TAK Server. Qualche minuto.
 
-Non c'è nessun "Installa" da premere. Se un'installazione non riesce, la console **non riprova da sola**: la carta lo
-dice in rosso. Apri la pagina di quel modulo, leggi l'ultima operazione, premi **Installa**: quando riesce, le
-successive ripartono da sole.
+Non c'è alcun pulsante "Installa" da premere. Se un'installazione non riesce, la console **non riprova
+automaticamente**: la carta lo segnala in rosso. Aprire la pagina di quel modulo, leggere l'ultima operazione e
+premere **Installa**: quando riesce, le installazioni successive riprendono automaticamente.
 
-Quando i moduli ci sono tutti la carta sparisce. Sistema, Sorveglianza e Accesso al server ci sono già: li ha messi
-`installa.sh`.
+Quando tutti i moduli sono installati la carta scompare. Sistema, Sorveglianza e Accesso al server sono già presenti:
+li installa `installa.sh`.
 
-Il login non resta mai aperto al primo che passa: finché `akadmin` non ha ricevuto la tua password ne ha una
-provvisoria, a caso, che non conosce nessuno.
+Il login non resta mai accessibile a chiunque: finché `akadmin` non ha ricevuto la password impostata, ne ha una
+provvisoria, casuale, che nessuno conosce.
 
 ## 4. I moduli aggiuntivi
 
-Sono a tua scelta: il sistema funziona anche senza. Si aggiungono dal **Catalogo dei moduli**, nel Riepilogo, e si
-possono togliere. Due conviene metterli subito:
+Sono facoltativi: il sistema funziona anche senza. Si aggiungono dal **Catalogo dei moduli**, nel Riepilogo, e si
+possono rimuovere. Due sono consigliati fin da subito:
 
-- **Backup**: copie cifrate ogni notte. La console fa scaricare una volta sola la chiave dei backup: **senza quella
-  chiave i backup non si riaprono**. Conservala fuori dal server.
-- **Posta di servizio**: senza, gli avvisi della sorveglianza si vedono solo aprendo la console. Con la posta, da sola
-  e senza scriverla altrove: nella pagina del login compare **"Password dimenticata?"** (chi l'ha scordata ne sceglie
-  una nuova da un'email), e il portale manda le sue email (Locate per email, l'email ai nuovi utenti, gli avvisi sulle
-  richieste di accesso). Impostandola, la console rifà da sola l'installazione di login e portale: il login si ferma
-  per un paio di minuti. Per provarla: pagina Posta di servizio, "Invia un'email di prova"; pagina Login unico,
-  "Invia un'email di prova dal login".
+- **Backup**: backup cifrati ogni notte. La console fa scaricare una sola volta la chiave dei backup: **senza quella
+  chiave i backup non si possono aprire**. Conservarla fuori dal server.
+- **Posta di servizio**: senza, gli avvisi della sorveglianza sono visibili solo aprendo la console. Con la posta
+  configurata, automaticamente e senza doverla impostare altrove: nella pagina del login compare **"Password
+  dimenticata?"** (chi l'ha dimenticata ne imposta una nuova tramite email) e il portale invia le proprie email (Locate
+  via email, l'email ai nuovi utenti, gli avvisi sulle richieste di accesso). Dopo la configurazione la console ripete
+  automaticamente l'installazione di login e portale: il login resta fermo per un paio di minuti. Per verificarla:
+  pagina Posta di servizio, "Invia un'email di prova"; pagina Login unico, "Invia un'email di prova dal login".
 
-## 5. Controllare che sia tutto a posto
+## 5. Verifica finale
 
-- Pagina **Sistema** → **"Esegui il collaudo del server"**. Deve finire con "Collaudo passato".
+- Pagina **Sistema** → **"Esegui il collaudo del server"**. Deve terminare con "Collaudo superato".
 - Pagina **TAK Server** → **"Prova l'arruolamento di un utente"**, dopo aver creato un utente dal portale.
-- Quando il login funziona, chiudi il **accesso diretto** dal Riepilogo (si riapre dal terminale, con
+- Quando il login funziona, disattivare l'**accesso diretto** dal Riepilogo (si riattiva dal terminale, con
   `sudo python3 /opt/takit-stack/console/takit_console.py apri-accesso --impianto /etc/takit-stack/impianto.json`).
-  L'accesso diretto non chiede il codice dal telefono: per questo va tenuto chiuso.
-- **Telefono perso o cambiato**: pagina Login unico → **"Rimuovi il codice di un utente"**; al prossimo accesso il login
-  ne fa configurare uno nuovo. Se non entra più nessun amministratore, riapri l'accesso diretto dal terminale (comando
-  qui sopra) e premi lo stesso pulsante da lì.
+  L'accesso diretto non richiede il codice dal telefono: per questo va tenuto disattivato.
+- **Telefono perso o sostituito**: pagina Login unico → **"Rimuovi il codice di un utente"**; al successivo accesso il
+  login ne fa configurare uno nuovo. Se nessun amministratore riesce più a entrare, riattivare l'accesso diretto dal
+  terminale (comando qui sopra) e premere lo stesso pulsante da lì.
 
-## Dopo
+## Dopo l'installazione
 
 - **Utenti, gruppi e telefoni** si gestiscono dal portale: `https://takportal.<dominio>`. I gruppi creati lì diventano
   i canali del TAK Server.
-- **Che cosa cambia in una versione**: [novita.md](novita.md), che è anche il testo delle release su GitHub. Dice
-  se la versione fa ripartire il TAK Server.
-- **Aggiornare**: pagina Sistema → **"Aggiorna tutto"**. Fa un backup, aggiorna lo stack e i moduli che hanno una
-  versione nuova compatibile, poi il collaudo, e alla fine dice che cosa ha fatto. Non parte mai da solo.
-- **Se serve aiuto**: pagina Sistema → **"Prepara un rapporto per l'assistenza"**. Il file non contiene password.
+- **Novità di ogni versione**: [novita.md](novita.md), che è anche il testo delle release su GitHub. Indica se la
+  versione riavvia il TAK Server.
+- **Aggiornamento**: pagina Sistema → **"Aggiorna tutto"**. Esegue un backup, aggiorna lo stack e i moduli che hanno
+  una nuova versione compatibile, poi il collaudo, e al termine riepiloga le operazioni eseguite. Non si avvia mai
+  automaticamente.
+- **Assistenza**: pagina Sistema → **"Prepara un rapporto per l'assistenza"**. Il file non contiene password.
 
-## Dove stanno le cose sul server
+## Posizione dei file sul server
 
-| Che cosa | Dove |
+| Contenuto | Percorso |
 |---|---|
 | Lo stack | `/opt/takit-stack` |
-| Il file dell'impianto e i segreti | `/etc/takit-stack` (mai da copiare in giro) |
+| Il file dell'impianto e i segreti | `/etc/takit-stack` (da non copiare altrove) |
 | I dati dei moduli | `/var/lib/takit-stack/dati` |
 | I backup | `/var/lib/takit-stack/copie` |
 
-## Che cosa non è stato provato
+## Non ancora verificato
 
-- L'installazione automatica di TAK Server e portale: il laboratorio automatico la prova fino al login (non ha il
-  pacchetto del TAK Server); il passaggio "pacchetto e dati dati → il TAK Server parte da solo → poi il portale" è
-  provato solo con le prove al banco.
-- La carta "Prima installazione" usata davvero da un browser: guardata in anteprima, mai su un server nuovo.
-
+- L'installazione automatica di TAK Server e portale: il laboratorio automatico la verifica fino al login (non
+  dispone del pacchetto del TAK Server); la sequenza "pacchetto e dati inseriti → avvio automatico del TAK Server →
+  portale" è verificata solo dalle prove automatiche.
+- La carta "Prima installazione" usata in un browser reale: verificata in anteprima, mai su un server nuovo.
 - Questa guida seguita da zero da un'altra persona.
 - I passi 1-4 su un fornitore diverso da Hetzner.
 - Un server con meno di 8 GB di memoria.

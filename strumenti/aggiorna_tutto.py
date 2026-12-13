@@ -121,7 +121,7 @@ def da_aggiornare(imp: Impianto, s) -> Dict[str, List[dict]]:
 def riga_del_passo(imp: Impianto, passo: dict) -> str:
     esito = esito_di(imp, passo.get("id", ""))
     if esito is None:
-        return f"! {passo['nome']}: non so com'è andato (il risultato non c'è più)"
+        return f"! {passo['nome']}: esito sconosciuto (il risultato non è più disponibile)"
     bene = esito.get("codice") == 0
     detto = in_breve(esito)
     return f"{'✔' if bene else '✖'} {passo['nome']}" + (f": {detto}" if detto else "")
@@ -143,7 +143,7 @@ def riepilogo(imp: Impianto, stato: dict) -> int:
             bene = esito.get("codice") == 0
             male += 0 if bene else 1
             # (12/12/2026) anche gli indirizzi che lo stack rilegge da solo quando la versione nuova li cambia
-            come = "rifatta da sola" if esito.get("azione") == "sistema-installa" else "da solo,"
+            come = "ripetuta automaticamente" if esito.get("azione") == "sistema-installa" else "automaticamente,"
             righe.append(f"{'✔' if bene else '✖'} {esito.get('nome') or esito.get('modulo')} ({come}"
                          f"{console.DOPO_L_AGGIORNAMENTO}" + (f": {in_breve(esito)}" if in_breve(esito) else ""))
     for avviso in stato.get("avvisi") or []:
@@ -156,13 +156,13 @@ def riepilogo(imp: Impianto, stato: dict) -> int:
         print("  " + riga)
     print("\n== In breve")
     if male:
-        print(f"ERRORE: il giro di aggiornamento è finito, ma {male} "
-              f"{'passo non è riuscito' if male == 1 else 'passi non sono riusciti'} ({in_quanto}). Nell'elenco quali; "
-              "il dettaglio di ognuno è tra le ultime operazioni.")
+        print(f"ERRORE: l'aggiornamento completo è terminato, ma {male} "
+              f"{'passo non è riuscito' if male == 1 else 'passi non sono riusciti'} ({in_quanto}). L'elenco indica quali; "
+              "il dettaglio di ciascuno è tra le ultime operazioni.")
         return 1
+    quante = "un'anomalia" if da_guardare == 1 else f"{da_guardare} anomalie"
     print(f"✔ Tutto aggiornato e collaudato, {in_quanto}." if not da_guardare else
-          f"! Giro di aggiornamento finito {in_quanto}, con "
-          f"{'una cosa' if da_guardare == 1 else str(da_guardare) + ' cose'} da guardare (nell'elenco).")
+          f"! Aggiornamento completo terminato {in_quanto}, con {quante} da verificare (nell'elenco).")
     return 0
 
 
@@ -201,24 +201,24 @@ def main(argomenti=None) -> int:
         del_giro = [x for x in in_coda if x.get("utente") == UTENTE]
         if stato and del_giro and time.time() - int(stato.get("inizio") or 0) < VECCHIO:
             print("== In breve")
-            print(f"! Un giro di aggiornamento è già in corso: sta facendo {FASI.get(stato['fase'], 'il suo lavoro')}. "
-                  "Aspetta che finisca: lo vedi nel Riepilogo.")
+            print(f"! Un aggiornamento completo è già in corso: fase attuale: {FASI.get(stato['fase'], 'in lavorazione')}. "
+                  "Attendere il termine: l'avanzamento è nel Riepilogo.")
             return 1
         stato = {"inizio": int(time.time()), "fase": "backup", "passi": [], "avvisi": [], "giri": 0}
         print("== Aggiorna tutto")
         if "copie" in s.moduli and in_uso(s, imp, "copie") and ha_il_pulsante(s, "copie", "copia"):
             passo("Backup preliminare", "copie", "copia")
-            print("  1. un backup, prima di toccare qualcosa")
+            print("  1. backup preliminare")
         else:
-            stato["avvisi"].append("i backup non sono attivi: ho aggiornato senza una copia fatta prima (pagina Backup, \"Attiva i backup\")")
-            print("  1. ! i backup non sono attivi: vado avanti senza una copia")
-        print("  2. lo stack\n  3. i moduli che hanno una versione nuova compatibile\n  4. il collaudo del server")
-        return avanti("backup", "✔ Giro di aggiornamento avviato: un passo alla volta, lo segui nel Riepilogo. "
-                                "Alla fine trovi qui, tra le ultime operazioni, il riepilogo di tutto.")
+            stato["avvisi"].append("i backup non sono attivi: aggiornamento eseguito senza backup preliminare (pagina Backup, \"Attiva i backup\")")
+            print("  1. ! i backup non sono attivi: si procede senza backup")
+        print("  2. aggiornamento dello stack\n  3. aggiornamento dei moduli con una nuova versione compatibile\n  4. collaudo del server")
+        return avanti("backup", "✔ Aggiornamento completo avviato: un passo alla volta, con l'avanzamento nel Riepilogo. "
+                                "Al termine il resoconto completo è qui, tra le ultime operazioni.")
 
     # ---- il giro continua
     if not stato:
-        print("== In breve\n✔ Nessun giro di aggiornamento da continuare.")
+        print("== In breve\n✔ Nessun aggiornamento completo da proseguire.")
         return 0
     altri = [x for x in in_coda if not (x.get("utente") == UTENTE and x.get("azione") == "aggiorna-tutto")]
     if altri and int(stato.get("giri") or 0) < GIRI_MASSIMI:
@@ -227,7 +227,7 @@ def main(argomenti=None) -> int:
         stato["giri"] = int(stato.get("giri") or 0) + 1
         scrivi_json(file, stato, 0o644)
         premi(imp, "sistema", "aggiorna-tutto")
-        print(f"== In breve\n✔ Aspetto che finiscano {len(altri)} lavori in coda, poi continuo con {FASI.get(stato['fase'], 'il giro')}.")
+        print(f"== In breve\n✔ Attesa del termine di {len(altri)} operazioni in coda, poi si prosegue con {FASI.get(stato['fase'], 'le fasi successive')}.")
         return 0
     fase, passi = stato["fase"], stato.get("passi") or []
 
@@ -236,11 +236,11 @@ def main(argomenti=None) -> int:
         if passi and (fatto is None or fatto.get("codice") != 0):
             console.togli(file)
             print("== In breve")
-            print("ERRORE: il backup non è riuscito, quindi non ho aggiornato niente" + (f": {in_breve(fatto)}" if in_breve(fatto) else ".")
-                  + "\n  Guarda il risultato di \"Esegui un backup ora\" tra le ultime operazioni, sistema quello, e premi di nuovo \"Aggiorna tutto\".")
+            print("ERRORE: backup preliminare non riuscito, nessun aggiornamento eseguito" + (f" ({in_breve(fatto)})." if in_breve(fatto) else ".")
+                  + "\n  Consultare il risultato di \"Esegui un backup ora\" tra le ultime operazioni, risolvere il problema e premere di nuovo \"Aggiorna tutto\".")
             return 1
         passo("Aggiornamento dello stack", "sistema", "aggiorna-stack")
-        return avanti("stack", ("✔ Backup fatto. " if fatto else "") + "Adesso aggiorno lo stack.")
+        return avanti("stack", ("✔ Backup eseguito. " if fatto else "") + "Ora l'aggiornamento dello stack.")
 
     if fase == "stack":
         fatto = esito_di(imp, passi[-1]["id"]) if passi else None
@@ -251,28 +251,28 @@ def main(argomenti=None) -> int:
             stato["ripremuto"] = True
             passi.pop()                                  # il tentativo fermato dall'avviso non e' un passo fallito
             stato["passi"] = passi
-            stato.setdefault("avvisi", []).append("questa versione dello stack ha cambiato l'installazione del TAK Server: "
-                                                  "è ripartito, i telefoni si sono scollegati per qualche minuto")
+            stato.setdefault("avvisi", []).append("questa versione dello stack ha modificato l'installazione del TAK Server: "
+                                                  "si è riavviato, i telefoni si sono scollegati per qualche minuto")
             passo("Aggiornamento dello stack", "sistema", "aggiorna-stack")
-            return avanti("stack", "✔ La versione nuova dello stack rifà l'installazione del TAK Server: procedo, come detto nella conferma.")
+            return avanti("stack", "✔ La nuova versione dello stack ripete l'installazione del TAK Server: si procede, come indicato nella conferma.")
         if ha_il_pulsante(s, "sistema", "aggiornamenti"):
             passo("Controllo delle versioni nuove dei moduli", "sistema", "aggiornamenti")
-        return avanti("controllo", "✔ Stack a posto. Adesso guardo le versioni nuove dei moduli."
+        return avanti("controllo", "✔ Stack aggiornato. Ora il controllo delle nuove versioni dei moduli."
                       if fatto and fatto.get("codice") == 0 else
-                      "! Lo stack non si è aggiornato (lo dice il riepilogo alla fine). Vado avanti con i moduli.")
+                      "! Lo stack non si è aggiornato (il resoconto finale indica il motivo). Si prosegue con i moduli.")
 
     if fase == "controllo":
         trovate = da_aggiornare(imp, s)
         for v in trovate["si"]:
             passo(f"{v['nome']} alla {v['versione']}", v["modulo"], "sistema-aggiorna")
         for v in trovate["no"]:
-            stato.setdefault("avvisi", []).append(f"{v['nome']}: la {v['versione']} non l'ho installata"
+            stato.setdefault("avvisi", []).append(f"{v['nome']}: la {v['versione']} non è stata installata"
                                                   + (f" ({v['perche']})" if v["perche"] else " (non risulta compatibile con lo stack)"))
         if ha_il_pulsante(s, "sistema", "collaudo"):
             passo("Collaudo del server", "sistema", "collaudo")
         quanti = len(trovate["si"])
         return avanti("fine", ("✔ Nessun modulo ha una versione nuova da installare." if not quanti else
-                               f"✔ {quanti} {'modulo ha' if quanti == 1 else 'moduli hanno'} una versione nuova compatibile: "
+                               f"✔ {quanti} {'modulo ha' if quanti == 1 else 'moduli hanno'} una nuova versione compatibile: "
                                + ", ".join(f"{v['nome']} {v['versione']}" for v in trovate["si"]) + ".")
                       + " Poi il collaudo.")
 

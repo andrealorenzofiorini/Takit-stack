@@ -326,7 +326,7 @@ class Aggiornamento(Banco):
         self.assertEqual(codice, 0, testo)
         breve = self.breve(testo)
         self.assertIn("✔ Il TAK Server è passato dalla 5.8-RELEASE-103 alla 5.9-RELEASE-2.", breve)
-        self.assertIn("i telefoni non devono rifare niente", breve)
+        self.assertIn("sui telefoni non serve alcuna operazione", breve)
         self.assertIn("\"Torna al pacchetto di prima\"", breve)
         self.assertIn("Il punto di ritorno adesso è la 5.8-RELEASE-103, che funzionava", breve)
         self.assertFalse(os.path.exists(os.path.join(self.radice, "tentativo")))
@@ -387,7 +387,7 @@ class Aggiornamento(Banco):
         self.assertEqual(codice, 1, testo)
         breve = self.breve(testo)
         self.assertIn("ERRORE: la versione 5.9-RELEASE-2 non è ripartita come doveva", breve)
-        self.assertIn("Ho rimesso il TAK Server com'era, con la 5.8-RELEASE-103 e il database di prima", breve)
+        self.assertIn("Il TAK Server è stato ripristinato com'era, con la 5.8-RELEASE-103 e il database precedente", breve)
         self.assertEqual(self.versione_in_uso(), "5.8-RELEASE-103")
         # il TAK Server nuovo aveva gia' aggiornato lo schema: il database torna quello di prima dello scambio
         self.assertEqual(self.schema(), "5.8-RELEASE-103")
@@ -412,7 +412,7 @@ class Aggiornamento(Banco):
         codice, testo = self.lancia()                                       # 5.9-2 -> 5.9-7, non risponde
         self.assertEqual(codice, 1, testo)
         breve = self.breve(testo)
-        self.assertIn("Ho rimesso il TAK Server com'era, con la 5.9-RELEASE-2", breve)
+        self.assertIn("Il TAK Server è stato ripristinato com'era, con la 5.9-RELEASE-2", breve)
         self.assertIn("Il punto di ritorno non è cambiato: è ancora la 5.8-RELEASE-103", breve)
         self.assertEqual(self.versione_in_uso(), "5.9-RELEASE-2")
         self.assertEqual(self.schema(), "5.9-RELEASE-2")                   # il database del tentativo, rimesso
@@ -481,7 +481,7 @@ class Aggiornamento(Banco):
         codice, testo = self.lancia()
         self.assertEqual(codice, 2, testo)
         self.assertIn("è più vecchio di quello in uso (5.8-RELEASE-103)", testo)
-        self.assertIn("Non ho cambiato niente.", testo)
+        self.assertIn("Nessuna modifica.", testo)
         self.assertNotIn("build", self.chiamate())
         self.assertNotIn("stop", self.chiamate())
         self.assertEqual(self.versione_in_uso(), "5.8-RELEASE-103")
@@ -515,7 +515,7 @@ class Aggiornamento(Banco):
         codice, testo = self.lancia()
         self.assertEqual(codice, 1, testo)
         self.assertIn("usa PostgreSQL 17 e i dati di questo server sono di PostgreSQL 15", testo)
-        self.assertIn("Il TAK Server non è stato toccato", testo)
+        self.assertIn("Il TAK Server non è stato modificato", testo)
         self.assertNotIn("stop", self.chiamate())
         self.assertNotIn(f"takit/tak-db:{NUOVO}", self.stato()["immagini"])
         self.assertFalse(os.path.exists(os.path.join(self.radice, "pacchetto-nuovo")))
@@ -548,9 +548,9 @@ class Aggiornamento(Banco):
         self.scrivi(os.path.join(self.radice, "da-riavviare"), "")      # un riavvio chiesto prima, per quello in uso
         codice, testo = self.lancia()
         self.assertEqual(codice, 1, testo)
-        self.assertIn("ERRORE: Non sono riuscito a costruire l'immagine del database.", testo)
+        self.assertIn("ERRORE: Impossibile costruire l'immagine del database.", testo)
         self.assertIn("un guaio che nessuno conosce", testo)                   # la fine del registro, dove sta il motivo
-        self.assertIn("Il TAK Server non è stato toccato", testo)
+        self.assertIn("Il TAK Server non è stato modificato", testo)
         self.assertNotIn("stop", self.chiamate())
         self.assertEqual(self.versione_in_uso(), "5.8-RELEASE-103")
         self.assertFalse(os.path.exists(os.path.join(self.radice, "pacchetto-nuovo")))
@@ -574,7 +574,7 @@ class Aggiornamento(Banco):
         os.unlink(os.path.join(self.radice, "pacchetto", NUOVO + ".zip"))
         codice, testo = self.lancia()
         self.assertEqual(codice, 2)
-        self.assertIn("ERRORE: Non c'è un pacchetto caricato", testo)
+        self.assertIn("ERRORE: Nessun pacchetto caricato", testo)
         self.carica_pacchetto(NUOVO, "5.9-RELEASE-2")
         with mock.patch.object(pacchetto, "SPAZIO_IMMAGINI", 6 << 30), \
                 mock.patch.object(pacchetto, "libero", lambda percorso: (2 << 30, os.stat(self.base).st_dev)):
@@ -624,7 +624,7 @@ class Aggiornamento(Banco):
         self.assertGreater(visto["pausa"], 90 * 60)
         self.assertEqual(visto["backup"], "bloccato")
         self.assertEqual(lib.leggi_json(os.path.join(self.lavoro, "pausa-avvisi.json")), sua)
-        self.assertIn("Prima ho fatto il backup takit-20261121-101500.", self.breve(testo))
+        self.assertIn("Backup preliminare eseguito: takit-20261121-101500.", self.breve(testo))
         with copie.blocco(self.imp):
             pass                                  # e il blocco e' stato lasciato
 
@@ -654,7 +654,7 @@ class Backup(Banco):
         nome, testo = self.lancia_backup({"quando": adesso, "riuscita": True, "completa": False,
                                           "file": "takit-20261121-101501.tar.gz.gpg"})
         self.assertEqual(nome, "takit-20261121-101501")
-        self.assertIn("Il backup è incompleto", testo)
+        self.assertIn("Backup incompleto", testo)
         with self.assertRaises(pacchetto.Errore):
             self.lancia_backup({"quando": adesso, "riuscita": False, "file": ""})
         # un esito vecchio, di un altro backup, non vale: questo non ha scritto niente
@@ -668,7 +668,7 @@ class Backup(Banco):
         with mock.patch.object(pacchetto, "lancia_rientrato", lambda posto, comando: 2), contextlib.redirect_stdout(uscita):
             codice = pacchetto.aggiorna(self.imp)
         self.assertEqual(codice, 1)
-        self.assertIn("ERRORE: Il backup di prima non è riuscito", uscita.getvalue())
+        self.assertIn("ERRORE: Backup preliminare non riuscito", uscita.getvalue())
         self.assertNotIn("build", self.chiamate())
 
 
@@ -713,12 +713,12 @@ class TornaIndietro(Banco):
         # una seconda volta non c'e' piu' niente a cui tornare
         codice, testo = self.lancia("torna")
         self.assertEqual(codice, 2, testo)
-        self.assertIn("non c'è un pacchetto di prima a cui tornare", testo)
+        self.assertIn("nessun pacchetto precedente a cui tornare", testo)
 
     def test_senza_un_aggiornamento_non_c_e_niente_a_cui_tornare(self):
         codice, testo = self.lancia("torna")
         self.assertEqual(codice, 2, testo)
-        self.assertIn("non c'è un pacchetto di prima a cui tornare", testo)
+        self.assertIn("nessun pacchetto precedente a cui tornare", testo)
         self.assertNotIn("stop", self.chiamate())
 
     def test_le_immagini_di_prima_tolte_le_rifa_la_preparazione(self):
@@ -744,7 +744,7 @@ class TornaIndietro(Banco):
         with mock.patch.object(pacchetto, "accendi", accendi_con_preparazione):
             codice, testo = self.lancia("torna")
         self.assertEqual(codice, 0, testo)
-        self.assertIn("le immagini di prima non ci sono più", testo)
+        self.assertIn("le immagini precedenti non sono più presenti", testo)
         self.assertEqual(rifatte, ["takit/takserver", "takit/tak-db"])
         self.assertEqual(self.corrente(), "5.8-RELEASE-103")
 
@@ -769,7 +769,7 @@ class Interrotto(Banco):
         self.interrompi_all_accensione()
         codice, testo = self.lancia()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("si era interrotto dopo l'accensione, ma la versione nuova risponde: l'ho chiuso come riuscito",
+        self.assertIn("si era interrotto dopo l'accensione, ma la versione nuova risponde: registrato come riuscito",
                       testo)
         self.assertEqual(self.versione_in_uso(), "5.9-RELEASE-2")
         self.assertEqual(self.accensioni, ["5.9-RELEASE-2"])            # i passi dopo l'accensione, finiti

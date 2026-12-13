@@ -19,20 +19,20 @@ prima=$(liberi); pc=$(pieno)
 echo "== Spazio sul disco"
 echo "  prima: pieno al ${pc:-?}%"
 if [ "${pc:-0}" -ge 80 ]; then
-  echo "  tolgo tutti gli avanzi delle costruzioni delle immagini..."
+  echo "  rimozione di tutti i residui della costruzione delle immagini..."
   "$D" builder prune -af >/dev/null 2>&1 || echo "  (Docker non ha tolto gli avanzi delle costruzioni)"
 else
-  echo "  tolgo gli avanzi delle costruzioni piu' vecchi di sette giorni..."
+  echo "  rimozione dei residui della costruzione piu' vecchi di sette giorni..."
   "$D" builder prune -af --filter until=168h >/dev/null 2>&1 || echo "  (Docker non ha tolto gli avanzi delle costruzioni)"
 fi
-echo "  tolgo le immagini rimaste senza nome..."
+echo "  rimozione delle immagini rimaste senza nome..."
 "$D" image prune -f >/dev/null 2>&1 || true
 if command -v journalctl >/dev/null 2>&1; then
   echo "  accorcio il diario del sistema a 500 MB..."
   journalctl --vacuum-size=500M >/dev/null 2>&1 || true
 fi
 if command -v apt-get >/dev/null 2>&1; then
-  echo "  tolgo i pacchetti gia' installati dagli aggiornamenti del sistema..."
+  echo "  rimozione dei pacchetti gia' installati dagli aggiornamenti del sistema..."
   apt-get clean >/dev/null 2>&1 || true
 fi
 dopo=$(liberi); pc=$(pieno)
@@ -43,9 +43,9 @@ if [ "$mb" -ge 1024 ]; then echo "✔ Liberati circa $(( mb / 1024 )) GB. Il dis
 else echo "✔ Liberati circa $mb MB. Il disco e' pieno al ${pc:-?}%."
 fi
 if [ "${pc:-0}" -ge 90 ]; then
-  echo "ERRORE: il disco e' ancora pieno al ${pc}%. Quello che resta sono dati veri: registri e database dei moduli, backup."
-  echo "  Prepara un rapporto per l'assistenza e mandalo a chi cura lo stack; oppure va preso un disco piu' grande."
+  echo "ERRORE: il disco e' ancora pieno al ${pc}%. Lo spazio occupato e' di dati effettivi: registri e database dei moduli, backup."
+  echo "  Preparare un rapporto per l'assistenza e inviarlo ai manutentori dello stack, oppure ampliare il disco."
   exit 1
 fi
-[ "${pc:-0}" -ge 80 ] && echo "  Resta sopra l'80%: quello che occupa spazio sono dati veri. Va guardato con chi cura lo stack."
+[ "${pc:-0}" -ge 80 ] && echo "  Resta sopra l'80%: lo spazio occupato e' di dati effettivi. Da verificare con i manutentori dello stack."
 exit 0

@@ -410,9 +410,9 @@ class FormatoDelBackup(Banco):
         self.assertIn("non è un file cifrato con una password", con(b"PK\3\4" + b"\0" * 100))
         self.assertIn("non è un file cifrato con una password", con(b"\x01" + os.urandom(2000)))
         self.assertIn("scritto come testo", con(b"-----BEGIN PGP MESSAGE-----\n\nabc\n"))
-        self.assertIn("non è arrivato intero", con(grezzo[:len(grezzo) // 2]))
+        self.assertIn("non è arrivato per intero", con(grezzo[:len(grezzo) // 2]))
         self.assertIn("non sono protetti", con(grezzo[:15] + b"\xc9\x05abcde" + b"\0" * 100))   # dati cifrati senza protezione
-        self.assertIn("non si riesce a leggere", copie.difetto_del_backup(os.path.join(lavoro, "non-c-e")))
+        self.assertIn("illeggibile", copie.difetto_del_backup(os.path.join(lavoro, "non-c-e")))
         # anche l'intestazione nuova, e i dati a pezzi (gpg li scrive cosi' quando non sa quanto e' grande)
         self.assertEqual(con(b"\xc3\x0d" + grezzo[2:15] + b"\xd2\xe0" + b"\1" * 200), "")
 
@@ -490,7 +490,7 @@ class BackupCaricati(Banco):
         # sul server di prima il backup c'e' gia': non si tiene una seconda copia
         codice, testo, resta = self.carica(imp, computer2)
         self.assertEqual(codice, 0, testo)
-        self.assertIn("c'è già su questo server", testo)
+        self.assertIn("è già presente su questo server", testo)
         self.assertEqual(copie.copie_caricate(imp), [])
 
     def test_un_file_che_non_e_un_backup_non_si_tiene(self):
@@ -586,7 +586,7 @@ class BackupDaScaricare(Banco):
         with mock.patch.object(ripristino.shutil, "disk_usage", return_value=uso):
             codice, testo, nome, dato = self.scarica(imp)
         self.assertEqual((codice, nome, dato), (1, "", b""), testo)
-        self.assertIn("non c'è abbastanza spazio", testo)
+        self.assertIn("spazio su disco insufficiente", testo)
 
     def test_senza_backup_o_lanciato_a_mano(self):
         file, imp = self.server()

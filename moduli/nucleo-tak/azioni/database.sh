@@ -32,7 +32,7 @@ morte=$(numero "$(chiedi "SELECT COALESCE(SUM(n_dead_tup),0)::bigint FROM pg_sta
 if [ -z "$byte" ] || [ -z "$morte" ]; then
   echo "== In breve"
   echo "ERRORE: il database del TAK Server non risponde alle domande fatte da dentro il suo contenitore."
-  echo "  Se il TAK Server funziona non e' urgente: va detto a chi cura lo stack, con un rapporto per l'assistenza."
+  echo "  Se il TAK Server funziona non e' urgente: va segnalato ai manutentori dello stack, con un rapporto per l'assistenza."
   exit 1
 fi
 gb=$(( byte / 1073741824 )); mb=$(( byte / 1048576 ))
@@ -42,30 +42,30 @@ diario=$(numero "$(chiedi "SELECT COALESCE(SUM(size),0)::bigint FROM pg_ls_waldi
 fermo=$(numero "$(chiedi "SELECT (last_failed_time IS NOT NULL AND (last_archived_time IS NULL OR last_failed_time > last_archived_time))::int FROM pg_stat_archiver")")
 diario_mb=""; [ -n "$diario" ] && diario_mb=$(( diario / 1048576 ))
 if [ "$morte" -ge "$MORTE" ]; then
-  [ -z "$NOTTE" ] && echo "  $morte righe cancellate da ripulire: faccio la pulizia ordinaria (puo' durare alcuni minuti)..."
+  [ -z "$NOTTE" ] && echo "  $morte righe eliminate da ripulire: pulizia ordinaria in corso (puo' durare alcuni minuti)..."
   if timeout 3000 "$D" exec "$DB" psql -U postgres -d cot -qc "VACUUM ANALYZE" >/dev/null 2>&1; then pulito=fatta; else pulito=fallita; fi
 fi
 if [ -n "$NOTTE" ] && [ -z "$pulito" ] && [ "$gb" -lt "$AVVISO_GB" ] && [ "${fermo:-0}" != 1 ]; then exit 0; fi
 echo "== In breve"
 if [ "$gb" -ge "$ERRORE_GB" ]; then
   echo "ERRORE: il database del TAK Server occupa $gb GB (oltre $ERRORE_GB). Va accorciata la conservazione dei dati nella"
-  echo "  pagina di amministrazione del TAK Server (Data Retention), poi serve una compattazione fatta da chi cura lo stack."
+  echo "  pagina di amministrazione del TAK Server (Data Retention), poi serve una compattazione eseguita dai manutentori dello stack."
   codice=1
 elif [ "$gb" -ge "$AVVISO_GB" ]; then
-  echo "  Da guardare: il database del TAK Server occupa $gb GB (oltre $AVVISO_GB). Controlla la conservazione dei dati"
+  echo "  Da verificare: il database del TAK Server occupa $gb GB (oltre $AVVISO_GB). Controllare la conservazione dei dati"
   echo "  nella pagina di amministrazione del TAK Server (Data Retention)."
 elif [ "$gb" -ge 1 ]; then echo "✔ Il database del TAK Server occupa $gb GB."
 else echo "✔ Il database del TAK Server occupa $mb MB."
 fi
 case "$pulito" in
-  fatta)   echo "✔ Pulizia ordinaria fatta: c'erano $morte righe cancellate da ripulire." ;;
-  fallita) echo "ERRORE: la pulizia ordinaria non e' riuscita ($morte righe cancellate da ripulire)."; codice=1 ;;
-  *)       echo "  Righe cancellate da ripulire: $morte (la pulizia parte sopra un milione)." ;;
+  fatta)   echo "✔ Pulizia ordinaria eseguita: c'erano $morte righe eliminate da ripulire." ;;
+  fallita) echo "ERRORE: la pulizia ordinaria non e' riuscita ($morte righe eliminate da ripulire)."; codice=1 ;;
+  *)       echo "  Righe eliminate da ripulire: $morte (la pulizia si avvia sopra un milione)." ;;
 esac
 if [ "${fermo:-0}" = 1 ]; then
   echo "! Il diario del database non viene smaltito${diario_mb:+ (ora occupa $diario_mb MB)}: l'archivio che il pacchetto del TAK Server"
-  echo "  accende non ha dove scrivere, e finche' fallisce i file si accumulano. Rimedio: nella pagina del TAK Server,"
-  echo "  Manutenzione, \"Aggiorna l'installazione\" (lo toglie da sola)."
+  echo "  attiva non ha dove scrivere, e finche' fallisce i file si accumulano. Soluzione: nella pagina del TAK Server,"
+  echo "  Manutenzione, \"Aggiorna l'installazione\" (lo disattiva automaticamente)."
 elif [ -n "$diario_mb" ]; then
   echo "  Diario del database: $diario_mb MB, viene smaltito."
 fi

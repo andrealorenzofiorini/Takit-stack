@@ -11,9 +11,9 @@ if "$SPEGNI" -r +1 "takit: riavvio chiesto dalla console" >/dev/null 2>&1; then
   echo "✔ Il server si riavvia tra un minuto."
   echo
   echo "== In breve"
-  echo "✔ Riavvio chiesto. Per tre-cinque minuti la console e i moduli non rispondono: poi tornano da soli."
-  echo "  Ricarica questa pagina tra cinque minuti e guarda il Riepilogo."
+  echo "✔ Riavvio richiesto. Per tre-cinque minuti la console e i moduli non rispondono, poi ripartono automaticamente."
+  echo "  Ricaricare questa pagina tra cinque minuti e consultare il Riepilogo."
   exit 0
 fi
-echo "ERRORE: non sono riuscito a chiedere il riavvio del server."
+echo "ERRORE: impossibile richiedere il riavvio del server."
 exit 1

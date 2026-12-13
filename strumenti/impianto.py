@@ -176,7 +176,7 @@ def leggi_impianto(percorso: str) -> Impianto:
         with open(percorso, encoding="utf-8") as f:
             d = json.load(f)
     except OSError as e:
-        raise ValueError(f"non riesco a leggere {percorso}: {e.strerror}")
+        raise ValueError(f"impossibile leggere {percorso}: {e.strerror}")
     except ValueError as e:
         raise ValueError(f"{percorso} non e' scritto bene: {e}")
     if not isinstance(d, dict) or d.get("formato") != FORMATO_IMPIANTO:
@@ -647,7 +647,7 @@ def file_sicuro(cartella: str, file: str) -> Tuple[str, str]:
     for x in da_guardare:
         st = os.stat(x)
         if st.st_mode & 0o022 or st.st_uid not in (0, os.geteuid()):
-            return "", f"{os.path.relpath(x, vera)} puo' essere cambiato da altri utenti del server: non lo lancio"
+            return "", f"{os.path.relpath(x, vera)} puo' essere modificato da altri utenti del server: non viene eseguito"
     return percorso, ""
 
 def posta_per_i_moduli(imp: Impianto) -> Optional[dict]:
@@ -704,7 +704,7 @@ def lancia_e_segui(comando: List[str], cartella: str, ambiente: Dict[str, str], 
                              stdin=subprocess.DEVNULL if ingresso is None else subprocess.PIPE,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
     except OSError as e:
-        return 127, f"ERRORE: non riesco ad avviarlo: {e.strerror}"
+        return 127, f"ERRORE: impossibile avviarlo: {e.strerror}"
     if ingresso is not None:
         try:        # poche righe: stanno nel tubo senza aspettare che il comando le legga
             p.stdin.write(ingresso[:INGRESSO_MAX])

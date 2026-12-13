@@ -2,9 +2,10 @@
 dovrebbe essere un po' più professionale").
 
 Si controllano le forme più comuni da evitare, dove sono già state tolte: le schede dei moduli, la pagina della
-console, i messaggi della console e della sorveglianza. Non è un correttore: una frase può essere colloquiale anche
-senza queste parole. Serve a non far tornare, con un testo nuovo, il "tu", la console che parla in prima persona e le
-parole sostituite."""
+console, i messaggi della console, della sorveglianza e dei programmi che i pulsanti lanciano (dal 13/12/2026, seconda
+parte). Restano fuori i file `servizi/` dei moduli e `strumenti/controlla.py` (docs/testi.md, "Eccezioni"). Non è un
+correttore: una frase può essere colloquiale anche senza queste parole. Serve a non far tornare, con un testo nuovo,
+il "tu", la console che parla in prima persona e le parole sostituite."""
 import glob
 import json
 import os
@@ -17,12 +18,21 @@ RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DA_EVITARE = re.compile(
     r"\b(ti|tuo|tua|tuoi|tue|puoi|hai|vuoi|fallo|falla"
     r"|riesco|faccio|sistemo|premo|lancio|accetto|metto|non so"
-    r"|tutto a posto|da fuori|rimedi automatici|rimedio automatico|secondo accesso|chi cura lo stack|da guardare)\b",
+    r"|tutto a posto|da fuori|rimedi automatici|rimedio automatico|secondo accesso|chi cura lo stack|da guardare"
+    r"|ricordi|scrivine|scegline|entri|sono riuscito|non ho|ho rimesso|rifaccio|rimetto|tolgo|preparo|aspetto che"
+    r"|vado avanti|procedo|non posso|ridò|mandalo|scaricalo|premi|rifà da sola|rifà da solo)\b",
     re.IGNORECASE)
 # chiavi delle schede che non sono testo da leggere
 CHIAVI_TECNICHE = ("id", "file", "comando", "immagine", "variabile", "registro", "prefisso", "estensione")
-# i file di programma i cui messaggi sono già stati riscritti
-PROGRAMMI = ("console/takit_console.py", "strumenti/vigilanza.py", "strumenti/salute.py")
+# i file di programma i cui messaggi sono già stati riscritti: la console, gli strumenti, le azioni e le prove di versione
+# dei moduli, l'installazione. Non i file servizi/ (cambiarli fa rifare un'installazione) e non controlla.py, che e' per
+# chi sviluppa.
+FUORI = ("strumenti/controlla.py", "strumenti/nuovo_modulo.py")
+PROGRAMMI = tuple(sorted(
+    p for p in ["console/takit_console.py", "installa.sh", "aggiorna.sh"]
+    + [os.path.relpath(x, RADICE) for x in glob.glob(os.path.join(RADICE, "strumenti", "*.py"))
+       + glob.glob(os.path.join(RADICE, "moduli", "*", "azioni", "*")) + glob.glob(os.path.join(RADICE, "moduli", "*", "prova", "*.sh"))]
+    if p not in FUORI and os.path.isfile(os.path.join(RADICE, p))))
 
 
 def testi_delle_schede():
@@ -80,9 +90,14 @@ class Testi(unittest.TestCase):
         # se il modo di leggerli smettesse di funzionare, la prova sopra passerebbe senza controllare nulla
         self.assertGreater(len(list(testi_delle_schede())), 300)
         self.assertGreater(len(list(testi_della_pagina())), 800)
-        self.assertGreater(len(list(testi_dei_programmi())), 400)
+        self.assertGreater(len(list(testi_dei_programmi())), 5000)
+        self.assertIn("strumenti/copie.py", PROGRAMMI)
+        self.assertIn("moduli/nucleo-tak/azioni/pacchetto.py", PROGRAMMI)
+        self.assertFalse(any("/servizi/" in p for p in PROGRAMMI))
         self.assertTrue(DA_EVITARE.search("Se il server si spegne, nessuno ti avvisa"))
         self.assertTrue(DA_EVITARE.search("Non riesco a leggere il risultato"))
+        self.assertTrue(DA_EVITARE.search("Se non ricordi il nome, scrivine uno qualunque"))
+        self.assertTrue(DA_EVITARE.search("Non ho cambiato niente"))
         self.assertFalse(DA_EVITARE.search("Allarme esterno non configurato"))
 
 

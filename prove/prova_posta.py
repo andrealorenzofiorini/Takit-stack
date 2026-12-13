@@ -83,8 +83,8 @@ class Impostazione(banco.Banco):
         self.assertEqual((segreti["POSTA_UTENTE"], segreti["POSTA_PASSWORD"]), ("8a1b2c001@smtp-brevo.com", "xsmtpsib-0123abcd-XyZ9"))
         self.assertEqual(segreti["PORTALE_TOKEN"], "un-segreto-da-non-mostrare")
         self.assertEqual(lib.leggi_impianto(self.file_impianto).posta["destinatari"], ["anna@esempio.org", "bruno@esempio.org"])
-        self.assertIn("✔ Posta impostata: gli avvisi partono da avvisi@esempio.org e arrivano a anna@esempio.org, bruno@esempio.org.", detto)
-        self.assertIn("! Controlla che sia arrivata.", detto)
+        self.assertIn("✔ Posta configurata: gli avvisi partono da avvisi@esempio.org e arrivano a anna@esempio.org, bruno@esempio.org.", detto)
+        self.assertIn("! Verificare che sia arrivata.", detto)
         self.assertNotIn("xsmtpsib", detto)
         self.assertEqual(os.listdir(os.path.dirname(self.file_impianto)).count("impianto.json"), 1)
         self.assertFalse([n for n in os.listdir(os.path.dirname(self.file_impianto)) if ".tmp" in n or ".prova-" in n])
@@ -96,9 +96,9 @@ class Impostazione(banco.Banco):
             prima = (f.read(), g.read())
         codice, detto = self.imposta(risposta=(False, "smtp-relay.brevo.com non accetta nome utente e password"))
         self.assertEqual(codice, 1)
-        self.assertIn("ERRORE: l'email di prova non è partita: smtp-relay.brevo.com non accetta nome utente e password.", detto)
-        self.assertIn("non quelli con cui entri nel suo sito", detto)
-        self.assertIn("Non ho cambiato niente: la posta resta da impostare.", detto)
+        self.assertIn("ERRORE: invio dell'email di prova non riuscito: smtp-relay.brevo.com non accetta nome utente e password.", detto)
+        self.assertIn("non quelli di accesso al suo sito", detto)
+        self.assertIn("Nessuna modifica: la posta resta da configurare.", detto)
         with open(self.file_impianto, "rb") as f, open(self.imp.segreti, "rb") as g:
             self.assertEqual((f.read(), g.read()), prima)
 
@@ -110,7 +110,7 @@ class Impostazione(banco.Banco):
         nuove[0] = "smtp.sbagliato.example"
         codice, detto = self.imposta(nuove, risposta=(False, "consegna a smtp.sbagliato.example non riuscita: timed out"))
         self.assertEqual(codice, 1)
-        self.assertIn("Non ho cambiato niente: restano le impostazioni di prima.", detto)
+        self.assertIn("Nessuna modifica: restano le impostazioni precedenti.", detto)
         with open(self.file_impianto, "rb") as f, open(self.imp.segreti, "rb") as g:
             self.assertEqual((f.read(), g.read()), prima)
 
@@ -121,14 +121,14 @@ class Impostazione(banco.Banco):
                                       # il file dei segreti lo legge anche Docker, per tutti i moduli: niente segni che li' vogliono dire qualcosa
                                       (3, 'una"virgoletta', "Password o chiave del fornitore"), (3, "un$dollaro", "Password o chiave del fornitore"),
                                       (3, "un#cancelletto", "Password o chiave del fornitore"),
-                                      (4, "non-un-indirizzo", "Indirizzo che manda"),
-                                      (5, "anna@esempio.org, bruno", "Chi riceve gli avvisi")):
+                                      (4, "non-un-indirizzo", "Indirizzo mittente"),
+                                      (5, "anna@esempio.org, bruno", "Destinatari degli avvisi")):
             righe = list(BUONE)
             righe[posto] = valore
             codice, detto = self.imposta(righe)
             self.assertEqual(codice, 1, valore)
             self.assertIn(f"ERRORE: {motivo}:", detto, valore)
-            self.assertIn("Non ho cambiato niente.", detto)
+            self.assertIn("Nessuna modifica.", detto)
         self.assertEqual(self.chiamate, [], "nessuna prova e' partita")
         self.assertEqual(self.imposta(BUONE[:5])[0], 2)                   # manca una riga
         self.assertIsNone(lib.leggi_impianto(self.file_impianto).posta)
@@ -264,8 +264,8 @@ class ConUnFornitoreCheVuoleLaCifratura(banco.Banco):
         self.assertEqual(codice, 0, detto)
         (una,) = self.fornitore.arrivate
         oggetto, testo = letta(una)
-        self.assertEqual(oggetto, "takit esempio.org: la posta è impostata")
-        self.assertIn("arrivano a: anna@esempio.org", testo)
+        self.assertEqual(oggetto, "takit esempio.org: la posta è configurata")
+        self.assertIn("vengono inviati a: anna@esempio.org", testo)
         # prima la cifratura, poi nome utente e password, mai al contrario
         ordine = [p for p, _ in self.fornitore.visti]
         self.assertLess(ordine.index("STARTTLS"), ordine.index("AUTH"))
@@ -283,7 +283,7 @@ class ConUnFornitoreCheVuoleLaCifratura(banco.Banco):
         codice, detto = self.imposta(righe)
         self.assertEqual(codice, 1)
         self.assertIn("127.0.0.1 non accetta nome utente e password", detto)
-        self.assertIn("Non ho cambiato niente", detto)
+        self.assertIn("Nessuna modifica", detto)
         self.assertEqual(self.fornitore.arrivate, [])
         self.assertIsNone(lib.leggi_impianto(self.file_impianto).posta)
         self.assertNotIn("POSTA_", open(self.imp.segreti).read())
@@ -301,7 +301,7 @@ class ConUnFornitoreCheVuoleLaCifratura(banco.Banco):
         self.assertIn("il server non accetta collegamenti sulla porta", self.imposta(righe)[1])
         righe = list(self.righe)
         righe[0] = "smtp.non-esiste.invalid"
-        self.assertIn("un server con questo nome non esiste", self.imposta(righe)[1])
+        self.assertIn("non esiste un server con questo nome", self.imposta(righe)[1])
 
 
 class Segreti(unittest.TestCase):

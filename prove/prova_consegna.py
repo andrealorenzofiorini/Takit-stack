@@ -527,13 +527,13 @@ class CertificatoDellAmministratore(unittest.TestCase):
         for segreto in (PASSWORD, self.SEGRETO, "altro-segreto-456"):
             self.assertNotIn(segreto, r.stdout + r.stderr)
         self.assertIn("https://takserver.lab.esempio.org:8443", r.stdout)
-        self.assertRegex(r.stdout, r"Vale fino al \d{1,2}/\d{1,2}/\d{4}\.")
+        self.assertRegex(r.stdout, r"Valido fino al \d{1,2}/\d{1,2}/\d{4}\.")
         self.assertNotIn("\n!", r.stdout)       # un risultato riuscito non porta avvisi: la pagina lo mostrerebbe a meta'
 
     def test_senza_certificati_senza_password_o_senza_segreto_si_ferma_e_non_lascia_file(self):
         r = self.lancia()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("prima va installato il TAK Server", r.stdout)
+        self.assertIn("occorre prima installare il TAK Server", r.stdout)
         self.certificati()
         r = self.lancia(ingresso="")
         self.assertEqual(r.returncode, 1)
@@ -542,7 +542,7 @@ class CertificatoDellAmministratore(unittest.TestCase):
             f.write("TAK_CERT_PASSWORD=un-segreto-sbagliato-999\n")
         r = self.lancia()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("non sono riuscito a preparare il certificato", r.stdout)
+        self.assertIn("impossibile preparare il certificato", r.stdout)
         self.assertNotIn("un-segreto-sbagliato-999", r.stdout + r.stderr)
         self.assertFalse(os.path.exists(self.esce))
 

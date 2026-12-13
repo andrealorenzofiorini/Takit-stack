@@ -74,7 +74,7 @@ def main(argomenti=None) -> int:
     if campi:
         lavoro["campi"] = campi
     if not console.lavoro_valido(lavoro):
-        print("ERRORE: questa richiesta la pagina non la manderebbe: controlla modulo, pulsante e campi.", file=sys.stderr)
+        print("ERRORE: richiesta non valida per la pagina: verificare modulo, pulsante e campi.", file=sys.stderr)
         return 2
     for d in (console.LAVORI, console.TMP, console.ESITI):
         os.makedirs(imp.p(*d), exist_ok=True)

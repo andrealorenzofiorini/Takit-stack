@@ -31,13 +31,13 @@ esito() {   # codice, motivo
 
 echo "== Node-RED $V con lo stack (in uso la ${IN_USO:-?})"
 if ! "$D" manifest inspect "$IMMAGINE" > /dev/null 2> "$TAKIT_PROVA/immagine.log"; then
-  esito 3 "l'immagine $IMMAGINE non si trova: forse non è ancora pubblicata"
+  esito 3 "immagine $IMMAGINE non trovata: forse non è ancora pubblicata"
 fi
 if [ "${TAKIT_PROVA_A_FONDO:-}" != 1 ]; then
   if [ -n "$IN_USO" ] && [ "${V%%.*}" = "${IN_USO%%.*}" ]; then
     esito 0 "Node-RED $V resta nella versione principale ${V%%.*} in uso: impostazioni, dati e flussi restano quelli che lo stack conosce"
   fi
-  esito 4 "è una versione principale nuova di Node-RED: può cambiare le impostazioni o i nodi dei flussi"
+  esito 4 "è una nuova versione principale di Node-RED: può modificare le impostazioni o i nodi dei flussi"
 fi
 
 # --- a fondo: la versione nuova con una copia dei flussi di questo server
@@ -46,26 +46,26 @@ COPIA="$TAKIT_PROVA_PROGETTO-flussi"
 ATTESA=${TAKIT_PROVA_ATTESA_AVVIO:-300}
 PAUSA=${TAKIT_PROVA_PAUSA:-5}
 echo "== Node-RED $V su una copia dei flussi di questo server"
-[ -d "$TAKIT_DATI/flussi/dati" ] || esito 3 "la cartella dei flussi di questo server non c'è"
-cp -a "$TAKIT_DATI/flussi/dati" "$TAKIT_PROVA/dati" || esito 3 "la cartella dei flussi non si copia (spazio sul disco?)"
+[ -d "$TAKIT_DATI/flussi/dati" ] || esito 3 "cartella dei flussi di questo server non trovata"
+cp -a "$TAKIT_DATI/flussi/dati" "$TAKIT_PROVA/dati" || esito 3 "impossibile copiare la cartella dei flussi (spazio sul disco?)"
 # le impostazioni sono quelle che lo stack scriverebbe con l'aggiornamento
-cp "$QUI/../servizi/settings.js" "$TAKIT_PROVA/dati/settings.js" || esito 3 "le impostazioni dello stack non si copiano"
+cp "$QUI/../servizi/settings.js" "$TAKIT_PROVA/dati/settings.js" || esito 3 "impossibile copiare le impostazioni dello stack"
 chmod 600 "$TAKIT_PROVA/dati/settings.js"
 chown -R 1000:1000 "$TAKIT_PROVA/dati" 2>/dev/null || true    # Node-RED gira come utente 1000, come nel modulo vero
-"$D" pull -q "$IMMAGINE" > /dev/null 2>&1 || esito 3 "l'immagine $IMMAGINE non si scarica"
+"$D" pull -q "$IMMAGINE" > /dev/null 2>&1 || esito 3 "impossibile scaricare l'immagine $IMMAGINE"
 NODE_RED_CREDENTIAL_SECRET=$(sed -n 's/^FLUSSI_CHIAVE_CREDENZIALI=//p' "$TAKIT_SEGRETI" | head -n 1)
 export NODE_RED_CREDENTIAL_SECRET
 # come il modulo vero (servizi/compose.yaml), ma senza rete e senza porte
 if ! "$D" run -d --name "$COPIA" --label "com.docker.compose.project=$TAKIT_PROVA_PROGETTO" --network none \
        --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges:true --memory 1g \
        -e TZ=Europe/Rome -e NODE_RED_CREDENTIAL_SECRET -v "$TAKIT_PROVA/dati:/data" "$IMMAGINE" > /dev/null 2>&1; then
-  esito 3 "la copia di Node-RED non si accende"
+  esito 3 "la copia di Node-RED non si avvia"
 fi
 fine=$(( $(date +%s) + ATTESA ))
 while :; do
   registro=$("$D" logs "$COPIA" 2>&1 | tail -n 400)
   if grep -q "Started flows" <<< "$registro"; then
-    esito 0 "Node-RED $V parte con una copia dei flussi di questo server, carica tutti i nodi e fa partire i flussi"
+    esito 0 "Node-RED $V si avvia con una copia dei flussi di questo server, carica tutti i nodi e avvia i flussi"
   fi
   if grep -q "Waiting for missing types" <<< "$registro"; then
     # i nodi dei flussi che la versione nuova non sa piu' caricare, uno per riga dopo l'avviso
@@ -74,10 +74,10 @@ while :; do
   fi
   if [ "$("$D" inspect -f '{{.State.Running}}' "$COPIA" 2>/dev/null)" != "true" ]; then
     ultima=$(grep -iE "error|fatal" <<< "$registro" | tail -n 1 | cut -c1-180)
-    esito 1 "Node-RED $V non parte con i flussi e le impostazioni di questo server${ultima:+: $ultima}"
+    esito 1 "Node-RED $V non si avvia con i flussi e le impostazioni di questo server${ultima:+: $ultima}"
   fi
   if [ "$(date +%s)" -ge "$fine" ]; then
-    esito 3 "la copia di Node-RED $V non ha fatto partire i flussi entro $(( ATTESA / 60 )) minuti"
+    esito 3 "la copia di Node-RED $V non ha avviato i flussi entro $(( ATTESA / 60 )) minuti"
   fi
   sleep "$PAUSA"
 done

@@ -302,22 +302,22 @@ class PostaEBackup(unittest.TestCase):
         self.impianto(copie={"cartella": "/var/lib/takit-stack/copie", "tieni": 14, "archivio": archivio})
         codice, testo = self.lancia(copie, "disattiva")
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ I backup automatici sono spenti", testo)
-        self.assertIn("! Senza backup, se il disco di questo server si rompe", testo)
-        self.assertIn("\"Esegui un backup ora\" funziona ancora, a mano.", testo)
+        self.assertIn("✔ I backup automatici sono disattivati", testo)
+        self.assertIn("! Senza backup, un guasto del disco di questo server", testo)
+        self.assertIn("\"Esegui un backup ora\" resta disponibile, manualmente.", testo)
         with open(self.file, encoding="utf-8") as f:
             voce = json.load(f)["copie"]
         self.assertEqual(voce, {"cartella": "/var/lib/takit-stack/copie", "tieni": 14, "archivio": archivio, "attive": False})
         self.assertEqual(os.stat(self.file).st_mode & 0o777, 0o640, "il file dell'impianto tiene i permessi che aveva")
         self.assertFalse(lib.copie_attive(lib.leggi_impianto(self.file)))
-        self.assertIn("erano già spenti", self.lancia(copie, "disattiva")[1])
+        self.assertIn("erano già disattivati", self.lancia(copie, "disattiva")[1])
         # il giro di ogni notte, a backup spenti, non fa nulla e non e' un errore
         codice, testo = self.lancia(copie, "copia", "--da-solo")
         self.assertEqual(codice, 0)
-        self.assertIn("I backup automatici sono spenti su questo server", testo)
+        self.assertIn("Backup automatici non attivi su questo server", testo)
         codice, testo = self.lancia(copie, "attiva")
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ I backup automatici sono accesi.", testo)
+        self.assertIn("✔ I backup automatici sono attivi.", testo)
         self.assertNotIn("restano solo su questo server", testo)        # qui l'archivio fuori dal server c'e'
         with open(self.file, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["copie"], {"cartella": "/var/lib/takit-stack/copie", "tieni": 14, "archivio": archivio})
@@ -328,12 +328,12 @@ class PostaEBackup(unittest.TestCase):
         imp = self.impianto()
         codice, testo = self.lancia(copie, "copia", "--da-solo")
         self.assertEqual(codice, 0, "mai impostati: per il giro di notte non e' un guasto")
-        self.assertIn("erano già spenti", self.lancia(copie, "disattiva")[1])
+        self.assertIn("erano già disattivati", self.lancia(copie, "disattiva")[1])
         codice, testo = self.lancia(copie, "attiva")
         self.assertEqual(codice, 0, testo)
         attesa = os.path.join(os.path.dirname(imp.dati), "copie")          # accanto ai dati, come fa installa.sh
         self.assertIn(f"cifrati, in {attesa}.", testo)
-        self.assertIn("! Le copie restano solo su questo server", testo)
+        self.assertIn("! I backup restano solo su questo server", testo)
         self.assertEqual(lib.leggi_impianto(self.file).copie["cartella"], attesa)
 
     def test_il_giro_di_ogni_notte_parte_dicendo_che_e_lui(self):
@@ -347,9 +347,9 @@ class PostaEBackup(unittest.TestCase):
         self.impianto(posta=self.POSTA, copie={"cartella": "/var/lib/takit-stack/copie"})
         codice, testo = self.lancia(posta, "togli")
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ La posta è stata tolta", testo)
+        self.assertIn("✔ La posta è stata disattivata", testo)
         self.assertIn("✔ Nome utente e chiave del fornitore non sono più su questo server.", testo)
-        self.assertIn("si vedono solo aprendo la console", testo)
+        self.assertIn("sono visibili solo aprendo la console", testo)
         imp = lib.leggi_impianto(self.file)
         self.assertIsNone(imp.posta)
         self.assertEqual(imp.copie["cartella"], "/var/lib/takit-stack/copie", "il resto del file non si tocca")
@@ -360,7 +360,7 @@ class PostaEBackup(unittest.TestCase):
         self.assertNotIn("chiave-del-fornitore", testo)
         codice, testo = self.lancia(posta, "togli")
         self.assertEqual(codice, 0)
-        self.assertIn("non era impostata: non c'era niente da togliere", testo)
+        self.assertIn("non era configurata: nulla da rimuovere", testo)
 
     def test_dopo_il_pulsante_la_pagina_dice_subito_com_e_adesso(self):
         """Il pulsante cambia il file dell'impianto; chi lavora lo aveva letto prima. Lo stato che scrive subito dopo

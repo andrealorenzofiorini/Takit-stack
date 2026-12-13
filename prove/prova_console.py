@@ -290,11 +290,11 @@ class Lavori(unittest.TestCase):
 
     def test_un_file_che_altri_possono_cambiare_non_si_lancia(self):
         os.chmod(os.path.join(self.radice, "moduli", "copie", "azioni", "fai.sh"), 0o666)
-        self.rifiutato(lavoro(), "puo' essere cambiato da altri")
+        self.rifiutato(lavoro(), "puo' essere modificato da altri")
 
     def test_una_cartella_che_altri_possono_cambiare_non_si_lancia(self):
         os.chmod(os.path.join(self.radice, "moduli", "copie", "azioni"), 0o777)
-        self.rifiutato(lavoro(), "puo' essere cambiato da altri")
+        self.rifiutato(lavoro(), "puo' essere modificato da altri")
 
     def test_le_richieste_scritte_male_si_buttano(self):
         cattive = ({"tipo": "azione"}, lavoro(lid="corto"), lavoro(mid="../copie"), lavoro(aid="fai;id"),

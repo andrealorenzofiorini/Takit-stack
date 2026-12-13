@@ -713,7 +713,7 @@ class TakServer(unittest.TestCase):
         codice, testo = self.lancia("azioni/riparti.sh", TAKIT_ATTESA_DATABASE_TAK="1")
         self.assertEqual(codice, 1)
         self.assertEqual(self.fatto(), ["toglie i segni", "restart database"], "senza database il TAK Server non si tocca")
-        self.assertIn("nemmeno dopo averlo fatto ripartire", testo)
+        self.assertIn("nemmeno dopo il riavvio", testo)
         self.assertIn("rapporto per l'assistenza", testo)
 
     def test_un_database_che_si_sta_avviando_non_si_tocca(self):
@@ -764,8 +764,8 @@ class TakServer(unittest.TestCase):
         scrivi(os.path.join(self.t, "morte"), "2500000")
         codice, testo = self.lancia("azioni/database.sh", TAKIT_DI_NOTTE="1")
         self.assertEqual((codice, self.fatto()), (0, ["vacuum"]))
-        self.assertIn("Da guardare: il database del TAK Server occupa 26 GB", testo)
-        self.assertIn("✔ Pulizia ordinaria fatta", testo)
+        self.assertIn("Da verificare: il database del TAK Server occupa 26 GB", testo)
+        self.assertIn("✔ Pulizia ordinaria eseguita", testo)
         scrivi(os.path.join(self.t, "byte"), str(41 * 2 ** 30))
         scrivi(os.path.join(self.t, "pulizia-rotta"), "")
         codice, testo = self.lancia("azioni/database.sh")

@@ -305,8 +305,8 @@ exit 1
         self.assertFalse(os.path.exists(os.path.join(base, "sql")))
 
     def test_la_prova_di_compatibilita(self):
-        for versione, codice, motivo in (("9.9.9", 0, "questo stack la sa installare"), ("9.9.6", 1, "prima va aggiornato lo stack"),
-                                         ("9.9.7", 1, "non e' quello della release"), ("9.9.5", 3, "non si legge")):
+        for versione, codice, motivo in (("9.9.9", 0, "è installabile da questo stack"), ("9.9.6", 1, "prima va aggiornato lo stack"),
+                                         ("9.9.7", 1, "non e' quello della release"), ("9.9.5", 3, "impossibile leggere")):
             base = self.base()
             os.makedirs(os.path.join(base, "prova"))
             r = subprocess.run(["bash", os.path.join(MODULO, "prova", "prova-versione.sh")], capture_output=True, text=True,
@@ -496,7 +496,7 @@ esac
         for come in ({"versione": "1.1.0"}, {"pagina": 500}):
             codice, testo, ripartenze = self.lancia("azioni/controlla.sh", TUTTO_BENE, **come)
             self.assertEqual(codice, 1, testo)
-            self.assertIn("usa ancora il programma di prima: premi \"Riavvia\" in questa pagina", testo)
+            self.assertIn("usa ancora il programma precedente: premere \"Riavvia\" in questa pagina", testo)
             self.assertEqual(ripartenze, 0)
 
 

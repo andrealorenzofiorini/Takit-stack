@@ -329,7 +329,7 @@ class CertificatoPerIGatewayInAscolto(prova_flussi.CertificatoPerNodeRed):
         os.unlink(os.path.join(self.base, "registrato"))
         r = self.premi("Direzione")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn('il programma esiste già, in "Squadra", "PROVA Squadra": cambio i canali', r.stdout)
+        self.assertIn('il programma esiste già, in "Squadra", "PROVA Squadra": aggiornamento dei canali', r.stdout)
         self.assertIn('UserManager.jar certmod -g "$CANALE" "certs/files/$NOME.pem"', self.registrato())
         self.assertNotIn("CANALE_2", self.registrato())
         self.assertIn('scrive e legge nel solo canale "Direzione"', r.stdout)

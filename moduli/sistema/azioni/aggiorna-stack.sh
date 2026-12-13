@@ -17,7 +17,7 @@ echo "== Aggiornamento dello stack"
 liberi=$(df -Pm "$TAKIT_RADICE" 2>/dev/null | awk 'NR==2 {print $4}')
 if [ -n "$liberi" ] && [ "$liberi" -lt "$MINIMO" ]; then
   echo "ERRORE: sul disco restano $liberi MB: per scaricare la versione nuova ne servono almeno $MINIMO."
-  echo "  Va liberato spazio prima. Non ho cambiato nulla."
+  echo "  Occorre prima liberare spazio. Nessuna modifica."
   exit 1
 fi
 if ! prima=$("$GIT" -C "$TAKIT_RADICE" rev-parse HEAD 2>/dev/null); then
@@ -70,10 +70,10 @@ if [ -n "$verso" ] && [ "$verso" != "$prima" ]; then
     if [ "$(cat "$segno" 2>/dev/null)" != "$come" ]; then
       printf '%s\n' "$come" > "$segno" 2>/dev/null
       echo "== In breve"
-      echo "! Non ho ancora aggiornato: questa versione cambia l'installazione del TAK Server."
-      echo "  Subito dopo l'aggiornamento la console la rifa' da sola, e il TAK Server puo' ripartire: per due-cinque"
-      echo "  minuti i telefoni si scollegano, poi rientrano da soli."
-      echo "  Quando nessuno lo sta usando, premi di nuovo \"Aggiorna lo stack all'ultima versione\": partira' subito."
+      echo "! Aggiornamento non ancora eseguito: questa versione cambia l'installazione del TAK Server."
+      echo "  Subito dopo l'aggiornamento la console la ripete automaticamente, e il TAK Server puo' riavviarsi: per due-cinque"
+      echo "  minuti i telefoni si scollegano, poi si ricollegano automaticamente."
+      echo "  Quando nessuno lo sta usando, premere di nuovo \"Aggiorna lo stack all'ultima versione\": partira' subito."
       exit 1
     fi
   fi
@@ -92,7 +92,7 @@ if [ "$codice" -ne 0 ]; then
   echo
   echo "== In breve"
   echo "ERRORE: l'aggiornamento non e' riuscito${motivo:+: $motivo}"
-  echo "  Lo stack e' rimasto com'era."
+  echo "  Lo stack e' rimasto invariato."
   exit 1
 fi
 dopo=$("$GIT" -C "$TAKIT_RADICE" rev-parse HEAD 2>/dev/null) || dopo=$prima
@@ -136,9 +136,9 @@ fi
 da_premere=$(accesi_tra "$(cambiati_tra "$prima" "$dopo")" | cut -f2 | paste -sd, - | sed 's/,/, /g')
 if [ -n "$da_premere" ]; then
   echo "Questa versione cambia il modo in cui sono installati: $da_premere."
-  echo "  La console rifa' da sola la loro installazione, una dopo l'altra, appena ripartita: lo vedi nel Riepilogo."
-  echo "  Se una non riesce resta in \"Da fare\", con il pulsante per riprovare, e arriva un'email."
+  echo "  La console ne ripete automaticamente l'installazione, una dopo l'altra, appena riavviata: l'avanzamento e' nel Riepilogo."
+  echo "  Un'installazione non riuscita resta in \"Da fare\", con il pulsante per riprovare, e viene inviata un'email."
 else
-  echo "L'installazione dei moduli non cambia: non serve altro."
+  echo "L'installazione dei moduli non cambia: nessuna altra operazione richiesta."
 fi
 exit 0

@@ -34,19 +34,19 @@ nome_libero_per_un_programma "${NOME:-}" || fine "$PROGRAMMA_DIFETTO"
 canale_del_programma_valido "${CANALE:-}" || fine "$PROGRAMMA_DIFETTO" \
   "Per un utente creato dal portale nel gruppo \"tak_PROVA Squadra\" il canale è \"PROVA Squadra\"."
 direzione_scritta "${COSA:-}" || fine "$PROGRAMMA_DIFETTO" \
-  "Un programma che porta dati sulla mappa scrive; uno che guarda soltanto (l'Hub di ICARO in ascolto) legge."
+  "Un programma che porta dati sulla mappa scrive; uno che consulta soltanto (l'Hub di ICARO in ascolto) legge."
 command -v openssl >/dev/null 2>&1 || fine "su questo server manca openssl."
-"$D" inspect "$SERVER" >/dev/null 2>&1 || fine "il TAK Server non è acceso: prima va acceso dalla sua pagina."
+"$D" inspect "$SERVER" >/dev/null 2>&1 || fine "il TAK Server non è acceso: va prima avviato dalla sua pagina."
 
 echo "== Certificato per il programma \"$NOME\""
 if certificato_del_programma_presente "$NOME" && [ -f "$PROGRAMMI/$NOME" ]; then
-  echo "  il programma esiste già: preparo una copia nuova del suo certificato"
+  echo "  il programma esiste già: preparazione di una nuova copia del suo certificato"
 fi
 crea_il_programma "$NOME" || fine "$PROGRAMMA_DIFETTO"
 
-echo "  lo registro nel TAK Server, nel canale \"$CANALE\"..."
+echo "  registrazione nel TAK Server, nel canale \"$CANALE\"..."
 registra_il_programma "$NOME" "$CANALE" "$DIREZIONE" || fine "$PROGRAMMA_DIFETTO" \
-  "Premi di nuovo il pulsante con lo stesso nome: il certificato c'è già, riprova solo la registrazione."
+  "Premere di nuovo il pulsante con lo stesso nome: il certificato è già presente, viene ripetuta solo la registrazione."
 
 rm -f "$TAKIT_CONSEGNA"
 if ! errore=$(VECCHIA="$PASS_CERT" NUOVA="$NUOVA" openssl pkcs12 -export \
@@ -54,21 +54,21 @@ if ! errore=$(VECCHIA="$PASS_CERT" NUOVA="$NUOVA" openssl pkcs12 -export \
       -name "$NOME" -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -out "$TAKIT_CONSEGNA" 2>&1) \
    || ! NUOVA="$NUOVA" openssl pkcs12 -in "$TAKIT_CONSEGNA" -passin env:NUOVA -noout >/dev/null 2>&1; then
   printf '%s\n' "${errore:-}" | tail -n 3 | nascondi
-  fine "non sono riuscito a preparare il file da consegnare. Il certificato c'è ed è registrato: riprova con lo stesso nome."
+  fine "impossibile preparare il file da consegnare. Il certificato è presente e registrato: riprovare con lo stesso nome."
 fi
 chmod 600 "$TAKIT_CONSEGNA"
 echo
 echo "== In breve"
-echo "✔ Certificato del programma \"$NOME\" pronto, protetto dalla password che hai scelto. Vale fino al $(scadenza "$FILES/$NOME.pem")."
+echo "✔ Certificato del programma \"$NOME\" pronto, protetto dalla password impostata. Valido fino al $(scadenza "$FILES/$NOME.pem")."
 case "$DIREZIONE" in
   scrive) fa="scrive (senza leggere)" ;;
   legge) fa="legge (senza scrivere)" ;;
   *) fa="legge e scrive" ;;
 esac
 echo "✔ Nel TAK Server il programma $fa nel solo canale \"$CANALE\". Non è amministratore."
-echo "  La password non è stata salvata: se la dimentichi, premi di nuovo il pulsante con lo stesso nome."
-echo "== Come si usa"
-echo "  - Scarica il file e dallo al programma insieme alla password. Dentro c'è anche il certificato dell'autorità di questo server."
-echo "  - Il programma si collega a takserver.${TAKIT_DOMINIO:-IL-TUO-DOMINIO}, porta 8089, con questo certificato."
-echo "  - Chi ha questo file e la password entra in quel canale come il programma: va custodito come una password."
+echo "  La password non è stata salvata: in caso di smarrimento, premere di nuovo il pulsante con lo stesso nome."
+echo "== Istruzioni"
+echo "  - Scaricare il file e consegnarlo al programma insieme alla password. Dentro c'è anche il certificato dell'autorità di questo server."
+echo "  - Il programma si collega a takserver.${TAKIT_DOMINIO:-DOMINIO-DEL-SERVER}, porta 8089, con questo certificato."
+echo "  - Chi possiede questo file e la password entra in quel canale come il programma: va custodito come una password."
 exit 0

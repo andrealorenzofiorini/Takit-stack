@@ -379,7 +379,7 @@ Il controllo degli aggiornamenti legge le etichette con quell'accesso (`strument
 mai e non segue un rinvio verso un altro indirizzo) e annuncia la versione più alta, come per GitHub. Il registro non
 dice quando è uscita ogni versione: un'installazione nuova parte da `provata`, non dall'ultima rimasta senza
 correzioni per tre giorni. Senza `versione.prova` una versione più nuova di `provata` si annuncia ma non si installa
-finché chi cura lo stack non alza `provata`. Le prove guardano un registro finto: `TAKIT_REGISTRO_DI_PROVA` (un
+finché i manutentori dello stack non alzano `provata`. Le prove guardano un registro finto: `TAKIT_REGISTRO_DI_PROVA` (un
 indirizzo `http://127.0.0.1:<porta>`) vale al posto di ogni registro vero. Primo modulo così: l'Hub di ICARO.
 
 ### Altri pulsanti "Apri" (formato 18)

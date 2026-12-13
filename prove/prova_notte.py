@@ -222,7 +222,7 @@ class ServiziDiSistema(unittest.TestCase):
             f.write("{ rotto")
         with contextlib.redirect_stdout(io.StringIO()) as detto:
             self.assertEqual(motore.main(["sistema", "--impianto", self.file]), 2)
-        self.assertIn("non scrivo nulla", detto.getvalue())
+        self.assertIn("nessun file scritto", detto.getvalue())
         self.assertFalse(os.path.exists(self.esce))
 
 

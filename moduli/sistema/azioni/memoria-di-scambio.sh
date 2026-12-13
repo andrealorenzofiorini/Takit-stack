@@ -23,7 +23,7 @@ if [ "${gia:-0}" -gt 0 ]; then
   echo "  ✔ questo server ha gia' una memoria di scambio: $gia MB"
   echo
   echo "== In breve"
-  echo "✔ La memoria di scambio c'e' gia' ($gia MB). Non ho cambiato nulla."
+  echo "✔ La memoria di scambio e' gia' presente ($gia MB). Nessuna modifica."
   exit 0
 fi
 
@@ -31,45 +31,45 @@ cartella=$(dirname "$FILE")
 tipo=$(stat -f -c %T "$cartella" 2>/dev/null)
 case "$tipo" in
   btrfs|zfs) sbagliato "il disco di questo server e' di tipo $tipo: li' un file di scambio va fatto in un altro modo." \
-                       "Non ho cambiato nulla. Va preparato a mano da chi cura il server." ;;
+                       "Nessuna modifica. Va preparato manualmente da chi gestisce il server." ;;
 esac
 liberi=$(df -Pm "$cartella" 2>/dev/null | awk 'NR==2 {print $4}')
 if [ -z "$liberi" ] || [ "$liberi" -lt $((MB + MARGINE_MB)) ]; then
   sbagliato "sul disco restano ${liberi:-0} MB: per $MB MB di memoria di scambio ne servono almeno $((MB + MARGINE_MB))." \
-            "Non ho cambiato nulla."
+            "Nessuna modifica."
 fi
 
 if [ -e "$FILE" ]; then
-  echo "  il file $FILE c'e' gia' ma non e' in uso: provo ad accenderlo cosi' com'e'"
+  echo "  il file $FILE e' gia' presente ma non e' in uso: tentativo di attivarlo cosi' com'e'"
 else
   # prima intero e chiuso a tutti, poi preparato: dentro ci finiscono pezzi di memoria
   if ! (umask 077 && fallocate -l "${MB}M" "$FILE") 2>/dev/null; then
     rm -f "$FILE"
     (umask 077 && dd if=/dev/zero of="$FILE" bs=1M count="$MB" status=none) \
-      || { rm -f "$FILE"; sbagliato "non sono riuscito a creare il file $FILE." "Non ho cambiato nulla."; }
+      || { rm -f "$FILE"; sbagliato "impossibile creare il file $FILE." "Nessuna modifica."; }
   fi
   chmod 600 "$FILE"
-  mkswap "$FILE" >/dev/null 2>&1 || { rm -f "$FILE"; sbagliato "non sono riuscito a preparare il file $FILE." "L'ho tolto: non ho cambiato nulla."; }
+  mkswap "$FILE" >/dev/null 2>&1 || { rm -f "$FILE"; sbagliato "impossibile preparare il file $FILE." "File rimosso: nessuna modifica."; }
   echo "  ✔ file $FILE creato ($MB MB)"
 fi
 chmod 600 "$FILE"
 if ! swapon "$FILE" 2>/dev/null; then
   sbagliato "il sistema non accetta $FILE come memoria di scambio." \
-            "Il file e' rimasto li' e non e' in uso. Prepara un rapporto per l'assistenza e mandalo a chi cura lo stack."
+            "Il file e' rimasto ma non e' in uso. Preparare un rapporto per l'assistenza e inviarlo ai manutentori dello stack."
 fi
-echo "  ✔ memoria di scambio accesa"
+echo "  ✔ memoria di scambio attiva"
 # perche' resti anche dopo un riavvio
 if ! grep -qE "^[[:space:]]*${FILE//\//\\/}[[:space:]]" "$FSTAB" 2>/dev/null; then
   printf '%s none swap sw 0 0\n' "$FILE" >> "$FSTAB" \
-    || sbagliato "la memoria di scambio e' accesa, ma non sono riuscito a scriverla in $FSTAB: al prossimo riavvio non ci sara'." \
-                 "Premi di nuovo questo pulsante dopo il riavvio, oppure fallo sistemare da chi cura il server."
+    || sbagliato "la memoria di scambio e' attiva, ma e' stato impossibile registrarla in $FSTAB: al prossimo riavvio non ci sara'." \
+                 "Premere di nuovo questo pulsante dopo il riavvio, oppure farlo correggere da chi gestisce il server."
   echo "  ✔ scritta in $FSTAB: resta anche dopo un riavvio"
 fi
 if printf '# Scritto da takit-stack: la memoria di scambio si usa solo quando la memoria vera sta finendo.\nvm.swappiness=10\n' > "$REGOLA" 2>/dev/null \
    && sysctl -q -p "$REGOLA" >/dev/null 2>&1; then
-  echo "  ✔ il sistema la usa solo quando serve davvero"
+  echo "  ✔ il sistema la usa solo quando necessario"
 else
-  echo "  ! non sono riuscito a dire al sistema di usarla solo quando serve: funziona lo stesso, con la regola di fabbrica"
+  echo "  ! impossibile limitarne l'uso ai soli casi necessari: funziona comunque, con la regola predefinita"
 fi
 
 echo

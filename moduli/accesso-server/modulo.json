@@ -36,7 +36,7 @@
      ],
      "consegna": {"nome": "chiave-*", "descrizione": "La chiave per entrare nel server, protetta dalla password impostata.", "minuti": 15}},
     {"id": "togli-chiave", "nome": "Rimuovi una chiave",
-     "descrizione": "Per una chiave creata qui: da adesso il server la rifiuta. Da usare se un computer o un telefono si perde. Se non ricordi il nome, scrivine uno qualunque: il risultato elenca quelle che ci sono.",
+     "descrizione": "Per una chiave creata qui: da quel momento il server la rifiuta. Da usare in caso di smarrimento di un computer o di un telefono. Se il nome non è noto, indicarne uno qualsiasi: il risultato elenca le chiavi presenti.",
      "file": "azioni/togli-chiave.sh", "argomenti": [],
      "chiede": [
        {"id": "nome", "nome": "Nome della chiave", "tipo": "nome", "descrizione": "Come è stato scritto quando è stata creata."}

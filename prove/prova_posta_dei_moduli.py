@@ -450,9 +450,9 @@ class QuandoLaPostaCambia(unittest.TestCase):
             self.assertEqual(posta.imposta(self.file, self.imp, list(righe)), 0)
             self.assertEqual(detti, ["rifai"])
             detto = uscita.getvalue()
-            self.assertIn("✔ Login unico (Authentik) e Portale di arruolamento (TAK Portal): la usano anche loro, per le loro "
-                          "email. La console ne rifà adesso l'installazione, da sola.\n"
-                          "! Per un paio di minuti il login non risponde: chi entra in quel momento riprova dopo.\n", detto)
+            self.assertIn("✔ Login unico (Authentik) e Portale di arruolamento (TAK Portal): la usano anche loro, per le proprie "
+                          "email. La console ne ripete ora automaticamente l'installazione.\n"
+                          "! Per un paio di minuti il login non risponde: chi accede in quel momento deve riprovare dopo.\n", detto)
             self.assertEqual(posta.togli_la_posta(self.file, lib.leggi_impianto(self.file)), 0)
             self.assertEqual(detti, ["rifai", "rifai"])
             self.assertIn("✔ Login unico (Authentik) e Portale di arruolamento (TAK Portal): smettono di usarla.", uscita.getvalue())
@@ -461,9 +461,9 @@ class QuandoLaPostaCambia(unittest.TestCase):
             posta.detto_dei_rifatti([("identita", "Login unico (Authentik)")])
             posta.detto_dei_rifatti([("portale", "Portale di arruolamento (TAK Portal)")], tolta=True)
         self.assertEqual(uscita.getvalue(),
-                         "✔ Login unico (Authentik): la usa anche lui, per le sue email. La console ne rifà adesso l'installazione, da sola.\n"
-                         "! Per un paio di minuti il login non risponde: chi entra in quel momento riprova dopo.\n"
-                         "✔ Portale di arruolamento (TAK Portal): smette di usarla. La console ne rifà adesso l'installazione, da sola.\n")
+                         "✔ Login unico (Authentik): la usa anche questo modulo, per le proprie email. La console ne ripete ora automaticamente l'installazione.\n"
+                         "! Per un paio di minuti il login non risponde: chi accede in quel momento deve riprovare dopo.\n"
+                         "✔ Portale di arruolamento (TAK Portal): smette di usarla. La console ne ripete ora automaticamente l'installazione.\n")
         # una prova che non parte non cambia niente, e non rifa' niente
         with mock.patch.object(posta, "rifai_chi_la_prende") as rifai, \
                 mock.patch.object(posta, "consegna", return_value=(False, "consegna non riuscita")), \

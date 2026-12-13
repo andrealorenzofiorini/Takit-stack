@@ -21,7 +21,7 @@ echo "== Preparazione"
 costruisci_il_contenitore_dei_certificati || exit 1
 echo "  ✔ pronto il contenitore che crea i certificati"
 
-echo "== Certificati di prima"
+echo "== Certificati precedenti"
 vecchi=""
 if [ -d "$FILES" ]; then
   autorita_sul_disco || true
@@ -36,7 +36,7 @@ else
 fi
 rimetti() {   # se qualcosa va male, tornano quelli di prima: il server resta com'era
   rm -rf "$FILES"
-  if [ -n "$vecchi" ]; then mv "$vecchi" "$FILES" && echo "! Ho rimesso i certificati di prima: non e' cambiato nulla."; fi
+  if [ -n "$vecchi" ]; then mv "$vecchi" "$FILES" && echo "! Certificati precedenti ripristinati: nessuna modifica."; fi
 }
 
 echo "== Autorita' e certificati"

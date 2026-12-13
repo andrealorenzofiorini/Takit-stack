@@ -18,10 +18,10 @@ esito() {   # codice, motivo
 }
 
 echo "== Caddy $V con il file dell'ingresso di questo server"
-[ -s "$TAKIT_MOTORE/Caddyfile" ] || esito 3 "manca il file dell'ingresso scritto dallo stack: premi \"Aggiorna l'installazione\" dell'ingresso"
-echo "  scarico l'immagine $IMMAGINE..."
+[ -s "$TAKIT_MOTORE/Caddyfile" ] || esito 3 "manca il file dell'ingresso scritto dallo stack: premere \"Aggiorna l'installazione\" dell'ingresso"
+echo "  download dell'immagine $IMMAGINE..."
 "$D" pull -q "$IMMAGINE" > "$TAKIT_PROVA/scarico.log" 2>&1 \
-  || esito 3 "l'immagine caddy:$V non si scarica: forse non è ancora pubblicata"
+  || esito 3 "impossibile scaricare l'immagine caddy:$V: forse non è ancora pubblicata"
 mkdir -p "$TAKIT_PROVA/dati" "$TAKIT_PROVA/config"
 # --network none: la prova non parla con nessuno; /data e /config vuoti: niente certificati veri dentro la prova
 "$D" run --rm --network none \

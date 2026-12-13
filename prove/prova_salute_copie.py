@@ -270,8 +270,8 @@ class Posta(Banco):
         self.assertEqual(len(self.posta.arrivate), 1)
         self.assertIn("Subject: takit esempio.org: email di prova", self.posta.arrivate[0])
         # dice anche con quali impostazioni l'ha mandata (senza segreti)
-        self.assertIn("Parte da: takit@esempio.org", testo)
-        self.assertIn("Arriva a: anna@esempio.org", testo)
+        self.assertIn("Mittente: takit@esempio.org", testo)
+        self.assertIn("Destinatari: anna@esempio.org", testo)
         self.assertEqual(self.zitto(posta.main, ["stato", "--impianto", self.file_impianto])[0], 0)
 
     def test_se_il_fornitore_non_risponde_si_dice(self):
@@ -364,16 +364,16 @@ class Copie(Banco):
         self.assertEqual((voce["nome"], voce["stato"], voce["file"], voce["perche"]), ("certificati", "copiato", 0, ""))
         codice, testo = self.zitto(copie.verifica, imp)
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ carte: certificati (vuoto: sul server non c'era ancora niente)", testo)
+        self.assertIn("✔ carte: certificati (vuoto: sul server non c'erano ancora dati)", testo)
         self.assertNotIn("NON c'è nella copia", testo)
         self.assertNotIn("ERRORE", testo)
         self.assertEqual(self.zitto(copie.stato, imp)[0], 0)
         # dentro il collaudo la verifica non ripete che manca l'archivio fuori: lo ha appena detto la copia
-        self.assertIn("Non c'è un archivio fuori dal server", testo)
+        self.assertIn("Nessun archivio esterno", testo)
         with mock.patch.dict(os.environ, {"TAKIT_COLLAUDO": "1"}):
             codice, testo = self.zitto(copie.verifica, imp)
         self.assertEqual(codice, 0, testo)
-        self.assertNotIn("Non c'è un archivio fuori dal server", testo)
+        self.assertNotIn("Nessun archivio esterno", testo)
 
     def test_la_copia_e_cifrata(self):
         imp = self.prepara_dati()
@@ -391,7 +391,7 @@ class Copie(Banco):
         shutil.rmtree(os.path.join(self.dati, "carte", "certs"))
         codice, testo = self.zitto(copie.fai_copia, imp)
         self.assertEqual(codice, 1)
-        self.assertIn("INCOMPLETA", testo)
+        self.assertIn("INCOMPLETO", testo)
         self.assertIn("carte: certificati", testo)
         self.assertEqual(len(self.posta.arrivate), 1)
         self.assertIn("carte: certificati", self.posta.arrivate[0])
@@ -463,7 +463,7 @@ class ModuliVeri(Banco):
         # i loro dati: su un impianto senza moduli installati la copia e' completa
         self.assertEqual(copia["codice"], 0, copia["uscita"])
         self.assertNotIn("INCOMPLETA", copia["uscita"])
-        self.assertIn("fatta", copia["uscita"])
+        self.assertIn("eseguito", copia["uscita"])
         self.assertNotIn(CHIAVE, copia["uscita"])
         stato = c.genera_stato(imp)
         salute_di = {m["id"]: m["salute"]["tipo"] for m in stato["moduli"]}

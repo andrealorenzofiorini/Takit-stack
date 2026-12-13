@@ -197,8 +197,8 @@ class StessoServer(Banco):
         self.assertEqual(fatto[-1], ("ingresso", "restart"))
         self.assertFalse(os.path.exists(imp.p(*salute.PAUSA)), "la pausa degli avvisi messa dal ripristino si toglie")
         breve = in_breve(testo)
-        self.assertTrue(breve[0].startswith(f"✔ Rimesso il backup {ripristino.nome_corto(nome)}"), breve)
-        self.assertTrue(any("backup di com'era" in r for r in breve), breve)
+        self.assertTrue(breve[0].startswith(f"✔ Ripristinato il backup {ripristino.nome_corto(nome)}"), breve)
+        self.assertTrue(any("Backup preliminare dello stato precedente" in r for r in breve), breve)
         self.assertNotIn(CHIAVE, testo)
         self.assertNotIn("== In breve\n✔ Ingresso", testo, "le righe In breve del motore stanno rientrate")
 
@@ -220,7 +220,7 @@ class StessoServer(Banco):
         self.assertEqual(viste, ["ingresso", "identita"])
         self.assertIn("== Controllo finale\n  ✔ Ingresso", testo)
         breve = in_breve(testo)
-        self.assertTrue(any(r.startswith("ERRORE: ") and "alla fine del ripristino non risponde: il database non risponde da dentro"
+        self.assertTrue(any(r.startswith("ERRORE: ") and "al termine del ripristino non risponde: il database non risponde da dentro"
                             in r for r in breve), breve)
         self.assertTrue(breve[0].startswith("ERRORE: "), "la prima riga è quella che conta")
         self.assertTrue(any("\"Riavvia\"" in r for r in breve), breve)
@@ -242,7 +242,7 @@ class StessoServer(Banco):
         codice, testo = self.rimetti(file, chiave="un-altra-chiave-lunga-abbastanza-99")
         self.assertEqual(codice, 2, testo)
         self.assertIn("non apre questo backup", testo)
-        self.assertIn("Non ho toccato niente", testo)
+        self.assertIn("Nessuna modifica", testo)
         self.assertEqual(leggi(os.path.join(imp.dati, "identita", "db-finto.txt")), "utenti: anna, bruno\n")
         self.assertEqual(len(copie.copie_presenti(imp)), 1, "nessun backup di prima: non si e' cominciato")
 
@@ -365,7 +365,7 @@ class Rifiuti(Banco):
         codice, testo = self.rimetti(file)
         self.assertEqual(codice, 2, testo)
         self.assertIn(attesa, testo)
-        self.assertIn("Non ho toccato niente", testo)
+        self.assertIn("Nessuna modifica", testo)
         self.assertEqual(self.docker_ha_fatto(), [])
         self.assertEqual(len(copie.copie_presenti(imp)), 1)
         self.assertEqual(leggi(os.path.join(imp.dati, "identita", "db-finto.txt")), "utenti: anna, bruno\n")
@@ -375,7 +375,7 @@ class Rifiuti(Banco):
         self.prova_rifiuto(lambda inv: inv.update(dominio="altro.esempio.org"), "è del server altro.esempio.org")
 
     def test_un_backup_di_prima_della_alfa_23(self):
-        self.prova_rifiuto(lambda inv: inv.update(formato=1), "non sapeva ancora rimettere i backup")
+        self.prova_rifiuto(lambda inv: inv.update(formato=1), "non supportava ancora il ripristino dei backup")
 
     def test_un_backup_incompleto(self):
         def incompleto(inv):
@@ -385,10 +385,10 @@ class Rifiuti(Banco):
         self.assertIn("identita: database", testo)
 
     def test_un_backup_fatto_con_uno_stack_piu_nuovo(self):
-        self.prova_rifiuto(lambda inv: inv["stack"].update(versione="2.0.0-alfa.40"), "prima aggiorna lo stack")
+        self.prova_rifiuto(lambda inv: inv["stack"].update(versione="2.0.0-alfa.40"), "prima aggiornare lo stack")
 
     def test_un_backup_senza_moduli(self):
-        self.prova_rifiuto(lambda inv: inv.update(installati={}), "non contiene nessun modulo installato")
+        self.prova_rifiuto(lambda inv: inv.update(installati={}), "non contiene alcun modulo installato")
 
     def test_un_modulo_che_lo_stack_non_conosce(self):
         self.prova_rifiuto(lambda inv: inv["installati"].update(radar={"versione": "", "acceso": True}),
@@ -397,7 +397,7 @@ class Rifiuti(Banco):
     def test_poco_spazio(self):
         uso = namedtuple("uso", "total used free")(1, 1, 1000)
         with unittest.mock.patch.object(ripristino.shutil, "disk_usage", return_value=uso):
-            self.prova_rifiuto(lambda inv: None, "c'è poco spazio")
+            self.prova_rifiuto(lambda inv: None, "spazio insufficiente")
 
     def test_un_dato_esportato_che_la_scheda_non_sa_rimettere(self):
         file, imp = self.server()
@@ -409,7 +409,7 @@ class Rifiuti(Banco):
         scrivi(scheda, json.dumps(m))
         codice, testo = self.rimetti(file)
         self.assertEqual(codice, 2, testo)
-        self.assertIn("la scheda non dice come si rimette \"database\"", testo)
+        self.assertIn("la scheda non indica come si ripristina \"database\"", testo)
 
 
 class ServerNuovo(Banco):
@@ -439,7 +439,7 @@ class ServerNuovo(Banco):
         self.assertIn("1.5 (quella del backup)", testo)
         self.assertEqual(lib.leggi_json(imp2.p(*lib.RISPOSTE)), {"identita": {"organizzazione": "CNSAS"}})
         self.assertEqual(len(copie.copie_presenti(imp2)), 1, "su un server vuoto non c'e' niente da salvare prima")
-        self.assertTrue(any("chiave che hai scritto" in r for r in testo.split("\n")))
+        self.assertTrue(any("chiave inserita" in r for r in testo.split("\n")))
         # dopo, il server nuovo fa backup che si aprono con la chiave conservata
         nuovo = self.backup(lib.leggi_impianto(file2))
         self.assertIsNone(copie.apri(os.path.join(imp2.copie["cartella"], nuovo),
@@ -505,7 +505,7 @@ class CopieDopoIlRipristino(Banco):
         file, imp = self.server()
         codice, testo = zitto(copie.fai_copia, imp, True)
         self.assertEqual(codice, 0)
-        self.assertIn("non è ancora installato nessun modulo", testo)
+        self.assertIn("non è ancora installato alcun modulo", testo)
         self.assertEqual(copie.copie_presenti(imp), [])
         self.assertEqual(zitto(copie.stato, imp)[0], 0, "il controllo del modulo non si lamenta di niente")
 
@@ -581,7 +581,7 @@ class DallaConsole(unittest.TestCase):
                                           "azione": "rimetti", "campi": {"quale": "ultimo", "chiave": CHIAVE}})
         self.assertEqual(visto["attesa"], 90 * 60)
         self.assertEqual(esito["codice"], 2, esito["uscita"])
-        self.assertIn("non contiene nessun modulo installato", esito["uscita"])
+        self.assertIn("non contiene alcun modulo installato", esito["uscita"])
         self.assertNotIn(CHIAVE, esito["uscita"])
         elenco = c.esegui_lavoro(imp, {"tipo": "azione", "id": "00000000000000ab", "utente": "anna", "modulo": "copie",
                                        "azione": "elenco"})
@@ -628,7 +628,7 @@ class ReteRadio(unittest.TestCase):
                            env=dict(os.environ, TAKIT_COPIA_CARTELLA=copia, TAKIT_PROVA_RADICE=radice),
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 1)
-        self.assertIn("contiene altro", r.stdout)
+        self.assertIn("contiene altri file", r.stdout)
         self.assertEqual(leggi(os.path.join(radice, "etc/mesh2tak-rete/registro.json")), "{}")
 
 

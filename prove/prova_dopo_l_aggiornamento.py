@@ -255,13 +255,13 @@ class Messaggi(unittest.TestCase):
     def test_il_risultato_di_aggiorna_lo_stack_non_chiede_piu_di_premere(self):
         with open(os.path.join(RADICE, "moduli", "sistema", "azioni", "aggiorna-stack.sh"), encoding="utf-8") as f:
             t = f.read()
-        self.assertIn("La console rifa' da sola la loro installazione, una dopo l'altra, appena ripartita", t)
+        self.assertIn("La console ne ripete automaticamente l'installazione, una dopo l'altra, appena riavviata", t)
         self.assertNotIn("Premi \\\"Aggiorna l'installazione\\\" per ognuno", t)
         self.assertIn('installati[mid].get("acceso")', t)                  # quelli spenti si rifanno quando si riaccendono
         with open(os.path.join(RADICE, "aggiorna.sh"), encoding="utf-8") as f:
             a = f.read()
         self.assertIn("systemctl start --no-block takit-console-lavori.service", a)
-        self.assertIn("la console rifà da sola la sua installazione, subito dopo", a)
+        self.assertIn("la console ne ripete automaticamente l'installazione subito dopo", a)
 
 
 if __name__ == "__main__":

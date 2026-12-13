@@ -3,7 +3,7 @@
   "id": "portale",
   "nome": "Portale di arruolamento (TAK Portal)",
   "icona": "persone",
-  "descrizione": "Dove un volontario chiede l'accesso, un responsabile lo approva e arriva il QR. Gestisce utenti, gruppi, agenzie e nominativi: è l'unico posto da cui si creano.",
+  "descrizione": "Il volontario richiede l'accesso, un responsabile lo approva e il volontario riceve il QR. Gestisce utenti, gruppi, agenzie e nominativi: è l'unico punto da cui si creano.",
   "tipo": "servizio",
   "stato": "in-lavorazione",
   "origine": {"progetto": "TAK Portal", "indirizzo": "https://github.com/ValleyTacticalSolutions/TAK-Portal", "licenza": "AGPL-3.0", "uso": "sorgente-ufficiale"},

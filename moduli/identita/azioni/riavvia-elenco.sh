@@ -15,14 +15,14 @@ if ! "$D" inspect "$LOGIN" >/dev/null 2>&1; then
   echo "ERRORE: il login non e' acceso: prima va acceso lui (pagina del login, \"Riaccendi\")."
   exit 1
 fi
-echo "  faccio ripartire l'elenco: dimentica tutto e rilegge le sue impostazioni..."
+echo "  riavvio dell'elenco: azzera lo stato e rilegge le sue impostazioni..."
 codice=0
 riavvia_l_elenco || codice=1
 echo
 echo "== In breve"
 racconta_l_elenco
 if [ "$codice" -ne 0 ]; then
-  echo "  Dopo la ripartenza l'elenco non e' pronto. Se resta cosi', nella pagina della Console premi"
-  echo "  \"Prepara un rapporto per l'assistenza\" e manda il file a chi cura lo stack."
+  echo "  Dopo il riavvio l'elenco non e' pronto. Se la situazione non cambia, nella pagina Sistema premere"
+  echo "  \"Prepara un rapporto per l'assistenza\" e inviare il file ai manutentori dello stack."
 fi
 exit "$codice"

@@ -141,7 +141,7 @@ def soggetto(utente: str, voci: List[Tuple[str, str]]) -> str:
         return v.replace("\\", "\\\\").replace("/", "\\/")
     for nome, valore in voci:
         if not re.match(r"^[A-Za-z]{1,12}$", nome) or not valore or not valore.isprintable():
-            raise NonRiesce(f"il TAK Server chiede nel certificato una voce che non so scrivere ({pulito(nome, 20)})")
+            raise NonRiesce(f"il TAK Server richiede nel certificato una voce non supportata ({pulito(nome, 20)})")
     return "".join(f"/{nome}={protetto(valore)}" for nome, valore in voci) + f"/CN={protetto(utente)}"
 
 
@@ -166,7 +166,7 @@ def togli_il_certificato(nome: str, contesto: ssl.SSLContext, utente: str, dispo
         miei = [c.get("id") for c in (json.loads(corpo.decode("utf-8", "replace")).get("data") or [])
                 if isinstance(c, dict) and c.get("clientUid") == dispositivo and isinstance(c.get("id"), int)]
         if not miei:
-            return "nell'elenco dei certificati dell'utente non trovo quello di prova"
+            return "nell'elenco dei certificati dell'utente manca quello di prova"
         codice, _ = domanda(nome, PORTA_DISPOSITIVI, contesto, "DELETE",
                             "/Marti/api/certadmin/cert/delete/" + ",".join(str(i) for i in miei))
         return "" if codice == 200 else f"alla richiesta di toglierlo il TAK Server ha risposto {codice}"
@@ -193,13 +193,13 @@ def prova(nome: str, autorita: str, utente: str, parola: str, dispositivo: str, 
         except ssl.SSLCertVerificationError:
             raise NonRiesce("sulla porta dell'arruolamento il TAK Server presenta un certificato che non e' ne' pubblico ne' della sua autorita'")
         breve.append(f"! Sulla porta dell'arruolamento ({PORTA_ARRUOLAMENTO}) non c'e' un certificato pubblico valido per {nome}: "
-                     "con il collegamento rapido un telefono non si fiderebbe. Premi \"Aggiorna il certificato pubblico dell'arruolamento\".")
-        passi.append("  - Perche' il certificato della porta dell'arruolamento non va bene: " + pulito(getattr(e, "verify_message", "") or e) + ".")
+                     "con il collegamento rapido un telefono non lo considererebbe affidabile. Premere \"Aggiorna il certificato pubblico dell'arruolamento\".")
+        passi.append("  - Perche' il certificato della porta dell'arruolamento non e' valido: " + pulito(getattr(e, "verify_message", "") or e) + ".")
     if codice == 401:
         breve.append(f"ERRORE: il TAK Server non accetta nome e password di \"{utente}\".")
-        breve.append("  - la password non e' quella dell'utente, oppure il nome e' scritto diverso da come lo mostra il portale;")
-        breve.append("  - se l'utente e' stato creato o cambiato da meno di un minuto, riprova: l'elenco del login si aggiorna ogni minuto;")
-        breve.append("  - se e' giusto tutto, premi \"Controlla l'elenco di utenti e gruppi\" nella pagina del login.")
+        breve.append("  - la password non e' quella dell'utente, oppure il nome e' scritto diversamente da come lo mostra il portale;")
+        breve.append("  - se l'utente e' stato creato o modificato da meno di un minuto, riprovare: l'elenco del login si aggiorna ogni minuto;")
+        breve.append("  - se tutto e' corretto, premere \"Controlla l'elenco di utenti e gruppi\" nella pagina del login.")
         return False
     if codice != 200:
         breve.append(f"ERRORE: alla prima domanda, con nome e password di \"{utente}\", il TAK Server ha risposto {codice} invece di 200.")
@@ -240,9 +240,9 @@ def prova(nome: str, autorita: str, utente: str, parola: str, dispositivo: str, 
         da_chi = next((re.search(r"CN=([^,]+)", r).group(1) for r in righe if r.startswith("issuer=") and "CN=" in r), "?")
         fino = next((r.split("=", 1)[1].strip() for r in righe if r.startswith("notAfter=")), "")
         scade = datetime.strptime(fino, "%b %d %H:%M:%S %Y %Z").strftime("%d/%m/%Y")
-        breve.append(f"✔ Gli firma il certificato: lo firma \"{pulito(da_chi, 60)}\", vale fino al {scade}.")
+        breve.append(f"✔ Il TAK Server firma il certificato: firmato da \"{pulito(da_chi, 60)}\", valido fino al {scade}.")
     except (NonRiesce, ValueError):
-        breve.append("✔ Gli firma il certificato.")
+        breve.append("✔ Il TAK Server firma il certificato.")
 
     # ---- 3. con quel certificato, i canali
     try:
@@ -254,8 +254,8 @@ def prova(nome: str, autorita: str, utente: str, parola: str, dispositivo: str, 
                      + pulito(getattr(e, "reason", None) or e) + ".")
         return False
     if codice in (401, 403):
-        breve.append(f"ERRORE: con il certificato appena firmato il TAK Server risponde {codice}: l'utente entra ma non ha diritto a niente.")
-        breve.append("  Di solito vuol dire che non e' in nessun gruppo che il TAK Server usa come canale: nel portale, mettilo in un gruppo.")
+        breve.append(f"ERRORE: con il certificato appena firmato il TAK Server risponde {codice}: l'utente entra ma non ha alcun diritto.")
+        breve.append("  Di solito significa che non e' in alcun gruppo usato dal TAK Server come canale: nel portale, inserirlo in un gruppo.")
         return False
     if codice != 200:
         breve.append(f"ERRORE: alla domanda sui canali il TAK Server ha risposto {codice} invece di 200.")
@@ -263,19 +263,19 @@ def prova(nome: str, autorita: str, utente: str, parola: str, dispositivo: str, 
     try:
         canali = canali_dalla_risposta(corpo)
     except (ValueError, AttributeError):
-        raise NonRiesce("il TAK Server ha risposto qualcosa che non capisco alla domanda sui canali")
+        raise NonRiesce("il TAK Server ha dato una risposta non riconosciuta alla domanda sui canali")
     passi.append(f"  - Porta dei dispositivi ({PORTA_DISPOSITIVI}): il TAK Server accetta il certificato appena firmato.")
     if not canali:
-        breve.append("! Il TAK Server lo fa entrare ma non gli da' nessun canale: un dispositivo si collegherebbe senza vedere nessuno.")
-        breve.append("  Nel portale, metti l'utente in un gruppo; dopo un minuto riprova.")
+        breve.append("! Il TAK Server lo fa entrare ma non gli assegna alcun canale: un dispositivo si collegherebbe senza vedere nessuno.")
+        breve.append("  Nel portale, inserire l'utente in un gruppo; dopo un minuto riprovare.")
         return False
-    breve.append("✔ Canali che gli da': " + ", ".join(pulito(c, 60) for c in canali) + ".")
+    breve.append("✔ Canali assegnati: " + ", ".join(pulito(c, 60) for c in canali) + ".")
     return True
 
 
 def main() -> int:
     if len(sys.argv) != 5:
-        print("ERRORE: prova-arruolamento.py va lanciato dalla console.")
+        print("ERRORE: prova-arruolamento.py va avviato dalla console.")
         return 2
     nome, autorita, cert_moduli, chiave_moduli = sys.argv[1:]
     utente, parola = os.environ.get("U", ""), os.environ.get("P", "")
@@ -300,12 +300,12 @@ def main() -> int:
                 difetto = togli_il_certificato(nome, contesto_privato(autorita, cert_moduli, chiave_moduli, os.environ.get("PS", "")),
                                                utente, dispositivo)
             except (OSError, ssl.SSLError) as e:
-                difetto = "non leggo il certificato dei moduli (" + pulito(getattr(e, "reason", None) or e) + ")"
+                difetto = "impossibile leggere il certificato dei moduli (" + pulito(getattr(e, "reason", None) or e) + ")"
             if difetto:
                 breve.append(f"! Il certificato di prova e' rimasto nell'elenco del TAK Server: {difetto}. La sua chiave e' stata "
-                             f"cancellata, quindi nessuno puo' usarlo. Nella pagina di amministrazione si riconosce dal dispositivo \"{dispositivo}\".")
+                             f"eliminata, quindi nessuno puo' usarlo. Nella pagina di amministrazione si riconosce dal dispositivo \"{dispositivo}\".")
             else:
-                breve.append("✔ Non resta nulla: il certificato di prova e' stato tolto dal TAK Server e la sua chiave cancellata.")
+                breve.append("✔ Nessun residuo: il certificato di prova e' stato rimosso dal TAK Server e la sua chiave eliminata.")
     finally:
         shutil.rmtree(cartella, ignore_errors=True)
     print("== In breve")

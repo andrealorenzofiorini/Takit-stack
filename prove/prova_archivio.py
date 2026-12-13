@@ -147,7 +147,7 @@ class Archivio(Banco):
         imp = self.con_dati()
         codice, testo, imp = self.imposta(imp)
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ Archivio impostato e provato: contenitore takit-lab-backup su conto.r2.cloudflarestorage.com", testo)
+        self.assertIn("✔ Archivio configurato e provato: contenitore takit-lab-backup su conto.r2.cloudflarestorage.com", testo)
         self.assertEqual(imp.copie["archivio"], {"indirizzo": "https://conto.r2.cloudflarestorage.com", "contenitore": CONTENITORE})
         self.assertEqual((imp.copie["cartella"], imp.copie["tieni"]), (self.arrivo, 2))          # il resto delle copie resta com'era
         segreti = lib.leggi_segreti(imp)
@@ -164,7 +164,7 @@ class Archivio(Banco):
         codice, testo, _ = self.imposta(imp)
         self.assertEqual(codice, 1)
         self.assertIn("il token non ha il permesso", testo)
-        self.assertIn("Non ho cambiato niente: i backup restano solo su questo server.", testo)
+        self.assertIn("Nessuna modifica: i backup restano solo su questo server.", testo)
         self.s3.rifiuta, self.s3.chiave_id = set(), "UN-ALTRO-ID"
         codice, testo, _ = self.imposta(imp)
         self.assertEqual(codice, 1)
@@ -173,10 +173,10 @@ class Archivio(Banco):
 
     def test_i_dati_sbagliati_si_fermano_prima_di_chiedere_qualcosa(self):
         imp = self.con_dati()
-        for sbagliate, frase in (([RIGHE[0] + "/takit-lab-backup"] + RIGHE[1:], "senza niente dopo"),
+        for sbagliate, frase in (([RIGHE[0] + "/takit-lab-backup"] + RIGHE[1:], "senza altro dopo"),
                                  ([RIGHE[0], "Takit Backup"] + RIGHE[2:], "Nome del contenitore"),
                                  (RIGHE[:3] + ["con'apice"], "Chiave segreta"),
-                                 (RIGHE[:2], "mancano dei dati")):
+                                 (RIGHE[:2], "dati mancanti")):
             codice, testo, _ = self.imposta(imp, sbagliate)
             self.assertNotEqual(codice, 0, sbagliate)
             self.assertIn(frase, testo)
@@ -191,7 +191,7 @@ class Archivio(Banco):
         self.s3.rifiuta = {"DELETE"}
         codice, testo, imp = self.imposta(imp)
         self.assertEqual(codice, 0, testo)
-        self.assertIn("può scrivere ma non cancellare", testo)
+        self.assertIn("può scrivere ma non eliminare", testo)
         self.assertIn(copie.PROVA_ARCHIVIO, self.s3.oggetti)
 
     def test_ogni_server_nella_sua_cartella_e_ne_restano_le_ultime_trenta(self):
@@ -203,14 +203,14 @@ class Archivio(Banco):
             self.s3.oggetti[n] = b"vecchia"
         codice, testo = self.zitto(copie.fai_copia, imp)
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ Copia mandata anche fuori dal server.", testo)
+        self.assertIn("✔ Backup inviato anche all'archivio esterno.", testo)
         nostre = sorted(n for n in self.s3.oggetti if n.startswith("copie/esempio.org/takit-"))
         self.assertEqual(len(nostre), copie.TIENI_FUORI)
         self.assertEqual(nostre[-1], "copie/esempio.org/" + copie.copie_presenti(imp)[-1])           # la nuova c'e'
         self.assertNotIn(vecchie[0], self.s3.oggetti)
         for n in altre:                                       # quello che non e' una copia di questo server non si tocca
             self.assertIn(n, self.s3.oggetti)
-        self.assertEqual(lib.leggi_json(imp.p(*copie.FILE))["fuori"], "mandata anche fuori dal server")
+        self.assertEqual(lib.leggi_json(imp.p(*copie.FILE))["fuori"], "inviato anche all'archivio esterno")
 
     def test_la_verifica_riscarica_la_copia_fuori_e_la_riapre(self):
         imp = self.con_dati()
@@ -218,25 +218,25 @@ class Archivio(Banco):
         self.assertEqual(self.zitto(copie.fai_copia, imp)[0], 0)
         codice, testo = self.zitto(copie.verifica, imp)
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ Anche la copia fuori dal server più recente", testo)
-        self.assertIn("è stata scaricata, si riapre ed è completa", testo)
+        self.assertIn("✔ Anche il backup più recente dell'archivio esterno", testo)
+        self.assertIn("è stato scaricato, si apre ed è completo", testo)
         fuori = next(n for n in self.s3.oggetti if n.startswith("copie/esempio.org/"))
         self.s3.oggetti[fuori] = b"rovinata"                  # quella fuori non si riapre: e' un errore, anche se qui va tutto bene
         codice, testo = self.zitto(copie.verifica, imp)
         self.assertEqual(codice, 1)
-        self.assertIn("✔ La copia takit-", testo)
-        self.assertIn("ERRORE: la copia fuori dal server takit-", testo)
+        self.assertIn("✔ Il backup takit-", testo)
+        self.assertIn("ERRORE: backup nell'archivio esterno takit-", testo)
         del self.s3.oggetti[fuori]
         codice, testo = self.zitto(copie.verifica, imp)
         self.assertEqual(codice, 1)
-        self.assertIn("nell'archivio non c'è nessuna copia di questo server", testo)
+        self.assertIn("nell'archivio non c'è alcun backup di questo server", testo)
 
     def test_senza_archivio_la_verifica_lo_ricorda(self):
         imp = self.con_dati()
         self.assertEqual(self.zitto(copie.fai_copia, imp)[0], 0)
         codice, testo = self.zitto(copie.verifica, imp)
         self.assertEqual(codice, 0, testo)
-        self.assertIn("! Non c'è un archivio fuori dal server", testo)
+        self.assertIn("! Nessun archivio esterno", testo)
 
     def test_la_chiave_si_scarica_e_poi_non_si_ricorda_piu(self):
         imp = self.con_dati()

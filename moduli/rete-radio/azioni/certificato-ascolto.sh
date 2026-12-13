@@ -35,10 +35,10 @@ PROGRAMMA=${TAKIT_PROVA_RETE_RADIO:-/opt/mesh2tak-rete/rete_meshtastic.py}
 IFS= read -r CANALE || true
 fine() { echo; echo "== In breve"; echo "ERRORE: $1"; shift; for r in "$@"; do echo "  $r"; done; exit 1; }
 
-[ -f "$PROGRAMMA" ] || fine "la rete radio non è installata su questo server: premi \"Installa\"."
+[ -f "$PROGRAMMA" ] || fine "la rete radio non è installata su questo server: premere \"Installa\"."
 grep -q '"certificato-convertitore"' "$PROGRAMMA" \
-  || fine "la rete radio installata non sa ancora convertire i dati dei gateway: serve mesh2tak 1.23.0 o successiva." \
-          "Aggiornala dalla sua pagina (\"Aggiorna il server\") e premi di nuovo."
+  || fine "la rete radio installata non supporta ancora la conversione dei dati dei gateway: serve mesh2tak 1.23.0 o successiva." \
+          "Aggiornarla dalla sua pagina (\"Aggiorna il server\") e premere di nuovo."
 canali_scritti "${CANALE:-}" || fine "$PROGRAMMA_DIFETTO" \
   "Per un gruppo del portale che si chiama \"tak_Squadra\" il canale è \"Squadra\"."
 CANALE=$(printf '%s, ' "${CANALI_LETTI[@]}"); CANALE=${CANALE%, }
@@ -49,27 +49,27 @@ else
 fi
 command -v openssl >/dev/null 2>&1 || fine "su questo server manca openssl."
 "$D" inspect "$SERVER" >/dev/null 2>&1 || fine "il TAK Server non è acceso: prima va acceso dalla sua pagina."
-[ -s "$FILES/ca.pem" ] || fine "non trovo l'autorità del TAK Server: il TAK Server è installato?"
+[ -s "$FILES/ca.pem" ] || fine "autorità del TAK Server non trovata: il TAK Server è installato?"
 
 echo "== Certificato per convertire i dati dei gateway (programma \"$NOME\")"
 if certificato_del_programma_presente "$NOME" && [ -f "$PROGRAMMI/$NOME" ]; then
   prima=$(head -n 1 "$PROGRAMMI/$NOME" 2>/dev/null)
   if [ -n "$prima" ] && [ "$prima" != "$CANALE" ] && [ ! -f "$PROGRAMMI/$NOME.tolto" ]; then
-    echo "  il programma esiste già, in \"$(printf '%s' "$prima" | sed 's/, /", "/g')\": cambio i canali e ridò il certificato alla rete radio"
+    echo "  il programma esiste già, in \"$(printf '%s' "$prima" | sed 's/, /", "/g')\": aggiornamento dei canali e nuova consegna del certificato alla rete radio"
   else
-    echo "  il programma esiste già: gli rimetto i canali e ridò il certificato alla rete radio"
+    echo "  il programma esiste già: ripristino dei canali e nuova consegna del certificato alla rete radio"
   fi
 fi
 crea_il_programma "$NOME" || fine "$PROGRAMMA_DIFETTO"
-echo "  lo registro nel TAK Server, $DOVE: scrive e legge..."
+echo "  registrazione nel TAK Server, $DOVE: scrive e legge..."
 registra_il_programma "$NOME" "$CANALE" entrambi rete-radio || fine "$PROGRAMMA_DIFETTO" \
-  "Premi di nuovo il pulsante: il certificato c'è già, riprova solo la registrazione."
+  "Premere di nuovo il pulsante: il certificato è già presente, viene ripetuta solo la registrazione."
 
-echo "  lo passo alla rete radio..."
-tmp=$(mktemp -d) || fine "non riesco a preparare i file per la rete radio."
+echo "  consegna alla rete radio..."
+tmp=$(mktemp -d) || fine "impossibile preparare i file per la rete radio."
 trap 'rm -rf "$tmp"' EXIT
 if ! VECCHIA="$PASS_CERT" openssl pkey -in "$FILES/$NOME.key" -passin env:VECCHIA -out "$tmp/$NOME.key" 2>/dev/null; then
-  fine "non riesco a togliere la password alla chiave del programma."
+  fine "impossibile rimuovere la password dalla chiave del programma."
 fi
 openssl x509 -in "$FILES/$NOME.pem" -out "$tmp/$NOME.pem" 2>/dev/null || fine "il certificato del programma non si legge."
 cat "$FILES/ca.pem" > "$tmp/ca.pem"
@@ -80,7 +80,7 @@ if [ -z "$chiave" ] || [ "$chiave" != "$certificato" ]; then
   fine "la chiave non corrisponde al certificato del programma: non lo do alla rete radio."
 fi
 printf 'Server: %s\nPort: 8089\n' "$NOME_SERVER" > "$tmp/README.txt"
-python3 - "$tmp" "$NOME" <<'FINE_PY' || fine "non riesco a preparare il pacchetto per la rete radio."
+python3 - "$tmp" "$NOME" <<'FINE_PY' || fine "impossibile preparare il pacchetto per la rete radio."
 import os, sys, zipfile
 cartella, nome = sys.argv[1:3]
 with zipfile.ZipFile(os.path.join(cartella, "ascolto-integration.zip"), "w") as z:

@@ -3,7 +3,7 @@
   "id": "copie",
   "nome": "Backup",
   "icona": "archivio",
-  "descrizione": "Ogni notte copia i dati di tutti i moduli (utenti, certificati, database), li cifra e li mette al sicuro, anche fuori dal server. Se a una copia manca qualcosa lo dice con un'email. La chiave che cifra le copie va conservata anche fuori dal server: senza, non si riaprono.",
+  "descrizione": "Ogni notte esegue il backup dei dati di tutti i moduli (utenti, certificati, database), lo cifra e lo conserva, anche fuori dal server. Se un backup è incompleto invia un'email. La chiave di cifratura dei backup va conservata anche fuori dal server: senza, i backup non si possono aprire.",
   "tipo": "strumento",
   "stato": "in-lavorazione",
   "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno"},

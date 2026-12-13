@@ -163,7 +163,7 @@ class Ingresso(Banco):
 
     def test_quando_la_prova_non_si_puo_fare_lo_dice_e_non_giudica(self):
         self.scrivi("scarico-fallisce")
-        self.assertEqual(self.lancia("2.12.0", "2.11.9")[:2], (3, "l'immagine caddy:2.12.0 non si scarica: forse non è ancora pubblicata"))
+        self.assertEqual(self.lancia("2.12.0", "2.11.9")[:2], (3, "impossibile scaricare l'immagine caddy:2.12.0: forse non è ancora pubblicata"))
         os.unlink(os.path.join(self.base, "scarico-fallisce"))
         self.scrivi("codice", "125")
         self.assertEqual(self.lancia("2.12.0", "2.11.9")[:2], (3, "Docker non è riuscito a lanciare la prova (codice 125)"))
@@ -186,24 +186,24 @@ class Login(Banco):
     # ---- le regole: il controllo leggero, che parte da solo
     def test_le_correzioni_della_versione_in_uso_sono_compatibili_senza_chiedere_niente_a_nessuno(self):
         codice, esito, _ = self.regola("2026.8.7", "2026.8.6")
-        self.assertEqual((codice, esito), (0, "correzione della 2026.8 in uso: nelle correzioni Authentik mette solo riparazioni"))
+        self.assertEqual((codice, esito), (0, "correzione della 2026.8 in uso: le correzioni di Authentik contengono solo riparazioni"))
         self.assertEqual((self.registro(), GitHubFinto.chieste), ("", []))      # niente Docker, niente rete
 
     def test_una_versione_principale_nuova_e_da_verificare(self):
         codice, esito, _ = self.regola("2026.11.0", "2026.8.6")
         self.assertEqual(codice, 4)
-        self.assertEqual(esito, "è una versione principale nuova: può cambiare quello che lo stack usa")
+        self.assertEqual(esito, "è una nuova versione principale: può modificare le funzioni usate dallo stack")
         self.assertEqual(self.registro(), "")
         self.assertEqual(GitHubFinto.chieste, ["/repos/goauthentik/authentik/releases?per_page=100"])
         # gia' verificata da chi cura lo stack: le sue correzioni sono compatibili
         GitHubFinto.rilasci.append({"tag_name": "version/2026.11.3", "draft": False, "prerelease": False})
         codice, esito, _ = self.regola("2026.11.3", "2026.8.6", provata="2026.11.1")
-        self.assertEqual((codice, esito), (0, "la versione principale 2026.11 è già verificata da chi cura lo stack e questa è "
+        self.assertEqual((codice, esito), (0, "la versione principale 2026.11 è già stata verificata dai manutentori dello stack e questa è "
                                               "una sua correzione"))
 
     def test_si_sale_una_versione_principale_alla_volta(self):
         codice, esito, _ = self.regola("2026.11.0", "2026.5.2")
-        self.assertEqual((codice, esito), (1, "dalla 2026.5.2 alla 2026.11.0 si salta la 2026.8: Authentik si aggiorna una "
+        self.assertEqual((codice, esito), (1, "dalla 2026.5.2 alla 2026.11.0 verrebbe saltata la 2026.8: Authentik si aggiorna una "
                                               "versione principale alla volta"))
         self.assertEqual(self.registro(), "")                             # nemmeno un'immagine scaricata
         # quali principali sono uscite lo dice l'elenco dei rilasci, non un calendario: se Authentik cambia ritmo
@@ -213,9 +213,9 @@ class Login(Banco):
 
     def test_senza_l_elenco_dei_rilasci_non_giudica(self):
         codice, esito, _ = self.regola("2026.11.0", "2026.8.6", TAKIT_GITHUB="http://127.0.0.1:1")
-        self.assertEqual((codice, esito), (3, "l'elenco dei rilasci di Authentik non si legge (URLError)"))
+        self.assertEqual((codice, esito), (3, "elenco dei rilasci di Authentik non leggibile (URLError)"))
         self.assertEqual(self.regola("2026.8.7", "2026.8.6", TAKIT_GITHUB="http://127.0.0.1:1")[0], 0)
-        self.assertEqual(self.regola("ultima", "2026.8.6")[:2], (3, "non capisco i numeri di versione"))
+        self.assertEqual(self.regola("ultima", "2026.8.6")[:2], (3, "numeri di versione non interpretabili"))
 
     # ---- a fondo: la copia, solo a mano
     def a_fondo(self, versione="2026.11.0", in_uso="2026.8.6"):
@@ -224,7 +224,7 @@ class Login(Banco):
     def test_la_versione_nuova_parte_sulla_copia_e_fa_quello_che_lo_stack_le_chiede(self):
         codice, esito, uscita = self.a_fondo()
         self.assertEqual(codice, 0, uscita)
-        self.assertEqual(esito, "Authentik 2026.11.0 parte con una copia dei dati di questo server e fa tutto quello che lo stack gli chiede")
+        self.assertEqual(esito, "Authentik 2026.11.0 si avvia con una copia dei dati di questo server ed esegue tutte le operazioni richieste dallo stack")
         righe = [r for r in self.registro().split("\n") if r]
         progetto = "compose --project-name takit-prova-identita"
         passi = [next(i for i, r in enumerate(righe) if x in r) for x in (
@@ -267,7 +267,7 @@ class Login(Banco):
         self.scrivi("registro-della-copia", "{\"event\":\"Base URL is required\",\"level\":\"error\"}\n")
         codice, esito, _ = self.a_fondo()
         self.assertEqual(codice, 1)
-        self.assertEqual(esito, "Authentik 2026.11.0 non parte con i dati di questo server: {\"event\":\"Base URL is required\",\"level\":\"error\"}")
+        self.assertEqual(esito, "Authentik 2026.11.0 non si avvia con i dati di questo server: {\"event\":\"Base URL is required\",\"level\":\"error\"}")
         os.unlink(os.path.join(self.base, "acceso"))
         self.scrivi("domande", "NO non applica i file dello stack (takit/takit-elenco.yaml error)\n")
         codice, esito, _ = self.a_fondo()
@@ -284,12 +284,12 @@ class Login(Banco):
         tornata a costare un accesso completo. Ora la prova misura un controllo rifatto (riga TEMPO di prova.py)."""
         self.scrivi("elenco", "TEMPO 912\nPRONTO 3 tak_Varese\n")
         codice, esito, _ = self.a_fondo()
-        self.assertEqual((codice, esito), (1, "con Authentik 2026.11.0 l'elenco LDAP non risponde dalla sua memoria (un controllo rifatto "
+        self.assertEqual((codice, esito), (1, "con Authentik 2026.11.0 l'elenco LDAP non risponde dalla sua memoria (un controllo ripetuto "
                                               "dura 912 millesimi di secondo): con il TAK Server acceso il login andrebbe in sovraccarico"))
         self.scrivi("elenco", "TEMPO 4\nPRONTO 3 tak_Varese\n")
         codice, esito, uscita = self.a_fondo()
         self.assertEqual(codice, 0, uscita)
-        self.assertIn("  ✔ l'elenco risponde: 3 tak_Varese\n  ✔ l'elenco risponde dalla sua memoria (un controllo rifatto: 4 millesimi di secondo)", uscita)
+        self.assertIn("  ✔ l'elenco risponde: 3 tak_Varese\n  ✔ l'elenco risponde dalla sua memoria (un controllo ripetuto: 4 millesimi di secondo)", uscita)
         # una prova che non ha misurato non giudica la memoria (resta il controllo sull'impostazione, tra le domande)
         self.scrivi("elenco", "PRONTO 3 tak_Varese\n")
         codice, _, uscita = self.a_fondo()
@@ -297,9 +297,9 @@ class Login(Banco):
         self.assertNotIn("dalla sua memoria", uscita)
 
     def test_quando_la_prova_non_si_puo_fare_non_giudica_la_versione(self):
-        for guasto, atteso in (("scarico-fallisce", "le immagini di Authentik 2026.11.0 non si scaricano: forse non sono ancora pubblicate"),
-                               ("copia-fallisce", "il database del login in uso non si copia (risponde?)"),
-                               ("accensione-fallisce", "la copia del database non si accende")):
+        for guasto, atteso in (("scarico-fallisce", "impossibile scaricare le immagini di Authentik 2026.11.0: forse non sono ancora pubblicate"),
+                               ("copia-fallisce", "impossibile copiare il database del login in uso (risponde?)"),
+                               ("accensione-fallisce", "la copia del database non si avvia")):
             with self.subTest(guasto=guasto):
                 self.scrivi(guasto)
                 self.assertEqual(self.a_fondo()[:2], (3, atteso))
@@ -374,7 +374,7 @@ class Portale(Banco):
         codice_pubblicato = self.pubblica("2.0.41")
         codice, esito, uscita = self.controlla("2.0.41")
         self.assertEqual(codice, 0, uscita)
-        self.assertEqual(esito, "TAK Portal 2.0.41 si accende come lo stack si aspetta (il suo file dei servizi non è cambiato)")
+        self.assertEqual(esito, "TAK Portal 2.0.41 si avvia come previsto dallo stack (il suo file dei servizi non è cambiato)")
         self.assertEqual(self.registro(), "")                             # niente Docker, niente costruzione
         self.assertEqual(self.codice_annotato("2.0.41"), codice_pubblicato)
         # l'aggiornamento poi confronta con questo: se qualcuno sposta il nome su un altro codice, si ferma
@@ -382,25 +382,25 @@ class Portale(Banco):
         self.pubblica("2.0.41")
         codice, esito, _ = self.controlla("2.0.41")
         self.assertEqual(codice, 1)
-        self.assertIn("sotto il nome 2.0.41 di TAK Portal adesso c'è un altro codice", esito)
+        self.assertIn("sotto il nome 2.0.41 di TAK Portal ora c'è un codice diverso", esito)
 
     def test_un_modo_diverso_di_accendersi_non_e_compatibile(self):
         self.pubblica("2.0.41", compose=self.COMPOSE + "  lavoratore:\n    build: .\n")
         codice, esito, _ = self.controlla("2.0.41")
         self.assertEqual(codice, 1)
-        self.assertTrue(esito.startswith("TAK Portal 2.0.41 si accende in un modo diverso da quello che lo stack conosce "
+        self.assertTrue(esito.startswith("TAK Portal 2.0.41 si avvia in un modo diverso da quello previsto dallo stack "
                                          "(il suo file dei servizi è cambiato, docker-compose.yml "), esito)
         self.assertEqual(self.codice_annotato("2.0.41"), "")              # una versione non compatibile non si annota
         self.pubblica("2.0.42", compose=None)
-        self.assertEqual(self.controlla("2.0.42")[:2], (1, "TAK Portal 2.0.42 non ha più il file con cui si accende "
-                                                           "(docker-compose.yml): lo stack non sa come accenderlo"))
+        self.assertEqual(self.controlla("2.0.42")[:2], (1, "TAK Portal 2.0.42 non ha più il file di avvio "
+                                                           "(docker-compose.yml): lo stack non può avviarlo"))
         self.pubblica("2.0.43", dice="2.0.42")
-        self.assertEqual(self.controlla("2.0.43")[:2], (1, "quello pubblicato come TAK Portal 2.0.43 dice di essere la versione "
-                                                           "\"2.0.42\": non si installa"))
+        self.assertEqual(self.controlla("2.0.43")[:2], (1, "il codice pubblicato come TAK Portal 2.0.43 dichiara la versione "
+                                                           "\"2.0.42\": non viene installato"))
 
     def test_una_versione_che_non_si_legge_non_si_giudica(self):
         self.pubblica("2.0.41")
-        self.assertEqual(self.controlla("2.0.44")[:2], (3, "la versione 2.0.44 di TAK Portal non si legge dal progetto ufficiale: "
+        self.assertEqual(self.controlla("2.0.44")[:2], (3, "impossibile leggere la versione 2.0.44 di TAK Portal dal progetto ufficiale: "
                                                            "forse non è ancora pubblicata"))
 
 
@@ -423,19 +423,19 @@ class Flussi(Banco):
                                               "flussi restano quelli che lo stack conosce"))
         self.assertEqual(self.registro(), "manifest inspect docker.io/nodered/node-red:5.1.0-24\n")   # solo la descrizione
         self.scrivi("manifest-manca")
-        self.assertEqual(self.controlla("5.1.1")[:2], (3, "l'immagine docker.io/nodered/node-red:5.1.1-24 non si trova: "
+        self.assertEqual(self.controlla("5.1.1")[:2], (3, "immagine docker.io/nodered/node-red:5.1.1-24 non trovata: "
                                                          "forse non è ancora pubblicata"))
 
     def test_una_versione_principale_nuova_si_prova_su_una_copia_dei_flussi(self):
         codice, esito, _ = self.controlla("6.0.0")
-        self.assertEqual((codice, esito), (4, "è una versione principale nuova di Node-RED: può cambiare le impostazioni o i "
+        self.assertEqual((codice, esito), (4, "è una nuova versione principale di Node-RED: può modificare le impostazioni o i "
                                               "nodi dei flussi"))
         self.assertNotIn("run", self.registro())
         self.scrivi("registro-della-copia", "23 Nov 04:31:02 - [info] Starting flows\n23 Nov 04:31:02 - [info] Started flows\n")
         codice, esito, uscita = self.controlla("6.0.0", TAKIT_PROVA_A_FONDO="1")
         self.assertEqual(codice, 0, uscita)
-        self.assertEqual(esito, "Node-RED 6.0.0 parte con una copia dei flussi di questo server, carica tutti i nodi e fa "
-                                "partire i flussi")
+        self.assertEqual(esito, "Node-RED 6.0.0 si avvia con una copia dei flussi di questo server, carica tutti i nodi e "
+                                "avvia i flussi")
         run = next(r for r in self.registro().split("\n") if r.startswith("run "))
         for voce in ("--name takit-prova-flussi-flussi", "--label com.docker.compose.project=takit-prova-flussi",
                      "--network none", "--user 1000:1000", "--cap-drop ALL", "-e NODE_RED_CREDENTIAL_SECRET ",
@@ -456,12 +456,12 @@ class Flussi(Banco):
         self.scrivi("registro-della-copia", "23 Nov 04:31:02 - [error] Error loading settings file: /data/settings.js\n")
         self.scrivi("acceso", "false")
         codice, esito, _ = self.controlla("6.0.0", TAKIT_PROVA_A_FONDO="1")
-        self.assertEqual((codice, esito), (1, "Node-RED 6.0.0 non parte con i flussi e le impostazioni di questo server: "
+        self.assertEqual((codice, esito), (1, "Node-RED 6.0.0 non si avvia con i flussi e le impostazioni di questo server: "
                                               "23 Nov 04:31:02 - [error] Error loading settings file: /data/settings.js"))
         os.unlink(os.path.join(self.base, "acceso"))
         self.scrivi("registro-della-copia", "23 Nov 04:31:02 - [info] Node-RED version: v6.0.0\n")
         self.assertEqual(self.controlla("6.0.0", TAKIT_PROVA_A_FONDO="1", TAKIT_PROVA_ATTESA_AVVIO="0")[:2],
-                         (3, "la copia di Node-RED 6.0.0 non ha fatto partire i flussi entro 0 minuti"))
+                         (3, "la copia di Node-RED 6.0.0 non ha avviato i flussi entro 0 minuti"))
 
 
 class ReteRadio(Banco):
@@ -490,7 +490,7 @@ class ReteRadio(Banco):
         impronta = self.pubblica("1.33.0")
         codice, esito, uscita = self.lancia("1.33.0", "1.22.0")
         self.assertEqual(codice, 0, uscita)
-        self.assertEqual(esito, "mesh2tak 1.33.0 è quello della sua release e sa fare quello che lo stack gli chiede")
+        self.assertEqual(esito, "mesh2tak 1.33.0 corrisponde alla sua release e supporta le funzioni richieste dallo stack")
         self.assertEqual(self.viste(), f"1.33.0 {impronta}\n")          # l'aggiornamento pretendera' questo file
         self.assertEqual(self.registro(), "")                             # nessun programma lanciato
         # se poi qualcuno cambia la release, non e' piu' quella annotata
@@ -501,7 +501,7 @@ class ReteRadio(Banco):
     def test_quello_che_non_torna_non_e_compatibile(self):
         self.pubblica("1.33.0", script=b"#!/usr/bin/env python3\n# (mesh2tak 1.33.0)\nVERSIONE = \"1.33.0\"\n# installa --takit-stack --dominio\n")
         self.assertEqual(self.lancia("1.33.0", "1.22.0")[:2],
-                         (1, "mesh2tak 1.33.0 non sa più fare quello che lo stack gli chiede (manca --takit-radice, "
+                         (1, "mesh2tak 1.33.0 non supporta più le funzioni richieste dallo stack (manca --takit-radice, "
                              "--takit-impianto, --takit-pagine, --takit-icone)"))
         self.assertEqual(self.viste(), "")
         self.pubblica("1.34.0", somme="0" * 64 + "  rete-meshtastic.sh\n")
@@ -517,7 +517,7 @@ class ReteRadio(Banco):
     def test_una_release_che_non_si_legge_non_si_giudica(self):
         codice, esito, _ = self.lancia("1.37.0", "1.22.0")
         self.assertEqual(codice, 3)
-        self.assertTrue(esito.startswith("la release 1.37.0 di mesh2tak non si legge: GitHub risponde 404 per SHA256SUMS"), esito)
+        self.assertTrue(esito.startswith("impossibile leggere la release 1.37.0 di mesh2tak: GitHub risponde 404 per SHA256SUMS"), esito)
 
 
 class Schede(unittest.TestCase):

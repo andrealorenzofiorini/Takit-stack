@@ -141,7 +141,7 @@ class Aggiornamenti(unittest.TestCase):
         self.assertEqual(len(self.posta.arrivate), 1)
         self.rilascio = ["GitHub oggi risponde un'altra cosa"]
         codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
-        self.assertIn("oggi non ho potuto guardare se ne è uscita un'altra", testo)
+        self.assertIn("impossibile verificare oggi la presenza di un'altra versione", testo)
         v = self.stato_della_versione()
         self.assertEqual((v["ultima"], v["nuova"], bool(v["errore"])), ("1.3.0", True, True))    # resta, con il suo pulsante
         self.rilascio = {"tag_name": "version/1.3.0"}
@@ -264,7 +264,7 @@ exit {codice}
         os.unlink(self.chiamate)
         codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
         # il controllo e' leggero: si fa subito, dopo quello degli aggiornamenti, e il verdetto sta gia' nel risultato
-        self.assertIn("controllo la compatibilità di Login 1.3.0 con lo stack...", testo)
+        self.assertIn("verifica della compatibilità di Login 1.3.0 con lo stack...", testo)
         self.assertIn("Login: è uscita la 1.3.0, compatibile con lo stack: si può installare (installata 1.2.0)", testo)
         cartella = os.path.join(self.dati["dati"], ".prova-versione", "login")
         chiamate = self.chiamato().split("\n")
@@ -322,7 +322,7 @@ exit {codice}
         self.assertEqual((v["compatibilita"]["esito"], v["a_fondo"]), ("da-verificare", {"memoria_mb": 100, "minuti": 1, "di_notte": False}))
         codice, testo = self.motore("aggiorna")
         self.assertEqual(codice, 2)
-        self.assertIn("è da verificare prima di installarla (è una versione principale nuova): non la installo", testo)
+        self.assertIn("è da verificare prima di installarla (è una versione principale nuova): non viene installata", testo)
         # nemmeno di notte
         lavori = self.imp.p(*c.LAVORI)
         self.zitto(c.cmd_notte, self.imp)
@@ -333,7 +333,7 @@ exit {codice}
         os.unlink(self.chiamate)
         codice, testo = self.motore("prova-a-fondo")
         self.assertEqual(codice, 2)
-        self.assertIn("memoria libera 50 MB, ne servono 100: la copia non parte", testo)
+        self.assertIn("memoria libera 50 MB, ne servono 100: la copia non viene avviata", testo)
         self.assertNotIn("a_fondo=1", self.chiamato())
         self.assertEqual(self.stato_della_versione()["compatibilita"]["esito"], "da-verificare")
         # con la memoria: la prova su una copia, e il suo verdetto
@@ -377,7 +377,7 @@ exit {codice}
         os.unlink(self.chiamate)
         codice, testo = self.motore("prova-a-fondo")
         self.assertEqual(codice, motore.RIMANDATA, testo)                  # non e' un risultato: si riprova
-        self.assertIn("la prova su una copia si rimanda alla notte dopo (memoria libera 1024 MB, ne servono 1124 senza "
+        self.assertIn("la prova su una copia rimandata alla notte successiva (memoria libera 1024 MB, ne servono 1124 senza "
                       "toccare quella di scambio)", testo)
         self.assertNotIn("a_fondo=1", self.chiamato())
         c1 = self.stato_della_versione()["compatibilita"]
@@ -403,10 +403,10 @@ exit {codice}
         email = len(self.posta.arrivate)
         for _ in range(14):
             codice, testo = self.motore("prova-a-fondo")
-        self.assertIn("la prova su una copia si rimanda alla notte dopo (server occupato, carico 9,0 per processore)", testo)
+        self.assertIn("la prova su una copia rimandata alla notte successiva (server occupato, carico 9,0 per processore)", testo)
         self.assertEqual(self.stato_della_versione()["compatibilita"]["rimandata"], 15)
         self.assertEqual(len(self.posta.arrivate), email + 1)
-        self.assertIn("da 14 notti la prova su una copia si rimanda", self.posta_arrivata()[-1])
+        self.assertIn("da 14 notti la prova su una copia viene rimandata", self.posta_arrivata()[-1])
         # libero: la prova parte, e il suo verdetto vale
         with open(carico, "w") as f:
             f.write("0.10 0.10 0.10 1/100 1234\n")
@@ -437,8 +437,8 @@ exit {codice}
         self.con_la_prova(codice=3, motivo="l'immagine non si scarica")
         self.motore("installa")
         codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
-        self.assertIn("Login: è uscita la 1.3.0: il controllo di compatibilità con lo stack non si è ancora potuto fare "
-                      "(l'immagine non si scarica): si riprova stanotte (installata 1.2.0)", testo)
+        self.assertIn("Login: disponibile la 1.3.0: il controllo di compatibilità con lo stack non è ancora stato possibile "
+                      "(l'immagine non si scarica): nuovo tentativo stanotte (installata 1.2.0)", testo)
         v = self.stato_della_versione()["compatibilita"]
         self.assertEqual((v["esito"], v["perche"]), ("da-provare", "l'immagine non si scarica"))
         self.assertEqual(v["tentativi"], 1)                     # un guasto passeggero: la pagina non lo mostra come avviso
@@ -459,7 +459,7 @@ exit {codice}
         inizio = time.time()
         codice, testo = self.motore("prova-versione")
         self.assertLess(time.time() - inizio, 25)
-        self.assertIn("il controllo di compatibilità non si è potuto fare (non ha finito in tempo): si riprova stanotte", testo)
+        self.assertIn("il controllo di compatibilità non è stato possibile (non ha finito in tempo): nuovo tentativo stanotte", testo)
         self.assertFalse(os.path.exists(os.path.join(self.dati["dati"], ".prova-versione", "login")))
         self.assertEqual(self.stato_della_versione()["compatibilita"]["tentativi"], 2)    # due di fila: adesso si
         # quando poi riesce, la notte dopo non c'e' piu' niente da fare
@@ -503,7 +503,7 @@ exit {codice}
         self.assertEqual((codice, self.stato_della_versione()["compatibilita"]["esito"]), (0, "da-verificare"))
         codice, testo = self.motore("prova-a-fondo")
         self.assertEqual(codice, motore.RIMANDATA, testo)
-        self.assertIn("la prova su una copia non si è potuta fare, si riprova la notte dopo (la copia risponde)", testo)
+        self.assertIn("la prova su una copia non eseguita, nuovo tentativo la notte successiva (la copia risponde)", testo)
         v = self.stato_della_versione()["compatibilita"]
         self.assertEqual((v["esito"], v["rimandata"]), ("da-verificare", 1))
         os.environ.pop("TAKIT_DI_NOTTE")
@@ -530,7 +530,7 @@ exit {codice}
             json.dump(scheda, f)
         lib.scrivi_json(self.imp.p(*aggiornamenti.COMPATIBILITA), {}, 0o644)
         codice, testo = self.zitto(aggiornamenti.controlla, self.imp)
-        self.assertIn("per questo modulo il controllo automatico non c'è, si potrà installare quando chi cura lo stack l'avrà provata", testo)
+        self.assertIn("per questo modulo il controllo automatico non è previsto, sarà installabile dopo la verifica dei manutentori dello stack", testo)
         v = self.stato_della_versione()
         self.assertEqual((v["si_prova"], v["compatibilita"]["esito"]), (False, "da-provare"))
         self.assertEqual(self.motore("aggiorna")[0], 2)
@@ -597,7 +597,7 @@ exit {codice}
         self.zitto(aggiornamenti.controlla, self.imp)
         codice, testo = self.motore("aggiorna")                         # (23/11) non ancora provata: non si installa
         self.assertEqual(codice, 2)
-        self.assertIn("la 1.3.0 di Login non ha ancora passato il controllo di compatibilità con lo stack: non la installo. "
+        self.assertIn("la 1.3.0 di Login non ha ancora passato il controllo di compatibilità con lo stack: non viene installata. "
                       "Resta la 1.2.0.", testo)
         self.segna_compatibile()
         codice, testo = self.motore("aggiorna")
@@ -760,7 +760,7 @@ exit {codice}
         self.assertEqual(aggiornamenti.per_una_installazione_nuova(self.dati["github"], scheda), ([], ""))
         scheda["versione"]["novita"] = {"github": "progetto/login", "togli": "version/"}
         self.assertEqual(aggiornamenti.per_una_installazione_nuova(f"http://127.0.0.1:{porta_chiusa()}", scheda),
-                         ([], "non so qual è l'ultima versione pubblicata (GitHub non risponde)"))
+                         ([], "ultima versione pubblicata sconosciuta (GitHub non risponde)"))
 
     def versioni_annotate(self):
         with open(self.imp.p("versioni.json")) as f:
@@ -772,7 +772,7 @@ exit {codice}
         with mock.patch.dict(os.environ, {"TAKIT_SENZA_ULTIME": "0"}):
             codice, testo = self.motore("installa")
         self.assertEqual(codice, 0, testo)
-        self.assertIn("  è uscita la 1.4.0: controllo che vada d'accordo con lo stack...", testo)
+        self.assertIn("  disponibile la 1.4.0: verifica della compatibilità con lo stack...", testo)
         self.assertIn("  versione: 1.4.0 (l'ultima pubblicata rimasta senza correzioni per 3 giorni: il controllo di "
                       "compatibilità è passato)", testo)
         self.assertNotIn("1.5.0", testo)                                             # uscita ieri: non ancora
@@ -807,7 +807,7 @@ exit {codice}
                 ([self.uscita("1.4.0", 1)], None, "  versione: 1.2.0\n"),                          # uscita ieri: si aspetta
                 ([{"tag_name": "version/1.4.0"}], None, "  versione: 1.2.0\n"),                    # GitHub non dice quando
                 ([self.uscita("1.4.0", 9)], f"http://127.0.0.1:{porta_chiusa()}",
-                 "  versione: 1.2.0 (quella di riserva: non so qual è l'ultima versione pubblicata (GitHub non risponde))\n")):
+                 "  versione: 1.2.0 (quella di riserva: ultima versione pubblicata sconosciuta (GitHub non risponde))\n")):
             with self.subTest(atteso=atteso):
                 self.rilascio = rilasci
                 for resto in ("versioni.json", "installati.json"):
@@ -869,7 +869,7 @@ exit {codice}
         open(self.guasto, "w").close()
         codice, testo = self.motore("aggiorna")
         self.assertEqual(codice, 1)
-        self.assertIn("rimessa la versione 1.2.0", testo)
+        self.assertIn("ripristinata la versione 1.2.0", testo)
         self.assertIn("LOGIN_VERSIONE=1.2.0", self.ambiente())
         self.assertEqual(aggiornamenti.installata(self.imp, "login", lib.carica_stack(self.imp).moduli["login"]), "1.2.0")
 
@@ -910,7 +910,7 @@ exit {codice}
         open(self.guasto + "-prepara", "w").close()
         codice, testo = self.motore("aggiorna")
         self.assertEqual(codice, 1)
-        self.assertIn("rimessa la versione 1.2.0", testo)
+        self.assertIn("ripristinata la versione 1.2.0", testo)
         self.assertEqual(self.passi(), ["passo prepara 1.3.0"])               # Docker non e' stato chiamato
         self.assertIn("LOGIN_VERSIONE=1.2.0", self.ambiente())
         self.assertEqual(aggiornamenti.installata(self.imp, "login", lib.carica_stack(self.imp).moduli["login"]), "1.2.0")
@@ -1056,14 +1056,14 @@ class RegistroPrivato(unittest.TestCase):
         with mock.patch.dict(os.environ, {"TAKIT_REGISTRO_DI_PROVA": f"http://127.0.0.1:{porta_chiusa()}"}):
             self.dai_accesso()
             self.assertEqual(aggiornamenti.ultima_nel_registro(self.imp, dove)[0], "")
-            self.assertIn("non raggiungo il registro delle immagini", aggiornamenti.ultima_nel_registro(self.imp, dove)[1])
+            self.assertIn("registro delle immagini non raggiungibile", aggiornamenti.ultima_nel_registro(self.imp, dove)[1])
 
     def test_il_controllo_degli_aggiornamenti_lo_annuncia_ma_non_lo_fa_installare_se_lo_stack_non_lo_conosce(self):
         codice, testo = Aggiornamenti.zitto(self, aggiornamenti.controlla, self.imp)
         self.assertEqual(codice, 0, testo)
         voce = lib.leggi_json(self.imp.p(*aggiornamenti.FILE))["moduli"]["immagini"]
         self.assertEqual((voce["installata"], voce["ultima"], voce["nuova"], voce["errore"]), ("0.3.0", "0.4.0", True, ""))
-        self.assertIn("per questo modulo il controllo automatico non c'è, si potrà installare quando chi cura lo stack l'avrà provata",
+        self.assertIn("per questo modulo il controllo automatico non è previsto, sarà installabile dopo la verifica dei manutentori dello stack",
                       voce["riga"])
         # un avviso per email, una volta sola
         self.assertEqual(len(self.posta.arrivate), 1)

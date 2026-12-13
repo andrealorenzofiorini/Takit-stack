@@ -16,7 +16,7 @@ R="$TAKIT_CONSEGNA.parziale"
 : > "$R"
 trap 'rm -f "$R" "$R.fili" "$R.portale"' EXIT
 
-sezione() { printf '\n\n======== %s\n' "$1" >> "$R"; echo "  raccolgo: $1"; }
+sezione() { printf '\n\n======== %s\n' "$1" >> "$R"; echo "  raccolta: $1"; }
 # titolo, secondi, comando...
 prova() {
   local titolo=$1 secondi=$2 inizio=$SECONDS codice
@@ -61,7 +61,7 @@ for nome in nomi:
         e = json.load(open(os.path.join(cartella, nome), encoding="utf-8"))
     except (OSError, ValueError):
         continue
-    chi = {"takit-di-notte": "lo stack, di notte", "takit-di-guardia": "lo stack, per rimedio"}.get(str(e.get("utente")), str(e.get("utente"))[:40])
+    chi = {"takit-di-notte": "lo stack, di notte", "takit-di-guardia": "lo stack, per ripristino"}.get(str(e.get("utente")), str(e.get("utente"))[:40])
     quando = time.strftime("%d/%m %H:%M", time.localtime(e.get("fine") or e.get("inizio") or 0))
     durata = (e.get("fine") or 0) - (e.get("inizio") or e.get("fine") or 0)
     print("%s  %s  %s  (%s, %d secondi)" % (quando, "riuscita" if e.get("codice") == 0 else "FALLITA", str(e.get("nome") or e.get("azione"))[:70], chi, durata))
@@ -163,7 +163,7 @@ for percorso, nome in file:
 for quando, testo in sorted(fatti, reverse=True)[:80]:
     print(time.strftime("%d/%m %H:%M %Z", time.localtime(quando)) + "  " + testo)
 if not fatti:
-    print("(niente negli ultimi 7 giorni)")
+    print("(nulla negli ultimi 7 giorni)")
 ' "${TAKIT_IMPIANTO:-}" "$D"
 
 sezione "Memoria e disco"
@@ -281,7 +281,7 @@ prova "configurazione: da dove legge utenti e gruppi" 10 bash -c 'grep -n -E "<a
 # all'elenco a ogni domanda). Chi ha ragione lo dice il TAK Server stesso, nello schema del suo file di
 # impostazione: se ne riportano le righe su quell'impostazione, e nient'altro. Si legge e basta.
 prova "che cosa dice il TAK Server di updateinterval (dal suo schema, CoreConfig.xsd)" 10 bash -c '
-  [ -f "$0" ] || { echo "non trovo lo schema ($(basename "$0")) accanto all impostazione del TAK Server"; exit 0; }
+  [ -f "$0" ] || { echo "schema non trovato ($(basename "$0")) accanto alla configurazione del TAK Server"; exit 0; }
   grep -n -A8 "name=\"updateinterval\"" "$0" | cut -c1-300 | head -n 40
   grep -q "name=\"updateinterval\"" "$0" || echo "nello schema non c e updateinterval"' "$TAK/CoreConfig.xsd"
 prova "i suoi programmi" 30 "$D" exec "$SERVER_TAK" bash -c '
@@ -417,12 +417,12 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
             "Dentro ci sono nomi di utenti, indirizzi e righe dei registri di questo server.\n" + testo)
 PY
 then
-  echo "ERRORE: non sono riuscito a preparare il rapporto."
+  echo "ERRORE: impossibile preparare il rapporto."
   rm -f "$TAKIT_CONSEGNA"
   exit 1
 fi
 chmod 600 "$TAKIT_CONSEGNA"
 echo "== In breve"
-echo "✔ Rapporto pronto ($(wc -l < "$TAKIT_CONSEGNA") righe): scaricalo e mandalo a chi cura lo stack."
+echo "✔ Rapporto pronto ($(wc -l < "$TAKIT_CONSEGNA") righe): scaricarlo e inviarlo ai manutentori dello stack."
 [ -z "$APPENA_PARTITO" ] || echo "! $APPENA_PARTITO"
 echo "  Password, chiavi e segreti sono stati tolti. Restano nomi di utenti, indirizzi e righe dei registri."

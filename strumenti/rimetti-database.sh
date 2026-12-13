@@ -49,12 +49,12 @@ rimetti_il_database() {
     come="$come ENCODING '$codifica' LC_COLLATE '$ordine' LC_CTYPE '$tipo'"
   fi
   if ! [[ "${proprietario:-$utente}" =~ ^[A-Za-z_][A-Za-z0-9_]{0,62}$ ]]; then
-    echo "ERRORE: il proprietario del database di $chi ha un nome che non so scrivere: $proprietario"
+    echo "ERRORE: il proprietario del database di $chi ha un nome non gestibile: $proprietario"
     return 1
   fi
   _sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$nuovo' AND pid <> pg_backend_pid()" >/dev/null 2>&1
   if ! _sql "DROP DATABASE IF EXISTS \"$nuovo\"" >/dev/null || ! _sql "CREATE DATABASE \"$nuovo\" $come" >/dev/null; then
-    echo "ERRORE: non riesco a creare il database nuovo per $chi: il database di prima è rimasto com'era"
+    echo "ERRORE: impossibile creare il nuovo database per $chi: il database precedente è rimasto invariato"
     return 1
   fi
   errori=$(mktemp)
@@ -83,7 +83,7 @@ rimetti_il_database() {
   if ! _sql "ALTER DATABASE \"$nuovo\" RENAME TO \"$nome\"" >/dev/null; then
     [ -n "$c_era" ] && _sql "ALTER DATABASE \"$vecchio\" RENAME TO \"$nome\"" >/dev/null 2>&1
     _sql "DROP DATABASE IF EXISTS \"$nuovo\"" >/dev/null 2>&1
-    echo "ERRORE: non riesco a mettere al suo posto il database di $chi caricato dal backup: il database di prima è rimasto com'era"
+    echo "ERRORE: impossibile sostituire il database di $chi con quello del backup: il database precedente è rimasto invariato"
     return 1
   fi
   if [ -n "$c_era" ] && ! _sql "DROP DATABASE IF EXISTS \"$vecchio\"" >/dev/null 2>&1; then

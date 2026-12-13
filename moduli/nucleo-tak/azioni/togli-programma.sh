@@ -14,13 +14,13 @@ IFS= read -r NOME || true
 
 fine() { echo; echo "== In breve"; echo "ERRORE: $1"; echo "  I programmi creati da questa console:"; elenco_dei_programmi; exit 1; }
 
-[[ "${NOME:-}" =~ $RE_NOME_PROGRAMMA ]] || fine "scrivi il nome del programma com'è stato creato (lettere, cifre e trattini)."
+[[ "${NOME:-}" =~ $RE_NOME_PROGRAMMA ]] || fine "indicare il nome del programma come è stato creato (lettere, cifre e trattini)."
 [ -f "$PROGRAMMI/$NOME" ] || fine "\"$NOME\" non è un programma creato da questa console: non tocco certificati fatti in altro modo."
 [ -s "$FILES/$NOME.pem" ] || fine "il certificato di \"$NOME\" non c'è più sul server."
 "$D" inspect "$SERVER" >/dev/null 2>&1 || fine "il TAK Server non è acceso: prima va acceso dalla sua pagina."
 
 echo "== Programma \"$NOME\""
-echo "  lo tolgo dagli utenti del TAK Server..."
+echo "  rimozione dagli utenti del TAK Server..."
 togli_il_programma "$NOME" || fine "$PROGRAMMA_DIFETTO"
 if [ "$(sed -n 3p "$PROGRAMMI/$NOME")" = "flussi" ]; then
   rm -f "$TAKIT_DATI/flussi/certificati/$NOME.pem" "$TAKIT_DATI/flussi/certificati/$NOME.key"
@@ -29,9 +29,9 @@ fi
 echo
 echo "== In breve"
 echo "✔ Il programma \"$NOME\" non ha più canali nel TAK Server."
-echo "  Se è collegato in questo momento, resta collegato finché non si ricollega: per staccarlo subito, dalla pagina del"
-echo "  TAK Server apri \"Lo stack lo fa anche da solo\" e premi \"Riavvia il TAK Server\"."
-echo "  Non è una revoca: per farlo rientrare basta \"Crea il certificato per un programma\" con lo stesso nome."
+echo "  Se è collegato in questo momento, resta collegato fino al prossimo collegamento: per scollegarlo subito, dalla pagina del"
+echo "  TAK Server aprire \"Operazioni automatiche\" e premere \"Riavvia il TAK Server\"."
+echo "  Non è una revoca del certificato: per riabilitarlo basta \"Crea il certificato per un programma\" con lo stesso nome."
 echo "  I programmi creati da questa console:"
 elenco_dei_programmi
 exit 0

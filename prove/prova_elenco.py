@@ -518,13 +518,13 @@ esac
         r = self.prova_email("Traceback (most recent call last):\nsmtplib.SMTPAuthenticationError: (535, b'5.7.8 utente 8a1b2c@smtp-brevo.com')\n"
                              "TAKIT-INVIO RIFIUTATA\n", **self.POSTA)
         self.assertEqual(r.returncode, 1)
-        self.assertIn("ERRORE: l'email di prova non è partita: il fornitore di posta non accetta nome utente e chiave", r.stdout)
+        self.assertIn("ERRORE: invio dell'email di prova non riuscito: il fornitore di posta non accetta nome utente e chiave", r.stdout)
         self.assertNotIn("8a1b2c", r.stdout)
         for esito, atteso in (("CERTIFICATO AUTORITA", "il login non riconosce chi ha firmato il certificato del fornitore di posta (smtp-relay.brevo.com)."),
                               ("NOME", "da dentro il login il nome del fornitore di posta (smtp-relay.brevo.com) non porta da nessuna parte."),
                               ("NON-RISPONDE", "il fornitore di posta non risponde sulla porta 587."),
                               ("MITTENTE", "il fornitore di posta rifiuta l'indirizzo che manda (avvisi@esempio.it).\n"
-                                           "  Dal fornitore, l'indirizzo che manda deve essere tra quelli verificati"),
+                                           "  Presso il fornitore, l'indirizzo mittente deve essere tra quelli verificati"),
                               ("DESTINATARIO", "il fornitore di posta rifiuta l'indirizzo a cui mandare."),
                               ("ALTRO SMTPServerDisconnected", "il collegamento con il fornitore di posta non riesce (SMTPServerDisconnected)."),
                               ("una parola che non conosco", "il login non ha ancora risposto.\n  Il login non risponde"),
@@ -532,12 +532,12 @@ esac
             with self.subTest(esito=esito):
                 r = self.prova_email("TAKIT-INVIO " + esito + "\n" if esito else "", **self.POSTA)
                 self.assertEqual(r.returncode, 1)
-                self.assertIn("ERRORE: l'email di prova non è partita: " + atteso, r.stdout)
+                self.assertIn("ERRORE: invio dell'email di prova non riuscito: " + atteso, r.stdout)
         # senza posta non si prova nemmeno
         os.unlink(os.path.join(self.base, "prova-email.txt"))
         r = self.prova_email("TAKIT-INVIO MANDATA\n")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("! La posta dello stack non è impostata", r.stdout)
+        self.assertIn("! La posta dello stack non è configurata", r.stdout)
         self.assertFalse(os.path.exists(os.path.join(self.base, "prova-email.txt")))
 
     def test_la_scheda_e_il_file_dei_servizi_danno_la_posta_al_login(self):
@@ -831,7 +831,7 @@ esac
         self.assertEqual(self.chiamate().count("restart takit-identita-ldap-1"), 3)
         self.assertEqual(self.chiamate().count("exec -i"), 4)              # TAKIT_ATTESA_RIAVVIO nelle prove
         self.assertIn("non accetta l'utente di servizio", r.stdout)
-        self.assertIn("Dopo la ripartenza l'elenco non e' pronto", r.stdout)
+        self.assertIn("Dopo la ripartenza l'elenco non e' pronto", r.stdout)           # servizi/dopo.sh: testo di prima
         self.assertIn("Prepara un rapporto per l'assistenza", r.stdout)
         # se non risponde affatto (sta ancora partendo) aspetta, senza altre ripartenze
         os.unlink(self.registro)
@@ -872,7 +872,7 @@ esac
         r = self.lancia("azioni", "riavvia-elenco.sh")
         self.assertEqual(r.returncode, 1)
         self.assertEqual(self.chiamate().count("restart takit-identita-ldap-1"), 3)
-        self.assertIn("Dopo la ripartenza l'elenco non e' pronto", r.stdout)
+        self.assertIn("Dopo il riavvio l'elenco non e' pronto", r.stdout)
         self.assertIn("Prepara un rapporto per l'assistenza", r.stdout)
 
     def test_quando_l_elenco_risponde_dice_quanti_utenti_e_quali_canali(self):

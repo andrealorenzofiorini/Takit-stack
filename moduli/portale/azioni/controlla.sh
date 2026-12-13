@@ -11,9 +11,9 @@ if salute_del_portale; then
   echo "  ✔ risponde, con il suo database e il suo lavoratore${V:+ (TAK Portal $V)}"
 else
   if [ "$SALUTE" = "PARTE" ]; then
-    echo "ERRORE: il portale risponde, ma il suo database o il suo lavoratore non sono pronti. Se e' appena partito, riprova tra un minuto."
+    echo "ERRORE: il portale risponde, ma il suo database o il suo lavoratore non sono pronti. Se e' appena stato avviato, riprovare tra un minuto."
   else
-    echo "ERRORE: il portale non risponde. Prova con \"Riavvia\" in questa pagina; se resta cosi', \"Mostra il registro\"."
+    echo "ERRORE: il portale non risponde. Provare con \"Riavvia\" in questa pagina; se la situazione non cambia, \"Mostra il registro\"."
   fi
   exit 1
 fi

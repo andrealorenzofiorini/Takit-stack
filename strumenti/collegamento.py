@@ -333,8 +333,8 @@ def giudica(f: Dict[str, object]) -> Dict[str, object]:
     salti = f.get("salti")
     righe: List[str] = []
     righe.append("  indirizzi di questa macchina: " + (", ".join(indirizzi) or "nessuno"))
-    righe.append("  manda tutto a: " + (router or "nessuno (non ha una strada verso internet)"))
-    righe.append("  su internet esce come: " + (fuori or "non esce: non ha risposto nessuno dei servizi interrogati"))
+    righe.append("  instrada tutto verso: " + (router or "nessuno (nessun percorso verso internet)"))
+    righe.append("  indirizzo di uscita su internet: " + (fuori or "nessuno: nessuno dei servizi interrogati ha risposto"))
     if fuori and f.get("udp_esce") is False:
         righe.append("  ! i server STUN non rispondono: da questa rete l'UDP forse non esce. A un tunnel serve: nel caso, "
                      "porta 443.")
@@ -342,7 +342,7 @@ def giudica(f: Dict[str, object]) -> Dict[str, object]:
         righe.append("  primi salti verso internet: " + " → ".join(
             (f"{ip} ({tipo_di(ip)})" if ip else "muto") for ip in salti))
     elif fuori and "salti" in f:
-        righe.append("  primi salti verso internet: non si sono potuti guardare")
+        righe.append("  primi salti verso internet: non verificabili")
     classe = classe_della_rete(fuori, salti if isinstance(salti, list) else [])
     locale_operatore = any(tipo_di(i) == "operatore" for i in indirizzi + [router])
     if not fuori:
@@ -367,12 +367,12 @@ def giudica(f: Dict[str, object]) -> Dict[str, object]:
                      + (f"; non esistono su internet: {', '.join(assenti)}" if assenti else "")
                      + ("; portano altrove: " + ", ".join(f"{n} → {', '.join(v)}" for n, v in sorted(altrove.items()))
                         if altrove else "")
-                     + (f"; non ho potuto chiedere: {', '.join(non_chiesti)}" if non_chiesti else ""))
+                     + (f"; non verificati: {', '.join(non_chiesti)}" if non_chiesti else ""))
     cert = dict(f.get("certificato") or {})
     interni = f.get("certificati") == "interni"
     pubblico_valido = bool(cert.get("riconosciuto")) and not interni and int(cert.get("scade") or 0) > int(f.get("adesso") or 0)
     if interni:
-        righe.append("  certificati: interni (questa macchina se li firma da sola: telefoni e browser non si fidano)")
+        righe.append("  certificati: interni (firmati da questa macchina: telefoni e browser non li considerano affidabili)")
     elif pubblico_valido:
         righe.append("  certificato pubblico: c'è, vale fino al " + time.strftime("%d/%m/%Y", time.gmtime(int(cert["scade"]))))
     elif cert.get("c_e"):
@@ -381,7 +381,7 @@ def giudica(f: Dict[str, object]) -> Dict[str, object]:
         righe.append("  certificato pubblico: non si vede (l'ingresso non è installato, o non risponde)")
     if relay:
         vivo = bool(tunnel and tunnel.get("vivo"))
-        righe.append(f"  relay: {relay}, tunnel " + ("vivo" if vivo else "fermo" + (
+        righe.append(f"  relay: {relay}, tunnel " + ("attivo" if vivo else "fermo" + (
             f" ({tunnel.get('perche')})" if tunnel and tunnel.get("perche") else "")))
     porte = ", ".join(str(p) for p in f.get("porte") or [])
 
@@ -393,62 +393,62 @@ def giudica(f: Dict[str, object]) -> Dict[str, object]:
     if relay:
         if not (tunnel and tunnel.get("vivo")):
             consiglio = "relay"
-            breve.append(f"ERRORE: questa macchina è collegata al relay {relay}, ma il tunnel è fermo: da fuori non la "
-                         "raggiunge nessuno. Premi \"Collega il relay\" di nuovo; se non basta, guarda che il relay sia acceso.")
+            breve.append(f"ERRORE: questa macchina è collegata al relay {relay}, ma il tunnel è fermo: dall'esterno non è "
+                         "raggiungibile. Premere di nuovo \"Collega il relay\"; se non basta, verificare che il relay sia acceso.")
         elif guasti:
             consiglio = "nomi"
             breve.append(f"! Il tunnel verso il relay {relay} è vivo, ma dei {len(nomi)} nomi di questa macchina "
                          f"{' e '.join(guasti)}: devono portare tutti al relay ({relay}). Vanno sistemati dove si gestisce "
-                         "il dominio: il nome e il nome con l'asterisco davanti.")
+                         "il dominio: il nome e il nome preceduto dall'asterisco.")
         elif not pubblico_valido:
             consiglio = "certificato"
             breve.append(f"! Il tunnel verso il relay {relay} è vivo e i nomi portano lì, ma il certificato pubblico non "
-                         "c'è ancora. Se l'ingresso è appena stato installato riprova tra qualche minuto; poi premi "
+                         "è ancora presente. Se l'ingresso è appena stato installato, riprovare tra qualche minuto; poi premere "
                          "\"Prova le porte dall'esterno\".")
         else:
             raggiungibile, consiglio = True, "niente"
-            breve.append(f"✔ Questa macchina è raggiungibile da internet attraverso il relay {relay}: il tunnel è vivo, i "
-                         f"suoi {len(nomi)} nomi portano al relay e il certificato pubblico c'è.")
+            breve.append(f"✔ Questa macchina è raggiungibile da internet attraverso il relay {relay}: il tunnel è attivo, i "
+                         f"suoi {len(nomi)} nomi portano al relay e il certificato pubblico è presente.")
     elif rete == "niente":
-        breve.append("! In questo momento questa macchina non esce su internet: non posso dire se da fuori la si "
-                     "raggiunge. Chi è sulla sua stessa rete la usa lo stesso.")
+        breve.append("! In questo momento questa macchina non raggiunge internet: impossibile stabilire se è raggiungibile "
+                     "dall'esterno. Chi è sulla sua stessa rete può comunque usarla.")
     elif rete in ("pubblica", "fornitore"):
-        di_chi = ("ha un indirizzo pubblico suo" if rete == "pubblica"
-                  else "è in un centro dati, che le gira un indirizzo pubblico") + f" ({fuori})"
+        di_chi = ("ha un indirizzo pubblico proprio" if rete == "pubblica"
+                  else "è in un centro dati, che le inoltra un indirizzo pubblico") + f" ({fuori})"
         if guasti:
             consiglio = "nomi"
-            breve.append(f"! Questa macchina {di_chi}, ma dei suoi {len(nomi)} nomi {' e '.join(guasti)}: chi scrive "
-                         "quei nomi non arriva qui. Vanno sistemati dove si gestisce il dominio.")
+            breve.append(f"! Questa macchina {di_chi}, ma dei suoi {len(nomi)} nomi {' e '.join(guasti)}: chi usa "
+                         "quei nomi non arriva qui. Vanno corretti dove si gestisce il dominio.")
         elif not pubblico_valido:
             consiglio = "certificato"
-            breve.append(f"! Questa macchina {di_chi} e i suoi nomi portano lì, ma il certificato pubblico non c'è "
-                         "ancora: è la prova che internet la raggiunge. Se l'ingresso è appena stato installato, "
-                         "riprova tra qualche minuto; se resta così, sono chiuse le porte 80 e 443 (il muro del "
-                         "fornitore, o quello della macchina).")
+            breve.append(f"! Questa macchina {di_chi} e i suoi nomi portano lì, ma il certificato pubblico non è "
+                         "ancora presente: è la prova che internet la raggiunge. Se l'ingresso è appena stato installato, "
+                         "riprovare tra qualche minuto; se la situazione non cambia, le porte 80 e 443 sono chiuse (dal firewall del "
+                         "fornitore o da quello della macchina).")
         else:
             raggiungibile, consiglio = True, "niente"
             breve.append(f"✔ Questa macchina è raggiungibile da internet: {di_chi}, i suoi {len(nomi)} nomi portano lì e "
-                         "il certificato pubblico c'è. Il relay non serve.")
+                         "il certificato pubblico è presente. Il relay non serve.")
     elif rete == "operatore":
         consiglio = "relay"
-        breve.append(f"! Questa macchina sta dietro la rete di un operatore ({come_esce}): da fuori non la raggiunge "
-                     "nessuno, e aprire le porte non si può. Serve un relay: \"Prepara la chiave per il relay\", poi "
-                     "\"Collega il relay\". Intanto la usa chi è sulla sua stessa rete.")
+        breve.append(f"! Questa macchina è dietro la rete di un operatore ({come_esce}): non è raggiungibile dall'esterno "
+                     "e non è possibile aprire le porte. Serve un relay: \"Prepara la chiave per il relay\", poi "
+                     "\"Collega il relay\". Nel frattempo è utilizzabile da chi è sulla sua stessa rete.")
     elif rete == "doppio":
         consiglio = "bridge-o-relay"
-        breve.append(f"! Questa macchina sta dietro due router di fila ({classe['perche'].split(': ')[-1]}): da fuori non "
-                     "la raggiunge nessuno. Se sta sempre qui: mettere \"in bridge\" il router a monte e aprire le porte "
-                     "sull'altro. Se si sposta, o se quei router non sono tuoi: un relay.")
+        breve.append(f"! Questa macchina è dietro due router in cascata ({classe['perche'].split(': ')[-1]}): non è raggiungibile "
+                     "dall'esterno. Se resta sempre qui: impostare \"in bridge\" il router a monte e aprire le porte "
+                     "sull'altro. Se si sposta, o se i router non sono gestiti direttamente: un relay.")
     else:
         consiglio = "porte-o-relay"
-        riserva = (" Attenzione: i salti verso internet tacciono tutti, come sulle reti cellulari che danno un indirizzo "
-                   "pubblico ma chiudono tutto in entrata: qui aprire le porte potrebbe non bastare.") if classe["muta"] else ""
-        breve.append(f"! Questa macchina sta dietro un router ({come_esce}): da fuori non la raggiunge nessuno. "
-                     "Se sta sempre nello stesso posto si possono aprire le porte sul router; se si sposta serve un "
+        riserva = (" Attenzione: nessun passaggio verso internet risponde, come sulle reti cellulari che assegnano un indirizzo "
+                   "pubblico ma bloccano tutto in entrata: qui aprire le porte potrebbe non bastare.") if classe["muta"] else ""
+        breve.append(f"! Questa macchina è dietro un router ({come_esce}): non è raggiungibile dall'esterno. "
+                     "Se resta sempre nello stesso posto si possono aprire le porte sul router; se si sposta serve un "
                      "relay, che funziona da qualunque rete: \"Prepara la chiave per il relay\", poi \"Collega il relay\"."
                      + riserva)
     if porte and rete != "niente" and not relay:
-        breve.append(f"  Senza un relay le porte ({porte}) da qui dentro non si possono provare: la prova è un telefono in "
+        breve.append(f"  Senza un relay le porte ({porte}) non si possono provare da questa macchina: la prova è un telefono in "
                      "rete cellulare che si collega.")
     return {"rete": rete, "classe": classe["classe"], "raggiungibile": raggiungibile, "consiglio": consiglio,
             "righe": righe, "breve": breve}
@@ -485,7 +485,7 @@ def chiave_pubblica(imp: Impianto) -> str:
         codice, testo = _lancia([os.environ.get("TAKIT_SSH_KEYGEN", "ssh-keygen"), "-q", "-t", "ed25519", "-N", "",
                                  "-C", f"takit-stack {imp.dominio}", "-f", file])
         if codice != 0:
-            raise RuntimeError(f"non riesco a creare la chiave: {testo[:200]}")
+            raise RuntimeError(f"impossibile creare la chiave: {testo[:200]}")
     with open(file + ".pub", encoding="utf-8") as f:
         return f.read().strip()
 
@@ -637,8 +637,8 @@ def cmd_chiave(imp: Impianto) -> int:
     except (OSError, RuntimeError) as e:
         print(f"\n== In breve\nERRORE: {e}")
         return 1
-    print("  Quando crei la macchina del relay, il fornitore chiede una \"chiave SSH\" (SSH key): incolla questa riga,")
-    print("  tutta, com'è. È una chiave pubblica: si può mostrare. Quella privata resta su questa macchina.\n")
+    print("  Alla creazione della macchina del relay, il fornitore chiede una \"chiave SSH\" (SSH key): incollare questa")
+    print("  riga per intero, così com'è. È una chiave pubblica: si può mostrare. Quella privata resta su questa macchina.\n")
     print(chiave)
     print("\n== In breve")
     print("✔ La chiave qui sopra va incollata dal fornitore nel campo \"chiave SSH\" quando si crea il relay. Poi: "
@@ -658,13 +658,13 @@ def cmd_collega(imp: Impianto) -> int:
     if tipo_di(relay) == "" or ":" in relay:
         return errore("l'indirizzo del relay va scritto come quattro numeri, per esempio 203.0.113.7.")
     if not RE_UTENTE_DEL_RELAY.match(utente):
-        return errore("l'utente del relay è una parola sola in minuscolo, per esempio ubuntu o root.")
+        return errore("l'utente del relay è una sola parola in minuscolo, per esempio ubuntu o root.")
     if not porta.isdigit() or int(porta) not in PORTE_DEL_TUNNEL:
         return errore("la porta del tunnel può essere 51820 (la più sicura sulle reti cellulari) o 443 (per le reti "
                       "che lasciano passare solo quella).")
     porta_n = int(porta)
     if tipo_di(relay) != "pubblico":
-        print(f"  ! {relay} non è un indirizzo pubblico: va bene solo per una prova, da internet non ci arriva nessuno")
+        print(f"  ! {relay} non è un indirizzo pubblico: adatto solo a una prova, non è raggiungibile da internet")
     try:
         chiave_pubblica(imp)
     except (OSError, RuntimeError) as e:
@@ -674,24 +674,24 @@ def cmd_collega(imp: Impianto) -> int:
              os.path.join(cartella_del_relay(imp), "relay-visti")])
     codice, testo = _ssh(imp, relay, utente, "true", attesa=40)
     if codice != 0:
-        return errore(f"non riesco a entrare nel relay {relay} come {utente}: {(testo.splitlines() or ['nessuna risposta'])[-1][:200]}. "
-                      "La chiave di \"Prepara la chiave per il relay\" è stata incollata dal fornitore quando hai creato "
-                      "la macchina? L'utente è quello giusto (di solito ubuntu, oppure root)?")
-    print(f"  ✔ entrato nel relay {relay} come {utente}", flush=True)
+        return errore(f"impossibile accedere al relay {relay} come {utente}: {(testo.splitlines() or ['nessuna risposta'])[-1][:200]}. "
+                      "La chiave di \"Prepara la chiave per il relay\" è stata inserita presso il fornitore alla creazione "
+                      "della macchina? L'utente è corretto (di solito ubuntu, oppure root)?")
+    print(f"  ✔ accesso al relay {relay} come {utente}", flush=True)
     chiave_del_relay, perche = prepara_il_relay(imp, relay, utente, porta_n)
     if not chiave_del_relay:
         return errore(f"il relay non si è lasciato preparare: {perche}")
-    print("  ✔ relay preparato: tunnel e porte girate (" + ", ".join(str(p) for p in porte_dello_stack(imp)) + ")", flush=True)
+    print("  ✔ relay preparato: tunnel e porte inoltrate (" + ", ".join(str(p) for p in porte_dello_stack(imp)) + ")", flush=True)
     wg = os.environ.get("TAKIT_WG", "wg")
     if not shutil.which(wg):
-        print("  installo WireGuard su questa macchina...", flush=True)
+        print("  installazione di WireGuard su questa macchina...", flush=True)
         _lancia(["apt-get", "install", "-y", "-qq", "wireguard-tools"], attesa=300)
         if not shutil.which(wg):
-            return errore("su questa macchina non riesco a installare WireGuard (pacchetto wireguard-tools).")
+            return errore("impossibile installare WireGuard su questa macchina (pacchetto wireguard-tools).")
     codice, privata = _lancia([wg, "genkey"])
     codice2, pubblica = _lancia([wg, "pubkey"], privata + "\n")
     if codice != 0 or codice2 != 0 or not RE_CHIAVE_WG.match(privata) or not RE_CHIAVE_WG.match(pubblica):
-        return errore("non riesco a creare le chiavi del tunnel su questa macchina.")
+        return errore("impossibile creare le chiavi del tunnel su questa macchina.")
     file = os.path.join(os.environ.get("TAKIT_CARTELLA_WG", "/etc/wireguard"), SCHEDA + ".conf")
     os.makedirs(os.path.dirname(file), mode=0o700, exist_ok=True)
     with open(os.open(file + ".nuovo", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
@@ -703,22 +703,22 @@ def cmd_collega(imp: Impianto) -> int:
         return errore(f"il relay non ha accettato questa macchina: {(testo.splitlines() or ['nessuna risposta'])[-1][:200]}")
     codice, testo = _accendi_il_tunnel()
     if codice != 0:
-        return errore(f"il tunnel su questa macchina non si accende: {testo[:200]}")
+        return errore(f"il tunnel su questa macchina non si avvia: {testo[:200]}")
     scrivi_la_voce(imp, dict({"relay": relay, "utente": utente, "porta": porta_n, "dal": int(time.time())},
                              **com_e_il_relay(imp)))
     stato = _aspetta_il_tunnel(15)
     if not stato["vivo"]:
         altra = PORTE_DEL_TUNNEL[1] if porta_n == PORTE_DEL_TUNNEL[0] else PORTE_DEL_TUNNEL[0]
         return errore(f"relay preparato e tunnel acceso, ma il relay non risponde sulla porta {porta_n} ({stato['perche']}). "
-                      f"Di solito è il muro del fornitore del relay: vanno aperte in entrata le porte UDP {porta_n} e {altra}. "
-                      f"Oppure questa rete blocca quella porta: riprova con la {altra}.")
-    print("  ✔ tunnel vivo: il relay risponde", flush=True)
+                      f"Di solito la causa è il firewall del fornitore del relay: vanno aperte in entrata le porte UDP {porta_n} e {altra}. "
+                      f"Oppure questa rete blocca quella porta: riprovare con la {altra}.")
+    print("  ✔ tunnel attivo: il relay risponde", flush=True)
     print("\n== In breve")
     print(f"✔ Questa macchina è collegata al relay {relay}: tutto quello che arriva al relay sulle porte dello stack passa "
-          "di qui, da qualunque rete.")
-    print(f"  Adesso: 1) dove gestisci il dominio, fai portare a {relay} il nome {imp.dominio} e il nome *.{imp.dominio}; "
-          "2) dal fornitore del relay apri in entrata le porte TCP " + ", ".join(str(p) for p in porte_dello_stack(imp))
-          + "; 3) premi \"Prova le porte dall'esterno\".")
+          "da qui, da qualunque rete.")
+    print(f"  Ora: 1) dove si gestisce il dominio, far puntare a {relay} il nome {imp.dominio} e il nome *.{imp.dominio}; "
+          "2) presso il fornitore del relay aprire in entrata le porte TCP " + ", ".join(str(p) for p in porte_dello_stack(imp))
+          + "; 3) premere \"Prova le porte dall'esterno\".")
     return 0
 
 
@@ -727,30 +727,30 @@ def cmd_aggiorna(imp: Impianto) -> int:
     print("== Relay", flush=True)
     voce = dict(imp.collegamento or {})
     if not voce:
-        print("\n== In breve\n✔ Nessun relay collegato: niente da aggiornare.")
+        print("\n== In breve\n✔ Nessun relay collegato: nulla da aggiornare.")
         return 0
     perche = da_aggiornare(imp)
     if not perche and os.environ.get("TAKIT_RELAY_COMUNQUE") != "1":
         print("\n== In breve")
-        print(f"✔ Il relay {voce['relay']} è già a posto: gira le porte " + ", ".join(str(p) for p in porte_dello_stack(imp)) + ".")
+        print(f"✔ Il relay {voce['relay']} è già aggiornato: inoltra le porte " + ", ".join(str(p) for p in porte_dello_stack(imp)) + ".")
         return 0
-    print(f"  {perche or 'rifaccio le regole del relay'}", flush=True)
+    print(f"  {perche or 'riscrittura delle regole del relay'}", flush=True)
     chiave, errore = prepara_il_relay(imp, voce["relay"], voce["utente"], int(voce["porta"]))
     if not chiave:
         print("\n== In breve")
-        print(f"ERRORE: il relay {voce['relay']} non si è lasciato aggiornare ({errore}): per ora gira ancora le porte di "
-              "prima. Riprova con \"Aggiorna il relay\"; se non entra più, \"Collega il relay\".")
+        print(f"ERRORE: aggiornamento del relay {voce['relay']} non riuscito ({errore}): per ora inoltra ancora le porte "
+              "precedenti. Riprovare con \"Aggiorna il relay\"; se l'accesso non riesce più, \"Collega il relay\".")
         return 1
     scrivi_la_voce(imp, dict(voce, **com_e_il_relay(imp)))
     stato = _aspetta_il_tunnel(10)
     if not stato["vivo"]:
         print("\n== In breve")
-        print(f"ERRORE: il relay {voce['relay']} ha preso le regole nuove, ma il tunnel non risponde ({stato['perche']}). "
-              "Aspetta un minuto e premi \"Prova le porte dall'esterno\"; se resta fermo, \"Collega il relay\".")
+        print(f"ERRORE: il relay {voce['relay']} ha ricevuto le nuove regole, ma il tunnel non risponde ({stato['perche']}). "
+              "Attendere un minuto e premere \"Prova le porte dall'esterno\"; se resta fermo, \"Collega il relay\".")
         return 1
     print("\n== In breve")
-    print(f"✔ Relay {voce['relay']} aggiornato: ora gira le porte " + ", ".join(str(p) for p in porte_dello_stack(imp))
-          + ". Ricorda di aprirle anche dal fornitore del relay, in entrata (TCP).")
+    print(f"✔ Relay {voce['relay']} aggiornato: ora inoltra le porte " + ", ".join(str(p) for p in porte_dello_stack(imp))
+          + ". Aprirle anche presso il fornitore del relay, in entrata (TCP).")
     return 0
 
 
@@ -779,10 +779,10 @@ def cmd_stato(imp: Impianto) -> int:
     stato = stato_del_tunnel()
     if stato["vivo"]:
         resta = da_aggiornare(imp)
-        print(f"tunnel vivo verso il relay {imp.collegamento['relay']} (ultimo scambio {stato['eta']} secondi fa)"
-              + (f"; da aggiornare ({resta}): premi \"Aggiorna il relay\"" if resta else ""))
+        print(f"tunnel attivo verso il relay {imp.collegamento['relay']} (ultimo scambio {stato['eta']} secondi fa)"
+              + (f"; da aggiornare ({resta}): premere \"Aggiorna il relay\"" if resta else ""))
         return 0
-    print(f"il tunnel verso il relay {imp.collegamento['relay']} è fermo: {stato['perche']}. Da fuori questa macchina non si raggiunge")
+    print(f"il tunnel verso il relay {imp.collegamento['relay']} è fermo: {stato['perche']}. Dall'esterno questa macchina non è raggiungibile")
     return 1
 
 
@@ -816,37 +816,37 @@ def prova_le_porte(porte: Dict[int, str], relay: str, dominio: str, prova=_si_co
             righe.append(f"  ✔ {porta:<5} {modulo}: raggiunta " + (f"passando dal relay ({ms} ms)" if relay else "al suo nome pubblico"))
         elif relay:
             rossi.append(porta)
-            righe.append(f"  ✖ {porta:<5} {modulo}: qui ascolta, ma passando dal relay non si raggiunge")
+            righe.append(f"  ✖ {porta:<5} {modulo}: in ascolto qui, ma non raggiungibile attraverso il relay")
         else:
             incerte.append(porta)
-            righe.append(f"  ? {porta:<5} {modulo}: qui ascolta; da qui dentro non si può dire se da fuori si raggiunge")
+            righe.append(f"  ? {porta:<5} {modulo}: in ascolto qui; da questa macchina non si può stabilire se è raggiungibile dall'esterno")
     return {"righe": righe, "rossi": rossi, "verdi": verdi, "incerte": incerte, "vuote": vuote}
 
 
 def cmd_prova(imp: Impianto) -> int:
     relay = (imp.collegamento or {}).get("relay", "")
-    print("== Le porte dello stack, da fuori" + (f" (passando dal relay {relay})" if relay else ""), flush=True)
+    print("== Le porte dello stack, dall'esterno" + (f" (passando dal relay {relay})" if relay else ""), flush=True)
     if relay and not stato_del_tunnel()["vivo"]:
         print("\n== In breve")
         print(f"ERRORE: il tunnel verso il relay {relay} è fermo: {stato_del_tunnel()['perche']}. Prima di provare le porte "
-              "va rimesso in piedi: \"Collega il relay\".")
+              "va ripristinato: \"Collega il relay\".")
         return 1
     esito = prova_le_porte(porte_dello_stack(imp), relay, imp.dominio)
     print("\n".join(esito["righe"]))
     print("\n== In breve")
     elenco = lambda porte: ", ".join(str(p) for p in porte)       # noqa: E731
     if esito["rossi"]:
-        print(f"ERRORE: passando dal relay non si raggiungono le porte {elenco(esito['rossi'])}, che su questa macchina "
-              "ascoltano. La strada è chiusa prima: dal fornitore del relay vanno aperte in entrata (TCP). Se le hai "
-              "appena aperte, premi \"Collega il relay\" di nuovo: rifà anche le regole sul relay.")
+        print(f"ERRORE: attraverso il relay non si raggiungono le porte {elenco(esito['rossi'])}, in ascolto su questa "
+              "macchina. Il blocco è a monte: presso il fornitore del relay vanno aperte in entrata (TCP). Se sono "
+              "appena state aperte, premere di nuovo \"Collega il relay\": riscrive anche le regole sul relay.")
         return 1
     if relay:
-        print(f"✔ Passando dal relay si raggiungono tutte le porte che su questa macchina ascoltano: {elenco(esito['verdi']) or 'nessuna'}."
-              + (f" Non provate, perché qui non ascolta nessuno: {elenco(esito['vuote'])}." if esito["vuote"] else ""))
+        print(f"✔ Attraverso il relay si raggiungono tutte le porte in ascolto su questa macchina: {elenco(esito['verdi']) or 'nessuna'}."
+              + (f" Non provate, perché qui nessun servizio è in ascolto: {elenco(esito['vuote'])}." if esito["vuote"] else ""))
         return 0
     if esito["incerte"]:
-        print(f"! Senza un relay le porte {elenco(esito['incerte'])} non si possono provare da qui dentro: la macchina "
-              "proverebbe se stessa. La prova vera è un telefono in rete cellulare. Raggiunte al nome pubblico: "
+        print(f"! Senza un relay le porte {elenco(esito['incerte'])} non si possono provare da questa macchina: proverebbe "
+              "se stessa. La prova vera è un telefono in rete cellulare. Raggiunte al nome pubblico: "
               f"{elenco(esito['verdi']) or 'nessuna'}.")
         return 0
     print(f"✔ Al nome pubblico di questa macchina rispondono le porte {elenco(esito['verdi']) or 'nessuna'}."

@@ -55,8 +55,8 @@ class Conservazione(unittest.TestCase):
         self.assertEqual(codice, 0)
         self.assertIn("  - posizioni e oggetti sulla mappa: per sempre", testo)
         self.assertIn("  - pulizia: mai (nessun orario)", testo)
-        self.assertIn('! Conservazione dei dati: il TAK Server tiene posizioni e chat per sempre, e il database cresce senza fine. '
-                      'Premi "Imposta la conservazione dei dati".', testo)
+        self.assertIn('! Conservazione dei dati: il TAK Server conserva posizioni e chat per sempre, e il database cresce senza limiti. '
+                      'Premere "Imposta la conservazione dei dati".', testo)
         self.assertEqual({m for m, *_ in tak.chiamate}, {"GET"})                 # guardare non cambia niente
 
     def test_imposta_i_giorni_e_l_orario_con_le_domande_della_pagina_del_tak_server(self):
@@ -81,7 +81,7 @@ class Conservazione(unittest.TestCase):
         codice, testo = zitto(c.imposta, tak, "0", "0")
         self.assertEqual(codice, 0, testo)
         self.assertEqual((tak.regole["cot"], tak.regole["geochat"], tak.orario), (None, None, "-"))
-        self.assertIn("✔ Il TAK Server tiene posizioni e chat per sempre: nessuna pulizia.", testo)
+        self.assertIn("✔ Il TAK Server conserva posizioni e chat per sempre: nessuna pulizia.", testo)
         # una durata sola: l'orario resta
         zitto(c.imposta, tak, "90", "0")
         self.assertEqual((tak.regole["cot"], tak.regole["geochat"], tak.orario), (90 * GIORNO, None, "0 30 2 * * *"))
@@ -96,12 +96,12 @@ class Conservazione(unittest.TestCase):
     def test_se_il_tak_server_non_tiene_quello_che_gli_si_chiede_e_un_errore(self):
         codice, testo = zitto(c.imposta, TakFinto(sordo=True), "30", "30")
         self.assertEqual(codice, 1)
-        self.assertIn("ERRORE: il TAK Server ha risposto, ma rileggendo le regole non sono quelle chieste", testo)
+        self.assertIn("ERRORE: il TAK Server ha risposto, ma le regole rilette non corrispondono a quelle richieste", testo)
 
     def test_durate_con_la_pulizia_ferma_sono_una_cosa_da_guardare(self):
         segno, frase = c.riassunto({"cot": 30 * GIORNO, "geochat": 2 * 3600, "files": None, "missionpackages": None, "missions": None}, "-")
         self.assertEqual(segno, "!")
-        self.assertIn("posizioni 30 giorni, chat 2 ore, ma la pulizia non ha un orario e non parte mai", frase)
+        self.assertIn("posizioni 30 giorni, chat 2 ore, ma la pulizia non ha un orario e non si avvia mai", frase)
 
     def test_la_riga_per_il_controllo_del_database_non_fallisce_mai(self):
         class Spento:
@@ -110,7 +110,7 @@ class Conservazione(unittest.TestCase):
         codice, testo = zitto(c.riga, Spento())
         self.assertEqual(codice, 0)
         self.assertEqual(testo, "  Conservazione dei dati: non letta (il TAK Server non risponde sulla porta 8443 (rifiutato): è acceso?).\n")
-        self.assertTrue(zitto(c.riga, TakFinto())[1].startswith("! Conservazione dei dati: il TAK Server tiene"))
+        self.assertTrue(zitto(c.riga, TakFinto())[1].startswith("! Conservazione dei dati: il TAK Server conserva"))
         # risposte strane del TAK Server non diventano durate
         self.assertEqual(c.leggi(TakFinto({"cot": "30", "geochat": True}))[0]["cot"], None)
 

@@ -114,7 +114,7 @@ exit 0
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("✔ Rapporto pronto", r.stdout)
         # (10/12/2026) il rapporto va a chi cura lo stack, chiunque sia: non "alla conversazione"
-        self.assertRegex(r.stdout, r"✔ Rapporto pronto \(\d+ righe\): scaricalo e mandalo a chi cura lo stack\.")
+        self.assertRegex(r.stdout, r"✔ Rapporto pronto \(\d+ righe\): scaricarlo e inviarlo ai manutentori dello stack\.")
         self.assertNotIn("conversazione", r.stdout)
         # si cerca la riga dell'avviso, non due parole: il rapporto riporta anche il titolo dell'ultima modifica dello
         # stack, e una modifica che si chiamava "...il server e' appena partito" faceva fallire questa prova
@@ -123,7 +123,7 @@ exit 0
         self.assertEqual(stat.S_IMODE(os.stat(self.consegna).st_mode), 0o600)
         testo = self.rapporto()
         # le ultime operazioni della console, dalla piu' recente, con chi le ha premute e com'e' finita
-        self.assertRegex(testo, r"FALLITA  identita: riavvia-elenco  \(lo stack, per rimedio, 40 secondi\)\n      ERRORE: l'elenco risponde, ma non accetta")
+        self.assertRegex(testo, r"FALLITA  identita: riavvia-elenco  \(lo stack, per ripristino, 40 secondi\)\n      ERRORE: l'elenco risponde, ma non accetta")
         self.assertRegex(testo, r"riuscita  identita: controlla-elenco  \(andrea, 3 secondi\)\n      ✔ L'elenco di utenti e gruppi risponde: 6 utenti\.")
         self.assertLess(testo.index("identita: riavvia-elenco"), testo.index("identita: controlla-elenco"))
         self.assertNotIn("molte righe", testo)
@@ -159,7 +159,7 @@ exit 0
         # uno schema che manca, o che non ne parla, si dice: il rapporto esce lo stesso
         os.remove(self.schema)
         self.assertEqual(self.lancia().returncode, 0)
-        self.assertIn("non trovo lo schema (CoreConfig.xsd) accanto all impostazione del TAK Server", self.rapporto())
+        self.assertIn("schema non trovato (CoreConfig.xsd) accanto alla configurazione del TAK Server", self.rapporto())
         with open(self.schema, "w") as f:
             f.write("<xs:schema/>\n")
         self.assertEqual(self.lancia().returncode, 0)

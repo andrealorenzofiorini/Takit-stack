@@ -1125,7 +1125,7 @@ function novitaDelloStack(nv){
   if(!nv||!nv.nuova)return null;
   const d=el("details","novita");d.open=true;
   if(nv.nuova===nv.adesso){d.append(el("summary",null,"Che cosa cambia"));
-    d.append(el("p",null,"Il numero resta la "+nv.adesso+": non ci sono novità da leggere. Di solito sono modifiche ai documenti o alle prove, che non cambiano niente su questo server."));}
+    d.append(el("p",null,"La versione resta la "+nv.adesso+": nessuna novità da leggere. Di norma si tratta di modifiche ai documenti o alle prove, senza effetti su questo server."));}
   else{const voci=nv.voci||[];
     d.append(el("summary",null,voci.length>1?"Che cosa cambia, dalla "+nv.adesso+" alla "+nv.nuova:"Che cosa cambia nella "+nv.nuova));
     for(const v of voci){if(voci.length>1)d.append(el("div","titolino",v.versione+(v.data?" ("+v.data+")":"")));
@@ -1335,7 +1335,7 @@ function pannelloRiepilogo(p){
       if(daSola.fermo===prossimo.id)return ["Installazione non riuscita, senza nuovi tentativi automatici: aprire la sua pagina, leggere l'ultima operazione e premere Installa","errore"];
       return ["Installazione automatica in corso: nessuna azione richiesta","neutro"];};
     daAvere.forEach((m,i)=>{const fatto=eInstallato(m), suo=m===prossimo?delProssimo():null;
-      const sotto=fatto?"Installato":suo?suo[0]:"Dopo "+(m.sistema.mancano.length?m.sistema.mancano.join(", "):prossimo.nome)+(daSola?": parte da solo":"");
+      const sotto=fatto?"Installato":suo?suo[0]:"Dopo "+(m.sistema.mancano.length?m.sistema.mancano.join(", "):prossimo.nome)+(daSola?": si avvia automaticamente":"");
       inFila(z,fila((i+1)+". "+m.nome,sotto,segno(fatto?"ok":suo?suo[1]:"neutro"),()=>vai(m.id,true)));});
     k.append(z);p.append(k);
   }
@@ -1694,7 +1694,7 @@ function cartaGuida(daAvere){
       const b=el("button",come===""&&primoDaFare?"deciso":"",come===""?x.bottone:x.cambia);b.type="button";if(come==="")primoDaFare=false;
       b.addEventListener("click",()=>{zona.replaceChildren();if(x.chiave.startsWith("risposte:"))zona.hidden=false;x.apri(zona,b);});riga.append(b);
       if(mio&&mio.errore){zona.hidden=false;const n=el("div","nota");n.append(el("strong",null,"File non caricato"));n.append(el("div",null,mio.errore));zona.append(n);}
-      else if(rifiutato){zona.hidden=false;const n=el("div","nota");n.append(el("strong",null,"Non è andata"));
+      else if(rifiutato){zona.hidden=false;const n=el("div","nota");n.append(el("strong",null,"Operazione non riuscita"));
         n.append(el("div",null,"Il motivo è nell'ultima operazione di "+x.m.nome+", tra le ultime operazioni in fondo a questa pagina. Poi riprovare."));zona.append(n);}
     }else if(x.disegna&&come===""){zona.hidden=false;x.disegna(zona);}
     z1.append(riga);z1.append(zona);});
@@ -2029,7 +2029,7 @@ function disegnaLavoro(){
   if(muto&&Date.now()-muto>8000){
     const k=el("div","carta"),r=el("div","cartello");r.append(segno("avviso"));const t=el("div");
     t.append(el("strong",null,"La pagina non riceve più risposta dalla console"));
-    t.append(el("span","tenue","Da "+durata((Date.now()-muto)/1000)+": "+percheMuto+". La pagina riprova da sola; intanto quello che mostra può non essere aggiornato."));
+    t.append(el("span","tenue","Da "+durata((Date.now()-muto)/1000)+": "+percheMuto+". La pagina riprova automaticamente; nel frattempo i dati mostrati potrebbero non essere aggiornati."));
     r.append(t);k.append(r);
     const b=el("button","piccolo","Ricarica la pagina");b.type="button";b.addEventListener("click",()=>location.reload());
     const riga=el("div","sotto-cartello");

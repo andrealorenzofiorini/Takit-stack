@@ -14,15 +14,15 @@ IFS= read -r NOME || true
 IFS= read -r PAROLA || true
 [[ ${NOME:-} =~ ^[A-Za-z0-9][A-Za-z0-9._-]{3,63}$ ]] || { echo "ERRORE: il nome utente non e' valido."; exit 1; }
 [ -n "${PAROLA:-}" ] || { echo "ERRORE: manca la password dell'utente."; exit 1; }
-[ -n "${TAKIT_DOMINIO:-}" ] || { echo "ERRORE: manca il dominio del server: senza, non so con che nome cercare il TAK Server."; exit 1; }
+[ -n "${TAKIT_DOMINIO:-}" ] || { echo "ERRORE: manca il dominio del server: senza, non si sa con quale nome cercare il TAK Server."; exit 1; }
 if [ "$("$D" inspect -f '{{.State.Running}}' "$SERVER" 2>/dev/null)" != "true" ]; then
-  echo "ERRORE: il TAK Server non e' acceso: la prova si fa a server acceso."
+  echo "ERRORE: il TAK Server non e' acceso: la prova richiede il server acceso."
   exit 1
 fi
 for f in ca.pem takit-servizi.pem takit-servizi.key; do
   if [ ! -s "$FILES/$f" ]; then
-    echo "ERRORE: manca il certificato dei moduli, che serve a togliere il certificato di prova a cose fatte."
-    echo "  Nella pagina del TAK Server premi \"Aggiorna l'installazione\", poi riprova."
+    echo "ERRORE: manca il certificato dei moduli, necessario per rimuovere il certificato di prova al termine."
+    echo "  Nella pagina del TAK Server premere \"Aggiorna l'installazione\", poi riprovare."
     exit 1
   fi
 done

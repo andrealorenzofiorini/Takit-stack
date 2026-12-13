@@ -114,8 +114,8 @@ class Archivio:
         spiega = {"InvalidAccessKeyId": "l'Access Key ID non e' riconosciuto",
                   "SignatureDoesNotMatch": "il Secret Access Key non e' quello giusto",
                   "AccessDenied": "il token non ha il permesso (serve Object Read & Write su questo bucket)",
-                  "NoSuchBucket": "il bucket non esiste: controlla il nome",
-                  "NoSuchKey": "la copia non c'e' piu' nell'archivio"}.get(codice.group(1) if codice else "", "")
+                  "NoSuchBucket": "il bucket non esiste: verificare il nome",
+                  "NoSuchKey": "il backup non e' piu' presente nell'archivio"}.get(codice.group(1) if codice else "", "")
         return Errore(f"{cosa}: l'archivio risponde {r.status}" + (f" {codice.group(1)}" if codice else "")
                       + (f" - {spiega}" if spiega else (f" ({messaggio.group(1)[:160]})" if messaggio else "")))
 
@@ -151,7 +151,7 @@ class Archivio:
             c, r = self._chiedi("PUT", nome, corpo=f, lunghezza=lunghezza, sha_corpo=sha, tempo=1800)
             try:
                 if r.status not in (200, 201):
-                    raise self._errore(r, "invio della copia")
+                    raise self._errore(r, "invio del backup")
                 r.read()
             finally:
                 c.close()
@@ -159,12 +159,12 @@ class Archivio:
         c, r = self._chiedi("HEAD", nome)
         try:
             if r.status != 200:
-                raise Errore(f"dopo l'invio l'archivio non trova la copia (risposta {r.status})")
+                raise Errore(f"dopo l'invio l'archivio non trova il backup (risposta {r.status})")
             if int(r.getheader("Content-Length") or -1) != lunghezza:
-                raise Errore("dopo l'invio la copia nell'archivio non e' lunga come quella mandata")
+                raise Errore("dopo l'invio il backup nell'archivio ha una dimensione diversa da quello inviato")
             etag = (r.getheader("ETag") or "").strip('"').lower()
             if re.fullmatch(r"[0-9a-f]{32}", etag) and etag != md5:
-                raise Errore("dopo l'invio la copia nell'archivio non e' uguale a quella mandata")
+                raise Errore("dopo l'invio il backup nell'archivio non corrisponde a quello inviato")
         finally:
             c.close()
 
@@ -172,7 +172,7 @@ class Archivio:
         c, r = self._chiedi("GET", nome, tempo=1800)
         try:
             if r.status != 200:
-                raise self._errore(r, "scaricamento della copia")
+                raise self._errore(r, "download del backup")
             with open(os.open(percorso, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
                 shutil.copyfileobj(r, f, 1024 * 1024)
         finally:
@@ -182,7 +182,7 @@ class Archivio:
         c, r = self._chiedi("DELETE", nome)
         try:
             if r.status not in (200, 204):
-                raise self._errore(r, "cancellazione di una copia vecchia")
+                raise self._errore(r, "eliminazione di un backup vecchio")
             r.read()
         finally:
             c.close()

@@ -445,13 +445,13 @@ class Intorno(unittest.TestCase):
         self.assertLess(testo.index("systemctl enable --now $(cat"), scelta)
         self.assertLess(scelta, comando)
         self.assertIn('--da-file "$TAKIT_PASSWORD_AKADMIN_FILE"', testo)
-        self.assertIn("Nel login e nella console entrerai come akadmin, con la password scelta qui sopra.", testo)
+        self.assertIn("Nel login e nella console si accede come akadmin, con la password impostata qui sopra.", testo)
         # NUOVO=1 sta nel ramo che scrive il file dell'impianto; il comando viene dopo che i servizi sono accesi
         self.assertLess(testo.index('if [ -f "$IMPIANTO" ]; then'), nuovo)
         self.assertLess(nuovo, testo.index('cat > "$IMPIANTO" <<JSON'))
         self.assertLess(testo.index("systemctl enable --now $(cat"), comando)
         self.assertIn('  dici "== Prima installazione"\n  python3 "$QUI/console/takit_console.py" prima-installazione', testo)
-        self.assertIn("Ingresso e Login si stanno già installando da soli", testo)
+        self.assertIn("Ingresso e Login si stanno già installando automaticamente", testo)
 
     def test_la_pagina_dice_a_che_punto_e_e_da_chi(self):
         pagina = self.leggi("console", "pagina.html")

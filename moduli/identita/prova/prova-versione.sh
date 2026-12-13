@@ -49,7 +49,7 @@ def principale(v):
 try:
     in_uso, nuova = principale(sys.argv[1]), principale(sys.argv[3])
 except (ValueError, IndexError):
-    print("NONSO non capisco i numeri di versione"); raise SystemExit
+    print("NONSO numeri di versione non interpretabili"); raise SystemExit
 try:
     provata = principale(sys.argv[2])
 except (ValueError, IndexError):
@@ -64,7 +64,7 @@ try:
     with urllib.request.urlopen(richiesta, timeout=20) as r:
         rilasci = json.loads(r.read(16 << 20).decode("utf-8"))
 except Exception as e:  # noqa: BLE001
-    print("NONSO l'elenco dei rilasci di Authentik non si legge (%s)" % type(e).__name__); raise SystemExit
+    print("NONSO elenco dei rilasci di Authentik non leggibile (%s)" % type(e).__name__); raise SystemExit
 uscite = set()
 for x in rilasci if isinstance(rilasci, list) else []:
     m = re.match(r"^version/(\d+)\.(\d+)\.\d+$", str((x or {}).get("tag_name", "")))
@@ -81,13 +81,13 @@ PY
 ) || regola="NONSO le regole non si sono potute applicare"
 case "$regola" in
   SALTO\ *)
-    esito 1 "dalla $IN_USO alla $V si salta la ${regola#SALTO }: Authentik si aggiorna una versione principale alla volta" ;;
+    esito 1 "dalla $IN_USO alla $V verrebbe saltata la ${regola#SALTO }: Authentik si aggiorna una versione principale alla volta" ;;
   STESSA\ *)
-    [ "$A_FONDO" = 1 ] || esito 0 "correzione della ${regola#STESSA } in uso: nelle correzioni Authentik mette solo riparazioni" ;;
+    [ "$A_FONDO" = 1 ] || esito 0 "correzione della ${regola#STESSA } in uso: le correzioni di Authentik contengono solo riparazioni" ;;
   VERIFICATA\ *)
-    [ "$A_FONDO" = 1 ] || esito 0 "la versione principale ${regola#VERIFICATA } è già verificata da chi cura lo stack e questa è una sua correzione" ;;
+    [ "$A_FONDO" = 1 ] || esito 0 "la versione principale ${regola#VERIFICATA } è già stata verificata dai manutentori dello stack e questa è una sua correzione" ;;
   NUOVA\ *)
-    [ "$A_FONDO" = 1 ] || esito 4 "è una versione principale nuova: può cambiare quello che lo stack usa" ;;
+    [ "$A_FONDO" = 1 ] || esito 4 "è una nuova versione principale: può modificare le funzioni usate dallo stack" ;;
   *) esito 3 "${regola#NONSO }" ;;
 esac
 
@@ -110,7 +110,7 @@ python_nella_copia() {
   "$D" exec -i "$@" "$SERVER" sh -c 'for p in /ak-root/.venv/bin/python /ak-root/venv/bin/python python3 python; do
       if command -v "$p" >/dev/null 2>&1; then exec "$p" -; fi
     done
-    echo "ASPETTA nel contenitore di Authentik non trovo python"; exit 3'
+    echo "ASPETTA python non trovato nel contenitore di Authentik"; exit 3'
 }
 ultima_riga_di_errore() {
   "$D" logs --tail 60 "$SERVER" 2>&1 | grep -iE "error|exception|fatal|required" | tail -n 1 | cut -c1-180
@@ -119,16 +119,16 @@ ultima_riga_di_errore() {
 echo "== Authentik $V su una copia del login di questo server"
 
 # --- le immagini
-echo "  scarico le immagini della $V..."
+echo "  download delle immagini della $V..."
 copia pull -q identita-server identita-ldap > "$TAKIT_PROVA/scarico.log" 2>&1 \
-  || esito 3 "le immagini di Authentik $V non si scaricano: forse non sono ancora pubblicate"
+  || esito 3 "impossibile scaricare le immagini di Authentik $V: forse non sono ancora pubblicate"
 
 # --- la copia del database
-echo "  copio il database del login..."
+echo "  copia del database del login..."
 mkdir -p "$TAKIT_PROVA/database" "$TAKIT_PROVA/media" "$TAKIT_PROVA/certs"
 "$D" exec "$DB_VERO" pg_dump -U authentik authentik > "$TAKIT_PROVA/authentik.sql" 2>/dev/null && [ -s "$TAKIT_PROVA/authentik.sql" ] \
-  || esito 3 "il database del login in uso non si copia (risponde?)"
-copia up -d identita-db > "$TAKIT_PROVA/avvio.log" 2>&1 || esito 3 "la copia del database non si accende"
+  || esito 3 "impossibile copiare il database del login in uso (risponde?)"
+copia up -d identita-db > "$TAKIT_PROVA/avvio.log" 2>&1 || esito 3 "la copia del database non si avvia"
 # (10/12/2026) "Pronto" si chiede dalla rete (-h 127.0.0.1), non dalla porta interna: un database nuovo, mentre si
 # prepara, accende per qualche secondo un PostgreSQL provvisorio che risponde solo dalla porta interna e poi si
 # ferma. Chiedendo da li' la copia risultava pronta in quel momento, il caricamento partiva e il PostgreSQL
@@ -143,19 +143,19 @@ done
 if ! "$D" exec -i "$DB" psql -q -v ON_ERROR_STOP=1 -U authentik -d authentik < "$TAKIT_PROVA/authentik.sql" > "$TAKIT_PROVA/carico.log" 2>&1; then
   # perche', senza i dati: solo le righe che dicono l'errore (non quelle "CONTEXT", che riportano il contenuto)
   grep -E "ERROR:|FATAL:|server closed|could not connect" "$TAKIT_PROVA/carico.log" 2>/dev/null | head -n 3 | cut -c1-200 | sed 's/^/    /'
-  esito 3 "la copia del database non si carica"
+  esito 3 "impossibile caricare la copia del database"
 fi
 rm -f "$TAKIT_PROVA/authentik.sql"
 
 # --- la versione nuova, sulla copia
-echo "  accendo Authentik $V sulla copia (la prima partenza aggiorna il database: qualche minuto)..."
+echo "  avvio di Authentik $V sulla copia (il primo avvio aggiorna il database: qualche minuto)..."
 copia up -d identita-server identita-worker identita-ldap >> "$TAKIT_PROVA/avvio.log" 2>&1 \
-  || esito 3 "Docker non riesce ad accendere la copia di Authentik $V"
+  || esito 3 "Docker non riesce ad avviare la copia di Authentik $V"
 inizio=$SECONDS
 while :; do
   if [ "$("$D" inspect -f '{{.State.Running}}' "$SERVER" 2>/dev/null)" != "true" ]; then
     riga=$(ultima_riga_di_errore)
-    esito 1 "Authentik $V non parte con i dati di questo server${riga:+: $riga}"
+    esito 1 "Authentik $V non si avvia con i dati di questo server${riga:+: $riga}"
   fi
   if python_nella_copia >/dev/null 2>&1 <<'PY'
 import urllib.request
@@ -168,20 +168,20 @@ PY
   fi
   sleep "$PAUSA"
 done
-echo "  ✔ Authentik $V è partito sulla copia"
+echo "  ✔ Authentik $V avviato sulla copia"
 
 # --- le domande dello stack
 riga=$(CHIAVE="$(segreto IDENTITA_TOKEN_GESTIONE)" ATTESO="https://authentik.$TAKIT_DOMINIO" ATTESA="$ATTESA_FILE" \
          python_nella_copia -e CHIAVE -e ATTESO -e ATTESA < "$QUI/controlla.py" 2>/dev/null | tail -n 1)
 case "$riga" in
-  OK) echo "  ✔ applica i file dello stack; chiave della gestione, indirizzo pubblico ed elenco a posto" ;;
+  OK) echo "  ✔ applica i file dello stack; chiave della gestione, indirizzo pubblico ed elenco corretti" ;;
   NO\ *) esito 1 "Authentik $V: ${riga#NO }" ;;
   *) motivo=${riga#ASPETTA }
      esito 3 "la copia di Authentik $V non ha risposto alle domande dello stack (${motivo:-nessuna risposta})" ;;
 esac
 
 # --- l'elenco, con l'utente di servizio, come il TAK Server
-echo "  provo l'elenco LDAP della $V con l'utente di servizio..."
+echo "  prova dell'elenco LDAP della $V con l'utente di servizio..."
 inizio=$SECONDS
 while :; do
   detto=$(P="$(segreto LDAP_SERVIZIO_PASSWORD)" python_nella_copia -e P < "$QUI/../servizi/elenco/prova.py" 2>/dev/null)
@@ -198,8 +198,8 @@ echo "  ✔ l'elenco risponde: ${elenco#PRONTO }"
 millesimi=$(printf '%s\n' "$detto" | sed -n 's/^TEMPO \([0-9]\{1,7\}\)$/\1/p' | tail -n 1)
 if [ -n "$millesimi" ]; then
   if [ "$millesimi" -gt "${TAKIT_ELENCO_MEMORIA_MS:-150}" ]; then
-    esito 1 "con Authentik $V l'elenco LDAP non risponde dalla sua memoria (un controllo rifatto dura $millesimi millesimi di secondo): con il TAK Server acceso il login andrebbe in sovraccarico"
+    esito 1 "con Authentik $V l'elenco LDAP non risponde dalla sua memoria (un controllo ripetuto dura $millesimi millesimi di secondo): con il TAK Server acceso il login andrebbe in sovraccarico"
   fi
-  echo "  ✔ l'elenco risponde dalla sua memoria (un controllo rifatto: $millesimi millesimi di secondo)"
+  echo "  ✔ l'elenco risponde dalla sua memoria (un controllo ripetuto: $millesimi millesimi di secondo)"
 fi
-esito 0 "Authentik $V parte con una copia dei dati di questo server e fa tutto quello che lo stack gli chiede"
+esito 0 "Authentik $V si avvia con una copia dei dati di questo server ed esegue tutte le operazioni richieste dallo stack"

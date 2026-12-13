@@ -35,7 +35,7 @@ vista = s.impronta_da_elenco(viste, v)
 try:
     pacchetto, attesa = s.dalla_release(v)
 except s.Errore as e:
-    esito(3, f"la release {v} della revisione non si legge: {e}")
+    esito(3, f"impossibile leggere la release {v} della revisione: {e}")
 try:
     impronta = s.controlla(pacchetto, v, attesa, provata, vista)
     s.leggi_il_pacchetto(pacchetto, v)
@@ -45,6 +45,6 @@ if not provata and not vista:
     try:
         s.annota(viste, v, impronta)
     except OSError:
-        print("  ! non riesco ad annotare l'impronta della versione (la annoterà l'aggiornamento)")
-esito(0, f"la revisione {v} è quella della sua release e questo stack la sa installare")
+        print("  ! impossibile annotare l'impronta della versione (verrà annotata dall'aggiornamento)")
+esito(0, f"la revisione {v} corrisponde alla sua release ed è installabile da questo stack")
 PY

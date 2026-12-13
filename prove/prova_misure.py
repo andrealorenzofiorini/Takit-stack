@@ -287,7 +287,7 @@ class AggiornaLoStack(Deposito):
         self.assertIn("  - Console: pagina di aiuto\n  - Login: l'elenco risponde dalla memoria", r.stdout)
         self.assertIn("Questa versione cambia il modo in cui sono installati: Login unico (Authentik).", r.stdout)
         # dalla alfa.39 l'installazione la rifa' da sola la console, appena ripartita: non c'e' niente da premere
-        self.assertIn("La console rifa' da sola la loro installazione, una dopo l'altra, appena ripartita", r.stdout)
+        self.assertIn("La console ne ripete automaticamente l'installazione, una dopo l'altra, appena riavviata", r.stdout)
         self.assertNotIn("! Questa versione", r.stdout)                  # non e' piu' un avviso: lo fa lo stack
         self.assertNotIn("Premi", r.stdout)
         self.assertNotIn("Flussi", r.stdout)
@@ -298,13 +298,13 @@ class AggiornaLoStack(Deposito):
         self.pubblica("Login: un pulsante nuovo")
         r = self.premi("aggiorna-stack.sh")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("L'installazione dei moduli non cambia: non serve altro.", r.stdout)
+        self.assertIn("L'installazione dei moduli non cambia: nessuna altra operazione richiesta.", r.stdout)
         self.assertNotIn("Aggiorna l'installazione", r.stdout)
         # una versione che non tocca moduli installati: non c'e' altro da premere
         scrivi(os.path.join(self.origine, "docs", "nota.md"), "x")
         self.pubblica("Documenti")
         r = self.premi("aggiorna-stack.sh")
-        self.assertIn("L'installazione dei moduli non cambia: non serve altro.", r.stdout)
+        self.assertIn("L'installazione dei moduli non cambia: nessuna altra operazione richiesta.", r.stdout)
 
     def test_se_tocca_il_tak_server_la_prima_volta_lo_dice_e_non_aggiorna(self):
         """24/11/2026. Dopo l'aggiornamento la console rifa' da sola le installazioni cambiate: per il TAK Server sono
@@ -321,9 +321,9 @@ class AggiornaLoStack(Deposito):
         self.pubblica("TAK Server: una porta in piu'")
         r = self.premi("aggiorna-stack.sh")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("! Non ho ancora aggiornato: questa versione cambia l'installazione del TAK Server.", r.stdout)
+        self.assertIn("! Aggiornamento non ancora eseguito: questa versione cambia l'installazione del TAK Server.", r.stdout)
         self.assertIn("i telefoni si scollegano", r.stdout)
-        self.assertIn("premi di nuovo \"Aggiorna lo stack all'ultima versione\"", r.stdout)
+        self.assertIn("premere di nuovo \"Aggiorna lo stack all'ultima versione\"", r.stdout)
         self.assertEqual(self.git(self.copia, "rev-parse", "HEAD"), prima)             # non ha toccato niente
         self.assertNotIn("Stack aggiornato", r.stdout)
         # premuto di nuovo, per la stessa versione, parte
@@ -347,7 +347,7 @@ class AggiornaLoStack(Deposito):
         self.pubblica("TAK Server: terza modifica")
         r = self.premi("aggiorna-stack.sh")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("L'installazione dei moduli non cambia: non serve altro.", r.stdout)
+        self.assertIn("L'installazione dei moduli non cambia: nessuna altra operazione richiesta.", r.stdout)
 
     def test_regge_una_versione_che_toglie_la_cartella_da_cui_e_stato_lanciato(self):
         """La console lancia il pulsante dalla cartella del suo modulo. Il 19/11/2026 il modulo ha cambiato nome:
@@ -474,9 +474,9 @@ class NovitaDelloStack(Deposito):
             aggiornamenti.controlla(imp)
         self.assertEqual(chiesto, [RADICE])
         self.assertIn("! Stack: sono uscite 3 modifiche dopo la versione di questo server", testo.getvalue())
-        self.assertIn("premi \"Aggiorna lo stack all'ultima versione\"", testo.getvalue())
+        self.assertIn("premere \"Aggiorna lo stack all'ultima versione\"", testo.getvalue())
         # di quelli accesi: il portale e' spento, si rifa' quando lo si riaccende
-        self.assertIn("Dopo, si rifà da sola l'installazione di Ingresso (Caddy) e TAK Server.", testo.getvalue())
+        self.assertIn("Successivamente viene ripetuta automaticamente l'installazione di Ingresso (Caddy) e TAK Server.", testo.getvalue())
         self.assertEqual(c.genera_stato(imp)["stack"]["nuove"], 3)
         # il conto e' scritto insieme alla versione per cui vale, e con i moduli di cui cambia l'installazione
         nota = leggi_json(imp.p(*aggiornamenti.FILE))
@@ -572,7 +572,7 @@ class NovitaDelloStack(Deposito):
         shutil.rmtree(self.origine)                                                                   # il repository non si raggiunge
         quante, perche = aggiornamenti.novita_dello_stack(self.copia)
         self.assertEqual(quante, -1)
-        self.assertIn("non riesco a chiedere al repository", perche)
+        self.assertIn("impossibile verificare nel repository", perche)
 
 
 class RiavviaIlServer(Deposito):
@@ -587,7 +587,7 @@ class RiavviaIlServer(Deposito):
         scrivi(finto, "#!/bin/sh\nexit 1\n", 0o755)
         r = self.premi("riavvia-server.sh", TAKIT_SPEGNI=finto)
         self.assertEqual(r.returncode, 1)
-        self.assertIn("ERRORE: non sono riuscito a chiedere il riavvio", r.stdout)
+        self.assertIn("ERRORE: impossibile richiedere il riavvio", r.stdout)
 
     def test_e_tra_le_azioni_delicate_con_una_conferma_che_dice_che_cosa_succede(self):
         with open(os.path.join(RADICE, "moduli", "sistema", "modulo.json"), encoding="utf-8") as f:
@@ -648,7 +648,7 @@ class MemoriaDiScambio(unittest.TestCase):
         scrivi(self.meminfo, "MemTotal: 8000000 kB\nSwapTotal:  2097148 kB\n")
         r = self.premi()
         self.assertEqual(r.returncode, 0)
-        self.assertIn("✔ La memoria di scambio c'e' gia' (2047 MB). Non ho cambiato nulla.", r.stdout)
+        self.assertIn("✔ La memoria di scambio e' gia' presente (2047 MB). Nessuna modifica.", r.stdout)
         self.assertEqual(self.chiamate(), [])
         self.assertFalse(os.path.exists(self.file))
 
@@ -656,7 +656,7 @@ class MemoriaDiScambio(unittest.TestCase):
         r = self.premi(TAKIT_SCAMBIO_MB="900000000")
         self.assertEqual(r.returncode, 1)
         self.assertIn("ERRORE: sul disco restano", r.stdout)
-        self.assertIn("Non ho cambiato nulla.", r.stdout)
+        self.assertIn("Nessuna modifica.", r.stdout)
         self.assertEqual(self.chiamate(), [])
         self.assertFalse(os.path.exists(self.file))
 
@@ -664,7 +664,7 @@ class MemoriaDiScambio(unittest.TestCase):
         scrivi(os.path.join(self.bin, "mkswap"), "#!/bin/sh\nexit 1\n", 0o755)
         r = self.premi()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("ERRORE: non sono riuscito a preparare il file", r.stdout)
+        self.assertIn("ERRORE: impossibile preparare il file", r.stdout)
         self.assertFalse(os.path.exists(self.file))                                     # tolto: non resta mezzo fatto
         scrivi(os.path.join(self.bin, "mkswap"), "#!/bin/sh\nexit 0\n", 0o755)
         scrivi(os.path.join(self.bin, "swapon"), "#!/bin/sh\nexit 1\n", 0o755)
@@ -677,7 +677,7 @@ class MemoriaDiScambio(unittest.TestCase):
     def test_la_regola_che_non_si_riesce_a_scrivere_non_e_un_errore(self):
         r = self.premi(TAKIT_SCAMBIO_REGOLA=os.path.join(self.t, "manca", "regola.conf"))
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("! non sono riuscito a dire al sistema di usarla solo quando serve", r.stdout)
+        self.assertIn("! impossibile limitarne l'uso ai soli casi necessari", r.stdout)
         self.assertIn("✔ Il server ha una memoria di scambio", r.stdout)
 
     def test_un_server_nuovo_la_riceve_all_installazione_e_c_e_il_pulsante(self):

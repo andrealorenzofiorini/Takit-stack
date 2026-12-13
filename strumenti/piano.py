@@ -33,7 +33,7 @@ def ordine(nel_profilo: List[str], moduli: Dict[str, dict]) -> List[str]:
         pronto = next((mid for mid in restano
                        if all(d in messi for d in moduli[mid]["richiede"] if d in nel_profilo)), None)
         if pronto is None:  # non succede con un profilo controllato
-            raise ValueError("dipendenze in giro tra: " + ", ".join(restano))
+            raise ValueError("dipendenze circolari tra: " + ", ".join(restano))
         messi.append(pronto)
         restano.remove(pronto)
     return messi
@@ -105,14 +105,14 @@ def testo(pl: dict) -> str:
     r += ["", f"== Segreti da creare ({len(pl['segreti'])})"]
     r += [f"  {v['nome']}  ({v['modulo']})" for v in pl["segreti"]] or ["  nessuno"]
 
-    r += ["", f"== Cosa entra nelle copie di sicurezza ({len(pl['dati'])})"]
-    r += [f"  {v['modulo']}: {v['nome']} ({v['tipo']}). {v['nota']}" for v in pl["dati"]] or ["  niente"]
+    r += ["", f"== Dati inclusi nei backup ({len(pl['dati'])})"]
+    r += [f"  {v['modulo']}: {v['nome']} ({v['tipo']}). {v['nota']}" for v in pl["dati"]] or ["  nessuno"]
 
-    r += ["", f"== Cosa controlla la sorveglianza ({len(pl['controlli'])})"]
-    r += [f"  {v['modulo']}: {v['bersaglio']} ({v['tipo']})" for v in pl["controlli"]] or ["  niente"]
+    r += ["", f"== Controlli della sorveglianza ({len(pl['controlli'])})"]
+    r += [f"  {v['modulo']}: {v['bersaglio']} ({v['tipo']})" for v in pl["controlli"]] or ["  nessuno"]
 
     if pl["funzioni_spente"]:
-        r += ["", "== Funzioni che in questo profilo restano spente"]
+        r += ["", "== Funzioni disattivate in questo profilo"]
         r += [f"  {v['modulo']}: senza '{v['nome']}' ({v['interfaccia']})" for v in pl["funzioni_spente"]]
 
     if pl["domande_aperte"]:

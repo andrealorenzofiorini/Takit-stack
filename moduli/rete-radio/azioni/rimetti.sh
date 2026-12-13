@@ -14,12 +14,12 @@ if [ ! -s "$ARCHIVIO" ]; then
   exit 1
 fi
 if ! elenco=$(tar -tf "$ARCHIVIO" 2>/dev/null); then
-  echo "ERRORE: rete-radio.tar del backup è rovinato: la rete radio è rimasta com'era"
+  echo "ERRORE: rete-radio.tar del backup è danneggiato: la rete radio è rimasta invariata"
   exit 1
 fi
 fuori=$(printf '%s\n' "$elenco" | grep -vE '^(\./)?(etc/mesh2tak-rete|var/lib/mesh2tak-rete)(/|$)' | head -n 1)
 if [ -n "$fuori" ]; then
-  echo "ERRORE: rete-radio.tar del backup contiene altro ($fuori): non lo apro"
+  echo "ERRORE: rete-radio.tar del backup contiene altri file ($fuori): non viene aperto"
   exit 1
 fi
 rimetti_com_era() {
@@ -31,7 +31,7 @@ for d in etc/mesh2tak-rete var/lib/mesh2tak-rete; do
   rm -rf "$R/$d$PRIMA"
   if [ -e "$R/$d" ] && ! mv "$R/$d" "$R/$d$PRIMA"; then
     rimetti_com_era
-    echo "ERRORE: non riesco a mettere da parte /$d: la rete radio è rimasta com'era"
+    echo "ERRORE: impossibile mettere da parte /$d: la rete radio è rimasta invariata"
     exit 1
   fi
 done

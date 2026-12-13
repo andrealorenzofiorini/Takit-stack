@@ -7,7 +7,7 @@ set -uo pipefail
 : "${TAKIT_COPIA_CARTELLA:?questo file lo lancia il programma dei backup}" "${TAKIT_DATI:?}"
 P="$TAKIT_DATI/nucleo-tak/programmi"
 if [ -d "$P" ]; then
-  tar -C "$P" -cf "$TAKIT_COPIA_CARTELLA/programmi.tar" . || { echo "ERRORE: non riesco a salvare il registro dei programmi"; exit 1; }
+  tar -C "$P" -cf "$TAKIT_COPIA_CARTELLA/programmi.tar" . || { echo "ERRORE: impossibile salvare il registro dei programmi"; exit 1; }
   echo "✔ registro dei programmi salvato"
 else
   : > "$TAKIT_COPIA_CARTELLA/nessun-programma"

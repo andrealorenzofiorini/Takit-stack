@@ -420,21 +420,21 @@ class Accendere(Banco):
         self.assertEqual(len([d for d in self.tak["domande"] if d == ("POST", "/Marti/api/federatecertificates")]), prima)
         self.assertIn(f"risponde con il certificato del server ({NOME}), firmato da \"prova-intermedia\"", r.stdout)
         self.assertTrue(lib.federazione_accesa(self.imp()))
-        self.assertIn("✔ La federazione è accesa", self.breve(r))
+        self.assertIn("✔ La federazione è attiva", self.breve(r))
 
     def test_riaccesa_non_fa_ripartire_il_tak_server(self):
         self.accesa()
         os.unlink(self.registro)
         r = self.accesa()
         self.assertNotIn("stop", self.docker_chiamato())
-        self.assertIn("niente da cambiare, nessun riavvio", r.stdout)
+        self.assertIn("nessuna modifica, nessun riavvio", r.stdout)
 
     def test_se_la_porta_9001_non_risponde_lo_dice(self):
         self.qui.chiudi()
         r = self.lancia("accendi")
         self.assertEqual(r.returncode, 1, r.stdout)
         breve = self.breve(r)
-        self.assertNotIn("✔ La federazione è accesa", breve)
+        self.assertNotIn("✔ La federazione è attiva", breve)
         self.assertIn("ma non risponde: gli altri server non possono collegarsi", breve)
         self.assertIn("! La federazione non risponde: sulla porta 9001 rifiuta il collegamento", breve)
 
@@ -454,7 +454,7 @@ class Accendere(Banco):
         r = self.lancia("accendi", DOCKER_PORTE=senza, TAKIT_PROVA_MOTORE=motore)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("non pubblica ancora la porta 9001", r.stdout)
-        self.assertIn("rifaccio il contenitore del TAK Server", r.stdout)
+        self.assertIn("viene ricostruito ora", r.stdout)
         self.assertIn("    == Preparazione", r.stdout)                   # le righe del motore, rientrate
         with open(chiamate) as f:
             self.assertEqual(f.read(), f"modulo --fai installa --modulo nucleo-tak --impianto {self.file}\n")
@@ -462,18 +462,18 @@ class Accendere(Banco):
         self.assertIn("stop -t 60 takit-nucleo-tak-server-1", docker)
         self.assertNotIn("start takit-nucleo-tak-server-1", docker)        # lo riaccende il motore, con le porte nuove
         self.assertIn('enableFederation="true"', self.scritta())
-        self.assertIn("✔ La federazione è accesa", self.breve(r))
+        self.assertIn("✔ La federazione è attiva", self.breve(r))
         # gia' accesa nella configurazione, com'era in laboratorio: premere di nuovo lo rifa' lo stesso
         os.unlink(chiamate)
         r = self.lancia("accendi", DOCKER_PORTE=senza, TAKIT_PROVA_MOTORE=motore)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertNotIn("niente da cambiare, nessun riavvio", r.stdout)
+        self.assertNotIn("nessuna modifica, nessun riavvio", r.stdout)
         self.assertTrue(os.path.exists(chiamate))
         # con la porta pubblicata non si rifa' niente
         os.unlink(chiamate)
         con = json.dumps({"9001/tcp": [{"HostIp": "", "HostPort": "9001"}]})
         r = self.lancia("accendi", DOCKER_PORTE=con, TAKIT_PROVA_MOTORE=motore)
-        self.assertIn("niente da cambiare, nessun riavvio", r.stdout)
+        self.assertIn("nessuna modifica, nessun riavvio", r.stdout)
         self.assertFalse(os.path.exists(chiamate))
 
     def test_server_federati_dice_perche_la_porta_non_risponde(self):
@@ -533,7 +533,7 @@ class Accendere(Banco):
                 fed.riparti_con(posto, True)
         finally:
             fed.docker, fed.aspetta, fed.Posto.api = vecchi
-        self.assertIn("ho rimesso la configurazione di prima e adesso risponde", str(e.exception))
+        self.assertIn("la configurazione precedente è stata ripristinata e ora risponde", str(e.exception))
         self.assertEqual(self.scritta(), CONFIGURAZIONE)
         self.assertEqual([a[0] for a in chiamate], ["stop", "start", "stop", "start"])
 
@@ -547,7 +547,7 @@ class Accendere(Banco):
         imp = self.imp()
         self.assertFalse(lib.federazione_accesa(imp))
         self.assertEqual([s["nome"] for s in imp.federazione["server"]], ["nodo-campo"])
-        self.assertIn("restano scritti", self.breve(r))
+        self.assertIn("restano registrati", self.breve(r))
 
 
 class DallaConsole(Banco):
@@ -575,7 +575,7 @@ class DallaConsole(Banco):
         esito = c.esegui_lavoro(self.imp(), self.lavoro("aggiungi", campi))
         # nome, canali e direzione sono stati letti giusti: si ferma solo perche' la federazione e' spenta
         self.assertEqual(esito["codice"], 1, esito["uscita"])
-        self.assertIn("ERRORE: La federazione è spenta: prima \"Attiva la federazione\".", esito["uscita"])
+        self.assertIn("ERRORE: La federazione è disattivata: prima \"Attiva la federazione\".", esito["uscita"])
 
     def test_la_scheda_e_quella_che_la_console_mostra(self):
         stato = c.genera_stato(self.imp())
@@ -698,7 +698,7 @@ class Aggiungere(Banco):
         self.accesa()
         self.assertEqual(self.aggiungi().returncode, 0)
         r = self.aggiungi()
-        self.assertIn("C'è già un server federato che si chiama \"nodo-campo\"", r.stdout)
+        self.assertIn("Esiste già un server federato chiamato \"nodo-campo\"", r.stdout)
         r = self.aggiungi(nome="altro-nome")
         self.assertIn("è già del server federato \"nodo-campo\"", r.stdout)
 
@@ -711,7 +711,7 @@ class Aggiungere(Banco):
         self.accesa()
         r = self.aggiungi(canali="PROVA Squadra, Prova main")
         self.assertEqual(r.returncode, 0)
-        self.assertIn("il canale \"Prova main\" non è tra quelli che il TAK Server conosce adesso", r.stdout)
+        self.assertIn("il canale \"Prova main\" non è tra quelli attualmente noti al TAK Server", r.stdout)
 
 
 class Collegarsi(Banco):
@@ -736,7 +736,7 @@ class Collegarsi(Banco):
         self.addCleanup(sbagliato.chiudi)
         r = self.lancia("collegati", f"nodo-campo\n{ALTRO}\n", TAKIT_PROVA_INDIRIZZI=f"{ALTRO}=127.0.0.1:{sbagliato.porta}")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("risponde con il certificato \"takserver\": per collegarti devi scrivere proprio quel nome", r.stdout)
+        self.assertIn("risponde con il certificato \"takserver\": per il collegamento va indicato esattamente quel nome", r.stdout)
         self.assertEqual(self.tak["uscite"], {})
 
     def test_con_un_autorita_diversa_non_scrive_niente(self):
@@ -760,7 +760,7 @@ class Collegarsi(Banco):
         r = self.lancia("collegati", f"nodo-campo\n{ALTRO}:9101\n")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertEqual(self.tak["uscite"]["nodo_campo"]["port"], 9101)
-        self.assertIn("scrivo lo stesso il collegamento", r.stdout)
+        self.assertIn("il collegamento viene comunque registrato", r.stdout)
         self.assertIn("non riesce: l'altro server rifiuta il collegamento", self.breve(r))
 
     def test_un_nome_che_non_e_stato_aggiunto_no(self):
@@ -794,8 +794,8 @@ class CanaliETogliere(Banco):
         r = self.lancia("elenco")
         self.assertEqual(r.returncode, 0, r.stdout)
         breve = self.breve(r)
-        self.assertIn("✔ Federazione accesa: 1 server federati, 1 collegati adesso.", breve)
-        self.assertIn("✔ nodo-campo: collegato adesso; canali PROVA Squadra (riceve e manda).", breve)
+        self.assertIn("✔ Federazione attiva: 1 server federati, 1 collegati ora.", breve)
+        self.assertIn("✔ nodo-campo: collegato adesso; canali PROVA Squadra (riceve e invia).", breve)
 
     def test_l_elenco_si_accorge_di_quello_cambiato_dalla_pagina_del_tak_server(self):
         fp = impronta(der_di(os.path.join(self.pki, "altra-intermedia.pem")))
@@ -824,7 +824,7 @@ class Controllo(Banco):
         self.accesa()
         r = self.lancia("stato")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertEqual(r.stdout.strip().splitlines()[-1], "federazione accesa: 0 server federati, 0 collegamenti attivi")
+        self.assertEqual(r.stdout.strip().splitlines()[-1], "federazione attiva: 0 server federati, 0 collegamenti attivi")
 
     def test_se_la_porta_non_risponde_e_da_guardare(self):
         self.accesa()
@@ -838,7 +838,7 @@ class Controllo(Banco):
         self.scrivi(self.configurazione, self.scritta().replace('enableFederation="true"', 'enableFederation="false"'))
         r = self.lancia("stato")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("la federazione è spenta: premi \"Attiva la federazione\"", r.stdout)
+        self.assertIn("la federazione è disattivata: premere \"Attiva la federazione\"", r.stdout)
 
 
 class Impianto(unittest.TestCase):

@@ -44,7 +44,7 @@
     },
     {
       "id": "elenco", "collaudo": true,
-      "nome": "Server federati",
+      "nome": "Mostra i server federati",
       "descrizione": "Elenca i server federati, con le loro autorità e i loro canali, e quelli collegati in questo momento. Indica anche se qualcosa è stato modificato dalla pagina di amministrazione del TAK Server. Non modifica nulla.",
       "file": "azioni/elenco.sh",
       "argomenti": [],
@@ -52,7 +52,7 @@
     },
     {
       "id": "dati",
-      "nome": "Dati di questo server per la federazione",
+      "nome": "Scarica i dati per la federazione",
       "descrizione": "Prepara il file da dare all'amministratore dell'altro server: indirizzo, porta e autorità di questo server. Non contiene segreti.",
       "file": "azioni/dati.sh",
       "argomenti": [],
@@ -80,7 +80,7 @@
           "id": "autorita",
           "nome": "Autorità dell'altro server",
           "tipo": "certificato",
-          "descrizione": "Il file fornito dal suo amministratore. Con lo stack è \"Dati di questo server per la federazione\"; da un TAK Server senza lo stack, il suo ca.pem."
+          "descrizione": "Il file fornito dal suo amministratore. Con lo stack è quello di \"Scarica i dati per la federazione\"; da un TAK Server senza lo stack, il suo ca.pem."
         },
         {
           "id": "canali",

@@ -33,7 +33,7 @@ def parti(registro: str) -> Tuple[str, str]:
     """("ghcr.io", "proprietario/nome") da "ghcr.io/proprietario/nome". Errore se non e' scritto cosi'."""
     m = RE_IMMAGINE_IN_REGISTRO.match(registro or "")
     if not m:
-        raise Errore("il nome dell'immagine nel registro non e' scritto bene")
+        raise Errore("nome dell'immagine nel registro non valido")
     return m.group("host"), m.group("immagine")
 
 
@@ -73,7 +73,7 @@ def etichette(registro: str, utente: str, token: str, base: str = "") -> Optiona
             return None
         codice, corpo = _chiedi(f"{url}/v2/{immagine}/tags/list?n=1000", "Bearer " + corpo["token"])
     except OSError as e:
-        raise Errore(f"non raggiungo il registro delle immagini ({motivo(e)})")
+        raise Errore(f"registro delle immagini non raggiungibile ({motivo(e)})")
     if codice != 200 or not isinstance(corpo, dict):
         return None
     return [t for t in corpo.get("tags") or [] if isinstance(t, str)]
