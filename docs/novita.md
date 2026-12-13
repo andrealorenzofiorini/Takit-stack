@@ -12,6 +12,16 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.5.1 (13/12/2026)
+
+- Tolto il modulo "ICARO", che collegava al login un Hub di ICARO in funzione su un altro server. Nello stack l'Hub
+  gira su questo server con il modulo "Hub di ICARO", che il collegamento al login lo fa da solo: i due moduli usavano
+  lo stesso collegamento e non andavano usati insieme.
+- "Hub di ICARO": quando lo si disinstalla, prima si scollega dal login (icona e accesso), poi si spegne. Se non
+  riesce a scollegarsi, resta installato e si può riprovare.
+- Se l'Hub di ICARO è installato, dopo l'aggiornamento si reinstalla da solo: pochi secondi, le immagini restano. Per
+  il resto riparte solo la console. Non fa ripartire il TAK Server.
+
 ## 2.5.0 (12/12/2026)
 
 - Nuovo modulo aggiuntivo del server centrale: **Hub di ICARO**, la parte server di ICARO (carte, meteo,

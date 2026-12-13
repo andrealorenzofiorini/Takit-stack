@@ -2318,3 +2318,5 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
 - Prove: `prova_icaro.py` ora prova il programma nel posto nuovo (collega, scollega rilanciabile, regole e mappa
   eseguite davvero, ripristino); nuove: il file "togli" nel motore (prima il file, poi i contenitori; se non riesce
   non si toglie niente) e `togli.sh` dell'Hub con l'Authentik finto.
+- **2.5.1 in main** (13/12/2026, 09:09, Andrea: "pubblica e poi procedo"). `main` era ancora alla 2.5.0: nessuna
+  unione da rifare. Prove al banco sul ramo: 1336, tutte a posto.
