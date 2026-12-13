@@ -190,14 +190,30 @@ class FileVeri(unittest.TestCase):
                          and i["accesso"] in ("login", "login-amministratori") for i in m["indirizzi"])]
         self.assertEqual(senza, [])
 
+    # Figure con un disegno loro dentro la cornice comune, invece del tratto delle altre. ICARO non e' dello stack: la
+    # sua figura riprende il soggetto della sua icona (curve di livello, segnaposto pieno, due cerchi), con linee
+    # disegnate apposta, perche' la si riconosca (13/12/2026, 2.5.3: "il piu' simile possibile" all'originale).
+    FIGURE_CON_DISEGNO_PROPRIO = {"icaro.svg"}
+
     def test_le_figure_hanno_tutte_la_stessa_cornice(self):
         with open(os.path.join(self.cartella, "icone", "console.svg"), encoding="utf-8") as f:
             cornice = f.read().split("<path", 1)[0]
+        riquadro = cornice.split("<g", 1)[0]          # il riquadro scuro con il bordo arancio
         for nome in sorted(os.listdir(os.path.join(self.cartella, "icone"))):
             with open(os.path.join(self.cartella, "icone", nome), encoding="utf-8") as f:
                 testo = f.read()
+            self.assertTrue(testo.startswith(riquadro), nome)
+            if nome in self.FIGURE_CON_DISEGNO_PROPRIO:
+                continue
             self.assertTrue(testo.startswith(cornice), nome)
             self.assertEqual(testo.count("<path"), 1, nome)
+
+    def test_le_figure_con_un_disegno_proprio_ci_sono_e_restano_nei_colori_dello_stack(self):
+        for nome in self.FIGURE_CON_DISEGNO_PROPRIO:
+            with open(os.path.join(self.cartella, "icone", nome), encoding="utf-8") as f:
+                testo = f.read()
+            colori = set(re.findall(r"#[0-9A-Fa-f]{6}", testo))
+            self.assertEqual({c.upper() for c in colori}, {"#14181D", "#FF7A1A"}, nome)
 
     def test_le_figure_sono_disegni_senza_programmi_ne_cose_prese_da_fuori(self):
         # l'ingresso le pubblica sotto l'indirizzo del login: dentro non ci deve essere niente che si esegue

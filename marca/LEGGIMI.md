@@ -29,7 +29,14 @@ Quale figura va a quale pagina lo dice `ICONE_DELLE_PAGINE` in `strumenti/motore
 Sistema → `console`, Portale → `tak-portal`, Flussi → `node-red`, Rete radio → `rete-meshtastic`,
 Revisione degli interventi → `revisione`. Una pagina senza figura qui mostra nel login le sue iniziali: ogni modulo
 nuovo con una pagina dietro al login deve avere la sua (lo controlla `prove/prova_marca.py`).
-L'applicazione di ICARO tiene la figura che le dà l'Hub.
+L'applicazione di ICARO non è una pagina protetta: la crea il modulo "Hub di ICARO", che le dà la figura
+`icone/icaro.svg` con lo stesso indirizzo delle altre (`FIGURA_DEL_MARCHIO` in `moduli/hub-icaro/servizi/icaro.py`;
+senza questa cartella, l'icona dell'Hub). Dalla 2.5.3: prima teneva l'icona dell'Hub.
+
+È l'unica figura con un disegno suo dentro la cornice, invece del tratto comune: riprende il soggetto dell'icona di
+ICARO (curve di livello su tutto il riquadro, segnaposto pieno, due cerchi sotto la punta) perché la si riconosca. Le
+curve sono disegnate apposta per lo stack, calcolate da un rilievo inventato, non ricalcate dall'originale. Le altre
+figure tengono il tratto comune (lo controlla `prove/prova_marca.py`).
 
 Per tornare all'aspetto di fabbrica di Authentik su un server: togliere questa cartella e rimettere a mano il
 marchio da System > Brands (lo stack non lo riporta indietro da solo).

@@ -3,7 +3,8 @@
 unico (Authentik) come un'applicazione. Lo lanciano servizi/prepara.sh (collega) e servizi/togli.sh (scollega).
 
 Che cosa crea in Authentik (o rimette a posto, rilanciandolo):
-  - il fornitore OpenID "ICARO" e l'applicazione "icaro", con l'icona di ICARO presa dall'Hub;
+  - il fornitore OpenID "ICARO" e l'applicazione "icaro", con la figura di ICARO disegnata come quelle delle altre
+    applicazioni (cartella "marca" dello stack; senza marchio, l'icona dell'Hub);
   - la regola "Allow ICARO": entra chi entra nel TAK Server (ha almeno un canale, cioe' un gruppo tak_) e chi
     amministra TAK Portal. Vale da sola anche per le agenzie create in futuro;
   - la mappa "ICARO: ruoli di TAK Portal" (ambito "icaro"): dice a ICARO chi amministra TAK Portal, con due segni
@@ -61,7 +62,8 @@ RUOLO_ADMIN_AGENZIA = "superuser"
 AGENZIA_RE = re.compile(r"^authentik-.+-agencyadmin$", re.I)
 AMBITI = ("openid", "profile", "email", "offline_access")
 FILE_ENV_HUB = "/home/pi/icaro-server/data/oidc-icaro.env"
-ICONA = "/img/icaro-app-icon-192.png"
+ICONA = "/img/icaro-app-icon-192.png"   # l'icona dell'Hub: solo se lo stack non ha il suo marchio
+FIGURA_DEL_MARCHIO = "icaro"            # marca/icone/icaro.svg: stesso disegno delle altre applicazioni del login
 AVVIO = "/api/auth/oidc/start"
 RITORNO = "/api/auth/oidc/callback"
 RE_NOME_UTENTE = re.compile(r"^[A-Za-z0-9._@-]{1,80}$")
@@ -125,6 +127,18 @@ def login_pubblico(imp) -> str:
     if not indirizzo:
         raise Errore("in questo stack non trovo il modulo del login unico")
     return indirizzo
+
+
+def icona_nel_login(imp, hub: str, pubblico: str) -> str:
+    """La figura di ICARO nella pagina iniziale del login. Con il marchio dello stack, la sua: stesso disegno delle
+    altre applicazioni, pubblicata dall'ingresso sotto l'indirizzo del login, come quelle che il motore da' alle pagine
+    protette (motore.blueprint_del_marchio). L'applicazione di ICARO non e' una pagina protetta (la crea questo
+    programma), per questo la figura la mette qui. Senza marchio, l'icona dell'Hub."""
+    m = motore.marchio(imp)
+    figura = (m or {}).get("icone", {}).get(FIGURA_DEL_MARCHIO)
+    if figura:
+        return f"{pubblico}{motore.PERCORSO_MARCA}/icone/{figura}"
+    return hub + ICONA
 
 
 def controlla_i_moduli(imp) -> None:
@@ -402,8 +416,8 @@ def controlla_da_fuori(issuer: str, icona: str) -> None:
         avviso(f"non riesco a leggere {issuer} da internet ({str(e)[:120]})")
     try:
         stato, corpo = scarica(icona)
-        if stato == 200 and corpo[:8] == b"\x89PNG\r\n\x1a\n":
-            ok("l'icona si scarica dall'Hub")
+        if stato == 200 and (corpo[:8] == b"\x89PNG\r\n\x1a\n" or corpo.lstrip()[:4] == b"<svg"):
+            ok("l'icona si scarica")
         else:
             avviso(f"l'icona {icona} non si scarica ({stato}): nella pagina iniziale del login resta l'iniziale del nome")
     except Exception as e:  # noqa: BLE001
@@ -511,8 +525,10 @@ def collega(percorso: str, imp, righe: List[str]) -> int:
     prov = ak.provider(callback, flussi, chiave, ambiti + [ak.mappa(espressione_mappa(globali_minuscolo))])
     ok(f"mappa '{MAPPA}': dice a ICARO chi amministra TAK Portal e gli passa gli attributi dell'utente")
     ok(f"fornitore '{NOME}': ritorno solo verso {callback}")
-    app = ak.applicazione(prov["pk"], hub + AVVIO, hub + ICONA)
-    ok(f"applicazione '{SLUG}' con l'icona; dalla pagina iniziale del login apre {hub}{AVVIO}")
+    icona = icona_nel_login(imp, hub, pubblico)
+    app = ak.applicazione(prov["pk"], hub + AVVIO, icona)
+    ok(f"applicazione '{SLUG}' con l'icona " + ("dell'Hub" if icona == hub + ICONA else "dello stack")
+       + f"; dalla pagina iniziale del login apre {hub}{AVVIO}")
 
     passo("Chi può entrare")
     ak.lega(app["pk"], ak.politica(espressione_politica(globali_minuscolo)))
@@ -522,7 +538,7 @@ def collega(percorso: str, imp, righe: List[str]) -> int:
     ok("collegamento annotato nell'impianto: ICARO è in uso su questo server")
     issuer = f"{pubblico}/application/o/{SLUG}/"
     passo("Controlli da internet")
-    controlla_da_fuori(issuer, hub + ICONA)
+    controlla_da_fuori(issuer, icona)
     codici = prepara_i_codici(righe_hub(issuer, prov, hub, mappa, ruolo, imp.dominio))
     in_breve("✔ ICARO è collegato al login: l'icona è nella pagina iniziale ed entrano tutti gli utenti con almeno un "
              "canale, di tutte le agenzie, più chi amministra TAK Portal.",
