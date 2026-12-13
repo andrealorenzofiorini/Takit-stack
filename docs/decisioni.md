@@ -2341,3 +2341,7 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
   tutto lo stack dovrebbe essere un po' più professionale". Titolo ora "Servizi essenziali", con "In ordine di
   dipendenza: ciascuno si appoggia al precedente. Se uno si ferma, ne risentono quelli che seguono." La revisione del
   resto dei testi aspetta che Andrea scelga la direzione su esempi.
+- **2.5.2 in main** (13/12/2026, 10:19, Andrea: "va bene procedi", alla domanda se pubblicare e se la direzione degli
+  esempi per i testi andava bene). `main` era ancora alla 2.5.1: nessuna unione da rifare. Prove: 1338 al banco e le
+  prove complete su GitHub, tutte a posto. Nessun file di installazione dei moduli è cambiato (`servizi/`): dopo
+  l'aggiornamento riparte solo la console, l'Hub di ICARO non si reinstalla.

@@ -12,6 +12,18 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.5.2 (13/12/2026)
+
+- "Hub di ICARO": l'email di contatto per la privacy, chiesta all'installazione, ora viene accettata. Le schede dei
+  moduli possono chiedere un indirizzo email tra i dati dell'installazione (formato 18).
+- Sorveglianza: un evento già avvenuto, come un riavvio del server non richiesto, ha il pulsante "Ho visto" accanto ad
+  "Apri". Una volta segnato esce dalle cose da fare per tutti gli amministratori e resta nella pagina "Sorveglianza"
+  con l'indicazione di chi l'ha visto e quando. Un evento nuovo torna tra le cose da fare.
+- Riepilogo: il riquadro dei servizi da cui dipendono gli altri si chiama "Servizi essenziali".
+- La nota sopra i dati dell'installazione di un modulo ora indica che si possono modificare anche in seguito
+  ("Cambia i dati scritti all'installazione").
+- Dopo l'aggiornamento riparte solo la console. Nessuna installazione viene rifatta e il TAK Server non riparte.
+
 ## 2.5.1 (13/12/2026)
 
 - Tolto il modulo "ICARO", che collegava al login un Hub di ICARO in funzione su un altro server. Nello stack l'Hub
