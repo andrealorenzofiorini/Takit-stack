@@ -12,6 +12,21 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.5.7 (13/12/2026)
+
+- "Hub di ICARO": il certificato TAK dell'Hub scrive e legge nei canali scelti (nella 2.5.6 leggeva soltanto), come il
+  certificato per i gateway della rete radio. ICARO Web dal computer mostra quello che arriva in quei canali, e l'Hub
+  vi invia i dati di ICARO: i disegni, appena si collega, e le posizioni recenti dei suoi utenti. L'Hub non indica più
+  un gruppo di destinazione suo: quello che invia arriva nei canali scelti.
+- Attenzione: le posizioni inviate sono quelle degli utenti di ICARO di qualunque agenzia, e le riceve chiunque sia nei
+  canali scelti. Per tenerle separate conviene un canale apposito per ICARO, in cui entrano solo i dispositivi che
+  devono scambiare dati con ICARO. La conferma del pulsante lo ricorda.
+- Se il pulsante era già stato premuto con la 2.5.6, il programma dell'Hub resta in sola lettura finché non si
+  ripreme "Certificato TAK dell'Hub" (stessi canali o altri). "Controlla l'Hub di ICARO" indica il verso del
+  collegamento e lo ricorda.
+- Se l'Hub di ICARO è installato, dopo l'aggiornamento si reinstalla da solo: pochi secondi, le immagini restano. Per
+  il resto riparte solo la console. Il TAK Server non riparte.
+
 ## 2.5.6 (13/12/2026)
 
 - "Hub di ICARO": nuovo pulsante "Certificato TAK dell'Hub". Dalla versione 0.3.1 di ICARO, ICARO Web aperto dal

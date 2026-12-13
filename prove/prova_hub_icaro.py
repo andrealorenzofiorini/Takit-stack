@@ -211,7 +211,9 @@ class FileDeiServizi(unittest.TestCase):
         testo = servizi_senza_commenti()
         for nome, file in (("CERT", "client.pem"), ("KEY", "client.key"), ("CA", "ca.pem")):
             self.assertIn(f"ICARO_TAK_TLS_{nome}: /home/pi/icaro-server/data/tak-tls/{file}\n", testo)
-        # la copia della prova di versione non ascolta il TAK Server: la sua cartella e' vuota e non ha queste voci
+        # quello che l'Hub manda arriva nei canali scelti con il pulsante: nessun gruppo di serie ("CNSAS-Varese")
+        self.assertIn('ICARO_TAK_DEST_GROUPS: "off"\n', testo)
+        # la copia della prova di versione non si collega al TAK Server: la sua cartella e' vuota e non ha queste voci
         copia = leggi(os.path.join(MODULO, "prova", "compose.yaml"))
         self.assertNotIn("ICARO_TAK_TLS", copia)
         self.assertIn("${TAKIT_PROVA:?}/tak-vuota:/home/pi/icaro-server/data/tak-tls:ro", copia)
@@ -963,13 +965,21 @@ exit 0
         """(13/12/2026) Il certificato TAK dell'Hub: senza, ICARO Web mostra i dati TAK solo con "EUD di emergenza"."""
         codice, testo = self.lancia("azioni/controlla.sh")
         self.assertEqual(codice, 0, testo)
-        self.assertIn('  - non ascolta il TAK Server: ICARO Web mostra i dati TAK solo con "EUD di emergenza" (pulsante '
+        self.assertIn('  - non collegato al TAK Server: ICARO Web mostra i dati TAK solo con "EUD di emergenza" (pulsante '
                       '"Certificato TAK dell\'Hub")', testo)
         programma = os.path.join(self.dati, "nucleo-tak", "programmi", "hub-icaro")
-        scrivi(programma, "Squadra, PROVA Squadra\nlegge\nhub-icaro\n")
+        # registrato dalla 2.5.6, in sola lettura: collegato, con il suggerimento per i due sensi
+        scrivi(programma, "Squadra\nlegge\nhub-icaro\n")
+        self.Hub.tak = {"ingress": {"certConfigured": True, "connected": True}}
+        codice, testo = self.lancia("azioni/controlla.sh")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn('  ✔ collegato al TAK Server nei canali "Squadra" (legge soltanto)', testo)
+        self.assertIn("per i due sensi, premere di nuovo", testo)
+        scrivi(programma, "Squadra, PROVA Squadra\nentrambi\nhub-icaro\n")
         for tak, codice_atteso, atteso in (
                 ({"certConfigured": True, "connected": True, "lastError": None}, 0,
-                 '  ✔ ascolta il TAK Server nei canali "Squadra", "PROVA Squadra": ICARO Web mostra quello che vi arriva'),
+                 '  ✔ collegato al TAK Server nei canali "Squadra", "PROVA Squadra" (scrive e legge): ICARO Web mostra '
+                 'quello che vi arriva'),
                 ({"certConfigured": True, "connected": False, "lastError": "certificate verify failed <b>"}, 1,
                  "ERRORE: l'Hub ha il certificato TAK ma non è collegato al TAK Server (certificate verify failed b)."),
                 ({"certConfigured": False, "connected": False}, 1,

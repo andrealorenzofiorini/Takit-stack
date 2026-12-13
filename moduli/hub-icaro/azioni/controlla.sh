@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pulsante "Controlla l'Hub di ICARO": dice se l'Hub risponde e con che versione, se usa il login di questo server,
-# se ascolta il TAK Server (dal 13/12/2026, "Certificato TAK dell'Hub"), se database e lavoratore sono accesi, quanto spazio occupano le sue cartelle e se il disco del database si sta
+# se e' collegato al TAK Server (dal 13/12/2026, "Certificato TAK dell'Hub"), se database e lavoratore sono accesi, quanto spazio occupano le sue cartelle e se il disco del database si sta
 # riempiendo (anche con i backup che ICARO fa da se'). Non cambia nulla.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}" "${TAKIT_SEGRETI:?}"
@@ -24,11 +24,15 @@ if login_dell_hub; then
 else
   male=1; echo "ERRORE: non usa il login di questo server ($LOGIN_HUB): premere \"Aggiorna l'installazione\"."
 fi
-# L'ascolto del TAK Server con il certificato dell'Hub: l'Hub lo dice in /api/tak/status, senza login
+# Il collegamento con il TAK Server con il certificato dell'Hub: l'Hub lo dice in /api/tak/status, senza login. Il
+# file del programma dice canali (riga 1) e verso (riga 2: "entrambi" dal 13/12/2026 sera, "legge" prima)
 programma="$TAKIT_DATI/nucleo-tak/programmi/hub-icaro"
-canali=""; tolto=""
+canali=""; tolto=""; verso="scrive e legge"
 if [ -f "$programma.tolto" ]; then tolto=1
-elif [ -f "$programma" ]; then canali="\"$(head -n 1 "$programma" | sed 's/, /", "/g')\""; fi
+elif [ -f "$programma" ]; then
+  canali="\"$(head -n 1 "$programma" | sed 's/, /", "/g')\""
+  [ "$(sed -n 2p "$programma")" = "legge" ] && verso="legge soltanto"
+fi
 tak=$(PORTA="$PORTA" python3 -I - <<'PY' 2>/dev/null || echo "NON-SO"
 import json, os, re, urllib.request
 with urllib.request.urlopen(f"http://127.0.0.1:{os.environ['PORTA']}/api/tak/status", timeout=10) as r:
@@ -43,13 +47,14 @@ case "$tak" in
     if [ -n "$tolto" ]; then
       echo "  ! collegato al TAK Server, ma senza canali: l'accesso è stato tolto dalla pagina del TAK Server"
     else
-      echo "  ✔ ascolta il TAK Server${canali:+ nei canali $canali}: ICARO Web mostra quello che vi arriva"
+      echo "  ✔ collegato al TAK Server${canali:+ nei canali $canali} ($verso): ICARO Web mostra quello che vi arriva"
+      [ "$verso" = "legge soltanto" ] && echo "    per i due sensi, premere di nuovo \"Certificato TAK dell'Hub\""
     fi ;;
   SENZA)
     if [ -n "$canali" ]; then
       male=1; echo "ERRORE: il certificato TAK dell'Hub è registrato, ma l'Hub non lo trova: premere di nuovo \"Certificato TAK dell'Hub\"."
     else
-      echo "  - non ascolta il TAK Server: ICARO Web mostra i dati TAK solo con \"EUD di emergenza\" (pulsante \"Certificato TAK dell'Hub\")"
+      echo "  - non collegato al TAK Server: ICARO Web mostra i dati TAK solo con \"EUD di emergenza\" (pulsante \"Certificato TAK dell'Hub\")"
     fi ;;
   ATTESA*)
     male=1; motivo=${tak#ATTESA }

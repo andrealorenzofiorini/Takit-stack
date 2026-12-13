@@ -11,9 +11,11 @@
 # - il server TAK e' quello di questo stack (ICARO_TAK_HOST), che dentro lo stack risponde al suo nome pubblico;
 # - nessun amministratore di emergenza (ICARO_ADMIN_*): gli utenti vengono solo dal login;
 # - il certificato TAK dell'Hub (ICARO_TAK_TLS_CERT, _KEY, _CA, non il .p12 con la password) lo crea lo stack con il
-#   pulsante "Certificato TAK dell'Hub": un programma del TAK Server che legge soltanto, nei canali scelti. Dalla 0.3.1
-#   ICARO Web dal computer vede i dati TAK attraverso questo certificato. Finche' non c'e', la cartella resta vuota
-#   e l'Hub non ascolta. La cartella e' in sola lettura per l'Hub (13/12/2026, prima era sempre vuota);
+#   pulsante "Certificato TAK dell'Hub": un programma del TAK Server che scrive e legge solo nei canali scelti. Dalla
+#   0.3.1 ICARO Web dal computer vede i dati TAK attraverso questo certificato. Finche' non c'e', la cartella resta
+#   vuota e l'Hub non e' collegato. La cartella e' in sola lettura per l'Hub (13/12/2026, prima era sempre vuota).
+#   ICARO_TAK_DEST_GROUPS "off": l'Hub non indica un gruppo (di serie "CNSAS-Varese", un canale di takit), e quello che
+#   manda arriva nei canali scelti con il pulsante;
 # - nessun account di servizi esterni del gestore (ICARO_WEKEO_*): quei lavori restano senza dati finche' non si decide;
 # - il login per la revisione di Apple resta spento;
 # - il contatto della pagina sulla privacy e' quello chiesto all'installazione, e il nome pubblico che la gestione di
@@ -47,6 +49,7 @@ x-hub-ambiente: &hub-ambiente
   ICARO_TAK_TLS_CERT: /home/pi/icaro-server/data/tak-tls/client.pem
   ICARO_TAK_TLS_KEY: /home/pi/icaro-server/data/tak-tls/client.key
   ICARO_TAK_TLS_CA: /home/pi/icaro-server/data/tak-tls/ca.pem
+  ICARO_TAK_DEST_GROUPS: "off"
   ICARO_REVIEW_LOGIN: "0"
   RCLONE_CONFIG: /home/pi/icaro-server/data/rclone.conf
   ICARO_EDGE_URL: http://hub-icaro-pagine:80

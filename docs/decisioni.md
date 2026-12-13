@@ -2486,3 +2486,24 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   tutte quelle su GitHub; al banco 1373, una sola non passa ed è quella del collaudo che non passa nemmeno con `main`
   sulla stessa macchina. Cambiano i file `servizi/` dell'Hub: dopo l'aggiornamento si reinstalla da solo (programma e
   lavoratore ripartono con la cartella del certificato montata). Il TAK Server non riparte.
+
+**Il certificato TAK dell'Hub di ICARO nei due sensi (13/12/2026, `2.5.7`, ramo `hub-icaro-certificato-entrambi`).**
+
+- 18:45, Andrea: "il certificato per l'hub di icaro deve essere in entrambi i sensi e con i canali selezionabili come
+  fatto per altri moduli". I canali si sceglievano già da un elenco (campo "canali" con "ricorda", come il
+  "Certificato per i gateway in ascolto" della rete radio): resta così. Cambia il verso: `certmod -g` (scrive e legge)
+  invece di `-og`, come `rete-radio/azioni/certificato-ascolto.sh`. Ripremendo, `registra_il_programma` sostituisce
+  canali e verso: un Hub registrato con la 2.5.6 resta in sola lettura finché non si ripreme il pulsante.
+- Che cosa invia l'Hub, dal codice letto il 7/12 (`tak/tak_stream.py`; quello della 0.3.1 non è stato letto): appena
+  collegato, tutti i disegni di ICARO; ogni 25 secondi le posizioni recenti (meno di 180 secondi, non LoRa) degli
+  utenti di ICARO, di qualunque agenzia, tutte con l'identità del programma `hub-icaro`. Di serie aggiunge a ogni
+  messaggio un gruppo di destinazione, "CNSAS-Varese" (un canale del server takit, non dello stack; commento del
+  gestore: il TAK Server 5.4+ instrada anche per gruppo di destinazione). Nel file dei servizi
+  `ICARO_TAK_DEST_GROUPS: "off"` (nel codice del 7/12 lascia il messaggio com'è): i messaggi vanno nei canali scelti
+  con il pulsante, gli stessi da cui l'Hub riceve.
+- Detto ad Andrea, prima di pubblicare: le posizioni di utenti di altre agenzie arrivano a chiunque sia nei canali
+  scelti; chi usa l'app di ICARO come EUD potrebbe comparire due volte; consigliato un canale apposta per ICARO, in
+  cui entrano solo i dispositivi che devono scambiare dati con ICARO. La conferma del pulsante dice dell'invio.
+- "Controlla l'Hub di ICARO" dice il verso (riga 2 del file del programma: "entrambi", oppure "legge" se registrato
+  con la 2.5.6, con l'invito a ripremere il pulsante). La copia della prova di versione resta senza certificato.
+- Cambia `servizi/compose.yaml`: dopo l'aggiornamento l'Hub si reinstalla da solo. Il TAK Server non riparte.

@@ -3,7 +3,8 @@
 # Una rete chiusa: nessuna porta sul server, niente internet, nessun contatto con l'Hub in uso, con il login o con il
 # TAK Server. Il database e i dati dell'Hub sono copie, in una cartella che il motore cancella alla fine. Ricalca
 # servizi/compose.yaml (stesse impostazioni del programma e delle pagine): se cambia quello, va cambiato anche questo.
-# Unica differenza voluta: niente certificato TAK dell'Hub (la sua cartella qui e' vuota), la copia non ascolta.
+# Unica differenza voluta: niente certificato TAK dell'Hub (la sua cartella qui e' vuota, e mancano le voci che lo
+# riguardano): la copia non si collega al TAK Server.
 # Il lavoratore non si avvia (i suoi lavori scaricano meteo e radar da internet): prova-versione.sh verifica a parte che
 # legga i suoi orari.
 

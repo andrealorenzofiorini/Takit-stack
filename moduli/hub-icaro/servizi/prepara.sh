@@ -113,7 +113,7 @@ echo "== Cartelle"
 mkdir -p "$CARTELLA/database" "$CARTELLA/dati" "$CARTELLA/tak" "$CARTELLA/backup-icaro" \
          "$CARTELLA/carte/icaro-tiles" "$CARTELLA/carte/dem_data" "$CARTELLA/carte/www" "$CARTELLA/carte/osm-pbf" \
          "$CARTELLA/cache/icaro-meteo/grib-tmp" "$CARTELLA/cache/www-meteo/gfs" "$CARTELLA/cache/www-meteo/openmeteo" "$CARTELLA/cache/www-meteo/snow"
-# "tak": il certificato con cui l'Hub ascolta il TAK Server, se e' stato creato ("Certificato TAK dell'Hub"). Fino al
+# "tak": il certificato con cui l'Hub si collega al TAK Server, se e' stato creato ("Certificato TAK dell'Hub"). Fino al
 # 13/12/2026 era "tak-vuota", sempre vuota: se c'e' ancora (e' vuota) si toglie
 chmod 700 "$CARTELLA/dati" "$CARTELLA/backup-icaro" "$CARTELLA/tak"
 chmod 755 "$CARTELLA/carte" "$CARTELLA/cache"
