@@ -1,5 +1,5 @@
-"""Prove del pulsante "Certificato TAK dell'Hub" (13/12/2026; dalla 2.5.7 nei due sensi): il programma che scrive e
-legge solo nei canali scelti, i
+"""Prove del pulsante "Certificato TAK dell'Hub" (13/12/2026; nei due sensi con la 2.5.7 e la 2.5.8, di nuovo in sola
+lettura dalla 2.5.9): il programma che legge soltanto nei canali scelti, i
 file che l'Hub legge, il riavvio e la verifica del collegamento, con openssl vero, un'autorita' di prova, il Docker
 finto dei programmi del TAK Server e un Hub finto che dice come va il suo collegamento. E la disinstallazione, che
 toglie l'ascolto."""
@@ -112,15 +112,15 @@ class CertificatoTakDellHub(unittest.TestCase):
     def comandi(self):
         return [r for r in self.leggi(self.base, "comandi").split("\n") if r]
 
-    def test_scrive_e_legge_e_l_hub_riceve_i_file_che_sa_leggere_poi_si_riavvia_e_si_collega(self):
+    def test_legge_soltanto_e_l_hub_riceve_i_file_che_sa_leggere_poi_si_riavvia_e_si_collega(self):
         codice, testo = self.premi()
         self.assertEqual(codice, 0, testo)
-        # nel TAK Server: nei due sensi (-g), come il certificato della rete radio, nel canale scelto, mai amministratore
-        self.assertIn('UserManager.jar certmod -g "$CANALE" "certs/files/$NOME.pem"', self.registrato())
+        # nel TAK Server: solo lettura (-og), il canale scelto, mai amministratore
+        self.assertIn('UserManager.jar certmod -og "$CANALE" "certs/files/$NOME.pem"', self.registrato())
         self.assertIn("CANALE=Squadra", self.registrato())
         self.assertIn("NOME=hub-icaro", self.registrato())
         self.assertNotIn("certmod -A", self.registrato())
-        self.assertEqual(self.leggi(self.programmi, "hub-icaro"), "Squadra\nentrambi\nhub-icaro\n")
+        self.assertEqual(self.leggi(self.programmi, "hub-icaro"), "Squadra\nlegge\nhub-icaro\n")
         # nella cartella dell'Hub: lo stesso certificato, la chiave senza password, le due autorita'
         tak = os.path.join(self.hub, "tak")
         self.assertEqual(sorted(os.listdir(tak)), ["ca.pem", "client.key", "client.pem"])
@@ -139,35 +139,35 @@ class CertificatoTakDellHub(unittest.TestCase):
         # il programma dell'Hub si riavvia per leggerli, e poi dice di essere collegato
         self.assertIn("restart takit-hub-icaro-api-1", self.comandi())
         self.assertIn("/api/tak/status", self.S.chieste)
-        for atteso in ('✔ L\'Hub di ICARO è collegato al TAK Server, nel canale "Squadra", nei due sensi.',
-                       '✔ Nel TAK Server il programma "hub-icaro" scrive e legge solo in questi canali e non è amministratore.',
-                       "! Quello che arriva in questi canali è visibile a chiunque acceda a ICARO Web, di qualunque agenzia.",
-                       "! Quello che l'Hub invia, comprese le posizioni degli utenti di ICARO di ogni agenzia, lo riceve chi è "
-                       "in questi canali."):
+        for atteso in ('✔ L\'Hub di ICARO è collegato al TAK Server e ascolta nel canale "Squadra".',
+                       '✔ Nel TAK Server il programma "hub-icaro" legge soltanto (non scrive) e non è amministratore.',
+                       "! Quello che arriva in questi canali è visibile a chiunque acceda a ICARO Web, di qualunque agenzia."):
             self.assertIn(atteso, testo)
+        self.assertNotIn("invia", testo)
 
     def test_piu_canali_e_ripremendo_si_cambiano(self):
         codice, testo = self.premi("Squadra,  PROVA Squadra")
         self.assertEqual(codice, 0, testo)
-        self.assertIn('UserManager.jar certmod -g "$CANALE" -g "$CANALE_2" "certs/files/$NOME.pem"', self.registrato())
-        self.assertIn('collegato al TAK Server, nei canali "Squadra", "PROVA Squadra", nei due sensi', testo)
+        self.assertIn('UserManager.jar certmod -og "$CANALE" -og "$CANALE_2" "certs/files/$NOME.pem"', self.registrato())
+        self.assertIn('ascolta nei canali "Squadra", "PROVA Squadra"', testo)
         os.unlink(os.path.join(self.base, "registrato"))
         codice, testo = self.premi("Direzione")
         self.assertEqual(codice, 0, testo)
         self.assertIn('il programma esiste già, in "Squadra", "PROVA Squadra": aggiornamento dei canali', testo)
-        self.assertIn('UserManager.jar certmod -g "$CANALE" "certs/files/$NOME.pem"', self.registrato())
+        self.assertIn('UserManager.jar certmod -og "$CANALE" "certs/files/$NOME.pem"', self.registrato())
         self.assertEqual(self.leggi(self.programmi, "hub-icaro").split("\n")[0], "Direzione")
 
-    def test_un_hub_che_prima_leggeva_soltanto_passa_ai_due_sensi(self):
-        """(13/12/2026 sera) La 2.5.6 lo registrava in sola lettura: ripremendo, stessi canali, nei due sensi."""
+    def test_un_hub_registrato_nei_due_sensi_torna_alla_sola_lettura(self):
+        """(13/12/2026, 23:51) La 2.5.7 e la 2.5.8 lo registravano nei due sensi: ripremendo, stessi canali, sola lettura."""
         codice, testo = self.premi()
         self.assertEqual(codice, 0, testo)
-        hub.scrivi(os.path.join(self.programmi, "hub-icaro"), "Squadra\nlegge\nhub-icaro\n")
+        hub.scrivi(os.path.join(self.programmi, "hub-icaro"), "Squadra\nentrambi\nhub-icaro\n")
         os.unlink(os.path.join(self.base, "registrato"))
         codice, testo = self.premi()
         self.assertEqual(codice, 0, testo)
-        self.assertIn('UserManager.jar certmod -g "$CANALE" "certs/files/$NOME.pem"', self.registrato())
-        self.assertEqual(self.leggi(self.programmi, "hub-icaro"), "Squadra\nentrambi\nhub-icaro\n")
+        self.assertIn('UserManager.jar certmod -og "$CANALE" "certs/files/$NOME.pem"', self.registrato())
+        self.assertNotIn("certmod -g ", self.registrato())
+        self.assertEqual(self.leggi(self.programmi, "hub-icaro"), "Squadra\nlegge\nhub-icaro\n")
 
     def test_senza_hub_installato_o_con_canali_scritti_male_non_tocca_niente(self):
         for prepara, ingresso, attesa in (
@@ -212,10 +212,11 @@ class CertificatoTakDellHub(unittest.TestCase):
         a = azioni["certificato-tak"]
         self.assertEqual(a["nome"], "Certificato TAK dell'Hub")
         self.assertEqual([(c["id"], c["tipo"], c.get("ricorda")) for c in a["chiede"]], [("canali", "canali", True)])
-        self.assertIn("visibile a chiunque acceda a ICARO Web", a["conferma"])
-        self.assertIn("anche le posizioni degli utenti di ICARO di ogni agenzia", a["conferma"])
-        self.assertIn("scrive e legge solo lì, mai amministratore", a["descrizione"])
-        self.assertIn("nei due sensi", a["descrizione"])
+        self.assertIn("visibile a chiunque acceda a ICARO Web, di qualunque agenzia", a["conferma"])
+        self.assertIn("legge soltanto, mai amministratore", a["descrizione"])
+        for testo in (a["descrizione"], a["conferma"]):
+            self.assertNotIn("due sensi", testo)
+            self.assertNotIn("scrive", testo)
         self.assertNotIn("collaudo", a)                      # cambia il TAK Server: non e' un collaudo
         self.assertTrue(os.access(AZIONE, os.X_OK))
 

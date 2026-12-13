@@ -1,25 +1,29 @@
 #!/usr/bin/env bash
-# Pulsante "Certificato TAK dell'Hub" (13/12/2026, Andrea: "facciamo B"; alle 18:45: "deve essere in entrambi i sensi e
-# con i canali selezionabili come fatto per altri moduli", cioe' come il certificato della rete radio). Dalla 0.3.1
-# ICARO Web dal computer non manda la posizione e vede i dati TAK attraverso il certificato dell'Hub ("EUD di
-# emergenza" a parte). Senza certificato l'Hub non e' collegato, e ICARO Web non mostra i dati TAK.
+# Pulsante "Certificato TAK dell'Hub" (13/12/2026, Andrea: "facciamo B"). Dalla 0.3.1 ICARO Web dal computer non manda
+# la posizione e vede i dati TAK attraverso il certificato dell'Hub ("EUD di emergenza" a parte): il gestore lo chiama
+# "solo ascolto col certificato dell'Hub". Senza certificato l'Hub non e' collegato, e ICARO Web non mostra i dati TAK.
+# Legge soltanto. Dalle 18:45 (2.5.7) alle 23:51 (2.5.9) del 13/12 scriveva anche, su richiesta; poi Andrea: "Sì e
+# pubblica", sola lettura. Motivi: le regole del 15/11 (ogni utente di ICARO arriva al TAK Server con il suo
+# certificato, niente certificato condiviso per i dati degli utenti; le app di ICARO sono gia' EUD); scrivendo, l'Hub
+# rimanderebbe con un'unica identita' le posizioni di tutti gli utenti di ICARO, di ogni agenzia, nel canale scelto e
+# non in quelli della persona (doppioni sulla mappa, gruppi di TAK Portal scavalcati) e i disegni di chiunque usi
+# ICARO Web. Per mandare dati da ICARO Web c'e' "EUD di emergenza", con il certificato personale.
 # Riceve una riga: il canale, o piu' canali separati da una virgola (nella console si scelgono da un elenco; ripremendo
 # si cambiano).
 #
 # Che cosa fa, nell'ordine:
-#   1. crea e registra nel TAK Server il programma "hub-icaro", che scrive e legge solo nei canali scelti e non e' mai
+#   1. crea e registra nel TAK Server il programma "hub-icaro", che legge soltanto nei canali scelti e non e' mai
 #      amministratore, come "Crea il certificato per un programma" (moduli/nucleo-tak/servizi/programmi.sh: script
-#      ufficiale del pacchetto, comando della guida). Quello che l'Hub manda (nel codice letto il 7/12: i disegni di
-#      ICARO, alla prima connessione, e ogni 25 secondi le posizioni recenti degli utenti di ICARO) arriva in tutti i
-#      canali scelti: nel file dei servizi ICARO_TAK_DEST_GROUPS e' "off", quindi l'Hub non indica un gruppo suo;
+#      ufficiale del pacchetto, comando della guida). Quello che l'Hub prova a mandare (nel codice letto il 7/12: i
+#      disegni di ICARO e le posizioni dei suoi utenti) il TAK Server non lo inoltra; ripremendo, un Hub registrato
+#      nei due sensi con la 2.5.7 o la 2.5.8 torna alla sola lettura;
 #   2. mette nella cartella dei certificati dell'Hub ($TAKIT_DATI/hub-icaro/tak, che il programma dell'Hub vede in sola
 #      lettura) client.pem, client.key (senza password: ICARO la legge cosi') e ca.pem (le autorita' con cui
 #      riconoscere il TAK Server). Li legge solo l'utente dei contenitori di ICARO;
 #   3. riavvia il programma dell'Hub (pochi secondi) e verifica che si colleghi al TAK Server
 #      (takserver.<dominio>:8089: dentro lo stack porta direttamente al TAK Server).
 # Quello che l'Hub riceve e' visibile a chiunque acceda a ICARO Web, di qualunque agenzia, finche' ICARO non mostra a
-# ogni utente solo i canali dei suoi gruppi; e quello che manda (anche le posizioni degli utenti di ICARO di ogni
-# agenzia) lo ricevono tutti quelli che sono in quei canali: la conferma del pulsante lo dice. Per togliere l'accesso:
+# ogni utente solo i canali dei suoi gruppi: la conferma del pulsante lo dice. Per togliere l'accesso:
 # "Togli l'accesso a un programma" nella pagina del TAK Server; disinstallando l'Hub si toglie da solo.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}" "${TAKIT_SEGRETI:?}" "${TAKIT_DOMINIO:?}"
@@ -62,8 +66,8 @@ if certificato_del_programma_presente "$NOME" && [ -f "$PROGRAMMI/$NOME" ]; then
   fi
 fi
 crea_il_programma "$NOME" || fine "$PROGRAMMA_DIFETTO"
-echo "  registrazione nel TAK Server, $DOVE: scrive e legge..."
-registra_il_programma "$NOME" "$CANALE" entrambi hub-icaro || fine "$PROGRAMMA_DIFETTO" \
+echo "  registrazione nel TAK Server, $DOVE: legge soltanto..."
+registra_il_programma "$NOME" "$CANALE" legge hub-icaro || fine "$PROGRAMMA_DIFETTO" \
   "Premere di nuovo il pulsante: il certificato è già presente, viene ripetuta solo la registrazione."
 
 echo "  consegna all'Hub..."
@@ -132,9 +136,8 @@ done
 
 echo
 echo "== In breve"
-echo "✔ L'Hub di ICARO è collegato al TAK Server, $DOVE, nei due sensi. Certificato valido fino al $(scadenza "$CERTIFICATI/client.pem")."
-echo "✔ Nel TAK Server il programma \"$NOME\" scrive e legge solo in questi canali e non è amministratore."
+echo "✔ L'Hub di ICARO è collegato al TAK Server e ascolta $DOVE. Certificato valido fino al $(scadenza "$CERTIFICATI/client.pem")."
+echo "✔ Nel TAK Server il programma \"$NOME\" legge soltanto (non scrive) e non è amministratore."
 echo "! Quello che arriva in questi canali è visibile a chiunque acceda a ICARO Web, di qualunque agenzia."
-echo "! Quello che l'Hub invia, comprese le posizioni degli utenti di ICARO di ogni agenzia, lo riceve chi è in questi canali."
 echo "  Ripremendo il pulsante si cambiano i canali; \"Togli l'accesso a un programma\" (pagina del TAK Server) lo esclude."
 exit 0

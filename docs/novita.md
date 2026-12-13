@@ -14,9 +14,17 @@ Regole di questo file:
 
 ## 2.5.9 (13/12/2026)
 
+- "Hub di ICARO": il certificato TAK dell'Hub torna a leggere soltanto, come nella 2.5.6. ICARO Web dal computer
+  continua a mostrare quello che arriva nei canali scelti; l'Hub non scrive più nel TAK Server. Le app di ICARO
+  mandano già la loro posizione con il loro certificato: scrivendo, l'Hub le rimandava con un'unica identità, nel
+  canale scelto e non in quelli della persona. Per mandare dati da ICARO Web c'è "EUD di emergenza", con il
+  certificato personale.
+- Se il pulsante "Certificato TAK dell'Hub" era già stato premuto con la 2.5.7 o la 2.5.8, l'Hub scrive ancora finché
+  non lo si ripreme. "Controlla l'Hub di ICARO" lo segnala.
 - "Diagnosi per il gestore di ICARO": nel file c'è di nuovo l'elenco delle immagini in uso (`immagini.txt`), con
   etichette, impronte e versione dichiarata. Nella 2.5.8 restava vuoto per un errore del pulsante.
-- Niente si reinstalla e il TAK Server non riparte: riparte solo la console.
+- Se l'Hub di ICARO è installato, dopo l'aggiornamento si reinstalla da solo: pochi secondi, le immagini restano. Per
+  il resto riparte solo la console. Il TAK Server non riparte.
 
 ## 2.5.8 (13/12/2026)
 

@@ -979,17 +979,17 @@ exit 0
         self.assertIn('  - non collegato al TAK Server: ICARO Web mostra i dati TAK solo con "EUD di emergenza" (pulsante '
                       '"Certificato TAK dell\'Hub")', testo)
         programma = os.path.join(self.dati, "nucleo-tak", "programmi", "hub-icaro")
-        # registrato dalla 2.5.6, in sola lettura: collegato, con il suggerimento per i due sensi
-        scrivi(programma, "Squadra\nlegge\nhub-icaro\n")
+        # registrato con la 2.5.7 o la 2.5.8, nei due sensi: collegato, con l'invito a tornare alla sola lettura
+        scrivi(programma, "Squadra\nentrambi\nhub-icaro\n")
         self.Hub.tak = {"ingress": {"certConfigured": True, "connected": True}}
         codice, testo = self.lancia("azioni/controlla.sh")
         self.assertEqual(codice, 0, testo)
-        self.assertIn('  ✔ collegato al TAK Server nei canali "Squadra" (legge soltanto)', testo)
-        self.assertIn("per i due sensi, premere di nuovo", testo)
-        scrivi(programma, "Squadra, PROVA Squadra\nentrambi\nhub-icaro\n")
+        self.assertIn('  ✔ collegato al TAK Server nei canali "Squadra" (scrive e legge)', testo)
+        self.assertIn('    ! scrive anche: per tornare alla sola lettura, premere di nuovo "Certificato TAK dell\'Hub"', testo)
+        scrivi(programma, "Squadra, PROVA Squadra\nlegge\nhub-icaro\n")
         for tak, codice_atteso, atteso in (
                 ({"certConfigured": True, "connected": True, "lastError": None}, 0,
-                 '  ✔ collegato al TAK Server nei canali "Squadra", "PROVA Squadra" (scrive e legge): ICARO Web mostra '
+                 '  ✔ collegato al TAK Server nei canali "Squadra", "PROVA Squadra" (legge soltanto): ICARO Web mostra '
                  'quello che vi arriva'),
                 ({"certConfigured": True, "connected": False, "lastError": "certificate verify failed <b>"}, 1,
                  "ERRORE: l'Hub ha il certificato TAK ma non è collegato al TAK Server (certificate verify failed b)."),

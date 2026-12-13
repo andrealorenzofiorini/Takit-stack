@@ -2557,3 +2557,20 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   vuote); ECMWF fallisce perche' nel lavoratore manca `cdo` (giro delle 21:20 UTC sulla 0.3.1); 9 deadlock del
   database tra le 20:01 e le 20:36 UTC durante l'import OSM (`INSERT ... ON CONFLICT` su `osm_crossings` e
   `osm_access`), con "checkpoints are occurring too frequently". Le ultime due sono del gestore.
+
+**Il certificato TAK dell'Hub torna in sola lettura (13/12/2026, `2.5.9`, ramo `hub-icaro-diagnosi-immagini`).**
+
+- 23:46, Andrea: "É giusto che il certificato vada nei due sensi?". Risposta di Claude: no. La scrittura va contro le
+  regole fissate da Andrea il 15/11 ("takit unica fonte": ogni utente di ICARO arriva al TAK Server con il suo
+  certificato; niente certificato condiviso per i dati degli utenti, quello che l'Hub aveva su takit era provvisorio).
+  Le app di ICARO sono gia' EUD e mandano la posizione da sole; scrivendo, l'Hub le rimanda con l'identita'
+  `hub-icaro` (persone doppie sulla mappa), nel canale scelto e non in quelli della persona (gruppi di TAK Portal
+  scavalcati, anche per utenti di altre agenzie), e porta nei telefoni i disegni di chiunque usi ICARO Web. La rete
+  radio e' diversa: le radio non possono avere un certificato loro. Per mandare dati da ICARO Web c'e' "EUD di
+  emergenza", con il certificato personale (mai provato sullo stack). Ammesso da Claude: alle 19:34 aveva segnalato i
+  rischi senza dire chiaramente che la richiesta delle 18:45 andava contro quelle regole.
+- 23:51, Andrea: "Sì e pubblica". `certmod -og` (legge soltanto) come nella 2.5.6, testi della scheda e del pulsante
+  come allora. `ICARO_TAK_DEST_GROUPS` resta "off" (un gruppo di destinazione di un canale in cui l'Hub non e' farebbe
+  scartare i messaggi dal TAK Server). "Controlla l'Hub di ICARO" segnala un Hub registrato nei due sensi con la 2.5.7
+  o la 2.5.8 e invita a ripremere il pulsante; ripremendo, `registra_il_programma` sostituisce canali e verso. Alla
+  diagnosi delle 23:24 l'Hub di takit lab non aveva ancora il certificato.

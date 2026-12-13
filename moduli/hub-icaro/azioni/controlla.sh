@@ -25,13 +25,13 @@ else
   male=1; echo "ERRORE: non usa il login di questo server ($LOGIN_HUB): premere \"Aggiorna l'installazione\"."
 fi
 # Il collegamento con il TAK Server con il certificato dell'Hub: l'Hub lo dice in /api/tak/status, senza login. Il
-# file del programma dice canali (riga 1) e verso (riga 2: "entrambi" dal 13/12/2026 sera, "legge" prima)
+# file del programma dice canali (riga 1) e verso (riga 2: "legge"; "entrambi" se registrato con la 2.5.7 o la 2.5.8)
 programma="$TAKIT_DATI/nucleo-tak/programmi/hub-icaro"
-canali=""; tolto=""; verso="scrive e legge"
+canali=""; tolto=""; verso="legge soltanto"
 if [ -f "$programma.tolto" ]; then tolto=1
 elif [ -f "$programma" ]; then
   canali="\"$(head -n 1 "$programma" | sed 's/, /", "/g')\""
-  [ "$(sed -n 2p "$programma")" = "legge" ] && verso="legge soltanto"
+  [ "$(sed -n 2p "$programma")" = "entrambi" ] && verso="scrive e legge"
 fi
 tak=$(PORTA="$PORTA" python3 -I - <<'PY' 2>/dev/null || echo "NON-SO"
 import json, os, re, urllib.request
@@ -48,7 +48,7 @@ case "$tak" in
       echo "  ! collegato al TAK Server, ma senza canali: l'accesso è stato tolto dalla pagina del TAK Server"
     else
       echo "  ✔ collegato al TAK Server${canali:+ nei canali $canali} ($verso): ICARO Web mostra quello che vi arriva"
-      [ "$verso" = "legge soltanto" ] && echo "    per i due sensi, premere di nuovo \"Certificato TAK dell'Hub\""
+      [ "$verso" = "scrive e legge" ] && echo "    ! scrive anche: per tornare alla sola lettura, premere di nuovo \"Certificato TAK dell'Hub\""
     fi ;;
   SENZA)
     if [ -n "$canali" ]; then
