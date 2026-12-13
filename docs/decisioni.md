@@ -2543,3 +2543,7 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   rispondono anche al nome `edge` (nessun altro modulo usa quel nome). Nuovo nel pacchetto anche `importa PACK`
   (carte e tabelle geografiche preparate sul Raspberry del gestore): nello stack non c'è ancora un pulsante, da
   decidere.
+- **2.5.8 in main** (13/12/2026, 23:16, Andrea: "Pubblica"). `main` era alla 2.5.7: nessuna unione da rifare. Prove:
+  tutte quelle su GitHub (1384); al banco una sola non passa ed è quella del collaudo che non passa nemmeno con
+  `main` sulla stessa macchina. Cambiano i file `servizi/` dell'Hub: dopo l'aggiornamento si reinstalla da solo.
+  Il TAK Server non riparte.
