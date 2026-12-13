@@ -2346,6 +2346,26 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
   prove complete su GitHub, tutte a posto. Nessun file di installazione dei moduli è cambiato (`servizi/`): dopo
   l'aggiornamento riparte solo la console, l'Hub di ICARO non si reinstalla.
 
+**La figura di ICARO nel login (13/12/2026, `2.5.3`).** Andrea, 10:40: "l'icona di icaro nella pagina principale non
+è in linea con le altre". Dalla alfa.46 l'applicazione di ICARO teneva l'icona dell'Hub: scelta di Claude, fatta quando
+l'Hub girava altrove, mai chiesta. Ora `servizi/icaro.py` (`icona_nel_login`) le dà `marca/icone/icaro.svg`, servita
+dall'ingresso sotto l'indirizzo del login come le figure delle pagine protette; senza marchio resta l'icona dell'Hub.
+Perché non nel file del marchio per Authentik (`takit-marca.yaml`): l'applicazione la crea `icaro.py` durante
+l'installazione del modulo, dopo che i file del login sono stati scritti; la voce con `!Find` sarebbe saltata e non
+riprovata finché il file non cambia, e a ogni reinstallazione `icaro.py` rimetterebbe l'icona dell'Hub. Un solo posto
+la scrive. Cambiando un file di `servizi/`, dopo l'aggiornamento l'Hub si reinstalla da solo e la figura cambia anche
+sui server già installati. Il controllo da internet accetta anche una figura SVG.
+Il disegno: la prima proposta di Claude (strati sovrapposti, "cartografie", col tratto delle altre figure) per Andrea
+non somigliava abbastanza: "non possiamo creare un'icona più simile a quella originale? il più simile possibile".
+L'originale (`/img/icaro-app-icon-192.png` dell'Hub, 192×192) è un riquadro azzurro con curve di livello bianche e un
+segnaposto pieno con due cerchi sotto la punta; il file ha anche una fascia grigia e due bordi azzurri, quindi messo
+così com'è nella cornice stava male. Ricalcarlo avrebbe portato il disegno del gestore di ICARO nel repository
+pubblico: Claude ha disegnato lo stesso soggetto con curve sue (curve di livello di un rilievo inventato, distanze
+ammorbidite da quattro cime appena fuori dal riquadro, terreno deformato da onde lunghe; passo 4,2, tratto 0,95), nei
+colori dello stack. Due proposte: A (come l'originale, più fitta delle altre figure) e B (segnaposto e cerchi col tratto
+comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un disegno suo dentro la cornice comune
+(`FIGURE_CON_DISEGNO_PROPRIO` in `prove/prova_marca.py`).
+
 **Testi più professionali (13/12/2026, ramo `testi-professionali`).**
 
 - Andrea, 09:47: "in generale la parte scritta di tutto lo stack dovrebbe essere un po' più professionale". Claude ha

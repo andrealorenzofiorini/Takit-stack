@@ -12,6 +12,14 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.5.3 (13/12/2026)
+
+- "Hub di ICARO": nella pagina iniziale del login l'applicazione ICARO ha una figura nella cornice e nei colori delle
+  altre applicazioni dello stack, con il soggetto dell'icona di ICARO (curve di livello e segnaposto), al posto
+  dell'icona dell'Hub. Senza la cartella del marchio resta l'icona dell'Hub.
+- Se l'Hub di ICARO è installato, dopo l'aggiornamento si reinstalla da solo per cambiare la figura: pochi secondi, le
+  immagini restano. Per il resto riparte solo la console. Il TAK Server non riparte.
+
 ## 2.5.2 (13/12/2026)
 
 - "Hub di ICARO": l'email di contatto per la privacy, chiesta all'installazione, ora viene accettata. Le schede dei

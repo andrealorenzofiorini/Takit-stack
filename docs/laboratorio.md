@@ -1725,6 +1725,12 @@ invernale), montato in `<dati>/hub-icaro/carte` prima di installare.
 login dall'Hub, ICARO Web che si arruola al TAK Server dello stack (`takserver.<dominio>:8446`, e il certificato che
 quella porta presenta), il backup e il ripristino del suo database, lo spazio che occupano i backup di ICARO.
 
+**La figura di ICARO nel login (`2.5.3`, 13/12/2026).** Dopo "Aggiorna tutto" l'Hub di ICARO si reinstalla da solo
+(cambia `servizi/icaro.py`). Atteso nella pagina iniziale del login: ICARO con il riquadro scuro e il bordo arancio
+delle altre applicazioni, e dentro curve di livello e un segnaposto arancio con due cerchi sotto la punta. Nel
+risultato dell'installazione: "applicazione 'icaro' con l'icona dello stack" e "l'icona si scarica". Se compare ancora
+l'icona di prima: ricarica la pagina; se resta, pagina del modulo, Manutenzione, "Aggiorna l'installazione".
+
 ## La Revisione degli interventi in laboratorio (modulo `revisione`, 4/12/2026)
 
 Modulo aggiuntivo nuovo: una pagina (`revisione.<dominio>`, dietro al login, solo amministratori) che fa rivedere un

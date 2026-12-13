@@ -3,9 +3,11 @@
 davvero con utenti finti, la voce dell'impianto, il ripristino che la porta su un server nuovo."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE = os.path.dirname(QUI)
@@ -22,6 +24,8 @@ import impianto as lib  # noqa: E402
 
 PROGRAMMA = os.path.join(RADICE, "moduli", "hub-icaro", "servizi", "icaro.py")
 HUB = "https://hub.esempio.org"
+# la figura di ICARO nella pagina iniziale del login: quella dello stack, come le altre applicazioni (dalla 2.5.3)
+ICONA_DELLO_STACK = "https://authentik.lab.esempio.org/takit-marca/icone/icaro.svg"
 
 
 def scrivi(percorso, testo):
@@ -79,7 +83,7 @@ class Collega(Banco):
         self.assertEqual(prov["grant_types"], ["authorization_code", "refresh_token"])
         self.assertEqual(prov["authorization_flow"], "f-imp")
         app = S["app"]["icaro"]
-        self.assertEqual((app["meta_launch_url"], app["meta_icon"]), (HUB + "/api/auth/oidc/start", HUB + "/img/icaro-app-icon-192.png"))
+        self.assertEqual((app["meta_launch_url"], app["meta_icon"]), (HUB + "/api/auth/oidc/start", ICONA_DELLO_STACK))
         (pol,) = S["politiche"].values()
         self.assertEqual([(b["target"], b["policy"]) for b in S["legami"]], [(app["pk"], pol["pk"])])
         self.assertEqual(sum(1 for m in S["ambiti"] if m.get("scope_name") == "icaro"), 1)
@@ -97,6 +101,23 @@ class Collega(Banco):
         self.assertNotIn(prov["client_secret"], r.stdout + r.stderr)
         self.assertIn("✔ ICARO è collegato al login", r.stdout)
         self.assertIn("I codici per l'Hub sono pronti.", r.stdout)
+
+    def test_l_icona_e_disegnata_come_quelle_delle_altre_applicazioni(self):
+        r = self.collega()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.ak.stato["app"]["icaro"]["meta_icon"], ICONA_DELLO_STACK)
+        self.assertIn("applicazione 'icaro' con l'icona dello stack", r.stdout)
+        # e' un file del marchio, servito dall'ingresso come le figure delle pagine protette
+        self.assertTrue(os.path.isfile(os.path.join(RADICE, "marca", "icone", "icaro.svg")))
+
+    def test_un_hub_collegato_prima_prende_la_figura_dello_stack(self):
+        # fino alla 2.5.2 l'applicazione aveva l'icona dell'Hub: rilanciando (cioe' reinstallando il modulo) cambia
+        self.assertEqual(self.collega().returncode, 0)
+        self.ak.stato["app"]["icaro"]["meta_icon"] = HUB + "/img/icaro-app-icon-192.png"
+        r = self.collega()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.ak.stato["app"]["icaro"]["meta_icon"], ICONA_DELLO_STACK)
+        self.assertEqual(len(self.ak.stato["app"]), 1)
 
     def test_ricollegare_non_fa_doppioni_e_tiene_il_segreto(self):
         self.assertEqual(self.collega().returncode, 0)
@@ -246,6 +267,27 @@ class Ripristino(unittest.TestCase):
             self.assertIn("il collegamento di ICARO", testo)
         finally:
             b.doCleanups()
+
+
+class IconaNelLogin(unittest.TestCase):
+    """Quale figura riceve l'applicazione di ICARO."""
+
+    def test_con_il_marchio_quella_dello_stack(self):
+        imp = mock.Mock(radice=RADICE)
+        self.assertEqual(icaro.icona_nel_login(imp, HUB, "https://authentik.lab.esempio.org"), ICONA_DELLO_STACK)
+
+    def test_senza_il_marchio_quella_dell_hub(self):
+        imp = mock.Mock(radice=finto.cartella_temporanea(self))     # nessuna cartella "marca"
+        self.assertEqual(icaro.icona_nel_login(imp, HUB, "https://authentik.lab.esempio.org"),
+                         HUB + "/img/icaro-app-icon-192.png")
+
+    def test_senza_la_figura_di_icaro_quella_dell_hub(self):
+        radice = finto.cartella_temporanea(self)
+        shutil.copytree(os.path.join(RADICE, "marca"), os.path.join(radice, "marca"))
+        os.remove(os.path.join(radice, "marca", "icone", "icaro.svg"))
+        imp = mock.Mock(radice=radice)
+        self.assertEqual(icaro.icona_nel_login(imp, HUB, "https://authentik.lab.esempio.org"),
+                         HUB + "/img/icaro-app-icon-192.png")
 
 
 if __name__ == "__main__":
