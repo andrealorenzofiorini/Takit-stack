@@ -12,6 +12,12 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.5.9 (13/12/2026)
+
+- "Diagnosi per il gestore di ICARO": nel file c'è di nuovo l'elenco delle immagini in uso (`immagini.txt`), con
+  etichette, impronte e versione dichiarata. Nella 2.5.8 restava vuoto per un errore del pulsante.
+- Niente si reinstalla e il TAK Server non riparte: riparte solo la console.
+
 ## 2.5.8 (13/12/2026)
 
 - "Hub di ICARO": nuovo pulsante "Diagnosi per il gestore di ICARO". Crea il file che il gestore di ICARO chiede per

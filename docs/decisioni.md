@@ -2547,3 +2547,13 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   tutte quelle su GitHub (1384); al banco una sola non passa ed è quella del collaudo che non passa nemmeno con
   `main` sulla stessa macchina. Cambiano i file `servizi/` dell'Hub: dopo l'aggiornamento si reinstalla da solo.
   Il TAK Server non riparte.
+- 23:27, prima diagnosi vera su takit lab (Hub 0.3.2, allegata da Andrea): nessun segreto rimasto (cercati anche
+  stringhe casuali e nomi da segreto: nessuno). Dentro c'e' l'email della pagina sulla privacy, che quella pagina
+  mostra gia'. `immagini.txt` vuoto: "template parsing error ... <.RepoTags>: wrong type for value; expected []string;
+  got []interface {}" (in `image inspect -f` il Docker vero non accetta `join` sugli elenchi). Corretto con `range`
+  (`2.5.9`, ramo `hub-icaro-diagnosi-immagini`); il Docker finto delle prove ora rifiuta `join` come quello vero.
+  Cosa mostra la diagnosi: contenitori accesi, falsi allarmi della gestione di ICARO spariti; l'Hub senza certificato
+  TAK ("certificato client mancante": il pulsante non e' ancora stato premuto con successo); carte assenti (cartelle
+  vuote); ECMWF fallisce perche' nel lavoratore manca `cdo` (giro delle 21:20 UTC sulla 0.3.1); 9 deadlock del
+  database tra le 20:01 e le 20:36 UTC durante l'import OSM (`INSERT ... ON CONFLICT` su `osm_crossings` e
+  `osm_access`), con "checkpoints are occurring too frequently". Le ultime due sono del gestore.

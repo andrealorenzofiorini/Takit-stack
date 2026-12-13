@@ -51,7 +51,11 @@ case "$1" in
       *RestartCount*) echo "/$c stato=running riavvii=0 uscita=0 memoria-finita=false" ;;
       *) echo "{}" ;;
     esac ;;
-  image) echo "id sha256:1234"; echo "etichette ${@: -1} ghcr.io/drmauro82/icaro-hub-api:0.3.1"; echo "versione dichiarata 0.3.1" ;;
+  image)
+    # come il Docker vero (13/12/2026, prima diagnosi su takit lab): in "image inspect -f" gli elenchi arrivano come
+    # []interface {}, e "join" non li accetta
+    case "$4" in *join*) echo 'template parsing error: template: :2:17: executing "" at <.RepoTags>: wrong type for value; expected []string; got []interface {}' >&2; exit 1 ;; esac
+    echo "id sha256:1234"; echo "etichette ${@: -1} ghcr.io/drmauro82/icaro-hub-api:0.3.1"; echo "versione dichiarata 0.3.1" ;;
   ps) printf 'NAMES\tIMAGE\tSTATUS\n%s\ttakit/hub-icaro-api:corrente\tUp 2 hours (healthy)\n' takit-hub-icaro-api-1 ;;
   logs) cat "$B/registro-${@: -1}" 2>/dev/null || echo "nessuna riga" ;;
   version) echo "Client: Docker Engine - Community 27.0.0" ;;

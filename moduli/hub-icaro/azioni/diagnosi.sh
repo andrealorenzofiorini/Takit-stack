@@ -100,9 +100,11 @@ for c in "$API" "$LAVORATORE" "$PAGINE" "$DB"; do
   immagine=$(timeout 20 "$D" inspect -f '{{.Config.Image}}' "$c" 2>/dev/null)
   printf '\n== %s: %s\n' "$c" "${immagine:-contenitore assente}" >> "$F/immagini.txt"
   [ -n "$immagine" ] || continue
+  # (13/12/2026) niente "join" negli elenchi: in "image inspect -f" il Docker vero li passa come []interface {} e
+  # rifiuta il modello (cosi' e' uscita vuota la prima diagnosi di takit lab)
   raccogli immagini.txt 20 "$D" image inspect -f 'id {{.Id}}
-etichette {{join .RepoTags " "}}
-impronte {{join .RepoDigests " "}}
+etichette {{range .RepoTags}}{{.}} {{end}}
+impronte {{range .RepoDigests}}{{.}} {{end}}
 versione dichiarata {{index .Config.Labels "org.opencontainers.image.version"}}
 creata {{.Created}}
 architettura {{.Architecture}}' "$immagine"
