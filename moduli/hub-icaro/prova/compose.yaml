@@ -79,7 +79,10 @@ services:
     depends_on:
       hub-icaro-api:
         condition: service_started
-    networks: [prova]
+    networks:
+      prova:
+        aliases:
+          - edge                # come nell'Hub vero: dalla 0.3.2 la gestione di ICARO controlla le pagine a edge:80
 
 networks:
   prova:

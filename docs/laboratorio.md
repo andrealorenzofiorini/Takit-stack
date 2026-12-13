@@ -1777,6 +1777,20 @@ ricompare quando l'Hub si ricollega; se l'Hub mostra a tutti gli utenti quello c
 utente di un'altra agenzia). Se il pulsante risponde "l'Hub non trova il certificato" dopo "Aggiorna tutto": la 0.3.1
 lo cerca altrove, da chiedere al gestore.
 
+**La diagnosi per il gestore e la 0.3.2 (`2.5.8`, 13/12/2026).** Provata con un Docker e un Hub finti. Passi su takit
+lab:
+
+1. "Aggiorna tutto". L'Hub si reinstalla da solo (cambia il suo file dei servizi: cartella `carte/maps`, nome `edge`).
+2. Pagina "Hub di ICARO", "Diagnosi per il gestore di ICARO". Atteso: "✔ File pronto: icaro-diagnosi-...tgz (... KB)".
+   Scaricarlo dalla pagina (una volta sola, entro 30 minuti) e inviarlo al gestore di ICARO.
+3. Se compare "Disponibile la versione 0.3.2": "Prova su una copia", poi "Aggiorna alla 0.3.2".
+4. Nella gestione di ICARO, con la 0.3.2: spariti "non è nel cron del Pi" e "Nginx Edge :81 down".
+
+Che cosa dice questa prova, che in sessione non si poteva sapere: quanto è grande il file con i registri veri; se nei
+registri veri resta qualcosa di riservato in una forma che le regole non riconoscono (si vede aprendo il file);
+se la 0.3.2 trova le pagine con `ICARO_EDGE_URL` o con il nome `edge`; quando ci saranno le carte, se l'immagine delle
+pagine della 0.3.2 serve davvero `/tiles/local-topo/`.
+
 **La figura di ICARO nel login (`2.5.3`, 13/12/2026).** Dopo "Aggiorna tutto" l'Hub di ICARO si reinstalla da solo
 (cambia `servizi/icaro.py`). Atteso nella pagina iniziale del login: ICARO con il riquadro scuro e il bordo arancio
 delle altre applicazioni, e dentro curve di livello e un segnaposto arancio con due cerchi sotto la punta. Nel

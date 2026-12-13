@@ -54,6 +54,10 @@
                  "descrizione": "I canali del TAK Server in cui compaiono i dati di ICARO, e da cui arriva quello che ICARO Web mostra. Ripremendo si cambiano: valgono quelli segnati.", "esempio": "Squadra"}]},
     {"id": "controlla", "collaudo": true, "nome": "Controlla l'Hub di ICARO",
      "descrizione": "Dice se l'Hub risponde e con che versione, se usa il login di questo server e se è collegato al TAK Server, se lavoratore e database sono accesi, quanto spazio occupano carte, meteo e dati e se il disco del database si sta riempiendo. Non cambia nulla.",
-     "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true}
+     "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true},
+    {"id": "diagnosi", "nome": "Diagnosi per il gestore di ICARO",
+     "descrizione": "Crea il file che il gestore di ICARO chiede per capire un problema, lo stesso di \"icaro-setup.sh diagnosi\" del suo pacchetto, che su questo server non va usato: stato, impostazioni e registri dei contenitori, senza password né chiavi. Non cambia nulla.",
+     "file": "azioni/diagnosi.sh", "argomenti": [],
+     "consegna": {"nome": "icaro-diagnosi-*.tgz", "descrizione": "Il file da inviare al gestore di ICARO. Password, chiavi e codici sono stati tolti; restano nomi degli utenti e indirizzi nei registri.", "minuti": 30}}
   ]
 }

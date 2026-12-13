@@ -73,7 +73,7 @@ class Scheda(unittest.TestCase):
         presenti = sorted(os.path.relpath(os.path.join(c, f), MODULO) for c, _, ff in os.walk(MODULO) for f in ff
                           if "__pycache__" not in c)
         self.assertEqual(presenti, sorted(["azioni/accesso.sh", "azioni/certificato-tak.sh", "azioni/controlla.sh",
-                                           "azioni/versioni.sh", "copie/esporta-db.sh",
+                                           "azioni/diagnosi.sh", "azioni/versioni.sh", "copie/esporta-db.sh",
                                            "copie/rimetti-db.sh", "modulo.json", "prova/compose.yaml", "prova/domande.py",
                                            "prova/immagini.py", "prova/prova-versione.sh", "servizi/comune.sh",
                                            "servizi/compose.yaml", "servizi/dopo.sh", "servizi/icaro.py", "servizi/prepara.sh",
@@ -229,6 +229,17 @@ class FileDeiServizi(unittest.TestCase):
         self.assertIn("- ${TAKIT_DATI:?}/hub-icaro/carte/osm-pbf:/mnt/nvme/icaro-osm-pbf", testo)
         self.assertIn("ICARO_EDGE_URL: http://hub-icaro-pagine:80", testo)
         self.assertIn("RCLONE_CONFIG: /home/pi/icaro-server/data/rclone.conf", testo)
+
+    def test_come_il_pacchetto_0_3_2(self):
+        """(13/12/2026) Il pacchetto 0.3.2 di ICARO monta carte/maps (OpenFreeMap) e controlla le pagine a edge:80."""
+        testo = servizi_senza_commenti()
+        self.assertIn("- ${TAKIT_DATI:?}/hub-icaro/carte/maps:/home/pi/icaro-server/maps", testo)
+        # nell'elenco delle cartelle comune a programma e lavoratore
+        self.assertLess(testo.index("carte/maps:"), testo.index("services:"))
+        pagine = testo[testo.index("  hub-icaro-pagine:"):]
+        self.assertIn("    networks:\n      default:\n        aliases:\n          - edge\n", pagine)
+        copia = leggi(os.path.join(MODULO, "prova", "compose.yaml"))
+        self.assertIn("    networks:\n      prova:\n        aliases:\n          - edge", copia[copia.index("  hub-icaro-pagine:"):])
 
     def test_ogni_contenitore_ha_un_limite_di_memoria_e_nessun_privilegio_in_piu(self):
         testo = servizi_senza_commenti()
@@ -413,7 +424,7 @@ class Preparazione(unittest.TestCase):
         with open(os.path.join(self.hub, "versione-in-uso")) as f:
             self.assertEqual(f.read().strip(), "9.9.1")
         # le cartelle che il file dei servizi monta ci sono tutte
-        for c in ("database", "dati", "tak", "backup-icaro", "carte/icaro-tiles", "carte/dem_data", "carte/www", "carte/osm-pbf",
+        for c in ("database", "dati", "tak", "backup-icaro", "carte/icaro-tiles", "carte/dem_data", "carte/www", "carte/osm-pbf", "carte/maps",
                   "cache/icaro-meteo/grib-tmp", "cache/www-meteo/gfs", "cache/www-meteo/openmeteo", "cache/www-meteo/snow"):
             self.assertTrue(os.path.isdir(os.path.join(self.hub, c)), c)
         # (13/12/2026) la cartella del certificato TAK dell'Hub: vuota finche' non si preme "Certificato TAK dell'Hub"

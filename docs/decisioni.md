@@ -2511,3 +2511,35 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   tutte quelle su GitHub (1374); al banco una sola non passa ed è quella del collaudo che non passa nemmeno con
   `main` sulla stessa macchina. Dopo l'aggiornamento l'Hub si reinstalla da solo; il pulsante "Certificato TAK
   dell'Hub" va ripremuto per passare ai due sensi. Il TAK Server non riparte.
+
+**Diagnosi per il gestore di ICARO e pacchetto 0.3.2 (13/12/2026, `2.5.8`, ramo `hub-icaro-diagnosi`).**
+
+- 22:28, Andrea: "Ci sono ancora un po di problemi"; il gestore di ICARO chiede di lanciare `bash icaro-setup.sh
+  diagnosi` nella cartella del pacchetto `icaro-hub-stack-0.3.2` e di mandargli il `.tgz` che crea. Pacchetto allegato
+  da Andrea alle 22:35, letto e mai eseguito. Lo script è pensato per l'installazione a mano: la diagnosi si ferma
+  senza il `.env` del pacchetto ("Manca .env: lancia prima bash icaro-setup.sh"); `docker compose` con il file del
+  pacchetto non vedrebbe i contenitori dello stack; l'installazione che consiglia creerebbe un secondo Hub (`.env`
+  nuovo, cartelle in `/srv/icaro`, `docker login`, porta 8080, amministratore di emergenza). Quindi non va lanciato
+  su takit lab.
+- Pulsante `azioni/diagnosi.sh`, "Diagnosi per il gestore di ICARO": lo stesso archivio (`icaro-diagnosi-DATA/` con
+  `env-senza-segreti.txt`, `sistema.txt`, `docker.txt`, `compose-config.txt`, `ps.txt`, `immagini.txt`,
+  `log-api|worker|db|edge.txt`, `health.json`, `cartelle.txt`) fatto dall'Hub dello stack, più `LEGGIMI.txt` (nomi
+  dei contenitori e delle cartelle rispetto al pacchetto), `tak-status.json`, `controllo-dello-stack.txt` e
+  `log-lavori/` (registri dei lavori del lavoratore, `cron-logs` dalla 0.3.2). Al posto del `.env`: le variabili del
+  contenitore del programma come le vede Docker. Si scarica dalla pagina (`consegna`, `icaro-diagnosi-*.tgz`, 30
+  minuti).
+- Segreti tolti (***) prima di impacchettare: i valori del file dei segreti dello stack, quelli con un nome da segreto
+  in `login.env` e `hub.env`, le chiavi dell'Hub (`hub_secrets.json`, `flask_secret_key`, `rclone.conf`, anche i
+  valori dentro il token), le regole del rapporto per l'assistenza (password, token, chiavi private, impronte md5) e in
+  più parametri degli indirizzi (`?code=`, `?apikey=`...), `Authorization`, cookie, token JWT e GitHub. Restano i
+  percorsi dentro il contenitore (`/home/pi/...`) e il file dei servizi così com'è (solo nomi di variabili). Verifica
+  finale: se un valore segreto resta in un file, il file non si consegna. Restano nomi degli utenti e indirizzi nei
+  registri: lo dicono il risultato e la descrizione del file.
+- Pacchetto 0.3.2 confrontato con il 0.3.1: `compose.takit.yml` monta `CARTE/maps` in `/home/pi/icaro-server/maps`
+  (OpenFreeMap): aggiunto a programma e lavoratore, e `prepara.sh` crea la cartella. `nginx-edge.conf` serve
+  `/tiles/local-topo/` (PMTiles Topo Alpi): nello stack vale la configurazione dentro l'immagine delle pagine
+  (`Dockerfile.edge` copia `deploy/docker/nginx-edge.conf`), quindi arriva con l'immagine 0.3.2; da verificare in
+  laboratorio. Dalla 0.3.2 la gestione di ICARO controlla le pagine a `edge:80`: `ICARO_EDGE_URL` resta, e le pagine
+  rispondono anche al nome `edge` (nessun altro modulo usa quel nome). Nuovo nel pacchetto anche `importa PACK`
+  (carte e tabelle geografiche preparate sul Raspberry del gestore): nello stack non c'è ancora un pulsante, da
+  decidere.

@@ -4,7 +4,8 @@
 # controlla e le mette in uso con il nome dello stack. Per questo qui non si scaricano mai (pull_policy: never).
 #
 # Ricalca deploy/docker/compose.takit.yml di ICARO (letto il 7/12/2026 sul commit 4f8279be e riletto l'11/12/2026 sul
-# commit 85da868f, dopo il rilascio della 0.3.0), con queste differenze volute:
+# commit 85da868f, dopo il rilascio della 0.3.0; confrontato il 13/12/2026 con quello del pacchetto 0.3.2, che aggiunge
+# la cartella carte/maps per OpenFreeMap), con queste differenze volute:
 # - i nomi dei servizi iniziano con il nome del modulo; le cartelle stanno sotto i dati dello stack;
 # - la password del database e' un segreto dello stack; il login unico arriva da un file scritto dallo stack
 #   (login.env: indirizzo, codici, ruoli), non da variabili da compilare a mano;
@@ -21,7 +22,9 @@
 # - il contatto della pagina sulla privacy e' quello chiesto all'installazione, e il nome pubblico che la gestione di
 #   ICARO controlla ("Tunnel pubblico") e' quello di questo server: li scrive prepara.sh in hub.env;
 # - la configurazione delle pagine (nginx-edge.conf) e' quella dentro l'immagine: il pacchetto di ICARO ci monta sopra
-#   lo stesso file, qui non serve;
+#   lo stesso file, qui non serve. Le pagine rispondono anche al nome "edge", quello del pacchetto: dalla 0.3.2 la
+#   gestione di ICARO le controlla a edge:80 (ICARO_EDGE_URL dice gia' dove sono; il nome copre il caso in cui
+#   l'indirizzo sia scritto nel programma);
 # - niente bot Telegram (servizio facoltativo di ICARO, con il profilo "telegram");
 # - ogni contenitore senza privilegi in piu', con un limite di memoria e un limite ai registri.
 # Si installano solo le versioni provate dai manutentori (servizi/versioni-provate.txt) o che su questo server hanno
@@ -66,6 +69,8 @@ x-hub-cartelle: &hub-cartelle
   - ${TAKIT_DATI:?}/hub-icaro/tak:/home/pi/icaro-server/data/tak-tls:ro
   - ${TAKIT_DATI:?}/hub-icaro/backup-icaro:/mnt/nvme/icaro-backups
   - ${TAKIT_DATI:?}/hub-icaro/carte/osm-pbf:/mnt/nvme/icaro-osm-pbf
+  # dalla 0.3.2: le carte MBTiles (OpenFreeMap Italia), che l'Hub cerca in /home/pi/icaro-server/maps
+  - ${TAKIT_DATI:?}/hub-icaro/carte/maps:/home/pi/icaro-server/maps
 
 services:
   hub-icaro-db:
@@ -155,5 +160,9 @@ services:
       - ${TAKIT_DATI:?}/hub-icaro/cache/www-meteo/gfs:/var/www/html/meteo_data_gfs:ro
       - ${TAKIT_DATI:?}/hub-icaro/cache/www-meteo/openmeteo:/var/www/html/meteo_data_openmeteo:ro
       - ${TAKIT_DATI:?}/hub-icaro/cache/www-meteo/snow:/var/www/html/meteo_data_snow:ro
+    networks:
+      default:
+        aliases:
+          - edge
     ports:
       - "127.0.0.1:19540:80"

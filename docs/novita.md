@@ -12,6 +12,19 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.5.8 (13/12/2026)
+
+- "Hub di ICARO": nuovo pulsante "Diagnosi per il gestore di ICARO". Crea il file che il gestore di ICARO chiede per
+  capire un problema, lo stesso di `icaro-setup.sh diagnosi` del suo pacchetto, a partire dall'Hub installato dallo
+  stack: stato, impostazioni e registri dei contenitori. Password, chiavi e codici vengono tolti; restano nomi degli
+  utenti e indirizzi nei registri. Il file si scarica dalla pagina dell'Hub. Non cambia nulla.
+- Lo script `icaro-setup.sh` del pacchetto di ICARO non va usato su un server con lo stack: non trova il suo `.env`, e
+  l'installazione che propone metterebbe un secondo Hub accanto a quello dello stack.
+- Pronto per la versione 0.3.2 di ICARO: il programma e il lavoratore vedono la cartella delle carte OpenFreeMap
+  (`carte/maps`), e le pagine rispondono anche al nome `edge`, come nel pacchetto 0.3.2.
+- Se l'Hub di ICARO è installato, dopo l'aggiornamento si reinstalla da solo: pochi secondi, le immagini restano. Per
+  il resto riparte solo la console. Il TAK Server non riparte.
+
 ## 2.5.7 (13/12/2026)
 
 - "Hub di ICARO": il certificato TAK dell'Hub scrive e legge nei canali scelti (nella 2.5.6 leggeva soltanto), come il
