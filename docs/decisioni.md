@@ -2299,3 +2299,22 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
   schede (18), come con la 2.4.0 per il 17. Prove al banco: 1337, tutte a posto. Laboratorio automatico non chiesto:
   l'Hub non lo installa, e il resto è coperto dalle prove al banco. La prova vera la fa Andrea sul laboratorio:
   "Aggiorna tutto", poi nella pagina "Hub di ICARO" "Accesso alle immagini di ICARO" e "Installa".
+
+**Il modulo "ICARO" non c'è più (12/12/2026, notte, ramo `togli-modulo-icaro`).**
+
+- Andrea, 23:11: "tra i moduli che si possono aggiungere vedo sia ICARO che Hub di ICARO"; alle 23:15, dopo la
+  spiegazione (il primo collega al login un Hub che gira altrove, il secondo fa girare l'Hub qui, e usano lo stesso
+  collegamento): "il modulo ICARO lo eliminiamo del tutto".
+- Tolti `moduli/icaro` (scheda, sei pulsanti, controllo), la voce dal profilo del server centrale e da
+  `controlla.SI_PUO_FARE_SENZA`, il caso speciale in `impianto.in_uso`. Restano la voce `icaro` dell'impianto (la
+  scrive l'Hub) e il suo ripristino dal backup.
+- Il programma del collegamento al login non si butta: l'Hub lo usava. Spostato in `moduli/hub-icaro/servizi/icaro.py`
+  con i soli comandi `collega` (da `prepara.sh`, come prima) e `scollega`; tolti `codici`, `segreto`, `verifica`,
+  `confronta`, `stato`. Righe di `docs/provenienza.md` aggiornate.
+- Con il modulo spariva anche "Scollega ICARO": disinstallando l'Hub, l'icona di ICARO sarebbe rimasta nel login verso
+  una pagina spenta. Ora il motore lancia `servizi.togli` anche per un modulo con Docker (voce del formato 18, appena
+  pubblicato e usato solo dall'Hub), prima di togliere i contenitori: per l'Hub, `servizi/togli.sh` lo scollega dal
+  login. Se non riesce, il modulo resta installato e acceso: si riprova.
+- Prove: `prova_icaro.py` ora prova il programma nel posto nuovo (collega, scollega rilanciabile, regole e mappa
+  eseguite davvero, ripristino); nuove: il file "togli" nel motore (prima il file, poi i contenitori; se non riesce
+  non si toglie niente) e `togli.sh` dell'Hub con l'Authentik finto.

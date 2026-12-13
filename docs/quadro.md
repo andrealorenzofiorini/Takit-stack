@@ -13,7 +13,6 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Federazione (`federazione`) | Collega questo TAK Server ad altri server TAK (un nodo da campo, un'altra stazione, un altro ente): i canali scelti passano da un server all'altro, nelle due direzioni o in una sola. È la federazione del TAK Server, versione 2, sulla porta 9001. | takit-stack | in-lavorazione |
 | Flussi di dati (Node-RED) (`flussi`) | Node-RED: flussi disegnati dalla sua pagina per portare sulla mappa i dati di altri sistemi, o i dati della mappa altrove. | Node-RED | in-lavorazione |
 | Hub di ICARO (`hub-icaro`) | La parte server di ICARO (carte, meteo, pianificazione, ICARO Web) su questo server. Lo stack scarica le immagini di una versione rilasciata dal registro del gestore di ICARO, le controlla, le dà il login unico e la mette nei backup. ICARO resta del suo gestore: qui non c'è il suo codice. | ICARO | in-lavorazione |
-| ICARO (`icaro`) | Carte, meteo e pianificazione per gli interventi, con l'app dei volontari. L'Hub è di un altro gestore e gira altrove: lo stack lo fa entrare con il login unico (icona, chi entra, ruoli e attributi di TAK Portal) e prepara i codici per l'Hub. | takit-stack | in-lavorazione |
 | Login unico (Authentik) (`identita`) | Utenti, gruppi e login unico per tutte le pagine. Da qui il TAK Server legge chi può entrare e in quali canali. | authentik | in-lavorazione |
 | Ingresso (Caddy) (`ingresso`) | La porta d'ingresso di tutte le pagine: riceve le richieste https, tiene i certificati e le passa al modulo giusto. | Caddy | in-lavorazione |
 | TAK Server (`nucleo-tak`) | Il server TAK ufficiale con il suo database: riceve e distribuisce posizioni, chat e oggetti, firma i certificati dei dispositivi. | TAK Server | in-lavorazione |
@@ -31,12 +30,12 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 |---|---|---|---|
 | Pagina dietro il login (`accesso-protetto`) | Mette una pagina dietro il login unico: chi non è entrato viene mandato al login, e alla pagina arrivano il nome e i gruppi di chi è entrato. Una pagina può lasciare aperti alcuni percorsi a chi non è entrato. | identita | flussi, portale, rete-radio, revisione, sistema, carte-offline (se c'è) |
 | Archivio esterno (`archivio-s3`) | Archivio fuori dal server per le copie di sicurezza (oggi Cloudflare R2). | servizio esterno | copie |
-| Portale di arruolamento (`arruolamento-utenti`) | Richiesta di accesso, approvazione, agenzie, QR di arruolamento e delle preferenze, nominativo calcolato. | portale | hub-icaro, icaro |
+| Portale di arruolamento (`arruolamento-utenti`) | Richiesta di accesso, approvazione, agenzie, QR di arruolamento e delle preferenze, nominativo calcolato. | portale | hub-icaro |
 | Pacchetti di carte offline (`carte-pacchetti`) | Pacchetti di carte per zona, da scaricare e usare senza rete. | carte-offline | nessuno |
 | Pubblicazione HTTPS (`https`) | Pubblica una pagina o un servizio su un indirizzo https con un certificato valido. | ingresso | carte-offline, flussi, hub-icaro, identita, portale, rete-radio, revisione, sistema, video |
-| Gestione di utenti e applicazioni (`identita-gestione`) | Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico. Chi la offre risponde, dentro lo stack, a http://identita-server:9000 (su questo server: 127.0.0.1:9000) e accetta come chiave di amministratore il segreto IDENTITA_TOKEN_GESTIONE, che appartiene all'utente di servizio adm_takit-gestione. | identita | hub-icaro, icaro, portale, sistema |
+| Gestione di utenti e applicazioni (`identita-gestione`) | Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico. Chi la offre risponde, dentro lo stack, a http://identita-server:9000 (su questo server: 127.0.0.1:9000) e accetta come chiave di amministratore il segreto IDENTITA_TOKEN_GESTIONE, che appartiene all'utente di servizio adm_takit-gestione. | identita | hub-icaro, portale, sistema |
 | Elenco di utenti e gruppi (LDAP) (`ldap`) | Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali. Chi lo offre risponde, dentro lo stack, al nome takit-elenco sulla porta 3389, con radice dc=takldap (utenti in ou=users, gruppi in ou=groups) e l'utente di servizio cn=adm_ldapservice, la cui password è il segreto LDAP_SERVIZIO_PASSWORD. | identita | nucleo-tak, video (se c'è) |
-| Login unico (OpenID Connect) (`oidc`) | Un programma chiede al login unico chi è l'utente e riceve nome, gruppi e attributi. | identita | hub-icaro, icaro |
+| Login unico (OpenID Connect) (`oidc`) | Un programma chiede al login unico chi è l'utente e riceve nome, gruppi e attributi. | identita | hub-icaro |
 | Invio di email (`posta`) | Un modulo consegna un'email (avvisi, inviti) senza sapere quale fornitore la spedisce. | posta | copie (se c'è), identita (se c'è), portale (se c'è), rete-radio (se c'è), sorveglianza (se c'è) |
 | Fornitore di posta (`smtp-esterno`) | Servizio esterno che spedisce davvero le email (oggi Brevo). | servizio esterno | posta |
 | API del TAK Server (`tak-api`) | API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni, certificati. Chi la offre risponde, dentro lo stack, al suo nome pubblico takserver.<dominio> sulla porta 8443, e lascia in <dati>/nucleo-tak/per-i-servizi/ un certificato di amministratore per gli altri moduli (takit-servizi.p12, la cui password è il segreto TAK_SERVIZI_PASSWORD) e le autorità con cui riconoscere il server (ca.pem). | nucleo-tak | federazione, hub-icaro, portale |
@@ -68,7 +67,7 @@ Lo stack completo su un server sempre collegato a internet.
 
 Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, sorveglianza, accesso-server.
 
-Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, icaro, hub-icaro, flussi, federazione, collegamento, revisione.
+Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, hub-icaro, flussi, federazione, collegamento, revisione.
 
 Servizi esterni: smtp-esterno, archivio-s3.
 

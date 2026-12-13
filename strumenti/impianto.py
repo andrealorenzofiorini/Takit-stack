@@ -573,7 +573,7 @@ def in_uso(s, imp: Impianto, mid: str, installati: Optional[Dict[str, dict]] = N
     Un modulo con i suoi servizi c'e' se e' stato installato. Quello che fa parte dello stack c'e' sempre, con
     un'eccezione: i pezzi di cui si puo' fare a meno (controlla.SI_PUO_FARE_SENZA), quando il profilo li mette
     tra gli aggiuntivi. Quelli sono in uso se nel file dell'impianto c'e' la loro voce: la posta quando e' stata
-    impostata, i backup finche' non vengono spenti, ICARO quando e' collegato al login, la federazione quando e' accesa. Un modulo senza servizi che non fa parte dello stack (non
+    impostata, i backup finche' non vengono spenti, la federazione quando e' accesa. Un modulo senza servizi che non fa parte dello stack (non
     ancora scritto, o gestito da altri) non c'e'."""
     m = s.moduli[mid]
     if ha_servizi(m):
@@ -585,8 +585,6 @@ def in_uso(s, imp: Impianto, mid: str, installati: Optional[Dict[str, dict]] = N
             return bool(imp.posta)
         if mid == "copie":
             return copie_attive(imp)
-        if mid == "icaro":
-            return bool(imp.icaro)
         if mid == "federazione":
             return federazione_accesa(imp)
         if mid == "collegamento":

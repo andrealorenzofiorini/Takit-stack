@@ -205,7 +205,7 @@ echo "== Login unico"
 # codici non si scaricano: finiscono in un file che legge solo l'amministratore del server e che Docker da' all'Hub.
 hub="https://$NOME_PUBBLICO"
 consegna=$(mktemp "$CARTELLA/.codici.XXXXXX")
-if ! printf '%s\n%s\n' "$hub" "$RUOLO" | TAKIT_CONSEGNA="$consegna" python3 "$QUI/../../icaro/azioni/icaro.py" collega --impianto "$TAKIT_IMPIANTO" \
+if ! printf '%s\n%s\n' "$hub" "$RUOLO" | TAKIT_CONSEGNA="$consegna" python3 "$QUI/icaro.py" collega --impianto "$TAKIT_IMPIANTO" \
      > "$REGISTRI/login.log" 2>&1 || ! grep -q '^ICARO_OIDC_CLIENT_SECRET=.' "$consegna"; then
   rm -f "$consegna"
   echo "ERRORE: non riesco a collegare l'Hub al login unico. Che cosa ha detto:"

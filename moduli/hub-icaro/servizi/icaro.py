@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""ICARO e il login dello stack: l'Hub di ICARO entra con il login unico (Authentik) come un'applicazione.
+"""L'Hub di ICARO e il login dello stack: l'Hub che gira su questo server (modulo "Hub di ICARO") entra con il login
+unico (Authentik) come un'applicazione. Lo lanciano servizi/prepara.sh (collega) e servizi/togli.sh (scollega).
 
-L'Hub e i client di ICARO sono di un altro gestore e girano altrove: lo stack tiene solo il collegamento. Che cosa
-crea in Authentik (o rimette a posto, rilanciandolo):
+Che cosa crea in Authentik (o rimette a posto, rilanciandolo):
   - il fornitore OpenID "ICARO" e l'applicazione "icaro", con l'icona di ICARO presa dall'Hub;
   - la regola "Allow ICARO": entra chi entra nel TAK Server (ha almeno un canale, cioe' un gruppo tak_) e chi
     amministra TAK Portal. Vale da sola anche per le agenzie create in futuro;
@@ -12,27 +12,22 @@ crea in Authentik (o rimette a posto, rilanciandolo):
 Non crea gruppi: usa quelli di TAK Portal. Amministratore globale di TAK Portal -> admin di ICARO, amministratore di
 agenzia (gruppi authentik-...-AgencyAdmin) -> superuser, tutti gli altri -> il ruolo scelto (predefinito user).
 
-I codici per l'Hub (indirizzo del login, identificativo e segreto, ruoli) non finiscono mai in un risultato della
-console: si scaricano una volta sola (TAKIT_CONSEGNA). Il segreto sta solo in Authentik.
+I codici per l'Hub (indirizzo del login, identificativo e segreto, ruoli) non finiscono mai sullo schermo: vanno nel
+file TAKIT_CONSEGNA, da cui prepara.sh scrive login.env (letto solo dall'amministratore del server e dall'Hub).
 
-Uso (lo lanciano i pulsanti della pagina ICARO; i campi arrivano da standard input, uno per riga):
+Uso (i campi arrivano da standard input, uno per riga):
   icaro.py collega   --impianto FILE    indirizzo dell'Hub, ruolo degli utenti: crea o aggiorna, prepara i codici
-  icaro.py codici    --impianto FILE    prepara di nuovo i codici per l'Hub
-  icaro.py segreto   --impianto FILE    cambia il segreto e prepara i codici nuovi
-  icaro.py verifica  --impianto FILE    l'Hub usa il login di questo server? (chiede all'Hub com'e' impostato)
-  icaro.py confronta --impianto FILE    nomi utente di ICARO separati da virgole: ci sono anche qui?
   icaro.py scollega  --impianto FILE    toglie applicazione, icona, regola e mappa (i gruppi restano)
-  icaro.py stato     --impianto FILE    il controllo del modulo: il collegamento c'e' ancora?
 
 Preso da collega-icaro.sh 1.6.0 di Takit-admin (stesso autore, GPL-3.0), provato il 15-16/11/2026 sull'Authentik vero
-del server takit; qui legge l'impianto dello stack invece della configurazione di infra-TAK, e i codici si scaricano.
+del server takit; qui legge l'impianto dello stack invece della configurazione di infra-TAK. Fino alla 2.5.0 stava nel
+modulo "ICARO" (un Hub che gira altrove), tolto il 12/12/2026: un Hub di ICARO nello stack gira sullo stesso server.
 """
 import argparse
 import datetime
 import json
 import os
 import re
-import secrets
 import sys
 import urllib.error
 import urllib.parse
@@ -358,16 +353,6 @@ class Authentik:
         if altri:
             avviso(f"l'applicazione ha anche altri {len(altri)} legami (messi a mano nel login): li lascio come sono")
 
-    def utente(self, nome: str) -> Optional[dict]:
-        cercato = pulisci(nome)
-        for u in self.tutti(f"core/users/?search={urllib.parse.quote(nome.strip())}"):
-            if pulisci(u.get("username") or "") == cercato:
-                return u
-        return None
-
-    def nuovo_segreto(self, provider_pk: int) -> None:
-        self.chiama("PATCH", f"providers/oauth2/{provider_pk}/", {"client_secret": secrets.token_hex(64)})
-
     def togli(self) -> None:
         try:
             self.chiama("DELETE", f"core/applications/{SLUG}/")
@@ -541,122 +526,8 @@ def collega(percorso: str, imp, righe: List[str]) -> int:
     codici = prepara_i_codici(righe_hub(issuer, prov, hub, mappa, ruolo, imp.dominio))
     in_breve("✔ ICARO è collegato al login: l'icona è nella pagina iniziale ed entrano tutti gli utenti con almeno un "
              "canale, di tutte le agenzie, più chi amministra TAK Portal.",
-             "✔ I codici per l'Hub sono pronti da scaricare. Vanno dati in privato a chi gestisce l'Hub: contengono il "
-             "segreto con cui l'Hub entra nel login." if codici else
-             "  I codici per l'Hub si scaricano con \"Codici per l'Hub di ICARO\".",
-             "  Quando l'Hub li ha caricati: \"Controlla ICARO\".")
-    return 0
-
-
-def codici(imp, nuovo: bool = False) -> int:
-    voce = imp.icaro
-    if not voce:
-        raise Errore("ICARO non è collegato a questo server: prima \"Collega ICARO\"")
-    controlla_i_moduli(imp)
-    ak = Authentik(AK_URL, chiave_della_gestione(imp))
-    prov = ak.trova_provider()
-    if not prov:
-        raise Errore("nel login non c'è il fornitore ICARO (tolto a mano?): premi di nuovo \"Collega ICARO\"")
-    if nuovo:
-        passo("Segreto nuovo")
-        ak.nuovo_segreto(prov["pk"])
-        prov = ak.trova_provider() or prov
-        ok("segreto cambiato nel login: quello di prima non vale più")
-    issuer = f"{login_pubblico(imp)}/application/o/{SLUG}/"
-    preparati = prepara_i_codici(righe_hub(issuer, prov, voce["hub"], mappa_ruoli(ak, imp)[0], voce["ruolo"], imp.dominio))
-    if not preparati:
-        raise Errore("questo comando lo lancia la console, che prepara il file da scaricare")
-    in_breve("✔ Codici per l'Hub pronti da scaricare, per pochi minuti. Vanno dati in privato a chi gestisce l'Hub.",
-             "! Finché l'Hub non carica questi codici, in ICARO non si entra con il login." if nuovo else
-             "  Contengono il segreto con cui l'Hub entra nel login: dopo averli passati, cancella il file.")
-    return 0
-
-
-def verifica(imp) -> int:
-    voce = imp.icaro
-    if not voce:
-        raise Errore("ICARO non è collegato a questo server: prima \"Collega ICARO\"")
-    controlla_i_moduli(imp)
-    ak = Authentik(AK_URL, chiave_della_gestione(imp))
-    hub, atteso = voce["hub"], f"{login_pubblico(imp)}/application/o/{SLUG}/"
-    passo("Nel login di questo server")
-    prov = ak.trova_provider()
-    esito = 0
-    if prov:
-        ok("fornitore ICARO presente")
-    else:
-        avviso("nel login non c'è il fornitore ICARO: premi di nuovo \"Collega ICARO\"")
-        esito = 1
-    passo("Da internet")
-    controlla_da_fuori(atteso, hub + ICONA)
-    passo("Sull'Hub di ICARO")
-    if SENZA_INTERNET:
-        ok("(prova: domanda all'Hub saltata)")
-        in_breve("✔ Collegamento presente nel login." if esito == 0 else "! Il collegamento nel login è da rifare.")
-        return esito
-    stato, corpo = scarica(hub + "/api/auth/oidc/status")
-    if stato != 200:
-        in_breve(f"! L'Hub di ICARO non risponde (codice {stato}): è acceso e raggiungibile da internet?")
-        return 1
-    try:
-        d = json.loads(corpo.decode() or "{}")
-    except ValueError:
-        d = {}
-    if d.get("enabled"):
-        ok("sull'Hub il login unico è acceso")
-    else:
-        avviso("sull'Hub il login unico è spento")
-        esito = 1
-    if str(d.get("issuer") or "").rstrip("/") == atteso.rstrip("/"):
-        ok(f"l'Hub usa il login di questo server ({atteso})")
-    else:
-        avviso(f"l'Hub usa {d.get('issuer')!r}, non {atteso}: vanno caricati i codici")
-        esito = 1
-    if str(d.get("redirectUri") or "") == hub + RITORNO:
-        ok("indirizzo di ritorno giusto")
-    else:
-        avviso(f"indirizzo di ritorno dell'Hub: {d.get('redirectUri')!r}, atteso {hub}{RITORNO}")
-        esito = 1
-    ambiti = d.get("scopes") or ""
-    ambiti = ambiti.split() if isinstance(ambiti, str) else list(ambiti)
-    if AMBITO_RUOLI in ambiti:
-        ok(f"l'Hub chiede anche i ruoli (ambito '{AMBITO_RUOLI}')")
-    else:
-        avviso(f"l'Hub non chiede l'ambito '{AMBITO_RUOLI}': gli amministratori delle agenzie future entrerebbero come utenti")
-        esito = 1
-    attesi = sorted(g for g, _ in mappa_ruoli(ak, imp)[0])
-    if sorted(d.get("groupRoleMap") or []) == attesi:
-        ok(f"gruppi di TAK Portal riconosciuti dall'Hub: {', '.join(attesi)}")
-    else:
-        avviso(f"gruppi e ruoli dell'Hub: {d.get('groupRoleMap')}, attesi {attesi}: ripassa all'Hub i codici")
-        esito = 1
-    in_breve("✔ L'Hub di ICARO usa il login di questo server. Se i codici caricati sono giusti lo dice solo una prova "
-             "vera: entra nel login e premi l'icona ICARO." if esito == 0 else
-             "! L'Hub di ICARO non è ancora pronto per il login di questo server: il motivo è qui sopra.")
-    return esito
-
-
-def confronta(imp, righe: List[str]) -> int:
-    nomi = [n for n in re.split(r"[,;\s]+", " ".join(righe)) if n]
-    if not nomi or len(nomi) > 30 or not all(RE_NOME_UTENTE.match(n) for n in nomi):
-        raise Errore("scrivi da 1 a 30 nomi utente di ICARO, separati da una virgola")
-    controlla_i_moduli(imp)
-    ak = Authentik(AK_URL, chiave_della_gestione(imp))
-    passo("Nome in ICARO: c'è anche nel login di questo server?")
-    uguali = 0
-    for nome in nomi:
-        u = ak.utente(nome)
-        if not u:
-            print(f"  {pulisci(nome)}: non c'è, nessun collegamento automatico")
-            continue
-        uguali += 1
-        gruppi = ", ".join(sorted(g.get("name", "") for g in (u.get("groups_obj") or []))) or "nessun gruppo"
-        attivo = "attivo" if u.get("is_active", True) else "DISATTIVATO"
-        print(f"  {pulisci(nome)}: c'è '{u.get('name') or u.get('username')}' ({attivo}; {gruppi})")
-    in_breve(f"  {uguali} nomi su {len(nomi)} ci sono anche qui. Al primo accesso con il login, un account di ICARO si lega "
-             "a quello del login con lo stesso nome: va bene solo se è la stessa persona." if uguali else
-             f"✔ Nessuno dei {len(nomi)} nomi c'è nel login: nessun account di ICARO verrà legato a uno del login.")
-    return 0
+             "✔ I codici per l'Hub sono pronti." if codici else "ERRORE: i codici per l'Hub non si sono potuti preparare.")
+    return 0 if codici else 1
 
 
 def scollega(percorso: str, imp) -> int:
@@ -665,34 +536,14 @@ def scollega(percorso: str, imp) -> int:
     ak.togli()
     scrivi_la_voce(percorso, None)
     ok("tolto dall'impianto: ICARO non è più in uso su questo server")
-    in_breve("✔ ICARO è scollegato: niente più icona, e con il login non si entra più in ICARO.",
-             "  In ICARO si entra ancora con le sue password. I gruppi del login non sono stati toccati.")
-    return 0
-
-
-def stato(imp) -> int:
-    """Il controllo del modulo: il collegamento nel login c'e' ancora?"""
-    if not imp.icaro:
-        print("ICARO non è collegato a questo server")
-        return 1
-    ak = Authentik(AK_URL, chiave_della_gestione(imp))
-    if not ak.trova_provider():
-        print("nel login manca il fornitore ICARO: premi \"Collega ICARO\"")
-        return 1
-    try:
-        ak.chiama("GET", f"core/applications/{SLUG}/")
-    except ErroreAK as e:
-        if e.codice == 404:
-            print("nel login manca l'applicazione ICARO: premi \"Collega ICARO\"")
-            return 1
-        raise
-    print("ICARO collegato al login")
+    in_breve("✔ ICARO è scollegato dal login: niente più icona, e con il login non si entra più in ICARO.",
+             "  I gruppi del login non sono stati toccati.")
     return 0
 
 
 def main(argomenti=None) -> int:
-    ap = argparse.ArgumentParser(description="ICARO e il login dello stack.")
-    ap.add_argument("comando", choices=("collega", "codici", "segreto", "verifica", "confronta", "scollega", "stato"))
+    ap = argparse.ArgumentParser(description="L'Hub di ICARO e il login dello stack.")
+    ap.add_argument("comando", choices=("collega", "scollega"))
     ap.add_argument("--impianto", required=True)
     a = ap.parse_args(argomenti)
     try:
@@ -700,25 +551,13 @@ def main(argomenti=None) -> int:
     except ValueError as e:
         print(f"ERRORE: {e}")
         return 2
-    righe = sys.stdin.read().split("\n") if a.comando in ("collega", "confronta") else []
-    if a.comando != "stato":
-        print("== ICARO")
+    righe = sys.stdin.read().split("\n") if a.comando == "collega" else []
+    print("== ICARO")
     try:
         if a.comando == "collega":
             return collega(a.impianto, imp, righe)
-        if a.comando in ("codici", "segreto"):
-            return codici(imp, nuovo=a.comando == "segreto")
-        if a.comando == "verifica":
-            return verifica(imp)
-        if a.comando == "confronta":
-            return confronta(imp, righe)
-        if a.comando == "scollega":
-            return scollega(a.impianto, imp)
-        return stato(imp)
+        return scollega(a.impianto, imp)
     except Errore as e:
-        if a.comando == "stato":
-            print(str(e)[:200])
-            return 1
         AVVISI.clear()
         testo = str(e)
         print(f"\n== In breve\nERRORE: {testo[:1].upper()}{testo[1:]}" + ("" if testo.endswith((".", "?", "!")) else "."))

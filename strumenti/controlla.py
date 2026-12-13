@@ -95,7 +95,7 @@ CHIAVI_PROFILO_FACOLTATIVE = ("estende", "domande_aperte", "aggiuntivi")
 # I pezzi dello stack di cui si puo' fare a meno: un profilo li puo' mettere tra gli aggiuntivi. Non hanno
 # servizi da installare: "in uso" vuol dire che nel file dell'impianto c'e' la loro voce (impianto.in_uso).
 # Degli altri pezzi dello stack (la console, la sorveglianza) non si fa a meno.
-SI_PUO_FARE_SENZA = ("posta", "copie", "icaro", "federazione", "collegamento")
+SI_PUO_FARE_SENZA = ("posta", "copie", "federazione", "collegamento")
 CHIAVI_MODULO_FORMATO_2 = ("azioni", "pagina", "icona")   # facoltative, dal formato 2
 # i disegni che la console sa fare: la scheda ne sceglie uno per nome
 ICONE = ("porta", "chiave", "server", "persone", "busta", "schermo", "archivio", "occhio", "antenna", "telefono",
@@ -761,19 +761,22 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
         errori += _controlla_servizi_di_sistema(dove, m, cartella_sul_disco)
     elif "servizi" in m:
         servizi = m["servizi"]
+        # (formato 18) anche un modulo con Docker puo' avere "togli": il file che toglie, quando il modulo si disinstalla,
+        # quello che il modulo ha messo fuori dai suoi contenitori (per esempio il suo collegamento al login)
         note = ({"file", "accesso_protetto", "prepara", "dopo"} | ({"chiede"} if almeno(m, 4) else set())
-                | ({"registri"} if almeno(m, 12) else set()))
+                | ({"registri"} if almeno(m, 12) else set()) | ({"togli"} if almeno(m, 18) else set()))
         if not isinstance(servizi, dict) or set(servizi) - note:
             dal_8 = isinstance(servizi, dict) and bool({"sistema", "togli"} & set(servizi))
             errori.append(f"{dove}: 'servizi' deve avere la voce 'file' e niente altro di sconosciuto"
                           + (" ('chiede' c'e' dal formato 4)" if isinstance(servizi, dict) and "chiede" in servizi else "")
                           + (" ('registri' c'e' dal formato 12)" if isinstance(servizi, dict) and "registri" in servizi else "")
-                          + (" ('sistema' e 'togli' ci sono dal formato 8, e vanno insieme)" if dal_8 else ""))
+                          + (" ('sistema' e 'togli' ci sono dal formato 8, e vanno insieme; 'togli' con 'file' dal formato 18)"
+                             if dal_8 else ""))
         else:
             if "chiede" in servizi:     # le domande fatte all'installazione: le risposte restano, quindi niente password
                 errori += _controlla_chiede(f"{dove}: 'servizi'", servizi["chiede"], TIPI_CAMPO_DA_CONSERVARE)
             errori += _file_del_modulo(dove, "'servizi.file'", servizi.get("file"), RE_FILE_SERVIZI, cartella_sul_disco)
-            for gancio in ("prepara", "dopo"):      # file lanciati dal motore prima e dopo l'accensione
+            for gancio in ("prepara", "dopo", "togli"):      # file lanciati dal motore prima e dopo l'accensione, e alla fine
                 if gancio in servizi:
                     errori += _file_del_modulo(dove, f"'servizi.{gancio}'", servizi[gancio], RE_FILE_AZIONE, cartella_sul_disco)
             if "registri" in servizi:

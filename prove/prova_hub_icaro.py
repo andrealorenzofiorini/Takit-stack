@@ -66,13 +66,14 @@ class Scheda(unittest.TestCase):
         origine = scheda()["origine"]
         self.assertEqual((origine["indirizzo"], origine["licenza"], origine["uso"]),
                          ("https://github.com/drmauro82/icaro", "proprietaria, con permesso d'uso scritto", "immagine-ufficiale"))
-        # nel repository dello stack non c'e' niente di ICARO: solo i file scritti qui
+        # nel repository dello stack non c'e' niente di ICARO: solo i file scritti qui (icaro.py e' il collegamento
+        # al login, scritto per lo stack: fino alla 2.5.0 stava nel modulo "ICARO")
         presenti = sorted(os.path.relpath(os.path.join(c, f), MODULO) for c, _, ff in os.walk(MODULO) for f in ff
                           if "__pycache__" not in c)
         self.assertEqual(presenti, sorted(["azioni/accesso.sh", "azioni/controlla.sh", "azioni/versioni.sh", "copie/esporta-db.sh",
                                            "copie/rimetti-db.sh", "modulo.json", "servizi/comune.sh", "servizi/compose.yaml",
-                                           "servizi/dopo.sh", "servizi/prepara.sh", "servizi/registro.py",
-                                           "servizi/versioni-provate.txt"]))
+                                           "servizi/dopo.sh", "servizi/icaro.py", "servizi/prepara.sh", "servizi/registro.py",
+                                           "servizi/togli.sh", "servizi/versioni-provate.txt"]))
 
     def test_la_pagina_e_pubblica_perche_il_login_lo_fa_l_hub_e_le_app_devono_raggiungerlo(self):
         (indirizzo,) = scheda()["indirizzi"]
@@ -551,6 +552,27 @@ class Preparazione(unittest.TestCase):
         self.assertIn("prima vanno installati", testo.lower().replace("Prima", "prima"))
         self.assertFalse(os.path.exists(os.path.join(self.hub, "login.env")))
         self.assertEqual([f for f in os.listdir(self.hub) if f.startswith(".codici")], [])
+
+    def test_alla_disinstallazione_si_scollega_dal_login(self):
+        # (12/12/2026) il collegamento al login lo crea l'Hub (prepara.sh) e lo toglie l'Hub (togli.sh): il modulo
+        # "ICARO" che lo faceva a mano non c'e' piu'
+        self.assertEqual(self.prepara()[0], 0)
+        self.assertTrue(self.ak.stato["app"])
+        ambiente = {"PATH": os.environ["PATH"], "TAKIT_DATI": self.dati, "TAKIT_IMPIANTO": self.file, "TAKIT_RADICE": RADICE,
+                    "TAKIT_PROVA_AUTHENTIK": f"127.0.0.1:{self.ak.porta}", "TAKIT_PROVA_SENZA_INTERNET": "1"}
+        r = subprocess.run(["bash", os.path.join(MODULO, "servizi", "togli.sh")], capture_output=True, text=True, env=ambiente)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("tolti l'icona e l'accesso dal login", r.stdout)
+        S = self.ak.stato
+        self.assertEqual((S["provider"], S["app"], S["politiche"]), ({}, {}, {}))
+        self.assertIsNone(lib.leggi_impianto(self.file).icaro)
+        self.assertFalse(os.path.exists(os.path.join(self.hub, "login.env")))
+        self.assertTrue(os.path.isdir(os.path.join(self.hub, "dati")))           # i dati restano
+        # con il login che non risponde si ferma, e lo dice: la disinstallazione si riprova
+        self.ak.chiudi()
+        r = subprocess.run(["bash", os.path.join(MODULO, "servizi", "togli.sh")], capture_output=True, text=True, env=ambiente)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("non riesco a scollegare l'Hub di ICARO dal login", r.stdout)
 
     def test_un_ruolo_che_icaro_non_conosce_ferma_tutto(self):
         self.risposte["TAKIT_RISPOSTA_RUOLO"] = "capo"

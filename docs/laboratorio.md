@@ -1563,7 +1563,9 @@ Da guardare soprattutto: quanto ci mette Caddy a prendere il certificato di un n
 subito il nome nuovo (se la pagina dice "not found" per più di un minuto: Sistema, "Rileggi gli indirizzi dei moduli",
 e dirlo), che i collegamenti già mandati dal portale con il nome di prima arrivino ancora.
 
-**ICARO in laboratorio (dal 20/11, da fare).** L'Hub di ICARO vero resta collegato al login del server takit: in
+**ICARO in laboratorio (dal 20/11; superato il 12/12/2026: il modulo "ICARO" è stato tolto, l'Hub si prova con il
+modulo "Hub di ICARO", più sotto).** Resta come storia della prova di allora. L'Hub di ICARO vero resta collegato al
+login del server takit: in
 laboratorio si prova solo il lato del login. **I codici scaricati in laboratorio non vanno dati a chi gestisce l'Hub**:
 se li caricasse, ICARO smetterebbe di entrare con il login di takit. Passi:
 
@@ -1691,7 +1693,9 @@ versione la sceglie il motore, come per gli altri moduli con una versione):
 7. scrive in `<dati>/hub-icaro/hub.env` l'email di contatto (`ICARO_CONTACT_EMAIL`: senza, la pagina pubblica sulla
    privacy mostrerebbe quella dell'autore di ICARO) e il nome pubblico dell'Hub (`ICARO_PUBLIC_HUB`: senza, la
    gestione di ICARO chiederebbe lo stato all'Hub del suo gestore);
-8. collega l'Hub al login con lo stesso programma del modulo ICARO e scrive i codici in `<dati>/hub-icaro/login.env`.
+8. collega l'Hub al login (`servizi/icaro.py`, il programma che fino alla 2.5.0 stava nel modulo "ICARO", tolto il
+   12/12/2026) e scrive i codici in `<dati>/hub-icaro/login.env`. Quando si disinstalla l'Hub, `servizi/togli.sh` lo
+   scollega dal login prima che il motore tolga i contenitori.
 
 Versioni nuove (dal 12/12/2026): la scheda dice dove guardare (`versione.novita.registro`, formato 18, con l'accesso
 dei due segreti del modulo) e il controllo degli aggiornamenti dello stack, ogni notte, legge le etichette del

@@ -785,6 +785,45 @@ class ModuliAggiuntivi(Banco):
                          {"meteo": "aggiuntivo", "sopra": "aggiuntivo", "ingresso": "necessario", "identita": "necessario",
                           "dopo": "necessario", "pannello": "sistema"})
 
+    def test_un_modulo_con_docker_e_il_suo_file_togli(self):
+        """(formato 18, Hub di ICARO) Prima di togliere i contenitori il motore lancia il file "togli" del modulo, che
+        toglie quello che il modulo ha messo fuori (il collegamento al login). Se non riesce, non si toglie niente."""
+        dati, segno = os.path.join(self.imp.dati, "meteo"), os.path.join(self.imp.lavoro, "togli-fatto.txt")
+        s = lib.carica_stack(self.imp)
+        cartella = s.cartella_di["meteo"]
+        with open(os.path.join(cartella, "modulo.json")) as f:
+            scheda = json.load(f)
+        scheda.update(formato=18, servizi=dict(scheda["servizi"], togli="servizi/togli.sh"))
+        with open(os.path.join(cartella, "modulo.json"), "w") as f:
+            json.dump(scheda, f)
+        with open(os.path.join(cartella, "servizi", "togli.sh"), "w") as f:
+            f.write(f'echo "togli $TAKIT_MODULO" >> {segno}\n[ -f {segno}.rotto ] && {{ echo "ERRORE: il login non risponde"; exit 1; }}\nexit 0\n')
+        self.assertEqual(lib.carica_stack(self.imp).errori, [])
+        codice, testo = self.fai("meteo", "installa")
+        self.assertEqual(codice, 0, testo)
+        os.makedirs(dati, exist_ok=True)
+        # se non riesce, il modulo resta installato e i suoi contenitori restano accesi
+        open(segno + ".rotto", "w").close()
+        prima = len(self.chiamate())
+        codice, testo = self.fai("meteo", "disinstalla")
+        self.assertEqual(codice, 1)
+        self.assertIn("il file che toglie Meteo non è riuscito (codice 1)", testo)
+        self.assertIn("ancora installato e acceso: si può riprovare", testo)
+        self.assertNotIn("rm --stop --force", " ".join(self.chiamate()[prima:]))
+        self.assertIn("meteo", lib.leggi_installati(self.imp))
+        # quando riesce: prima il file, poi i contenitori
+        os.unlink(segno + ".rotto")
+        codice, testo = self.fai("meteo", "disinstalla")
+        self.assertEqual(codice, 0, testo)
+        with open(segno) as f:
+            self.assertEqual(f.read(), "togli meteo\ntogli meteo\n")
+        self.assertNotIn("meteo", lib.leggi_installati(self.imp))
+        # prima del formato 18 la voce non c'e'
+        scheda["formato"] = 17
+        with open(os.path.join(cartella, "modulo.json"), "w") as f:
+            json.dump(scheda, f)
+        self.assertTrue(any("'servizi'" in e for e in lib.carica_stack(self.imp).errori))
+
     def test_un_modulo_necessario_non_si_disinstalla(self):
         prima = len(self.chiamate())
         codice, testo = self.fai("identita", "disinstalla")

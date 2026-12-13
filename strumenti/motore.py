@@ -1953,6 +1953,14 @@ def su_un_modulo(imp: Impianto, esce: str, mid: str, fai: str) -> int:
                       "ancora installato: si può riprovare.")
                 return 1
         else:
+            # (formato 18) prima quello che il modulo ha messo fuori dai suoi contenitori, se la scheda ha "togli" (l'Hub di
+            # ICARO: il suo collegamento al login). Se non riesce non si toglie niente: si puo' riprovare.
+            if m["servizi"].get("togli"):
+                codice = gancio("togli")
+                if codice:
+                    print(f"ERRORE: il file che toglie {m['nome']} non è riuscito (codice {codice}). Il modulo risulta "
+                          "ancora installato e acceso: si può riprovare.")
+                    return 1
             # "rm --stop --force" ferma e toglie i soli contenitori di questo modulo. Non "down": toglierebbe anche
             # la rete del progetto, che e' di tutti i moduli. I dati stanno in cartelle del server e non vengono toccati.
             codice = docker("rm", "--stop", "--force", senza_avanzamento=True)

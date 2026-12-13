@@ -1,7 +1,6 @@
-"""Prove del modulo ICARO: i pulsanti veri contro un Authentik finto, le regole scritte nel login eseguite davvero
-con utenti finti, la voce dell'impianto, il ripristino che la porta su un server nuovo."""
-import contextlib
-import io
+"""Prove del collegamento dell'Hub di ICARO al login (moduli/hub-icaro/servizi/icaro.py, fino alla 2.5.0 nel modulo
+"ICARO", tolto il 12/12/2026): il programma vero contro un Authentik finto, le regole scritte nel login eseguite
+davvero con utenti finti, la voce dell'impianto, il ripristino che la porta su un server nuovo."""
 import json
 import os
 import subprocess
@@ -12,7 +11,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE = os.path.dirname(QUI)
 sys.path.insert(0, os.path.join(RADICE, "strumenti"))
 sys.path.insert(0, os.path.join(RADICE, "console"))
-sys.path.insert(0, os.path.join(RADICE, "moduli", "icaro", "azioni"))
+sys.path.insert(0, os.path.join(RADICE, "moduli", "hub-icaro", "servizi"))
 sys.path.insert(0, QUI)
 
 import controlla  # noqa: E402
@@ -21,7 +20,7 @@ import finto_authentik  # noqa: E402
 import icaro  # noqa: E402
 import impianto as lib  # noqa: E402
 
-PROGRAMMA = os.path.join(RADICE, "moduli", "icaro", "azioni", "icaro.py")
+PROGRAMMA = os.path.join(RADICE, "moduli", "hub-icaro", "servizi", "icaro.py")
 HUB = "https://hub.esempio.org"
 
 
@@ -97,7 +96,7 @@ class Collega(Banco):
         # il segreto non finisce mai nel risultato, che la console conserva
         self.assertNotIn(prov["client_secret"], r.stdout + r.stderr)
         self.assertIn("✔ ICARO è collegato al login", r.stdout)
-        self.assertIn("codici per l'Hub sono pronti da scaricare", r.stdout)
+        self.assertIn("I codici per l'Hub sono pronti.", r.stdout)
 
     def test_ricollegare_non_fa_doppioni_e_tiene_il_segreto(self):
         self.assertEqual(self.collega().returncode, 0)
@@ -141,39 +140,6 @@ class DopoCollegato(Banco):
         r = self.collega()
         self.assertEqual(r.returncode, 0, r.stdout)
 
-    def test_codici_di_nuovo_e_segreto_nuovo(self):
-        prima = self.codici()
-        r = self.lancia("codici")
-        self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertEqual(self.codici(), prima)
-        r = self.lancia("segreto")
-        self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertNotEqual(self.codici()["ICARO_OIDC_CLIENT_SECRET"], prima["ICARO_OIDC_CLIENT_SECRET"])
-        self.assertEqual(self.codici()["ICARO_OIDC_CLIENT_ID"], prima["ICARO_OIDC_CLIENT_ID"])
-        self.assertIn("Finché l'Hub non carica questi codici", r.stdout)
-        self.assertNotIn(self.codici()["ICARO_OIDC_CLIENT_SECRET"], r.stdout)
-
-    def test_confronta_i_nomi(self):
-        r = self.lancia("confronta", "prova1lab, mario.rossi\n")
-        self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("prova1lab: c'è 'Prova Laboratorio' (attivo; tak_PROVA Squadra)", r.stdout)
-        self.assertIn("mario.rossi: non c'è", r.stdout)
-        self.assertIn("1 nomi su 2 ci sono anche qui", r.stdout)
-        self.assertEqual(self.lancia("confronta", "nome;con$caratteri\n").returncode, 1)
-
-    def test_il_controllo_del_modulo(self):
-        r = self.lancia("stato")
-        self.assertEqual((r.returncode, r.stdout.strip()), (0, "ICARO collegato al login"))
-        del self.ak.stato["app"]["icaro"]                              # tolta a mano nel login
-        r = self.lancia("stato")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("manca l'applicazione ICARO", r.stdout)
-
-    def test_verifica_senza_internet_guarda_il_login(self):
-        r = self.lancia("verifica")
-        self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("fornitore ICARO presente", r.stdout)
-
     def test_scollega_toglie_tutto_e_la_voce(self):
         r = self.lancia("scollega")
         self.assertEqual(r.returncode, 0, r.stdout)
@@ -181,8 +147,12 @@ class DopoCollegato(Banco):
         self.assertEqual((S["provider"], S["app"], S["politiche"], S["legami"]), ({}, {}, {}, []))
         self.assertFalse(any(m.get("scope_name") == "icaro" for m in S["ambiti"]))
         self.assertIsNone(self.imp().icaro)
-        self.assertEqual(self.lancia("stato").returncode, 1)
-        self.assertIn("prima \"Collega ICARO\"", self.lancia("codici").stdout)
+        # rilanciato su un login gia' pulito non si ferma (la disinstallazione si puo' riprovare)
+        self.assertEqual(self.lancia("scollega").returncode, 0)
+
+    def test_restano_solo_collega_e_scollega(self):
+        for vecchio in ("codici", "segreto", "verifica", "confronta", "stato"):
+            self.assertNotEqual(self.lancia(vecchio).returncode, 0, vecchio)
 
 
 class LeRegoleNelLogin(unittest.TestCase):
@@ -229,28 +199,24 @@ class LeRegoleNelLogin(unittest.TestCase):
 
 
 class NelloStack(unittest.TestCase):
-    def test_la_scheda_e_un_pezzo_dello_stack_di_cui_si_fa_a_meno(self):
+    def test_il_modulo_icaro_non_c_e_piu_il_collegamento_lo_tiene_l_hub(self):
+        # (12/12/2026, Andrea: "il modulo ICARO lo eliminiamo del tutto") un Hub di ICARO nello stack gira sullo
+        # stesso server: il modulo che collegava al login un Hub che gira altrove non serve piu'
         s = controlla.carica(RADICE, [])
         self.assertEqual(s.errori, [])
-        m = s.moduli["icaro"]
-        self.assertEqual((m["formato"], m["stato"], m["origine"]["uso"], m["segreti"]), (15, "in-lavorazione", "interno", []))
-        self.assertIn("icaro", controlla.SI_PUO_FARE_SENZA)
-        self.assertIn("icaro", s.aggiuntivi["centrale"])
-        ids = [a["id"] for a in m["azioni"]]
-        self.assertEqual(ids, ["collega", "verifica", "confronta", "codici", "segreto", "disattiva"])
-        con_consegna = {a["id"] for a in m["azioni"] if "consegna" in a}
-        self.assertEqual(con_consegna, {"collega", "codici", "segreto"})
-        self.assertNotIn("attiva", ids, "\"Collega ICARO\" resta sempre: rilanciandolo si rimette a posto il collegamento")
+        self.assertNotIn("icaro", s.moduli)
+        self.assertNotIn("icaro", controlla.SI_PUO_FARE_SENZA)
+        self.assertNotIn("icaro", s.aggiuntivi["centrale"])
+        self.assertFalse(os.path.exists(os.path.join(RADICE, "moduli", "icaro")))
+        m = s.moduli["hub-icaro"]
+        self.assertEqual((m["servizi"]["prepara"], m["servizi"]["togli"]), ("servizi/prepara.sh", "servizi/togli.sh"))
 
-    def test_in_uso_quando_l_impianto_ha_la_voce(self):
+    def test_la_voce_dell_impianto_resta_e_si_controlla(self):
         base = finto.cartella_temporanea(self)
         file = os.path.join(base, "impianto.json")
         d = {"formato": 1, "profilo": "centrale", "dominio": "lab.esempio.org", "radice": RADICE, "lavoro": base}
-        scrivi(file, json.dumps(d))
-        s = controlla.carica(RADICE, [])
-        self.assertFalse(lib.in_uso(s, lib.leggi_impianto(file), "icaro"))
         scrivi(file, json.dumps(dict(d, icaro={"hub": HUB, "ruolo": "user"})))
-        self.assertTrue(lib.in_uso(s, lib.leggi_impianto(file), "icaro"))
+        self.assertEqual(lib.leggi_impianto(file).icaro, {"hub": HUB, "ruolo": "user"})
         for cattiva in ({"hub": "http://x.org", "ruolo": "user"}, {"hub": HUB, "ruolo": "admin"}, {"hub": HUB}):
             scrivi(file, json.dumps(dict(d, icaro=cattiva)))
             with self.assertRaises(ValueError):

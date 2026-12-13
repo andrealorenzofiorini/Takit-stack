@@ -27,7 +27,7 @@
   ],
   "controllo": {"tipo": "http", "bersaglio": "stato dell'Hub di ICARO", "porta": 19540, "percorso": "/api/health"},
   "servizi": {
-    "file": "servizi/compose.yaml", "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh",
+    "file": "servizi/compose.yaml", "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh", "togli": "servizi/togli.sh",
     "chiede": [
       {"id": "contatto", "nome": "Email di contatto per la privacy", "tipo": "testo", "esempio": "privacy@esempio.org",
        "descrizione": "La mostra la pagina pubblica sulla privacy dell'Hub, come indirizzo a cui scrivere per i propri dati. Deve essere di chi gestisce questo server: se manca, ICARO mostra quella del suo autore."},
