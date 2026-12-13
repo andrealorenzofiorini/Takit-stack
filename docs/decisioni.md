@@ -2507,3 +2507,7 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
 - "Controlla l'Hub di ICARO" dice il verso (riga 2 del file del programma: "entrambi", oppure "legge" se registrato
   con la 2.5.6, con l'invito a ripremere il pulsante). La copia della prova di versione resta senza certificato.
 - Cambia `servizi/compose.yaml`: dopo l'aggiornamento l'Hub si reinstalla da solo. Il TAK Server non riparte.
+- **2.5.7 in main** (13/12/2026, 19:34, Andrea: "pubblica"). `main` era alla 2.5.6: nessuna unione da rifare. Prove:
+  tutte quelle su GitHub (1374); al banco una sola non passa ed è quella del collaudo che non passa nemmeno con
+  `main` sulla stessa macchina. Dopo l'aggiornamento l'Hub si reinstalla da solo; il pulsante "Certificato TAK
+  dell'Hub" va ripremuto per passare ai due sensi. Il TAK Server non riparte.
