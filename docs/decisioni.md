@@ -2446,3 +2446,8 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   ne lasciava un pezzo); i testi di `prepara.sh` e dei pulsanti dell'Hub seguono `docs/testi.md` (lasciati nella 2.5.4
   perché stanno in `servizi/`, ora cambiati comunque); `prove/prova_testi.py` guarda anche i file Python delle prove
   di versione.
+- **2.5.5 in main** (13/12/2026, 15:32, Andrea: "Pubblica"). `main` era alla 2.5.4: nessuna unione da rifare. Prove: tutte
+  quelle su GitHub, compresa la copia del database in due PostgreSQL veri; al banco 1362, una sola non passa ed è la
+  stessa che non passa con `main` 2.5.4 sulla stessa macchina (il collaudo dalla console: dipende dall'ambiente).
+  Cambiano i file `servizi/` dell'Hub di ICARO: se è installato, dopo l'aggiornamento si reinstalla da solo. Il TAK
+  Server non riparte.
