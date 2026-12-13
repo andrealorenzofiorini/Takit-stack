@@ -2574,3 +2574,7 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   scartare i messaggi dal TAK Server). "Controlla l'Hub di ICARO" segnala un Hub registrato nei due sensi con la 2.5.7
   o la 2.5.8 e invita a ripremere il pulsante; ripremendo, `registra_il_programma` sostituisce canali e verso. Alla
   diagnosi delle 23:24 l'Hub di takit lab non aveva ancora il certificato.
+- **2.5.9 in main** (14/12/2026, 00:05, Andrea alle 23:51: "Sì e pubblica"). `main` era alla 2.5.8: nessuna unione
+  da rifare. Prove: tutte quelle su GitHub (1384), dopo ciascuno dei due commit; al banco quelle dell'Hub e dei
+  testi. Cambia un commento del file dei servizi dell'Hub: dopo l'aggiornamento si reinstalla da solo. Il TAK Server
+  non riparte.
