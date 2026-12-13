@@ -221,9 +221,23 @@ class FraseECordata(unittest.TestCase):
         self.assertIn('(bene.length===1?"Un modulo risponde":bene.length+" moduli rispondono")+". Ultimo controllo "+quando(stato.generato)+"."', t)
         self.assertIn("if(giu.length||mancano.length||altri>0)v.append(conti);", t)
 
+    def test_un_fatto_della_sorveglianza_si_segna_come_visto_e_non_resta_da_fare(self):
+        # (13/12/2026) un riavvio non chiesto restava tra le cose da fare per 24 ore
+        t = self.t
+        self.assertIn('const daGuardare=()=>(stato.controlli||[]).filter(x=>(x.tipo==="errore"||x.tipo==="avviso")&&!x.visto);', t)
+        self.assertIn('x.evento?{nome:"Ho visto",fai:()=>segnaVisto(x)}:apri,', t)
+        self.assertIn('altra:!a&&x.evento?apri:null});}', t)
+        self.assertIn('await chiedi("/api/visto",{id:x.id,evento:x.evento});', funzione(t, "segnaVisto"))
+        # il secondo pulsante, "Apri", accanto a "Ho visto"
+        self.assertIn('if(c.altra&&c.altra.vai){', funzione(t, "cosaDaFare"))
+        # nella pagina Sorveglianza resta, con chi l'ha visto
+        self.assertIn('x.testo+(x.visto?" Visto"+(x.visto.da?" da "+x.visto.da:"")', funzione(t, "cartaControlli"))
+
     def test_la_cordata_mette_in_fila_i_moduli_necessari_e_si_spezza_dal_primo_che_non_risponde(self):
         t = self.t
-        self.assertIn('const z=el("section");z.id="cordata";z.append(el("h2",null,"La cordata"));', t)
+        # (13/12/2026, Andrea: "l'intestazione «la cordata» deve essere cambiata con qualcosa di migliore")
+        self.assertIn('const z=el("section");z.id="cordata";z.append(el("h2",null,"Servizi essenziali"));', t)
+        self.assertNotIn('"La cordata"', t)
         self.assertIn('g.style.setProperty("--anelli",String(daAvere.length+1));', t)
         self.assertIn('for(const m of daAvere){const st=statoModulo(m), ver=m.versione;', t)
         self.assertIn('if(st.tipo!=="ok")rotta=true;', t)

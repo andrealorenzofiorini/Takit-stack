@@ -34,7 +34,8 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
   - **una frase** che dice come va, in grande, al posto del titolo ("Tutto a posto.", "TAK Server non risponde.",
     "2 moduli da guardare.", "Mancano 2 moduli necessari."), con sotto il perché o quanti moduli rispondono; i conti
     compaiono solo se c'è qualcosa da distinguere (11/12/2026: prima era una riga in un riquadro);
-  - **la cordata** (11/12/2026): i moduli necessari in fila, nell'ordine in cui uno si regge sull'altro, fino a
+  - **"Servizi essenziali"** (11/12/2026 come "La cordata", nome cambiato il 13/12 su richiesta di Andrea): i moduli
+    necessari in fila, nell'ordine in cui uno si regge sull'altro, fino a
     "Telefoni e gateway". Ogni anello dice lo stato a parole e porta alla pagina del modulo; dal primo che non
     risponde in poi la corda è tratteggiata. Sul telefono la fila è in piedi. Prende il posto delle tessere
     "Moduli". I segni di stato sono pallini (verde a posto, giallo da guardare, rosso fermo); fino all'11/12 avevano una forma, come nella
@@ -226,7 +227,7 @@ la guardia e il rimedio "Fai ripartire il TAK Server", che aspetta anche la part
 | Processi fermati per mancanza di memoria | appena succede (contatore del sistema); resta scritto 24 ore |
 | Collegamento a internet | tre controlli falliti di fila (1.1.1.1, 8.8.8.8, 9.9.9.9; senza ping) |
 | Contenitori dei moduli accesi | uno fermo, uno che il suo controllo interno dà per guasto, uno che riparte di continuo |
-| Riavvii del server | un riavvio non chiesto: dice quando, per quanto, e se lo spegnimento è stato ordinato |
+| Riavvii del server | un riavvio non chiesto: dice quando, per quanto, e se lo spegnimento è stato ordinato. Resta 24 ore nella pagina Sorveglianza; tra le cose da fare del Riepilogo finché qualcuno preme "Ho visto" (dal 13/12/2026: vale per tutti, è scritto chi l'ha visto, e un riavvio nuovo torna tra le cose da fare) |
 | Orologio | ora non sincronizzata per tre controlli |
 | Velocità del disco | oltre 30 ms per scrittura per tre controlli, o oltre 10 ms per tre ore |
 

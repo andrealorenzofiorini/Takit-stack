@@ -2320,3 +2320,24 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
   non si toglie niente) e `togli.sh` dell'Hub con l'Authentik finto.
 - **2.5.1 in main** (13/12/2026, 09:09, Andrea: "pubblica e poi procedo"). `main` era ancora alla 2.5.0: nessuna
   unione da rifare. Prove al banco sul ramo: 1336, tutte a posto.
+
+**Email della privacy, riavvii visti, "Servizi essenziali" (13/12/2026, mattina, ramo `email-riavvii-catena`).**
+
+- Andrea, 09:47, alla prima installazione dell'Hub di ICARO sul laboratorio: "Email di contatto per la privacy:
+  può contenere solo lettere senza accento, cifre, spazi, punto e trattino". **Errore di Claude**: la domanda era di
+  tipo `testo`, che non accetta la chiocciola. Ora i dati dell'installazione possono essere anche di tipo `email`
+  (formato 18, con il controllo che la console fa già per i campi email dei pulsanti) e la domanda dell'Hub lo è. Le
+  prove scritte il 12/12 davano l'email direttamente al file di preparazione, senza passare dal controllo della
+  console: per questo non l'hanno visto. Ora la prova passa anche dal controllo della console.
+- La frase sopra i dati dell'installazione diceva "dopo non si cambiano senza rifare tutto": non è vero (c'è "Cambia i
+  dati scritti all'installazione"). Ora: "Si possono cambiare anche dopo, ma ciò che è già stato creato con questi dati
+  (per esempio i certificati) non cambia da solo."
+- Andrea: dopo uno spegnimento del server la voce "Riavvii del server" restava tra le cose da fare "nonostante gli
+  ulteriori controlli e aggiornamenti" (la sorveglianza la tiene 24 ore). Ora un fatto della sorveglianza (con
+  `evento`) ha "Ho visto" accanto ad "Apri": la console lo scrive in `servizio/visti.json` (lo scrive il servizio web,
+  vale per tutti e per quel fatto solo), la pagina lo toglie dalle cose da fare e dal segno del menu, e nella pagina
+  Sorveglianza resta con "Visto da ...". Un riavvio nuovo torna tra le cose da fare.
+- Andrea: "l'intestazione «la cordata» deve essere cambiata con qualcosa di migliore, in generale la parte scritta di
+  tutto lo stack dovrebbe essere un po' più professionale". Titolo ora "Servizi essenziali", con "In ordine di
+  dipendenza: ciascuno si appoggia al precedente. Se uno si ferma, ne risentono quelli che seguono." La revisione del
+  resto dei testi aspetta che Andrea scelga la direzione su esempi.

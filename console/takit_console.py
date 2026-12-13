@@ -93,6 +93,9 @@ VERSIONE = "2.5.1"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
+# (13/12/2026) i fatti della sorveglianza (un riavvio non chiesto) che chi amministra ha segnato come visti: escono
+# dalle cose da fare. Li scrive il servizio web; restano nella pagina Sorveglianza finche' la sorveglianza li mostra.
+VISTI = ("servizio", "visti.json")
 STATO = ("pubblico", "stato.json")       # da qui in giu' scrive solo chi lavora
 ESITI = ("pubblico", "esiti")
 IN_CORSO = ("pubblico", "in-corso.json")
@@ -2171,6 +2174,24 @@ class Servizio:
             self.accoda(lavoro)
         return 200, {"id": lavoro["id"]}
 
+    def visto(self, dati, utente: str) -> Tuple[int, dict]:
+        """(13/12/2026) Chi amministra ha visto un fatto della sorveglianza (un riavvio non chiesto): esce dalle cose da
+        fare, per tutti. Vale per quel fatto: uno nuovo torna tra le cose da fare."""
+        if (not isinstance(dati, dict) or set(dati) != {"id", "evento"} or not isinstance(dati["id"], str)
+                or not isinstance(dati["evento"], int) or isinstance(dati["evento"], bool)):
+            return 400, {"errore": "richiesta non valida"}
+        stato = leggi_json(self.imp.p(*STATO))
+        controlli = stato.get("controlli") if isinstance(stato, dict) else None
+        if not any(isinstance(x, dict) and x.get("id") == dati["id"] and x.get("evento") == dati["evento"]
+                   for x in controlli or []):
+            return 404, {"errore": "questo fatto non c'è più: ricarica la pagina"}
+        with self.blocco:
+            visti = leggi_json(self.imp.p(*VISTI))
+            visti = {k: v for k, v in visti.items() if isinstance(v, dict)} if isinstance(visti, dict) else {}
+            visti[dati["id"]] = {"evento": dati["evento"], "da": utente, "quando": int(time.time())}
+            scrivi_json(self.imp.p(*VISTI), visti, 0o600)
+        return 200, {"ok": True}
+
     def stato(self, utente: str, diretto: bool = False) -> dict:
         stato = leggi_json(self.imp.p(*STATO))
         coda, corso = self.coda(), self.in_corso()
@@ -2188,6 +2209,13 @@ class Servizio:
         stato["utente"] = utente
         stato["diretto"] = diretto
         stato["server"] = self.misure_del_server(stato.get("moduli") or [])
+        # (13/12/2026) i fatti della sorveglianza gia' visti da chi amministra: la pagina non li mette tra le cose da fare
+        visti = leggi_json(self.imp.p(*VISTI))
+        visti = visti if isinstance(visti, dict) else {}
+        stato["controlli"] = [dict(x, visto={"da": str(visti[x["id"]].get("da") or ""), "quando": int(visti[x["id"]].get("quando") or 0)})
+                              if isinstance(x, dict) and x.get("evento") and isinstance(visti.get(x.get("id")), dict)
+                              and visti[x["id"]].get("evento") == x["evento"] else x
+                              for x in stato.get("controlli") or []]
         if corso:
             corso["uscita"] = leggi(self.imp.p(*IN_CORSO_TESTO))[-3000:]
         stato["in_corso"] = corso
@@ -2587,6 +2615,8 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
                 codice, risposta = servizio.azione(dati, utente)
             elif percorso == "/api/accesso":
                 codice, risposta = servizio.chiudi_accesso(utente, diretto is not None)
+            elif percorso == "/api/visto":
+                codice, risposta = servizio.visto(dati, utente)
             else:
                 codice, risposta = 404, {"errore": "non trovato"}
             self._manda(codice, risposta)

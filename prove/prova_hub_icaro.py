@@ -17,6 +17,8 @@ sys.path.insert(0, os.path.join(RADICE, "strumenti"))
 sys.path.insert(0, QUI)
 
 import controlla  # noqa: E402
+sys.path.insert(0, os.path.join(RADICE, "console"))
+import takit_console as c_  # noqa: E402
 import finto  # noqa: E402
 import finto_authentik  # noqa: E402
 import impianto as lib  # noqa: E402
@@ -130,7 +132,18 @@ class Scheda(unittest.TestCase):
         # contatto serve perche' senza ICARO mette nella pagina della privacy l'indirizzo del suo autore
         chiede = {c["id"]: c for c in scheda()["servizi"]["chiede"]}
         self.assertEqual(list(chiede), ["contatto", "ruolo"])
-        self.assertEqual(chiede["contatto"]["tipo"], "testo")
+        # (13/12/2026) "testo" non accetta la chiocciola: Andrea non riusciva a scrivere l'indirizzo
+        self.assertEqual(chiede["contatto"]["tipo"], "email")
+        self.assertEqual(c_.difetto_dei_campi(scheda()["servizi"]["chiede"], {"contatto": "info@takit.org", "ruolo": "user"}), "")
+        self.assertIn("deve essere un indirizzo email",
+                      c_.difetto_dei_campi(scheda()["servizi"]["chiede"], {"contatto": "info takit.org", "ruolo": "user"}))
+        # prima del formato 18 "email" tra i dati dell'installazione non c'era
+        m = dict(scheda(), formato=17)
+        m.pop("pagina", None)
+        m["versione"] = {"variabile": "HUB_ICARO_VERSIONE", "provata": "0.3.0", "novita": {"github": "esempio/icaro"}}
+        m["servizi"] = {k: v for k, v in m["servizi"].items() if k != "togli"}
+        self.assertTrue(any("'email' tra i dati dell'installazione c'e' dal formato 18" in e
+                            for e in controlla.controlla_modulo("hub-icaro", m, {})))
         self.assertIn("privacy", chiede["contatto"]["nome"].lower())
 
     def test_la_versione_arriva_dal_registro_con_l_accesso_dell_amministratore(self):

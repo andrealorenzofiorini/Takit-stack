@@ -1134,6 +1134,10 @@ function novitaDelloStack(nv){
   if(nv.visto)d.append(el("p","tenue","Dal controllo degli aggiornamenti di "+quando(nv.visto)+": se nel frattempo è uscita un'altra versione, si scarica quella."));
   return d;
 }
+async function segnaVisto(x){
+  try{await chiedi("/api/visto",{id:x.id,evento:x.evento});}catch(e){ultimoErrore="Non riesco a segnarlo come visto: "+e.message;}
+  await aggiorna();
+}
 function cosaDaFare(contenitore,c){
   const riga=el("div","faccenda"), zona=el("div","conferma");zona.hidden=true;
   if(!contenitore.querySelector(".faccenda"))riga.classList.add("prima");
@@ -1147,6 +1151,7 @@ function cosaDaFare(contenitore,c){
       g.append(pulsante(a.si||"Sì, procedi","pericolo",()=>{zona.hidden=true;a.fai();}));
       g.append(pulsante("Annulla","",()=>{zona.hidden=true;b.focus();}));zona.append(g);g.firstChild.focus();});
     riga.append(b);}
+  if(c.altra&&c.altra.vai){const b=el("button","piccolo",c.altra.nome);b.type="button";b.addEventListener("click",()=>vai(c.altra.vai,true));riga.append(b);}
   contenitore.append(riga);if(a&&a.conferma)contenitore.append(zona);
 }
 
@@ -1191,10 +1196,12 @@ function pannelloRiepilogo(p){
   for(const x of giu)cose.push({tipo:"errore",titolo:x.m.nome+": "+x.st.testo.charAt(0).toLowerCase()+x.st.testo.slice(1),dettaglio:x.st.perche?maiuscola(x.st.perche)+".":"",
     azione:{nome:"Apri",vai:x.m.id}});
   /* i controlli del server fatti dalla sorveglianza: disco, memoria, rete, contenitori, riavvii, orologio */
-  for(const x of daGuardare()){const a=x.rimedio&&delSistema(x.rimedio);
+  for(const x of daGuardare()){const a=x.rimedio&&delSistema(x.rimedio), apri={nome:"Apri",vai:x.pagina&&stato.moduli.some(m=>m.id===x.pagina)?x.pagina:"sorveglianza"};
+    /* (13/12/2026) un fatto gia' successo (un riavvio non chiesto) non si sistema: si segna come visto, per tutti, e
+       resta nella pagina Sorveglianza. Prima restava qui per 24 ore */
     cose.push({tipo:x.tipo,titolo:x.nome,dettaglio:x.testo,
-      azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:
-        {nome:"Apri",vai:x.pagina&&stato.moduli.some(m=>m.id===x.pagina)?x.pagina:"sorveglianza"}});}
+      azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:x.evento?{nome:"Ho visto",fai:()=>segnaVisto(x)}:apri,
+      altra:!a&&x.evento?apri:null});}
   if(stato.pausa_avvisi&&!stato.pausa_da_sola)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",
     dettaglio:"Riprendono da soli "+alle(stato.pausa_avvisi)+". La sorveglianza continua a misurare e a riparare.",
     azione:{nome:"Riaccendi gli avvisi",fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")}});
@@ -1292,8 +1299,9 @@ function pannelloRiepilogo(p){
      sull'altro. La corda e' intera finche' i moduli rispondono, tratteggiata dal primo che non risponde in poi.
      In fondo, chi si collega: dipende dal TAK Server, se su questo server c'e'; altrimenti da tutta la fila. */
   if(daAvere.length&&!stato.errori.length){
-    const z=el("section");z.id="cordata";z.append(el("h2",null,"La cordata"));
-    z.append(el("p","tenue","Ogni modulo si regge su quello prima. Se uno si ferma, quelli dopo lo sentono."));
+    /* (13/12/2026, Andrea: "l'intestazione «la cordata» deve essere cambiata con qualcosa di migliore") */
+    const z=el("section");z.id="cordata";z.append(el("h2",null,"Servizi essenziali"));
+    z.append(el("p","tenue","In ordine di dipendenza: ciascuno si appoggia al precedente. Se uno si ferma, ne risentono quelli che seguono."));
     const g=el("div","cordata");g.style.setProperty("--anelli",String(daAvere.length+1));
     let rotta=false;
     const anello=(tipo,nome,come,fatto,ultimo,vai_a)=>{
@@ -1397,15 +1405,16 @@ function elencoChiuso(titolo,quanti,chiave){
   d.append(el("summary",null,titolo+(quanti?" ("+quanti+")":"")));return d;
 }
 const alle=s=>"alle "+new Date(s*1000).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
-const daGuardare=()=>(stato.controlli||[]).filter(x=>x.tipo==="errore"||x.tipo==="avviso");
+/* (13/12/2026) un fatto della sorveglianza (un riavvio non chiesto) segnato come visto non e' piu' da guardare */
+const daGuardare=()=>(stato.controlli||[]).filter(x=>(x.tipo==="errore"||x.tipo==="avviso")&&!x.visto);
 /* ---- i controlli del server (pagina Sorveglianza): in vista quelli che chiedono qualcosa, il resto in un elenco chiuso ---- */
 function cartaControlli(gruppo,titolo,solo){
   const k=el("section","carta"), tutti=(stato.controlli||[]).filter(x=>(x.gruppo||"")===gruppo&&(!solo||x.id===solo));
-  const guai=tutti.filter(x=>x.tipo==="errore"||x.tipo==="avviso"), resto=tutti.filter(x=>!guai.includes(x));
+  const guai=tutti.filter(x=>(x.tipo==="errore"||x.tipo==="avviso")&&!x.visto), resto=tutti.filter(x=>!guai.includes(x));
   k.append(el("h2",null,titolo));
   if(!tutti.length){k.append(el("p","tenue","Ancora nessun controllo: il primo arriva con il prossimo giro di sorveglianza, entro cinque minuti."));return k;}
   const riga=(dove,x)=>{const r=el("div","el");r.append(segno(x.tipo==="ok"?"ok":x.tipo==="errore"?"errore":x.tipo==="avviso"?"avviso":"neutro"));
-    const t=el("span","t");t.append(el("b",null,x.nome+". "));t.append(el("span","tenue",x.testo));r.append(t);dove.append(r);};
+    const t=el("span","t");t.append(el("b",null,x.nome+". "));t.append(el("span","tenue",x.testo+(x.visto?" Visto"+(x.visto.da?" da "+x.visto.da:"")+(x.visto.quando?" "+quando(x.visto.quando):"")+".":"")));r.append(t);dove.append(r);};
   const l=el("div","elenco");
   if(guai.length)for(const x of guai)riga(l,x);
   else{const r=el("div","el");r.append(segno("ok"));r.append(el("span","t",(gruppo?"Niente da sistemare.":"Niente da guardare sul server.")+(stato.controllati?" Ultimo controllo "+quando(stato.controllati)+".":"")));l.append(r);}
@@ -1853,7 +1862,7 @@ function pannelloModulo(p,m){
     const z=el("div","gruppo"), fermo=sis.mancano.length||sis.segreti.length, zona=el("div","campi");zona.hidden=true;
     /* se il modulo fa delle domande, "Installa" le fa prima: si installa solo dopo aver risposto */
     const b=pulsante("Installa "+m.nome,"primo",sis.senza_risposta?()=>apriCampi(zona,m,{id:"sistema-installa",chiede:sis.domande,
-      titolo:"Prima di installare servono questi dati. Restano scritti dentro quello che viene creato: dopo non si cambiano senza rifare tutto.",
+      titolo:"Dati richiesti per l'installazione. Si possono cambiare anche dopo, ma ciò che è già stato creato con questi dati (per esempio i certificati) non cambia da solo.",
       vai:"Salva e installa"},b):di("installa","Installa"));if(fermo)b.disabled=true;z.append(b);z.append(zona);
     if(sis.mancano.length)z.append(el("p","tenue","Prima vanno installati: "+sis.mancano.join(", ")+"."));
     else if(sis.segreti.length)z.append(el("p","tenue","Prima vanno dati questi segreti: "+sis.segreti.join(", ")+"."));

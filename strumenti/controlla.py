@@ -148,6 +148,15 @@ TIPI_CAMPO_FORMATO_10 = ("certificato", "canali")
 # diversa (un altro server federato): li' la risposta di prima sarebbe quella di un altro.
 # (I canali che esistono la pagina li fa scegliere da un elenco in ogni campo "canali", di qualunque formato.)
 TIPI_CAMPO_DA_CONSERVARE = ("testo", "nome", "paese")     # quelli che si possono chiedere all'installazione
+# (13/12/2026) dal formato 18 anche "email": un indirizzo che il modulo mostra o usa (l'Hub di ICARO: il contatto della
+# pagina sulla privacy). "testo" non lo accetta: niente chiocciola, perche' finisce anche nei certificati.
+TIPI_CAMPO_DA_CONSERVARE_FORMATO_18 = ("email",)
+
+
+def tipi_da_conservare(m: dict) -> Tuple[str, ...]:
+    return TIPI_CAMPO_DA_CONSERVARE + (TIPI_CAMPO_DA_CONSERVARE_FORMATO_18 if almeno(m, 18) else ())
+
+
 CAMPI_MASSIMI = 8
 CHIAVI_CAMPO = ("id", "nome", "descrizione", "tipo", "esempio")
 CHIAVI_CONSEGNA = ("nome", "descrizione", "minuti")
@@ -278,7 +287,7 @@ def _controlla_servizi_di_sistema(dove: str, m: dict, cartella_sul_disco) -> Lis
         if gancio in servizi:
             errori += _file_del_modulo(dove, f"'servizi.{gancio}'", servizi[gancio], RE_FILE_AZIONE, cartella_sul_disco)
     if "chiede" in servizi and almeno(m, 4):
-        errori += _controlla_chiede(f"{dove}: 'servizi'", servizi["chiede"], TIPI_CAMPO_DA_CONSERVARE)
+        errori += _controlla_chiede(f"{dove}: 'servizi'", servizi["chiede"], tipi_da_conservare(m))
     if "registri" in servizi and almeno(m, 12):
         errori += _controlla_registri(dove, servizi)
     return errori
@@ -333,7 +342,8 @@ def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO, rico
         if not isinstance(c.get("descrizione"), str) or len(c["descrizione"]) > 300:
             errori.append(f"{campo}: serve una 'descrizione' (anche vuota, al massimo 300 caratteri)")
         if c.get("tipo") not in tipi:
-            dal = (f" ('{c.get('tipo')}' c'e' dal formato 7, e solo nei pulsanti)" if c.get("tipo") in TIPI_CAMPO_FORMATO_7 else
+            dal = (" ('email' tra i dati dell'installazione c'e' dal formato 18)" if c.get("tipo") == "email" and "testo" in tipi else
+                   f" ('{c.get('tipo')}' c'e' dal formato 7, e solo nei pulsanti)" if c.get("tipo") in TIPI_CAMPO_FORMATO_7 else
                    f" ('{c.get('tipo')}' c'e' dal formato 10, e solo nei pulsanti)" if c.get("tipo") in TIPI_CAMPO_FORMATO_10 else "")
             errori.append(f"{campo}: 'tipo' deve essere uno tra {', '.join(tipi)}{dal}")
         if "esempio" in c and (not isinstance(c["esempio"], str) or not c["esempio"].strip() or len(c["esempio"]) > 64):
@@ -774,7 +784,7 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
                              if dal_8 else ""))
         else:
             if "chiede" in servizi:     # le domande fatte all'installazione: le risposte restano, quindi niente password
-                errori += _controlla_chiede(f"{dove}: 'servizi'", servizi["chiede"], TIPI_CAMPO_DA_CONSERVARE)
+                errori += _controlla_chiede(f"{dove}: 'servizi'", servizi["chiede"], tipi_da_conservare(m))
             errori += _file_del_modulo(dove, "'servizi.file'", servizi.get("file"), RE_FILE_SERVIZI, cartella_sul_disco)
             for gancio in ("prepara", "dopo", "togli"):      # file lanciati dal motore prima e dopo l'accensione, e alla fine
                 if gancio in servizi:

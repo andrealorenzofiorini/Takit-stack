@@ -29,7 +29,7 @@
   "servizi": {
     "file": "servizi/compose.yaml", "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh", "togli": "servizi/togli.sh",
     "chiede": [
-      {"id": "contatto", "nome": "Email di contatto per la privacy", "tipo": "testo", "esempio": "privacy@esempio.org",
+      {"id": "contatto", "nome": "Email di contatto per la privacy", "tipo": "email", "esempio": "privacy@esempio.org",
        "descrizione": "La mostra la pagina pubblica sulla privacy dell'Hub, come indirizzo a cui scrivere per i propri dati. Deve essere di chi gestisce questo server: se manca, ICARO mostra quella del suo autore."},
       {"id": "ruolo", "nome": "Ruolo in ICARO di chi non amministra", "tipo": "testo", "esempio": "user",
        "descrizione": "user, oppure sar, dispatcher, geodata manager, guest. Chi amministra TAK Portal è admin; chi amministra un'agenzia, superuser."}

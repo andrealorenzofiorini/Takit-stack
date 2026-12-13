@@ -370,6 +370,38 @@ class ServizioWeb(unittest.TestCase):
         base.update(intestazioni)
         return self.chiedi("POST", "/api/azione", corpo, **{k: v for k, v in base.items() if v is not None})
 
+    def metti_un_riavvio(self, evento=1765567680):
+        """Un riavvio non chiesto, come lo scrive la sorveglianza nello stato."""
+        stato = c.leggi_json(self.imp.p(*c.STATO))
+        stato["controlli"] = [{"id": "riavvio", "nome": "Riavvii del server", "tipo": "avviso", "testo": "Il server è ripartito.",
+                               "evento": evento},
+                              {"id": "disco", "nome": "Spazio sul disco", "tipo": "avviso", "testo": "Pieno all'85%."}]
+        c.scrivi_json(self.imp.p(*c.STATO), stato)
+
+    def test_un_fatto_della_sorveglianza_si_segna_come_visto(self):
+        # (13/12/2026) Andrea: il riavvio restava tra le cose da fare "nonostante gli ulteriori controlli e aggiornamenti"
+        self.metti_un_riavvio()
+        def visto(corpo, **i):
+            intestazioni = dict({"X-Authentik-Username": "anna", "X-Takit-Console": "1"}, **i)
+            return self.chiedi("POST", "/api/visto", corpo, **{k: x for k, x in intestazioni.items() if x is not None})
+        for cattivo in (None, [], {"id": "riavvio"}, {"id": "riavvio", "evento": "1765567680"}, {"id": "riavvio", "evento": True},
+                        {"id": "riavvio", "evento": 1765567680, "altro": 1}):
+            self.assertEqual(visto(cattivo)[0], 400, cattivo)
+        self.assertEqual(visto({"id": "riavvio", "evento": 1})[0], 404)            # un fatto che non c'e'
+        self.assertEqual(visto({"id": "disco", "evento": 1765567680})[0], 404)     # un controllo, non un fatto
+        self.assertEqual(visto({"id": "riavvio", "evento": 1765567680}, **{"X-Takit-Console": None})[0], 403)
+        self.assertEqual(visto({"id": "riavvio", "evento": 1765567680}), (200, {"ok": True}))
+        stato = self.chiedi("GET", "/api/stato", **{"X-Authentik-Username": "anna"})[1]
+        riavvio, disco = stato["controlli"]
+        self.assertEqual(riavvio["visto"]["da"], "anna")
+        self.assertNotIn("visto", disco)
+        # un riavvio nuovo torna tra le cose da fare
+        self.metti_un_riavvio(evento=1765600000)
+        self.assertNotIn("visto", self.chiedi("GET", "/api/stato", **{"X-Authentik-Username": "anna"})[1]["controlli"][0])
+        # il segno lo scrive il servizio web, nella sua cartella
+        self.assertTrue(os.path.isfile(self.imp.p(*c.VISTI)))
+        self.assertEqual(c.VISTI[0], "servizio")
+
     def test_senza_login_non_si_vede_nulla(self):
         for percorso in ("/", "/api/stato", "/api/esito?id=0123456789abcdef"):
             self.assertEqual(self.chiedi("GET", percorso)[0], 403)

@@ -819,10 +819,12 @@ class Pagina(unittest.TestCase):
         self.assertIn("const strumenti=azioni.filter(a=>!a.conferma&&!grande(a)&&inFondo(a));", self.t)
 
     def test_i_controlli_del_server_stanno_nel_riepilogo_con_il_loro_pulsante(self):
-        self.assertIn('for(const x of daGuardare()){const a=x.rimedio&&delSistema(x.rimedio);', self.t)
+        self.assertIn('for(const x of daGuardare()){const a=x.rimedio&&delSistema(x.rimedio), apri={nome:"Apri",', self.t)
         self.assertIn('azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:', self.t)
         # un controllo con una pagina sua (l'accesso con la password) porta li', se quel modulo c'e'
-        self.assertIn('{nome:"Apri",vai:x.pagina&&stato.moduli.some(m=>m.id===x.pagina)?x.pagina:"sorveglianza"}});}', self.t)
+        self.assertIn('apri={nome:"Apri",vai:x.pagina&&stato.moduli.some(m=>m.id===x.pagina)?x.pagina:"sorveglianza"};', self.t)
+        # (13/12/2026) un fatto gia' successo (un riavvio) si segna come visto, e "Apri" resta accanto
+        self.assertIn('x.evento?{nome:"Ho visto",fai:()=>segnaVisto(x)}:apri,', self.t)
         # (dalla alfa.41 non la pausa che lo stack mette da solo mentre rifa' delle installazioni: prova_campanello)
         self.assertIn('if(stato.pausa_avvisi&&!stato.pausa_da_sola)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",', self.t)
         self.assertIn('fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")', self.t)
