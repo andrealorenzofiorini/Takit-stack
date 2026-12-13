@@ -307,8 +307,8 @@ class SchedaEPagina(unittest.TestCase):
     def test_il_riepilogo_ricorda_archivio_e_chiave(self):
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             t = f.read()
-        self.assertIn('if(stato.backup_solo_qui)cose.push({tipo:"avviso",titolo:"I backup stanno solo su questo server",', t)
-        self.assertIn('if(stato.chiave_backup)cose.push({tipo:"avviso",titolo:"La chiave dei backup c\'è solo su questo server",', t)
+        self.assertIn('if(stato.backup_solo_qui)cose.push({tipo:"avviso",titolo:"Backup presenti solo su questo server",', t)
+        self.assertIn('if(stato.chiave_backup)cose.push({tipo:"avviso",titolo:"Chiave dei backup senza copia esterna",', t)
         self.assertIn('fai:()=>lancia({modulo:"copie",azione:"chiave"},null,"Scarica la chiave dei backup")}});', t)
 
 

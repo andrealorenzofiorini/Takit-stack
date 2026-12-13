@@ -64,27 +64,27 @@ from impianto import (ATTESA_SCRIPT, RE_EMAIL, RIMANDATA, RISPOSTE, Impianto, am
 
 # quello che la console sa fare da sola su ogni modulo che ha i suoi servizi: non sta nelle schede
 AZIONI_DI_SISTEMA = {"sistema-installa": "Installa", "sistema-spegni": "Spegni", "sistema-riavvia": "Riavvia",
-                     "sistema-registro": "Mostra il registro", "sistema-aggiorna": "Aggiorna alla versione nuova",
-                     "sistema-risposte": "Scrivi i dati chiesti all'installazione",
+                     "sistema-registro": "Mostra il registro", "sistema-aggiorna": "Aggiorna alla nuova versione",
+                     "sistema-risposte": "Salva i dati dell'installazione",
                      "sistema-errori": "Mostra solo gli errori",
                      # (23/11/2026) la versione nuova trovata dal controllo: il controllo di compatibilita' (leggero,
                      # parte anche da solo) e, per quello che non sa dire, la prova su una copia (solo a mano)
-                     "sistema-prova-versione": "Controlla la compatibilità della versione nuova",
-                     "sistema-prova-a-fondo": "Prova la versione nuova su una copia",
+                     "sistema-prova-versione": "Controlla la compatibilità della nuova versione",
+                     "sistema-prova-a-fondo": "Prova la nuova versione su una copia",
                      # solo per i moduli aggiuntivi: quelli necessari si spengono, non si tolgono
                      "sistema-disinstalla": "Disinstalla",
                      # solo per i moduli aggiuntivi gia' disinstallati: "Disinstalla" i dati li lascia apposta
-                     "sistema-cancella-dati": "Cancella i dati rimasti"}
+                     "sistema-cancella-dati": "Elimina i dati residui"}
 # Il modulo "sistema" fino al 19/11/2026 si chiamava "console": i risultati salvati con quel nome sono suoi
 MODULI_DI_PRIMA = {"console": "sistema"}
 # Che cosa si perde quando un pezzo dello stack di cui si puo' fare a meno non e' in uso. Il Riepilogo lo dice,
 # come avviso e non come guasto: chi amministra puo' decidere di farne a meno, ma deve saperlo.
 SENZA = {
-    "posta": ("La posta non è in uso",
-              "Se un modulo si ferma, lo scopri solo aprendo questa pagina: nessuno riceve un'email. E senza posta il login "
-              "non ha \"Password dimenticata?\" e il portale non manda le sue email."),
-    "copie": ("I backup automatici sono spenti",
-              "Se il disco di questo server si rompe si perdono utenti, certificati e dati dei moduli."),
+    "posta": ("Posta non in uso",
+              "Un modulo fermo si nota solo aprendo questa pagina: non viene inviata alcuna email. Senza posta, inoltre, il "
+              "login non offre \"Password dimenticata?\" e il portale non invia le sue email."),
+    "copie": ("Backup automatici non attivi",
+              "Un guasto del disco di questo server comporterebbe la perdita di utenti, certificati e dati dei moduli."),
 }
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
@@ -169,7 +169,7 @@ def giro_in_corso(imp: Impianto) -> Optional[dict]:
 TAPPE_CHE_RESTANO = {"backup": ("stack", "controllo", "moduli", "collaudo"), "stack": ("controllo", "moduli", "collaudo"),
                      "controllo": ("moduli", "collaudo"), "fine": ()}
 NOMI_DELLE_TAPPE = {"stack": "Aggiornamento dello stack", "controllo": "Controllo delle versioni nuove dei moduli",
-                    "moduli": "Moduli con una versione nuova", "collaudo": "Collaudo del server"}
+                    "moduli": "Moduli con una nuova versione", "collaudo": "Collaudo del server"}
 # le tappe che esistono solo se il Sistema ha quel pulsante (come fa il giro)
 PULSANTE_DELLA_TAPPA = {"controllo": "aggiornamenti", "collaudo": "collaudo"}
 TAPPE_MASSIME = 40
@@ -304,7 +304,7 @@ def giro_dal_vivo(imp: Impianto, coda: List[str], corso: Optional[dict], pulsant
 
     tappe: List[dict] = []
     if not any(p["nome"].startswith("Backup") for p in passi):
-        tappe.append(tappa("Backup prima di cominciare", "saltata", "I backup non sono attivi: si aggiorna senza una copia fatta prima."))
+        tappe.append(tappa("Backup preliminare", "saltata", "I backup non sono attivi: l'aggiornamento procede senza un backup preliminare."))
     for i, p in enumerate(passi):
         e = fatti.get(p["id"])
         if e is not None:
@@ -327,8 +327,8 @@ def giro_dal_vivo(imp: Impianto, coda: List[str], corso: Optional[dict], pulsant
         if pulsanti is not None and chiave in PULSANTE_DELLA_TAPPA and PULSANTE_DELLA_TAPPA[chiave] not in pulsanti:
             continue
         tappe.append(tappa(NOMI_DELLE_TAPPE[chiave], "da_fare",
-                           "Quali, lo dice il controllo delle versioni." if chiave == "moduli" else ""))
-    tappe.append(tappa("Riepilogo", "da_fare", "Che cosa è stato fatto e che cosa resta da guardare."))
+                           "L'elenco è nel controllo delle versioni." if chiave == "moduli" else ""))
+    tappe.append(tappa("Riepilogo", "da_fare", "Operazioni eseguite e anomalie da verificare."))
     return dict(giro, tappe=tappe[:TAPPE_MASSIME])
 STACK_AL_LAVORO = ("servizio", "stack-al-lavoro.txt")     # la versione dello stack con cui chi lavora e' partito
 # (24/11/2026) Mentre lo stack rifa' da solo delle installazioni i moduli si fermano apposta per qualche minuto: gli
@@ -544,15 +544,15 @@ def difetto_del_campo(tipo: str, valore) -> str:
             return ("devono essere da uno a dieci canali separati da una virgola, scritti come nel TAK Server: lettere "
                     "senza accento, cifre, spazi, punti e trattini")
         if len({x.lower() for x in pezzi}) != len(pezzi):
-            return "un canale è scritto due volte"
+            return "un canale è ripetuto"
         return ""
-    return "non so leggere questo tipo di campo"
+    return "tipo di campo non riconosciuto"
 
 
 def difetto_dei_certificati(valore: str) -> str:
     """Il campo "certificato": da uno a dieci certificati, come li manda la pagina (base64 separati da virgole). Qui
     si guarda solo che siano davvero certificati scritti per intero; che cosa sono lo dice il file del pulsante."""
-    rovinato = "uno dei certificati non si legge: incollalo di nuovo, tutto intero, da -----BEGIN CERTIFICATE----- a -----END CERTIFICATE-----"
+    rovinato = "uno dei certificati non è leggibile: incollarlo di nuovo per intero, da -----BEGIN CERTIFICATE----- a -----END CERTIFICATE-----"
     if len(valore) > CERTIFICATI_MAX or not RE_CAMPO_CERTIFICATI.match(valore):
         return ("deve contenere da uno a dieci certificati: il testo da -----BEGIN CERTIFICATE----- a "
                 "-----END CERTIFICATE-----, incollato o preso dal file")
@@ -582,9 +582,9 @@ def _lunghezza_der_giusta(der: bytes) -> bool:
 def difetto_dei_campi(chiede: List[dict], campi) -> str:
     """Controlla che i campi arrivati siano proprio quelli che l'azione chiede, e scritti bene."""
     if not chiede:
-        return "" if not campi else "questo pulsante non chiede nulla"
+        return "" if not campi else "questo pulsante non richiede dati"
     if not isinstance(campi, dict) or set(campi) != {c["id"] for c in chiede}:
-        return "mancano dei campi oppure ce ne sono di troppo: ricarica la pagina"
+        return "campi mancanti o in eccesso: ricaricare la pagina"
     for c in chiede:
         difetto = difetto_del_campo(c["tipo"], campi[c["id"]])
         if difetto:
@@ -665,12 +665,12 @@ def pubblica_consegna(imp: Impianto, preparato: str, regole: dict, mid: str, aid
     try:
         st = os.lstat(preparato)
     except OSError:
-        return None, "l'azione è finita ma non ha lasciato il file promesso"
+        return None, "l'azione è terminata senza produrre il file previsto"
     if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
-        return None, "quello che l'azione ha lasciato non è un file normale"
+        return None, "l'azione ha prodotto qualcosa che non è un file normale"
     massimo = regole.get("massimo_mb", controlla.CONSEGNA_MB)
     if not 0 < st.st_size <= min(massimo << 20, CONSEGNA_MAX):
-        return None, f"il file lasciato dall'azione è vuoto o più grande di {massimo} MB"
+        return None, f"il file prodotto dall'azione è vuoto o supera {massimo} MB"
     cartella = imp.p(*CONSEGNE)
     os.makedirs(cartella, mode=0o750, exist_ok=True)
     _solo_per_il_servizio(imp, cartella, 0o750)
@@ -682,7 +682,7 @@ def pubblica_consegna(imp: Impianto, preparato: str, regole: dict, mid: str, aid
     try:
         shutil.move(preparato, arrivo)
     except OSError:
-        return None, "non riesco a mettere il file dove si scarica"
+        return None, "impossibile preparare il file per il download"
     _solo_per_il_servizio(imp, arrivo, 0o640)
     voce = {"gettone": gettone, "nome": regole["nome"], "byte": st.st_size, "scade": int(time.time()) + regole["minuti"] * 60,
             "modulo": mid, "azione": aid, "lavoro": lid}
@@ -988,20 +988,20 @@ def difetto_del_pacchetto(percorso: str, regole: dict) -> str:
         with zipfile.ZipFile(percorso) as z:
             voci = z.infolist()
     except (zipfile.BadZipFile, OSError):
-        return "è un file zip rovinato"
+        return "è un file zip danneggiato"
     if not voci or len(voci) > 200000:
         return "è vuoto, oppure contiene troppi file per essere un pacchetto"
     nomi = [v.filename for v in voci]
     if any(n.startswith(("/", "\\")) or "\\" in n or ".." in n.split("/") or ":" in n.split("/")[0] for n in nomi):
         return "contiene file con percorsi che escono dalla loro cartella"
     if sum(v.file_size for v in voci) > DENTRO_MASSIMO:
-        return "una volta aperto sarebbe troppo grande"
+        return "una volta estratto sarebbe troppo grande"
     # di solito tutto sta dentro una cartella sola con il nome del pacchetto: si guarda sotto quella
     prime = {n.split("/")[0] for n in nomi}
     sotto = [n.split("/", 1)[1] for n in nomi if "/" in n] if len(prime) == 1 else nomi
     mancano = [d for d in regole.get("dentro", []) if not any(n == d or n.startswith(d if d.endswith("/") else d + "/") or n == d.rstrip("/")
                                                               for n in sotto)]
-    return ("non sembra il pacchetto giusto: dentro manca " + ", ".join(mancano)) if mancano else ""
+    return ("non sembra il pacchetto corretto: manca " + ", ".join(mancano)) if mancano else ""
 
 
 def copia_controllata(sorgente: str, arrivo: str, lavoro: dict) -> str:
@@ -1013,7 +1013,7 @@ def copia_controllata(sorgente: str, arrivo: str, lavoro: dict) -> str:
         fd = os.open(sorgente, os.O_RDONLY | os.O_NOFOLLOW)
         with os.fdopen(fd, "rb") as da, open(os.open(arrivo, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as a:
             if not stat.S_ISREG(os.fstat(da.fileno()).st_mode):
-                raise OSError("non e' un file")
+                raise OSError("non è un file")
             for pezzo in iter(lambda: da.read(PEZZO), b""):
                 quanti += len(pezzo)
                 if quanti > lavoro["byte"]:
@@ -1022,10 +1022,10 @@ def copia_controllata(sorgente: str, arrivo: str, lavoro: dict) -> str:
                 a.write(pezzo)
     except OSError:
         togli(arrivo)
-        return "non riesco a leggere il file caricato. Caricalo di nuovo."
+        return "impossibile leggere il file caricato. Caricarlo di nuovo."
     if quanti != lavoro["byte"] or impronta_vera.hexdigest() != lavoro["sha256"]:
         togli(arrivo)
-        return "il file arrivato non è quello che la pagina ha mandato. Caricalo di nuovo."
+        return "il file ricevuto non corrisponde a quello inviato dalla pagina. Caricarlo di nuovo."
     return ""
 
 
@@ -1044,11 +1044,11 @@ def esegui_pacchetto(imp: Impianto, lavoro: dict) -> dict:
 
     s = carica_stack(imp)
     if s.errori:
-        return chiudi(2, "ERRORE: le schede hanno errori, quindi non accetto file.")
+        return chiudi(2, "ERRORE: le schede hanno errori: nessun file viene accettato.")
     m = s.moduli.get(mid) if mid in moduli_in_uso(s, imp) else None
     regole = m.get("pacchetto") if m and controlla.almeno(m, 3) else None
     if not isinstance(regole, dict):
-        return chiudi(2, f"ERRORE: il modulo {mid} non aspetta nessun file.")
+        return chiudi(2, f"ERRORE: il modulo {mid} non prevede il caricamento di file.")
     esito["nome"] = f"{m['nome']}: Carica {regole['nome']}"
     nome = lavoro["nome"]
     if not (nome.startswith(regole["prefisso"]) and nome.endswith(regole["estensione"])):
@@ -1065,7 +1065,7 @@ def esegui_pacchetto(imp: Impianto, lavoro: dict) -> dict:
     difetto = difetto_del_pacchetto(arrivo, regole)
     if difetto:
         togli(arrivo)
-        return chiudi(2, f"ERRORE: il file {nome} non va bene: {difetto}.")
+        return chiudi(2, f"ERRORE: il file {nome} non è valido: {difetto}.")
     for vecchio in os.listdir(cartella):
         if vecchio != os.path.basename(arrivo):
             togli(os.path.join(cartella, vecchio))
@@ -1075,8 +1075,8 @@ def esegui_pacchetto(imp: Impianto, lavoro: dict) -> dict:
     tutti[mid] = {"nome": nome, "byte": quanti, "sha256": lavoro["sha256"], "quando": int(time.time()), "utente": lavoro["utente"]}
     scrivi_json(imp.p(*PACCHETTI), tutti, 0o644)
     return chiudi(0, f"== {regole['nome']}\n  file: {nome}\n  grandezza: {grandezza(quanti)}\n  impronta sha256: {lavoro['sha256']}\n\n"
-                     f"== In breve\n✔ File {nome} caricato e messo al sicuro su questo server ({grandezza(quanti)}).\n"
-                     "! Confronta l'impronta con quella pubblicata dove l'hai scaricato: se è diversa, il file non è quello giusto.")
+                     f"== In breve\n✔ File {nome} caricato e conservato su questo server ({grandezza(quanti)}).\n"
+                     "! Confrontare l'impronta con quella pubblicata dalla fonte del download: se è diversa, il file non è quello corretto.")
 
 
 def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
@@ -1086,7 +1086,7 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     if lavoro["tipo"] == "primo-amministratore":
         return esegui_primo_amministratore(imp, lavoro)
     if lavoro["tipo"] == "pacchetto":
-        scrivi_json(imp.p(*IN_CORSO), {"id": lavoro["id"], "nome": "Controllo il file caricato", "utente": lavoro["utente"],
+        scrivi_json(imp.p(*IN_CORSO), {"id": lavoro["id"], "nome": "Controllo del file caricato", "utente": lavoro["utente"],
                                        "inizio": int(time.time())})
         return esegui_pacchetto(imp, lavoro)
     if lavoro["tipo"] == "accesso":
@@ -1094,10 +1094,10 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         era_aperto = accesso_aperto(imp) is not None
         togli(imp.p(*ACCESSO))
         esito = {"id": lavoro["id"], "tipo": "accesso", "modulo": "", "azione": "chiudi", "utente": lavoro["utente"],
-                 "nome": "Console: Chiudi il secondo accesso", "inizio": adesso, "fine": adesso, "codice": 0,
-                 "uscita": "== In breve\n" + ("✔ Il secondo accesso è chiuso: da adesso si entra solo dal login.\n"
-                                              "  Per riaprirlo serve un comando sul server."
-                                              if era_aperto else "✔ Il secondo accesso era già chiuso.")}
+                 "nome": "Console: Disattiva l'accesso diretto", "inizio": adesso, "fine": adesso, "codice": 0,
+                 "uscita": "== In breve\n" + ("✔ Accesso diretto disattivato: da ora si entra solo dal login.\n"
+                                              "  Per riattivarlo serve un comando sul server."
+                                              if era_aperto else "✔ L'accesso diretto era già disattivato.")}
         salva_esito(imp, esito)
         return esito
     mid, aid, utente = lavoro["modulo"], lavoro["azione"], lavoro["utente"]
@@ -1115,13 +1115,13 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
 
     s = carica_stack(imp)
     if s.errori:
-        return chiudi(2, "ERRORE: le schede hanno errori, quindi non lancio nulla.\n  - " + "\n  - ".join(s.errori[:10]))
+        return chiudi(2, "ERRORE: le schede hanno errori: nessuna operazione avviata.\n  - " + "\n  - ".join(s.errori[:10]))
     if mid not in moduli_in_uso(s, imp):
         return chiudi(2, f"ERRORE: il modulo {mid} non fa parte del profilo {imp.profilo}.")
     m = s.moduli[mid]
     if aid in AZIONI_DI_SISTEMA:
         if not ha_servizi(m):
-            return chiudi(2, f"ERRORE: {m['nome']} non ha i suoi servizi: non si installa da qui.")
+            return chiudi(2, f"ERRORE: {m['nome']} non ha servizi propri: non si installa da qui.")
         esito["nome"] = f"{m['nome']}: {AZIONI_DI_SISTEMA[aid]}"
         if aid == "sistema-disinstalla" and classe_del_modulo(s, imp, mid) != "aggiuntivo":
             return chiudi(2, f"ERRORE: {m['nome']} è un modulo necessario: si può spegnere, non disinstallare.")
@@ -1132,12 +1132,12 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
                                                               else "la prova su una copia") + " non c'è, o il modulo non è installato.")
         if aid == "sistema-cancella-dati" and (classe_del_modulo(s, imp, mid) != "aggiuntivo"
                                                or e_installato(m, mid, leggi_installati(imp))):
-            return chiudi(2, f"ERRORE: si cancellano solo i dati rimasti di un modulo aggiuntivo disinstallato: "
+            return chiudi(2, f"ERRORE: si eliminano solo i dati residui di un modulo aggiuntivo disinstallato: "
                              f"{m['nome']} non lo è.")
         # le risposte alle domande dell'installazione: si ricontrollano qui e si mettono da parte, per il motore
         domande, campi = (domande_di(m) if aid in CON_RISPOSTE else []), lavoro.get("campi") or {}
         if campi or aid == "sistema-risposte":
-            difetto = difetto_dei_campi(domande, campi) if domande else "questo pulsante non chiede nulla"
+            difetto = difetto_dei_campi(domande, campi) if domande else "questo pulsante non richiede dati"
             if difetto:
                 return chiudi(2, f"ERRORE: {difetto}.")
             tutte = leggi_json(imp.p(*RISPOSTE))
@@ -1146,11 +1146,11 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
             scrivi_json(imp.p(*RISPOSTE), tutte)
         if aid == "sistema-risposte":
             righe = "".join(f"\n  {c['nome']}: {campi[c['id']]}" for c in domande)
-            dopo = ("\n  Il modulo è già installato: quello che è stato creato con i dati di prima non cambia da solo. "
-                    "Guarda tra i suoi pulsanti." if e_installato(m, mid, leggi_installati(imp)) else "")
+            dopo = ("\n  Il modulo è già installato: ciò che è stato creato con i dati precedenti non cambia automaticamente. "
+                    "Per applicarli, usare le sue azioni." if e_installato(m, mid, leggi_installati(imp)) else "")
             return chiudi(0, "== In breve\n✔ Dati salvati." + dopo + "\n== I dati" + righe)
         if not imp.file:
-            return chiudi(2, "ERRORE: manca il file dell'impianto: il motore non sa dove lavorare.")
+            return chiudi(2, "ERRORE: manca il file dell'impianto: il motore non può operare.")
         scrivi_json(imp.p(*IN_CORSO), {"id": esito["id"], "nome": esito["nome"], "utente": utente,
                                        "azione": str(lavoro.get("azione") or ""), "inizio": esito["inizio"]})
         # il motore e' quello che sta accanto a questa console, non uno preso dalla cartella delle schede
@@ -1183,13 +1183,13 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     # il giro di notte preme solo i pulsanti che la scheda gli affida
     di_notte = lavoro.get("di_notte") is True
     if di_notte and not ogni_notte(m, a):
-        return chiudi(2, f"ERRORE: l'azione {aid} non è tra quelle che lo stack lancia da solo.")
+        return chiudi(2, f"ERRORE: l'azione {aid} non è tra quelle che lo stack esegue automaticamente.")
     # il file che il pulsante riceve: nome e grandezza come dice la scheda, e la copia e' quella che la pagina ha mandato
     riceve = riceve_di(m, a)
     if riceve and not caricato:
-        return chiudi(2, f"ERRORE: questo pulsante lavora su un file ({riceve['nome']}): sceglilo dalla pagina.")
+        return chiudi(2, f"ERRORE: questo pulsante richiede un file ({riceve['nome']}): sceglierlo dalla pagina.")
     if caricato and not riceve:
-        return chiudi(2, "ERRORE: questo pulsante non riceve nessun file.")
+        return chiudi(2, "ERRORE: questo pulsante non prevede file.")
     if riceve and not (lavoro["nome"].startswith(riceve["prefisso"]) and lavoro["nome"].endswith(riceve["estensione"])):
         return chiudi(2, f"ERRORE: il nome del file deve iniziare con {riceve['prefisso']} e finire con {riceve['estensione']}.")
     if riceve and lavoro["byte"] > riceve["massimo_mb"] << 20:
@@ -1251,7 +1251,7 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
             nome = nome_scelto(regole["nome"], leggi_poco(scelta))
             regole = dict(regole, nome=nome)
             if not nome:
-                codice, uscita = 1, uscita + "\nERRORE: il pulsante non ha detto come si chiama il file da scaricare."
+                codice, uscita = 1, uscita + "\nERRORE: il pulsante non ha indicato il nome del file da scaricare."
         if codice == 0 or (regole.get("sempre") and not scelta and os.path.isfile(preparato)):
             voce, perche = pubblica_consegna(imp, preparato, regole, mid, aid, esito["id"])
             if voce:
@@ -1312,32 +1312,32 @@ def lettera_per_esito(imp: Impianto, esito: dict) -> Tuple[str, str]:
     if codice != 0:
         come = "NON RIUSCITO"
     elif any(r.lstrip().startswith(("!", "ERRORE")) for r in righe):
-        come = "da guardare"
+        come = "da verificare"
     else:
-        come = "riuscito" if di_guardia else "fatto"
+        come = "riuscito" if di_guardia else "eseguito"
     dove = imp.dominio or "questo server"
-    oggetto = (f"takit {dove}: " + ("rimedio premuto dallo stack" if di_guardia else "dopo l'aggiornamento dello stack"
-                                     if dopo_l_agg else "giro di notte") + f", {modulo}: {come}")
+    oggetto = (f"takit {dove}: " + ("ripristino automatico" if di_guardia else "dopo l'aggiornamento dello stack"
+                                     if dopo_l_agg else "operazioni notturne") + f", {modulo}: {come}")
     quando = time.strftime("%H:%M del %d/%m/%Y", time.localtime(int(esito.get("inizio") or time.time())))
     secondi = max(0, int(esito.get("fine") or 0) - int(esito.get("inizio") or 0))
-    testo = [f"Lo stack ha premuto da solo \"{azione}\" ({modulo}), alle {quando}."]
+    testo = [f"Lo stack ha eseguito automaticamente \"{azione}\" ({modulo}), alle {quando}."]
     if di_guardia:
-        testo.append(f"Perché: il controllo di {modulo} non andava da almeno {salute.GIRI_PER_CADERE} giri di sorveglianza, "
-                     "e questo è il rimedio che la sua scheda prevede.")
+        testo.append(f"Motivo: il controllo di {modulo} non riusciva da almeno {salute.GIRI_PER_CADERE} controlli della sorveglianza, "
+                     "e questo è il ripristino previsto dalla sua scheda.")
     elif dopo_l_agg:
-        testo.append("Perché: lo stack è appena stato aggiornato, e lo rifà da solo subito dopo. Scrive solo quando "
-                     "qualcosa non riesce: il modulo gira come prima, senza le novità. Dalla sua pagina nella console "
+        testo.append("Motivo: lo stack è appena stato aggiornato e ripete automaticamente l'installazione subito dopo. Questa email "
+                     "arriva solo in caso di errore: il modulo funziona come prima, senza le novità. Dalla sua pagina nella console "
                      "si può riprovare con \"Aggiorna l'installazione\".")
     else:
-        testo.append("Perché: è uno dei pulsanti che lo stack preme ogni notte. Scrive solo quando ha qualcosa da dire.")
-    testo.append("Com'è andata: " + (f"non è riuscito (codice {codice})" if codice != 0 else "è riuscito")
+        testo.append("Motivo: è una delle operazioni che lo stack esegue ogni notte. Questa email arriva solo quando c'è qualcosa da segnalare.")
+    testo.append("Esito: " + (f"non riuscito (codice {codice})" if codice != 0 else "riuscito")
                  + f", in {secondi} " + ("secondo" if secondi == 1 else "secondi") + ".")
-    testo += ["", "Che cosa ha detto:"] + ([f"  {r.strip()}" for r in righe] or ["  (niente)"]) + [""]
+    testo += ["", "Risultato:"] + ([f"  {r.strip()}" for r in righe] or ["  (nessun messaggio)"]) + [""]
     if di_guardia:
-        testo.append(f"Lo stack preme un rimedio al massimo {RIMEDI_AL_GIORNO} volte in un giorno per modulo. "
-                     "Se non basta lo dice, con un'altra email, e si ferma.")
+        testo.append(f"Lo stack esegue un ripristino al massimo {RIMEDI_AL_GIORNO} volte al giorno per modulo. "
+                     "Se non basta, lo segnala con un'altra email e si ferma.")
     if imp.dominio:
-        testo.append(f"Il risultato intero è nella console: {indirizzo_della_console(imp)}")
+        testo.append(f"Il risultato completo è nella console: {indirizzo_della_console(imp)}")
     return oggetto, "\n".join(testo) + "\n"
 
 
@@ -1417,7 +1417,7 @@ def rileggi_se_cambiati(imp: Impianto, s, installati: Dict[str, dict], fatti: Li
     prende i caratteri dello stack, e l'ingresso deve pubblicarli). I file del login li riscrive gia' aggiorna.sh
     (motore.py sistema, che apposta non tocca l'ingresso); quello dell'ingresso resta della versione di prima finche'
     non si installa qualcosa. Qui, subito dopo l'aggiornamento: se la versione nuova lo scriverebbe diverso si mette in
-    coda "Rileggi gli indirizzi dei moduli", che lo riscrive e fa ripartire l'ingresso (qualche secondo senza pagine).
+    coda "Aggiorna gli indirizzi dei moduli", che lo riscrive e fa ripartire l'ingresso (qualche secondo senza pagine).
     Se l'ingresso si rifa' gia' da solo, ci pensa la sua installazione. Restituisce True se ha messo in coda la
     rilettura. Non deve mai fermare chi lavora."""
     if not os.path.isdir(imp.motore) or "sistema" not in s.moduli \
@@ -1547,7 +1547,7 @@ def esegui_primo_amministratore(imp: Impianto, lavoro: dict) -> dict:
     fa mettere ad akadmin dal modulo del login. Di solito lo fa l'installazione del login: questo lavoro serve quando
     la password viene scelta a login gia' installato, o quando akadmin non c'era ancora (nasce un paio di minuti dopo)."""
     esito = {"id": lavoro["id"], "tipo": "azione", "modulo": MODULO_DEL_LOGIN, "azione": "primo-amministratore",
-             "nome": "Login unico: Scegli la password del primo amministratore", "utente": lavoro["utente"],
+             "nome": "Login unico: Imposta la password del primo amministratore", "utente": lavoro["utente"],
              "inizio": int(time.time())}
 
     def chiudi(codice: int, uscita: str) -> dict:
@@ -1559,9 +1559,9 @@ def esegui_primo_amministratore(imp: Impianto, lavoro: dict) -> dict:
     if s.errori or MODULO_DEL_LOGIN not in s.moduli:
         return chiudi(2, "ERRORE: su questo server non c'è il modulo del login.")
     if not os.path.exists(file_della_scelta(imp)):
-        return chiudi(0, "== In breve\n✔ Non c'è nessuna password scelta in attesa.")
+        return chiudi(0, "== In breve\n✔ Nessuna password in attesa di essere applicata.")
     if not (leggi_installati(imp).get(MODULO_DEL_LOGIN) or {}).get("acceso"):
-        return chiudi(0, "== In breve\n✔ La password scelta la metto al primo amministratore (akadmin) appena il login è installato.")
+        return chiudi(0, "== In breve\n✔ La password verrà assegnata al primo amministratore (akadmin) appena il login sarà installato.")
     cartella = s.cartella_di[MODULO_DEL_LOGIN]
     percorso, perche = file_sicuro(cartella, "servizi/applica-password.sh")
     if perche:
@@ -1572,7 +1572,7 @@ def esegui_primo_amministratore(imp: Impianto, lavoro: dict) -> dict:
                                         ambiente_azione(imp, MODULO_DEL_LOGIN, cartella, lavoro["utente"], None),
                                         imp.p(*IN_CORSO_TESTO), attesa=ATTESA_SCRIPT, nascosti=leggi_segreti(imp))
     except OSError as e:
-        return chiudi(2, f"ERRORE: non riesco a lanciare il programma del login: {e}")
+        return chiudi(2, f"ERRORE: impossibile avviare il programma del login: {e}")
     if codice not in (0, 3):
         # non e' andata (akadmin ha gia' una password sua, o Authentik non l'ha presa): la scelta non vale, e la
         # guida dice di rifarla. Con il 3 il login non e' ancora pronto: l'impronta resta in attesa, e si riprova da soli.
@@ -1601,9 +1601,9 @@ def che_cosa_aspetta(imp: Impianto, mid: str, m: dict) -> List[str]:
             passi.append("il file da caricare (" + str(m["pacchetto"]["nome"]) + ")")
     presenti = leggi_segreti(imp)
     if [n for n in m.get("segreti_forniti", []) if not presenti.get(n)]:
-        passi.append("un dato da scrivere nella sua pagina")
+        passi.append("un dato da inserire nella sua pagina")
     if domande_senza_risposta(imp, mid, m):
-        passi.append("i dati che chiede l'installazione")
+        passi.append("i dati richiesti dall'installazione")
     return passi
 
 
@@ -1679,11 +1679,11 @@ def cmd_scegli_password(imp: Impianto, chiedi=None, da_file: str = "") -> int:
             with open(da_file, encoding="utf-8") as f:
                 password = f.read().rstrip("\n")
         except OSError as e:
-            print(f"ERRORE: non riesco a leggere il file della password: {e}")
+            print(f"ERRORE: impossibile leggere il file della password: {e}")
             return 2
         perche = difetto_del_campo("password-nuova", password)
         if perche:
-            print(f"ERRORE: la password nel file non va bene: {perche}.")
+            print(f"ERRORE: la password nel file non è valida: {perche}.")
             return 1
     else:
         if chiedi is None:
@@ -1692,22 +1692,22 @@ def cmd_scegli_password(imp: Impianto, chiedi=None, da_file: str = "") -> int:
                 return 2
             chiedi = getpass.getpass
         print("== Primo amministratore del login")
-        print("  Si chiama akadmin: con questo nome e la password che scegli adesso entrerai nel login e nella console.")
-        print(f"  Almeno {PASSWORD_MINIMA} caratteri, non ovvia, senza lettere accentate. Mentre scrivi non si vede nulla: è normale.")
+        print("  L'utente è akadmin: con questo nome e la password impostata ora si entra nel login e nella console.")
+        print(f"  Almeno {PASSWORD_MINIMA} caratteri, non ovvia, senza lettere accentate. Durante la digitazione non compare nulla: è normale.")
         password = ""
         for _ in range(3):
             prima = chiedi("  Password di akadmin: ")
             perche = difetto_del_campo("password-nuova", prima)
             if perche:
-                print(f"  ! Questa password non va bene: {perche}.")
+                print(f"  ! Password non valida: {perche}.")
                 continue
             if chiedi("  Ripetila: ") != prima:
-                print("  ! Le due password non sono uguali.")
+                print("  ! Le due password non coincidono.")
                 continue
             password = prima
             break
         if not password:
-            print("ERRORE: password non scelta. Si può scegliere dopo, rilanciando:")
+            print("ERRORE: password non impostata. Si può impostare in seguito, rilanciando:")
             print(f"  sudo python3 {os.path.join(RADICE_STACK, 'console', 'takit_console.py')} scegli-password --impianto {imp.file}")
             return 1
     scrivi(file_della_scelta(imp), impronta_django(password) + "\n", 0o600)
@@ -1716,10 +1716,10 @@ def cmd_scegli_password(imp: Impianto, chiedi=None, da_file: str = "") -> int:
         for d in (LAVORI, TMP):
             os.makedirs(imp.p(*d), exist_ok=True)
         metti_in_coda(imp, {"tipo": "primo-amministratore", "id": secrets.token_hex(8), "utente": UTENTE_PRIMA_INSTALLAZIONE})
-        print("  ✔ password scelta: il login è già installato, la metto ad akadmin adesso (il risultato è tra le ultime")
-        print("    operazioni della console). Se akadmin ha già una password sua, resta quella.")
+        print("  ✔ password impostata: il login è già installato, viene assegnata ad akadmin ora (il risultato è tra le ultime")
+        print("    operazioni della console). Se akadmin ha già una password propria, resta quella.")
     else:
-        print("  ✔ password scelta: la riceve akadmin quando il login si installa. Sul server ne resta solo l'impronta.")
+        print("  ✔ password impostata: akadmin la riceve all'installazione del login. Sul server ne resta solo l'impronta.")
     return 0
 
 
@@ -1728,11 +1728,11 @@ def cmd_prima_installazione(imp: Impianto) -> int:
     for d in (LAVORI, TMP):
         os.makedirs(imp.p(*d), exist_ok=True)
     if leggi_installati(imp):
-        print("  ! su questo server ci sono già moduli installati: la prima installazione automatica non parte")
+        print("  ! su questo server ci sono già moduli installati: la prima installazione automatica non viene avviata")
         return 0
     scrivi_json(imp.p(*PRIMA_INSTALLAZIONE), {"attiva": True, "da": int(time.time())}, 0o644)
     metti_in_coda(imp, {"tipo": "stato"})          # sveglia chi lavora
-    print("  ✔ i moduli necessari si installano da soli, uno alla volta: si segue dalla pagina della console")
+    print("  ✔ i moduli necessari si installano automaticamente, uno alla volta: l'avanzamento è visibile nella pagina della console")
     return 0
 
 
@@ -1837,19 +1837,19 @@ SI_PUO_CHIEDERE_PER_OGNI_MODULO = ("sistema-aggiorna",)
 def cmd_chiedi(imp: Impianto, modulo: str, azione: str, utente: str) -> int:
     """Mette in coda un pulsante della console per conto di un modulo, come se l'avesse premuto chi e' indicato."""
     if os.geteuid() != 0 and not os.environ.get("TAKIT_PROVA_CHIEDI"):
-        print("ERRORE: solo l'amministratore del server puo' chiedere qualcosa alla console da qui.", file=sys.stderr)
+        print("ERRORE: solo l'amministratore del server può inviare richieste alla console da qui.", file=sys.stderr)
         return 1
     if not RE_UTENTE.match(utente or ""):
-        print("ERRORE: nome di chi chiede non valido.", file=sys.stderr)
+        print("ERRORE: nome del richiedente non valido.", file=sys.stderr)
         return 2
     s = carica_stack(imp)
     if s.errori or modulo not in moduli_in_uso(s, imp):
-        print(f"ERRORE: il modulo {modulo} non c'e' su questo server.", file=sys.stderr)
+        print(f"ERRORE: il modulo {modulo} non è presente su questo server.", file=sys.stderr)
         return 2
     permesso = (modulo, azione) in SI_PUO_CHIEDERE or (
         azione in SI_PUO_CHIEDERE_PER_OGNI_MODULO and e_installato(s.moduli[modulo], modulo, leggi_installati(imp)))
     if not permesso:
-        print(f"ERRORE: da qui non si puo' chiedere {azione} a {modulo}.", file=sys.stderr)
+        print(f"ERRORE: da qui non si può richiedere {azione} a {modulo}.", file=sys.stderr)
         return 2
     for d in (LAVORI, TMP):
         os.makedirs(imp.p(*d), exist_ok=True)
@@ -1872,7 +1872,7 @@ def cmd_notte(imp: Impianto) -> int:
     resta un risultato solo quando un pulsante ha fatto qualcosa o non c'e' riuscito."""
     s = carica_stack(imp)
     if s.errori:
-        print("ERRORE: le schede hanno errori: il giro di questa notte non parte.\n  - " + "\n  - ".join(s.errori[:5]))
+        print("ERRORE: le schede hanno errori: le operazioni notturne non vengono avviate.\n  - " + "\n  - ".join(s.errori[:5]))
         return 2
     for d in (LAVORI, TMP):
         os.makedirs(imp.p(*d), exist_ok=True)
@@ -1910,7 +1910,7 @@ def cmd_notte(imp: Impianto) -> int:
                             "modulo": mid, "azione": azione, "di_notte": True})
         print(f"  in coda: {m['nome']}, {cosa} della {ultima}")
         quanti += 1
-    print(f"Giro di notte: {quanti} " + ("pulsante" if quanti == 1 else "pulsanti") + " da premere.")
+    print(f"Operazioni notturne: {quanti} " + ("pulsante" if quanti == 1 else "pulsanti") + " da premere.")
     return 0
 
 
@@ -1927,10 +1927,10 @@ def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Option
     canali.aggiorna(imp)
     s = carica_stack(imp)
     if s.errori:
-        print("ERRORE: le schede hanno errori: la guardia non preme nulla.")
+        print("ERRORE: le schede hanno errori: nessun ripristino automatico viene avviato.")
         return 2
     if salute.rimedi_fermi(imp):
-        print("  I rimedi automatici sono fermi (pagina Sorveglianza): la guardia non preme nulla.")
+        print("  Ripristini automatici disattivati (pagina Sorveglianza): nessun ripristino viene avviato.")
         return 0
     adesso = time.time() if adesso is None else adesso
     acceso_da = macchina.acceso_da() if acceso_da is None else acceso_da
@@ -1948,52 +1948,52 @@ def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Option
         nonlocal cambiato
         quando = [x for x in premuti.get(chiave, []) if isinstance(x, (int, float)) and adesso - x < 86400]
         if acceso_da is not None and acceso_da < PAUSA_DOPO_L_AVVIO:
-            print(f"  {nome}: da guardare, ma il server è acceso da poco. Aspetto il prossimo giro.")
+            print(f"  {nome}: da verificare, ma il server è acceso da poco. Si attende il prossimo controllo.")
         elif quando and adesso - max(quando) < PAUSA_TRA_RIMEDI:
-            print(f"  {nome}: da guardare, ma il rimedio è stato premuto da poco. Aspetto che faccia effetto.")
+            print(f"  {nome}: da verificare, ma il ripristino è stato eseguito da poco. Si attende che abbia effetto.")
         elif len(quando) >= al_giorno and zitto:
-            print(f"  {nome}: \"{pulsante}\" è già stato premuto oggi. Quello che resta lo dice la sorveglianza.")
+            print(f"  {nome}: \"{pulsante}\" è già stato eseguito nelle ultime 24 ore. Lo stato residuo è indicato dalla sorveglianza.")
         elif len(quando) >= al_giorno:
-            print(f"ERRORE: {nome}: il rimedio \"{pulsante}\" è già stato premuto {len(quando)} volte in un giorno "
-                  "e non è bastato. Non lo premo più: serve una persona.")
+            print(f"ERRORE: {nome}: il ripristino \"{pulsante}\" è già stato eseguito {len(quando)} volte in un giorno "
+                  "senza risultato. Non viene più ripetuto: serve un'azione manuale.")
             # lo si dice anche per posta, una volta al giorno: e' il momento in cui lo stack smette di provarci
             if imp.posta and adesso - float(detto.get(chiave) or 0) >= 86400:
                 dove = imp.dominio or "questo server"
-                testo = (f"Il controllo di {nome} non va: {perche or 'senza altro motivo'}.\n"
-                         f"Lo stack ha premuto da solo \"{pulsante}\" {len(quando)} volte in un giorno e non è bastato.\n"
-                         "Non lo preme più finché non passa un giorno dalla prima volta: serve una persona.\n"
+                testo = (f"Il controllo di {nome} non riesce: {perche or 'motivo non indicato'}.\n"
+                         f"Lo stack ha eseguito automaticamente \"{pulsante}\" {len(quando)} volte in un giorno senza risultato.\n"
+                         "Non lo ripete fino a 24 ore dal primo tentativo: serve un'azione manuale.\n"
                          + (f"\nConsole: {indirizzo_della_console(imp)}\n" if imp.dominio else ""))
                 try:
-                    posta.manda(imp, f"takit {dove}: {nome} non si ripara da solo, serve una persona", testo)
+                    posta.manda(imp, f"takit {dove}: {nome} non si ripristina automaticamente, serve un'azione manuale", testo)
                 except Exception:              # noqa: BLE001
                     pass
                 detto[chiave], cambiato = int(adesso), True
         elif frena:
-            print(f"  {nome}: da guardare, ma {frena}. Aspetto il prossimo giro.")
+            print(f"  {nome}: da verificare, ma {frena}. Si attende il prossimo controllo.")
         elif servizio.in_corso() or any(e_lavoro_vero(n) for n in servizio.coda()):
-            print(f"  {nome}: da guardare, ma la console sta già facendo un lavoro. Aspetto il prossimo giro.")
+            print(f"  {nome}: da verificare, ma la console ha già un'operazione in corso. Si attende il prossimo controllo.")
         else:
             for d in (LAVORI, TMP):
                 os.makedirs(imp.p(*d), exist_ok=True)
             metti_in_coda(imp, {"tipo": "azione", "id": secrets.token_hex(8), "utente": UTENTE_DI_GUARDIA,
                                 "modulo": modulo, "azione": azione})
             quando.append(int(adesso))
-            print(f"  in coda: {nome}, {pulsante} ({perche or 'il controllo non va'})")
+            print(f"  in coda: {nome}, {pulsante} ({perche or 'il controllo non riesce'})")
         if quando != premuti.get(chiave):
             premuti[chiave], cambiato = quando, True
 
     # un riavvio non aiuta un server che non ce la fa: lo carica di piu' (e' quello che e' successo il 18/11/2026)
     carico, processori = macchina.carico() if carico is None else carico, os.cpu_count() or 1
-    sforzo = (f"il server è sotto sforzo (carico {carico[1]:.1f} su {processori} processori) e un riavvio lo caricherebbe di più"
+    sforzo = (f"il server è sovraccarico (carico {carico[1]:.1f} su {processori} processori) e un riavvio aumenterebbe il carico"
               if carico and carico[1] / processori >= CARICO_CHE_FRENA else "")
     # ...e nemmeno quando il guaio e' del server intero: far ripartire un modulo non libera un disco e non da' memoria
     fermi_insieme = [mid for mid, v in misurati.items() if isinstance(v, dict) and v.get("tipo") == "errore"
                      and int(v.get("falliti") or 0) >= salute.GIRI_PER_CADERE and (installati.get(mid) or {}).get("acceso")]
     perche_no = (sforzo
-                 or ("il disco del server è quasi pieno: prima va liberato" if (del_server.get("disco") or {}).get("tipo") == "errore" else "")
-                 or ("la memoria del server è quasi finita: un riavvio la chiederebbe tutta insieme" if (del_server.get("memoria") or {}).get("tipo") == "avviso" else "")
-                 or ("il disco del server è quasi bloccato: è il server, non il modulo" if (del_server.get("lentezza") or {}).get("tipo") == "errore" else "")
-                 or (f"sono fermi {len(fermi_insieme)} moduli insieme: la causa è comune, riavviarli uno a uno non serve"
+                 or ("il disco del server è quasi pieno: occorre prima liberare spazio" if (del_server.get("disco") or {}).get("tipo") == "errore" else "")
+                 or ("la memoria del server è quasi esaurita: un riavvio la richiederebbe tutta insieme" if (del_server.get("memoria") or {}).get("tipo") == "avviso" else "")
+                 or ("il disco del server è quasi bloccato: il problema è del server, non del modulo" if (del_server.get("lentezza") or {}).get("tipo") == "errore" else "")
+                 or (f"{len(fermi_insieme)} moduli sono fermi insieme: la causa è comune, riavviarli singolarmente non serve"
                      if len(fermi_insieme) >= MODULI_FERMI_INSIEME else ""))
     for mid in moduli_in_uso(s, imp):
         m, v = s.moduli[mid], misurati.get(mid)
@@ -2001,7 +2001,7 @@ def cmd_guardia(imp: Impianto, adesso: Optional[float] = None, acceso_da: Option
             continue
         if not v.get("provato") and int(v.get("falliti") or 0) >= salute.GIRI_PER_CADERE:
             # un controllo che su questo server non e' mai riuscito puo' essere lui a sbagliare: non gli si affida un riavvio
-            print(f"  {m['nome']}: da guardare, ma il suo controllo su questo server non è mai riuscito: non premo nulla, serve una persona.")
+            print(f"  {m['nome']}: da verificare, ma il suo controllo su questo server non è mai riuscito: nessun ripristino automatico, serve un'azione manuale.")
             continue
         rimedio = m["controllo"].get("rimedio") if controlla.almeno(m, 6) else None
         if v.get("in_piu"):
@@ -2103,7 +2103,7 @@ class Servizio:
         m = next((x for x in stato.get("moduli", []) if x.get("id") == mid), None) if controlla.RE_ID.match(mid or "") else None
         regole = (m or {}).get("pacchetto")
         if not regole or stato.get("fermo"):
-            return 404, {"errore": "questo modulo non aspetta nessun file"}
+            return 404, {"errore": "questo modulo non prevede il caricamento di file"}
         codice, risposta = self._ricevi(regole, nome, lunga, flusso, {"tipo": "pacchetto", "utente": utente, "modulo": mid})
         if codice == 200:
             self.passi[f"pacchetto:{mid}"] = risposta["id"]
@@ -2117,7 +2117,7 @@ class Servizio:
         a = next((x for x in (m or {}).get("azioni", []) if x.get("id") == aid), None) if controlla.RE_ID.match(aid or "") else None
         regole = (a or {}).get("riceve")
         if not regole or stato.get("fermo"):
-            return 404, {"errore": "questo pulsante non c'e' piu' o non riceve file: ricarica la pagina"}
+            return 404, {"errore": "questo pulsante non esiste più o non prevede file: ricaricare la pagina"}
         return self._ricevi(regole, nome, lunga, flusso,
                             {"tipo": "azione", "utente": utente, "modulo": mid, "azione": aid})
 
@@ -2127,15 +2127,15 @@ class Servizio:
         butta: il suo lavoro va in coda e parte dopo. Caricare di nuovo qualche GB sarebbe peggio che aspettare."""
         if not (RE_NOME_FILE.match(nome or "") and nome.startswith(regole["prefisso"]) and nome.endswith(regole["estensione"])):
             return 400, {"errore": f"il nome del file deve iniziare con {regole['prefisso']} e finire con {regole['estensione']}, "
-                                   "come esce da dove l'hai scaricato (senza spazi o parentesi aggiunti dal computer)"}
+                                   "così come è stato scaricato (senza spazi o parentesi aggiunti dal computer)"}
         if lunga <= 0 or lunga > regole["massimo_mb"] * (1 << 20):
-            return 413, {"errore": f"il file è vuoto o più grande di {regole['massimo_mb']} MB"}
+            return 413, {"errore": f"il file è vuoto o supera {regole['massimo_mb']} MB"}
         cartella = self.imp.p(*CARICATI)
         os.makedirs(cartella, mode=0o700, exist_ok=True)
         if shutil.disk_usage(cartella).free < lunga * 2 + (1 << 28):
-            return 507, {"errore": "sul server non c'è abbastanza spazio per questo file"}
+            return 507, {"errore": "spazio insufficiente sul server per questo file"}
         if not self.blocco_carico.acquire(blocking=False):
-            return 409, {"errore": "c'è già un caricamento in corso: aspetta che finisca"}
+            return 409, {"errore": "un altro caricamento è in corso: attendere il termine"}
         parte = os.path.join(cartella, secrets.token_hex(8))
         try:
             for vecchio in os.listdir(cartella):        # avanzi di caricamenti interrotti
@@ -2146,7 +2146,7 @@ class Servizio:
                 while restano:
                     pezzo = flusso.read(min(PEZZO, restano))
                     if not pezzo:
-                        raise OSError("il caricamento si e' interrotto")
+                        raise OSError("il caricamento si è interrotto")
                     f.write(pezzo)
                     impronta_file.update(pezzo)
                     restano -= len(pezzo)
@@ -2159,17 +2159,17 @@ class Servizio:
         except OSError:
             togli(parte + ".parte")
             togli(parte + ".dato")
-            return 400, {"errore": "il caricamento si è interrotto: riprova"}
+            return 400, {"errore": "caricamento interrotto: riprovare"}
         finally:
             self.blocco_carico.release()
 
     def chiudi_accesso(self, utente: str, diretto: bool) -> Tuple[int, dict]:
         """Chiudere il secondo accesso si puo' solo entrando dal login: cosi' non si resta chiusi fuori."""
         if diretto:
-            return 403, {"errore": "il secondo accesso si chiude solo entrando dal login: cosi' sei sicuro che il login funziona"}
+            return 403, {"errore": "l'accesso diretto si disattiva solo entrando dal login: così si ha la certezza che il login funzioni"}
         with self.blocco:
             if self.in_corso() or any(e_lavoro_vero(n) for n in self.coda()):
-                return 409, {"errore": "c'e' gia' un lavoro in corso: aspetta che finisca"}
+                return 409, {"errore": "un'altra operazione è in corso: attendere il termine"}
             lavoro = {"tipo": "accesso", "fai": "chiudi", "id": secrets.token_hex(8), "utente": utente, "ora": int(time.time())}
             self.accoda(lavoro)
         return 200, {"id": lavoro["id"]}
@@ -2184,7 +2184,7 @@ class Servizio:
         controlli = stato.get("controlli") if isinstance(stato, dict) else None
         if not any(isinstance(x, dict) and x.get("id") == dati["id"] and x.get("evento") == dati["evento"]
                    for x in controlli or []):
-            return 404, {"errore": "questo fatto non c'è più: ricarica la pagina"}
+            return 404, {"errore": "evento non più presente: ricaricare la pagina"}
         with self.blocco:
             visti = leggi_json(self.imp.p(*VISTI))
             visti = {k: v for k, v in visti.items() if isinstance(v, dict)} if isinstance(visti, dict) else {}
@@ -2238,31 +2238,31 @@ class Servizio:
             return 400, {"errore": "richiesta non valida"}
         stato = leggi_json(self.imp.p(*STATO), {}) or {}
         if stato.get("fermo"):
-            return 409, {"errore": "le schede hanno errori: i pulsanti sono fermi finche' non si sistemano"}
+            return 409, {"errore": "le schede hanno errori: i pulsanti restano disattivati fino alla correzione"}
         m = next((x for x in stato.get("moduli", []) if x.get("id") == mid), None)
         di_sistema = bool(m) and aid in AZIONI_DI_SISTEMA and bool(m.get("sistema"))
         a = next((x for x in (m or {}).get("azioni", []) if x.get("id") == aid), None)
         if not m or not (di_sistema or a):
-            return 404, {"errore": "questo pulsante non c'e' piu': ricarica la pagina"}
+            return 404, {"errore": "questo pulsante non esiste più: ricaricare la pagina"}
         if not di_sistema and a.get("riceve"):
-            return 400, {"errore": "questo pulsante lavora su un file: sceglilo dalla pagina"}
+            return 400, {"errore": "questo pulsante richiede un file: sceglierlo dalla pagina"}
         if aid == "sistema-disinstalla" and not (m.get("classe") == "aggiuntivo" and m["sistema"].get("installato")):
             return 409, {"errore": "si disinstallano solo i moduli aggiuntivi installati: gli altri si possono spegnere"}
         if aid == "sistema-prova-versione" and not (m["sistema"].get("installato") and (m.get("versione") or {}).get("nuova")
                                                      and (m.get("versione") or {}).get("si_prova")):
-            return 409, {"errore": "per questo modulo non c'è una versione nuova da controllare"}
+            return 409, {"errore": "per questo modulo non c'è una nuova versione da controllare"}
         if aid == "sistema-prova-a-fondo" and not (m["sistema"].get("installato") and (m.get("versione") or {}).get("nuova")
                                                     and (m.get("versione") or {}).get("a_fondo")):
-            return 409, {"errore": "per questo modulo non c'è una versione nuova da provare su una copia"}
+            return 409, {"errore": "per questo modulo non c'è una nuova versione da provare su una copia"}
         if aid == "sistema-cancella-dati" and not (m.get("classe") == "aggiuntivo" and not m["sistema"].get("installato")
                                                    and m["sistema"].get("dati_rimasti")):
-            return 409, {"errore": "si cancellano solo i dati rimasti di un modulo aggiuntivo disinstallato"}
+            return 409, {"errore": "si eliminano solo i dati residui di un modulo aggiuntivo disinstallato"}
         # i campi scritti dall'amministratore: qui un primo controllo, per dirgli subito che cosa non va
         campi = dati.get("campi")
         if di_sistema:
             domande = list(m["sistema"].get("domande") or []) if aid in CON_RISPOSTE else []
             if aid == "sistema-risposte" and not domande:
-                return 404, {"errore": "questo modulo non chiede nulla all'installazione"}
+                return 404, {"errore": "questo modulo non richiede dati all'installazione"}
             servono = aid == "sistema-risposte" or (aid == "sistema-installa" and m["sistema"].get("senza_risposta"))
             difetto = difetto_dei_campi(domande, campi) if (servono or campi) and domande else \
                 difetto_dei_campi([], campi)
@@ -2275,7 +2275,7 @@ class Servizio:
         della_guida = aid == "sistema-risposte" and guida_attiva(self.imp)
         with self.blocco:
             if not della_guida and (self.in_corso() or any(e_lavoro_vero(n) for n in self.coda())):
-                return 409, {"errore": "c'e' gia' un lavoro in corso: aspetta che finisca"}
+                return 409, {"errore": "un'altra operazione è in corso: attendere il termine"}
             lavoro = {"tipo": "azione", "id": secrets.token_hex(8), "utente": utente, "modulo": mid, "azione": aid,
                       "ora": int(time.time())}
             if campi:
@@ -2294,8 +2294,8 @@ class Servizio:
         """Apre il file da dare, una volta sola: chi arriva per secondo, o tardi, non lo trova piu'. Restituisce
         (codice, quello che se ne sa o l'errore, il file aperto). Il file si da' a pezzi, leggendolo dal disco: puo'
         essere un backup di qualche GB. Chi lo da' chiama poi consegnato(), che dice se e' arrivato tutto."""
-        sparito = (410, {"errore": "questo file non c'è più: è già stato scaricato oppure è scaduto. "
-                                    "Premi di nuovo il pulsante per prepararne un altro."}, None)
+        sparito = (410, {"errore": "file non più disponibile: già scaricato oppure scaduto. "
+                                    "Premere di nuovo il pulsante per prepararne un altro."}, None)
         if not RE_GETTONE.match(gettone or ""):
             return 400, {"errore": "richiesta non valida"}, None
         d = leggi_json(self.imp.p(*CONSEGNE, gettone + ".json"))
@@ -2445,15 +2445,15 @@ button{width:100%;margin-top:14px;font:inherit;font-weight:650;padding:12px;bord
 .no{color:#ff6b5e;font-weight:600;margin:14px 0 0}.nota{color:#f2f4f6;margin:0 0 18px;padding:10px 12px;border-left:3px solid #ff7a1a;background:#10141a;border-radius:6px}input:focus-visible,button:focus-visible{outline:3px solid #ff7a1a;outline-offset:2px}</style></head>
 <body><main><img src="/icona.svg" alt=""><h1>Console takit</h1>@@CORPO@@</main></body></html>
 """
-MODULO_ACCESSO = """<p>Secondo accesso, con la password scelta all'installazione.</p>@@SOPRA@@
+MODULO_ACCESSO = """<p>Accesso diretto, con la password impostata all'installazione.</p>@@SOPRA@@
 <form method="post" action="/accedi"><label for="p">Password</label>
 <input id="p" name="password" type="password" autocomplete="current-password" autofocus required>
 <button type="submit">Entra</button></form>@@NOTA@@"""
-NOTE_ACCESSO = {"1": "Password non giusta.", "2": "Troppi tentativi: riprova tra cinque minuti.",
+NOTE_ACCESSO = {"1": "Password errata.", "2": "Troppi tentativi: riprovare tra cinque minuti.",
                 # ci manda la pagina quando il suo login non vale piu': qui il login vive nella console, e si perde
                 # ogni volta che la console riparte (per esempio dopo "Aggiorna lo stack")
-                "3": "La console è ripartita, come succede dopo un aggiornamento dello stack: "
-                     "rientra con la password. Quello che stavi facendo lo ritrovi nella pagina."}
+                "3": "La console è stata riavviata, come avviene dopo un aggiornamento dello stack: "
+                     "accedere di nuovo con la password. Il lavoro in corso è ancora nella pagina."}
 NOTE_DI_ERRORE = ("1", "2")
 
 
@@ -2511,7 +2511,7 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
             while restano:
                 pezzo = file.read(min(PEZZO_DATO, restano))
                 if not pezzo:
-                    raise OSError("il file si e' accorciato mentre lo davo")
+                    raise OSError("il file si è accorciato durante l'invio")
                 self.wfile.write(pezzo)
                 restano -= len(pezzo)
             self.wfile.flush()
@@ -2531,7 +2531,7 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
         def _pagina_accesso(self, nota: str = "") -> None:
             if accesso_aperto(servizio.imp) is None:
                 dove = indirizzo_della_console(servizio.imp) or "l'indirizzo della console"
-                corpo, codice = f"<p>Il secondo accesso è chiuso. Si entra dal login: {dove}</p>", 403
+                corpo, codice = f"<p>L'accesso diretto è disattivato. Si entra dal login: {dove}</p>", 403
             else:
                 # un errore sta sotto il pulsante, dove si e' appena premuto; una spiegazione sta sopra, prima di scrivere
                 errore = f'<p class="no">{NOTE_ACCESSO[nota]}</p>' if nota in NOTE_DI_ERRORE else ""
@@ -2553,7 +2553,7 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
             if not utente:
                 if diretto is not None and u.path in ("/", "/index.html"):
                     return self._pagina_accesso((urllib.parse.parse_qs(u.query).get("errore") or [""])[0])
-                return self._manda(403, {"errore": "serve il login"})
+                return self._manda(403, {"errore": "accesso richiesto"})
             if u.path in ("/", "/index.html"):
                 return self._manda(200, pagina, "text/html; charset=utf-8")
             if u.path == "/api/stato":
@@ -2608,7 +2608,7 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
                 return self._manda(400, {"errore": "richiesta non valida"})
             utente = self._utente()
             if not utente:
-                return self._manda(403, {"errore": "serve il login"})
+                return self._manda(403, {"errore": "accesso richiesto"})
             if self.headers.get("X-Takit-Console") != "1":
                 return self._manda(403, {"errore": "richiesta non accettata"})
             if percorso == "/api/azione":
@@ -2632,7 +2632,7 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
                 lunga = 0
             if not utente or self.headers.get("X-Takit-Console") != "1" or (origine and origine != self.headers.get("Host")):
                 self.close_connection = True       # il file non viene letto: si chiude e basta
-                return self._manda(403, {"errore": "serve il login"})
+                return self._manda(403, {"errore": "accesso richiesto"})
             if u.path not in ("/api/pacchetto", "/api/carica"):
                 self.close_connection = True
                 return self._manda(404, {"errore": "non trovato"})
@@ -2685,15 +2685,15 @@ def guardia_accesso(imp: Impianto, servizio: Servizio, ogni: float = 3.0, ferma:
             try:
                 server = server_diretto(imp, servizio)
                 threading.Thread(target=server.serve_forever, daemon=True).start()
-                print(f"secondo accesso in ascolto sulla porta {imp.porta_diretta}", flush=True)
+                print(f"accesso diretto in ascolto sulla porta {imp.porta_diretta}", flush=True)
             except (OSError, ssl.SSLError) as e:
-                print(f"secondo accesso non avviato: {e}", flush=True)
+                print(f"accesso diretto non avviato: {e}", flush=True)
                 server = None
         elif not aperto and server is not None:
             server.shutdown()
             server.server_close()
             server = None
-            print("secondo accesso chiuso", flush=True)
+            print("accesso diretto disattivato", flush=True)
         time.sleep(ogni)
     if server is not None:
         server.shutdown()
@@ -2731,12 +2731,12 @@ def password_debole(password: str) -> str:
     if password != password.strip():
         return "non deve iniziare o finire con uno spazio"
     if len(set(password)) < 6:
-        return "ripete troppo gli stessi caratteri"
+        return "contiene troppe ripetizioni degli stessi caratteri"
     if any(x in password.lower() for x in PAROLE_OVVIE):
         return "non deve contenere parole ovvie come password, takit, admin o 12345"
     tipi = sum(bool(re.search(r, password)) for r in (r"[a-z]", r"[A-Z]", r"[0-9]", r"[^A-Za-z0-9]"))
     if tipi < 3 and len(password) < 20:
-        return "deve mescolare almeno tre tra minuscole, maiuscole, cifre e segni, oppure essere una frase di almeno 20 caratteri"
+        return "deve combinare almeno tre tipi tra minuscole, maiuscole, cifre e segni, oppure essere una frase di almeno 20 caratteri"
     return ""
 
 
@@ -2748,22 +2748,22 @@ def cmd_apri_accesso(imp: Impianto, chiedi=None) -> int:
             print("ERRORE: questo comando va lanciato da un terminale: chiede di scegliere una password.")
             return 2
         chiedi = getpass.getpass
-    print("== Secondo accesso alla console")
-    print(f"  Scegli la password: almeno {PASSWORD_MINIMA} caratteri, non ovvia. Mentre scrivi non si vede nulla: è normale.")
+    print("== Accesso diretto alla console")
+    print(f"  Impostare la password: almeno {PASSWORD_MINIMA} caratteri, non ovvia. Durante la digitazione non compare nulla: è normale.")
     password = ""
     for _ in range(3):
         prima = chiedi("  Password: ")
         perche = password_debole(prima)
         if perche:
-            print(f"  ! Questa password non va bene: {perche}.")
+            print(f"  ! Password non valida: {perche}.")
             continue
         if chiedi("  Ripetila: ") != prima:
-            print("  ! Le due password non sono uguali.")
+            print("  ! Le due password non coincidono.")
             continue
         password = prima
         break
     if not password:
-        print("ERRORE: password non scelta. Il secondo accesso resta com'era: rilancia il comando.")
+        print("ERRORE: password non impostata. L'accesso diretto resta invariato: rilanciare il comando.")
         return 1
     cert, chiave = os.path.join(imp.accesso, "cert.pem"), os.path.join(imp.accesso, "chiave.pem")
     if not (os.path.isfile(cert) and os.path.isfile(chiave)):
@@ -2771,21 +2771,21 @@ def cmd_apri_accesso(imp: Impianto, chiedi=None) -> int:
         r = subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "825",
                             "-subj", "/CN=takit-console", "-keyout", chiave, "-out", cert], capture_output=True)
         if r.returncode != 0:
-            print("ERRORE: non riesco a creare il certificato del secondo accesso (serve openssl).")
+            print("ERRORE: impossibile creare il certificato dell'accesso diretto (serve openssl).")
             return 1
         os.chmod(chiave, 0o640)
         os.chmod(cert, 0o644)
     sale = secrets.token_bytes(16)
     scrivi_json(imp.p(*ACCESSO), {"sale": sale.hex(), "impronta": impronta(password, sale), "aperto_il": int(time.time())})
     print("\n== In breve")
-    print(f"✔ Aperto. Si entra da https://INDIRIZZO-DEL-SERVER:{imp.porta_diretta}/ con la password che hai scelto.")
-    print("! Il browser avvisa del certificato: è previsto. La password non è scritta da nessuna parte: ricordala.")
+    print(f"✔ Attivato. Si entra da https://INDIRIZZO-DEL-SERVER:{imp.porta_diretta}/ con la password impostata.")
+    print("! L'avviso del browser sul certificato è previsto. La password non viene salvata da nessuna parte: conservarla.")
     return 0
 
 
 def cmd_chiudi_accesso(imp: Impianto) -> int:
     togli(imp.p(*ACCESSO))
-    print("✔ Secondo accesso chiuso.")
+    print("✔ Accesso diretto disattivato.")
     return 0
 
 
@@ -2817,12 +2817,12 @@ def main(argomenti: Optional[List[str]] = None) -> int:
     for nome, aiuto in (("servi", "il servizio web"), ("lavora", "esegue le richieste in coda"),
                         ("stato", "stampa lo stato che la pagina mostrerebbe"),
                         ("anteprima", "scrive la pagina in un file solo"),
-                        ("notte", "il giro di ogni notte: mette in coda i pulsanti che lo stack preme da solo"),
-                        ("guardia", "dopo un giro di sorveglianza: mette in coda i rimedi dei moduli che non vanno"),
-                        ("apri-accesso", "apre il secondo accesso: chiede di scegliere la password"),
-                        ("chiudi-accesso", "chiude il secondo accesso"),
-                        ("prima-installazione", "su un server nuovo: i moduli necessari si installano da soli"),
-                        ("scegli-password", "sceglie la password del primo amministratore del login (akadmin)"),
+                        ("notte", "le operazioni notturne: mette in coda le azioni che lo stack esegue automaticamente"),
+                        ("guardia", "dopo un controllo della sorveglianza: mette in coda i ripristini dei moduli con anomalie"),
+                        ("apri-accesso", "attiva l'accesso diretto: chiede di impostare la password"),
+                        ("chiudi-accesso", "disattiva l'accesso diretto"),
+                        ("prima-installazione", "su un server nuovo: i moduli necessari si installano automaticamente"),
+                        ("scegli-password", "imposta la password del primo amministratore del login (akadmin)"),
                         ("chiedi", "per i programmi dei moduli: mette in coda un pulsante della console")):
         c = sotto.add_parser(nome, help=aiuto)
         c.add_argument("--impianto", required=True, help="il file che dice profilo ed estensioni di questo server")

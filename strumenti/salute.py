@@ -112,7 +112,7 @@ def porta_con_qualcuno(porta: int) -> str:
         k = socket.create_connection(("127.0.0.1", porta), timeout=ATTESA_RETE)
     except OSError:
         return f"la porta {porta} non accetta collegamenti"
-    chiuso = f"la porta {porta} si apre, ma il collegamento si chiude subito: dentro non ascolta nessuno"
+    chiuso = f"la porta {porta} si apre, ma il collegamento si chiude subito: nessun servizio in ascolto"
     try:
         k.settimeout(SILENZIO_TCP)
         try:
@@ -173,7 +173,7 @@ def misura_tutti(s, imp: Impianto) -> Dict[str, dict]:
         try:
             misure[mid] = misura(s, imp, mid)
         except Exception as e:  # una misura che si rompe non deve fermare le altre
-            misure[mid] = {"tipo": "errore", "testo": f"la misura non e' riuscita: {str(e)[:120]}"}
+            misure[mid] = {"tipo": "errore", "testo": f"la misura non è riuscita: {str(e)[:120]}"}
 
     fili = [threading.Thread(target=una, args=(mid,), daemon=True) for mid in moduli_in_uso(s, imp)]
     for f in fili:
@@ -213,7 +213,7 @@ def giro(imp: Impianto, sonde: "vigilanza.Sonde" = None) -> int:
                      "giu": giu or (bool(v.get("giu")) and x["tipo"] == "errore"),
                      "da": v.get("da", adesso) if v.get("tipo") == x["tipo"] else adesso}
     ancora_giu = [mid for mid, x in dopo.items() if x["giu"]]
-    print("== Giro di sorveglianza")
+    print("== Controllo della sorveglianza")
     for mid, x in dopo.items():
         segno = {"ok": "✔", "errore": "!"}.get(x["tipo"], " ")
         print(f"  {segno} {x['nome']}: " + {"ok": "a posto", "errore": "non va, " + x["testo"]}.get(x["tipo"], "non misurato"))
@@ -238,29 +238,29 @@ def giro(imp: Impianto, sonde: "vigilanza.Sonde" = None) -> int:
     if (caduti or tornati or peggio or rientrati) and in_pausa:
         sospesi = True
         avviso = "trattenuto: gli avvisi sono in pausa"
-        print("  avviso trattenuto: gli avvisi per posta sono in pausa fino alle "
+        print("  avviso trattenuto: gli avvisi email sono sospesi fino alle "
               + time.strftime("%H:%M", time.localtime(pausa_fino(imp))) + ".")
     elif caduti or tornati or peggio or rientrati or (finita and (ancora_giu or da_guardare)):
         dove = imp.dominio or "questo server"
-        righe = ["Finita la pausa degli avvisi. Quello che non va adesso:"] if finita else []
-        righe += [("DA GUARDARE" if dopo[m]["modo"] == "stato" else "NON RISPONDE") + f": {dopo[m]['nome']} ({dopo[m]['testo']})"
+        righe = ["Fine della sospensione degli avvisi. Anomalie ancora presenti:"] if finita else []
+        righe += [("DA VERIFICARE" if dopo[m]["modo"] == "stato" else "NON RISPONDE") + f": {dopo[m]['nome']} ({dopo[m]['testo']})"
                   for m in caduti]
-        righe += [("ERRORE" if c["tipo"] == "errore" else "DA GUARDARE") + f": {c['nome']}. {c['testo']}" for c in peggio]
-        righe += [f"Tornato a posto: {dopo[m]['nome']}" for m in tornati]
-        righe += [f"Tornato a posto: {c['nome']}. {c['testo']}" for c in rientrati]
+        righe += [("ERRORE" if c["tipo"] == "errore" else "DA VERIFICARE") + f": {c['nome']}. {c['testo']}" for c in peggio]
+        righe += [f"Ripristinato: {dopo[m]['nome']}" for m in tornati]
+        righe += [f"Ripristinato: {c['nome']}. {c['testo']}" for c in rientrati]
         altri = [m for m in ancora_giu if m not in caduti]
         if altri:
-            righe.append("Ancora fermi da prima: " + ", ".join(dopo[m]["nome"] for m in altri))
+            righe.append("Ancora fermi: " + ", ".join(dopo[m]["nome"] for m in altri))
         resto = [c for c in da_guardare if c not in peggio]
         if resto:
-            righe.append("Ancora da guardare sul server: " + "; ".join(f"{c['nome']} ({c['testo']})" for c in resto))
+            righe.append("Ancora da verificare sul server: " + "; ".join(f"{c['nome']} ({c['testo']})" for c in resto))
         if not ancora_giu and not da_guardare:
-            righe.append("Adesso risponde tutto.")
+            righe.append("Tutti i moduli rispondono.")
         guai = [dopo[m]["nome"] for m in caduti] + [c["nome"] for c in peggio]
         if not guai and finita:
             guai = [dopo[m]["nome"] for m in ancora_giu] + [c["nome"] for c in da_guardare]
         bene = [dopo[m]["nome"] for m in tornati] + [c["nome"] for c in rientrati]
-        oggetto = (f"takit {dove}: da guardare {', '.join(guai)}" if guai else f"takit {dove}: tornato a posto {', '.join(bene)}")
+        oggetto = (f"takit {dove}: da verificare {', '.join(guai)}" if guai else f"takit {dove}: ripristinato {', '.join(bene)}")
         testo = "\n".join(righe) + f"\n\nControllato alle {time.strftime('%H:%M del %d/%m/%Y', time.localtime(adesso))}.\n"
         if imp.dominio:
             testo += f"Console: {indirizzo_della_console(imp)}\n"
@@ -271,7 +271,7 @@ def giro(imp: Impianto, sonde: "vigilanza.Sonde" = None) -> int:
         elif imp.posta:
             print("ERRORE: avviso non mandato: " + esito)
         else:       # dove la posta non si usa non e' un errore: quello che e' successo si vede nella console
-            print("  avviso non mandato per email: su questo server la posta non è in uso. Si vede nella console.")
+            print("  avviso non inviato per email: su questo server la posta non è in uso. È visibile nella console.")
     # L'allarme da fuori: a ogni giro in cui tutto risponde il server "suona il campanello" di un servizio esterno, che
     # scrive a chi amministra quando smette di sentirlo (server spento, senza rete, bloccato, o un modulo fermo da un
     # po'). Durante una pausa degli avvisi suona lo stesso: i moduli sono fermi apposta, e il server c'e'.
@@ -284,14 +284,14 @@ def giro(imp: Impianto, sonde: "vigilanza.Sonde" = None) -> int:
                                "server": server, "vigilanza": memoria, "sospesi": sospesi}, 0o644)
     print("\n== In breve")
     if ancora_giu:
-        print("ERRORE: da guardare: " + ", ".join(dopo[m]["nome"] for m in ancora_giu))
+        print("ERRORE: da verificare: " + ", ".join(dopo[m]["nome"] for m in ancora_giu))
     else:
         misurati = len([x for x in dopo.values() if x["tipo"] != "ignoto"])
-        print(f"✔ A posto tutti i {misurati} moduli misurati.")
+        print(f"✔ Tutti i {misurati} moduli controllati funzionano.")
     for c in da_guardare:
-        print(("ERRORE: " if c["tipo"] == "errore" else "  Da guardare: ") + f"{c['nome']}: {c['testo']}")
+        print(("ERRORE: " if c["tipo"] == "errore" else "  Da verificare: ") + f"{c['nome']}: {c['testo']}")
     if sonde is not None and not da_guardare:
-        print(f"✔ A posto i {len([c for c in server if c.get('tipo') == 'ok'])} controlli del server.")
+        print(f"✔ Superati i {len([c for c in server if c.get('tipo') == 'ok'])} controlli del server.")
     return 1 if ancora_giu else 0
 
 
@@ -312,10 +312,10 @@ def difetto_del_campanello(indirizzo: str, dominio: str = "") -> str:
     m = RE_CAMPANELLO.match(indirizzo)
     if not m or not RE_SEGRETO_SICURO.match(indirizzo):
         return ("deve cominciare con https:// e contenere solo lettere senza accento, cifre e i segni . _ ~ + = @ : / - "
-                "(come https://hc-ping.com/ seguito dal codice che ti dà il servizio)")
+                "(come https://hc-ping.com/ seguito dal codice fornito dal servizio)")
     nome = m.group(1).lower()
     if dominio and (nome == dominio.lower() or nome.endswith("." + dominio.lower())):
-        return "è un indirizzo di questo stesso server: se il server si spegne non può avvisare nessuno. Serve un servizio fuori"
+        return "è un indirizzo di questo stesso server: se il server si spegne non può avvisare nessuno. Serve un servizio esterno"
     return ""
 
 
@@ -326,7 +326,7 @@ def suona(indirizzo: str):
         with urllib.request.urlopen(richiesta, timeout=ATTESA_DEL_CAMPANELLO) as r:
             return 200 <= r.status < 300, f"ha risposto {r.status}"
     except urllib.error.HTTPError as e:
-        return False, f"ha risposto {e.code}" + (": l'indirizzo non è quello di un controllo che esiste" if e.code == 404 else "")
+        return False, f"ha risposto {e.code}" + (": l'indirizzo non corrisponde a un controllo esistente" if e.code == 404 else "")
     except (OSError, ValueError) as e:
         return False, f"non si raggiunge ({type(e).__name__})"
 
@@ -349,109 +349,109 @@ def _scrivi_il_campanello(percorso: str, acceso: bool) -> None:
 
 
 def imposta_il_campanello(percorso: str, imp: Impianto, indirizzo: str) -> int:
-    """Imposta l'allarme da fuori. Prima lo prova: se il servizio non risponde non cambia niente."""
+    """Configura l'allarme esterno. Prima lo prova: se il servizio non risponde non cambia niente."""
     indirizzo = indirizzo.strip()
-    print("== Allarme da fuori\n\n== In breve")
+    print("== Allarme esterno\n\n== In breve")
     difetto = difetto_del_campanello(indirizzo, imp.dominio)
     if difetto:
-        print(f"ERRORE: l'indirizzo non va bene: {difetto}.\n  Non ho cambiato niente.")
+        print(f"ERRORE: indirizzo non valido: {difetto}.\n  Nessuna modifica.")
         return 1
     riuscito, come = suona(indirizzo)
     if not riuscito:
-        print(f"ERRORE: ho provato a chiamare l'indirizzo e {come}.\n  Controlla di averlo copiato intero. Non ho cambiato niente.")
+        print(f"ERRORE: la chiamata di prova all'indirizzo non è riuscita: {come}.\n  Verificare di averlo copiato per intero. Nessuna modifica.")
         return 1
     try:
         cambia_segreti(imp, {SEGRETO_DEL_CAMPANELLO: indirizzo})
         _scrivi_il_campanello(percorso, True)
     except (OSError, ValueError) as e:
-        print(f"ERRORE: la chiamata di prova è riuscita, ma non sono riuscito a salvare l'impostazione: {str(e)[:200]}.")
+        print(f"ERRORE: la chiamata di prova è riuscita, ma è stato impossibile salvare l'impostazione: {str(e)[:200]}.")
         return 1
     dove = urllib.parse.urlsplit(indirizzo).hostname or "il servizio"
-    print(f"✔ Allarme da fuori impostato: la prima chiamata a {dove} è riuscita.")
-    print("  Da adesso il server lo chiama a ogni giro di sorveglianza in cui tutto risponde: ogni cinque minuti.")
-    print("! Nel servizio vanno impostati: ogni quanto aspettarsi la chiamata, 5 minuti; quanto aspettare prima di "
-          "avvisare, 15 minuti.")
-    print("! Prova una volta che l'avviso del servizio ti arrivi davvero: di solito ha un pulsante per mandarne uno di prova.")
+    print(f"✔ Allarme esterno configurato: la prima chiamata a {dove} è riuscita.")
+    print("  Da ora il server lo chiama a ogni controllo della sorveglianza in cui tutti i moduli rispondono: ogni cinque minuti.")
+    print("! Nel servizio vanno configurati: intervallo atteso tra le chiamate, 5 minuti; attesa prima "
+          "dell'avviso, 15 minuti.")
+    print("! Verificare una volta che l'avviso del servizio arrivi davvero: di solito il servizio ha un pulsante per inviarne uno di prova.")
     return 0
 
 
 def prova_il_campanello(imp: Impianto) -> int:
-    print("== Allarme da fuori\n\n== In breve")
+    print("== Allarme esterno\n\n== In breve")
     indirizzo = leggi_segreti(imp).get(SEGRETO_DEL_CAMPANELLO, "")
     if not imp.campanello or not indirizzo:
         if os.environ.get("TAKIT_COLLAUDO") == "1":
             # dentro il collaudo: un allarme che non c'e' e' una cosa da fare, non una cosa che si e' rotta
-            print("! L'allarme da fuori non è impostato: se il server si spegne o resta senza rete nessuno viene avvisato.")
+            print("! Allarme esterno non configurato: se il server si spegne o perde la rete, nessuno viene avvisato.")
             return 0
-        print("ERRORE: l'allarme da fuori non è impostato: se il server si spegne o resta senza rete nessuno viene avvisato.")
-        print("  Si imposta da questa pagina, con \"Imposta l'allarme da fuori\".")
+        print("ERRORE: allarme esterno non configurato: se il server si spegne o perde la rete, nessuno viene avvisato.")
+        print("  Si configura da questa pagina, con \"Configura l'allarme esterno\".")
         return 1
     if difetto_del_campanello(indirizzo):
-        print("ERRORE: l'indirizzo salvato non è scritto bene: va impostato di nuovo.")
+        print("ERRORE: l'indirizzo salvato non è valido: va configurato di nuovo.")
         return 1
     riuscito, come = suona(indirizzo)
     dove = urllib.parse.urlsplit(indirizzo).hostname or "il servizio"
     if not riuscito:
         print(f"ERRORE: ho chiamato {dove} e {come}.")
-        print("  Se il controllo nel servizio è stato cancellato o cambiato, l'allarme va impostato di nuovo.")
+        print("  Se il controllo nel servizio è stato eliminato o modificato, l'allarme va configurato di nuovo.")
         return 1
     ultimo = str((leggi_json(imp.p(*FILE)) or {}).get("campanello") or "")
-    print(f"✔ {dove} ha risposto: la chiamata arriva.")
-    print("  " + {"suonato": "Anche all'ultimo giro di sorveglianza la chiamata è riuscita.",
-                  "non raggiunto": "All'ultimo giro di sorveglianza invece non era riuscita: se si ripete, guarda la rete del server.",
-                  }.get(ultimo, "All'ultimo giro di sorveglianza non è stato chiamato: un modulo era fermo, o l'allarme è appena stato impostato."))
+    print(f"✔ {dove} ha risposto: la chiamata arriva a destinazione.")
+    print("  " + {"suonato": "Anche all'ultimo controllo della sorveglianza la chiamata è riuscita.",
+                  "non raggiunto": "All'ultimo controllo della sorveglianza, invece, non era riuscita: se si ripete, verificare la rete del server.",
+                  }.get(ultimo, "All'ultimo controllo della sorveglianza non è stato chiamato: un modulo era fermo, oppure l'allarme è appena stato configurato."))
     return 0
 
 
 def togli_il_campanello(percorso: str, imp: Impianto) -> int:
-    print("== Allarme da fuori\n\n== In breve")
+    print("== Allarme esterno\n\n== In breve")
     if not imp.campanello and not leggi_segreti(imp).get(SEGRETO_DEL_CAMPANELLO):
-        print("✔ L'allarme da fuori non era impostato: non c'era niente da togliere.")
+        print("✔ L'allarme esterno non era configurato: nulla da rimuovere.")
         return 0
     try:
         _scrivi_il_campanello(percorso, False)
         togli_segreti(imp, (SEGRETO_DEL_CAMPANELLO,))
     except (OSError, ValueError) as e:
-        print(f"ERRORE: non sono riuscito a toglierlo: {str(e)[:200]}. Resta com'era.")
+        print(f"ERRORE: impossibile rimuoverlo: {str(e)[:200]}. Configurazione invariata.")
         return 1
-    print("✔ Allarme da fuori tolto: il server non chiama più il servizio.")
-    print("! Il servizio, non sentendolo più, tra poco ti avviserà: lì il controllo va messo in pausa o cancellato.")
-    print("! Da adesso, se il server si spegne o resta senza rete, nessuno viene avvisato.")
+    print("✔ Allarme esterno rimosso: il server non chiama più il servizio.")
+    print("! Non ricevendo più chiamate, il servizio invierà a breve un avviso: lì il controllo va sospeso o eliminato.")
+    print("! Da ora, se il server si spegne o perde la rete, nessuno viene avvisato.")
     return 0
 
 
 def ferma_i_rimedi(imp: Impianto, fermi: bool) -> int:
     """Spegne o riaccende i rimedi che la guardia preme da sola. Gli avvisi restano come sono."""
-    print("== Rimedi automatici\n\n== In breve")
+    print("== Ripristini automatici\n\n== In breve")
     if fermi:
         scrivi_json(imp.p(*RIMEDI_FERMI), {"da": int(time.time())}, 0o644)
-        print("✔ Rimedi automatici fermi: la sorveglianza continua a misurare e ad avvisare, ma non riavvia più nulla da sola.")
-        print("  Restano fermi finché non premi \"Riaccendi i rimedi automatici\": il Riepilogo lo ricorda.")
+        print("✔ Ripristini automatici disattivati: la sorveglianza continua a controllare e ad avvisare, ma non riavvia più nulla.")
+        print("  Restano disattivati fino a \"Riattiva i ripristini automatici\": il Riepilogo lo ricorda.")
         return 0
     try:
         os.unlink(imp.p(*RIMEDI_FERMI))
     except OSError:
         pass
-    print("✔ Rimedi automatici accesi.")
+    print("✔ Ripristini automatici attivi.")
     return 0
 
 
 def pausa(imp: Impianto, minuti: int) -> int:
     """Sospende gli avvisi per posta (minuti > 0) o li riaccende (0)."""
-    print("== Avvisi per posta")
+    print("== Avvisi email")
     if minuti <= 0:
         try:
             os.unlink(imp.p(*PAUSA))
         except OSError:
             pass
-        print("\n== In breve\n✔ Gli avvisi per posta sono accesi.")
+        print("\n== In breve\n✔ Avvisi email attivi.")
         return 0
     minuti = max(5, min(PAUSA_MASSIMA, minuti))
     fino = int(time.time()) + minuti * 60
     scrivi_json(imp.p(*PAUSA), {"fino": fino, "da": int(time.time())}, 0o644)
     print("\n== In breve")
-    print(f"✔ Avvisi per posta sospesi per {minuti} minuti, fino alle {time.strftime('%H:%M', time.localtime(fino))}.")
-    print("  La sorveglianza continua a misurare e a riparare. Alla fine, se qualcosa non va ancora, arriva una email sola.")
+    print(f"✔ Avvisi email sospesi per {minuti} minuti, fino alle {time.strftime('%H:%M', time.localtime(fino))}.")
+    print("  La sorveglianza continua a controllare e a ripristinare i servizi. Al termine, se resta qualche anomalia, arriva una sola email.")
     return 0
 
 
@@ -483,10 +483,10 @@ def main(argomenti: List[str] = None) -> int:
     if a.comando == "fresco":   # e' il controllo del modulo sorveglianza: l'ultimo giro e' recente?
         ultimo = int((leggi_json(imp.p(*FILE)) or {}).get("quando") or 0)
         if not ultimo:
-            print("nessun giro di sorveglianza fatto finora")
+            print("nessun controllo della sorveglianza eseguito finora")
             return 1
         minuti = (int(time.time()) - ultimo) // 60
-        print(f"ultimo giro {minuti} minuti fa")
+        print(f"ultimo controllo {minuti} minuti fa")
         return 0 if minuti <= a.minuti else 1
     s = carica_stack(imp)
     if s.errori:

@@ -664,9 +664,9 @@ def blueprint_del_codice(acceso: bool) -> str:
         fabbrica non salta il secondo: il "ricordati di me" del secondo fattore vale per un passo solo).
     Non tocca: gli utenti che non amministrano (portale, Registrati), l'elenco del TAK Server (ha un flusso suo,
     takit-elenco), "Password dimenticata?" (finisce con l'uscita: poi si entra da qui, con il codice).
-    Spento (pulsante "Spegni il codice per chi amministra", per un guasto): si toglie il passo, e con lui il suo
+    Spento (pulsante "Disattiva il codice per gli amministratori", per un guasto): si toglie il passo, e con lui il suo
     legame. Il passo di fabbrica resta: chi ha gia' un codice lo da' comunque, finche' non gli si toglie
-    ("Togli il codice di un utente")."""
+    ("Rimuovi il codice di un utente")."""
     testa = ["# Scritto dal motore di takit-stack. Non modificare a mano: alla prossima preparazione viene riscritto.",
              "# Authentik lo legge e lo applica da solo.",
              "version: 1",
@@ -1246,7 +1246,7 @@ def solo_il_sistema(imp: Impianto, esce: str) -> int:
         if imp.dominio and indirizzo_del_login(s, imp, solo):
             print(f"  file per il login riscritti: {scrivi_il_login(s, imp, esce, solo)} pagine dietro al login")
     except OSError as e:
-        # un aggiornamento dello stack non si ferma per questo: i file li riscrive anche "Rileggi gli indirizzi dei moduli"
+        # un aggiornamento dello stack non si ferma per questo: i file li riscrive anche "Aggiorna gli indirizzi dei moduli"
         print(f"  ! file per il login non riscritti: {e.strerror or e}")
     return 0
 

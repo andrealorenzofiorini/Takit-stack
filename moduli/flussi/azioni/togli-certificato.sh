@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Toglie a Node-RED il certificato di un programma: il TAK Server non gli da' piu' nessun canale (il comando della
-# guida, UserManager.jar certmod -D, come "Togli l'accesso a un programma") e i suoi file escono da Node-RED.
+# guida, UserManager.jar certmod -D, come "Revoca l'accesso a un programma") e i suoi file escono da Node-RED.
 # Non e' una revoca: con "Dai a Node-RED il certificato di un programma" e lo stesso nome il programma rientra.
 # Riceve una riga: il nome del programma. Se il nome non c'e', dice quali programmi ci sono.
 set -uo pipefail

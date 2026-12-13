@@ -575,7 +575,7 @@ class DallaConsole(Banco):
         esito = c.esegui_lavoro(self.imp(), self.lavoro("aggiungi", campi))
         # nome, canali e direzione sono stati letti giusti: si ferma solo perche' la federazione e' spenta
         self.assertEqual(esito["codice"], 1, esito["uscita"])
-        self.assertIn("ERRORE: La federazione è spenta: prima \"Accendi la federazione\".", esito["uscita"])
+        self.assertIn("ERRORE: La federazione è spenta: prima \"Attiva la federazione\".", esito["uscita"])
 
     def test_la_scheda_e_quella_che_la_console_mostra(self):
         stato = c.genera_stato(self.imp())
@@ -678,7 +678,7 @@ class Aggiungere(Banco):
             (dict(nome="nodo campo"), "senza spazi"),
             (dict(canali="PROVA;Squadra"), "da uno a dieci canali"),
             (dict(direzione="forse"), "entrambe, manda oppure riceve"),
-            (dict(autorita="non-base64!"), "non si legge"),
+            (dict(autorita="non-base64!"), "non è leggibile"),
         )
         for argomenti, atteso in casi:
             r = self.aggiungi(**argomenti)
@@ -705,7 +705,7 @@ class Aggiungere(Banco):
     def test_a_federazione_spenta_no(self):
         r = self.aggiungi()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("prima \"Accendi la federazione\"", r.stdout)
+        self.assertIn("prima \"Attiva la federazione\"", r.stdout)
 
     def test_un_canale_che_il_tak_server_non_conosce_e_un_avviso(self):
         self.accesa()
@@ -838,7 +838,7 @@ class Controllo(Banco):
         self.scrivi(self.configurazione, self.scritta().replace('enableFederation="true"', 'enableFederation="false"'))
         r = self.lancia("stato")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("la federazione è spenta: premi \"Accendi la federazione\"", r.stdout)
+        self.assertIn("la federazione è spenta: premi \"Attiva la federazione\"", r.stdout)
 
 
 class Impianto(unittest.TestCase):
@@ -931,8 +931,8 @@ class Formato10(unittest.TestCase):
         self.assertEqual(c.difetto_del_campo("certificato", self.valore), "")
         self.assertEqual(c.difetto_del_campo("certificato", ",".join([self.valore] * 10)), "")
         self.assertIn("da uno a dieci", c.difetto_del_campo("certificato", ",".join([self.valore] * 11)))
-        self.assertIn("non si legge", c.difetto_del_campo("certificato", self.valore[:40] + self.valore[60:]))     # tagliato
-        self.assertIn("non si legge", c.difetto_del_campo("certificato", base64.b64encode(b"\x30\x03abc" + b"x" * 200).decode()))
+        self.assertIn("non è leggibile", c.difetto_del_campo("certificato", self.valore[:40] + self.valore[60:]))     # tagliato
+        self.assertIn("non è leggibile", c.difetto_del_campo("certificato", base64.b64encode(b"\x30\x03abc" + b"x" * 200).decode()))
         self.assertIn("da uno a dieci", c.difetto_del_campo("certificato", "-----BEGIN CERTIFICATE-----"))
         # una richiesta con un certificato e' piu' lunga di un campo normale, ma resta una riga che si accetta
         self.assertTrue(c.campo_scritto(self.valore))
@@ -942,7 +942,7 @@ class Formato10(unittest.TestCase):
         self.assertEqual(c.difetto_del_campo("canali", "PROVA Squadra, PROVA Main"), "")
         self.assertIn("da uno a dieci canali", c.difetto_del_campo("canali", "PROVA;Squadra"))
         self.assertIn("da uno a dieci canali", c.difetto_del_campo("canali", ",".join(f"C{i}" for i in range(11))))
-        self.assertIn("scritto due volte", c.difetto_del_campo("canali", "A, a"))
+        self.assertIn("ripetuto", c.difetto_del_campo("canali", "A, a"))
 
     def test_la_scheda_puo_chiederli_dal_formato_10_e_un_certificato_solo(self):
         def errori(chiede, formato=10):

@@ -38,7 +38,7 @@ Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md)
 | `formato` | Un numero da `1` a `11` |
 | `id` | Il nome del modulo: lettere minuscole, cifre, trattini. Uguale al nome della cartella |
 | `nome` | Il nome che si legge nella console |
-| `descrizione` | Una o due frasi, in parole semplici |
+| `descrizione` | Una o due frasi, in parole semplici, scritte come dice `docs/testi.md` |
 | `tipo` | `servizio` (lo stack lo accende), `strumento` (un programma di gestione), `esterno` (gira su una macchina di altri: lo stack ne tiene solo il collegamento) |
 | `stato` | `previsto`, `in-lavorazione`, `pronto`: a che punto è **in questo stack** |
 | `oggi` | Non serve più (dal 10/12/2026): diceva chi faceva quel lavoro sul server da cui lo stack è nato. Una scheda scritta prima può averla ancora: non si guarda e non si mostra |
@@ -101,7 +101,7 @@ I pulsanti del modulo nella console. Ogni pulsante lancia un file `.sh` che sta 
 | Voce | Cosa contiene |
 |---|---|
 | `id` | Il nome del pulsante: lettere minuscole, cifre, trattini. Unico dentro il modulo |
-| `nome` | Il testo del pulsante |
+| `nome` | Il testo del pulsante: verbo e oggetto, come "Riavvia il server" (`docs/testi.md`) |
 | `descrizione` | Una riga che dice che cosa fa. Può essere vuota |
 | `file` | Il file da lanciare, dentro la cartella del modulo. Per esempio `azioni/controlla.sh` |
 | `argomenti` | Gli argomenti fissi passati al file, della forma `--parola` o `--parola=valore`. Può essere vuoto |

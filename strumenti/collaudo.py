@@ -96,7 +96,7 @@ RE_INDIRIZZO_DI_POSTA = re.compile(r"\b([A-Za-z0-9])[A-Za-z0-9._%+-]*@((?:[A-Za-
 
 def senza_indirizzi(testo: str) -> str:
     """Il file del collaudo si manda a chi cura lo stack: gli indirizzi di posta delle persone ci stanno accorciati
-    (a…@esempio.it). Chi amministra li vede per intero nel risultato del pulsante "Manda un'email di prova"."""
+    (a…@esempio.it). Chi amministra li vede per intero nel risultato del pulsante "Invia un'email di prova"."""
     return RE_INDIRIZZO_DI_POSTA.sub(lambda m: f"{m.group(1)}…@{m.group(2)}", testo)
 
 
@@ -212,7 +212,7 @@ def collauda(imp: Impianto, consegna: Optional[str] = None) -> int:
 
     # 4. quello che resta da provare a mano
     dici("\n== Quello che il collaudo non può provare da solo")
-    a_mano = ["Rimettere un backup (pagina Backup, \"Rimetti un backup\"): è la sola prova che i backup servano davvero. "
+    a_mano = ["Rimettere un backup (pagina Backup, \"Ripristina un backup\"): è la sola prova che i backup servano davvero. "
               "Cambia i dati, quindi si fa a mano e quando il server non serve."]
     if "nucleo-tak" in s.moduli and in_uso(s, imp, "nucleo-tak"):
         a_mano.append("L'arruolamento di un utente (pagina TAK Server, \"Prova l'arruolamento di un utente\"): chiede il "

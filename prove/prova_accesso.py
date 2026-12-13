@@ -109,7 +109,7 @@ class SecondoAccesso(unittest.TestCase):
         prima = c.leggi_json(self.imp.p(*c.ACCESSO))
         codice, testo = self.scegli("corta", "Cresta-Nord-Poncione-41", "diversa", "tuttominuscolo")
         self.assertEqual(codice, 1)
-        self.assertIn("non sono uguali", testo)
+        self.assertIn("non coincidono", testo)
         self.assertNotIn("Cresta-Nord-Poncione-41", testo)
         self.assertEqual(c.leggi_json(self.imp.p(*c.ACCESSO)), prima)
         self.assertEqual(self.entra(self.password)[1], "/")           # vale ancora quella di prima
@@ -165,12 +165,12 @@ class SecondoAccesso(unittest.TestCase):
         riavvia. La pagina aperta resta senza login: torna alla porta, e la porta dice che cosa e' successo."""
         codice, pagina, _ = self.chiedi(self.diretto, "GET", "/?errore=3")
         self.assertEqual(codice, 200)
-        self.assertIn('<p class="nota">La console è ripartita', pagina)
+        self.assertIn('<p class="nota">La console è stata riavviata', pagina)
         self.assertLess(pagina.index('class="nota"'), pagina.index("<form"), "la spiegazione sta prima del campo")
         self.assertNotIn('class="no"', pagina, "non e' un errore di chi sta entrando")
         self.assertIn('name="password"', pagina)
         # gli errori veri restano sotto il pulsante, e un numero inventato non scrive nulla
-        self.assertIn('<p class="no">Password non giusta.</p>', self.chiedi(self.diretto, "GET", "/?errore=1")[1])
+        self.assertIn('<p class="no">Password errata.</p>', self.chiedi(self.diretto, "GET", "/?errore=1")[1])
         for inventato in ("4", "3%3Cscript%3E", ""):
             altra = self.chiedi(self.diretto, "GET", "/?errore=" + inventato)[1]
             self.assertNotIn("<p class=", altra)
@@ -229,7 +229,7 @@ class SecondoAccesso(unittest.TestCase):
         self.assertIsNone(c.accesso_aperto(self.imp))
         esito = self.servizio.esito(json.loads(testo)["id"])[1]
         self.assertEqual((esito["codice"], esito["utente"]), (0, "anna"))
-        self.assertIn("chiuso", esito["uscita"])
+        self.assertIn("disattivato", esito["uscita"])
         # da adesso la porta della password non fa piu' entrare nessuno, nemmeno chi era gia' dentro
         self.assertEqual(self.chiedi(self.diretto, "GET", "/api/stato", Cookie=biscotto)[0], 403)
         codice, pagina, _ = self.chiedi(self.diretto, "GET", "/")

@@ -625,7 +625,7 @@ class Avvisi:
 
 
 def fai_il_backup(posto: Posto) -> str:
-    """Un backup dello stack prima di cambiare: lo stesso di "Fai un backup adesso". Restituisce il suo nome ("" se i
+    """Un backup dello stack prima di cambiare: lo stesso di "Esegui un backup ora". Restituisce il suo nome ("" se i
     backup su questo server non sono impostati)."""
     imp = posto.imp
     if not imp.copie:

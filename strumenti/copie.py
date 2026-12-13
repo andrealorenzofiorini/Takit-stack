@@ -522,11 +522,11 @@ def accendi_o_spegni(percorso: str, imp: Impianto, accese: bool) -> int:
             print("! Le copie restano solo su questo server: se si rompe il disco si perdono anche loro. "
                   "L'archivio fuori dal server non è ancora impostato.")
         if not erano_accese:
-            print("  Per avere subito il primo, premi \"Fai un backup adesso\".")
+            print("  Per avere subito il primo, premi \"Esegui un backup ora\".")
     else:
         print("✔ I backup automatici " + ("sono spenti: da questa notte lo stack non copia più i dati dei moduli."
                                            if erano_accese else "erano già spenti."))
-        print(f"  Le copie già fatte restano in {voce['cartella']}. \"Fai un backup adesso\" funziona ancora, a mano.")
+        print(f"  Le copie già fatte restano in {voce['cartella']}. \"Esegui un backup ora\" funziona ancora, a mano.")
         print("! Senza backup, se il disco di questo server si rompe si perdono utenti, certificati e dati dei moduli: "
               "tutti i telefoni andrebbero arruolati da capo.")
     return 0
@@ -768,7 +768,7 @@ def imposta_archivio(percorso: str, imp: Impianto, righe: List[str]) -> int:
     if dati["copie"].get("attive", True) is False:
         print("  I backup automatici sono spenti: l'archivio si usa da quando li riaccendi.")
     else:
-        print('  Dal prossimo backup una copia cifrata va anche lì. Per mandarne una subito: "Fai un backup adesso".')
+        print('  Dal prossimo backup una copia cifrata va anche lì. Per mandarne una subito: "Esegui un backup ora".')
     print("  La chiave che cifra i backup sta solo su questo server: se non l'hai già fatto, scaricala e conservala altrove.")
     return 0
 

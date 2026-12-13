@@ -505,15 +505,15 @@ const TENTATIVI_PER_DIRLO=2, NOTTI_PER_DIRLO=3;
 const quantaMemoria=mb=>(Math.round(mb/102.4)/10).toString().replace(".",",")+" GB";
 /* (23/11/2026, Andrea: "Il server deve essere autonomo") la prova su una copia di una versione da verificare il server
    la fa da solo di notte, quando e' libero: la riga dice a che punto e' */
-const provaDiNotte=(ver,c)=>"Il server la prova da solo su una copia, di notte, quando ha memoria libera."
+const provaDiNotte=(ver,c)=>"Il server la prova automaticamente su una copia, di notte, quando ha memoria libera."
   +(c.rimandata?" Finora rimandata "+(c.rimandata===1?"una volta":c.rimandata+" volte")+(c.rimandata_perche?" ("+c.rimandata_perche+")":"")+".":"");
 const provaSuUnaCopia=(m,ver,fai)=>({nome:"Prova su una copia",si:"Sì, prova su una copia",fai,
-  conferma:"La prova accende una copia di "+m.nome+" con la versione "+ver.ultima+", separata da quella in uso: fino a "+ver.a_fondo.minuti+" minuti e circa "+quantaMemoria(ver.a_fondo.memoria_mb)+" di memoria del server. Meglio sul server di prova, o quando non ci sono interventi in corso. Provare adesso?"});
+  conferma:"La prova avvia una copia di "+m.nome+" con la versione "+ver.ultima+", separata da quella in uso: fino a "+ver.a_fondo.minuti+" minuti e circa "+quantaMemoria(ver.a_fondo.memoria_mb)+" di memoria del server. Da eseguire preferibilmente sul server di prova o quando non ci sono interventi in corso. Avviare la prova?"});
 function tra(ms){clearTimeout(orologio);if(!FINTO)orologio=setTimeout(aggiorna,ms);}
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
 const segno=t=>{const s=el("span","segno "+t,SEGNI[t]);s.setAttribute("aria-hidden","true");return s;};
 // chi ha lanciato un'operazione: i pulsanti che lo stack preme da solo, ogni notte, non hanno una persona dietro
-function daChi(u){return u==="takit-di-notte"||u==="takit-di-guardia"||u==="takit-dopo-aggiornamento"?"lo stack, da solo":u==="takit-aggiorna-tutto"?"il giro di aggiornamento":u==="takit-prima-installazione"?"la prima installazione":u;}
+function daChi(u){return u==="takit-di-notte"||u==="takit-di-guardia"||u==="takit-dopo-aggiornamento"?"lo stack, automaticamente":u==="takit-aggiorna-tutto"?"l'aggiornamento completo":u==="takit-prima-installazione"?"la prima installazione":u;}
 function quando(s){
   if(!s)return "";
   const d=new Date(s*1000), ora=new Date(), min=Math.round((ora-d)/60000);
@@ -529,7 +529,7 @@ function quando(s){
 function durata(sec){sec=Math.max(0,Math.round(sec));return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");}
 async function chiedi(percorso,corpo){
   if(FINTO){
-    if(corpo!==undefined)throw new Error("questa è un'anteprima, i pulsanti non fanno nulla");
+    if(corpo!==undefined)throw new Error("anteprima: i pulsanti sono disattivati");
     if(percorso==="/api/stato")return JSON.parse(JSON.stringify(FINTO.stato));
     const e=FINTO.esiti[decodeURIComponent(percorso.split("id=")[1]||"")];
     if(!e)throw new Error("non trovato");return e;
@@ -563,7 +563,7 @@ function annuncia(testo){const a=document.getElementById("avviso-basso");a.textC
   clearTimeout(annuncia.t);annuncia.t=setTimeout(()=>a.classList.remove("su"),4500);}
 async function copia(testo,bottone){
   try{await navigator.clipboard.writeText(testo);bottone.textContent="Copiato";}
-  catch(e){bottone.textContent="Non riesco a copiare: seleziona il testo";}
+  catch(e){bottone.textContent="Copia non riuscita: selezionare il testo";}
   setTimeout(()=>{bottone.textContent=bottone.dataset.nome;},2500);
 }
 function bottoneCopia(nome,testo,classe){const b=el("button",classe||"piccolo",nome);b.type="button";b.dataset.nome=nome;
@@ -646,7 +646,7 @@ function inBreve(e,sez){
   }
   if(e.codice!==0&&!righe.some(r=>r.tipo==="errore")){
     const tutte=(e.uscita||"").trim().split("\n").filter(x=>x.trim());
-    const ultima=tutte.length?tutte[tutte.length-1].trim():"Lo script si è fermato senza dire perché.";
+    const ultima=tutte.length?tutte[tutte.length-1].trim():"Lo script si è interrotto senza indicare il motivo.";
     if(!righe.some(r=>r.testo===ultima||ultima.endsWith(r.testo)))righe.push({tipo:"errore",testo:ultima});
   }
   return righe.slice(0,8);
@@ -662,7 +662,7 @@ function rigaDettaglio(r){
 /* ---- (12/12/2026) Il percorso di "Aggiorna tutto" (Andrea: "procedi con l'aggiornamento a tappe"). Le tappe le da'
    la console, lette a ogni richiesta (takit_console.py, giro_dal_vivo): fatta, male, in_corso, in_coda, da_fare,
    saltata, persa. Il riepilogo alla fine del giro ha la stessa forma: lo si ricava dalle sue righe. ---- */
-const COME_VA_LA_TAPPA={fatta:"Fatto",male:"Non riuscito",in_corso:"In corso",in_coda:"Tra poco",da_fare:"Dopo",saltata:"Saltato",persa:"Non so com'è andato",guardare:"Da guardare"};
+const COME_VA_LA_TAPPA={fatta:"Fatto",male:"Non riuscito",in_corso:"In corso",in_coda:"A breve",da_fare:"Dopo",saltata:"Saltato",persa:"Esito sconosciuto",guardare:"Da verificare"};
 function percorso(tappe){
   const l=el("ol","percorso");
   for(const x of tappe){const stato=COME_VA_LA_TAPPA[x.stato]?x.stato:"da_fare", li=el("li",stato);
@@ -675,10 +675,10 @@ function percorso(tappe){
 function sezioneGiro(){
   const g=stato.giro;if(!g||!Array.isArray(g.tappe)||!g.tappe.length)return null;
   const z=el("section");z.id="giro";z.append(el("h2",null,"Aggiornamento in corso"));
-  z.append(el("p","tenue","Partito "+quando(g.inizio)+". Va avanti da solo, una tappa alla volta: puoi chiudere questa pagina. Alla fine il riepilogo è la prima delle ultime operazioni."));
+  z.append(el("p","tenue","Avviato "+quando(g.inizio)+". Procede automaticamente, una tappa alla volta: la pagina si può chiudere. Al termine il resoconto è la prima delle ultime operazioni."));
   z.append(percorso(g.tappe));return z;
 }
-/* le righe "Che cosa è stato fatto" del riepilogo di un giro: "nome: com'è andata". Come riga_del_giro nella console:
+/* le righe "Operazioni eseguite" del riepilogo di un giro: "nome: com'è andata". Come riga_del_giro nella console:
    il nome di un'installazione rifatta da sola ha gia' i due punti, li' si divide dopo la parentesi */
 const DOPO_L_AGGIORNAMENTO=" dopo l'aggiornamento dello stack)";
 function tappeDelRiepilogo(righe){
@@ -694,10 +694,10 @@ function sezioneGiroFinito(){
   const f=stato.giro_finito;if(!f||stato.giro)return null;
   try{if(localStorage.getItem("takit-giro-visto")===f.id)return null;}catch(e){}
   const z=el("section");z.id="giro-finito";
-  z.append(el("h2",null,f.tipo==="errore"?"Aggiornamento: qualcosa non è riuscito":f.tipo==="avviso"?"Aggiornamento finito, con qualcosa da guardare":"Aggiornamento finito"));
+  z.append(el("h2",null,f.tipo==="errore"?"Aggiornamento non riuscito":f.tipo==="avviso"?"Aggiornamento completato con anomalie":"Aggiornamento completato"));
   z.append(el("p","tenue",(f.breve?f.breve+" ":"")+"Finito "+quando(f.fine)+"."));
   if(Array.isArray(f.tappe)&&f.tappe.length)z.append(percorso(f.tappe));
-  const b=el("button","piccolo","Ho visto, togli dal Riepilogo");b.type="button";
+  const b=el("button","piccolo","Segna come letto");b.type="button";
   b.addEventListener("click",()=>{try{localStorage.setItem("takit-giro-visto",f.id);}catch(e){}disegna(true);});
   z.append(b);return z;
 }
@@ -733,7 +733,7 @@ async function scarica(c,avanza){
   if(FINTO)throw new Error("Questa è un'anteprima: non c'è nessun file da scaricare.");
   let r;
   try{r=await fetch("/api/consegna?id="+encodeURIComponent(c.gettone),{cache:"no-store",headers:{"X-Takit-Console":"1"}});}
-  catch(x){throw new Error("La console non risponde: controlla il collegamento e riprova.");}
+  catch(x){throw new Error("La console non risponde: verificare la connessione e riprovare.");}
   if(!r.ok){let d={};try{d=await r.json();}catch(e){}
     const x=new Error(maiuscola(d.errore||("errore "+r.status)));x.sparito=r.status===410;throw x;}
   const tutto=Number(r.headers.get("Content-Length"))||c.byte||0;let dato=null;
@@ -745,8 +745,8 @@ async function scarica(c,avanza){
       dato=await pronto;
     }else dato=await r.blob();
   }catch(x){dato=null;}
-  if(!dato||(tutto&&dato.size!==tutto))throw new Error("Lo scaricamento si è interrotto prima della fine: riprova. "+
-    "Se il file non è più sul server, premi di nuovo il pulsante che lo prepara.");
+  if(!dato||(tutto&&dato.size!==tutto))throw new Error("Download interrotto prima del termine: riprovare. "+
+    "Se il file non è più sul server, premere di nuovo il pulsante che lo prepara.");
   const u=URL.createObjectURL(dato),a=el("a");a.href=u;a.download=c.nome;a.hidden=true;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
 }
@@ -760,19 +760,19 @@ function avanzaScarico(gettone,fatto,tutto){
 function bloccoConsegna(e){
   const c=e.consegna,z=el("div","consegna");z.dataset.consegna=c.gettone;
   if(c.scaricato){z.classList.add("spenta");z.append(el("strong",null,c.nome+" scaricato"));
-    z.append(el("div","tenue","Lo trovi tra i file scaricati dal browser. Dal server è stato cancellato."));return z;}
+    z.append(el("div","tenue","Il file si trova tra i download del browser. Dal server è stato eliminato."));return z;}
   const mio=scaricando&&scaricando.gettone===c.gettone?scaricando:null;
   if(!mio&&(c.pronta===false||c.scade*1000<Date.now())){z.classList.add("spenta");z.append(el("strong",null,c.nome+" non è più sul server"));
-    z.append(el("div","tenue","È già stato scaricato oppure è scaduto. Se ti serve ancora, premi di nuovo il pulsante che lo prepara."));return z;}
+    z.append(el("div","tenue","Già scaricato oppure scaduto. Se serve ancora, premere di nuovo il pulsante che lo prepara."));return z;}
   z.append(el("strong",null,c.nome+" è pronto"+(c.byte>=1048576?" ("+grande(c.byte)+")":"")));
   if(mio){
     const f=el("div","binario"),b=el("div","avanzo");b.style.width=mio.fatto+"%";f.append(b);z.append(f);
     z.append(el("p","tenue quanto",mio.fatto+"% di "+grande(mio.tutto)));
-    z.append(el("p","tenue","Non chiudere questa pagina finché non ha finito."));return z;}
+    z.append(el("p","tenue","Non chiudere questa pagina fino al termine."));return z;}
   const ora=new Date(c.scade*1000).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
   if(DENTRO_UN_APP){
-    z.append(el("p","sbaglio","Da questa app i file non si salvano: scaricandolo da qui lo perderesti."));
-    z.append(el("div","tenue","Apri la console in Chrome o Safari ed entra con lo stesso utente: lo trovi nel Riepilogo, tra le ultime operazioni. Resta sul server fino alle "+ora+"."));
+    z.append(el("p","sbaglio","Da questa app i file non vengono salvati: scaricandolo da qui andrebbe perso."));
+    z.append(el("div","tenue","Aprire la console in Chrome o Safari ed entrare con lo stesso utente: il file si trova nel Riepilogo, tra le ultime operazioni. Resta sul server fino alle "+ora+"."));
     /* l'indirizzo si vede anche scritto: in queste app "copia" puo' non funzionare, e allora lo si seleziona a mano */
     const dove=location.origin+location.pathname, i=el("p","mono",dove);i.style.userSelect="all";i.style.overflowWrap="anywhere";z.append(i);
     const g=el("div","riga");g.append(bottoneCopia("Copia l'indirizzo della console",dove,"deciso"));z.append(g);return z;}
@@ -797,7 +797,7 @@ function postoRisultato(id){
   if(esiti.has(id)){posto.append(cartaRisultato(esiti.get(id)));return posto;}
   const k=el("section","carta");k.append(el("h2",null,"Ultima operazione"));k.append(el("p","tenue","Carico…"));posto.append(k);
   esito(id).then(e=>{posto.replaceChildren(cartaRisultato(e));if(inEvidenza===id)mostraInEvidenza();})
-    .catch(x=>{k.lastChild.textContent="Non riesco a leggere il risultato: "+x.message;});
+    .catch(x=>{k.lastChild.textContent="Impossibile leggere il risultato: "+x.message;});
   return posto;
 }
 function mostraInEvidenza(){const r=document.getElementById("risultato");if(r){inEvidenza=null;r.scrollIntoView({behavior:"smooth",block:"start"});r.focus({preventScroll:true});}}
@@ -881,9 +881,9 @@ function etichetteDi(a){
   const e=[], n=(a.chiede||[]).length;
   if(a.riceve)e.push(["riceve un file dal computer"]);
   if(n)e.push([n===1?"chiede un dato":"chiede "+n+" dati"]);
-  if(a.consegna)e.push(["ti dà un file"]);
-  if(a.ogni_notte)e.push(["anche ogni notte, da solo"]);
-  else if(a.da_solo)e.push(["anche da solo, se serve"]);
+  if(a.consegna)e.push(["produce un file"]);
+  if(a.ogni_notte)e.push(["anche automaticamente ogni notte"]);
+  else if(a.da_solo)e.push(["anche automaticamente, se necessario"]);
   if(a.minuti>=20)e.push(["fino a "+a.minuti+" minuti","lunga"]);
   if(!e.length)return null;
   const z=el("span","etichette");for(const [testo,classe] of e)z.append(el("span","etichetta"+(classe?" "+classe:""),testo));return z;
@@ -906,7 +906,7 @@ function statoModulo(m){
   if(m.sistema&&!m.sistema.installato)return {tipo:"",testo:"Da installare",perche:""};
   if(delloStack(m)&&!inUso(m))return {tipo:"",testo:"Non in uso",perche:""};
   if(m.sistema&&!m.sistema.acceso)return {tipo:"",testo:"Spento",perche:""};
-  if(s.tipo==="errore")return s.modo==="stato"?{tipo:"errore",testo:"Da guardare",perche:maiuscola(s.testo)}:{tipo:"errore",testo:"Non risponde",perche:maiuscola(s.testo)};
+  if(s.tipo==="errore")return s.modo==="stato"?{tipo:"errore",testo:"Da verificare",perche:maiuscola(s.testo)}:{tipo:"errore",testo:"Non risponde",perche:maiuscola(s.testo)};
   if(m.ultimo&&m.ultimo.codice!==0)return {tipo:"errore",testo:"Ultima operazione fallita",perche:""};
   if(s.tipo==="ok")return {tipo:"ok",testo:s.modo==="stato"?"A posto":"Risponde",perche:""};
   return {tipo:"",testo:m.stato==="previsto"?"Non ancora disponibile":"Non misurato",perche:""};
@@ -926,7 +926,7 @@ const delloStack=m=>classe(m)==="aggiuntivo"&&!m.sistema&&m.stato!=="previsto";
 /* un modulo aggiuntivo entra nel menu e nel verdetto solo se su questo server c'e' */
 const conta=m=>classe(m)!=="aggiuntivo"||inUso(m);
 const PAGINE_FISSE=["stato","aiuto","aggiuntivi"];
-const FAMIGLIE={"sistema":"Fa parte dello stack: c'è sempre","necessario":"Modulo necessario","aggiuntivo":"Modulo aggiuntivo: si installa su richiesta e si può togliere"};
+const FAMIGLIE={"sistema":"Parte dello stack: sempre presente","necessario":"Modulo necessario","aggiuntivo":"Modulo aggiuntivo: si installa su richiesta e si può rimuovere"};
 function disegnaSchede(){
   const inPiu=stato.moduli.filter(m=>classe(m)==="aggiuntivo");
   if(!PAGINE_FISSE.includes(scheda)&&!stato.moduli.some(m=>m.id===scheda))scheda="stato";
@@ -958,7 +958,7 @@ function disegnaSchede(){
   const tipi=stato.moduli.filter(conta).map(m=>statoModulo(m).tipo), spia=document.getElementById("spia-cima");
   const come=stato.fermo||tipi.includes("errore")||daGuardare().some(x=>x.tipo==="errore")?"errore":tipi.includes("ok")?"ok":"";
   spia.className="spia "+come;spia.setAttribute("role","img");
-  spia.setAttribute("aria-label",come==="errore"?"C'è qualcosa da guardare":come==="ok"?"Tutto a posto":"Nessun modulo misurato");
+  spia.setAttribute("aria-label",come==="errore"?"Anomalie da verificare":come==="ok"?"Tutti i servizi funzionano":"Nessun modulo controllato");
 }
 
 /* ---- telefono: in basso una barra con Riepilogo, Moduli, Sistema e Aiuto (dal 12/12/2026). "Moduli" apre il menu
@@ -1000,24 +1000,24 @@ function disegnaServer(){
   if(s.carico){const pieno=s.carico[1]/n, tipo=pieno>=1?"errore":pieno>=.7?"avviso":"";
     misura("Processori",manca(s.uso)?"carico "+virgola(s.carico[0]):s.uso+"%","carico "+virgola(s.carico[1])+" su "+n+(n===1?" processore":" processori"),
       manca(s.uso)?s.carico[0]/n:s.uso/100,tipo);
-    if(pieno>=1)note.push("Il server è sotto sforzo da qualche minuto: i moduli rispondono piano o non rispondono. Qui sotto si vede chi lo sta usando.");}
+    if(pieno>=1)note.push("Server sovraccarico da qualche minuto: i moduli rispondono lentamente o non rispondono. Qui sotto il consumo di ciascun contenitore.");}
   if(s.memoria){const m=s.memoria, usata=m.totale-m.libera, resta=m.libera/m.totale, tipo=resta<.08?"errore":resta<.18?"avviso":"";
     misura("Memoria",GB(usata)+" di "+GB(m.totale),m.scambio?"scambio: "+MB(m.scambio-m.scambio_libero)+" di "+GB(m.scambio):"senza memoria di scambio",usata/m.totale,tipo);
-    if(tipo==="errore")note.push("Resta pochissima memoria: un modulo può essere fermato dal sistema da un momento all'altro.");}
+    if(tipo==="errore")note.push("Memoria quasi esaurita: il sistema può fermare un modulo in qualsiasi momento.");}
   if(s.disco&&s.disco.totale){const d=s.disco, usato=d.totale-d.libero, parte=usato/d.totale, tipo=parte>=.9?"errore":parte>=.8?"avviso":"";
     misura("Disco",GB(usato)+" di "+GB(d.totale),"liberi "+GB(d.libero),parte,tipo);
-    if(tipo==="errore")note.push("Il disco è quasi pieno: quando si riempie i moduli si fermano. Va liberato spazio.");}
+    if(tipo==="errore")note.push("Disco quasi pieno: quando lo spazio finisce i moduli si fermano. Liberare spazio.");}
   if(!manca(s.acceso_da)){
-    misura("Acceso da",daQuanto(s.acceso_da),s.riavvio?"va riavviato":"nessun riavvio in sospeso",null,s.riavvio?"avviso":"");}
+    misura("Acceso da",daQuanto(s.acceso_da),s.riavvio?"riavvio necessario":"nessun riavvio in sospeso",null,s.riavvio?"avviso":"");}
   z.append(g);
   for(const x of note){const r=el("div","faccenda");r.append(segno("errore"));r.append(el("div","testo",x));z.append(r);}
   if(s.chi&&s.chi.length){
     const d=el("details");d.open=chiAperto;d.addEventListener("toggle",()=>{chiAperto=d.open;});
-    d.append(el("summary",null,"Chi sta usando il server"));
+    d.append(el("summary",null,"Consumo per contenitore"));
     const t=el("div","chi-usa");t.append(el("span","testa","Contenitore"));t.append(el("span","testa n","Processore"));t.append(el("span","testa n","Memoria"));
     for(const c of s.chi){t.append(el("span",null,c.modulo+(c.parte?" · "+c.parte:"")));
       t.append(el("span","n"+(c.processore>=90?" tanto":""),c.processore+"%"));t.append(el("span","n",c.memoria?MB(c.memoria):"—"));}
-    d.append(t);d.append(el("p","tenue","100% vuol dire un processore intero occupato. È la media dall'ultimo aggiornamento della pagina."));
+    d.append(t);d.append(el("p","tenue","100% corrisponde a un processore interamente occupato. Media dall'ultimo aggiornamento della pagina."));
     z.append(d);}
 }
 
@@ -1028,32 +1028,32 @@ function pannelloAiuto(p){
   const elenco=(k,voci,ordinato)=>{const l=el(ordinato?"ol":"ul");for(const v of voci)l.append(el("li",null,v));k.append(l);};
   const comando=(k,testo)=>{const r=el("div","comando");r.append(el("code",null,testo));r.append(bottoneCopia("Copia",testo));k.append(r);};
   const radice=stato.radice||"/opt/takit-stack", acc=stato.accesso_diretto||{}, porta=acc.porta||19392;
-  let k=carta("Se qualcosa non funziona");
-  elenco(k,["Guarda il Riepilogo: dice quali moduli sono da guardare e se il server è sotto sforzo.",
-    "Apri la pagina del modulo: sotto il nome c'è scritto che cosa non va, in fondo c'è l'ultima operazione.",
-    "Se non basta, nella pagina Sistema premi \"Prepara un rapporto per l'assistenza\", scarica il file e mandalo a chi cura lo stack. Non contiene password."],true);
+  let k=carta("In caso di problemi");
+  elenco(k,["Consultare il Riepilogo: indica quali moduli sono da verificare e se il server è sovraccarico.",
+    "Aprire la pagina del modulo: sotto il nome è indicato il problema, in fondo l'ultima operazione.",
+    "Se non basta: nella pagina Sistema premere \"Prepara un rapporto per l'assistenza\", scaricare il file e inviarlo ai manutentori dello stack. Non contiene password."],true);
   const g=el("div","riga");g.append(pulsante("Vai a Sistema","",()=>vai("sistema",true)));k.append(g);
-  k=carta("Se non riesci a entrare dal login");
-  k.append(el("p",null,"La console ha un secondo accesso, con la password scelta all'installazione. Si apre dall'indirizzo del server, sulla porta "+porta+
-    ": https://indirizzo-del-server:"+porta+"/. Il browser avvisa sul certificato: è previsto."));
-  if(acc.aperto)k.append(el("p",null,"Adesso è aperto."));
-  else{k.append(el("p",null,"Adesso è chiuso. Per riaprirlo serve questo comando nel terminale del server:"));
+  k=carta("Se l'accesso dal login non riesce");
+  k.append(el("p",null,"La console ha un accesso diretto, con la password impostata all'installazione. Si apre dall'indirizzo del server, sulla porta "+porta+
+    ": https://indirizzo-del-server:"+porta+"/. L'avviso del browser sul certificato è previsto."));
+  if(acc.aperto)k.append(el("p",null,"Attualmente è attivo."));
+  else{k.append(el("p",null,"Attualmente è disattivato. Per riattivarlo serve questo comando nel terminale del server:"));
     comando(k,"python3 "+radice+"/console/takit_console.py apri-accesso --impianto "+(stato.impianto||"/etc/takit-stack/impianto.json"));}
   k=carta("Aggiornare");
-  elenco(k,["Quando esce una versione nuova dello stack, compare nel Riepilogo tra le cose da fare, con il pulsante \"Aggiorna\". Quella di un programma (per esempio TAK Portal) prima passa dal controllo di compatibilità con lo stack: parte da solo e non accende nulla. Se è compatibile compare con il pulsante \"Aggiorna\"; se non lo è, compare l'avviso \"nuova versione disponibile, ma non compatibile\", con il motivo, e non si installa. Quando il controllo non basta (una versione principale nuova di Authentik o di Node-RED), il server la prova da solo su una copia, di notte e solo se è libero; \"Prova su una copia\" la fa subito. Non si installa niente da solo.",
-    "Lo stack si aggiorna anche dalla pagina Sistema, \"Aggiorna lo stack all'ultima versione\". Alla fine dice che cosa è cambiato.",
-    "Se l'aggiornamento dice che è cambiata l'installazione di un modulo: nella pagina di quel modulo, \"Aggiorna l'installazione\"."],false);
-  k=carta("Come sono divise le sezioni");
-  elenco(k,["Sistema: quello che fa parte dello stack e c'è sempre. La pagina Sistema riguarda il server e lo stack interi; la sorveglianza e l'accesso al server dal terminale hanno la loro.",
-    "Moduli: quelli necessari perché il sistema funzioni. Si installano con la prima installazione; si possono spegnere, non togliere.",
-    "Moduli aggiuntivi: funzioni in più, posta e backup compresi. Si aggiungono solo se servono, dal \"Catalogo dei moduli\", e si possono togliere: i dati restano sul server."],false);
-  k=carta("Server nuovo: in che ordine installare");
+  elenco(k,["Una nuova versione dello stack compare nel Riepilogo tra le cose da fare, con il pulsante \"Aggiorna\". Quella di un programma (per esempio TAK Portal) passa prima dal controllo di compatibilità con lo stack, che si avvia automaticamente e non avvia nulla. Se è compatibile compare con il pulsante \"Aggiorna\"; altrimenti compare l'avviso \"nuova versione disponibile, ma non compatibile\", con il motivo, e non viene installata. Quando il controllo non basta (una nuova versione principale di Authentik o di Node-RED), il server la prova automaticamente su una copia, di notte e solo se è poco utilizzato; \"Prova su una copia\" la esegue subito. Nulla viene installato automaticamente.",
+    "Lo stack si aggiorna anche dalla pagina Sistema, con \"Aggiorna lo stack all'ultima versione\". Al termine vengono elencate le modifiche.",
+    "Se l'aggiornamento segnala che è cambiata l'installazione di un modulo: nella pagina del modulo, \"Aggiorna l'installazione\"."],false);
+  k=carta("Organizzazione delle sezioni");
+  elenco(k,["Sistema: le parti dello stack sempre presenti. La pagina Sistema riguarda il server e lo stack nel loro insieme; la sorveglianza e l'accesso al server dal terminale hanno una pagina propria.",
+    "Moduli: quelli necessari al funzionamento del sistema. Si installano con la prima installazione; si possono spegnere, non rimuovere.",
+    "Moduli aggiuntivi: funzioni supplementari, posta e backup compresi. Si aggiungono solo se servono, dal \"Catalogo dei moduli\", e si possono rimuovere: i dati restano sul server."],false);
+  k=carta("Server nuovo: ordine di installazione");
   const necessari=stato.moduli.filter(m=>classe(m)==="necessario"&&m.sistema).map(m=>m.nome);
-  k.append(el("p",null,(necessari.length?necessari.join(", ")+". ":"")+"Finché ne manca uno, il Riepilogo mostra l'elenco con il prossimo da installare; la pagina di ogni modulo dice che cosa serve prima."));
-  k=carta("Che cosa fa lo stack da solo");
+  k.append(el("p",null,(necessari.length?necessari.join(", ")+". ":"")+"Finché ne manca uno, il Riepilogo mostra l'elenco con il prossimo da installare; la pagina di ogni modulo ne indica i prerequisiti."));
+  k=carta("Operazioni automatiche dello stack");
   elenco(k,["Ogni 5 minuti controlla che i moduli rispondano.","Alle 3:40 fa il backup, se è attivo.",
-    "Alle 4:30 preme i pulsanti di ogni notte (per esempio il certificato dell'arruolamento).",
-    "Alle 6:20 guarda se ci sono versioni nuove. Non installa mai nulla da solo."],false);
+    "Alle 4:30 esegue le operazioni notturne (per esempio il rinnovo del certificato dell'arruolamento).",
+    "Alle 6:20 verifica se ci sono nuove versioni. Non installa mai nulla automaticamente."],false);
   k=carta("Se la console non si apre affatto");
   k.append(el("p",null,"Dal terminale del server, per portare lo stack all'ultima versione:"));comando(k,"bash "+radice+"/aggiorna.sh");
   k.append(el("p",null,"Per far ripartire la sola console:"));comando(k,"systemctl restart takit-console");
@@ -1065,9 +1065,9 @@ function pannelloAiuto(p){
 function cartelloFermo(p){
   if(!stato.fermo&&!(stato.errori&&stato.errori.length))return;
   const k=el("section","carta"), r=el("div","cartello");k.id="fermo";r.append(segno("errore"));const x=el("div");
-  x.append(el("strong",null,"I pulsanti sono fermi e i moduli non vengono misurati"));
-  x.append(el("span","tenue","La console ha trovato errori nelle schede dei moduli e per prudenza non lancia nulla. I moduli accesi continuano a funzionare: "+
-    "è questa pagina che non li guarda. Se è appena stato aggiornato lo stack, aspetta un paio di minuti; se resta così, il motivo è scritto nel Riepilogo."));
+  x.append(el("strong",null,"Pulsanti disattivati, moduli non controllati"));
+  x.append(el("span","tenue","La console ha rilevato errori nelle schede dei moduli e, per sicurezza, non esegue alcuna operazione. I moduli attivi continuano a funzionare: "+
+    "è questa pagina a non controllarli. Se lo stack è appena stato aggiornato, attendere un paio di minuti; se la situazione non cambia, il motivo è indicato nel Riepilogo."));
   r.append(x);k.append(r);
   const g=el("div","riga");const b=el("button",null,"Vai al Riepilogo");b.type="button";b.addEventListener("click",()=>vai("stato",true));g.append(b);k.append(g);
   p.append(k);
@@ -1082,7 +1082,7 @@ function pannelloAggiuntivi(p){
   const messi=inPiu.filter(x=>inUso(x.m)), pronti=inPiu.filter(x=>siPuoAggiungere(x.m)), futuri=inPiu.filter(x=>!inUso(x.m)&&!siPuoAggiungere(x.m));
   const k=el("section","carta premessa");
   k.append(el("p",null,"Tutti i moduli aggiuntivi: funzioni in più, il sistema si usa anche senza. Uno si aggiunge dalla sua pagina solo quando serve, "+
-    "e dalla stessa pagina si toglie, tra le azioni delicate. Quando lo togli i suoi dati restano sul server."));
+    "e dalla stessa pagina si rimuove, tra le azioni delicate. Dopo la rimozione i dati restano sul server."));
   p.append(k);
   const tessera=x=>{const b=el("button","tessera"+(x.st.tipo==="errore"?" errore":x.st.tipo?"":" spenta"));b.type="button";
     b.append(icona(x.m.icona,"piccola"));b.append(el("b",null,x.m.nome));
@@ -1092,10 +1092,10 @@ function pannelloAggiuntivi(p){
     if(!lista.length){z.append(el("p","tenue",vuoto));p.append(z);return;}
     const g=el("div","griglia");for(const x of lista)g.append(tessera(x));z.append(g);p.append(z);};
   gruppo("In uso su questo server",messi,"Nessuno.");
-  gruppo("Si possono aggiungere",pronti,futuri.length?"Per ora nessun altro: quelli qui sotto non sono ancora pronti.":"Nessun altro.");
+  gruppo("Si possono aggiungere",pronti,futuri.length?"Nessun altro disponibile: quelli qui sotto non sono ancora pronti.":"Nessun altro.");
   if(futuri.length){
     const z=el("section");z.append(el("h2",null,"Non ancora disponibili"));
-    z.append(el("p","tenue","Sono previsti ma non ancora scritti: qui si può solo leggere a che cosa serviranno."));
+    z.append(el("p","tenue","Previsti ma non ancora realizzati: qui è descritto solo il loro scopo."));
     const c=el("div","carta"), g=el("div","gruppo");c.style.marginTop="10px";
     for(const x of futuri)inFila(g,fila(x.m.nome,x.m.descrizione,null,()=>vai(x.m.id,true)));
     c.append(g);z.append(c);p.append(z);
@@ -1111,11 +1111,11 @@ function pannelloAggiuntivi(p){
 const daRifare=m=>!!(m.sistema&&m.sistema.installato&&m.sistema.acceso&&m.sistema.da_rifare&&m.sistema.da_rifare.length);
 function testoDaRifare(m){const s=m.sistema, n=s.da_rifare_quanti||s.da_rifare.length;
   return "Un aggiornamento dello stack ha cambiato "+(n===1?"un file":n+" file")+" con cui si installa ("+
-    s.da_rifare.slice(0,3).join(", ")+(n>3?" e altri":"")+"). Finché non aggiorni l'installazione gira come prima, senza le novità.";}
+    s.da_rifare.slice(0,3).join(", ")+(n>3?" e altri":"")+"). Fino all'aggiornamento dell'installazione funziona come prima, senza le novità.";}
 function faiDaRifare(m){return {nome:"Aggiorna l'installazione",si:"Sì, aggiorna",
   conferma:"Aggiornare l'installazione di "+m.nome+"? "+(m.id==="nucleo-tak"?
-    "Il TAK Server può ripartire: due-cinque minuti in cui i telefoni si scollegano e rientrano da soli. Fallo quando nessuno lo sta usando.":
-    "Può ripartire una volta: qualche secondo."),
+    "Il TAK Server può riavviarsi: per due-cinque minuti i telefoni si scollegano, poi si ricollegano automaticamente. Da eseguire quando nessuno lo sta usando.":
+    "Può riavviarsi una volta: qualche secondo."),
   fai:()=>lancia({modulo:m.id,azione:"sistema-installa"},null,"Aggiorna l'installazione")};}
 /* (12/12/2026, Andrea: "anche il 'cosa cambia in questa versione' mi piace") Prima di premere "Aggiorna": le voci di
    docs/novita.md delle versioni tra quella di questo server e quella nuova, lette dal controllo degli aggiornamenti
@@ -1135,7 +1135,7 @@ function novitaDelloStack(nv){
   return d;
 }
 async function segnaVisto(x){
-  try{await chiedi("/api/visto",{id:x.id,evento:x.evento});}catch(e){ultimoErrore="Non riesco a segnarlo come visto: "+e.message;}
+  try{await chiedi("/api/visto",{id:x.id,evento:x.evento});}catch(e){ultimoErrore="Impossibile segnare come letto: "+e.message;}
   await aggiorna();
 }
 function cosaDaFare(contenitore,c){
@@ -1157,7 +1157,7 @@ function cosaDaFare(contenitore,c){
 
 /* ---- Riepilogo: una riga che dice come va, le cose da fare, poi il quadro dei moduli ---- */
 function pannelloRiepilogo(p){
-  if(stato.in_attesa){const k=el("section","carta");k.append(el("p","tenue","Leggo le schede dei moduli…"));p.append(k);return;}
+  if(stato.in_attesa){const k=el("section","carta");k.append(el("p","tenue","Lettura delle schede dei moduli…"));p.append(k);return;}
   /* il verdetto guarda quello che su questo server c'e' o ci deve essere: un modulo aggiuntivo non installato non conta */
   const stati=stato.moduli.filter(conta).map(m=>({m:m,st:statoModulo(m)}));
   const giu=stati.filter(x=>x.st.tipo==="errore"), bene=stati.filter(x=>x.st.tipo==="ok");
@@ -1166,28 +1166,28 @@ function pannelloRiepilogo(p){
   const altri=stati.length-giu.length-bene.length-mancano.length;
   const gravi=daGuardare().filter(x=>x.tipo==="errore");
   const v=el("section","verdetto "+(stato.errori.length||giu.length||gravi.length?"errore":bene.length&&!mancano.length?"ok":""));const d=el("div","dentro");
-  if(stato.errori.length){d.append(el("strong",null,"Le schede hanno errori: i pulsanti sono fermi"));
-    d.append(el("span","tenue","Vanno sistemate nel repository. Finché ci sono errori la console non lancia nulla."));}
+  if(stato.errori.length){d.append(el("strong",null,"Errori nelle schede: pulsanti disattivati"));
+    d.append(el("span","tenue","Vanno corrette nel repository. Finché ci sono errori la console non esegue alcuna operazione."));}
   else if(giu.length===1){const x=giu[0], come=x.st.testo;
     /* uno solo: lo si chiama per nome, e sotto c'e' il perche' */
-    d.append(el("strong",null,come==="Non risponde"?x.m.nome+" non risponde":come==="Da guardare"?x.m.nome+" è da guardare":x.m.nome+": "+come.charAt(0).toLowerCase()+come.slice(1)));
-    d.append(el("span","tenue",x.st.perche?maiuscola(x.st.perche)+".":"Che cosa fare è scritto qui sotto."));}
-  else if(giu.length){d.append(el("strong",null,giu.length+" moduli da guardare"));
+    d.append(el("strong",null,come==="Non risponde"?x.m.nome+" non risponde":come==="Da verificare"?x.m.nome+" è da verificare":x.m.nome+": "+come.charAt(0).toLowerCase()+come.slice(1)));
+    d.append(el("span","tenue",x.st.perche?maiuscola(x.st.perche)+".":"Le istruzioni sono qui sotto."));}
+  else if(giu.length){d.append(el("strong",null,giu.length+" moduli da verificare"));
     d.append(el("span","tenue",giu.map(x=>x.m.nome).join(", ")+"."));}
   else if(mancano.length){d.append(el("strong",null,mancano.length===1?"Manca un modulo necessario":"Mancano "+mancano.length+" moduli necessari"));
     d.append(el("span","tenue",mancano.map(m=>m.nome).join(", ")+". Qui sotto c'è l'ordine in cui installarli."));}
-  else if(gravi.length){d.append(el("strong",null,"I moduli rispondono, ma il server va guardato"));
+  else if(gravi.length){d.append(el("strong",null,"Moduli attivi, server da verificare"));
     d.append(el("span","tenue",gravi.map(x=>x.nome).join(", ")));}
-  else if(bene.length){d.append(el("strong",null,"Tutto a posto"));
+  else if(bene.length){d.append(el("strong",null,"Tutti i servizi funzionano"));
     d.append(el("span","tenue",(bene.length===1?"Un modulo risponde":bene.length+" moduli rispondono")+". Ultimo controllo "+quando(stato.generato)+"."));}
   else{d.append(el("strong",null,"Nessun modulo acceso"));d.append(el("span","tenue","Lo stack non ha ancora acceso nulla su questo server."));}
   v.append(d);
   const conti=el("div","conti");
   const conto=(n,nome,tipo)=>{const c=el("span","conto");c.append(el("span","spia "+tipo));c.append(el("b",null,String(n)));c.append(nome);conti.append(c);};
   /* solo i conti che dicono qualcosa: uno zero accanto a "tutto a posto" e' rumore */
-  conto(bene.length,"a posto","ok");if(giu.length)conto(giu.length,"da guardare","errore");
+  conto(bene.length,"funzionanti","ok");if(giu.length)conto(giu.length,"da verificare","errore");
   if(mancano.length)conto(mancano.length,"da installare","");
-  if(altri>0)conto(altri,"non misurati","");
+  if(altri>0)conto(altri,"non controllati","");
   /* (11/12/2026) quando va tutto bene i conti ripetono la frase: si vedono solo se c'e' qualcosa da distinguere */
   if(giu.length||mancano.length||altri>0)v.append(conti);
   p.append(v);
@@ -1200,35 +1200,35 @@ function pannelloRiepilogo(p){
     /* (13/12/2026) un fatto gia' successo (un riavvio non chiesto) non si sistema: si segna come visto, per tutti, e
        resta nella pagina Sorveglianza. Prima restava qui per 24 ore */
     cose.push({tipo:x.tipo,titolo:x.nome,dettaglio:x.testo,
-      azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:x.evento?{nome:"Ho visto",fai:()=>segnaVisto(x)}:apri,
+      azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:x.evento?{nome:"Segna come letto",fai:()=>segnaVisto(x)}:apri,
       altra:!a&&x.evento?apri:null});}
-  if(stato.pausa_avvisi&&!stato.pausa_da_sola)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",
-    dettaglio:"Riprendono da soli "+alle(stato.pausa_avvisi)+". La sorveglianza continua a misurare e a riparare.",
-    azione:{nome:"Riaccendi gli avvisi",fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")}});
+  if(stato.pausa_avvisi&&!stato.pausa_da_sola)cose.push({tipo:"avviso",titolo:"Avvisi email sospesi",
+    dettaglio:"Riprendono automaticamente "+alle(stato.pausa_avvisi)+". La sorveglianza continua a controllare e a ripristinare i servizi.",
+    azione:{nome:"Riattiva gli avvisi",fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riattiva gli avvisi")}});
   /* i backup: si fanno, ma se si perde il server si perdono anche loro */
   if(stato.moduli.some(m=>m.id==="copie")){
-    if(stato.backup_solo_qui)cose.push({tipo:"avviso",titolo:"I backup stanno solo su questo server",
-      dettaglio:"Se si rompe il disco, o il server intero, si perdono anche loro. Va impostato un archivio fuori dal server.",
+    if(stato.backup_solo_qui)cose.push({tipo:"avviso",titolo:"Backup presenti solo su questo server",
+      dettaglio:"Un guasto del disco o del server li farebbe perdere. Configurare un archivio esterno.",
       azione:{nome:"Apri Backup",vai:"copie"}});
-    if(stato.chiave_backup)cose.push({tipo:"avviso",titolo:"La chiave dei backup c'è solo su questo server",
-      dettaglio:"Senza, se si perde il server i backup non si riaprono, nemmeno quelli fuori dal server. Va scaricata una volta e conservata altrove.",
+    if(stato.chiave_backup)cose.push({tipo:"avviso",titolo:"Chiave dei backup senza copia esterna",
+      dettaglio:"Senza questa chiave, se il server va perso i backup non si possono aprire, nemmeno quelli esterni. Scaricarla una volta e conservarla altrove.",
       /* si scarica da qui: nella pagina del Backup il pulsante sta tra le azioni delicate, chiuse */
-      azione:{nome:"Scarica la chiave",si:"Sì, scaricala",conferma:"Scaricare la chiave dei backup? Con questa chiave e un backup si leggono utenti, certificati e password dei moduli: va custodita come la password più importante.",
+      azione:{nome:"Scarica la chiave",si:"Sì, scarica",conferma:"Scaricare la chiave dei backup? Con questa chiave e un backup si leggono utenti, certificati e password dei moduli: va custodita come la password più importante.",
         fai:()=>lancia({modulo:"copie",azione:"chiave"},null,"Scarica la chiave dei backup")}});
   }
   /* (24/11/2026) la sorveglianza gira sul server che sorveglia: se il server si spegne o resta senza rete non puo'
      scrivere a nessuno. Finche' non c'e' un servizio fuori che si aspetta di sentirlo, e' una cosa da fare */
   if(stato.campanello&&stato.moduli.some(m=>m.id==="sorveglianza")){
-    if(!stato.campanello.impostato)cose.push({tipo:"avviso",titolo:"Se il server si spegne, nessuno ti avvisa",
-      dettaglio:"La sorveglianza gira su questo server: se si spegne o resta senza rete non può scrivere a nessuno. Serve un allarme da fuori: un servizio esterno che ti scrive quando non lo sente più.",
+    if(!stato.campanello.impostato)cose.push({tipo:"avviso",titolo:"Allarme esterno non configurato",
+      dettaglio:"La sorveglianza funziona su questo server: se il server si spegne o perde la rete, non può inviare avvisi. Serve un allarme esterno: un servizio che invia un avviso quando il server smette di segnalarsi.",
       azione:{nome:"Apri Sorveglianza",vai:"sorveglianza"}});
-    else if(stato.campanello.ultimo==="non raggiunto")cose.push({tipo:"avviso",titolo:"L'allarme da fuori non si raggiunge",
-      dettaglio:"All'ultimo giro di sorveglianza il server non è riuscito a chiamare il servizio esterno. Se continua, il servizio ti scriverà che il server non si sente più.",
-      azione:{nome:"Prova adesso",fai:()=>lancia({modulo:"sorveglianza",azione:"campanello-prova"},null,"Prova l'allarme da fuori")}});
+    else if(stato.campanello.ultimo==="non raggiunto")cose.push({tipo:"avviso",titolo:"Allarme esterno non raggiungibile",
+      dettaglio:"All'ultimo controllo il server non è riuscito a contattare il servizio esterno. Se il problema continua, il servizio avviserà che il server non si segnala più.",
+      azione:{nome:"Prova adesso",fai:()=>lancia({modulo:"sorveglianza",azione:"campanello-prova"},null,"Prova l'allarme esterno")}});
   }
-  if(stato.rimedi_fermi)cose.push({tipo:"avviso",titolo:"I rimedi automatici sono fermi",
-    dettaglio:"La sorveglianza avvisa ma non riavvia nulla da sola: se un modulo si blocca, resta bloccato finché non lo riavvia una persona.",
-    azione:{nome:"Riaccendi i rimedi",fai:()=>lancia({modulo:"sorveglianza",azione:"riaccendi-rimedi"},null,"Riaccendi i rimedi automatici")}});
+  if(stato.rimedi_fermi)cose.push({tipo:"avviso",titolo:"Ripristini automatici disattivati",
+    dettaglio:"La sorveglianza invia avvisi ma non riavvia nulla: un modulo bloccato resta fermo finché non viene riavviato manualmente.",
+    azione:{nome:"Riattiva i ripristini",fai:()=>lancia({modulo:"sorveglianza",azione:"riaccendi-rimedi"},null,"Riattiva i ripristini automatici")}});
   /* (24/11/2026) una versione nuova dello stack non e' un problema: si dice, con il pulsante. Dopo l'aggiornamento la
      console rifa' da sola l'installazione dei moduli cambiati. Quali, qui lo dice il controllo di ogni mattina, che puo'
      essere di ore fa: se tocca il TAK Server lo guarda il pulsante stesso, al momento, e la prima volta si ferma a dirlo
@@ -1236,23 +1236,23 @@ function pannelloRiepilogo(p){
   /* (4/12/2026) il giro "Aggiorna tutto" va avanti un passo alla volta: qui si dice a che punto e'. I suoi passaggi
      non stanno tra le ultime operazioni (takit_console.passaggio_del_giro): ci sta il riepilogo, alla fine */
   if(stato.giro&&!sezioneGiro())cose.push({tipo:"neutro",titolo:"Aggiornamento in corso",
-    dettaglio:"Sta facendo "+stato.giro.sta_facendo+" (partito "+quando(stato.giro.inizio)+"). Va avanti da solo, un passo alla volta: alla fine il riepilogo è la prima delle ultime operazioni, qui sotto."});
+    dettaglio:"Passo in corso: "+stato.giro.sta_facendo+" (avviato "+quando(stato.giro.inizio)+"). Procede automaticamente, un passo alla volta: al termine il resoconto è la prima delle ultime operazioni, qui sotto."});
   if(stato.stack&&stato.stack.nuove>0){const a=delSistema("aggiorna-stack"), n=stato.stack.nuove,
       cambiano=(stato.stack.cambiano||[]).map(id=>stato.moduli.find(m=>m.id===id)).filter(Boolean), nv=stato.stack.novita||{};
-    cose.push({tipo:"neutro",titolo:nv.nuova&&nv.nuova!==nv.adesso?"È uscita la versione "+nv.nuova+" dello stack":"È uscita una versione nuova dello stack",
+    cose.push({tipo:"neutro",titolo:nv.nuova&&nv.nuova!==nv.adesso?"Disponibile la versione "+nv.nuova+" dello stack":"Nuova versione dello stack disponibile",
       dentro:novitaDelloStack(nv),
-      dettaglio:(n===1?"Una modifica":n+" modifiche")+" dopo la versione di questo server. Aggiornando, la console riparte per qualche secondo"+(cambiano.length?
-        " e poi rifà da sola l'installazione di "+eNomi(cambiano.map(m=>m.nome))+".":
-        "; se la versione nuova cambia l'installazione di un modulo, poi la rifà da sola.")+" I dati non vengono toccati.",
+      dettaglio:(n===1?"Una modifica":n+" modifiche")+" rispetto alla versione di questo server. Con l'aggiornamento la console si riavvia per qualche secondo"+(cambiano.length?
+        " e poi ripete automaticamente l'installazione di "+eNomi(cambiano.map(m=>m.nome))+".":
+        "; se la nuova versione modifica l'installazione di un modulo, la ripete automaticamente.")+" I dati non vengono modificati.",
       azione:a?{nome:"Aggiorna",classe:"deciso",fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sistema"}});}
   /* l'installazione che si sta rifacendo da sola, dopo un aggiornamento dello stack: una riga sola, senza pulsanti.
      Quella che resta da rifare senza essere in coda (non e' riuscita, o lo stack e' stato aggiornato prima della
      alfa.39) e' un problema: il modulo gira senza le novita' */
   const inCoda=new Set(stato.rifa_da_solo||[]), siRifanno=stato.moduli.filter(m=>daRifare(m)&&inCoda.has(m.id));
-  if(siRifanno.length)cose.push({tipo:"neutro",titolo:"Si rifà da sola l'installazione di "+eNomi(siRifanno.map(m=>m.nome)),
-    dettaglio:"Lo stack è appena stato aggiornato: la console le rifà una dopo l'altra. Se una non riesce resta qui, con il pulsante per riprovare, e arriva un'email."
-      +(stato.pausa_da_sola?" Intanto la sorveglianza trattiene gli avvisi per posta: i moduli si fermano apposta per qualche minuto.":"")});
-  for(const m of stato.moduli.filter(x=>daRifare(x)&&!inCoda.has(x.id)))cose.push({tipo:"avviso",titolo:m.nome+": va aggiornata l'installazione",
+  if(siRifanno.length)cose.push({tipo:"neutro",titolo:"Reinstallazione automatica di "+eNomi(siRifanno.map(m=>m.nome)),
+    dettaglio:"Lo stack è appena stato aggiornato: la console le ripete una dopo l'altra. Un'installazione non riuscita resta qui, con il pulsante per riprovare, e viene inviata un'email."
+      +(stato.pausa_da_sola?" Nel frattempo la sorveglianza trattiene gli avvisi email: i moduli vengono fermati di proposito per qualche minuto.":"")});
+  for(const m of stato.moduli.filter(x=>daRifare(x)&&!inCoda.has(x.id)))cose.push({tipo:"avviso",titolo:m.nome+": aggiornamento dell'installazione necessario",
     dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});
   /* (23/11/2026) una versione nuova si installa solo se e' compatibile con lo stack: passato il controllo di
      compatibilita', o gia' provata da chi cura lo stack. (24/11) Il controllo e la prova su una copia li fa il server da
@@ -1260,8 +1260,8 @@ function pannelloRiepilogo(p){
      Una versione ancora da controllare, o che stanotte si prova su una copia, si vede solo nella pagina del modulo */
   for(const m of stato.moduli.filter(x=>x.versione&&x.versione.nuova&&eInstallato(x))){const ver=m.versione,c=ver.compatibilita||{},e=esitoDi(ver);
     if(e==="compatibile")
-      cose.push({tipo:"neutro",titolo:m.nome+": è uscita la versione "+ver.ultima,dettaglio:"Installata la "+ver.installata+". È compatibile con lo stack: si aggiorna quando vuoi.",
-        azione:{nome:"Aggiorna",classe:"deciso",si:"Sì, aggiorna",conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Fallo quando nessuno lo sta usando.",
+      cose.push({tipo:"neutro",titolo:m.nome+": disponibile la versione "+ver.ultima,dettaglio:"Installata la "+ver.installata+". Compatibile con lo stack: l'aggiornamento si può eseguire in qualsiasi momento.",
+        azione:{nome:"Aggiorna",classe:"deciso",si:"Sì, aggiorna",conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Da eseguire quando nessuno lo sta usando.",
           fai:()=>lancia({modulo:m.id,azione:"sistema-aggiorna"},null,"Aggiorna alla "+ver.ultima)}});
     else if(e==="non-compatibile")
       cose.push({tipo:"avviso",titolo:m.nome+": nuova versione "+ver.ultima+" disponibile, ma non compatibile",
@@ -1271,15 +1271,15 @@ function pannelloRiepilogo(p){
         dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+"Resta la "+ver.installata+".",azione:{nome:"Apri",vai:m.id}});
     else if(e==="da-verificare"&&(c.rimandata||0)>=NOTTI_PER_DIRLO)
       cose.push({tipo:"avviso",titolo:m.nome+": la prova della "+ver.ultima+" su una copia è rimandata da "+c.rimandata+" notti",
-        dettaglio:(c.rimandata_perche?conMaiuscola(c.rimandata_perche)+". ":"")+"Resta la "+ver.installata+". Si può provare a mano dalla pagina del modulo, quando il server è libero.",
+        dettaglio:(c.rimandata_perche?conMaiuscola(c.rimandata_perche)+". ":"")+"Resta la "+ver.installata+". Si può provare manualmente dalla pagina del modulo, quando il server è poco utilizzato.",
         azione:{nome:"Apri",vai:m.id}});
     else if(e==="da-provare"&&ver.si_prova&&(c.tentativi||0)>=TENTATIVI_PER_DIRLO)
-      cose.push({tipo:"avviso",titolo:m.nome+": il controllo della versione "+ver.ultima+" non riesce",
-        dettaglio:"Non si è potuto fare "+c.tentativi+" volte di fila"+(c.perche?": "+c.perche:"")+". Resta la "+ver.installata+"; si riprova stanotte.",
+      cose.push({tipo:"avviso",titolo:m.nome+": il controllo della versione "+ver.ultima+" non è riuscito",
+        dettaglio:"Non riuscito "+c.tentativi+" volte di seguito"+(c.perche?": "+c.perche:"")+". Resta la "+ver.installata+"; nuovo tentativo stanotte.",
         azione:{nome:"Controlla adesso",fai:()=>lancia({modulo:m.id,azione:"sistema-prova-versione"},null,"Controlla la "+ver.ultima)}});
   }
   if(stato.server&&stato.server.riavvio){const a=delSistema("riavvia-server");
-    cose.push({tipo:"avviso",titolo:"Il server va riavviato",dettaglio:"Un aggiornamento di sicurezza del sistema aspetta un riavvio. Fallo quando nessuno sta usando il TAK Server.",
+    cose.push({tipo:"avviso",titolo:"Riavvio del server necessario",dettaglio:"Un aggiornamento di sicurezza del sistema richiede un riavvio. Da eseguire quando nessuno sta usando il TAK Server.",
       azione:a?{nome:"Riavvia",si:"Sì, riavvia",conferma:a.conferma||"Riavviare il server?",fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sistema"}});}
   /* un pezzo di cui si puo' fare a meno e che non e' in uso: non e' un guasto, ma chi amministra deve sapere che cosa perde */
   for(const m of stato.moduli.filter(x=>x.senza)){const a=m.azioni.find(x=>x.id==="attiva"&&!(x.chiede&&x.chiede.length)&&!x.conferma);
@@ -1287,10 +1287,10 @@ function pannelloRiepilogo(p){
       azione:a?{nome:a.nome,fai:()=>lancia({modulo:m.id,azione:a.id},null,a.nome)}:{nome:"Apri "+m.nome,vai:m.id}});}
   const acc=stato.accesso_diretto;
   /* resta aperto finche' non lo chiude l'amministratore: qui glielo si ricorda, e gli si da' il pulsante */
-  if(acc&&acc.aperto)cose.push({tipo:"avviso",titolo:"Il secondo accesso è ancora aperto",
-    dettaglio:"Si entra anche con la password, dalla porta "+acc.porta+", senza passare dal login. "+(stato.diretto?"Sei entrato proprio da lì: per chiuderlo entra dal login, così sei sicuro di non restare fuori.":"Chiudilo quando il login funziona e non ti serve più."),
-    azione:stato.diretto?null:{nome:"Chiudi",si:"Sì, chiudi",conferma:"Chiudere il secondo accesso? Da quel momento si entra solo dal login. Per riaprirlo serve un comando sul server.",
-      fai:()=>lancia({},"/api/accesso","Chiudi il secondo accesso")}});
+  if(acc&&acc.aperto)cose.push({tipo:"avviso",titolo:"Accesso diretto alla console ancora attivo",
+    dettaglio:"È possibile entrare anche con la password, dalla porta "+acc.porta+", senza passare dal login. "+(stato.diretto?"La sessione attuale usa proprio questo accesso: per disattivarlo entrare dal login, così da non restare esclusi.":"Da disattivare quando il login funziona e non serve più."),
+    azione:stato.diretto?null:{nome:"Disattiva",si:"Sì, disattiva",conferma:"Disattivare l'accesso diretto alla console? Da quel momento si entra solo dal login. Per riattivarlo serve un comando sul server.",
+      fai:()=>lancia({},"/api/accesso","Disattiva l'accesso diretto")}});
   /* (12/12/2026) mentre "Aggiorna tutto" lavora, il suo percorso viene prima di tutto il resto */
   const giro=sezioneGiro()||sezioneGiroFinito();if(giro)p.append(giro);
   /* su un server nuovo la guida viene prima di tutto: e' quello che c'e' da fare adesso */
@@ -1314,8 +1314,8 @@ function pannelloRiepilogo(p){
       anello(st.tipo==="ok"?"ok":st.tipo==="errore"?"errore":"vuoto",m.nome,st.testo,
         st.perche?st.perche+".":ver&&eInstallato(m)?"Versione "+ver.installata+(ver.nuova?", è uscita la "+ver.ultima:""):"",false,m.id);}
     const tak=daAvere.find(m=>m.id==="nucleo-tak"), come=tak?statoModulo(tak).tipo:(rotta?"":"ok");
-    anello(come==="ok"?"fine":"vuoto","Telefoni e gateway",come==="ok"?"Via libera":come==="errore"?"Scollegati":"In attesa",
-      come==="ok"?"Possono collegarsi":come==="errore"?"Si ricollegano da soli appena torna":"Finché la fila non è completa",true,null);
+    anello(come==="ok"?"fine":"vuoto","Telefoni e gateway",come==="ok"?"Operativi":come==="errore"?"Scollegati":"In attesa",
+      come==="ok"?"Possono collegarsi":come==="errore"?"Si ricollegano automaticamente al ripristino":"Finché la fila non è completa",true,null);
     z.append(g);p.append(z);
   }
   if(cose.length&&!stato.errori.length){const z=el("section");z.id="da-fare";z.append(el("h2",null,"Da fare"));
@@ -1326,14 +1326,14 @@ function pannelloRiepilogo(p){
     k.append(el("h2",null,mancano.length===daAvere.length?"Prima installazione":"Moduli necessari da installare"));
     /* (4/12/2026) su un server nuovo i necessari si installano da soli: qui si vede a che punto sono e dove aspettano */
     const daSola=stato.prima_installazione, prossimo=mancano[0];
-    k.append(el("p","tenue",daSola?"Perché il sistema funzioni servono questi moduli. La console li installa da sola, uno alla volta, in quest'ordine. Si ferma solo dove serve una cosa che puoi dare soltanto tu."
-      :"Perché il sistema funzioni servono questi moduli. Si installano uno alla volta, in quest'ordine: ognuno ha bisogno di quelli che lo precedono."));
+    k.append(el("p","tenue",daSola?"Per il funzionamento del sistema servono questi moduli. La console li installa automaticamente, uno alla volta, in quest'ordine, e si ferma solo dove servono dati dell'amministratore."
+      :"Per il funzionamento del sistema servono questi moduli. Si installano uno alla volta, in quest'ordine: ciascuno richiede quelli che lo precedono."));
     const z=el("div","gruppo");
     const delProssimo=()=>{
-      if(!daSola)return ["È il prossimo: apri la sua pagina e premi Installa"+(prossimo.pacchetto&&!prossimo.pacchetto.caricato?". Prima va caricato "+prossimo.pacchetto.nome:""),"avviso"];
-      if(daSola.aspetta===prossimo.id)return ["Aspetta te: apri la sua pagina, "+(daSola.serve||[]).join(", poi "),"avviso"];
-      if(daSola.fermo===prossimo.id)return ["L'installazione non è riuscita e non riprova da sola: apri la sua pagina, guarda l'ultima operazione e premi Installa","errore"];
-      return ["Si sta installando da solo: non serve fare niente","neutro"];};
+      if(!daSola)return ["Il prossimo da installare: aprire la sua pagina e premere Installa"+(prossimo.pacchetto&&!prossimo.pacchetto.caricato?". Prima va caricato "+prossimo.pacchetto.nome:""),"avviso"];
+      if(daSola.aspetta===prossimo.id)return ["In attesa dell'amministratore: aprire la sua pagina, "+(daSola.serve||[]).join(", poi "),"avviso"];
+      if(daSola.fermo===prossimo.id)return ["Installazione non riuscita, senza nuovi tentativi automatici: aprire la sua pagina, leggere l'ultima operazione e premere Installa","errore"];
+      return ["Installazione automatica in corso: nessuna azione richiesta","neutro"];};
     daAvere.forEach((m,i)=>{const fatto=eInstallato(m), suo=m===prossimo?delProssimo():null;
       const sotto=fatto?"Installato":suo?suo[0]:"Dopo "+(m.sistema.mancano.length?m.sistema.mancano.join(", "):prossimo.nome)+(daSola?": parte da solo":"");
       inFila(z,fila((i+1)+". "+m.nome,sotto,segno(fatto?"ok":suo?suo[1]:"neutro"),()=>vai(m.id,true)));});
@@ -1350,10 +1350,10 @@ function pannelloRiepilogo(p){
     const s=el("span","stato");s.append(el("span","spia "+x.st.tipo));s.append(x.st.testo);
     const ver=x.m.versione;
     if(ver&&inUso(x)){const n=el("span","versione"+(ver.nuova?" nuova":""),ver.nuova?ver.installata+" → "+ver.ultima:ver.installata);
-      n.title=!ver.nuova?"Versione installata":{"compatibile":"È uscita la versione "+ver.ultima+", compatibile: si installa dalla pagina del modulo",
-        "non-compatibile":"È uscita la versione "+ver.ultima+", ma non è compatibile con lo stack",
-        "da-verificare":"È uscita la versione "+ver.ultima+": si prova su una copia prima di installarla"}[esitoDi(ver)]
-        ||"È uscita la versione "+ver.ultima+": il controllo di compatibilità non è ancora stato fatto";s.append(n);}
+      n.title=!ver.nuova?"Versione installata":{"compatibile":"Disponibile la versione "+ver.ultima+", compatibile: si installa dalla pagina del modulo",
+        "non-compatibile":"Disponibile la versione "+ver.ultima+", ma non è compatibile con lo stack",
+        "da-verificare":"Disponibile la versione "+ver.ultima+": si prova su una copia prima di installarla"}[esitoDi(ver)]
+        ||"Disponibile la versione "+ver.ultima+": il controllo di compatibilità non è ancora stato fatto";s.append(n);}
     b.append(s);b.addEventListener("click",()=>vai(x.m.id,true));return b;
   };
   const gruppo=(titolo,lista)=>{const z=el("section");z.append(el("h2",null,titolo));const g=el("div","griglia");
@@ -1371,13 +1371,13 @@ function pannelloRiepilogo(p){
     const g=el("div","griglia");for(const x of messi)g.append(tessera(x));
     const b=el("button","tessera altra");b.type="button";const i=el("span","icona piccola","+");i.setAttribute("aria-hidden","true");b.append(i);
     b.append(el("b",null,"Catalogo dei moduli"));
-    b.append(el("span","stato",pronti?(pronti===1?"1 si può aggiungere":pronti+" si possono aggiungere"):"Vedi tutti gli aggiuntivi"));
+    b.append(el("span","stato",pronti?(pronti===1?"1 si può aggiungere":pronti+" si possono aggiungere"):"Mostra tutti i moduli aggiuntivi"));
     b.addEventListener("click",()=>vai("aggiuntivi",true));g.append(b);z.append(g);p.append(z);
   }
   if(!stati.length)p.append(el("p","tenue","Nessun modulo da mostrare."));
   const lista=stato.esiti.slice(0,6);
   const k=elencoChiuso("Ultime operazioni",lista.length,"storia");
-  if(!lista.length)k.append(el("p","tenue","Ancora nessuna. Le operazioni lanciate dai moduli compaiono qui."));
+  if(!lista.length)k.append(el("p","tenue","Nessuna operazione. Le operazioni avviate dai moduli compaiono qui."));
   for(const e of lista){
     const r=el("details","riga-storia");if(!k.querySelector(".riga-storia"))r.classList.add("prima");
     const su=el("summary");su.append(segno(e.codice===0?"ok":"errore"));su.append(el("span","cosa",e.nome||e.tipo));
@@ -1412,38 +1412,38 @@ function cartaControlli(gruppo,titolo,solo){
   const k=el("section","carta"), tutti=(stato.controlli||[]).filter(x=>(x.gruppo||"")===gruppo&&(!solo||x.id===solo));
   const guai=tutti.filter(x=>(x.tipo==="errore"||x.tipo==="avviso")&&!x.visto), resto=tutti.filter(x=>!guai.includes(x));
   k.append(el("h2",null,titolo));
-  if(!tutti.length){k.append(el("p","tenue","Ancora nessun controllo: il primo arriva con il prossimo giro di sorveglianza, entro cinque minuti."));return k;}
+  if(!tutti.length){k.append(el("p","tenue","Nessun controllo ancora eseguito: il primo avviene entro cinque minuti."));return k;}
   const riga=(dove,x)=>{const r=el("div","el");r.append(segno(x.tipo==="ok"?"ok":x.tipo==="errore"?"errore":x.tipo==="avviso"?"avviso":"neutro"));
-    const t=el("span","t");t.append(el("b",null,x.nome+". "));t.append(el("span","tenue",x.testo+(x.visto?" Visto"+(x.visto.da?" da "+x.visto.da:"")+(x.visto.quando?" "+quando(x.visto.quando):"")+".":"")));r.append(t);dove.append(r);};
+    const t=el("span","t");t.append(el("b",null,x.nome+". "));t.append(el("span","tenue",x.testo+(x.visto?" Letto"+(x.visto.da?" da "+x.visto.da:"")+(x.visto.quando?" "+quando(x.visto.quando):"")+".":"")));r.append(t);dove.append(r);};
   const l=el("div","elenco");
   if(guai.length)for(const x of guai)riga(l,x);
-  else{const r=el("div","el");r.append(segno("ok"));r.append(el("span","t",(gruppo?"Niente da sistemare.":"Niente da guardare sul server.")+(stato.controllati?" Ultimo controllo "+quando(stato.controllati)+".":"")));l.append(r);}
+  else{const r=el("div","el");r.append(segno("ok"));r.append(el("span","t",(gruppo?"Nessuna anomalia.":"Nessuna anomalia sul server.")+(stato.controllati?" Ultimo controllo "+quando(stato.controllati)+".":"")));l.append(r);}
   k.append(l);
-  if(resto.length){const d=elencoChiuso(guai.length?"Gli altri controlli":"Che cosa viene controllato",resto.length,"controlli"+gruppo);
+  if(resto.length){const d=elencoChiuso(guai.length?"Altri controlli":"Che cosa viene controllato",resto.length,"controlli"+gruppo);
     const e=el("div","elenco");for(const x of resto)riga(e,x);d.append(e);k.append(d);}
-  if(!gruppo&&stato.pausa_avvisi)k.append(el("p","tenue","Gli avvisi per posta sono sospesi: riprendono da soli "+alle(stato.pausa_avvisi)+"."));
-  if(!gruppo&&stato.rimedi_fermi)k.append(el("p","tenue","I rimedi automatici sono fermi: la sorveglianza avvisa ma non riavvia nulla da sola."));
+  if(!gruppo&&stato.pausa_avvisi)k.append(el("p","tenue","Avvisi email sospesi: riprendono automaticamente "+alle(stato.pausa_avvisi)+"."));
+  if(!gruppo&&stato.rimedi_fermi)k.append(el("p","tenue","Ripristini automatici disattivati: la sorveglianza invia avvisi ma non riavvia nulla."));
   if(!gruppo&&stato.campanello)k.append(el("p","tenue",stato.campanello.impostato?
-    "Allarme da fuori: impostato. "+({"suonato":"All'ultimo giro il servizio esterno ha risposto.","non raggiunto":"All'ultimo giro il servizio esterno non si è raggiunto."}[stato.campanello.ultimo]||"All'ultimo giro non è stato chiamato (un modulo era fermo, o è appena stato impostato)."):
-    "Allarme da fuori: non impostato. Se il server si spegne o resta senza rete, nessuno viene avvisato."));
+    "Allarme esterno: configurato. "+({"suonato":"All'ultimo controllo il servizio esterno ha risposto.","non raggiunto":"All'ultimo controllo il servizio esterno non era raggiungibile."}[stato.campanello.ultimo]||"All'ultimo controllo non è stato contattato (un modulo era fermo, oppure l'allarme è appena stato configurato)."):
+    "Allarme esterno: non configurato. Se il server si spegne o perde la rete, nessuno viene avvisato."));
   return k;
 }
 
 /* ---- pagina di un modulo: tutto quello che mostra viene dalla sua scheda ---- */
-const REGOLA_PASSWORD="Almeno 12 caratteri, senza lettere accentate. Mescola maiuscole, minuscole, cifre o segni; oppure una frase di almeno 20 caratteri.";
+const REGOLA_PASSWORD="Almeno 12 caratteri, senza lettere accentate. Combinare maiuscole, minuscole, cifre o segni, oppure usare una frase di almeno 20 caratteri.";
 const REGOLE_CAMPO={testo:"",nome:"Senza spazi, da 5 a 40 caratteri: lettere, cifre e trattini.",paese:"Due lettere: per l'Italia IT.",
   utente:"Lettere senza accento, cifre, punto, trattino e trattino basso.",
   email:"",indirizzi:"Se sono più di uno, separali con una virgola.",riga:"Scritto di seguito, senza spazi.",
   canali:"Uno o più, separati da una virgola, scritti come nel TAK Server.",
-  certificato:"Incolla il testo da -----BEGIN CERTIFICATE----- a -----END CERTIFICATE----- (anche più di uno), oppure scegli il file (.pem, .crt, .cer)."};
+  certificato:"Incollare il testo da -----BEGIN CERTIFICATE----- a -----END CERTIFICATE----- (anche più di uno), oppure scegliere il file (.pem, .crt, .cer)."};
 /* il campo "certificato" (formato 10): alla console va solo il base64 di ogni certificato, separati da una virgola.
    Una chiave privata non parte mai: chi la incolla per sbaglio lo sa subito, e non lascia la pagina */
 function certificatiDa(testo){
-  if(/PRIVATE KEY/.test(testo))return {errore:"questa è una chiave privata, non un certificato: non va data a nessuno. Serve il file dell'autorità dell'altro server (.pem)."};
+  if(/PRIVATE KEY/.test(testo))return {errore:"questa è una chiave privata, non un certificato: non va condivisa. Serve il file dell'autorità dell'altro server (.pem)."};
   const blocchi=[...testo.matchAll(/-----BEGIN CERTIFICATE-----([\s\S]*?)-----END CERTIFICATE-----/g)].map(x=>x[1].replace(/\s+/g,""));
-  if(!blocchi.length)return {errore:"non trovo nessun certificato: serve il testo da -----BEGIN CERTIFICATE----- a -----END CERTIFICATE-----."};
+  if(!blocchi.length)return {errore:"nessun certificato trovato: serve il testo da -----BEGIN CERTIFICATE----- a -----END CERTIFICATE-----."};
   if(blocchi.length>10)return {errore:"ci sono più di dieci certificati: servono solo quelli dell'autorità."};
-  if(blocchi.some(b=>!/^[A-Za-z0-9+/]+={0,2}$/.test(b)||b.length%4))return {errore:"uno dei certificati non si legge: incollalo di nuovo, tutto intero."};
+  if(blocchi.some(b=>!/^[A-Za-z0-9+/]+={0,2}$/.test(b)||b.length%4))return {errore:"uno dei certificati non è leggibile: incollarlo di nuovo, per intero."};
   return {valore:blocchi.join(",")};
 }
 /* un file scelto dal telefono o dal computer: testo (PEM) com'e', binario (DER) trasformato nel suo testo */
@@ -1459,7 +1459,7 @@ async function testoDelCertificato(file){
 const scritti=new Map();
 /* "Dettagli tecnici" nella scheda di un modulo: chiusi finche' qualcuno non li apre, poi restano come li ha lasciati */
 let tecniciAperti=false, manutenzioneAperta=false;
-const REGOLA_TESTI="Si scrive tutto senza lettere accentate: solo lettere, cifre, spazi, punto e trattino.";
+const REGOLA_TESTI="Solo lettere senza accento, cifre, spazi, punto e trattino.";
 /* i campi che un pulsante chiede: si aprono sotto di lui. Le password si scrivono due volte, partono una volta e non
    restano nella pagina; gli altri campi sono dati che restano, e si ritrovano gia' scritti la volta dopo */
 function apriCampi(zona,m,a,ritorno){
@@ -1478,14 +1478,14 @@ function apriCampi(zona,m,a,ritorno){
     const nuovo=(id,nome,tipo)=>{const l=el("label",null,nome);l.htmlFor=id;const i=el("input");i.id=id;i.type=tipo;
       i.autocomplete=tipo==="password"?"new-password":"off";i.spellcheck=false;f.append(l);f.append(i);return i;};
     if(c.tipo==="password-nuova"){
-      const uno=nuovo(base,c.nome,"password"),due=nuovo(base+"-2","Scrivila di nuovo","password");uno.maxLength=due.maxLength=128;
+      const uno=nuovo(base,c.nome,"password"),due=nuovo(base+"-2","Ripeti la password","password");uno.maxLength=due.maxLength=128;
       coppie.push({c,uno,due});f.append(el("p","tenue",(c.descrizione?c.descrizione+" ":"")+REGOLA_PASSWORD));
     }else if(c.tipo==="certificato"){
       /* un certificato (formato 10): un riquadro dove incollarlo e un pulsante per prenderlo da un file */
       const l=el("label",null,c.nome);l.htmlFor=base;const area=el("textarea");area.id=base;area.spellcheck=false;area.rows=7;
       area.setAttribute("autocapitalize","none");area.setAttribute("autocorrect","off");area.placeholder="-----BEGIN CERTIFICATE-----";
       area.value=scritti.get(base)||"";f.append(l);f.append(area);
-      const riga=el("div","da-file"),scelta=el("input"),bottone=el("button",null,"Prendi da un file");
+      const riga=el("div","da-file"),scelta=el("input"),bottone=el("button",null,"Carica da file");
       scelta.type="file";scelta.accept=".pem,.crt,.cer,.txt";scelta.tabIndex=-1;bottone.type="button";
       const nome=el("span","tenue","");riga.append(bottone);riga.append(nome);riga.append(scelta);f.append(riga);
       bottone.addEventListener("click",()=>scelta.click());
@@ -1511,8 +1511,8 @@ function apriCampi(zona,m,a,ritorno){
       altri.autocapitalize="none";altri.setAttribute("autocorrect","off");altri.value=fuori.join(", ");
       const letto=stato.canali.quando?" (letto "+quando(stato.canali.quando)+")":"";
       f.append(el("p","tenue",((c.descrizione?c.descrizione+" ":"")+"L'elenco viene dai gruppi \"tak_\" del portale"+letto+
-        ". Un gruppo appena creato compare entro cinque minuti: intanto scrivilo qui sopra."+
-        (fuori.length?" Adesso c'è anche "+fuori.map(x=>"\""+x+"\"").join(", ")+", che tra i gruppi del portale non c'è.":"")).trim()));
+        ". Un gruppo appena creato compare entro cinque minuti: nel frattempo si può scrivere qui sopra."+
+        (fuori.length?" Indicato anche "+fuori.map(x=>"\""+x+"\"").join(", ")+", che non esiste tra i gruppi del portale.":"")).trim()));
       scelti.push({c,caselle,altri});
     }else if(c.tipo==="password"){
       /* una password che esiste gia' (formato 7): si scrive una volta, com'e', e non resta nella pagina */
@@ -1527,7 +1527,7 @@ function apriCampi(zona,m,a,ritorno){
       semplici.push({c,i});if(aiuto)f.append(el("p","tenue",aiuto));
     }
   }
-  if(coppie.length||segrete.length){const m1=el("label","mostra"),v=el("input");v.type="checkbox";m1.append(v);m1.append("Mostra quello che scrivo");
+  if(coppie.length||segrete.length){const m1=el("label","mostra"),v=el("input");v.type="checkbox";m1.append(v);m1.append("Mostra il testo digitato");
     v.addEventListener("change",()=>{for(const x of coppie)x.uno.type=x.due.type=v.checked?"text":"password";
       for(const x of segrete)x.i.type=v.checked?"text":"password";});f.append(m1);}
   const sb=el("p","sbaglio");sb.hidden=true;sb.setAttribute("role","alert");f.append(sb);
@@ -1540,17 +1540,17 @@ function apriCampi(zona,m,a,ritorno){
     const campi={};
     for(const x of semplici){
       let v=x.i.value.trim().replace(/\s+/g," ");if(x.c.tipo==="paese")v=v.toUpperCase();
-      if(!v)return sbaglia(x.c.nome+": va scritto.",x.i);
+      if(!v)return sbaglia(x.c.nome+": campo obbligatorio.",x.i);
       x.i.value=v;campi[x.c.id]=v;scritti.set(x.i.id,v);
     }
     for(const x of scelti){
       const visti=new Set(),tutti=[];
       for(const n of [...x.caselle.filter(k=>k.checked).map(k=>k.value),...x.altri.value.split(",").map(s=>s.trim().replace(/\s+/g," ")).filter(Boolean)]){
         if(!visti.has(n.toLowerCase())){visti.add(n.toLowerCase());tutti.push(n);}}
-      if(!tutti.length)return sbaglia(x.c.nome+": segnane almeno uno.",x.caselle[0]);
+      if(!tutti.length)return sbaglia(x.c.nome+": selezionarne almeno uno.",x.caselle[0]);
       if(tutti.length>10)return sbaglia(x.c.nome+": al massimo dieci.",x.caselle[0]);
       const valore=tutti.join(", ");
-      if(valore.length>128)return sbaglia(x.c.nome+": sono troppi per una volta sola, togline qualcuno.",x.caselle[0]);
+      if(valore.length>128)return sbaglia(x.c.nome+": sono troppi per una sola volta, deselezionarne alcuni.",x.caselle[0]);
       campi[x.c.id]=valore;scritti.set(x.altri.id,valore);
     }
     for(const x of certificati){
@@ -1559,12 +1559,12 @@ function apriCampi(zona,m,a,ritorno){
       scritti.set(x.i.id,x.i.value);campi[x.c.id]=letti.valore;
     }
     for(const x of segrete){
-      if(!x.i.value)return sbaglia(x.c.nome+": va scritta.",x.i);
+      if(!x.i.value)return sbaglia(x.c.nome+": campo obbligatorio.",x.i);
       campi[x.c.id]=x.i.value;
     }
     for(const x of coppie){
       if(x.uno.value.length<12)return sbaglia(x.c.nome+": deve avere almeno 12 caratteri.",x.uno);
-      if(x.uno.value!==x.due.value)return sbaglia("Le due scritture non sono uguali: riscrivile.",x.due);
+      if(x.uno.value!==x.due.value)return sbaglia("Le due password non coincidono: inserirle di nuovo.",x.due);
       campi[x.c.id]=x.uno.value;
     }
     vai2.disabled=true;sb.hidden=true;
@@ -1582,7 +1582,7 @@ function apriCampi(zona,m,a,ritorno){
 }
 function filaAzione(contenitore,m,a,classe){
   const zona=el("div","conferma");zona.hidden=true;
-  const b=fila(a.nome,(a.descrizione||"")+(a.ogni_notte?" Lo stack lo fa anche da solo, ogni notte.":""),glifo(glifoDi(a)),()=>{
+  const b=fila(a.nome,(a.descrizione||"")+(a.ogni_notte?" Eseguita anche automaticamente, ogni notte.":""),glifo(glifoDi(a)),()=>{
     if(a.riceve){zonaFile(zona,m,a,b,true);return;}
     if(a.chiede&&a.chiede.length){apriCampi(zona,m,a,b);return;}
     if(!a.conferma){lancia({modulo:m.id,azione:a.id},null,a.nome);return;}
@@ -1605,9 +1605,9 @@ const megabyte=mb=>mb>=1024?String(Math.round(mb/102.4)/10).replace(".",",")+" G
 function caricaFile(m,file,a,dallaGuida){
   const pk=a?a.riceve:m.pacchetto;carico={modulo:m.id,azione:a?a.id:"",nome:file.name,fatto:0,errore:""};
   const fine=testo=>{carico.errore=testo;carico.fatto=-1;disegna(true);};
-  if(!file.name.startsWith(pk.prefisso)||!file.name.endsWith(pk.estensione))return fine("Il nome del file deve iniziare con "+pk.prefisso+" e finire con "+pk.estensione+", come esce da dove l'hai scaricato.");
-  if(!file.size)return fine("Il file è vuoto: non sembra quello giusto.");
-  if(file.size>pk.massimo_mb*1048576)return fine("Il file è più grande di "+megabyte(pk.massimo_mb)+": non sembra quello giusto.");
+  if(!file.name.startsWith(pk.prefisso)||!file.name.endsWith(pk.estensione))return fine("Il nome del file deve iniziare con "+pk.prefisso+" e finire con "+pk.estensione+", così come è stato scaricato.");
+  if(!file.size)return fine("Il file è vuoto: probabilmente non è quello corretto.");
+  if(file.size>pk.massimo_mb*1048576)return fine("Il file è più grande di "+megabyte(pk.massimo_mb)+": probabilmente non è quello corretto.");
   if(FINTO)return fine("Questa è un'anteprima: il file non viene caricato.");
   disegna(true);
   const x=new XMLHttpRequest(),dove=a?"/api/carica?modulo="+encodeURIComponent(m.id)+"&azione="+encodeURIComponent(a.id):"/api/pacchetto?modulo="+encodeURIComponent(m.id);
@@ -1616,8 +1616,8 @@ function caricaFile(m,file,a,dallaGuida){
   x.upload.onprogress=e=>{if(!e.lengthComputable)return;carico.fatto=Math.floor(e.loaded*100/e.total);
     const b=document.getElementById("barra-carico"),t=document.getElementById("testo-carico");
     if(b)b.style.width=carico.fatto+"%";if(t)t.textContent=carico.fatto+"% di "+grande(file.size);};
-  x.onerror=()=>fine("Il caricamento si è interrotto: controlla il collegamento e riprova.");
-  x.onabort=()=>fine("Caricamento interrotto: sul server non è rimasto niente.");
+  x.onerror=()=>fine("Caricamento interrotto: verificare la connessione e riprovare.");
+  x.onabort=()=>fine("Caricamento interrotto: sul server non è rimasto alcun file.");
   carico.ferma=()=>x.abort();
   x.onload=()=>{let d={};try{d=JSON.parse(x.responseText);}catch(e){}
     if(x.status!==200){const t=maiuscola(d.errore||("errore "+x.status));return fine(t+(/[.!?]$/.test(t)?"":"."));}
@@ -1632,13 +1632,13 @@ function bottoneFerma(mio){const g=el("div","riga"),b=el("button",null,"Interrom
 function zonaFile(zona,m,a,ritorno,daMe){
   const r=a.riceve,mio=carico&&carico.modulo===m.id&&carico.azione===a.id?carico:null;
   zona.className="campi";zona.hidden=false;zona.replaceChildren();
-  if(mio&&mio.fatto>=0){zona.append(el("div",null,"Carico "+mio.nome+"…"));
+  if(mio&&mio.fatto>=0){zona.append(el("div",null,"Caricamento di "+mio.nome+"…"));
     const f=el("div","binario"),b=el("div","avanzo");b.id="barra-carico";b.style.width=mio.fatto+"%";f.append(b);zona.append(f);
     const t=el("p","tenue",mio.fatto+"%");t.id="testo-carico";zona.append(t);
-    zona.append(el("p","tenue","Non chiudere questa pagina finché non ha finito."));zona.append(bottoneFerma(mio));return;}
+    zona.append(el("p","tenue","Non chiudere questa pagina fino al termine."));zona.append(bottoneFerma(mio));return;}
   campiAperti=true;
   if(mio&&mio.errore){const n=el("div","nota");n.append(el("strong",null,"File non caricato"));n.append(el("div",null,mio.errore));zona.append(n);}
-  zona.append(el("p","sopra","Scegli "+r.nome+" dal tuo computer: il nome inizia con "+r.prefisso+" e finisce con "+r.estensione+", al massimo "+megabyte(r.massimo_mb)+
+  zona.append(el("p","sopra","Scegli "+r.nome+" dal computer: il nome inizia con "+r.prefisso+" e finisce con "+r.estensione+", al massimo "+megabyte(r.massimo_mb)+
     ". Mentre si carica non chiudere la pagina."));
   /* il browser filtra per l'ultima parte del nome: con ".tar.gz.gpg" qualche sistema non mostrerebbe nessun file */
   const scelta=el("input");scelta.type="file";scelta.accept="."+r.estensione.split(".").pop();scelta.hidden=true;
@@ -1657,12 +1657,12 @@ function cartaGuida(daAvere){
   const g=stato.guida,k=el("section","carta");k.id="prima-installazione";
   const ce=m=>g.installati.includes(m.id)||eInstallato(m), prossimo=daAvere.find(m=>!ce(m));
   k.append(el("h2",null,"Prima installazione"));
-  k.append(el("p","tenue","La console installa da sola tutto quello che serve, un modulo alla volta. A te chiede solo le cose qui sotto: puoi darle subito, una dopo l'altra, anche mentre l'installazione va avanti."));
+  k.append(el("p","tenue","La console installa automaticamente tutto il necessario, un modulo alla volta. All'amministratore servono solo i dati qui sotto: si possono inserire subito, uno dopo l'altro, anche mentre l'installazione procede."));
   const passi=[];
   /* 1. la password di akadmin: scelta nel terminale, qui si dice solo com'e' messa */
   passi.push({chiave:"password",nome:"La password del primo amministratore",
-    fatta:"Scelta nel terminale, durante l'installazione. L'utente si chiama akadmin: con lui entri nel login e in questa console.",
-    disegna:z=>{z.append(el("p","tenue","Non è stata scelta: akadmin ha una password provvisoria che nessuno conosce. Sceglila dal terminale del server, con questo comando:"));
+    fatta:"Impostata nel terminale durante l'installazione. L'utente è akadmin: con questo utente si entra nel login e in questa console.",
+    disegna:z=>{z.append(el("p","tenue","Non è stata impostata: akadmin ha una password provvisoria sconosciuta. Impostarla dal terminale del server con questo comando:"));
       const r=el("div","comando"),testo="sudo python3 "+(stato.radice||"/opt/takit-stack")+"/console/takit_console.py scegli-password --impianto "+(stato.impianto||"/etc/takit-stack/impianto.json");
       r.append(el("code",null,testo));r.append(bottoneCopia("Copia",testo));z.append(r);}});
   for(const m of daAvere){
@@ -1671,8 +1671,8 @@ function cartaGuida(daAvere){
       apri:(zona,b)=>{const scelta=el("input");scelta.type="file";scelta.accept=m.pacchetto.estensione;scelta.hidden=true;
         scelta.addEventListener("change",()=>{if(scelta.files.length)caricaFile(m,scelta.files[0],null,true);});zona.append(scelta);scelta.click();}});
     const domande=(m.sistema&&m.sistema.domande)||[];
-    if(domande.length)passi.push({chiave:"risposte:"+m.id,m,nome:"Scrivi i dati per "+m.nome,
-      sotto:domande.map(d=>d.nome).join(", ")+".",fatta:"Salvati.",bottone:"Scrivi i dati",cambia:"Cambia i dati",
+    if(domande.length)passi.push({chiave:"risposte:"+m.id,m,nome:"Inserisci i dati per "+m.nome,
+      sotto:domande.map(d=>d.nome).join(", ")+".",fatta:"Salvati.",bottone:"Inserisci i dati",cambia:"Cambia i dati",
       apri:(zona,b)=>apriCampi(zona,m,{id:"sistema-risposte",chiede:domande,vai:"Salva i dati",
         manda:c=>chiedi("/api/azione",{modulo:m.id,azione:"sistema-risposte",campi:c})},b)});
   }
@@ -1683,19 +1683,19 @@ function cartaGuida(daAvere){
     const mandato=g.mandati[x.chiave], finito=mandato&&stato.esiti.find(e=>e.id===mandato), rifiutato=!come&&finito&&finito.codice!==0;
     const riga=el("div","fila passo"+(i?"":" prima")),t=el("span","testo"),zona=el("div");zona.hidden=true;
     riga.append(segno(come==="fatta"?"ok":rifiutato||(mio&&mio.errore)?"errore":"avviso"));t.append(el("b",null,(i+1)+". "+x.nome));
-    t.append(el("span","tenue",come==="fatta"?x.fatta:come==="in_coda"?"Ricevuto: lo sistemo appena finisce l'installazione in corso.":(x.sotto||"")));
+    t.append(el("span","tenue",come==="fatta"?x.fatta:come==="in_coda"?"Richiesta registrata: verrà applicata al termine dell'installazione in corso.":(x.sotto||"")));
     riga.append(t);
     if(mio&&mio.fatto>=0){
-      zona.hidden=false;zona.className="campi";zona.append(el("div",null,"Carico "+mio.nome+"…"));
+      zona.hidden=false;zona.className="campi";zona.append(el("div",null,"Caricamento di "+mio.nome+"…"));
       const f=el("div","binario"),b=el("div","avanzo");b.id="barra-carico";b.style.width=mio.fatto+"%";f.append(b);zona.append(f);
       const p2=el("p","tenue",mio.fatto+"%");p2.id="testo-carico";zona.append(p2);
-      zona.append(el("p","tenue","Non chiudere questa pagina finché non ha finito. Intanto l'installazione va avanti."));zona.append(bottoneFerma(mio));
+      zona.append(el("p","tenue","Non chiudere questa pagina fino al termine. Nel frattempo l'installazione prosegue."));zona.append(bottoneFerma(mio));
     }else if(x.apri&&(come===""||(come==="fatta"&&x.cambia&&!ce(x.m)))){
       const b=el("button",come===""&&primoDaFare?"deciso":"",come===""?x.bottone:x.cambia);b.type="button";if(come==="")primoDaFare=false;
       b.addEventListener("click",()=>{zona.replaceChildren();if(x.chiave.startsWith("risposte:"))zona.hidden=false;x.apri(zona,b);});riga.append(b);
       if(mio&&mio.errore){zona.hidden=false;const n=el("div","nota");n.append(el("strong",null,"File non caricato"));n.append(el("div",null,mio.errore));zona.append(n);}
       else if(rifiutato){zona.hidden=false;const n=el("div","nota");n.append(el("strong",null,"Non è andata"));
-        n.append(el("div",null,"Il motivo è nell'ultima operazione di "+x.m.nome+", tra le ultime operazioni in fondo a questa pagina. Poi riprova."));zona.append(n);}
+        n.append(el("div",null,"Il motivo è nell'ultima operazione di "+x.m.nome+", tra le ultime operazioni in fondo a questa pagina. Poi riprovare."));zona.append(n);}
     }else if(x.disegna&&come===""){zona.hidden=false;x.disegna(zona);}
     z1.append(riga);z1.append(zona);});
   k.append(z1);
@@ -1705,13 +1705,13 @@ function cartaGuida(daAvere){
   daAvere.forEach((m,i)=>{const fatto=ce(m);let sotto="Installato",tipo="ok";
     if(!fatto&&m===prossimo){
       const mancanti=passi.map((x,n)=>({x,n})).filter(v=>v.x.m===m&&g.passi[v.x.chiave]!=="fatta").map(v=>v.n+1);
-      if(g.fermo===m.id){sotto="L'installazione non è riuscita e non riprova da sola: apri la sua pagina, leggi l'ultima operazione e premi Installa.";tipo="errore";}
-      else if(mancanti.length){sotto="Aspetta "+(mancanti.length>1?"i passi "+mancanti.join(" e "):"il passo "+mancanti[0])+", qui sopra. Poi parte da solo.";tipo="avviso";}
-      else{sotto="Si sta installando da solo: non serve fare niente.";tipo="neutro";}
-    }else if(!fatto){sotto="Dopo "+prossimo.nome+": parte da solo.";tipo="neutro";}
+      if(g.fermo===m.id){sotto="Installazione non riuscita, senza nuovi tentativi automatici: aprire la sua pagina, leggere l'ultima operazione e premere Installa.";tipo="errore";}
+      else if(mancanti.length){sotto="Aspetta "+(mancanti.length>1?"i passi "+mancanti.join(" e "):"il passo "+mancanti[0])+", qui sopra. Poi si avvia automaticamente.";tipo="avviso";}
+      else{sotto="Installazione automatica in corso: nessuna azione richiesta.";tipo="neutro";}
+    }else if(!fatto){sotto="Dopo "+prossimo.nome+": si avvia automaticamente.";tipo="neutro";}
     inFila(z2,fila(m.nome,sotto,segno(tipo),()=>vai(m.id,true)));});
   k.append(z2);
-  if(!prossimo)k.append(el("p","tenue","I moduli ci sono tutti. Manca solo il passo 1: quando è fatto, questa guida sparisce."));
+  if(!prossimo)k.append(el("p","tenue","Tutti i moduli sono installati. Manca solo il passo 1: una volta completato, questa guida non viene più mostrata."));
   return k;
 }
 function cartaPacchetto(m){
@@ -1722,10 +1722,10 @@ function cartaPacchetto(m){
     const v=(a,b)=>{const e=el("div","el voce2");e.append(el("span",null,a));e.append(el("span","mono",b));l.append(e);};
     v("File",c.nome);v("Grandezza",grande(c.byte));v("Impronta sha256",c.sha256);k.append(l);}
   const mio=carico&&carico.modulo===m.id&&!carico.azione?carico:null;
-  if(mio&&mio.fatto>=0){const z=el("div","gruppo");z.append(el("div",null,"Carico "+mio.nome+"…"));
+  if(mio&&mio.fatto>=0){const z=el("div","gruppo");z.append(el("div",null,"Caricamento di "+mio.nome+"…"));
     const f=el("div","binario"),b=el("div","avanzo");b.id="barra-carico";b.style.width=mio.fatto+"%";f.append(b);z.append(f);
     const t=el("p","tenue",mio.fatto+"%");t.id="testo-carico";z.append(t);
-    z.append(el("p","tenue","Non chiudere questa pagina finché non ha finito."));z.append(bottoneFerma(mio));k.append(z);return k;}
+    z.append(el("p","tenue","Non chiudere questa pagina fino al termine."));z.append(bottoneFerma(mio));k.append(z);return k;}
   if(mio&&mio.errore){const n=el("div","nota");n.append(el("strong",null,"File non caricato"));n.append(el("div",null,mio.errore));k.append(n);}
   const z=el("div","gruppo"),scelta=el("input");z.style.marginTop="14px";scelta.type="file";scelta.accept=pk.estensione;scelta.hidden=true;
   scelta.addEventListener("change",()=>{if(scelta.files.length)caricaFile(m,scelta.files[0]);});
@@ -1768,10 +1768,10 @@ function apriNome(zona,m,i,bottone){
     if(v.endsWith("."+stato.dominio))v=v.slice(0,-stato.dominio.length-1);
     intero.textContent=v?"Diventa: "+v+"."+stato.dominio:"Si scrive solo la parte prima di ."+stato.dominio;};
   inp.addEventListener("input",scrivi);scrivi();f.append(intero);
-  f.append(el("p","tenue","Prima va creato il nome nel DNS, verso questo server, come gli altri. Lo stack lo prova: se non arriva "+
-    "qui o non ottiene il certificato, non cambia nulla. Il nome di adesso resta e porta al nuovo"+
-    (i.nome!==i.valore?" (quello di fabbrica, "+i.valore+", porta sempre alla pagina)":"")+". L'ingresso riparte due volte: qualche secondo senza pagine."));
-  if(m.id==="sistema")f.append(el("p","tenue","È l'indirizzo di questa console: alla fine si apre dal nome nuovo, e il login può chiederti di entrare di nuovo."));
+  f.append(el("p","tenue","Prima occorre creare il nome nel DNS, verso questo server, come gli altri. Lo stack lo verifica: se non punta "+
+    "qui o non ottiene il certificato, non cambia nulla. Il nome attuale resta attivo e rimanda al nuovo"+
+    (i.nome!==i.valore?" (quello originale, "+i.valore+", porta sempre alla pagina)":"")+". L'ingresso si riavvia due volte: qualche secondo senza pagine."));
+  if(m.id==="sistema")f.append(el("p","tenue","È l'indirizzo di questa console: al termine si apre dal nuovo nome, e il login può richiedere un nuovo accesso."));
   const sb=el("p","sbaglio");sb.hidden=true;sb.setAttribute("role","alert");f.append(sb);
   const g=el("div","riga"),vai2=el("button","deciso","Cambia il nome");vai2.type="submit";
   const no=el("button",null,"Annulla");no.type="button";g.append(vai2,no);f.append(g);
@@ -1780,8 +1780,8 @@ function apriNome(zona,m,i,bottone){
     const sbaglia=testo=>{sb.textContent=testo;sb.hidden=false;inp.focus();};
     let v=inp.value.trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/.*$/,"");
     if(v.endsWith("."+stato.dominio))v=v.slice(0,-stato.dominio.length-1);inp.value=v;
-    if(!v)return sbaglia("Scrivi il nome nuovo: solo la parte prima di ."+stato.dominio+".");
-    if(!RE_NOME_PAGINA.test(v))return sbaglia("Da 2 a 40 caratteri tra lettere minuscole senza accento, cifre e trattini: comincia con una lettera, non finisce con un trattino, niente punti.");
+    if(!v)return sbaglia("Inserire il nuovo nome: solo la parte prima di ."+stato.dominio+".");
+    if(!RE_NOME_PAGINA.test(v))return sbaglia("Da 2 a 40 caratteri tra lettere minuscole senza accento, cifre e trattini: deve iniziare con una lettera, non può terminare con un trattino né contenere punti.");
     if(v===i.nome)return sbaglia("La pagina si chiama già così.");
     vai2.disabled=true;sb.hidden=true;
     try{const d=await chiedi("/api/azione",{modulo:"ingresso",azione:"cambia-indirizzo",campi:{pagina:i.valore,nuovo:v}});
@@ -1800,7 +1800,7 @@ function cartaIndirizzi(){
   const pagine=[], porte=[];
   if(stato.dominio)pagine.push({glifo:"mondo",testo:stato.dominio,url:"https://"+stato.dominio+"/",modulo:"Ingresso (Caddy)",
     etichette:[["risponde solo \"ingresso acceso\""]],perche:"È il nome del server senza nient'altro davanti: dice soltanto che l'ingresso è acceso, "+
-    "e serve a controllare che il nome e il certificato funzionano. Non porta a nessuna pagina."});
+    "e serve a verificare che il nome e il certificato funzionino. Non porta a nessuna pagina."});
   for(const m of stato.moduli){
     if(!inUso(m))continue;
     const spento=!!(m.sistema&&m.sistema.installato&&!m.sistema.acceso);
@@ -1818,7 +1818,7 @@ function cartaIndirizzi(){
       if(i.cambiabile&&siCambia){const zona=el("div");zona.hidden=true;
         const b=el("button","piccolo","Cambia");b.type="button";b.disabled=fermi();b.setAttribute("aria-label","Cambia il nome di "+i.mostra);
         b.addEventListener("click",()=>apriNome(zona,m,i,b));o.bottone=b;o.zona=zona;}
-      else o.perche="Il nome resta fisso: "+(i.perche_fisso||"per ora il nome di questa pagina non si cambia dalla console.");
+      else o.perche="Il nome resta fisso: "+(i.perche_fisso||"il nome di questa pagina non è ancora modificabile dalla console.");
       pagine.push(o);
     }
   }
@@ -1843,18 +1843,18 @@ function pannelloModulo(p,m){
     else p.append(c);}
   if(m.id==="sorveglianza"){p.append(cartaControlli("","Controlli del server"));p.append(cartaControlli("sicurezza","Sicurezza del server"));}
   if(m.id==="ingresso")p.append(cartaIndirizzi());
-  if(m.id==="accesso-server"){const c=cartaControlli("sicurezza","Come si entra adesso","accesso");
+  if(m.id==="accesso-server"){const c=cartaControlli("sicurezza","Modalità di accesso attuale","accesso");
     /* finche' si entra con la password, i tre passi per sostituirla: l'ordine conta */
     if((stato.controlli||[]).some(x=>x.id==="accesso"&&x.tipo==="avviso")){const d=el("div","come-si-fa");
-      d.append(el("p",null,"Il modo più semplice: \"Attiva il blocco dei tentativi\". Entri come adesso; chi sbaglia la password 5 volte in 10 minuti non può più provare per un'ora."));
-      d.append(el("p",null,"Il più sicuro: una chiave al posto della password."));const o=el("ol");
-      for(const t of ["\"Crea una chiave per entrare nel server\" e scarica il file.",
-        "Entra una volta nel server con quella chiave: il risultato del pulsante spiega come, dal computer o dal telefono.",
-        "Torna qui: in \"Azioni delicate\", \"Spegni l'accesso con la password\". Lo fa solo se ha visto il tuo ingresso con la chiave."])o.append(el("li",null,t));
+      d.append(el("p",null,"La soluzione più semplice: \"Attiva il blocco dei tentativi\". L'accesso dell'amministratore non cambia; chi sbaglia la password 5 volte in 10 minuti non può riprovare per un'ora."));
+      d.append(el("p",null,"La più sicura: una chiave al posto della password."));const o=el("ol");
+      for(const t of ["\"Crea una chiave per entrare nel server\" e scaricare il file.",
+        "Entrare una volta nel server con quella chiave: il risultato del pulsante spiega come farlo dal computer o dal telefono.",
+        "Tornare qui: in \"Azioni delicate\", \"Disattiva l'accesso con la password\". Viene eseguito solo dopo un accesso riuscito con la chiave."])o.append(el("li",null,t));
       d.append(o);c.append(d);}
     p.append(c);}
   const due=el("div","due");
-  const k=el("section","carta");k.append(el("h2",null,"Cosa puoi fare"));
+  const k=el("section","carta");k.append(el("h2",null,"Azioni"));
   const sis=m.sistema, di=(a,nome)=>()=>lancia({modulo:m.id,azione:"sistema-"+a},null,nome);
   if(sis&&!sis.domande)sis.domande=[];   /* uno stato scritto da una console piu' vecchia non le ha */
   if(sis&&!sis.installato){
@@ -1862,12 +1862,12 @@ function pannelloModulo(p,m){
     const z=el("div","gruppo"), fermo=sis.mancano.length||sis.segreti.length, zona=el("div","campi");zona.hidden=true;
     /* se il modulo fa delle domande, "Installa" le fa prima: si installa solo dopo aver risposto */
     const b=pulsante("Installa "+m.nome,"primo",sis.senza_risposta?()=>apriCampi(zona,m,{id:"sistema-installa",chiede:sis.domande,
-      titolo:"Dati richiesti per l'installazione. Si possono cambiare anche dopo, ma ciò che è già stato creato con questi dati (per esempio i certificati) non cambia da solo.",
+      titolo:"Dati richiesti per l'installazione. Si possono modificare anche in seguito, ma ciò che è già stato creato con questi dati (per esempio i certificati) non cambia automaticamente.",
       vai:"Salva e installa"},b):di("installa","Installa"));if(fermo)b.disabled=true;z.append(b);z.append(zona);
     if(sis.mancano.length)z.append(el("p","tenue","Prima vanno installati: "+sis.mancano.join(", ")+"."));
-    else if(sis.segreti.length)z.append(el("p","tenue","Prima vanno dati questi segreti: "+sis.segreti.join(", ")+"."));
-    else if(sis.senza_risposta)z.append(el("p","tenue","Prima ti chiede "+(sis.domande.length===1?"un dato":sis.domande.length+" dati")+", poi scarica e accende i suoi servizi su questo server."));
-    else z.append(el("p","tenue","Scarica e accende i suoi servizi su questo server. Gli altri moduli non vengono toccati."));
+    else if(sis.segreti.length)z.append(el("p","tenue","Prima occorre fornire questi segreti: "+sis.segreti.join(", ")+"."));
+    else if(sis.senza_risposta)z.append(el("p","tenue","Prima richiede "+(sis.domande.length===1?"un dato":sis.domande.length+" dati")+", poi scarica e avvia i suoi servizi su questo server."));
+    else z.append(el("p","tenue","Scarica e avvia i suoi servizi su questo server. Gli altri moduli non vengono modificati."));
     k.append(z);
   }
   /* i dati chiesti all'installazione si possono rivedere: che cosa succede dopo lo decide il modulo, con i suoi pulsanti */
@@ -1875,19 +1875,19 @@ function pannelloModulo(p,m){
     const b=fila(nome,sotto,glifo("imposta"),()=>apriCampi(zona,m,{id:"sistema-risposte",chiede:sis.domande,vai:"Salva"},b));
     b.disabled=fermi();inFila(dentro,b,true);dentro.append(zona);};
   if(sis&&!sis.installato&&sis.domande.length&&!sis.senza_risposta){
-    const z=el("div","gruppo");rivedi(z,"Cambia i dati scritti per l'installazione","Li salva e basta: l'installazione parte quando premi Installa.");k.append(z);
+    const z=el("div","gruppo");rivedi(z,"Modifica i dati dell'installazione","Salva soltanto i dati: l'installazione inizia premendo Installa.");k.append(z);
   }
   if(sis&&sis.installato&&sis.senza_risposta){
-    const z=el("div","nota");z.append(el("strong",null,"Mancano i dati che si danno all'installazione"));
-    z.append(el("div",null,"Questo modulo è stato installato prima che la console li chiedesse. Scrivili adesso."));
-    const g=el("div","gruppo");rivedi(g,"Scrivi i dati","Non cambia nulla da solo: i dati vengono solo salvati.");z.append(g);k.append(z);
+    const z=el("div","nota");z.append(el("strong",null,"Dati dell'installazione mancanti"));
+    z.append(el("div",null,"Questo modulo è stato installato prima che la console li richiedesse. Inserirli ora."));
+    const g=el("div","gruppo");rivedi(g,"Inserisci i dati","Nessuna modifica automatica: i dati vengono solo salvati.");z.append(g);k.append(z);
   }
   /* un'azione che chiede qualcosa, o che riceve un file, sta sempre in una riga: i suoi campi si aprono li' sotto */
   const chiede=a=>!!(a.chiede&&a.chiede.length)||!!a.riceve;
   /* un pezzo dello stack tra gli aggiuntivi: "attiva" c'e' solo quando non e' in uso, "disattiva" solo quando lo e';
      finche' non e' in uso il pulsante grande e' quello che lo mette in uso */
   const fuori=delloStack(m)&&!inUso(m);
-  /* della sorveglianza si vede "Sospendi gli avvisi" oppure "Riaccendi gli avvisi", secondo come stanno adesso */
+  /* della sorveglianza si vede "Sospendi gli avvisi" oppure "Riattiva gli avvisi", secondo come stanno adesso */
   const azioni=(delloStack(m)?m.azioni.filter(a=>a.id!==(fuori?"disattiva":"attiva")):m.azioni)
     .filter(a=>m.id!=="sorveglianza"||(a.id!==(stato.pausa_avvisi?"pausa":"riprendi")&&a.id!==(stato.rimedi_fermi?"ferma-rimedi":"riaccendi-rimedi")))
     .filter(a=>m.id!=="sorveglianza"||(stato.campanello&&stato.campanello.impostato)||(a.id!=="campanello-prova"&&a.id!=="campanello-togli"))
@@ -1909,34 +1909,34 @@ function pannelloModulo(p,m){
   const altre=azioni.filter(a=>(!a.conferma||inCima(a))&&!grande(a)&&!daSolo(a)&&!inFondo(a)), daSole=azioni.filter(a=>daSolo(a)&&!inFondo(a));
   const strumenti=azioni.filter(a=>!a.conferma&&!grande(a)&&inFondo(a));
   const ver=m.versione;
-  if(fuori)cosaDaFare(k,{tipo:"avviso",titolo:"Non è in uso su questo server.",dettaglio:"È un modulo aggiuntivo: il sistema si usa anche senza. "+(m.senza?m.senza.testo:"")});
+  if(fuori)cosaDaFare(k,{tipo:"avviso",titolo:"Non in uso su questo server",dettaglio:"Modulo aggiuntivo: il sistema funziona anche senza. "+(m.senza?m.senza.testo:"")});
   if(daRifare(m))cosaDaFare(k,(stato.rifa_da_solo||[]).includes(m.id)
-    ?{tipo:"neutro",titolo:"L'installazione si sta rifacendo da sola.",dettaglio:"Lo stack è appena stato aggiornato e ha cambiato i file con cui si installa questo modulo: la console rifà l'installazione, dopo quelle che vengono prima. Se non riesce te lo dice qui, con il pulsante per riprovare, e per email."}
-    :{tipo:"avviso",titolo:"Va aggiornata l'installazione.",dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});
+    ?{tipo:"neutro",titolo:"Reinstallazione automatica in corso",dettaglio:"Lo stack è appena stato aggiornato e ha modificato i file di installazione di questo modulo: la console ripete l'installazione, dopo quelle che la precedono. Un eventuale errore viene segnalato qui, con il pulsante per riprovare, e per email."}
+    :{tipo:"avviso",titolo:"Aggiornamento dell'installazione necessario",dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});
   if(ver&&ver.nuova&&sis&&sis.installato){const c=ver.compatibilita||{},e=esitoDi(ver);
     /* la console avvisa, non installa: decide l'amministratore quando. Il pulsante e' qui in cima, e nel Riepilogo; ma
        solo per una versione compatibile con lo stack (23/11/2026) */
     if(e==="compatibile")
-      cosaDaFare(k,{tipo:"neutro",titolo:"È uscita la versione "+ver.ultima+".",dettaglio:"Installata la "+ver.installata+". Compatibile con lo stack"+(c.quando&&c.perche?": "+c.perche:"")+".",
+      cosaDaFare(k,{tipo:"neutro",titolo:"Disponibile la versione "+ver.ultima,dettaglio:"Installata la "+ver.installata+". Compatibile con lo stack"+(c.quando&&c.perche?": "+c.perche:"")+".",
         azione:{nome:"Aggiorna alla "+ver.ultima,classe:"deciso",si:"Sì, aggiorna",
-          conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Fallo quando nessuno lo sta usando.",fai:di("aggiorna","Aggiorna alla "+ver.ultima)}});
+          conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Da eseguire quando nessuno lo sta usando.",fai:di("aggiorna","Aggiorna alla "+ver.ultima)}});
     else if(e==="non-compatibile")
-      cosaDaFare(k,{tipo:"avviso",titolo:"Nuova versione "+ver.ultima+" disponibile, ma non compatibile.",
+      cosaDaFare(k,{tipo:"avviso",titolo:"Nuova versione "+ver.ultima+" disponibile, ma non compatibile",
         dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+"Resta la "+ver.installata+". Diventerà installabile quando un aggiornamento dello stack la renderà compatibile.",
         azione:ver.si_prova?{nome:"Ricontrolla",fai:di("prova-versione","Controlla la "+ver.ultima)}:null});
     else if(e==="da-verificare")
       cosaDaFare(k,{tipo:ver.a_fondo&&ver.a_fondo.di_notte&&(c.rimandata||0)<NOTTI_PER_DIRLO?"neutro":"avviso",
-        titolo:"È uscita la versione "+ver.ultima+": prima di installarla si prova su una copia.",
+        titolo:"Disponibile la versione "+ver.ultima+": prima dell'installazione si prova su una copia",
         dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")
-          +(ver.a_fondo&&ver.a_fondo.di_notte?provaDiNotte(ver,c)+" Per non aspettare: \"Prova su una copia\"."
-            :ver.a_fondo?"Si prova a mano, con \"Prova su una copia\", in un momento tranquillo."
-            :"La verifica chi cura lo stack: con l'aggiornamento dello stack diventerà installabile.")
+          +(ver.a_fondo&&ver.a_fondo.di_notte?provaDiNotte(ver,c)+" Per non attendere: \"Prova su una copia\"."
+            :ver.a_fondo?"Si prova manualmente, con \"Prova su una copia\", in un momento di basso utilizzo."
+            :"La verificano i manutentori dello stack: con l'aggiornamento dello stack diventerà installabile.")
           +" Resta la "+ver.installata+".",
         azione:ver.a_fondo?provaSuUnaCopia(m,ver,di("prova-a-fondo","Prova la "+ver.ultima+" su una copia")):null});
     else
-      cosaDaFare(k,{tipo:ver.si_prova&&(c.tentativi||0)>=TENTATIVI_PER_DIRLO?"avviso":"neutro",titolo:"È uscita la versione "+ver.ultima+", da controllare.",
-        dettaglio:ver.si_prova?"Il controllo di compatibilità con lo stack non si è ancora potuto fare"+(c.tentativi>1?" ("+c.tentativi+" volte di fila"+(c.perche?": "+c.perche:"")+")":c.perche?" ("+c.perche+")":"")+": si riprova stanotte."
-          :"Per questo modulo il controllo automatico non c'è: si potrà installare quando chi cura lo stack l'avrà provata.",
+      cosaDaFare(k,{tipo:ver.si_prova&&(c.tentativi||0)>=TENTATIVI_PER_DIRLO?"avviso":"neutro",titolo:"Disponibile la versione "+ver.ultima+", da verificare",
+        dettaglio:ver.si_prova?"Il controllo di compatibilità con lo stack non è ancora stato possibile"+(c.tentativi>1?" ("+c.tentativi+" volte di seguito"+(c.perche?": "+c.perche:"")+")":c.perche?" ("+c.perche+")":"")+": nuovo tentativo stanotte."
+          :"Per questo modulo il controllo automatico non è previsto: sarà installabile dopo la verifica dei manutentori dello stack.",
         azione:ver.si_prova?{nome:"Controlla adesso",fai:di("prova-versione","Controlla la "+ver.ultima)}:null});
   }
   for(const a of principali){
@@ -1961,7 +1961,7 @@ function pannelloModulo(p,m){
       const f=el("span","freccia","↗");f.setAttribute("aria-hidden","true");a.append(f);inFila(z,a);}
     k.append(z);
   }
-  if(daSole.length){const x=elencoChiuso("Lo stack lo fa anche da solo",daSole.length,"dasole");
+  if(daSole.length){const x=elencoChiuso("Operazioni automatiche",daSole.length,"dasole");
     x.firstChild.prepend(glifo("notte"));for(const a of daSole)filaAzione(x,m,a);k.append(x);}
   if(strumenti.length){const x=elencoChiuso("Strumenti",strumenti.length,"strumenti");
     x.firstChild.prepend(glifo("attrezzi"));for(const a of strumenti)filaAzione(x,m,a);k.append(x);}
@@ -1975,11 +1975,11 @@ function pannelloModulo(p,m){
     /* si ricorda la scelta di chi la apre; quando la apre la pagina, per un modulo che non risponde, no */
     x.addEventListener("toggle",()=>{if(st.tipo!=="errore")manutenzioneAperta=x.open;});
     const sm=el("summary",null,"Manutenzione");sm.prepend(glifo("attrezzi"));x.append(sm);
-    if(sis.acceso)riga(x,"Riavvia","Spegne e riaccende i suoi servizi. Dura qualche secondo.","riavvia","riavvia");
+    if(sis.acceso)riga(x,"Riavvia","Riavvia i suoi servizi. Dura qualche secondo.","riavvia","riavvia");
     riga(x,"Mostra il registro","Le ultime righe scritte dai suoi servizi.","registro","elenco");
     riga(x,"Mostra solo gli errori","Le righe di errore delle ultime 24 ore, con quante volte si sono ripetute.","errori","attenzione");
-    riga(x,"Aggiorna l'installazione","Rilegge la scheda e riaccende quello che è cambiato.","installa","aggiorna");
-    if(sis.domande.length&&!sis.senza_risposta)rivedi(x,"Cambia i dati scritti all'installazione","Li salva e basta: quello che è già stato creato non cambia da solo.");
+    riga(x,"Aggiorna l'installazione","Rilegge la scheda e riavvia ciò che è cambiato.","installa","aggiorna");
+    if(sis.domande.length&&!sis.senza_risposta)rivedi(x,"Modifica i dati dell'installazione","Salva soltanto i dati: ciò che è già stato creato non cambia automaticamente.");
     k.append(x);
   }
   /* si toglie solo un modulo aggiuntivo: senza uno necessario il sistema non funziona, e quello si spegne e basta */
@@ -1989,17 +1989,17 @@ function pannelloModulo(p,m){
   if(delicate.length||(sis&&sis.installato&&sis.acceso)||siToglie||siCancella){const x=el("details","delicate");x.style.marginTop="8px";
     const sd=el("summary",null,"Azioni delicate");sd.prepend(glifo("attenzione"));x.append(sd);
     for(const a of delicate)filaAzione(x,m,a,"pericolo");
-    if(sis&&sis.installato&&sis.acceso)filaAzione(x,m,{id:"sistema-spegni",nome:"Spegni",descrizione:"Ferma i suoi servizi. I dati restano.",
-      conferma:"Spegnere "+m.nome+"? Chi lo sta usando resta fuori finché non lo riaccendi."},"pericolo");
-    if(siToglie)filaAzione(x,m,{id:"sistema-disinstalla",nome:"Disinstalla",descrizione:"Toglie i suoi servizi da questo server. I suoi dati restano: se lo reinstalli li ritrova.",
-      conferma:"Disinstallare "+m.nome+"? I suoi servizi vengono fermati e tolti"+(m.indirizzi.length?" e il suo indirizzo smette di rispondere":"")+
-        ". I dati restano sul server. Per riaverlo basta premere di nuovo Installa."},"pericolo");
-    if(siCancella)filaAzione(x,m,{id:"sistema-cancella-dati",nome:"Cancella i dati rimasti",
-      descrizione:"Toglie dal server quello che "+m.nome+" ha lasciato quando è stato disinstallato ("+peso(sis.dati_rimasti)+"). Se lo reinstalli, parte da vuoto.",
-      conferma:"Cancellare i dati rimasti di "+m.nome+" ("+peso(sis.dati_rimasti)+")? Non si possono recuperare, se non da un backup fatto quando era installato."},"pericolo");
+    if(sis&&sis.installato&&sis.acceso)filaAzione(x,m,{id:"sistema-spegni",nome:"Spegni",descrizione:"Ferma i suoi servizi. I dati vengono conservati.",
+      conferma:"Spegnere "+m.nome+"? Chi lo sta usando resta escluso fino alla riaccensione."},"pericolo");
+    if(siToglie)filaAzione(x,m,{id:"sistema-disinstalla",nome:"Disinstalla",descrizione:"Rimuove i suoi servizi da questo server. I dati restano e vengono ritrovati con una nuova installazione.",
+      conferma:"Disinstallare "+m.nome+"? I suoi servizi vengono fermati e rimossi"+(m.indirizzi.length?" e il suo indirizzo smette di rispondere":"")+
+        ". I dati restano sul server. Per ripristinarlo è sufficiente premere di nuovo Installa."},"pericolo");
+    if(siCancella)filaAzione(x,m,{id:"sistema-cancella-dati",nome:"Elimina i dati residui",
+      descrizione:"Rimuove dal server ciò che "+m.nome+" ha lasciato quando è stato disinstallato ("+peso(sis.dati_rimasti)+"). Con una nuova installazione riparte senza dati.",
+      conferma:"Eliminare i dati residui di "+m.nome+" ("+peso(sis.dati_rimasti)+")? Non si possono recuperare, se non da un backup fatto quando era installato."},"pericolo");
     k.append(x);}
-  if(!m.azioni.length&&!m.apri&&!sis)k.append(el("p","tenue",m.pacchetto?"Per ora qui c'è solo il file da caricare. Il resto arriva quando il modulo avrà i suoi servizi."
-    :"Questo modulo non ha ancora pulsanti: per ora si può solo guardare la sua scheda."));
+  if(!m.azioni.length&&!m.apri&&!sis)k.append(el("p","tenue",m.pacchetto?"Per ora è disponibile solo il caricamento del file. Le altre funzioni arriveranno con i servizi del modulo."
+    :"Questo modulo non ha ancora azioni: per ora è consultabile solo la sua scheda."));
   due.append(k);
   /* In vista quello che serve a chi amministra: dove risponde, che versione c'e', i dati scritti all'installazione.
      Da dove viene, che cosa finisce nei backup e il resto stanno sotto "Dettagli tecnici", per chi cura lo stack. */
@@ -2007,12 +2007,12 @@ function pannelloModulo(p,m){
   const voce=dove=>(a,b,mono)=>{const e=el("div","el voce2");e.append(el("span",null,a));e.append(el("span",mono?"mono":null,b));dove.append(e);};
   const v=voce(l), vt=voce(tecnici);
   for(const i of m.indirizzi)v(ACCESSI[i.accesso]?"Indirizzo, "+ACCESSI[i.accesso]:"Indirizzo",i.mostra,true);
-  if(ver)v("Versione",ver.installata+(ver.nuova?" (è uscita la "+ver.ultima+({"non-compatibile":", non compatibile","da-verificare":", si prova su una copia","da-provare":", da controllare"}[esitoDi(ver)]||"")+")":ver.ultima?", è l'ultima":""),true);
+  if(ver)v("Versione",ver.installata+(ver.nuova?" (disponibile la "+ver.ultima+({"non-compatibile":", non compatibile","da-verificare":", si prova su una copia","da-provare":", da controllare"}[esitoDi(ver)]||"")+")":ver.ultima?", è l'ultima":""),true);
   if(m.classe&&FAMIGLIE[m.classe])v("Famiglia",FAMIGLIE[m.classe]);
   /* i dati scritti all'installazione si danno una volta: stanno tra i dettagli, e si cambiano dalla Manutenzione */
   if(sis)for(const d of sis.domande)if(d.risposta)vt(d.nome,d.risposta);
   vt("Che cos'è",TIPI[m.tipo]||m.tipo);
-  vt("Da dove viene",m.origine.progetto+", "+(USI[m.origine.uso]||m.origine.uso)+" (licenza "+m.origine.licenza+")");
+  vt("Provenienza",m.origine.progetto+", "+(USI[m.origine.uso]||m.origine.uso)+" (licenza "+m.origine.licenza+")");
   if(m.dati.length)vt("Dati nei backup",m.dati.join(", "));
   if(m.segreti)vt("Segreti",m.segreti===1?"uno":String(m.segreti));
   if(m.estensione)vt("Aggiunto da",'estensione "'+m.estensione+'"');
@@ -2033,8 +2033,8 @@ function disegnaLavoro(){
     r.append(t);k.append(r);
     const b=el("button","piccolo","Ricarica la pagina");b.type="button";b.addEventListener("click",()=>location.reload());
     const riga=el("div","sotto-cartello");
-    if(nuovaConsole){const a=el("a","bottone verso","Apri la console da "+nuovaConsole.replace(/^https:\/\/|\/$/g,""));a.href=nuovaConsole;riga.append(a);
-      t.append(el("span","tenue"," Il nome di questa console sta cambiando: quando ha finito si apre dal nome nuovo."));}
+    if(nuovaConsole){const a=el("a","bottone verso","Aprire la console da "+nuovaConsole.replace(/^https:\/\/|\/$/g,""));a.href=nuovaConsole;riga.append(a);
+      t.append(el("span","tenue"," Il nome di questa console sta cambiando: al termine si apre dal nuovo nome."));}
     riga.append(b);k.append(riga);
     c.replaceChildren(k);return;
   }
@@ -2052,9 +2052,9 @@ function disegnaLavoro(){
     t.append(el("span","tenue","le tappe sono nel Riepilogo"));
     r.append(t);k.append(r);c.replaceChildren(k);return;}
   t.append(el("strong",null,corso?corso.nome:"Sta partendo…"));
-  const sotto=el("span","tenue",corso?("in corso da "):"Parte tra un momento.");
+  const sotto=el("span","tenue",corso?("in corso da "):"Avvio a breve.");
   if(corso){const cron=el("span",null,durata(Date.now()/1000-corso.inizio));cron.id="cronometro";cron.dataset.inizio=corso.inizio;sotto.append(cron);
-    if(corso.utente!==stato.utente)sotto.append(" · chiesto da "+daChi(corso.utente));}
+    if(corso.utente!==stato.utente)sotto.append(" · richiesto da "+daChi(corso.utente));}
   t.append(sotto);r.append(t);k.append(r);
   if(corso&&corso.uscita){const v=el("div");v.id="vivo";
     for(const riga of corso.uscita.split("\n").filter(x=>x.trim()).slice(-4)){
@@ -2082,7 +2082,7 @@ function disegna(forza){
   const nuova=JSON.stringify(senza)+"|"+scheda+"|"+(atteso||"");
   if(!forza&&(nuova===firma||campiAperti)){disegnaServer();return;}
   firma=nuova;campiAperti=false;
-  const chi=FINTO?"Anteprima: i pulsanti non fanno nulla":"Collegato come "+stato.utente;
+  const chi=FINTO?"Anteprima: i pulsanti sono disattivati":"Collegato come "+stato.utente;
   document.getElementById("sotto").textContent=chi;
   /* (12/12/2026, Andrea: "vorrei che il piede seppur fermo occupasse meno spazio possibile", poi "il tema chiaro e
      scuro mettilo su una terza linea, sulla prima linea aggiungi un'indicazione migliore per la versione") tre righe
@@ -2118,7 +2118,7 @@ async function aggiorna(){
         inEvidenza=id;const dove=schedaDi(e);if(dove&&dove!==scheda){scheda=dove;history.replaceState(null,"","#"+encodeURIComponent(scheda));}
         disegna(true);mostraInEvidenza();
       }else if(Date.now()-attesoDa>20000){atteso=null;ricorda(null);
-        if(!ripreso)ultimoErrore="Il lavoro non ha lasciato un risultato: guarda le ultime cose fatte nel Riepilogo.";
+        if(!ripreso)ultimoErrore="L'operazione non ha prodotto un risultato: consultare le ultime operazioni nel Riepilogo.";
         disegna(true);}
     }
     disegna(false);

@@ -141,8 +141,8 @@ class Caricamento(unittest.TestCase):
         cattivi = ((b"non sono uno zip" * 10, "non è un file zip"),
                    (zip_con({"pacco/docker/x": "1", "pacco/tak/x": "1", "pacco/../../etc/passwd": "x"}), "escono dalla loro cartella"),
                    (zip_con({"/etc/passwd": "x", "docker/x": "1", "tak/x": "1"}), "escono dalla loro cartella"),
-                   (zip_con({"pacco/docker/x": "1", "pacco/altro/x": "1"}), "dentro manca tak/"),
-                   (zip_con({"leggimi.txt": "ciao"}), "dentro manca docker/, tak/"))
+                   (zip_con({"pacco/docker/x": "1", "pacco/altro/x": "1"}), "pacchetto corretto: manca tak/"),
+                   (zip_con({"leggimi.txt": "ciao"}), "pacchetto corretto: manca docker/, tak/"))
         for corpo, parola in cattivi:
             with self.subTest(parola=parola):
                 codice, risposta = self.carica(corpo)

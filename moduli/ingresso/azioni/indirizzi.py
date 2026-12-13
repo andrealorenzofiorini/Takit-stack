@@ -253,7 +253,7 @@ def rimetti(imp, nomi_di_prima: Dict[str, str]) -> None:
         avviso(f"non riesco a rimettere i nomi di prima nel file dell'impianto: {e}")
     if motore(imp, "indirizzi"):
         avviso("l'ingresso non è ripartito con gli indirizzi di prima: nella pagina del Sistema premi "
-               "\"Rileggi gli indirizzi dei moduli\"")
+               "\"Aggiorna gli indirizzi dei moduli\"")
     else:
         ok("ingresso e login sono tornati come prima")
 
@@ -372,7 +372,7 @@ def cambia(imp, righe: List[str]) -> int:
     else:
         avviso(f"il nome {ospite} non risponde ancora come dovrebbe ({motivo}): il login di solito ci mette meno di un minuto a "
                "conoscere un nome nuovo. Se tra cinque minuti la pagina non si apre, nella pagina del Sistema premi "
-               "\"Rileggi gli indirizzi dei moduli\"")
+               "\"Aggiorna gli indirizzi dei moduli\"")
     if not torna_di_fabbrica:
         riuscito, motivo = aspetta(di_fabbrica, lambda stato, testo, dove: stato == 308 and dove.startswith(f"https://{ospite}"),
                                    attesa(10))

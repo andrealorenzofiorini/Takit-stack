@@ -11,7 +11,7 @@
     "indirizzo": "",
     "licenza": "AGPL-3.0",
     "uso": "interno",
-    "nota": "Usa la federazione del TAK Server attraverso la sua API, come la sua pagina di amministrazione (guida ufficiale, capitolo 12). Solo accendere e spegnere cambiano CoreConfig.xml, a TAK Server fermo."
+    "nota": "Usa la federazione del TAK Server attraverso la sua API, come la sua pagina di amministrazione (guida ufficiale, capitolo 12). Solo attivazione e disattivazione modificano CoreConfig.xml, a TAK Server fermo."
   },
   "richiede": [
     "nucleo-tak"
@@ -34,18 +34,18 @@
   "azioni": [
     {
       "id": "attiva",
-      "nome": "Accendi la federazione",
-      "descrizione": "Accende la federazione del TAK Server (versione 2, porta 9001). Il TAK Server riparte una volta. Poi si fida solo dei server federati che aggiungi qui: le autorità di questo stesso server vengono tolte dalla federazione.",
+      "nome": "Attiva la federazione",
+      "descrizione": "Attiva la federazione del TAK Server (versione 2, porta 9001). Il TAK Server si riavvia una volta. Da quel momento accetta solo i server federati aggiunti qui: le autorità di questo stesso server vengono rimosse dalla federazione.",
       "file": "azioni/accendi.sh",
       "argomenti": [],
       "evidenza": true,
-      "conferma": "Accendere la federazione? Il TAK Server riparte una volta: due-cinque minuti in cui i telefoni si scollegano e rientrano da soli.",
+      "conferma": "Attivare la federazione? Il TAK Server si riavvia una volta: per due-cinque minuti i telefoni si scollegano, poi si ricollegano automaticamente.",
       "minuti_massimi": 20
     },
     {
       "id": "elenco", "collaudo": true,
       "nome": "Server federati",
-      "descrizione": "Dice quali server federati ci sono, con le loro autorità e i loro canali, e chi è collegato adesso. Dice anche se nel TAK Server qualcosa è stato cambiato dalla sua pagina di amministrazione. Non cambia niente.",
+      "descrizione": "Elenca i server federati, con le loro autorità e i loro canali, e quelli collegati in questo momento. Indica anche se qualcosa è stato modificato dalla pagina di amministrazione del TAK Server. Non modifica nulla.",
       "file": "azioni/elenco.sh",
       "argomenti": [],
       "evidenza": true
@@ -80,7 +80,7 @@
           "id": "autorita",
           "nome": "Autorità dell'altro server",
           "tipo": "certificato",
-          "descrizione": "Il file che ti ha dato il suo amministratore. Con lo stack è \"Dati di questo server per la federazione\"; da un TAK Server senza lo stack, il suo ca.pem."
+          "descrizione": "Il file fornito dal suo amministratore. Con lo stack è \"Dati di questo server per la federazione\"; da un TAK Server senza lo stack, il suo ca.pem."
         },
         {
           "id": "canali",
@@ -100,8 +100,8 @@
     },
     {
       "id": "collegati",
-      "nome": "Collegati a un server federato",
-      "descrizione": "Questo server si collega a un server federato già aggiunto, e riprova da solo ogni 30 secondi se il collegamento cade. Serve solo da una delle due parti: quella che raggiunge l'altra.",
+      "nome": "Avvia il collegamento a un server federato",
+      "descrizione": "Questo server si collega a un server federato già aggiunto e, se il collegamento cade, riprova automaticamente ogni 30 secondi. Serve solo da una delle due parti: quella che raggiunge l'altra.",
       "file": "azioni/collegati.sh",
       "argomenti": [],
       "chiede": [
@@ -123,7 +123,7 @@
     },
     {
       "id": "canali",
-      "nome": "Cambia i canali di un server federato",
+      "nome": "Modifica i canali di un server federato",
       "descrizione": "Cambia i canali condivisi con un server federato, anche se è collegato adesso.",
       "file": "azioni/canali.sh",
       "argomenti": [],
@@ -153,11 +153,11 @@
     },
     {
       "id": "togli",
-      "nome": "Togli un server federato",
+      "nome": "Rimuovi un server federato",
       "descrizione": "La federazione non si fida più della sua autorità, il collegamento si chiude e non si riapre.",
       "file": "azioni/togli.sh",
       "argomenti": [],
-      "conferma": "Togliere il server federato? Da quel momento non riceve e non manda più dati, finché non lo aggiungi di nuovo.",
+      "conferma": "Rimuovere il server federato? Da quel momento non riceve e non invia più dati, finché non viene aggiunto di nuovo.",
       "chiede": [
         {
           "id": "nome",
@@ -170,8 +170,8 @@
     },
     {
       "id": "disattiva",
-      "nome": "Spegni la federazione",
-      "descrizione": "Spegne la federazione: nessun server federato riceve o manda dati. Autorità, canali e collegamenti restano scritti, e ripartono se la riaccendi.",
+      "nome": "Disattiva la federazione",
+      "descrizione": "Disattiva la federazione: nessun server federato riceve o invia dati. Autorità, canali e collegamenti restano registrati e ripartono alla riattivazione.",
       "file": "azioni/spegni.sh",
       "argomenti": [],
       "conferma": "Spegnere la federazione? Il TAK Server riparte (due-cinque minuti) e nessun server federato riceve o manda più dati.",

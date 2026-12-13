@@ -163,7 +163,7 @@ class Impianto:
         self.certificati = "pubblici"    # oppure "interni": vedi CERTIFICATI
         self.collegamento: Optional[dict] = None   # {"relay": "1.2.3.4", "utente": "ubuntu", "porta": 51820} da quando c'e' un relay
         # il codice dal telefono per chi amministra (7/12/2026): acceso se la voce manca; false solo per un guasto,
-        # dal pulsante "Spegni il codice per chi amministra" (strumenti/codice.py)
+        # dal pulsante "Disattiva il codice per gli amministratori" (strumenti/codice.py)
         self.secondo_fattore = True
 
     def p(self, *pezzi: str) -> str:
@@ -593,7 +593,7 @@ def in_uso(s, imp: Impianto, mid: str, installati: Optional[Dict[str, dict]] = N
 
 
 def federazione_accesa(imp: Impianto) -> bool:
-    """La federazione e' accesa su questo server? Lo e' dal pulsante "Accendi la federazione" finche' non la si spegne."""
+    """La federazione e' accesa su questo server? Lo e' dal pulsante "Attiva la federazione" finche' non la si spegne."""
     return isinstance(imp.federazione, dict) and imp.federazione.get("accesa") is True
 
 

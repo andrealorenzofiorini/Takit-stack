@@ -541,7 +541,7 @@ exit {codice}
             pagina = f.read()
         self.assertIn('const esitoDi=ver=>(ver&&ver.compatibilita&&ver.compatibilita.esito)||"compatibile";', pagina)
         self.assertIn('titolo:m.nome+": nuova versione "+ver.ultima+" disponibile, ma non compatibile"', pagina)
-        self.assertIn('titolo:"Nuova versione "+ver.ultima+" disponibile, ma non compatibile."', pagina)
+        self.assertIn('titolo:"Nuova versione "+ver.ultima+" disponibile, ma non compatibile"', pagina)
         self.assertIn('titolo:m.nome+": nuova versione "+ver.ultima+" disponibile, da verificare"', pagina)
         self.assertIn('lancia({modulo:m.id,azione:"sistema-prova-versione"},null,"Controlla la "+ver.ultima)', pagina)
         self.assertIn('azione:ver.a_fondo?provaSuUnaCopia(m,ver,di("prova-a-fondo","Prova la "+ver.ultima+" su una copia")):null', pagina)
@@ -570,15 +570,15 @@ exit {codice}
         self.assertNotIn("da controllare", riepilogo)
         self.assertNotIn("si prova su una copia", riepilogo)
         self.assertNotIn("provaDiNotte", riepilogo)
-        # ci sono, come avviso, il controllo che non riesce due volte di fila e la prova rimandata per tre notti
+        # ci sono, come avviso, il controllo che non riesce due volte di seguito e la prova rimandata per tre notti
         self.assertIn('const TENTATIVI_PER_DIRLO=2, NOTTI_PER_DIRLO=3;', pagina)
         self.assertIn('else if(e==="da-provare"&&ver.si_prova&&(c.tentativi||0)>=TENTATIVI_PER_DIRLO)', riepilogo)
-        self.assertIn('titolo:m.nome+": il controllo della versione "+ver.ultima+" non riesce"', riepilogo)
+        self.assertIn('titolo:m.nome+": il controllo della versione "+ver.ultima+" non è riuscito"', riepilogo)
         self.assertIn('else if(e==="da-verificare"&&(c.rimandata||0)>=NOTTI_PER_DIRLO)', riepilogo)
         self.assertIn('" su una copia è rimandata da "+c.rimandata+" notti"', riepilogo)
         # la versione nuova dello stack non e' un problema
         stack = pagina[pagina.index("if(stato.stack&&stato.stack.nuove>0)"):pagina.index("const inCoda=new Set(")]
-        self.assertIn('cose.push({tipo:"neutro",titolo:nv.nuova&&nv.nuova!==nv.adesso?"È uscita la versione "+nv.nuova+" dello stack":"È uscita una versione nuova dello stack",', stack)
+        self.assertIn('cose.push({tipo:"neutro",titolo:nv.nuova&&nv.nuova!==nv.adesso?"Disponibile la versione "+nv.nuova+" dello stack":"Nuova versione dello stack disponibile",', stack)
         # (12/12/2026) che cosa cambia, prima di premere: le voci delle novita', con il momento del controllo
         self.assertIn("dentro:novitaDelloStack(nv),", stack)
         f = pagina[pagina.index("function novitaDelloStack(nv){"):pagina.index("function cosaDaFare(")]

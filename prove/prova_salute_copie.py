@@ -222,7 +222,7 @@ class Salute(Banco):
         email = self.posta.arrivate[0]
         self.assertIn("To: anna@esempio.org", email)
         self.assertIn("NON RISPONDE: Web", email)
-        self.assertIn("da guardare", email)
+        self.assertIn("da verificare", email)
         self.assertIn("NON RISPONDE: Rete", email)
         self.assertIn("https://admin.esempio.org/", email)
         self.zitto(salute.giro, imp)
@@ -238,8 +238,8 @@ class Salute(Banco):
         codice, _ = self.zitto(salute.giro, imp)
         self.assertEqual(codice, 0)
         self.assertEqual(len(self.posta.arrivate), 2)
-        self.assertIn("Tornato a posto: File", self.posta.arrivate[1])
-        self.assertIn("Adesso risponde tutto.", self.posta.arrivate[1])
+        self.assertIn("Ripristinato: File", self.posta.arrivate[1])
+        self.assertIn("Tutti i moduli rispondono.", self.posta.arrivate[1])
 
     def test_senza_posta_il_giro_lo_dice_ma_non_si_rompe(self):
         imp = self.prepara({"rete": modulo3("rete", controllo={"tipo": "tcp", "bersaglio": "x", "porta": porta_chiusa()})},
@@ -248,7 +248,7 @@ class Salute(Banco):
         codice, testo = self.zitto(salute.giro, imp)
         self.assertEqual(codice, 1)
         # fare a meno della posta e' una scelta, non un guasto: lo si dice senza gridare
-        self.assertIn("avviso non mandato per email: su questo server la posta non è in uso", testo)
+        self.assertIn("avviso non inviato per email: su questo server la posta non è in uso", testo)
         self.assertNotIn("ERRORE: avviso non mandato", testo)
         self.assertEqual(self.zitto(salute.main, ["fresco", "--impianto", self.file_impianto])[0], 0)
 
@@ -288,7 +288,7 @@ class Posta(Banco):
         riuscito, esito = posta.manda(imp, "prova", "testo")
         self.assertFalse(riuscito)
         self.assertIn("mancano nome utente e password del fornitore", esito)
-        self.assertIn("Imposta la posta", esito)                  # dice dove si mettono
+        self.assertIn("Configura la posta", esito)                  # dice dove si mettono
         with open(self.file_impianto) as f:
             d = json.load(f)
         d["posta"]["server"] = "posta.esempio.org"
@@ -457,7 +457,7 @@ class ModuliVeri(Banco):
         self.assertEqual(prova["codice"], 0, prova["uscita"])
         self.assertEqual(len(self.posta.arrivate), 1)
         giro = premi("sorveglianza", "giro", 2)
-        self.assertIn("Giro di sorveglianza", giro["uscita"])
+        self.assertIn("Controllo della sorveglianza", giro["uscita"])
         copia = premi("copie", "copia", 3)
         # dal 20/11/2026 (Node-RED con i suoi dati, CloudTAK fuori dal profilo) i moduli veri dicono tutti dove stanno
         # i loro dati: su un impianto senza moduli installati la copia e' completa

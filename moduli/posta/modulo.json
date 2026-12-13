@@ -3,7 +3,7 @@
   "id": "posta",
   "nome": "Posta di servizio",
   "icona": "busta",
-  "descrizione": "Gli avvisi dello stack mandati direttamente al fornitore di posta, senza passare da altri programmi del server: un modulo che non risponde o torna a posto, un rimedio che lo stack ha premuto da solo, il giro di notte quando ha qualcosa da dire, una copia da guardare, gli aggiornamenti usciti. Con la stessa posta il login manda le email di \"Password dimenticata?\" e il portale le sue (Locate, l'email ai nuovi utenti, le richieste di accesso).",
+  "descrizione": "Gli avvisi dello stack inviati direttamente al fornitore di posta, senza passare da altri programmi del server: un modulo che non risponde o torna a funzionare, un ripristino eseguito automaticamente, le operazioni notturne quando c'è qualcosa da segnalare, un backup da verificare, gli aggiornamenti disponibili. Con la stessa posta il login invia le email di \"Password dimenticata?\" e il portale le sue (Locate, l'email ai nuovi utenti, le richieste di accesso).",
   "tipo": "strumento",
   "stato": "in-lavorazione",
   "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno"},
@@ -17,8 +17,8 @@
   "controllo": {"tipo": "stato", "bersaglio": "ultima email consegnata al fornitore", "file": "controllo/stato.sh"},
   "segreti_forniti": ["POSTA_UTENTE", "POSTA_PASSWORD"],
   "azioni": [
-    {"id": "imposta", "nome": "Imposta la posta",
-     "descrizione": "Dice allo stack da dove e a chi mandare gli avvisi. Prima di salvare manda un'email di prova: se non parte non cambia niente. La usano anche il login (Password dimenticata?) e il portale (le sue email): ne rifà l'installazione da sola, e il login si ferma un paio di minuti.",
+    {"id": "imposta", "nome": "Configura la posta",
+     "descrizione": "Indica allo stack mittente e destinatari degli avvisi. Prima di salvare invia un'email di prova: se l'invio non riesce, non modifica nulla. La usano anche il login (Password dimenticata?) e il portale (le sue email): ne ripete automaticamente l'installazione, e il login si ferma un paio di minuti.",
      "file": "azioni/imposta.sh", "argomenti": [],
      "chiede": [{"id": "server", "nome": "Server del fornitore", "tipo": "testo", "esempio": "smtp-relay.brevo.com",
                  "descrizione": "L'indirizzo a cui si consegna la posta, come lo dà il fornitore."},
@@ -29,13 +29,13 @@
                 {"id": "chiave", "nome": "Password o chiave del fornitore", "tipo": "password",
                  "descrizione": "Quella che il fornitore dà per mandare la posta (in Brevo: una chiave SMTP). Resta tra i segreti del server e non compare nel risultato."},
                 {"id": "mittente", "nome": "Indirizzo che manda", "tipo": "email", "esempio": "avvisi@esempio.org",
-                 "descrizione": "L'indirizzo da cui risultano partiti gli avvisi. Deve essere uno di quelli che il fornitore ti lascia usare."},
+                 "descrizione": "L'indirizzo mittente degli avvisi. Deve essere tra quelli autorizzati dal fornitore."},
                 {"id": "destinatari", "nome": "Chi riceve gli avvisi", "tipo": "indirizzi", "esempio": "tu@esempio.org",
-                 "descrizione": "Chi deve sapere se qualcosa non va."}]},
-    {"id": "prova", "collaudo": true, "nome": "Manda un'email di prova", "descrizione": "La manda a chi riceve gli avvisi, con le impostazioni di adesso, e le mostra.", "file": "azioni/prova.sh", "argomenti": []},
-    {"id": "disattiva", "nome": "Togli la posta",
-     "descrizione": "Lo stack smette di mandare email; nome utente e chiave del fornitore vengono tolti dal server. Anche login e portale smettono: la console ne rifà l'installazione da sola.",
+                 "descrizione": "I destinatari degli avvisi."}]},
+    {"id": "prova", "collaudo": true, "nome": "Invia un'email di prova", "descrizione": "La manda a chi riceve gli avvisi, con le impostazioni di adesso, e le mostra.", "file": "azioni/prova.sh", "argomenti": []},
+    {"id": "disattiva", "nome": "Disattiva la posta",
+     "descrizione": "Lo stack smette di inviare email; nome utente e chiave del fornitore vengono rimossi dal server. Anche login e portale smettono di inviarle: la console ne ripete automaticamente l'installazione.",
      "file": "azioni/togli.sh", "argomenti": [],
-     "conferma": "Togliere la posta? Da quel momento un modulo che si ferma, un backup non riuscito o un certificato che sta per scadere si vedono solo aprendo la console. Per rimetterla vanno riscritti i dati del fornitore."}
+     "conferma": "Disattivare la posta? Da quel momento un modulo fermo, un backup non riuscito o un certificato in scadenza sono visibili solo aprendo la console. Per riattivarla vanno inseriti di nuovo i dati del fornitore."}
   ]
 }

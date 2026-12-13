@@ -383,7 +383,7 @@ class CreaUnaChiave(Banco):
         self.assertIn(impronta(righe[0]), r.stdout)
         self.assertIn("ssh -i PERCORSO-DEL-FILE root@lab.esempio.org", r.stdout)
         self.assertIn(impronta(self.del_server) + " (ED25519)", r.stdout)
-        self.assertIn("\"Spegni l'accesso con la password\"", r.stdout)
+        self.assertIn("\"Disattiva l'accesso con la password\"", r.stdout)
         self.assertNotIn(FRASE_DI_PROVA, r.stdout)
 
     def test_le_chiavi_che_ci_sono_restano_come_sono(self):
@@ -603,7 +603,7 @@ class BloccoDeiTentativi(Banco):
         self.assertIn("fail2ban non c'è: lo installo", r.stdout)
         self.assertIn("✔ acceso: chi sbaglia la password 5 volte in 10 minuti non può più provare per un'ora", r.stdout)
         self.assertIn("Blocca solo la porta di ssh (22): la console resta raggiungibile", r.stdout)
-        self.assertIn("\"Togli tutti i blocchi\"", r.stdout)
+        self.assertIn("\"Rimuovi tutti i blocchi\"", r.stdout)
         installa = [c for c in self.chiamate("apt-get") if "install" in c][0]
         self.assertIn("fail2ban", installa)
         self.assertIn("python3-systemd", installa)
@@ -739,8 +739,8 @@ class LaPagina(unittest.TestCase):
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             t = f.read()
         self.assertIn("vai:x.pagina&&stato.moduli.some(m=>m.id===x.pagina)?x.pagina:\"sorveglianza\"", t)
-        self.assertIn("if(m.id===\"accesso-server\"){const c=cartaControlli(\"sicurezza\",\"Come si entra adesso\",\"accesso\");", t)
-        self.assertIn("Il modo più semplice: \\\"Attiva il blocco dei tentativi\\\"", t)
+        self.assertIn("if(m.id===\"accesso-server\"){const c=cartaControlli(\"sicurezza\",\"Modalità di accesso attuale\",\"accesso\");", t)
+        self.assertIn("La soluzione più semplice: \\\"Attiva il blocco dei tentativi\\\"", t)
         for profilo in ("centrale", "campo"):
             with open(os.path.join(RADICE, "profili", profilo + ".json"), encoding="utf-8") as f:
                 self.assertIn("accesso-server", json.load(f)["moduli"])

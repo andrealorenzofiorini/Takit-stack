@@ -5,9 +5,9 @@ Andrea, scegliendo che cosa prendere da infra-TAK: il secondo fattore "Si', per 
 lo chiede con i due file che scrive il motore (motore.blueprint_del_codice, motore.blueprint_dei_tentativi); qui ci
 sono i pulsanti della pagina del login che servono quando qualcosa va storto, e il racconto di com'e' messo:
 
-  togli      "Togli il codice di un utente": via tutti i suoi secondi fattori (telefono perso o cambiato). Al
+  togli      "Rimuovi il codice di un utente": via tutti i suoi secondi fattori (telefono perso o cambiato). Al
              prossimo accesso, se amministra, il login gliene fa configurare uno nuovo. Il nome arriva sull'ingresso.
-  spegni     "Spegni il codice per chi amministra": solo per un guasto. Scrive "secondo_fattore": false nel file
+  spegni     "Disattiva il codice per gli amministratori": solo per un guasto. Scrive "secondo_fattore": false nel file
              dell'impianto e riscrive i file del login: Authentik li applica da solo (da pochi secondi a tre minuti).
   riaccendi  il contrario.
   racconta   la parte "Codice per chi amministra" del risultato dell'installazione del login: chi amministra, e chi
@@ -91,7 +91,7 @@ def nel_login(imp: Impianto, codice: str, **ambiente) -> Optional[dict]:
 
 def togli(imp: Impianto, righe: List[str]) -> int:
     chi = (righe[0] if righe else "").strip()
-    print("== Togli il codice di un utente")
+    print("== Rimuovi il codice di un utente")
     if not RE_CHI.match(chi):
         print("ERRORE: scrivi il nome utente (o l'indirizzo email) come lo usa per entrare: lettere, numeri, . _ - @ +.")
         return 2
@@ -136,7 +136,7 @@ def cambia(imp: Impianto, acceso: bool) -> int:
         print("  Il login lo applica da solo: può metterci fino a tre minuti, e fino ad allora si entra ancora senza codice.")
     else:
         print("✔ Spento: chi amministra e non ha un codice entra con la sola password. Il login lo applica da solo, in pochi")
-        print("  secondi. Chi ha già un codice lo dà comunque: se non funziona, \"Togli il codice di un utente\".")
+        print("  secondi. Chi ha già un codice lo dà comunque: se non funziona, \"Rimuovi il codice di un utente\".")
         print("! Riaccendilo appena il guasto è passato: la console può fare tutto, anche cancellare.")
     return 0
 
@@ -161,7 +161,7 @@ def racconta(imp: Impianto) -> int:
     elif voluto:
         print("! il login non ha ancora applicato il codice per chi amministra: lo fa da solo, ricontrolla tra qualche minuto")
     else:
-        print("! il codice per chi amministra è spento (pulsante \"Riaccendi il codice per chi amministra\")"
+        print("! il codice per chi amministra è spento (pulsante \"Riattiva il codice per gli amministratori\")"
               + ("; il login non l'ha ancora tolto, lo fa da solo" if d.get("codice") else ""))
     for nome, ha in d.get("chi") or []:
         if ha:

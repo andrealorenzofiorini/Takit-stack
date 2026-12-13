@@ -6,7 +6,7 @@ legge il codice segreto mostrato dal QR, si calcolano i codici a sei cifre come 
     sudo python3 prove/secondo_fattore.py primo      akadmin deve configurare il codice, poi entra solo con il codice;
                                                      un utente che non amministra entra con la sola password; dopo cinque
                                                      password sbagliate quell'utente si ferma, akadmin no
-    sudo python3 prove/secondo_fattore.py di-nuovo   dopo "Togli il codice di un utente": akadmin lo riconfigura
+    sudo python3 prove/secondo_fattore.py di-nuovo   dopo "Rimuovi il codice di un utente": akadmin lo riconfigura
     sudo python3 prove/secondo_fattore.py spento     dopo "Spegni" e "Togli": akadmin entra con la sola password
     sudo python3 prove/secondo_fattore.py riacceso   dopo "Riaccendi": il login richiede di nuovo il codice
 

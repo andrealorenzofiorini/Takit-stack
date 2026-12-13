@@ -2,7 +2,7 @@
   "formato": 16,
   "id": "collegamento",
   "nome": "Collegamento",
-  "descrizione": "Rende raggiungibile da internet una macchina che da sola non lo è: dietro un router, dietro Starlink, dietro la rete di un operatore cellulare, o che si sposta. La macchina apre un tunnel cifrato verso un relay, una macchinetta in affitto con un indirizzo pubblico fisso, che le gira tutto quello che arriva. Dove c'è già un indirizzo pubblico non serve.",
+  "descrizione": "Rende raggiungibile da internet una macchina che altrimenti non lo è: dietro un router, dietro Starlink, dietro la rete di un operatore cellulare, oppure in movimento. La macchina apre un tunnel cifrato verso un relay, un piccolo server in affitto con un indirizzo pubblico fisso, che le inoltra tutto il traffico in arrivo. Non serve dove c'è già un indirizzo pubblico.",
   "tipo": "strumento",
   "stato": "in-lavorazione",
   "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno"},
@@ -16,31 +16,31 @@
   "controllo": {"tipo": "stato", "bersaglio": "tunnel verso il relay", "file": "controllo/stato.sh"},
   "azioni": [
     {"id": "misura", "nome": "Misura la rete",
-     "descrizione": "Dice che rete c'è intorno a questa macchina e che cosa conviene fare: indirizzo pubblico suo, un router, due router di fila, la rete di un operatore. Guarda con che indirizzo esce e i primi salti verso internet. Non cambia nulla. Va rifatta a ogni rete nuova.",
+     "descrizione": "Indica il tipo di rete intorno a questa macchina e la soluzione consigliata: indirizzo pubblico proprio, un router, due router in cascata, la rete di un operatore. Verifica l'indirizzo di uscita e i primi passaggi verso internet. Non modifica nulla. Da ripetere a ogni cambio di rete.",
      "file": "azioni/misura.sh", "argomenti": [], "evidenza": true},
     {"id": "chiave", "nome": "Prepara la chiave per il relay",
      "descrizione": "Mostra la chiave pubblica con cui lo stack entrerà nel relay. Si incolla dal fornitore, nel campo \"chiave SSH\", quando si crea la macchina del relay. La chiave privata non esce da questa macchina.",
      "file": "azioni/chiave.sh", "argomenti": []},
     {"id": "attiva", "nome": "Collega il relay",
-     "descrizione": "Entra nel relay, lo prepara (tunnel cifrato e porte dello stack girate verso questa macchina) e apre il tunnel da qui. Si può ripetere: rifà le regole sul relay, per esempio dopo aver installato un modulo con una porta nuova.",
+     "descrizione": "Accede al relay, lo prepara (tunnel cifrato e porte dello stack inoltrate verso questa macchina) e apre il tunnel da qui. Si può ripetere: riscrive le regole sul relay, per esempio dopo l'installazione di un modulo con una nuova porta.",
      "file": "azioni/collega.sh", "argomenti": [],
      "chiede": [
        {"id": "relay", "nome": "Indirizzo del relay", "tipo": "riga", "esempio": "203.0.113.7",
         "descrizione": "L'indirizzo pubblico della macchina del relay, come lo mostra il fornitore: quattro numeri."},
        {"id": "utente", "nome": "Utente del relay", "tipo": "riga", "esempio": "ubuntu",
-        "descrizione": "Il nome con cui si entra nel relay. Sulle macchine Ubuntu di solito ubuntu; su altre root."},
+        "descrizione": "Il nome utente per accedere al relay. Sulle macchine Ubuntu di solito ubuntu; sulle altre root."},
        {"id": "porta", "nome": "Porta del tunnel", "tipo": "riga", "esempio": "51820",
         "descrizione": "51820 va bene quasi sempre, anche sulle reti cellulari. 443 solo se la rete lascia passare solo quella."}
      ]},
     {"id": "aggiorna", "nome": "Aggiorna il relay",
-     "descrizione": "Ridice al relay quali porte girare e rifà le sue regole, senza toccare le chiavi e senza spegnere il tunnel. Lo stack lo fa da solo dopo aver installato o tolto un modulo e dopo un aggiornamento: a mano serve se il relay è stato riavviato o non era raggiungibile in quel momento.",
+     "descrizione": "Comunica di nuovo al relay le porte da inoltrare e ne riscrive le regole, senza modificare le chiavi né fermare il tunnel. Lo stack lo fa automaticamente dopo l'installazione o la rimozione di un modulo e dopo un aggiornamento: manualmente serve se il relay è stato riavviato o non era raggiungibile.",
      "file": "azioni/aggiorna.sh", "argomenti": []},
-    {"id": "prova", "nome": "Prova le porte da fuori",
+    {"id": "prova", "nome": "Prova le porte dall'esterno",
      "descrizione": "Una riga per ogni porta dello stack: con un relay ci si collega al suo indirizzo pubblico, cioè si fa la strada dei telefoni. Dice anche se su questa macchina qualcuno ascolta. Non cambia nulla.",
      "file": "azioni/prova.sh", "argomenti": []},
     {"id": "disattiva", "nome": "Scollega il relay",
      "descrizione": "Spegne il tunnel su questa macchina. Il relay resta com'è dal fornitore.",
      "file": "azioni/scollega.sh", "argomenti": [],
-     "conferma": "Scollegare il relay? Da fuori questa macchina non si raggiunge più, finché non la ricolleghi o non cambi i nomi del dominio."}
+     "conferma": "Scollegare il relay? Dall'esterno questa macchina non è più raggiungibile, finché non viene ricollegata o non vengono cambiati i nomi del dominio."}
   ]
 }

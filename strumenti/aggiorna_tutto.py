@@ -5,14 +5,14 @@ aggiornamenti e' un po' macchinoso").
 Non fa niente di suo: mette in coda, uno dopo l'altro, gli stessi pulsanti che si premerebbero a mano, e prima di
 passare al successivo guarda com'e' andato quello di prima.
 
-  1. Backup: "Fai un backup adesso", se i backup sono attivi. Se non riesce ci si ferma: niente aggiornamenti senza
+  1. Backup: "Esegui un backup ora", se i backup sono attivi. Se non riesce ci si ferma: niente aggiornamenti senza
      una copia.
   2. Sistema: "Aggiorna lo stack all'ultima versione". Se la versione nuova cambia come e' installato un modulo, la
      console ne rifa' da sola l'installazione (lo fa gia' dal 24/11/2026): si aspetta che abbia finito.
   3. Sistema: "Controlla gli aggiornamenti", che fa anche il controllo di compatibilita' delle versioni nuove.
   4. Per ogni modulo con una versione nuova e compatibile: "Aggiorna alla versione nuova". Quelle non compatibili non
      si toccano, e il riepilogo dice perche'.
-  5. Sistema: "Fai il collaudo del server".
+  5. Sistema: "Esegui il collaudo del server".
   6. Il riepilogo: una riga per ogni cosa fatta.
 
 Tra un passo e l'altro questo programma finisce e si rimette in coda da solo, in fondo: chi lavora per la console fa una
@@ -207,7 +207,7 @@ def main(argomenti=None) -> int:
         stato = {"inizio": int(time.time()), "fase": "backup", "passi": [], "avvisi": [], "giri": 0}
         print("== Aggiorna tutto")
         if "copie" in s.moduli and in_uso(s, imp, "copie") and ha_il_pulsante(s, "copie", "copia"):
-            passo("Backup prima di cominciare", "copie", "copia")
+            passo("Backup preliminare", "copie", "copia")
             print("  1. un backup, prima di toccare qualcosa")
         else:
             stato["avvisi"].append("i backup non sono attivi: ho aggiornato senza una copia fatta prima (pagina Backup, \"Attiva i backup\")")
@@ -237,7 +237,7 @@ def main(argomenti=None) -> int:
             console.togli(file)
             print("== In breve")
             print("ERRORE: il backup non è riuscito, quindi non ho aggiornato niente" + (f": {in_breve(fatto)}" if in_breve(fatto) else ".")
-                  + "\n  Guarda il risultato di \"Fai un backup adesso\" tra le ultime operazioni, sistema quello, e premi di nuovo \"Aggiorna tutto\".")
+                  + "\n  Guarda il risultato di \"Esegui un backup ora\" tra le ultime operazioni, sistema quello, e premi di nuovo \"Aggiorna tutto\".")
             return 1
         passo("Aggiornamento dello stack", "sistema", "aggiorna-stack")
         return avanti("stack", ("✔ Backup fatto. " if fatto else "") + "Adesso aggiorno lo stack.")

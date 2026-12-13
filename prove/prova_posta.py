@@ -152,10 +152,10 @@ class Impostazione(banco.Banco):
     def test_finche_non_e_impostata_il_controllo_dice_che_cosa_premere(self):
         codice, detto = self.zitto(posta.main, ["stato", "--impianto", self.file_impianto])
         self.assertEqual(codice, 1)
-        self.assertIn("Imposta la posta", detto)
+        self.assertIn("Configura la posta", detto)
         riuscito, esito = posta.manda(self.imp, "prova", "testo")
         self.assertFalse(riuscito)
-        self.assertIn("Imposta la posta", esito)
+        self.assertIn("Configura la posta", esito)
 
 
 class FornitoreCifrato(socketserver.ThreadingTCPServer):
@@ -401,7 +401,7 @@ class LettereDelloStack(banco.Banco):
     def setUp(self):
         self.imp = self.prepara({"uno": banco.modulo3("uno")})
 
-    def esito(self, utente=c.UTENTE_DI_GUARDIA, codice=0, uscita=None, nome="Login unico (Authentik): Fai ripartire l'elenco di utenti e gruppi"):
+    def esito(self, utente=c.UTENTE_DI_GUARDIA, codice=0, uscita=None, nome="Login unico (Authentik): Riavvia l'elenco di utenti e gruppi"):
         if uscita is None:
             uscita = ("== Riavvio dell'elenco\nriga di lavoro\n== In breve\n✔ L'elenco di utenti e gruppi risponde: 7 utenti.\n"
                       "  Gruppi che il TAK Server usera' come canali: PROVA Squadra (1 utente)\n== Altro\nnon serve\n")
@@ -412,22 +412,22 @@ class LettereDelloStack(banco.Banco):
         c.avvisa_per_posta(self.imp, self.esito())
         (una,) = self.posta.arrivate
         oggetto, testo = letta(una)
-        self.assertEqual(oggetto, "takit esempio.org: rimedio premuto dallo stack, Login unico (Authentik): riuscito")
-        self.assertIn("Lo stack ha premuto da solo \"Fai ripartire l'elenco di utenti e gruppi\" (Login unico (Authentik)), alle ", testo)
-        self.assertIn("il controllo di Login unico (Authentik) non andava da almeno 2 giri di sorveglianza", testo)
-        self.assertIn("Com'è andata: è riuscito, in 42 secondi.", testo)
+        self.assertEqual(oggetto, "takit esempio.org: ripristino automatico, Login unico (Authentik): riuscito")
+        self.assertIn("Lo stack ha eseguito automaticamente \"Riavvia l'elenco di utenti e gruppi\" (Login unico (Authentik)), alle ", testo)
+        self.assertIn("il controllo di Login unico (Authentik) non riusciva da almeno 2 controlli della sorveglianza", testo)
+        self.assertIn("Esito: riuscito, in 42 secondi.", testo)
         self.assertIn("✔ L'elenco di utenti e gruppi risponde: 7 utenti.", testo)
         self.assertIn("PROVA Squadra (1 utente)", testo)
         self.assertNotIn("riga di lavoro", testo)                         # solo "In breve"
         self.assertNotIn("non serve", testo)
-        self.assertIn("al massimo 3 volte in un giorno", testo)
+        self.assertIn("al massimo 3 volte al giorno", testo)
         self.assertIn("https://admin.esempio.org/", testo)
 
     def test_un_rimedio_che_non_riesce_si_vede_dall_oggetto(self):
         c.avvisa_per_posta(self.imp, self.esito(codice=1, uscita="== In breve\nERRORE: l'elenco non riparte.\n"))
         oggetto, testo = letta(self.posta.arrivate[0])
-        self.assertEqual(oggetto, "takit esempio.org: rimedio premuto dallo stack, Login unico (Authentik): NON RIUSCITO")
-        self.assertIn("non è riuscito (codice 1)", testo)
+        self.assertEqual(oggetto, "takit esempio.org: ripristino automatico, Login unico (Authentik): NON RIUSCITO")
+        self.assertIn("non riuscito (codice 1)", testo)
         self.assertIn("ERRORE: l'elenco non riparte.", testo)
 
     def test_di_notte_arriva_solo_quello_che_ha_qualcosa_da_dire(self):
@@ -437,12 +437,12 @@ class LettereDelloStack(banco.Banco):
         self.assertEqual(self.posta.arrivate, [])
         c.avvisa_per_posta(self.imp, self.esito(uscita="== In breve\n! L'autorità intermedia scade tra 60 giorni.\n", **notte))
         oggetto, testo = letta(self.posta.arrivate[0])
-        self.assertEqual(oggetto, "takit esempio.org: giro di notte, TAK Server: da guardare")
+        self.assertEqual(oggetto, "takit esempio.org: operazioni notturne, TAK Server: da verificare")
         self.assertIn("! L'autorità intermedia scade tra 60 giorni.", testo)
-        self.assertIn("è uno dei pulsanti che lo stack preme ogni notte", testo)
+        self.assertIn("è una delle operazioni che lo stack esegue ogni notte", testo)
         self.assertNotIn("al massimo 3 volte", testo)
         c.avvisa_per_posta(self.imp, self.esito(uscita="✔ certificato pubblico nuovo, TAK Server riavviato\n", **notte))
-        self.assertEqual(letta(self.posta.arrivate[1])[0], "takit esempio.org: giro di notte, TAK Server: fatto")
+        self.assertEqual(letta(self.posta.arrivate[1])[0], "takit esempio.org: operazioni notturne, TAK Server: eseguito")
         self.assertIn("TAK Server riavviato", letta(self.posta.arrivate[1])[1])         # senza "In breve": le ultime righe
 
     def test_dopo_un_aggiornamento_dello_stack_arriva_solo_quello_che_non_riesce(self):
@@ -453,8 +453,8 @@ class LettereDelloStack(banco.Banco):
         c.avvisa_per_posta(self.imp, self.esito(codice=1, uscita="== In breve\nERRORE: il TAK Server non risponde.\n", **dopo))
         oggetto, testo = letta(self.posta.arrivate[0])
         self.assertEqual(oggetto, "takit esempio.org: dopo l'aggiornamento dello stack, TAK Server: NON RIUSCITO")
-        self.assertIn("Lo stack ha premuto da solo \"Aggiorna l'installazione\" (TAK Server)", testo)
-        self.assertIn("lo stack è appena stato aggiornato, e lo rifà da solo subito dopo", testo)
+        self.assertIn("Lo stack ha eseguito automaticamente \"Aggiorna l'installazione\" (TAK Server)", testo)
+        self.assertIn("lo stack è appena stato aggiornato e ripete automaticamente l'installazione subito dopo", testo)
         self.assertIn("ERRORE: il TAK Server non risponde.", testo)
         self.assertNotIn("ogni notte", testo)
 
@@ -483,7 +483,7 @@ class LettereDelloStack(banco.Banco):
         self.assertEqual(self.zitto(c.cmd_lavora, self.imp)[0], 0)
         (una,) = self.posta.arrivate
         oggetto, testo = letta(una)
-        self.assertEqual(oggetto, "takit esempio.org: giro di notte, Uno: da guardare")
+        self.assertEqual(oggetto, "takit esempio.org: operazioni notturne, Uno: da verificare")
         self.assertIn("! Un certificato scade tra 45 giorni.", testo)
 
 

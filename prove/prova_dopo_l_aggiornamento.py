@@ -233,7 +233,7 @@ class Pagina(unittest.TestCase):
 
     def test_prima_di_aggiornare_lo_stack_dice_che_cosa_si_rifara_senza_promettere_quello_che_non_sa(self):
         riga = self.t[self.t.index("if(stato.stack&&stato.stack.nuove>0)"):self.t.index("const inCoda=new Set(")]
-        self.assertIn("\" e poi rifà da sola l'installazione di \"+eNomi(cambiano.map(m=>m.nome))", riga)
+        self.assertIn("\" e poi ripete automaticamente l'installazione di \"+eNomi(cambiano.map(m=>m.nome))", riga)
         # quello che dice il controllo del mattino puo' essere vecchio: niente "i moduli non vengono toccati", e la
         # domanda sul TAK Server la fa il pulsante, guardando al momento (prova_misure, AggiornaLoStack)
         self.assertNotIn("moduli e dati non vengono toccati", riga)
@@ -243,11 +243,11 @@ class Pagina(unittest.TestCase):
 
     def test_mentre_si_rifanno_da_sole_non_chiede_di_premere(self):
         self.assertIn("const inCoda=new Set(stato.rifa_da_solo||[]), siRifanno=stato.moduli.filter(m=>daRifare(m)&&inCoda.has(m.id));", self.t)
-        self.assertIn('cose.push({tipo:"neutro",titolo:"Si rifà da sola l\'installazione di "+eNomi(siRifanno.map(m=>m.nome)),', self.t)
+        self.assertIn('cose.push({tipo:"neutro",titolo:"Reinstallazione automatica di "+eNomi(siRifanno.map(m=>m.nome)),', self.t)
         # quella che resta da rifare senza essere in coda e' un problema: avviso, con il pulsante
         self.assertIn("for(const m of stato.moduli.filter(x=>daRifare(x)&&!inCoda.has(x.id)))cose.push({tipo:\"avviso\"", self.t)
         self.assertIn('if(daRifare(m))cosaDaFare(k,(stato.rifa_da_solo||[]).includes(m.id)', self.t)
-        self.assertIn('u==="takit-dopo-aggiornamento"?"lo stack, da solo"', self.t)
+        self.assertIn('u==="takit-dopo-aggiornamento"?"lo stack, automaticamente"', self.t)
         self.assertIn('const eNomi=n=>n.length<2?n.join(""):n.slice(0,-1).join(", ")+" e "+n[n.length-1];', self.t)
 
 

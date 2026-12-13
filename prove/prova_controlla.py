@@ -364,7 +364,7 @@ class RepositoryVero(unittest.TestCase):
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             pagina = f.read()
         self.assertIsNone(re.search(r"infra-?tak|Oggi lo fa|m\.oggi", pagina, re.I))
-        self.assertIn('vt("Da dove viene",', pagina)                    # la provenienza e la licenza restano
+        self.assertIn('vt("Provenienza",', pagina)                    # la provenienza e la licenza restano
 
     def test_il_nodo_da_campo_non_dipende_da_internet(self):
         self.assertEqual(self.stack.profili["campo"]["esterni"], [])

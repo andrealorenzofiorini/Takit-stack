@@ -12,7 +12,7 @@
     "licenza": "AGPL-3.0-or-later",
     "uso": "richiamato"
   },
-  "x-programma": "Il programma vive nel suo repository: qui c'è solo l'installazione, che ne scarica la release e la controlla (servizi/scarica.py). Usa solo la libreria di Python e gira nell'immagine ufficiale python:3.13-alpine, senza costruire niente.",
+  "x-programma": "Il programma risiede nel suo repository: qui c'è solo l'installazione, che ne scarica la release e la verifica (servizi/scarica.py). Usa solo la libreria standard di Python e funziona nell'immagine ufficiale python:3.13-alpine, senza costruire nulla.",
   "richiede": [
     "ingresso",
     "identita",

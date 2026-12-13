@@ -112,15 +112,15 @@ class Controlli(unittest.TestCase):
         """(9/12/2026) Chi amministra e non ha ancora configurato il codice ha solo la password, ed e' escluso dal limite
         alle password sbagliate. Il login glielo fa configurare al primo accesso: un giorno di tempo, poi e' un avviso."""
         c = self.giro()["codice"]
-        self.assertEqual((c["tipo"], c["gruppo"], c["testo"]), ("ok", "sicurezza", "Chi amministra ha il codice (2 su 2)."))
+        self.assertEqual((c["tipo"], c["gruppo"], c["testo"]), ("ok", "sicurezza", "Tutti gli amministratori hanno il codice (2 su 2)."))
         self.s.amministrano = [("akadmin", False), ("andrea", True)]
         c = self.giro()["codice"]
         self.assertEqual(c["tipo"], "ok")                                        # appena installato: non e' ancora un avviso
-        self.assertIn("Non ha ancora configurato il codice: akadmin.", c["testo"])
+        self.assertIn("Codice non ancora configurato: akadmin.", c["testo"])
         self.assertEqual(self.giro(23 * 3600)["codice"]["tipo"], "ok")
         c = self.giro(3600)["codice"]
         self.assertEqual(c["tipo"], "avviso")
-        self.assertIn("Amministra senza il codice dal telefono, da 24 ore: akadmin.", c["testo"])
+        self.assertIn("Amministratore senza codice dal telefono da 24 ore: akadmin.", c["testo"])
         self.assertIn("i tentativi non hanno limite", c["testo"])
         self.assertIn("da 3 giorni: akadmin", self.giro(2 * 86400)["codice"]["testo"])
         # configurato: torna a posto, e il conto dei giorni riparte da capo
@@ -132,7 +132,7 @@ class Controlli(unittest.TestCase):
         self.assertEqual(self.giro()["codice"]["tipo"], "ignoto")
         self.s.amministrano = [("akadmin", False)]
         c = self.giro(accesi=("nucleo-tak",))["codice"]
-        self.assertEqual((c["tipo"], c["testo"]), ("ok", "Il login dello stack non è acceso: niente da guardare."))
+        self.assertEqual((c["tipo"], c["testo"]), ("ok", "Il login dello stack non è attivo: nessun controllo da eseguire."))
 
     def test_il_codice_lasciato_spento_dopo_un_guasto_si_dice(self):
         class Spento(Imp):
@@ -141,12 +141,12 @@ class Controlli(unittest.TestCase):
         fatti, self.mem = giro()
         c = {x["id"]: x for x in fatti}["codice"]
         self.assertEqual(c["tipo"], "ok")                                        # spento adesso, per un guasto: lo si sa
-        self.assertIn("Il codice per chi amministra è spento", c["testo"])
+        self.assertIn("Il codice per gli amministratori è disattivato", c["testo"])
         self.s.amministrano = [("akadmin", False), ("andrea", True)]
         fatti, self.mem = giro(25 * 3600)
         c = {x["id"]: x for x in fatti}["codice"]
         self.assertEqual(c["tipo"], "avviso")
-        self.assertIn("akadmin entra con la sola password. Passato il guasto va riacceso. È così da 24 ore.", c["testo"])
+        self.assertIn("akadmin accede con la sola password. Risolto il guasto, va riattivato. Situazione invariata da 24 ore.", c["testo"])
 
     def test_chi_amministra_lo_dice_il_login_con_la_chiave_della_gestione(self):
         """La domanda vera, contro un login finto: le persone attive del gruppo di chi amministra, e i loro codici confermati."""
@@ -270,25 +270,25 @@ class Controlli(unittest.TestCase):
                         contenitore("takit-portale-lavoratore-1", stato="exited"),            # modulo spento apposta
                         contenitore("takit-identita-prepara-1", stato="exited", riparte="no")]  # fa una cosa e finisce
         k = self.giro()["contenitori"]
-        self.assertEqual((k["tipo"], k["testo"]), ("ok", "Accesi e in salute tutti e 2."))
+        self.assertEqual((k["tipo"], k["testo"]), ("ok", "Tutti i 2 contenitori sono accesi e funzionanti."))
         self.s.lista[1] = contenitore("takit-nucleo-tak-db-1", stato="exited", senza_memoria=True)
         k = self.giro()["contenitori"]
         self.assertEqual(k["tipo"], "errore")
         self.assertIn("takit-nucleo-tak-db-1 è fermo (exited), fermato per mancanza di memoria", k["testo"])
         self.s.lista[1] = contenitore("takit-nucleo-tak-db-1", salute_="unhealthy")
-        self.assertIn("il suo controllo interno dice che non funziona", self.giro()["contenitori"]["testo"])
+        self.assertIn("il suo controllo interno segnala un malfunzionamento", self.giro()["contenitori"]["testo"])
         self.s.lista[1] = contenitore("takit-nucleo-tak-db-1", riavvii=1)
         self.assertEqual(self.giro()["contenitori"]["tipo"], "ok")
         self.s.lista[1] = contenitore("takit-nucleo-tak-db-1", riavvii=5)
-        self.assertIn("è ripartito 4 volte dall'ultimo controllo", self.giro()["contenitori"]["testo"])
+        self.assertIn("si è riavviato 4 volte dall'ultimo controllo", self.giro()["contenitori"]["testo"])
         self.s.lista = None                                    # Docker non risponde: non si sa, non e' un guasto dei moduli
         self.assertEqual(self.giro()["contenitori"]["tipo"], "ignoto")
 
     def test_un_riavvio_non_chiesto_e_un_fatto_uno_chiesto_no(self):
         self.giro()
-        casi = (("Power key pressed short.\nSystem is powering down.", "avviso", "tasto di spegnimento"),
-                ("riga qualunque\naltra riga", "avviso", "NON ordinato"), (None, "avviso", "Non si sa come"),
-                ("systemd-logind: The system will reboot now!\nReached target Reboot.", "ok", "Spegnimento ordinato"))
+        casi = (("Power key pressed short.\nSystem is powering down.", "avviso", "tasto di accensione"),
+                ("riga qualunque\naltra riga", "avviso", "Spegnimento non regolare"), (None, "avviso", "Modalità di spegnimento sconosciuta"),
+                ("systemd-logind: The system will reboot now!\nReached target Reboot.", "ok", "Spegnimento regolare"))
         for n, (diario, tipo, frase) in enumerate(casi):
             self.s.id_avvio, self.s.acceso, self.s.diario = f"dopo-{n}", 240, diario
             r = self.giro(900)["riavvio"]
@@ -316,36 +316,35 @@ class Controlli(unittest.TestCase):
         self.s.ssh = {"passwordauthentication": "yes", "permitrootlogin": "yes", "port": "22"}
         a = self.giro()["accesso"]
         self.assertEqual(a["tipo"], "avviso")
-        self.assertIn("si entra con una password, anche come amministratore (root), e chi prova a indovinarla può provare "
-                      "senza limiti", a["testo"])
+        self.assertIn("con password, anche come amministratore (root), senza limite ai tentativi", a["testo"])
         self.assertEqual(a["pagina"], "accesso-server")
         # la password scelta, con il blocco dei tentativi: non e' piu' una cosa da fare, resta scritta
         self.s.fail2ban = {"bloccati_ora": 3, "bloccati": 40, "falliti": 900}
         a = self.giro()["accesso"]
         self.assertEqual(a["tipo"], "ok")
-        self.assertIn("chi la sbaglia più volte di seguito viene bloccato (fail2ban: 3 indirizzi bloccati adesso)", a["testo"])
+        self.assertIn("chi la sbaglia più volte di seguito viene bloccato (fail2ban: 3 indirizzi bloccati ora)", a["testo"])
         self.s.fail2ban = None
         self.s.ssh = None
         self.assertEqual(self.giro()["accesso"]["tipo"], "ignoto")              # non riuscire a guardare non e' un allarme
         self.s.da_soli = False
-        self.assertIn("non installa da solo", self.giro()["aggiornamenti"]["testo"])
+        self.assertIn("non installa automaticamente", self.giro()["aggiornamenti"]["testo"])
         self.s.da_soli, self.s.in_attesa = True, 4
         self.assertEqual(self.giro()["aggiornamenti"]["tipo"], "ok")            # arrivati oggi: li installa stanotte
         g = self.giro(4 * 86400)["aggiornamenti"]
         self.assertEqual(g["tipo"], "avviso")
-        self.assertIn("4 aggiornamenti di sicurezza aspettano da 4 giorni", g["testo"])
+        self.assertIn("4 aggiornamenti di sicurezza in attesa da 4 giorni", g["testo"])
         self.s.in_attesa = 0
         self.assertEqual(self.giro()["aggiornamenti"]["tipo"], "ok")
         self.s.modi = {"/etc/segreti.env": 0o644}
         f = self.giro()["segreti"]
         self.assertEqual(f["tipo"], "errore")
-        self.assertIn("Il file dei segreti (/etc/segreti.env) si può leggere da qualunque utente", f["testo"])
+        self.assertIn("Il file dei segreti (/etc/segreti.env) è leggibile da qualunque utente", f["testo"])
         self.s.modi = {"/etc/segreti.env": 0o640}                               # il gruppo della console lo legge: va bene
         self.assertEqual(self.giro()["segreti"]["tipo"], "ok")
         self.s.porte = {22, 80, 443, 8089, 5432, 9000}
         q = self.giro()["porte"]
         self.assertEqual(q["tipo"], "avviso")
-        self.assertIn("non prevede: 5432, 9000.", q["testo"])
+        self.assertIn("non previste dallo stack: 5432, 9000.", q["testo"])
         self.s.porte, self.s.ssh = {2222, 443}, {"passwordauthentication": "no", "port": "2222"}   # la porta del terminale spostata e' prevista
         self.assertEqual(self.giro()["porte"]["tipo"], "ok")
         with open(os.path.join(RADICE, "strumenti", "vigilanza.py"), encoding="utf-8") as f:
@@ -416,15 +415,15 @@ class GiroConIlServer(Banco):
         # (nel banco di prova la console non e' accesa e sshd non c'e': nella stessa email possono esserci anche i moduli
         # Sistema e Accesso al server)
         self.assertEqual(len(self.mandate), 1)
-        self.assertRegex(self.mandate[0][0], r"^takit esempio\.it: da guardare (Sistema, )?(Accesso al server, )?Spazio sul disco$")
+        self.assertRegex(self.mandate[0][0], r"^takit esempio\.it: da verificare (Sistema, )?(Accesso al server, )?Spazio sul disco$")
         self.assertIn("ERRORE: Spazio sul disco. Disco del server pieno al 92%", self.mandate[0][1])
         self.giro()
         self.giro()
         self.assertEqual(len([o for o, _ in self.mandate if "Spazio sul disco" in o]), 1)      # lo stesso guaio non si ripete a ogni giro
         self.s.pieno = 50
         self.giro()
-        self.assertEqual(self.mandate[-1][0], "takit esempio.it: tornato a posto Spazio sul disco")
-        self.assertIn("Tornato a posto: Spazio sul disco. Disco del server pieno al 50%", self.mandate[-1][1])
+        self.assertEqual(self.mandate[-1][0], "takit esempio.it: ripristinato Spazio sul disco")
+        self.assertIn("Ripristinato: Spazio sul disco. Disco del server pieno al 50%", self.mandate[-1][1])
 
     def test_senza_sonde_il_giro_resta_quello_di_prima(self):
         with redirect_stdout(io.StringIO()) as testo:
@@ -451,7 +450,7 @@ class GiroConIlServer(Banco):
         self.assertEqual(salute.pausa_fino(self.imp), 0)
         self.giro()
         self.assertEqual(len(self.mandate), 1)
-        self.assertIn("Finita la pausa degli avvisi", self.mandate[0][1])
+        self.assertIn("Fine della sospensione degli avvisi", self.mandate[0][1])
         self.assertIn("Spazio sul disco", self.mandate[0][0])
         self.assertNotIn("internet", self.mandate[0][0])                  # quello che si e' sistemato da solo non fa rumore
         self.giro()
@@ -505,14 +504,14 @@ class GuardiaCheRiavvia(Banco):
         self.assertEqual(coda, [("portale", "sistema-riavvia", "takit-di-guardia")])
         self.assertIn("in coda: Portale di arruolamento (TAK Portal), Riavvia", testo)
         self.assertEqual(leggi_json(self.imp.p(*c.RIMEDI)), {"riavvia:portale": [100000]})
-        self.assertIn("premuto da poco", self.guardia(100300)[0])           # poi aspetta che faccia effetto
+        self.assertIn("eseguito da poco", self.guardia(100300)[0])           # poi aspetta che faccia effetto
         self.assertEqual([self.guardia(100000 + n * 1000)[1] != [] for n in (1, 2, 3)], [True, True, False])   # tre in un giorno, poi basta
 
     def test_non_riavvia_un_server_sotto_sforzo(self):
         self.salute()
         testo, coda = self.guardia(carico=(9.0, 8.0 * (os.cpu_count() or 1), 3.0))
         self.assertEqual(coda, [])
-        self.assertIn("il server è sotto sforzo", testo)
+        self.assertIn("il server è sovraccarico", testo)
         self.assertEqual(len(self.guardia()[1]), 1)                          # passato lo sforzo, si'
 
     def test_un_controllo_mai_riuscito_su_questo_server_non_fa_riavviare_niente(self):
@@ -520,11 +519,11 @@ class GuardiaCheRiavvia(Banco):
         self.salute(provato=False)
         testo, coda = self.guardia()
         self.assertEqual(coda, [])
-        self.assertIn("il suo controllo su questo server non è mai riuscito: non premo nulla", testo)
+        self.assertIn("il suo controllo su questo server non è mai riuscito: nessun ripristino automatico", testo)
 
     def test_quando_il_guaio_e_del_server_non_riavvia_i_moduli(self):
         for controllo, frase in (({"id": "disco", "tipo": "errore"}, "il disco del server è quasi pieno"),
-                                 ({"id": "memoria", "tipo": "avviso"}, "la memoria del server è quasi finita"),
+                                 ({"id": "memoria", "tipo": "avviso"}, "la memoria del server è quasi esaurita"),
                                  ({"id": "lentezza", "tipo": "errore"}, "il disco del server è quasi bloccato")):
             self.salute(server=[controllo])
             testo, coda = self.guardia()
@@ -535,16 +534,16 @@ class GuardiaCheRiavvia(Banco):
         scrivi(self.imp.p(*salute.FILE), json.dumps({"quando": 1, "moduli": {"portale": giu, "identita": giu, "nucleo-tak": giu}, "server": []}))
         testo, coda = self.guardia()
         self.assertEqual(coda, [])
-        self.assertIn("sono fermi 3 moduli insieme: la causa è comune", testo)
+        self.assertIn("3 moduli sono fermi insieme: la causa è comune", testo)
 
     def test_con_i_rimedi_fermi_la_guardia_non_preme_nulla_e_la_console_lo_ricorda(self):
         self.salute()
         with redirect_stdout(io.StringIO()) as testo:
             self.assertEqual(salute.ferma_i_rimedi(self.imp, True), 0)
-        self.assertIn("non riavvia più nulla da sola", testo.getvalue())
+        self.assertIn("ma non riavvia più nulla", testo.getvalue())
         testo, coda = self.guardia()
         self.assertEqual(coda, [])
-        self.assertIn("I rimedi automatici sono fermi", testo)
+        self.assertIn("Ripristini automatici disattivati", testo)
         self.assertTrue(c.genera_stato(self.imp)["rimedi_fermi"])
         with redirect_stdout(io.StringIO()):
             salute.ferma_i_rimedi(self.imp, False)
@@ -563,7 +562,7 @@ class GuardiaCheRiavvia(Banco):
         self.assertEqual(coda, [("sistema", "libera-spazio", "takit-di-guardia")])
         testo, coda = self.guardia(100000 + 3600)
         self.assertEqual(coda, [])
-        self.assertIn("è già stato premuto oggi", testo)
+        self.assertIn("è già stato eseguito nelle ultime 24 ore", testo)
         self.assertNotIn("ERRORE", testo)                                    # il disco pieno lo dice la sorveglianza, non la guardia
         self.assertEqual(len(self.guardia(100000 + 90000)[1]), 1)
         self.salute(tipo="ok", falliti=0, server=[dict(pieno, tipo="ok", rimedio="")])
@@ -805,7 +804,7 @@ class Pagina(unittest.TestCase):
         self.assertNotIn('el("h2",null,"Ultime operazioni")', self.t)
         # quello che lo stack fa gia' da solo: ogni notte, o quando lo decide la guardia
         self.assertIn("const daSolo=a=>!a.conferma&&!grande(a)&&(a.ogni_notte||a.da_solo);", self.t)
-        self.assertIn('const x=elencoChiuso("Lo stack lo fa anche da solo",daSole.length,"dasole");', self.t)
+        self.assertIn('const x=elencoChiuso("Operazioni automatiche",daSole.length,"dasole");', self.t)
         # il pacchetto gia' caricato; resta aperto mentre se ne carica uno
         self.assertIn('if(m.pacchetto.caricato&&!(carico&&carico.modulo===m.id&&!carico.azione)){const d=elencoChiuso(m.pacchetto.nome+": caricato",0,"pacchetto");', self.t)
 
@@ -824,26 +823,26 @@ class Pagina(unittest.TestCase):
         # un controllo con una pagina sua (l'accesso con la password) porta li', se quel modulo c'e'
         self.assertIn('apri={nome:"Apri",vai:x.pagina&&stato.moduli.some(m=>m.id===x.pagina)?x.pagina:"sorveglianza"};', self.t)
         # (13/12/2026) un fatto gia' successo (un riavvio) si segna come visto, e "Apri" resta accanto
-        self.assertIn('x.evento?{nome:"Ho visto",fai:()=>segnaVisto(x)}:apri,', self.t)
+        self.assertIn('x.evento?{nome:"Segna come letto",fai:()=>segnaVisto(x)}:apri,', self.t)
         # (dalla alfa.41 non la pausa che lo stack mette da solo mentre rifa' delle installazioni: prova_campanello)
-        self.assertIn('if(stato.pausa_avvisi&&!stato.pausa_da_sola)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",', self.t)
-        self.assertIn('fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riaccendi gli avvisi")', self.t)
+        self.assertIn('if(stato.pausa_avvisi&&!stato.pausa_da_sola)cose.push({tipo:"avviso",titolo:"Avvisi email sospesi",', self.t)
+        self.assertIn('fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riattiva gli avvisi")', self.t)
 
     def test_con_un_guaio_grave_del_server_il_verdetto_non_dice_tutto_a_posto(self):
         self.assertIn('const gravi=daGuardare().filter(x=>x.tipo==="errore");', self.t)
-        self.assertIn('else if(gravi.length){d.append(el("strong",null,"I moduli rispondono, ma il server va guardato"));', self.t)
-        self.assertLess(self.t.index("else if(gravi.length){"), self.t.index('d.append(el("strong",null,"Tutto a posto"))'))
+        self.assertIn('else if(gravi.length){d.append(el("strong",null,"Moduli attivi, server da verificare"));', self.t)
+        self.assertLess(self.t.index("else if(gravi.length){"), self.t.index('d.append(el("strong",null,"Tutti i servizi funzionano"))'))
         # l'ora in cui la pausa finisce e' nel futuro: non si scrive con la funzione fatta per il passato
-        self.assertIn('"Riprendono da soli "+alle(stato.pausa_avvisi)+"', self.t)
+        self.assertIn('"Riprendono automaticamente "+alle(stato.pausa_avvisi)+"', self.t)
 
     def test_nella_sorveglianza_si_vede_quello_che_chiede_qualcosa_e_il_resto_e_chiuso(self):
         self.assertIn('p.append(cartaControlli("","Controlli del server"));p.append(cartaControlli("sicurezza","Sicurezza del server"));', self.t)
         carta = self.t.split("function cartaControlli(gruppo,titolo,solo){")[1].split("\n}\n")[0]
         self.assertIn('tutti=(stato.controlli||[]).filter(x=>(x.gruppo||"")===gruppo&&(!solo||x.id===solo));', carta)
-        self.assertIn('elencoChiuso(guai.length?"Gli altri controlli":"Che cosa viene controllato",resto.length,"controlli"+gruppo);', carta)
+        self.assertIn('elencoChiuso(guai.length?"Altri controlli":"Che cosa viene controllato",resto.length,"controlli"+gruppo);', carta)
         # dei pulsanti che vanno a coppie (pausa, rimedi) si vede quello che serve adesso
         self.assertIn('(a.id!==(stato.pausa_avvisi?"pausa":"riprendi")&&a.id!==(stato.rimedi_fermi?"ferma-rimedi":"riaccendi-rimedi"))', self.t)
-        self.assertIn('if(stato.rimedi_fermi)cose.push({tipo:"avviso",titolo:"I rimedi automatici sono fermi",', self.t)
+        self.assertIn('if(stato.rimedi_fermi)cose.push({tipo:"avviso",titolo:"Ripristini automatici disattivati",', self.t)
 
     def test_la_descrizione_di_un_pulsante_sta_sotto_la_tendina_info(self):
         t = self.t

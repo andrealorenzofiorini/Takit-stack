@@ -71,7 +71,7 @@ qualche minuto.
 
 ## E. La prova
 
-1. **Collegamento** → **"Prova le porte da fuori"**: una riga per porta, tutte con ✔ (quelle con il puntino sono di
+1. **Collegamento** → **"Prova le porte dall'esterno"**: una riga per porta, tutte con ✔ (quelle con il puntino sono di
    moduli non installati).
 2. La prova vera: un telefono **in rete cellulare, con il Wi-Fi spento**, che apre la pagina del portale e si collega
    al TAK Server.

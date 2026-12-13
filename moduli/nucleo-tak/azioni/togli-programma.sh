@@ -30,7 +30,7 @@ echo
 echo "== In breve"
 echo "✔ Il programma \"$NOME\" non ha più canali nel TAK Server."
 echo "  Se è collegato in questo momento, resta collegato finché non si ricollega: per staccarlo subito, dalla pagina del"
-echo "  TAK Server apri \"Lo stack lo fa anche da solo\" e premi \"Fai ripartire il TAK Server\"."
+echo "  TAK Server apri \"Lo stack lo fa anche da solo\" e premi \"Riavvia il TAK Server\"."
 echo "  Non è una revoca: per farlo rientrare basta \"Crea il certificato per un programma\" con lo stesso nome."
 echo "  I programmi creati da questa console:"
 elenco_dei_programmi

@@ -227,7 +227,7 @@ class Pulsanti(unittest.TestCase):
         esito = c.esegui_lavoro(self.imp, {"tipo": "azione", "id": "00000000000000a1", "utente": "anna", "modulo": "copie",
                                            "azione": "prendi"})
         self.assertEqual(esito["codice"], 2)
-        self.assertIn("sceglilo dalla pagina", esito["uscita"])
+        self.assertIn("sceglierlo dalla pagina", esito["uscita"])
 
     def test_chi_lavora_non_si_fida_di_quello_che_dice_la_richiesta(self):
         def lavoro(**cambi):
@@ -238,10 +238,10 @@ class Pulsanti(unittest.TestCase):
                     "sha256": hashlib.sha256(b"dentro il pacco").hexdigest()}
             base.update(cambi)
             return base
-        for cambi, perche in (({"sha256": "0" * 64}, "non è quello che la pagina ha mandato"),
-                              ({"byte": 14}, "non è quello che la pagina ha mandato"),
+        for cambi, perche in (({"sha256": "0" * 64}, "non corrisponde a quello inviato dalla pagina"),
+                              ({"byte": 14}, "non corrisponde a quello inviato dalla pagina"),
                               ({"nome": "pacco-1.zip"}, "deve iniziare con pacco- e finire con .tar.gz.gpg"),
-                              ({"azione": "fai"}, "non riceve nessun file"),
+                              ({"azione": "fai"}, "non prevede file"),
                               ({"byte": 3 << 20}, "più grande di 2 MB")):
             with self.subTest(cambi=cambi):
                 esito = c.esegui_lavoro(self.imp, lavoro(**cambi))
@@ -262,7 +262,7 @@ class Pulsanti(unittest.TestCase):
                                            "azione": "prendi", "file": "0123456789abcdef.dato", "nome": "pacco-1.tar.gz.gpg",
                                            "byte": 15, "sha256": hashlib.sha256(b"dentro il pacco").hexdigest()})
         self.assertEqual(esito["codice"], 2)
-        self.assertIn("non riesco a leggere il file caricato", esito["uscita"])
+        self.assertIn("impossibile leggere il file caricato", esito["uscita"])
 
     def test_se_nel_frattempo_parte_un_altro_lavoro_il_file_non_si_butta(self):
         self.servizio.accoda({"tipo": "azione", "id": "00000000000000d1", "utente": "anna", "modulo": "copie", "azione": "fai"})
@@ -279,7 +279,7 @@ class Pulsanti(unittest.TestCase):
         self.assertEqual(os.listdir(self.imp.p(*c.PREPARAZIONE)), [])
 
     def test_un_nome_fuori_dal_modello_o_nessun_nome_non_si_consegna(self):
-        for come, perche in (("nome", "non ha detto come si chiama"), ("senza-nome", "non ha detto come si chiama")):
+        for come, perche in (("nome", "non ha indicato il nome"), ("senza-nome", "non ha indicato il nome")):
             with self.subTest(come=come):
                 scrivi(os.path.join(self.imp.dati, come), "altro-uno.bin" if come == "nome" else "")
                 esito = c.esegui_lavoro(self.imp, {"tipo": "azione", "id": "00000000000000f1", "utente": "anna",
@@ -303,7 +303,7 @@ class Pulsanti(unittest.TestCase):
         scrivi(os.path.join(imp.dati, "grande"), str(65 << 20))
         esito = c.esegui_lavoro(imp, dict(lavoro, id="0000000000000a02"))
         self.assertEqual(esito["codice"], 1)
-        self.assertIn("più grande di 64 MB", esito["uscita"])
+        self.assertIn("supera 64 MB", esito["uscita"])
 
 
 class DalServizioWeb(unittest.TestCase):
@@ -667,7 +667,7 @@ class Pagina(unittest.TestCase):
     def test_scarica_a_pezzi_e_dice_a_che_punto_e(self):
         self.assertIn("const [uno,due]=r.body.tee(),pronto=new Response(uno).blob()", self.t)
         self.assertIn('headers:{"X-Takit-Console":"1"}', self.t)
-        self.assertIn("Lo scaricamento si è interrotto prima della fine", self.t)
+        self.assertIn("Download interrotto prima del termine", self.t)
         self.assertIn("function trasferendo(){return !!((carico&&carico.fatto>=0)||scaricando);}", self.t)
         self.assertIn("stato.console!==VERSIONE_PAGINA&&!occupato()&&!trasferendo()", self.t)      # non si ricarica a meta'
         self.assertNotIn("||trasferendo();}", self.t)          # scaricare non ferma i pulsanti: al server non serve niente

@@ -68,7 +68,7 @@ class CoseDaFare(unittest.TestCase):
         self.assertIn('azione:a?{nome:"Aggiorna",classe:"deciso",fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:{nome:"Apri",vai:"sistema"}', r)
         # un modulo: chiede conferma li' sotto, poi lancia l'aggiornamento
         self.assertIn('fai:()=>lancia({modulo:m.id,azione:"sistema-aggiorna"},null,"Aggiorna alla "+ver.ultima)', r)
-        self.assertIn('conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Fallo quando nessuno lo sta usando."', r)
+        self.assertIn('conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Da eseguire quando nessuno lo sta usando."', r)
         self.assertIn("sistema-aggiorna", c.AZIONI_DI_SISTEMA)
         # e nella pagina del modulo il pulsante e' in cima, nella stessa forma
         modulo = funzione(self.t, "pannelloModulo")
@@ -89,9 +89,9 @@ class CoseDaFare(unittest.TestCase):
 
     def test_il_secondo_accesso_si_chiude_dalla_riga_ma_non_da_chi_e_entrato_da_li(self):
         r = self.riepilogo
-        self.assertIn('azione:stato.diretto?null:{nome:"Chiudi",si:"Sì, chiudi",', r)
-        self.assertIn('fai:()=>lancia({},"/api/accesso","Chiudi il secondo accesso")', r)
-        self.assertIn("per chiuderlo entra dal login", r)
+        self.assertIn('azione:stato.diretto?null:{nome:"Disattiva",si:"Sì, disattiva",', r)
+        self.assertIn('fai:()=>lancia({},"/api/accesso","Disattiva l\'accesso diretto")', r)
+        self.assertIn("per disattivarlo entrare dal login", r)
 
     def test_una_riga_chiede_conferma_sotto_di_se_e_i_pulsanti_si_fermano_con_gli_altri(self):
         f = funzione(self.t, "cosaDaFare")
@@ -122,8 +122,8 @@ class Misura(unittest.TestCase):
         self.assertIn(".verdetto strong{font-size:1.12rem;", self.t)
         self.assertNotIn("font-size:1.4rem", self.t)
         r = funzione(self.t, "pannelloRiepilogo")
-        self.assertIn('if(giu.length)conto(giu.length,"da guardare","errore");', r)        # niente zeri accanto a "tutto a posto"
-        self.assertIn('if(altri>0)conto(altri,"non misurati","");', r)
+        self.assertIn('if(giu.length)conto(giu.length,"da verificare","errore");', r)        # niente zeri accanto a "tutto a posto"
+        self.assertIn('if(altri>0)conto(altri,"non controllati","");', r)
 
     def test_una_cosa_da_fare_e_una_riga_con_un_pulsante_piccolo(self):
         self.assertIn(".faccenda{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--bordo);min-height:52px}", self.t)
@@ -136,7 +136,7 @@ class Misura(unittest.TestCase):
         self.assertIn("#server{background:var(--carta);border:1px solid var(--bordo);border-radius:var(--raggio);padding:0}", self.t)
         self.assertNotIn('el("div","nota"', s)
         self.assertNotIn("aspetta un riavvio", s)
-        self.assertIn('titolo:"Il server va riavviato"', funzione(self.t, "pannelloRiepilogo"))
+        self.assertIn('titolo:"Riavvio del server necessario"', funzione(self.t, "pannelloRiepilogo"))
         # il riavvio in sospeso entra nella firma: quando cambia, la pagina si ridisegna
         self.assertIn("riavvio:!!(stato.server&&stato.server.riavvio)", funzione(self.t, "disegna"))
 
@@ -163,7 +163,7 @@ class PaginaDiUnModulo(unittest.TestCase):
             self.assertIn(voce, in_vista)
         # i dati scritti all'installazione si danno una volta: stanno tra i dettagli, e si cambiano dalla Manutenzione
         self.assertNotIn("v(d.nome,d.risposta)", in_vista.replace("vt(d.nome,d.risposta)", ""))
-        for voce in ("vt(d.nome,d.risposta)", "vt(\"Che cos'è\"", 'vt("Da dove viene"', 'vt("Dati nei backup"', 'vt("Segreti"', 'vt("Aggiunto da"'):
+        for voce in ("vt(d.nome,d.risposta)", "vt(\"Che cos'è\"", 'vt("Provenienza"', 'vt("Dati nei backup"', 'vt("Segreti"', 'vt("Aggiunto da"'):
             self.assertIn(voce, m)
         # (10/12/2026) via la riga "Oggi": diceva chi faceva quel lavoro sul server da cui lo stack e' nato ("Oggi lo fa
         # infra-TAK."), e in un prodotto per tutti non ha senso
@@ -174,7 +174,7 @@ class PaginaDiUnModulo(unittest.TestCase):
         self.assertNotIn("Dati nelle copie", m)
 
     def test_non_in_uso_e_una_riga_non_un_riquadro(self):
-        self.assertIn('if(fuori)cosaDaFare(k,{tipo:"avviso",titolo:"Non è in uso su questo server.",', self.m)
+        self.assertIn('if(fuori)cosaDaFare(k,{tipo:"avviso",titolo:"Non in uso su questo server",', self.m)
 
     def test_quello_che_vale_per_ogni_modulo_sta_sotto_manutenzione(self):
         """Riavvia, il registro e il rifare l'installazione ci sono per ogni modulo: in vista restano i pulsanti
@@ -182,7 +182,7 @@ class PaginaDiUnModulo(unittest.TestCase):
         m = self.m
         voce = 'const sm=el("summary",null,"Manutenzione");sm.prepend(glifo("attrezzi"));x.append(sm);'
         dentro = m.split(voce)[1].split("k.append(x);")[0]
-        for nome in ('"Riavvia"', '"Mostra il registro"', '"Aggiorna l\'installazione"', '"Cambia i dati scritti all\'installazione"'):
+        for nome in ('"Riavvia"', '"Mostra il registro"', '"Aggiorna l\'installazione"', '"Modifica i dati dell\'installazione"'):
             self.assertIn(nome, dentro)
         # chiusa finche' qualcuno non la apre; aperta da sola quando il modulo non risponde, perche' e' li' che si cerca
         self.assertIn('x.open=manutenzioneAperta||st.tipo==="errore";', m)
@@ -211,8 +211,8 @@ class FraseECordata(unittest.TestCase):
     def test_un_solo_modulo_fermo_si_chiama_per_nome(self):
         t = self.t
         self.assertIn('else if(giu.length===1){const x=giu[0], come=x.st.testo;', t)
-        self.assertIn('come==="Non risponde"?x.m.nome+" non risponde":come==="Da guardare"?x.m.nome+" è da guardare":', t)
-        self.assertIn('else if(giu.length){d.append(el("strong",null,giu.length+" moduli da guardare"));', t)
+        self.assertIn('come==="Non risponde"?x.m.nome+" non risponde":come==="Da verificare"?x.m.nome+" è da verificare":', t)
+        self.assertIn('else if(giu.length){d.append(el("strong",null,giu.length+" moduli da verificare"));', t)
         # e viene prima dei controlli del server, come prima
         self.assertLess(t.index("else if(giu.length===1){"), t.index("else if(gravi.length){"))
 
@@ -225,13 +225,13 @@ class FraseECordata(unittest.TestCase):
         # (13/12/2026) un riavvio non chiesto restava tra le cose da fare per 24 ore
         t = self.t
         self.assertIn('const daGuardare=()=>(stato.controlli||[]).filter(x=>(x.tipo==="errore"||x.tipo==="avviso")&&!x.visto);', t)
-        self.assertIn('x.evento?{nome:"Ho visto",fai:()=>segnaVisto(x)}:apri,', t)
+        self.assertIn('x.evento?{nome:"Segna come letto",fai:()=>segnaVisto(x)}:apri,', t)
         self.assertIn('altra:!a&&x.evento?apri:null});}', t)
         self.assertIn('await chiedi("/api/visto",{id:x.id,evento:x.evento});', funzione(t, "segnaVisto"))
         # il secondo pulsante, "Apri", accanto a "Ho visto"
         self.assertIn('if(c.altra&&c.altra.vai){', funzione(t, "cosaDaFare"))
         # nella pagina Sorveglianza resta, con chi l'ha visto
-        self.assertIn('x.testo+(x.visto?" Visto"+(x.visto.da?" da "+x.visto.da:"")', funzione(t, "cartaControlli"))
+        self.assertIn('x.testo+(x.visto?" Letto"+(x.visto.da?" da "+x.visto.da:"")', funzione(t, "cartaControlli"))
 
     def test_la_cordata_mette_in_fila_i_moduli_necessari_e_si_spezza_dal_primo_che_non_risponde(self):
         t = self.t
@@ -253,7 +253,7 @@ class FraseECordata(unittest.TestCase):
     def test_in_fondo_alla_cordata_c_e_chi_si_collega(self):
         t = self.t
         self.assertIn('const tak=daAvere.find(m=>m.id==="nucleo-tak"), come=tak?statoModulo(tak).tipo:(rotta?"":"ok");', t)
-        self.assertIn('"Telefoni e gateway",come==="ok"?"Via libera":come==="errore"?"Scollegati":"In attesa"', t)
+        self.assertIn('"Telefoni e gateway",come==="ok"?"Operativi":come==="errore"?"Scollegati":"In attesa"', t)
 
     def test_i_segni_di_stato_sono_solo_pallini(self):
         # (12/12/2026) Andrea: "Lascia solo pallini, niente rombi o triangoli". Verde, giallo, rosso; dove accanto
@@ -484,7 +484,7 @@ class Telefono(unittest.TestCase):
         s = funzione(self.t, "disegnaSchede")
         self.assertIn('const come=stato.fermo||tipi.includes("errore")||daGuardare().some(x=>x.tipo==="errore")?"errore":tipi.includes("ok")?"ok":"";', s)
         # il colore non basta: lo dice anche a parole, a chi non vede
-        self.assertIn('spia.setAttribute("aria-label",come==="errore"?"C\'è qualcosa da guardare":come==="ok"?"Tutto a posto":"Nessun modulo misurato");', s)
+        self.assertIn('spia.setAttribute("aria-label",come==="errore"?"Anomalie da verificare":come==="ok"?"Tutti i servizi funzionano":"Nessun modulo controllato");', s)
 
     def test_quello_che_si_tocca_e_alto_almeno_44_punti(self):
         self.assertIn("button.piccolo{min-height:44px;", self.telefono)

@@ -639,7 +639,7 @@ class UnModulo(Banco):
         premi = lambda campi=None, azione="sistema-installa", modulo="ingresso": servizio.azione(  # noqa: E731
             dict({"modulo": modulo, "azione": azione}, **({} if campi is None else {"campi": campi})), "anna")
         self.assertEqual(premi()[0], 400)
-        for campi, perche in (({"ente": "CNSAS"}, "mancano"), ({"ente": "CNSAS", "paese-di-casa": "it"}, "Paese"),
+        for campi, perche in (({"ente": "CNSAS"}, "mancanti"), ({"ente": "CNSAS", "paese-di-casa": "it"}, "Paese"),
                               ({"ente": "Forlì", "paese-di-casa": "IT"}, "Ente")):
             codice, risposta = premi(campi)
             self.assertEqual(codice, 400)
@@ -668,7 +668,7 @@ class UnModulo(Banco):
         esito = servizio.esito(risposta["id"])[1]
         self.assertEqual(esito["codice"], 0)
         self.assertIn("Ente: CNSAS Varese", esito["uscita"])
-        self.assertIn("non cambia da solo", esito["uscita"])
+        self.assertIn("non cambia automaticamente", esito["uscita"])
         self.assertEqual(len(self.chiamate()), quante)
         self.assertEqual(sistema()["domande"][0]["risposta"], "CNSAS Varese")
         # un modulo che non fa domande non ne accetta
@@ -958,7 +958,7 @@ class ModuliAggiuntivi(Banco):
         self.assertEqual(codice, 200, risposta)
         c.cmd_lavora(self.imp)
         esito = servizio.esito(risposta["id"])[1]
-        self.assertEqual((esito["codice"], esito["nome"]), (0, "Meteo: Cancella i dati rimasti"), esito["uscita"])
+        self.assertEqual((esito["codice"], esito["nome"]), (0, "Meteo: Elimina i dati residui"), esito["uscita"])
         self.assertFalse(os.path.exists(dati))
         per_id = {m["id"]: m for m in c.leggi_json(self.imp.p(*c.STATO))["moduli"]}
         self.assertEqual(per_id["meteo"]["sistema"]["dati_rimasti"], 0)
@@ -1111,7 +1111,7 @@ class SoloGliErrori(Banco):
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             pagina = f.read()
         self.assertIn('riga(x,"Mostra solo gli errori","Le righe di errore delle ultime 24 ore, con quante volte si sono ripetute.","errori","attenzione");', pagina)
-        self.assertIn('if(siCancella)filaAzione(x,m,{id:"sistema-cancella-dati",nome:"Cancella i dati rimasti",', pagina)
+        self.assertIn('if(siCancella)filaAzione(x,m,{id:"sistema-cancella-dati",nome:"Elimina i dati residui",', pagina)
 
 
 class PreparazioneDelTakServer(unittest.TestCase):

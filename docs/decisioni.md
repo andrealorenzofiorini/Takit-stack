@@ -2345,3 +2345,31 @@ ritocchi. mesh2tak 1.33.0 è uscita prima (main `ec92c31`).
   esempi per i testi andava bene). `main` era ancora alla 2.5.1: nessuna unione da rifare. Prove: 1338 al banco e le
   prove complete su GitHub, tutte a posto. Nessun file di installazione dei moduli è cambiato (`servizi/`): dopo
   l'aggiornamento riparte solo la console, l'Hub di ICARO non si reinstalla.
+
+**Testi più professionali (13/12/2026, ramo `testi-professionali`).**
+
+- Andrea, 09:47: "in generale la parte scritta di tutto lo stack dovrebbe essere un po' più professionale". Claude ha
+  proposto la direzione su cinque esempi (titoli come etichette di stato, pulsanti verbo e oggetto, niente "tu", niente
+  gergo); Andrea, 10:19: "va bene procedi".
+- Le regole sono in `docs/testi.md` (registro, forme, parole da evitare); `prove/prova_testi.py` controlla le forme più
+  comuni (il "tu", la console in prima persona, le parole sostituite) nelle schede, nella pagina e nei messaggi della
+  console e della sorveglianza.
+- Riscritti: i testi della pagina della console (Riepilogo, cose da fare, pagine dei moduli, campi, aiuto), i messaggi
+  della console (`takit_console.py`: errori dei campi e dei file, accesso diretto, email delle operazioni automatiche,
+  ripristini), i controlli del server (`vigilanza.py`), i risultati e le email della sorveglianza (`salute.py`), le
+  descrizioni e le conferme delle schede.
+- Parole cambiate in tutto lo stack: "secondo accesso" → "accesso diretto" (alla console), "allarme da fuori" →
+  "allarme esterno", "rimedi automatici" → "ripristini automatici", "avvisi per posta" → "avvisi email", "chi cura lo
+  stack" → "i manutentori dello stack", "Ho visto" → "Segna come letto". La riga del Riepilogo con i telefoni dice
+  "Operativi" (era "Via libera").
+- 35 pulsanti delle schede e 5 della console rinominati (gli `id` non cambiano), per esempio "Imposta l'allarme da fuori" → "Configura l'allarme
+  esterno", "Rimetti un backup" → "Ripristina un backup", "Spegni la federazione" → "Disattiva la federazione",
+  "Togli una chiave" → "Rimuovi una chiave", "Fai il collaudo del server" → "Esegui il collaudo del server". I nomi
+  sono cambiati anche dove i programmi li citano.
+- La prima tappa di "Aggiorna tutto" si chiama "Backup preliminare" sia nella console sia in `aggiorna_tutto.py`: la
+  console riconosce le tappe dal nome, che deve essere uguale nei due posti.
+- Non toccati apposta i file `servizi/` dei moduli: cambiarli fa rifare l'installazione dopo l'aggiornamento (login,
+  portale, TAK Server). Tre messaggi rari lì dentro citano ancora i nomi di prima ("Fai ripartire l'elenco di utenti e
+  gruppi", "Manda un'email di prova"): si allineano la prossima volta che quei file cambiano per altri motivi.
+- Ancora da fare: i risultati delle altre operazioni (backup, motore, collaudo, ripristino, aggiornamenti) e i
+  documenti per chi amministra.

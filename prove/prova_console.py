@@ -526,7 +526,7 @@ class ChiedonoIModuli(unittest.TestCase):
     def test_aggiornare_un_modulo_solo_se_e_installato(self):
         codice, testo = self.chiedi("rete-radio", "sistema-aggiorna")
         self.assertEqual(codice, 2)
-        self.assertIn("da qui non si puo' chiedere sistema-aggiorna a rete-radio", testo)
+        self.assertIn("da qui non si può richiedere sistema-aggiorna a rete-radio", testo)
         with open(self.imp.p("installati.json"), "w") as f:
             json.dump({"rete-radio": {"quando": 1, "acceso": True}}, f)
         codice, testo = self.chiedi("rete-radio", "sistema-aggiorna", "andrea")
@@ -537,12 +537,12 @@ class ChiedonoIModuli(unittest.TestCase):
     def test_il_resto_non_si_puo_chiedere(self):
         with open(self.imp.p("installati.json"), "w") as f:
             json.dump({"rete-radio": {"quando": 1, "acceso": True}}, f)
-        for modulo, azione, pezzo in (("sistema", "libera-spazio", "non si puo' chiedere"),
-                                      ("sistema", "aggiorna-stack", "non si puo' chiedere"),
-                                      ("sistema", "sistema-disinstalla", "non si puo' chiedere"),
-                                      ("rete-radio", "sistema-disinstalla", "non si puo' chiedere"),
-                                      ("rete-radio", "esporta", "non si puo' chiedere"),
-                                      ("meteo", "prova", "non c'e' su questo server")):
+        for modulo, azione, pezzo in (("sistema", "libera-spazio", "non si può richiedere"),
+                                      ("sistema", "aggiorna-stack", "non si può richiedere"),
+                                      ("sistema", "sistema-disinstalla", "non si può richiedere"),
+                                      ("rete-radio", "sistema-disinstalla", "non si può richiedere"),
+                                      ("rete-radio", "esporta", "non si può richiedere"),
+                                      ("meteo", "prova", "non è presente su questo server")):
             with self.subTest(modulo=modulo, azione=azione):
                 codice, testo = self.chiedi(modulo, azione)
                 self.assertEqual(codice, 2)

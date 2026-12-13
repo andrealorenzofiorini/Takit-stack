@@ -67,7 +67,7 @@ def rifai_chi_la_prende(imp: Impianto) -> List[Tuple[str, str]]:
 
 
 def detto_dei_rifatti(rifatti: List[Tuple[str, str]], tolta: bool = False) -> None:
-    """Le due righe su login e portale, dopo "Imposta la posta" o "Togli la posta"."""
+    """Le due righe su login e portale, dopo "Configura la posta" o "Disattiva la posta"."""
     if not rifatti:
         return
     nomi, piu = " e ".join(nome for _, nome in rifatti), len(rifatti) > 1
@@ -94,10 +94,10 @@ def manda(imp: Impianto, oggetto: str, testo: str, segreti: Optional[Dict[str, s
 def _manda(imp: Impianto, oggetto: str, testo: str, segreti: Dict[str, str]) -> Tuple[bool, str]:
     c = imp.posta
     if not c:
-        return False, "la posta non e' impostata: nella pagina \"Posta di servizio\" premi \"Imposta la posta\""
+        return False, "la posta non e' impostata: nella pagina \"Posta di servizio\" premi \"Configura la posta\""
     utente, parola = segreti.get("POSTA_UTENTE"), segreti.get("POSTA_PASSWORD")
     if c["sicurezza"] != "nessuna" and not (utente and parola):
-        return False, "mancano nome utente e password del fornitore: nella pagina \"Posta di servizio\" premi \"Imposta la posta\""
+        return False, "mancano nome utente e password del fornitore: nella pagina \"Posta di servizio\" premi \"Configura la posta\""
     return consegna(c, utente, parola, oggetto, testo)
 
 
@@ -259,7 +259,7 @@ def togli_la_posta(percorso: str, imp: Impianto) -> int:
         print(f"! Nome utente e chiave del fornitore sono rimasti nel file dei segreti ({str(e)[:120]}): non vengono più usati.")
     print("! Da adesso un modulo che si ferma, un backup non riuscito o un certificato che sta per scadere si vedono "
           "solo aprendo la console.")
-    print("  Per rimetterla: \"Imposta la posta\".")
+    print("  Per rimetterla: \"Configura la posta\".")
     detto_dei_rifatti(rifai_chi_la_prende(imp), tolta=True)
     return 0
 
@@ -323,7 +323,7 @@ def main(argomenti=None) -> int:
         return 0 if riuscito else 1
     ultimo = leggi_json(imp.p(*ULTIMO))
     if not imp.posta:
-        print("non impostata: gli avvisi non partono. Premi \"Imposta la posta\"")
+        print("non impostata: gli avvisi non partono. Premi \"Configura la posta\"")
         return 1
     if not isinstance(ultimo, dict):
         print("impostata, nessuna email mandata finora")

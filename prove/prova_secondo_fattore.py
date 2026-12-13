@@ -238,7 +238,7 @@ class IPulsanti(Banco):
         self.banco(secondo_fattore=False)
         self.finto.risponde('TAKIT-CODICE {"codice": true, "tentativi": true, "chi": [["andrea", false]]}\n')
         uscita = self.premi("racconta")[1]
-        self.assertIn("! il codice per chi amministra è spento (pulsante \"Riaccendi il codice per chi amministra\"); "
+        self.assertIn("! il codice per chi amministra è spento (pulsante \"Riattiva il codice per gli amministratori\"); "
                       "il login non l'ha ancora tolto, lo fa da solo", uscita)
         self.assertIn("! andrea: entra con la sola password", uscita)
 

@@ -82,15 +82,15 @@ class DallaConsole(Banco):
             codice, testo = self.zitto(salute.imposta_il_campanello, self.file_impianto, self.imp, indirizzo + "\n")
             self.assertEqual(codice, 1, testo)
             self.assertIn(detto, testo)
-            self.assertIn("Non ho cambiato niente", testo)
+            self.assertIn("Nessuna modifica", testo)
             self.assertFalse(self.riletto().campanello)
             self.assertNotIn(salute.SEGRETO_DEL_CAMPANELLO, lib.leggi_segreti(self.imp))
         self.assertEqual(self.chiamate, ["/ping/codice-sbagliato"])                 # i primi due non sono nemmeno partiti
         # quello giusto: prima lo chiama, poi lo salva
         codice, testo = self.zitto(salute.imposta_il_campanello, self.file_impianto, self.imp, "  " + self.buono + "\n")
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ Allarme da fuori impostato: la prima chiamata a 127.0.0.1 è riuscita.", testo)
-        self.assertIn("ogni quanto aspettarsi la chiamata, 5 minuti; quanto aspettare prima di avvisare, 15 minuti", testo)
+        self.assertIn("✔ Allarme esterno configurato: la prima chiamata a 127.0.0.1 è riuscita.", testo)
+        self.assertIn("intervallo atteso tra le chiamate, 5 minuti; attesa prima dell'avviso, 15 minuti", testo)
         self.assertNotIn("codice-giusto", testo)                                    # l'indirizzo e' un segreto: non si ripete
         imp = self.riletto()
         self.assertTrue(imp.campanello)
@@ -108,17 +108,17 @@ class DallaConsole(Banco):
     def test_si_prova_e_si_toglie(self):
         codice, testo = self.zitto(salute.prova_il_campanello, self.imp)
         self.assertEqual(codice, 1)
-        self.assertIn("non è impostato", testo)
+        self.assertIn("non configurato", testo)
         self.assertEqual(self.zitto(salute.togli_il_campanello, self.file_impianto, self.imp)[0], 0)
         self.zitto(salute.imposta_il_campanello, self.file_impianto, self.imp, self.buono)
         imp = self.riletto()
         codice, testo = self.zitto(salute.prova_il_campanello, imp)
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ 127.0.0.1 ha risposto: la chiamata arriva.", testo)
+        self.assertIn("✔ 127.0.0.1 ha risposto: la chiamata arriva a destinazione.", testo)
         self.assertEqual(self.chiamate, ["/ping/codice-giusto"] * 2)
         codice, testo = self.zitto(salute.togli_il_campanello, self.file_impianto, imp)
         self.assertEqual(codice, 0, testo)
-        self.assertIn("✔ Allarme da fuori tolto", testo)
+        self.assertIn("✔ Allarme esterno rimosso", testo)
         self.assertIn("nessuno viene avvisato", testo)
         imp = self.riletto()
         self.assertFalse(imp.campanello)
@@ -197,12 +197,12 @@ class SchedaEPagina(unittest.TestCase):
 
     def test_la_pagina_lo_dice_finche_non_e_impostato(self):
         t = self.pagina
-        self.assertIn('if(!stato.campanello.impostato)cose.push({tipo:"avviso",titolo:"Se il server si spegne, nessuno ti avvisa",', t)
+        self.assertIn('if(!stato.campanello.impostato)cose.push({tipo:"avviso",titolo:"Allarme esterno non configurato",', t)
         self.assertIn('azione:{nome:"Apri Sorveglianza",vai:"sorveglianza"}});', t)
-        self.assertIn('else if(stato.campanello.ultimo==="non raggiunto")cose.push({tipo:"avviso",titolo:"L\'allarme da fuori non si raggiunge",', t)
+        self.assertIn('else if(stato.campanello.ultimo==="non raggiunto")cose.push({tipo:"avviso",titolo:"Allarme esterno non raggiungibile",', t)
         # "Prova" e "Togli" si vedono solo quando e' impostato
         self.assertIn('(stato.campanello&&stato.campanello.impostato)||(a.id!=="campanello-prova"&&a.id!=="campanello-togli")', t)
-        self.assertIn('"Allarme da fuori: non impostato. Se il server si spegne o resta senza rete, nessuno viene avvisato."', t)
+        self.assertIn('"Allarme esterno: non configurato. Se il server si spegne o perde la rete, nessuno viene avvisato."', t)
 
 
 class ConLaConsoleVera(unittest.TestCase):
@@ -235,7 +235,7 @@ class ConLaConsoleVera(unittest.TestCase):
         esito = c.esegui_lavoro(imp, {"tipo": "azione", "id": "0123456789abcdee", "utente": "andrea", "modulo": "sorveglianza",
                                       "azione": "campanello-prova"})
         self.assertEqual(esito["codice"], 1)
-        self.assertIn("l'allarme da fuori non è impostato", esito["uscita"])
+        self.assertIn("allarme esterno non configurato", esito["uscita"])
 
 
 class AvvisiTrattenuti(Banco):
@@ -322,8 +322,8 @@ class AvvisiTrattenuti(Banco):
     def test_nel_riepilogo_la_pausa_messa_dallo_stack_non_e_una_cosa_da_fare(self):
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             t = f.read()
-        self.assertIn('if(stato.pausa_avvisi&&!stato.pausa_da_sola)cose.push({tipo:"avviso",titolo:"Gli avvisi per posta sono sospesi",', t)
-        self.assertIn('+(stato.pausa_da_sola?" Intanto la sorveglianza trattiene gli avvisi per posta', t)
+        self.assertIn('if(stato.pausa_avvisi&&!stato.pausa_da_sola)cose.push({tipo:"avviso",titolo:"Avvisi email sospesi",', t)
+        self.assertIn('+(stato.pausa_da_sola?" Nel frattempo la sorveglianza trattiene gli avvisi email', t)
 
 
 if __name__ == "__main__":

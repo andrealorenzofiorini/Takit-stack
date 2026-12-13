@@ -189,12 +189,12 @@ class Pagina(unittest.TestCase):
         t = self.t
         self.assertIn("const daRifare=m=>!!(m.sistema&&m.sistema.installato&&m.sistema.acceso&&m.sistema.da_rifare&&m.sistema.da_rifare.length);", t)
         # dalla alfa.39 quella che si sta rifacendo da sola, dopo un aggiornamento dello stack, non chiede di premere
-        self.assertIn('for(const m of stato.moduli.filter(x=>daRifare(x)&&!inCoda.has(x.id)))cose.push({tipo:"avviso",titolo:m.nome+": va aggiornata l\'installazione",', t)
-        self.assertIn(':{tipo:"avviso",titolo:"Va aggiornata l\'installazione.",dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});', t)
+        self.assertIn('for(const m of stato.moduli.filter(x=>daRifare(x)&&!inCoda.has(x.id)))cose.push({tipo:"avviso",titolo:m.nome+": aggiornamento dell\'installazione necessario",', t)
+        self.assertIn(':{tipo:"avviso",titolo:"Aggiornamento dell\'installazione necessario",dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});', t)
         self.assertIn('fai:()=>lancia({modulo:m.id,azione:"sistema-installa"},null,"Aggiorna l\'installazione")};}', t)
         # per il TAK Server la conferma dice dei telefoni
         self.assertIn('(m.id==="nucleo-tak"?', t)
-        self.assertIn("i telefoni si scollegano e rientrano da soli", t.split("function faiDaRifare(m)")[1].split("\n}")[0])
+        self.assertIn("i telefoni si scollegano, poi si ricollegano automaticamente", t.split("function faiDaRifare(m)")[1].split("\n}")[0])
 
 
 if __name__ == "__main__":

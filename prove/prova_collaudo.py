@@ -244,8 +244,8 @@ class DallaConsole(unittest.TestCase):
         # la console non e' accesa: la sua pagina non risponde, e il collaudo non passa
         self.assertIn("✖ Sistema: ", testo[testo.index("== In breve"):])
         # un allarme da fuori mai impostato e' una cosa da fare, non una cosa rotta: non fa fallire il collaudo
-        self.assertIn("-- Sorveglianza: Prova l'allarme da fuori\n✔ passata", testo)
-        self.assertIn("   ! L'allarme da fuori non è impostato", testo)
+        self.assertIn("-- Sorveglianza: Prova l'allarme esterno\n✔ passata", testo)
+        self.assertIn("   ! Allarme esterno non configurato", testo)
         self.assertIn("! e altre 2 cose da guardare (nei dettagli e nel file)", testo[testo.index("== In breve"):])
         self.assertIn("! Posta di servizio non è in uso su questo server.", testo)
         self.assertIn("! Backup non è in uso su questo server.", testo)

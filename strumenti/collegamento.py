@@ -404,7 +404,7 @@ def giudica(f: Dict[str, object]) -> Dict[str, object]:
             consiglio = "certificato"
             breve.append(f"! Il tunnel verso il relay {relay} è vivo e i nomi portano lì, ma il certificato pubblico non "
                          "c'è ancora. Se l'ingresso è appena stato installato riprova tra qualche minuto; poi premi "
-                         "\"Prova le porte da fuori\".")
+                         "\"Prova le porte dall'esterno\".")
         else:
             raggiungibile, consiglio = True, "niente"
             breve.append(f"✔ Questa macchina è raggiungibile da internet attraverso il relay {relay}: il tunnel è vivo, i "
@@ -718,7 +718,7 @@ def cmd_collega(imp: Impianto) -> int:
           "di qui, da qualunque rete.")
     print(f"  Adesso: 1) dove gestisci il dominio, fai portare a {relay} il nome {imp.dominio} e il nome *.{imp.dominio}; "
           "2) dal fornitore del relay apri in entrata le porte TCP " + ", ".join(str(p) for p in porte_dello_stack(imp))
-          + "; 3) premi \"Prova le porte da fuori\".")
+          + "; 3) premi \"Prova le porte dall'esterno\".")
     return 0
 
 
@@ -746,7 +746,7 @@ def cmd_aggiorna(imp: Impianto) -> int:
     if not stato["vivo"]:
         print("\n== In breve")
         print(f"ERRORE: il relay {voce['relay']} ha preso le regole nuove, ma il tunnel non risponde ({stato['perche']}). "
-              "Aspetta un minuto e premi \"Prova le porte da fuori\"; se resta fermo, \"Collega il relay\".")
+              "Aspetta un minuto e premi \"Prova le porte dall'esterno\"; se resta fermo, \"Collega il relay\".")
         return 1
     print("\n== In breve")
     print(f"✔ Relay {voce['relay']} aggiornato: ora gira le porte " + ", ".join(str(p) for p in porte_dello_stack(imp))

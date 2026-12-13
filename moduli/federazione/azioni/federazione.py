@@ -208,7 +208,7 @@ class Certificato:
 
 # L'autorita' segnaposto (dalla alfa.30). Il TAK Server usa il deposito delle autorita' della federazione anche per un
 # connettore della sua parte web (8444): se il deposito e' vuoto la parte web non parte (8443, 8446, portale). Il
-# 20/11/2026 in laboratorio "Accendi la federazione" aveva tolto l'autorita' di questo stesso server, l'unica: alla
+# 20/11/2026 in laboratorio "Attiva la federazione" aveva tolto l'autorita' di questo stesso server, l'unica: alla
 # ripartenza dopo, la parte web non e' partita. Prima di togliere un'autorita' qui si mette sempre il segnaposto: un'autorita'
 # fatta su questo server e di cui nessuno ha la chiave (buttata appena fatta), che non fa entrare nessuno. La fa anche
 # il modulo del TAK Server (servizi/comune.sh), nello stesso file.
@@ -268,7 +268,7 @@ def certificati_dal_campo(valore: str) -> List[Certificato]:
     try:
         return [Certificato(base64.b64decode(p, validate=True)) for p in pezzi]
     except ValueError:
-        raise Errore("uno dei certificati non si legge: incollalo di nuovo, tutto intero")
+        raise Errore("uno dei certificati non è leggibile: incollarlo di nuovo, per intero")
 
 
 def catena_di(ospite: str, porta: int, connetti: str = "") -> Tuple[List[Certificato], str]:
@@ -1011,13 +1011,13 @@ def dati(imp) -> int:
              f"{PORTA_FEDERAZIONE}, autorità \"{mie[0].nome}\" e le altre.",
              "  Va all'amministratore dell'altro server (anche per email: non contiene segreti). Per controllare al "
              f"telefono: l'impronta dell'autorità che firma il server comincia con {mie[0].impronta[:11]}.",
-             "" if accesa else "! Su questo server la federazione è ancora spenta: \"Accendi la federazione\".")
+             "" if accesa else "! Su questo server la federazione è ancora spenta: \"Attiva la federazione\".")
     return 0
 
 
 def serve_accesa(imp) -> None:
     if not attrezzi.federazione_accesa(imp):
-        raise Errore("la federazione è spenta: prima \"Accendi la federazione\"")
+        raise Errore("la federazione è spenta: prima \"Attiva la federazione\"")
 
 
 def aggiungi(percorso: str, imp, righe: List[str]) -> int:
@@ -1095,7 +1095,7 @@ def aggiungi(percorso: str, imp, righe: List[str]) -> int:
     in_breve(f"✔ \"{nome}\" è un server federato: il TAK Server si fida della sua autorità \"{next(iter(autorita.values())).nome}\" "
              f"e, quando si collega, gli dà i canali {', '.join(canali)} ({COME_SI_DICE[direzione]}).",
              "  Adesso uno dei due server si collega all'altro: se questo server si raggiunge da internet e l'altro no (un "
-             "nodo da campo), si collega lui; altrimenti \"Collegati a un server federato\".",
+             "nodo da campo), si collega lui; altrimenti \"Avvia il collegamento a un server federato\".",
              "  Anche l'altro server deve aggiungere l'autorità di questo e scegliere i suoi canali: finché non lo fa, il "
              "collegamento non riesce.")
     return 0
@@ -1291,7 +1291,7 @@ def elenco(imp) -> int:
             voluti = {d: (set(s["canali"]) if d in DIREZIONI[s["direzione"]] else set()) for d in ("INBOUND", "OUTBOUND")}
             if ci_sono != voluti:
                 avviso(f"\"{s['nome']}\": nel TAK Server i canali dell'autorità \"{a['nome']}\" non sono quelli scelti qui "
-                       "(cambiati dalla pagina di amministrazione?): premi \"Cambia i canali di un server federato\"")
+                       "(cambiati dalla pagina di amministrazione?): premi \"Modifica i canali di un server federato\"")
         nota(f"canali: {', '.join(s['canali'])} ({COME_SI_DICE[s['direzione']]})")
         suoi = federati_del_server(s, v, federati, uscite)
         attivi_suoi = [c for c in attivi if any(str(c.get("federateId") or "") == str(f.get("id") or "") for f in suoi)]
@@ -1343,7 +1343,7 @@ def stato(imp) -> int:
         return 1
     posto = Posto(imp)
     if not federazione_nella_configurazione(posto):
-        print("nella configurazione del TAK Server la federazione è spenta: premi \"Accendi la federazione\"")
+        print("nella configurazione del TAK Server la federazione è spenta: premi \"Attiva la federazione\"")
         return 1
     bene, perche, _ = federazione_risponde(posto)
     if not bene:

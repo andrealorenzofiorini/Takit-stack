@@ -32,7 +32,7 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
 - **Riepilogo** (rifatto il 19/11, console `2.0.0-alfa.13`, perché gli avvisi erano riquadri alti e per agire
   bisognava cambiare pagina):
   - **una frase** che dice come va, in grande, al posto del titolo ("Tutto a posto.", "TAK Server non risponde.",
-    "2 moduli da guardare.", "Mancano 2 moduli necessari."), con sotto il perché o quanti moduli rispondono; i conti
+    "2 moduli da verificare.", "Mancano 2 moduli necessari."), con sotto il perché o quanti moduli rispondono; i conti
     compaiono solo se c'è qualcosa da distinguere (11/12/2026: prima era una riga in un riquadro);
   - **"Servizi essenziali"** (11/12/2026 come "La cordata", nome cambiato il 13/12 su richiesta di Andrea): i moduli
     necessari in fila, nell'ordine in cui uno si regge sull'altro, fino a
@@ -49,7 +49,7 @@ e non viene toccata. Questa è la versione che legge le schede; per ora gira sol
     con il motivo ("Apri"); il controllo di compatibilità che non riesce due volte di fila ("Controlla adesso"); la
     prova su una copia rimandata da tre notti ("Apri"); il server da riavviare ("Riavvia", con la conferma scritta
     nella scheda); backup spenti ("Attiva i backup"); posta non in uso ("Apri Posta di servizio": chiede sei dati,
-    quindi porta alla sua pagina); il secondo accesso ancora aperto ("Chiudi"); le installazioni che si stanno
+    quindi porta alla sua pagina); l'accesso diretto ancora aperto ("Chiudi"); le installazioni che si stanno
     rifacendo da sole dopo un aggiornamento dello stack (una riga, senza pulsanti); un modulo la cui installazione
     va rifatta e non si sta rifacendo da sola, perché non è riuscita ("Aggiorna l'installazione", vedi "Aggiornare
     lo stack su un server"). Se non c'è niente da fare l'elenco non c'è;
@@ -187,7 +187,7 @@ dentro; si apre toccandola e resta aperto finché si sta sulla pagina. Ci stanno
 - il riquadro del **pacchetto di TAK Server**, quando il file è già caricato;
 - nella pagina Sorveglianza, i controlli del server che vanno bene (**"Che cosa viene controllato (N)"**).
 
-C'erano già: "Chi sta usando il server", "Manutenzione", "Azioni delicate", "Dettagli tecnici", "Note sulle
+C'erano già: "Consumo per contenitore", "Manutenzione", "Azioni delicate", "Dettagli tecnici", "Note sulle
 schede". Regola: resta in vista quello che chiede di fare qualcosa o che si usa spesso.
 
 **La tendina "info"** (dal `2.0.0-alfa.16`, richiesta di Andrea del 19/11 alle 16:52). Di ogni pulsante si vede
@@ -216,7 +216,7 @@ aprivano soltanto la porta, dicevano che rispondeva. Adesso il controllo `tcp` d
 dietro tiene aperto il collegamento (`salute.porta_con_qualcuno`); per la parte web del TAK Server
 `moduli/nucleo-tak/servizi/risponde.py` comincia un collegamento cifrato e, se nel registro della parte web c'è
 "APPLICATION FAILED TO START" scritto dopo l'ultima partenza, dice il motivo. Lo usano l'installazione (passo `dopo`),
-la guardia e il rimedio "Fai ripartire il TAK Server", che aspetta anche la parte web.
+la guardia e il rimedio "Riavvia il TAK Server", che aspetta anche la parte web.
 
 **Il server** (`strumenti/vigilanza.py`; pagina Sorveglianza, "Controlli del server"):
 
@@ -227,7 +227,7 @@ la guardia e il rimedio "Fai ripartire il TAK Server", che aspetta anche la part
 | Processi fermati per mancanza di memoria | appena succede (contatore del sistema); resta scritto 24 ore |
 | Collegamento a internet | tre controlli falliti di fila (1.1.1.1, 8.8.8.8, 9.9.9.9; senza ping) |
 | Contenitori dei moduli accesi | uno fermo, uno che il suo controllo interno dà per guasto, uno che riparte di continuo |
-| Riavvii del server | un riavvio non chiesto: dice quando, per quanto, e se lo spegnimento è stato ordinato. Resta 24 ore nella pagina Sorveglianza; tra le cose da fare del Riepilogo finché qualcuno preme "Ho visto" (dal 13/12/2026: vale per tutti, è scritto chi l'ha visto, e un riavvio nuovo torna tra le cose da fare) |
+| Riavvii del server | un riavvio non chiesto: dice quando, per quanto, e se lo spegnimento è stato ordinato. Resta 24 ore nella pagina Sorveglianza; tra le cose da fare del Riepilogo finché qualcuno preme "Segna come letto" (dal 13/12/2026: vale per tutti, è scritto chi l'ha letto e quando, e un riavvio nuovo torna tra le cose da fare) |
 | Orologio | ora non sincronizzata per tre controlli |
 | Velocità del disco | oltre 30 ms per scrittura per tre controlli, o oltre 10 ms per tre ore |
 
@@ -239,7 +239,7 @@ Quello che chiede qualcosa compare anche nel Riepilogo, tra le cose da fare, con
   lo fa se il server è sotto sforzo (carico oltre 2 per processore): riavviare un server che non ce la fa lo
   carica di più;
 - il **controllo in più** di un modulo che non va da due giri: preme il rimedio della scheda (login: "Fai
-  ripartire l'elenco"; TAK Server: "Fai ripartire il TAK Server");
+  ripartire l'elenco"; TAK Server: "Riavvia il TAK Server");
 - il **disco sopra l'80%**: preme "Libera spazio sul disco" (pagina Sistema), una volta al giorno. Toglie solo
   avanzi delle costruzioni, immagini senza nome, diario del sistema oltre 500 MB. Mai dati, database,
   certificati, backup, immagini con un nome.
@@ -256,10 +256,10 @@ Dal `2.0.0-alfa.16` la guardia è fatta per **non fare danni quando sbaglia**:
 - **se il guaio è del server, non si riavviano i moduli**: disco oltre il 90%, memoria quasi finita, disco
   quasi bloccato, carico alto, o tre moduli fermi insieme (causa comune);
 - **un rimedio per giro**: mai due riavvii nello stesso momento;
-- **l'interruttore**: pagina Sorveglianza, azioni delicate, "Ferma i rimedi automatici". La sorveglianza
-  continua a misurare e ad avvisare ma non tocca più nulla, finché non si preme "Riaccendi i rimedi
+- **l'interruttore**: pagina Sorveglianza, azioni delicate, "Disattiva i ripristini automatici". La sorveglianza
+  continua a misurare e ad avvisare ma non tocca più nulla, finché non si preme "Riattiva i ripristini
   automatici". Il Riepilogo lo ricorda tra le cose da fare;
-- ogni rimedio premuto resta tra le operazioni ("lo stack, da solo") e, dove c'è la posta, manda un'email.
+- ogni rimedio premuto resta tra le operazioni ("lo stack, automaticamente") e, dove c'è la posta, manda un'email.
 
 **La sicurezza del server** (pagina Sorveglianza, "Sicurezza del server"; dal `2.0.0-alfa.16`). Quattro
 controlli che guardano e dicono, a ogni giro, e **non cambiano nulla**: cambiare da soli come si entra in un
@@ -288,27 +288,27 @@ servizio non lo sente più, scrive lui a chi amministra. Il meccanismo c'era dal
 dell'impianto, segreto `SORVEGLIANZA_CAMPANELLO`), ma si impostava solo scrivendo due file a mano. Ora, pagina
 Sorveglianza:
 
-- **"Imposta l'allarme da fuori"**: chiede l'indirizzo che il servizio dà (in healthchecks.io il "ping URL"). Deve
+- **"Configura l'allarme esterno"**: chiede l'indirizzo che il servizio dà (in healthchecks.io il "ping URL"). Deve
   cominciare con `https://`, stare fuori da questo server, e contenere solo i caratteri che il file dei segreti regge.
   Prima di salvarlo lo chiama una volta: se non risponde non cambia niente. L'indirizzo è un segreto: non compare nel
   risultato e la pagina non lo ricorda;
-- **"Prova l'allarme da fuori"** lo chiama adesso e dice se ha risposto; **"Togli l'allarme da fuori"** (azione
+- **"Prova l'allarme esterno"** lo chiama adesso e dice se ha risposto; **"Rimuovi l'allarme esterno"** (azione
   delicata) lo toglie. Si vedono solo quando è impostato.
 
 Nel servizio vanno impostati: chiamata attesa ogni 5 minuti, 15 minuti di tolleranza prima di avvisare. Finché non è
-impostato, nel Riepilogo c'è "Se il server si spegne, nessuno ti avvisa". Il server **non chiama** quando un modulo è
+impostato, nel Riepilogo c'è "Allarme esterno non configurato". Il server **non chiama** quando un modulo è
 fermo da due giri (allora il servizio avvisa anche lui, oltre all'email della sorveglianza); **chiama lo stesso**
 durante una pausa degli avvisi, perché i moduli sono fermi apposta e il server c'è. Se la chiamata non riesce il giro
-va avanti e nel Riepilogo compare "L'allarme da fuori non si raggiunge".
+va avanti e nel Riepilogo compare "Allarme esterno non raggiungibile".
 
 **Avvisi trattenuti mentre lo stack lavora da solo** (dalla `alfa.41`). Quando, dopo un aggiornamento dello stack, la
 console rifà da sola delle installazioni, i moduli si fermano apposta per qualche minuto: gli avvisi per posta si
 mettono in pausa da soli (30 minuti per installazione, mai più di 240) e la pausa finisce 6 minuti dopo l'ultima
 installazione, il tempo di un giro di sorveglianza. Se alla fine qualcosa non va, la sorveglianza lo scrive, come
 dopo ogni pausa. Una pausa messa da chi amministra non si tocca: se è più lunga resta, se è più corta torna alla fine.
-Nel Riepilogo questa pausa non è una cosa da fare: lo dice la riga "Si rifà da sola l'installazione di ...".
+Nel Riepilogo questa pausa non è una cosa da fare: lo dice la riga "Reinstallazione automatica di ...".
 
-**Il collaudo del server** (dalla `alfa.42`, 25/11/2026). Pagina Sistema, "Fai il collaudo del server"
+**Il collaudo del server** (dalla `alfa.42`, 25/11/2026). Pagina Sistema, "Esegui il collaudo del server"
 (`moduli/sistema/azioni/collaudo.sh`, che lancia `strumenti/collaudo.py`). Fa, in fila e senza cambiare niente di
 importante: 1) chiede a ogni modulo in uso se risponde, come fa la sorveglianza; 2) riporta i controlli del server
 dell'ultimo giro di sorveglianza (disco, memoria, certificato, ingresso dal terminale); 3) preme uno dopo l'altro i
@@ -338,8 +338,8 @@ file suoi, `/etc/ssh/sshd_config.d/00-takit-accesso.conf` e `/etc/fail2ban/jail.
   Poi `fail2ban-client -t`, `systemctl enable` e `restart fail2ban.service`, e aspetta che `fail2ban-client status sshd`
   risponda. Se un passo non torna, rimette il file di prima. Un blocco chiude solo la porta di ssh: la console resta
   raggiungibile.
-- **"Togli tutti i blocchi"**: `fail2ban-client unban --all`, per chi si è bloccato da solo sbagliando la password.
-- **"Spegni il blocco dei tentativi"** (azione delicata): `enabled = false` nel file della console; fail2ban resta.
+- **"Rimuovi tutti i blocchi"**: `fail2ban-client unban --all`, per chi si è bloccato da solo sbagliando la password.
+- **"Disattiva il blocco dei tentativi"** (azione delicata): `enabled = false` nel file della console; fail2ban resta.
 
 - **"Crea una chiave per entrare nel server"** (nome, password della chiave). `ssh-keygen` crea una chiave ED25519 nella
   cartella di preparazione della console; la password gli arriva dall'ambiente attraverso `azioni/frase.sh`
@@ -349,12 +349,12 @@ file suoi, `/etc/ssh/sshd_config.d/00-takit-accesso.conf` e `/etc/fail2ban/jail.
   commento `takit:<nome>:<AAAA-MM-GG>`; le righe che c'erano restano, e quella di prima resta accanto
   (`authorized_keys.takit-prima`). La privata si scarica una volta sola (`chiave-<nome>`, 15 minuti). Il risultato dice
   come si usa dal computer (`ssh -i FILE root@<dominio>`) e dal telefono, e le impronte con cui il server si presenta.
-- **"Mostra come si entra"** (fino alla `alfa.31` "Mostra le chiavi"): password sì o no, le password sbagliate nelle
+- **"Mostra le modalità di accesso"** (fino alla `alfa.31` "Mostra le chiavi"): password sì o no, le password sbagliate nelle
   ultime 24 ore, il blocco dei tentativi (acceso o no, chi è bloccato, quanti tentativi ha contato), le chiavi (quelle
   create qui con nome e giorno, le altre come "messa fuori dalla console"), l'ultimo ingresso con ognuna, gli ultimi
   cinque ingressi. Il registro è quello di sistema (`journalctl -t sshd -t sshd-session`, righe `Accepted ...`).
-- **"Togli una chiave"**: solo una creata qui. Non toglie l'ultima se la password è spenta.
-- **"Spegni l'accesso con la password"** (azione delicata). Lo fa solo se nel registro c'è, negli ultimi 30 giorni, un
+- **"Rimuovi una chiave"**: solo una creata qui. Non toglie l'ultima se la password è spenta.
+- **"Disattiva l'accesso con la password"** (azione delicata). Lo fa solo se nel registro c'è, negli ultimi 30 giorni, un
   ingresso come root con una delle chiavi che ci sono adesso: chi preme ha già provato che la chiave funziona. Scrive
   `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin prohibit-password` nel file `00-`,
   che sshd legge prima di `50-cloud-init.conf` (sui server nati con una password è lui che la accende; in sshd vale il
@@ -362,14 +362,14 @@ file suoi, `/etc/ssh/sshd_config.d/00-takit-accesso.conf` e `/etc/fail2ban/jail.
   impostazione che la tiene accesa non si scavalca); `systemctl try-reload-or-restart ssh.service`; un collegamento
   di prova da 127.0.0.1 che non prova nessuna chiave né password e si fa dire con che cosa potrebbe continuare. Se a
   un passo qualcosa non torna, rimette com'era. Chi è già collegato resta collegato.
-- **"Riaccendi l'accesso con la password"** (azione delicata): toglie il file della console e fa rileggere. Una
+- **"Riattiva l'accesso con la password"** (azione delicata): toglie il file della console e fa rileggere. Una
   password spenta da un'altra impostazione non la tocca.
 - Il controllo del modulo, ogni cinque minuti, dice in una riga come si entra (con la password, con o senza blocco
   dei tentativi; oppure solo con una chiave); è un errore se la password è spenta e non c'è nessuna chiave (dal
   terminale non entrerebbe nessuno). Guarda e basta: se `/run/sshd` manca (Ubuntu accende ssh dal socket al primo
   collegamento) dice che ssh non è ancora partito. I pulsanti invece la creano, come fa il servizio di ssh.
 
-Se si perdono tutte le chiavi: questa pagina, "Riaccendi l'accesso con la password"; se anche la console non si apre,
+Se si perdono tutte le chiavi: questa pagina, "Riattiva l'accesso con la password"; se anche la console non si apre,
 la console del fornitore (Hetzner: "Console" nel pannello del server) fa entrare con la password di root, che sshd
 non riguarda. La sorveglianza continua solo a guardare: i cambi li fa chi amministra, con questi pulsanti.
 
@@ -429,7 +429,7 @@ login la pagina di un modulo aggiuntivo non installato è scritta con `state: ab
 c'è, altrimenti non fa nulla (letto sul sorgente di Authentik 2026.8.3; **non ancora provato con un Authentik
 vero**, perché oggi nessun modulo aggiuntivo ha una pagina protetta e quelle righe non vengono scritte).
 
-**"Cancella i dati rimasti"** (dalla `alfa.33`, `motore.py modulo --fai cancella-dati`), tra le azioni delicate di
+**"Elimina i dati residui"** (dalla `alfa.33`, `motore.py modulo --fai cancella-dati`), tra le azioni delicate di
 un modulo aggiuntivo **disinstallato** che ha lasciato dei file in `<dati>/<modulo>` (la pagina dice quanto pesano;
 una cartella vuota non conta). Toglie quella cartella, e niente altro: restano i segreti del modulo e le risposte
 date all'installazione, che una nuova installazione riusa partendo da dati vuoti. Si rifiuta per un modulo
@@ -447,7 +447,7 @@ Non c'è niente da installare o disinstallare: sono **in uso** oppure no (`impia
 
 | | In uso quando | Come si mette in uso | Come si toglie |
 |---|---|---|---|
-| Posta di servizio | il file dell'impianto ha la voce `posta` | "Imposta la posta" (prova prima di salvare) | "Togli la posta": toglie la voce e i due segreti del fornitore |
+| Posta di servizio | il file dell'impianto ha la voce `posta` | "Configura la posta" (prova prima di salvare) | "Disattiva la posta": toglie la voce e i due segreti del fornitore |
 | Backup | il file dell'impianto ha la voce `copie`, senza `"attive": false` | "Attiva i backup" | "Disattiva i backup": scrive `"attive": false`; cartella, numero di copie e archivio restano, e restano le copie già fatte |
 | ICARO (dalla `alfa.24`) | il file dell'impianto ha la voce `icaro` (indirizzo dell'Hub, ruolo degli utenti) | "Collega ICARO" | "Scollega ICARO": toglie dal login applicazione, icona, regola e mappa, e la voce |
 
@@ -455,7 +455,7 @@ Su un server nuovo `installa.sh` scrive la voce `copie`: **i backup partono acce
 dati del fornitore). Un pezzo non in uso non viene misurato, non fa partire avvisi e non è segnato in rosso;
 al suo posto il Riepilogo mostra un avviso che dice che cosa si perde ("Gli avvisi non arrivano a nessuno",
 "Nessun backup automatico"). Il giro di ogni notte lancia `copie.py copia --da-solo`, che a backup spenti non
-fa nulla; il pulsante "Fai un backup adesso" funziona sempre. La sorveglianza lavora anche senza posta: misura
+fa nulla; il pulsante "Esegui un backup ora" funziona sempre. La sorveglianza lavora anche senza posta: misura
 e mostra, ma l'avviso resta nella console.
 
 Nella pagina di un pezzo così il pulsante con `id` `attiva` c'è solo quando non è in uso, quello con `id`
@@ -485,12 +485,12 @@ idee (la sua impostazione "Hardened" e fail2ban), fatti con quello che Authentik
   5) (file `takit-tentativi.yaml`, `motore.blueprint_dei_tentativi`). Per nome e non per indirizzo:
   con il relay tutti arrivano dallo stesso indirizzo. Non per chi amministra: lo protegge il codice, e così nessuno lo
   può chiudere fuori sbagliando apposta la password con il suo nome.
-- **Pulsanti della pagina Login unico**: "Togli il codice di un utente" (telefono perso o cambiato: al prossimo
-  accesso ne configura uno nuovo); "Spegni il codice per chi amministra", solo per un guasto (scrive
+- **Pulsanti della pagina Login unico**: "Rimuovi il codice di un utente" (telefono perso o cambiato: al prossimo
+  accesso ne configura uno nuovo); "Disattiva il codice per gli amministratori", solo per un guasto (scrive
   `"secondo_fattore": false` nel file dell'impianto; chi ha già un codice lo dà comunque, finché non gli si toglie);
-  "Riaccendi il codice per chi amministra". Il lavoro lo fa `strumenti/codice.py`.
-- **Se non entra più nessun amministratore**: dal terminale del server si riapre il secondo accesso della console
-  (`takit_console.py apri-accesso`), e da lì si preme "Togli il codice di un utente". Il secondo accesso non chiede
+  "Riattiva il codice per gli amministratori". Il lavoro lo fa `strumenti/codice.py`.
+- **Se non entra più nessun amministratore**: dal terminale del server si riapre l'accesso diretto della console
+  (`takit_console.py apri-accesso`), e da lì si preme "Rimuovi il codice di un utente". L'accesso diretto non chiede
   il codice: va richiuso appena finito.
 - Il risultato dell'installazione del login ha la parte "Codice per chi amministra": se è applicato, chi amministra
   e chi ha già il codice, e il limite alle password sbagliate.
@@ -512,7 +512,7 @@ locale; qui si va diretti al fornitore, con il collegamento cifrato).
   dell'email vale 30 minuti e una volta sola: aprendolo, Authentik chiede di premere "Continua" (è suo: così i
   programmi che aprono da soli i collegamenti delle email, come certi antivirus, non lo consumano). Il risultato
   dell'installazione ha la parte "Posta del login" (si presenta al fornitore senza mandare niente); il pulsante
-  "Manda un'email di prova dal login" ne manda una vera a chi riceve gli avvisi, subito, dal lavoratore del login
+  "Invia un'email di prova dal login" ne manda una vera a chi riceve gli avvisi, subito, dal lavoratore del login
   (il contenitore che manda le email di "Password dimenticata?"). Se il fornitore dice di no, si dice perché in
   parole: nome utente e chiave, indirizzo che manda, certificato (scaduto, per un altro nome, firmato da chi il login
   non conosce), nome del server, porta.
@@ -524,7 +524,7 @@ locale; qui si va diretti al fornitore, con il collegamento cifrato).
   la sua stessa libreria (nodemailer), senza mandare niente. TAK Portal non controlla il certificato del fornitore
   (scelta sua, dichiarata nel codice): lo stack lo usa così com'è.
 - **Quando la posta cambia o si toglie** la console rifà da sola l'installazione di login e portale
-  (`posta.CHI_LA_PRENDE_INSTALLANDOSI`, come dopo un aggiornamento dello stack: "lo stack, da solo", avvisi in pausa).
+  (`posta.CHI_LA_PRENDE_INSTALLANDOSI`, come dopo un aggiornamento dello stack: "lo stack, automaticamente", avvisi in pausa).
   Il login si ferma un paio di minuti.
 
 ### I backup fuori dal server, e la loro chiave
@@ -533,11 +533,11 @@ Dal `2.0.0-alfa.18`. Un backup che resta sul server non protegge dal guasto più
 intero. E un backup portato fuori non serve a niente se la chiave che lo cifra c'è solo sul server. Per questo
 il Riepilogo, finché i backup sono accesi, ricorda le due cose che mancano:
 
-- **"I backup stanno solo su questo server"**: pagina Backup, "Imposta l'archivio fuori dal server". Chiede
+- **"Backup presenti solo su questo server"**: pagina Backup, "Configura l'archivio esterno". Chiede
   indirizzo, contenitore, identificativo e chiave segreta di un archivio S3 (Cloudflare R2 o simili) e, prima di
   salvare, lo prova davvero: manda un file, lo riscarica e lo confronta, lo cancella. Se un passo non riesce non
   cambia niente. La chiave segreta va tra i segreti del server e non compare nei risultati.
-- **"La chiave dei backup c'è solo su questo server"**: "Scarica la chiave" (dalla riga del Riepilogo, con
+- **"Chiave dei backup senza copia esterna"**: "Scarica la chiave" (dalla riga del Riepilogo, con
   conferma; nella pagina Backup sta tra le azioni delicate). Consegna, una volta sola, un file con la chiave e
   le istruzioni per riaprire un backup a mano con `gpg`. La console ricorda di averla consegnata; se la chiave
   cambia, lo richiede.
@@ -584,7 +584,7 @@ federati si scambiano i dati dei canali scelti: posizioni, chat, oggetti, missio
 (guida ufficiale, capitolo 12), **versione 2 sulla porta 9001**, con certificato da tutte e due le parti. Il modulo
 "Federazione" è un aggiuntivo che non si installa: si accende e si spegne. Pagina Federazione:
 
-- **"Accendi la federazione"** (pulsante grande, con la conferma che si apre sotto): **a TAK Server fermo** scrive in
+- **"Attiva la federazione"** (pulsante grande, con la conferma che si apre sotto): **a TAK Server fermo** scrive in
   `CoreConfig.xml` `enableFederation="true"` e, nella voce `<federation-server>`, versione 2 sulla 9001 (`v2enabled`,
   `v2port`, `v1enabled="false"`), il deposito del server con il nome vero e quello delle autorità della federazione
   (`fed-truststore.jks`); poi lo riaccende e aspetta. Se non torna a rispondere rimette la configurazione di prima.
@@ -608,23 +608,23 @@ federati si scambiano i dati dei canali scelti: posizioni, chat, oggetti, missio
   autorità** (voce `federateCA`), così valgono già al primo collegamento. Rifiuta: un certificato che non è di
   un'autorità (un server, un telefono), l'autorità di questo stesso server, un'autorità già di un altro server federato,
   un'autorità scaduta. Un canale che il TAK Server oggi non conosce è un avviso.
-- **"Collegati a un server federato"** (da una sola delle due parti: quella che raggiunge l'altra; un nodo da campo, che
+- **"Avvia il collegamento a un server federato"** (da una sola delle due parti: quella che raggiunge l'altra; un nodo da campo, che
   da internet non si raggiunge, si collega al centrale): il nome e l'indirizzo dell'altro. **L'indirizzo deve essere il
   nome scritto nel certificato dell'altro server** (con lo stack `takserver.<il suo dominio>`), mai il numero IP: il
   TAK Server, quando si collega, controlla il nome come un browser. Prima di scrivere il collegamento lo stack guarda
   con quale certificato si presenta l'altro server (`openssl s_client`, senza fidarsi): se il nome non è quello scritto,
   o se l'autorità che lo firma non è quella aggiunta, si ferma e dice perché. Se adesso non risponde lo scrive lo
   stesso: il TAK Server riprova ogni 30 secondi, per sempre.
-- **"Cambia i canali di un server federato"**: i canali per autorità e anche quelli del collegamento già registrato
+- **"Modifica i canali di un server federato"**: i canali per autorità e anche quelli del collegamento già registrato
   (il TAK Server dà i canali dell'autorità solo al primo collegamento; quelli dopo li cambia lo stack, e valgono
   subito).
-- **"Togli un server federato"** e **"Spegni la federazione"** (azioni delicate). Spenta, autorità, canali e
+- **"Rimuovi un server federato"** e **"Disattiva la federazione"** (azioni delicate). Spenta, autorità, canali e
   collegamenti restano scritti nel TAK Server e ripartono se la si riaccende.
 
 **Il deposito delle autorità della federazione non resta mai vuoto** (dalla `alfa.30`). Il TAK Server usa
 `fed-truststore.jks` anche per un connettore della sua parte web (8444): con il deposito vuoto la parte web non parte
 ("the trustAnchors parameter must be non-empty"), e con lei la pagina di amministrazione (8443), l'arruolamento (8446) e
-il portale; i telefoni già collegati (8089) continuano. Il 20/11 in laboratorio "Accendi la federazione" (alfa.25) aveva
+il portale; i telefoni già collegati (8089) continuano. Il 20/11 in laboratorio "Attiva la federazione" (alfa.25) aveva
 tolto l'autorità di questo stesso server, che era l'unica: alla ripartenza dopo, la parte web non è partita. Adesso,
 prima di togliere un'autorità (accendendo, o togliendo un server federato), nel deposito si mette un **segnaposto**:
 `certs/files/takit-segnaposto-federazione.pem`, un'autorità fatta su questo server la cui chiave si butta appena fatta,
@@ -644,7 +644,7 @@ collegamento" con la federazione accesa). La causa più probabile era un conteni
 "Accendi") non la aggiunge. Adesso i pulsanti dicono quale delle tre è: il contenitore **non pubblica** la 9001 (va
 rifatto: TAK Server, Manutenzione, "Aggiorna l'installazione"); la porta è pubblicata ma **dentro il TAK Server non
 ascolta** (la sua federazione non è partita: con le righe del suo registro che ne parlano); dentro ascolta ma **dal
-server non ci si arriva** (firewall). "Accendi la federazione" rifà da solo il contenitore che non pubblica la porta,
+server non ci si arriva** (firewall). "Attiva la federazione" rifà da solo il contenitore che non pubblica la porta,
 con il motore come "Aggiorna l'installazione", e se alla fine la porta non risponde non dice più "accesa": lo dice come
 errore, con il motivo.
 
@@ -663,7 +663,7 @@ Dalla `2.0.0-alfa.23`. Un backup che non si è mai rimesso non è provato. Nella
 - **"Mostra i backup"**: quelli che ci sono su questo server, quello caricato dalla console (dalla `alfa.26`) e quelli
   nell'archivio fuori dal server (gli ultimi 15 per posto), con data e grandezza, e il nome da scrivere per
   rimetterne uno. Non cambia niente.
-- **"Rimetti un backup"** (tra le azioni delicate): chiede quale backup (`ultimo`, oppure il nome, per esempio
+- **"Ripristina un backup"** (tra le azioni delicate): chiede quale backup (`ultimo`, oppure il nome, per esempio
   `takit-20261120-034000`) e **la chiave dei backup**, quella scaricata con "Scarica la chiave dei backup". La chiave
   si chiede anche sullo stesso server: è la prova che quella conservata altrove è giusta, e il giorno che serve
   davvero non è il momento di scoprire che non lo è. Si può incollare anche con `COPIE_CHIAVE_CIFRATURA=` davanti.
@@ -672,9 +672,9 @@ Dalla `2.0.0-alfa.23`. Un backup che non si è mai rimesso non è provato. Nella
 Vale in due casi, con lo stesso pulsante:
 1. **Lo stesso server**, con i moduli installati: un dato cancellato per sbaglio, un aggiornamento andato male.
 2. **Un server nuovo con lo stesso dominio**, quando quello di prima è perso: si installa lo stack con `installa.sh`,
-   si entra dal secondo accesso, si imposta l'archivio fuori dal server con i dati di prima **oppure** si carica il
+   si entra dall'accesso diretto, si imposta l'archivio fuori dal server con i dati di prima **oppure** si carica il
    backup dal proprio computer ("Carica un backup", dalla `alfa.26`), si carica il pacchetto del TAK Server (lo
-   stesso file di prima: lo stack non lo conserva), e si preme "Rimetti un backup" **senza installare prima i
+   stesso file di prima: lo stack non lo conserva), e si preme "Ripristina un backup" **senza installare prima i
    moduli**: li installa il ripristino. Prima va spostato il nome nel DNS sul server nuovo.
 
 Che cosa fa, nell'ordine (`strumenti/ripristino.py`):
@@ -713,7 +713,7 @@ backup. I telefoni non devono rifare niente: autorità e certificati sono quelli
 
 Da sapere:
 - La copia di ogni notte non si fa su un server su cui non è installato nessun modulo: un backup vuoto, nell'archivio
-  accanto a quelli del server di prima con lo stesso dominio, sarebbe "l'ultimo". "Fai un backup adesso" lo fa
+  accanto a quelli del server di prima con lo stesso dominio, sarebbe "l'ultimo". "Esegui un backup ora" lo fa
   comunque; il ripristino rifiuta un backup senza moduli.
 - I file dei moduli tornano dei loro proprietari: dalla `alfa.23` il backup li conserva (Node-RED, il portale, il TAK
   Server leggono i loro dati con un utente loro).
@@ -733,14 +733,14 @@ server nuovo senza archivio non c'era modo di portarne uno. Nella pagina Backup:
   dice a che punto è (`37% di 1,2 GB`). Se il collegamento cade a metà, il file resta sul server e si riprova con lo
   stesso pulsante "Scarica" (finché non scade).
 - **"Carica un backup"**: si sceglie il file dal proprio computer; la pagina lo manda e dice a che punto è (c'è
-  "Interrompi il caricamento"). Poi il backup sta tra quelli di questo server, pronto per "Rimetti un backup". Il
+  "Interrompi il caricamento"). Poi il backup sta tra quelli di questo server, pronto per "Ripristina un backup". Il
   nome deve essere quello dato dallo stack: è lì la data del backup. Un nome cambiato dal computer
   (`takit-… (1).tar.gz.gpg`) si rifiuta e il risultato dice di ridargli il suo nome.
 
 Che cosa si controlla al caricamento: il nome, la grandezza e l'impronta (che il file arrivato sia quello mandato),
 e **che sia fatto come un backup dello stack**: un file cifrato con una password da `gpg`, con i dati protetti da
 modifiche, intero. Il contenuto (dominio, moduli, completezza) non si può guardare senza la chiave: lo controlla
-"Rimetti un backup", prima di toccare qualcosa. Un backup che c'è già su questo server non si tiene due volte.
+"Ripristina un backup", prima di toccare qualcosa. Un backup che c'è già su questo server non si tiene due volte.
 
 Dove sta: nella sottocartella `caricati` della cartella delle copie, **uno solo** (uno caricato dopo prende il suo
 posto). Lì le copie di ogni notte, che delle loro tengono solo le ultime, non lo cancellano. Se un backup con lo
@@ -751,13 +751,13 @@ stesso nome c'è sia qui sia caricato sia fuori, vale quello più vicino: su que
 **Un pulsante solo: "Aggiorna tutto"** (pagina Sistema, dal 4/12/2026; Andrea: "tutto il sistema degli aggiornamenti
 è un po' macchinoso"). Fa, uno alla volta, quello che prima si faceva in tre posti:
 
-1. "Fai un backup adesso", se i backup sono attivi. Se non riesce **si ferma**: niente aggiornamenti senza una copia.
+1. "Esegui un backup ora", se i backup sono attivi. Se non riesce **si ferma**: niente aggiornamenti senza una copia.
 2. "Aggiorna lo stack all'ultima versione". Se la versione nuova cambia come è installato un modulo, la console ne
    rifà da sola l'installazione, e il giro aspetta che abbia finito. Se lo stack avvisa che ripartirà il TAK Server,
    lo preme la seconda volta da solo: la conferma di "Aggiorna tutto" lo dice già.
 3. "Controlla gli aggiornamenti", con il controllo di compatibilità delle versioni nuove.
 4. "Aggiorna alla versione nuova" per ogni modulo che ne ha una **compatibile**. Le altre non le tocca.
-5. "Fai il collaudo del server".
+5. "Esegui il collaudo del server".
 6. Il riepilogo: una riga per ogni cosa fatta, con ✔ o ✖, e quello che non ha installato con il perché.
 
 Mentre va, il Riepilogo dice a che punto è. Tra le ultime operazioni
@@ -780,14 +780,13 @@ dopo il controllo delle versioni: prima c'è la tappa "Moduli con una versione n
 - Il tempo che manca non c'è: la console non lo sa, e non lo inventa.
 - Durante il giro, nel Riepilogo e in Sistema il riquadro del lavoro in corso non c'è (il percorso dice tutto); nelle
   altre pagine è una riga, "Aggiornamento in corso · le tappe sono nel Riepilogo".
-- **Finito il giro**, il suo riepilogo resta in cima al Riepilogo, con le tappe, finché non si preme "Ho visto, togli
-  dal Riepilogo" (vale su quel dispositivo) o per una settimana. Se finisce male, il titolo lo dice.
+- **Finito il giro**, il suo riepilogo resta in cima al Riepilogo, con le tappe, finché non si preme "Segna come letto" (vale su quel dispositivo) o per una settimana. Se finisce male, il titolo lo dice.
 - Subito dopo l'aggiornamento dello stack, se la versione nuova scriverebbe diverso il file dell'ingresso, lo stack
-  preme da solo "Rileggi gli indirizzi dei moduli": l'ingresso riparte, qualche secondo senza pagine. Nel percorso
+  preme da solo "Aggiorna gli indirizzi dei moduli": l'ingresso riparte, qualche secondo senza pagine. Nel percorso
   compare sotto lo stack.
 
 **Che cosa cambia nella versione nuova** (dalla 2.4.5, 12/12/2026; Andrea: "anche il 'cosa cambia in questa
-versione' mi piace"). Nel Riepilogo la riga "È uscita la versione X dello stack" ha, aperto, l'elenco "Che cosa cambia":
+versione' mi piace"). Nel Riepilogo la riga "Disponibile la versione X dello stack" ha, aperto, l'elenco "Che cosa cambia":
 le voci di `docs/novita.md` delle versioni tra quella di questo server e quella nuova, lette dal controllo degli
 aggiornamenti dalla versione scaricata (non installata). Ogni voce dice anche se il TAK Server riparte. Sotto c'è l'ora
 del controllo: se nel frattempo è uscita un'altra versione si scarica quella, e se fa ripartire il TAK Server il
@@ -928,7 +927,7 @@ primo `aggiorna.sh` (`motore.py sistema`), con le versioni che lo stack installa
 (`aggiornamenti.PROVATE_PRIMA`).
 
 Lo stesso controllo conta anche le modifiche dello **stack** uscite dopo la versione del server, e il Riepilogo
-mostra "È uscita una versione nuova dello stack". Quel conto è scritto insieme alla versione per cui vale
+mostra "Nuova versione dello stack disponibile". Quel conto è scritto insieme alla versione per cui vale
 (`aggiornamenti.json`, voce `stack.versione`): appena lo stack viene aggiornato l'avviso sparisce, e non dice
 più niente fino al controllo successivo (dal `2.0.0-alfa.12`; prima restava fino al controllo del giorno dopo,
 anche a stack aggiornato).
@@ -1028,10 +1027,10 @@ modulo c'è "Scegli il file da caricare", con la barra che dice a che punto è.
   lavoro dello stack (il giro di notte, un rimedio della sorveglianza), dalla `alfa.26` il controllo del file parte
   dopo: prima il file si buttava e andava caricato di nuovo.
 
-## Il secondo accesso
+## L'accesso diretto
 
 Il primo giorno ingresso e login non ci sono ancora: sono moduli che si installano dalla console. Per questo
-la console ha un secondo accesso, con una password, su una porta sua (19392) e con un certificato provvisorio
+la console ha un accesso diretto, con una password, su una porta sua (19392) e con un certificato provvisorio
 (il browser avvisa: è previsto).
 
 - Si apre con il comando di installazione (`installa.sh`), che al primo lancio chiede di **scegliere la
@@ -1192,7 +1191,7 @@ dati dell'autorità di certificazione radice e dell'intermedia.
 - Premendo "Installa" la console apre le domande sotto il pulsante. Si installa solo dopo aver risposto a tutte.
 - Le risposte sono controllate nella pagina, dal servizio web e da chi lavora. Restano scritte in
   `<lavoro>/risposte.json` e compaiono nella scheda del modulo: non sono segreti.
-- Dopo si possono cambiare ("Cambia i dati scritti all'installazione"). Cambiarle le salva e basta: quello che
+- Dopo si possono cambiare ("Modifica i dati dell'installazione"). Cambiarle le salva e basta: quello che
   il modulo ha già creato non cambia da solo. Per il TAK Server c'è il pulsante "Rifai autorità e certificati".
 - Un modulo installato prima che le domande esistessero mostra un avviso e chiede di scriverle.
 
@@ -1200,7 +1199,7 @@ dati dell'autorità di certificazione radice e dell'intermedia.
 
 Pagina "Posta di servizio" (dal 19/11, console `2.0.0-alfa.8`).
 
-**"Imposta la posta"** chiede sei cose: il server del fornitore e la porta, il nome utente e la chiave che il
+**"Configura la posta"** chiede sei cose: il server del fornitore e la porta, il nome utente e la chiave che il
 fornitore dà per mandare la posta, l'indirizzo che manda, chi riceve gli avvisi. Con la porta 465 la cifratura
 parte subito, con le altre dopo il saluto (STARTTLS): senza cifratura verso fuori non si manda.
 Prima di salvare manda un'email di prova con i dati nuovi: **se non parte non cambia niente**, e una posta che
@@ -1211,7 +1210,7 @@ permessi: lo legge anche il servizio web) e nome utente e chiave tra i segreti (
 "Accettata dal fornitore" non vuol dire "arrivata": un fornitore può accettare un'email e poi non consegnarla
 se l'indirizzo che manda non è tra quelli che ha verificato. Il risultato lo ricorda.
 
-**"Manda un'email di prova"** la manda con le impostazioni di adesso e le mostra (senza i segreti).
+**"Invia un'email di prova"** la manda con le impostazioni di adesso e le mostra (senza i segreti).
 
 **Che cosa arriva per posta**, una volta impostata:
 
@@ -1242,7 +1241,7 @@ quella versione. È il primo modulo con i servizi del server invece che di Docke
 |---|---|
 | L'indirizzo `https://meshtastic.<dominio>` e il suo certificato | l'ingresso dello stack, dalla scheda |
 | Il login davanti alla pagina: solo gli amministratori | il login dello stack, dalla scheda (aperti a tutti solo `/accesso/*`, le registrazioni dei Raspberry, e l'icona) |
-| Un indirizzo per gateway, `https://meshtastic-NOME.<dominio>` ("Gestisci la radio"), dal `2.0.0-alfa.21` con mesh2tak 1.22.0 | mesh2tak scrive l'elenco dei gateway in `<dati>/rete-radio/pagine.json` e chiede alla console "Rileggi gli indirizzi dei moduli" (pagina Sistema); l'ingresso pubblica ogni indirizzo dietro al login, solo amministratori, verso il tunnel del gateway: passa solo il nome di chi è entrato, niente cookie. Qualche secondo senza pagine, mentre l'ingresso riparte |
+| Un indirizzo per gateway, `https://meshtastic-NOME.<dominio>` ("Gestisci la radio"), dal `2.0.0-alfa.21` con mesh2tak 1.22.0 | mesh2tak scrive l'elenco dei gateway in `<dati>/rete-radio/pagine.json` e chiede alla console "Aggiorna gli indirizzi dei moduli" (pagina Sistema); l'ingresso pubblica ogni indirizzo dietro al login, solo amministratori, verso il tunnel del gateway: passa solo il nome di chi è entrato, niente cookie. Qualche secondo senza pagine, mentre l'ingresso riparte |
 | La pagina, le registrazioni dei Raspberry, le domande ai gateway attraverso i loro tunnel | il servizio della pagina di mesh2tak (solo su `127.0.0.1:19400`, senza privilegi) |
 | I tunnel dei gateway: porta 22, un utente `ponte-NOME` per gateway che può solo tenere aperta la sua porta | sshd del server, con le regole di mesh2tak |
 | Gli avvisi per email | la posta di servizio dello stack: li manda root con `posta.py manda`, e la pausa degli avvisi della Sorveglianza vale anche per loro |
@@ -1273,7 +1272,7 @@ leggere e scrivere, e una password per il file. Crea il certificato con lo scrip
 consegna un file `.p12` che contiene anche il certificato dell'autorità. Il programma **non è amministratore**
 ed entra in quel solo canale. Non cambia di chi il server si fida e rifiuta i nomi che il TAK Server o lo
 stack usano già. Premuto di nuovo con lo stesso nome consegna una copia nuova, senza rifare il certificato.
-"**Togli l'accesso a un programma**" (stessa pagina) lo cancella dagli utenti del TAK Server
+"**Revoca l'accesso a un programma**" (stessa pagina) lo cancella dagli utenti del TAK Server
 (`certmod -D`): non ha più canali. Vale solo per i programmi creati da qui, non è una revoca e si torna indietro
 ricreandolo con lo stesso nome; se il nome scritto non esiste, il risultato elenca i programmi che ci sono.
 **Non ancora scritti**: la revoca, una nuova autorità intermedia.
@@ -1304,13 +1303,13 @@ programma come il pulsante del TAK Server, ma invece di un `.p12` da scaricare m
 `<nome>.pem`, `<nome>.key` (senza password: il nodo TLS di Node-RED non sa aprire un `.p12`) e `ca.pem`. Il
 risultato dice che cosa scrivere nei nodi: indirizzo `takserver.<dominio>`, porta 8089, i tre file, "Verify
 server certificate" acceso. Sul server takit di prima questo voleva dire tre comandi `openssl` nel terminale.
-"**Togli un certificato a Node-RED**" toglie i canali al programma (`certmod -D`) e i suoi file da Node-RED.
+"**Rimuovi un certificato da Node-RED**" toglie i canali al programma (`certmod -D`) e i suoi file da Node-RED.
 "**Controlla Node-RED**" dice versione, flussi, e per ogni certificato fino a quando vale, il canale e se da
 dentro Node-RED il TAK Server lo accetta (`servizi/prova-collegamento.js`, che si collega come un flusso e non
 manda niente).
 
 Disinstallare Node-RED lascia i dati e i programmi nel TAK Server: si tolgono con "Togli un certificato a
-Node-RED" prima, oppure dopo dalla pagina del TAK Server ("Togli l'accesso a un programma").
+Node-RED" prima, oppure dopo dalla pagina del TAK Server ("Revoca l'accesso a un programma").
 **Mai provato su un server**: l'editor dietro al login (con il collegamento continuo che usa, "websocket"), un
 flusso vero verso il TAK Server.
 
@@ -1400,7 +1399,7 @@ ogni notte alle 4:30, dopo la copia di sicurezza. Nella pagina, sotto la sua des
   ogni pulsante di questo tipo dei moduli installati. Le esegue chi lavora, come le altre: se la console è
   occupata aspettano il loro turno.
 - Se il pulsante non aveva niente da fare, non resta scritto nulla. Se ha fatto qualcosa, o non c'è riuscito,
-  il risultato compare tra le operazioni con "lo stack, da solo" al posto del nome di una persona.
+  il risultato compare tra le operazioni con "lo stack, automaticamente" al posto del nome di una persona.
 - Se a quell'ora il server è spento, il giro salta alla notte dopo.
 
 Per vedere se e quando è partito: `systemctl list-timers takit-notte.timer`.
@@ -1410,8 +1409,8 @@ Per vedere se e quando è partito: `systemctl list-timers takit-notte.timer`.
 Dalla console: pagina "Sistema", **"Aggiorna lo stack all'ultima versione"** (dal 18/11). È lo stesso
 comando di prima, `aggiorna.sh`, lanciato da chi lavora: scarica la versione nuova, rimette a posto i servizi
 di sistema dello stack e riavvia la console (la pagina si ferma qualche secondo e riprende da sola; chi è
-entrato dal secondo accesso deve riscrivere la password). Non
-tocca i dati, i segreti né la password del secondo accesso. Prima controlla che sul
+entrato dall'accesso diretto deve riscrivere la password). Non
+tocca i dati, i segreti né la password dell'accesso diretto. Prima controlla che sul
 disco ci sia spazio. Alla fine dice che cosa è cambiato e, **se è cambiato il modo in cui un modulo acceso
 è installato** (un file della sua cartella `servizi`), che la sua installazione si rifà da sola. Se sono cambiati
 solo i suoi pulsanti o la sua scheda non c'è niente da fare: quelli vengono letti dal disco ogni volta.
@@ -1422,7 +1421,7 @@ versione dello stack non è più quella con cui era partito l'ultima volta (la a
 e mette in coda, nell'ordine in cui i moduli si accendono, "Aggiorna l'installazione" dei moduli accesi i cui file
 di `servizi/` sono cambiati, e poi "Controlla gli aggiornamenti", che ricontrolla con i controlli nuovi le versioni
 dei moduli trovate prima. Nel Riepilogo una riga dice quali installazioni si stanno rifacendo; nelle "Ultime
-operazioni" sono premute da "lo stack, da solo". Se una non riesce resta in "Da fare", con il pulsante per
+operazioni" sono premute da "lo stack, automaticamente". Se una non riesce resta in "Da fare", con il pulsante per
 riprovare, e arriva un'email. Un modulo spento si rifà quando lo si riaccende. Vale anche per `aggiorna.sh` lanciato
 dal terminale: alla fine fa partire chi esegue i pulsanti. La prima volta che parte la `alfa.39` annota soltanto la
 versione.
@@ -1445,7 +1444,7 @@ la pagina mostra le righe di `aggiorna.sh` (dal `2.0.0-alfa.6`).
 compare il cartello "La pagina non riceve più risposta dalla console", con da quanto, il motivo (spenta o in
 ripartenza, collegamento che non riesce, login da rifare) e il pulsante "Ricarica la pagina". La pagina
 intanto riprova da sola; una domanda che non torna entro 20 secondi viene lasciata e rifatta. Se la risposta
-è "serve il login" la pagina torna alla porta. L'operazione che si stava aspettando viene ricordata dalla
+è "accesso richiesto" (codice 403) la pagina torna alla porta. L'operazione che si stava aspettando viene ricordata dalla
 scheda del browser e si ritrova dopo un ricaricamento.
 
 Che una versione nuova è uscita lo dice il Riepilogo: lo guarda il controllo di ogni mattina (e il pulsante

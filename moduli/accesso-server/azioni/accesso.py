@@ -85,7 +85,7 @@ CASA = _casa_di_root()
 NOME_FILE = "00-takit-accesso.conf"
 IMPOSTAZIONE = (
     "# Scritto dalla console takit, pagina \"Accesso al server\": nel server si entra solo con una chiave.\n"
-    "# Per tornare alla password: pulsante \"Riaccendi l'accesso con la password\", oppure togliere questo file\n"
+    "# Per tornare alla password: pulsante \"Riattiva l'accesso con la password\", oppure togliere questo file\n"
     "# e poi \"systemctl reload ssh\".\n"
     "PasswordAuthentication no\n"
     "KbdInteractiveAuthentication no\n"
@@ -713,7 +713,7 @@ def crea(righe: List[str]) -> int:
                      "terminale con chi cura lo stack")
     chiavi = leggi_le_chiavi(percorsi)
     if any(c["nome"] == nome for c in chiavi):
-        raise Errore(f"c'è già una chiave che si chiama {nome}: scegli un altro nome, oppure prima toglila con \"Togli una chiave\"")
+        raise Errore(f"c'è già una chiave che si chiama {nome}: scegli un altro nome, oppure prima toglila con \"Rimuovi una chiave\"")
     if not os.access(FRASE, os.X_OK):
         try:
             os.chmod(FRASE, 0o755)
@@ -779,7 +779,7 @@ def crea(righe: List[str]) -> int:
         nota("4. La prima volta il programma chiede se fidarsi del server. Rispondi sì solo se mostra una di queste impronte:")
         for tipo, fp_server in server:
             nota(f"     {fp_server} ({tipo})")
-    nota(f"{5 if server else 4}. Quando sei entrato una volta con la chiave, torna qui: \"Spegni l'accesso con la password\".")
+    nota(f"{5 if server else 4}. Quando sei entrato una volta con la chiave, torna qui: \"Disattiva l'accesso con la password\".")
     in_breve(f"✔ Chiave {nome} creata e già accettata dal server. Il file da scaricare è qui sotto.")
     return 0
 
@@ -788,7 +788,7 @@ def togli(righe: List[str]) -> int:
     nome = (righe[0] if righe else "").strip()
     if not RE_NOME.match(nome):
         raise Errore("il nome della chiave deve essere senza spazi, da 5 a 40 caratteri: lettere senza accento, cifre e trattini")
-    passo("Togli una chiave")
+    passo("Rimuovi una chiave")
     imp = impostazione()
     chiavi = leggi_le_chiavi(file_delle_chiavi(imp))
     sue = [c for c in chiavi if c["nome"] == nome]
@@ -880,11 +880,11 @@ def spegni() -> int:
                      "Ho rimesso com'era")
     if adesso is None:
         ok("spento nell'impostazione, e il programma ssh l'ha riletta")
-        avviso("non sono riuscito a fare la prova di collegamento da 127.0.0.1: \"Mostra come si entra\" la rifà")
+        avviso("non sono riuscito a fare la prova di collegamento da 127.0.0.1: \"Mostra le modalità di accesso\" la rifà")
     else:
         ok(f"spento: il programma in funzione offre solo: {detti(adesso)}")
     in_breve("✔ Da adesso nel server si entra solo con una chiave. Chi è già collegato resta collegato.",
-             "  Se perdi le chiavi: da questa pagina, \"Riaccendi l'accesso con la password\".")
+             "  Se perdi le chiavi: da questa pagina, \"Riattiva l'accesso con la password\".")
     return 0
 
 
@@ -951,7 +951,7 @@ def blocco() -> int:
     nota(f"Blocca solo la porta di ssh ({porta}): la console resta raggiungibile. Riparte da solo con il server.")
     nota(f"Indirizzi bloccati adesso: {b['bloccati_ora']}. Tentativi sbagliati già contati: {b['falliti']}.")
     in_breve(f"✔ Blocco dei tentativi acceso: {come_blocca()}.",
-             "  Se blocca te, perché hai sbagliato la password più volte: da questa pagina \"Togli tutti i blocchi\".")
+             "  Se blocca te, perché hai sbagliato la password più volte: da questa pagina \"Rimuovi tutti i blocchi\".")
     return 0
 
 

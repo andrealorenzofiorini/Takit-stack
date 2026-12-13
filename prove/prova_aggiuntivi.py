@@ -263,8 +263,8 @@ class PostaEBackup(unittest.TestCase):
     def test_la_posta_e_in_uso_quando_e_impostata(self):
         senza = self.per_id(self.impianto())
         self.assertEqual((senza["posta"]["classe"], senza["posta"]["in_uso"]), ("aggiuntivo", False))
-        self.assertEqual(senza["posta"]["senza"]["titolo"], "La posta non è in uso")
-        self.assertIn("nessuno riceve un'email", senza["posta"]["senza"]["testo"])
+        self.assertEqual(senza["posta"]["senza"]["titolo"], "Posta non in uso")
+        self.assertIn("non viene inviata alcuna email", senza["posta"]["senza"]["testo"])
         self.assertEqual(senza["posta"]["salute"]["tipo"], "ignoto", "non in uso: non si misura e non si segna in rosso")
         con = self.per_id(self.impianto(posta=self.POSTA))
         self.assertTrue(con["posta"]["in_uso"])
@@ -274,7 +274,7 @@ class PostaEBackup(unittest.TestCase):
     def test_i_backup_sono_in_uso_finche_non_vengono_spenti(self):
         mai = self.per_id(self.impianto())
         self.assertFalse(mai["copie"]["in_uso"])
-        self.assertEqual(mai["copie"]["senza"]["titolo"], "I backup automatici sono spenti")
+        self.assertEqual(mai["copie"]["senza"]["titolo"], "Backup automatici non attivi")
         accesi = self.per_id(self.impianto(copie={"cartella": "/var/lib/takit-stack/copie"}))
         self.assertEqual((accesi["copie"]["nome"], accesi["copie"]["in_uso"], accesi["copie"]["senza"]), ("Backup", True, None))
         spenti = self.per_id(self.impianto(copie={"cartella": "/var/lib/takit-stack/copie", "attive": False}))
@@ -304,7 +304,7 @@ class PostaEBackup(unittest.TestCase):
         self.assertEqual(codice, 0, testo)
         self.assertIn("✔ I backup automatici sono spenti", testo)
         self.assertIn("! Senza backup, se il disco di questo server si rompe", testo)
-        self.assertIn("\"Fai un backup adesso\" funziona ancora, a mano.", testo)
+        self.assertIn("\"Esegui un backup ora\" funziona ancora, a mano.", testo)
         with open(self.file, encoding="utf-8") as f:
             voce = json.load(f)["copie"]
         self.assertEqual(voce, {"cartella": "/var/lib/takit-stack/copie", "tieni": 14, "archivio": archivio, "attive": False})
@@ -380,13 +380,13 @@ class PostaEBackup(unittest.TestCase):
         self.assertEqual((prima["copie"]["in_uso"], prima["posta"]["in_uso"]), (True, True))
         dopo = premi("copie", "disattiva")
         self.assertFalse(dopo["copie"]["in_uso"])
-        self.assertEqual(dopo["copie"]["senza"]["titolo"], "I backup automatici sono spenti")
+        self.assertEqual(dopo["copie"]["senza"]["titolo"], "Backup automatici non attivi")
         dopo = premi("copie", "attiva")
         self.assertTrue(dopo["copie"]["in_uso"])
         self.assertIsNone(dopo["copie"]["senza"])
         dopo = premi("posta", "disattiva")
         self.assertFalse(dopo["posta"]["in_uso"])
-        self.assertEqual(dopo["posta"]["senza"]["titolo"], "La posta non è in uso")
+        self.assertEqual(dopo["posta"]["senza"]["titolo"], "Posta non in uso")
 
     def test_se_il_file_dell_impianto_non_si_legge_piu_resta_quello_di_prima(self):
         imp = self.impianto(copie={"cartella": "/var/lib/takit-stack/copie"})
@@ -404,13 +404,13 @@ class PostaEBackup(unittest.TestCase):
         backup, posta, sorveglianza = scheda("copie"), scheda("posta"), scheda("sorveglianza")
         self.assertEqual(backup["nome"], "Backup")
         self.assertEqual([(a["id"], a["nome"]) for a in backup["azioni"]],
-                         [("attiva", "Attiva i backup"), ("copia", "Fai un backup adesso"),
+                         [("attiva", "Attiva i backup"), ("copia", "Esegui un backup ora"),
                           ("verifica", "Verifica l'ultimo backup"),
-                          ("archivio", "Imposta l'archivio fuori dal server"), ("chiave", "Scarica la chiave dei backup"),
+                          ("archivio", "Configura l'archivio esterno"), ("chiave", "Scarica la chiave dei backup"),
                           ("elenco", "Mostra i backup"), ("scarica", "Scarica un backup"), ("carica", "Carica un backup"),
-                          ("rimetti", "Rimetti un backup"), ("disattiva", "Disattiva i backup")])
+                          ("rimetti", "Ripristina un backup"), ("disattiva", "Disattiva i backup")])
         self.assertEqual([a["id"] for a in posta["azioni"]], ["imposta", "prova", "disattiva"])
-        self.assertEqual(posta["azioni"][2]["nome"], "Togli la posta")
+        self.assertEqual(posta["azioni"][2]["nome"], "Disattiva la posta")
         for m in (backup, posta):
             togli = next(a for a in m["azioni"] if a["id"] == "disattiva")
             self.assertTrue(togli.get("conferma"), "uscire dall'uso e' un'azione delicata")
@@ -456,7 +456,7 @@ class Pagina(unittest.TestCase):
         t = pagina()
         self.assertIn('k.id="prima-installazione"', t)
         self.assertIn("Mancano \"+mancano.length+\" moduli necessari", t)
-        self.assertIn("È il prossimo: apri la sua pagina e premi Installa", t)
+        self.assertIn("Il prossimo da installare: aprire la sua pagina e premere Installa", t)
 
     def test_c_e_la_pagina_dei_moduli_aggiuntivi(self):
         t = pagina()
@@ -480,8 +480,8 @@ class Pagina(unittest.TestCase):
         """Il 19/11/2026, per due minuti dopo un aggiornamento, le pagine dei moduli erano spente senza una parola."""
         t = pagina()
         self.assertIn("function cartelloFermo(p){", t)
-        self.assertIn("I pulsanti sono fermi e i moduli non vengono misurati", t)
-        self.assertIn("I moduli accesi continuano a funzionare", t)
+        self.assertIn("Pulsanti disattivati, moduli non controllati", t)
+        self.assertIn("I moduli attivi continuano a funzionare", t)
         # nella pagina di ogni modulo e in quella degli aggiuntivi; nel Riepilogo c'e' gia' il verdetto
         self.assertEqual(t.count("cartelloFermo(p);"), 2)
         modulo = t.split("function pannelloModulo(p,m){")[1].split("\nfunction ")[0]

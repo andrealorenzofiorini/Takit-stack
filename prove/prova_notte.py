@@ -167,7 +167,7 @@ class Giro(unittest.TestCase):
             f.write("{ rotto")
         with contextlib.redirect_stdout(io.StringIO()) as detto:
             self.assertEqual(c.cmd_notte(self.imp), 2)
-        self.assertIn("il giro di questa notte non parte", detto.getvalue())
+        self.assertIn("le operazioni notturne non vengono avviate", detto.getvalue())
         self.assertEqual(os.listdir(self.imp.p(*c.LAVORI)), [])
 
     def test_si_lancia_dalla_riga_di_comando(self):

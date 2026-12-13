@@ -207,13 +207,13 @@ def elenca(imp: Impianto) -> int:
     if not tutti:
         print("! Non c'è nessun backup da rimettere" + ("." if copie.archivio_di(imp) else
               ": su questo server non ce ne sono, e l'archivio fuori dal server non è impostato. Su un server nuovo, "
-              "prima \"Imposta l'archivio fuori dal server\" con i dati di quello di prima."))
+              "prima \"Configura l'archivio esterno\" con i dati di quello di prima."))
         return 1 if errore else 0
     ultimo = tutti[-1]
     print(f"✔ {len(qui)} backup su questo server" + (", 1 caricato dalla console" if caricati else "")
           + (f", {len(fuori)} nell'archivio fuori dal server" if copie.archivio_di(imp) else "")
           + f". Il più recente è {nome_corto(ultimo)}, {quando(ultimo)}.")
-    print("  Per rimetterne uno: \"Rimetti un backup\", scrivendo \"ultimo\" oppure il suo nome (per esempio "
+    print("  Per rimetterne uno: \"Ripristina un backup\", scrivendo \"ultimo\" oppure il suo nome (per esempio "
           f"{nome_corto(ultimo)}) e la chiave dei backup.")
     return 1 if errore else 0
 
@@ -316,14 +316,14 @@ def _scarica(imp: Impianto, quale: str, dove_file: str, dove_nome: str) -> int:
     print(f"✔ Il backup {nome_corto(nome)} ({quando(nome)}, {copie.grandezza(grande)}) è pronto da scaricare.")
     print("  È cifrato: senza la chiave dei backup non si apre. Conservalo lontano da questo server, e la chiave in un "
           "posto diverso dal backup.")
-    print("  Per rimetterlo, anche su un server nuovo: \"Carica un backup\", poi \"Rimetti un backup\".")
+    print("  Per rimetterlo, anche su un server nuovo: \"Carica un backup\", poi \"Ripristina un backup\".")
     return 0
 
 
 def carica(imp: Impianto) -> int:
     """Mette tra i backup di questo server quello caricato dalla pagina. Lo lancia la console: il file (gia' controllato
     nella grandezza e nell'impronta) e' in TAKIT_FILE, il nome che aveva in TAKIT_FILE_NOME. Qui si controlla che sia
-    fatto come un backup dello stack; che cosa c'e' dentro lo controlla "Rimetti un backup", con la chiave."""
+    fatto come un backup dello stack; che cosa c'e' dentro lo controlla "Ripristina un backup", con la chiave."""
     print("== Backup caricato dalla console")
     file, nome = os.environ.get("TAKIT_FILE", ""), os.environ.get("TAKIT_FILE_NOME", "")
     if not file or not os.path.isfile(file):
@@ -349,7 +349,7 @@ def carica(imp: Impianto) -> int:
                 print("\n== In breve")
                 print(f"✔ Il backup {nome_corto(nome)} c'è già su questo server: non serve caricarlo, non l'ho tenuto due "
                       "volte.")
-                print("  Per rimetterlo: \"Rimetti un backup\", con il suo nome e la chiave dei backup.")
+                print("  Per rimetterlo: \"Ripristina un backup\", con il suo nome e la chiave dei backup.")
                 return 0
             cartella = copie.cartella_caricati(imp)
             os.makedirs(cartella, mode=0o700, exist_ok=True)
@@ -374,7 +374,7 @@ def carica(imp: Impianto) -> int:
           "server.")
     if tolti:
         print(f"  Ha preso il posto di quello caricato prima ({', '.join(nome_corto(n) for n in tolti)}): se ne tiene uno solo.")
-    print(f"  Per rimetterlo: \"Rimetti un backup\", scrivendo {nome_corto(nome)} e la chiave dei backup del server che "
+    print(f"  Per rimetterlo: \"Ripristina un backup\", scrivendo {nome_corto(nome)} e la chiave dei backup del server che "
           "l'ha fatto.")
     print("  Le copie di ogni notte non lo toccano.")
     return 0
@@ -470,7 +470,7 @@ def controlla_il_backup(s, imp: Impianto, nome: str, dentro: str) -> Piano:
     if not isinstance(inv.get("formato"), int) or inv["formato"] < 2:
         p.problemi.append(f"il backup {breve} è stato fatto da una versione dello stack che non sapeva ancora rimettere i "
                           "backup (fino alla 2.0.0-alfa.22): non dice quali moduli erano installati e con quali versioni. "
-                          "Si rimettono i backup fatti da questa versione in poi: per averne uno subito, \"Fai un backup adesso\"")
+                          "Si rimettono i backup fatti da questa versione in poi: per averne uno subito, \"Esegui un backup ora\"")
         return p
     if inv.get("dominio") != imp.dominio:
         p.problemi.append(f"il backup {breve} è del server {inv.get('dominio') or '(senza dominio)'}, questo è "
@@ -939,7 +939,7 @@ def _rimetti(percorso: str, imp: Impianto, quale: str, chiave: str) -> int:
             if cartelle:
                 print(f"  I dati che {s.moduli[mid]['nome']} aveva prima sono rimasti accanto, con il nome che finisce in {PRIMA}.")
     if codice_indirizzi:
-        print("! Gli indirizzi dei moduli non sono stati riscritti: premi \"Rileggi gli indirizzi dei moduli\" nella pagina Sistema.")
+        print("! Gli indirizzi dei moduli non sono stati riscritti: premi \"Aggiorna gli indirizzi dei moduli\" nella pagina Sistema.")
     if "identita" in p.moduli and not risultati.get("identita"):
         print("! Il login è tornato com'era nel backup: si entra con gli utenti e le password di allora, e chi era già "
               "entrato deve entrare di nuovo (ricarica la pagina).")

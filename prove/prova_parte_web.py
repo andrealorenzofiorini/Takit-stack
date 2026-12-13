@@ -1,5 +1,5 @@
 """La parte web del TAK Server (dalla alfa.30). Il 20/11/2026 in laboratorio, dopo "Aggiorna l'installazione", la parte web
-del TAK Server non e' partita: "Accendi la federazione" (alfa.25) aveva tolto dal deposito delle autorita' della federazione
+del TAK Server non e' partita: "Attiva la federazione" (alfa.25) aveva tolto dal deposito delle autorita' della federazione
 l'unica che c'era, e con il deposito vuoto il connettore 8444 non si accende ("the trustAnchors parameter must be
 non-empty"). Le prove dello stack aprivano soltanto la porta, che Docker tiene aperta anche quando dentro nessuno ascolta,
 e dicevano che rispondeva. Qui: la prova vera (servizi/risponde.py), il deposito che non resta mai vuoto (servizi/comune.sh),
@@ -117,7 +117,7 @@ class LaProvaVera(unittest.TestCase):
         self.assertEqual(salute.porta_con_qualcuno(ascolto.getsockname()[1]), "")
         chiusa = finto.server_tls(self, chiude_subito=True)
         self.assertEqual(salute.porta_con_qualcuno(chiusa),
-                         f"la porta {chiusa} si apre, ma il collegamento si chiude subito: dentro non ascolta nessuno")
+                         f"la porta {chiusa} si apre, ma il collegamento si chiude subito: nessun servizio in ascolto")
         p = porta_chiusa()
         self.assertEqual(salute.porta_con_qualcuno(p), f"la porta {p} non accetta collegamenti")
 

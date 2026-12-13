@@ -330,14 +330,14 @@ def _disco(sonde: Sonde, imp, mem: dict, adesso: int) -> dict:
     tenuti = {str(d) for d in visti}
     mem["disco"] = {k: c for k, c in storia.items() if k in tenuti}
     if not frasi:
-        return _uno("disco", "Spazio sul disco", "ignoto", "non si riesce a leggere lo spazio sul disco")
+        return _uno("disco", "Spazio sul disco", "ignoto", "impossibile leggere lo spazio sul disco")
     return _uno("disco", "Spazio sul disco", tipo, _maiuscola("; ".join(frasi)) + ".", rimedio="libera-spazio" if tipo != "ok" else "")
 
 
 def _memoria(sonde: Sonde, mem: dict) -> dict:
     m = sonde.memoria()
     if not m or not m.get("MemTotal"):
-        return _uno("memoria", "Memoria", "ignoto", "non si riesce a leggere la memoria")
+        return _uno("memoria", "Memoria", "ignoto", "impossibile leggere la memoria")
     libera, tutta = m.get("MemAvailable", 0) * 1024, m["MemTotal"] * 1024
     scambio, usato = m.get("SwapTotal", 0) * 1024, (m.get("SwapTotal", 0) - m.get("SwapFree", 0)) * 1024
     if scambio:
@@ -347,8 +347,8 @@ def _memoria(sonde: Sonde, mem: dict) -> dict:
         stretta = libera * 100 < tutta * SENZA_SCAMBIO
         testo = f"disponibili {_gb(libera)} di {_gb(tutta)}; nessuna memoria di scambio"
     if _di_fila(mem, "memoria_stretta", stretta) >= GIRI_MEMORIA:
-        return _uno("memoria", "Memoria", "avviso", "La memoria è quasi finita da due controlli di fila: " + testo +
-                    ". Se continua il sistema ferma un processo a caso: guarda nel Riepilogo chi sta usando il server.")
+        return _uno("memoria", "Memoria", "avviso", "Memoria quasi esaurita da due controlli consecutivi: " + testo +
+                    ". Se la situazione continua, il sistema ferma un processo a caso: il consumo di ogni contenitore è nel Riepilogo.")
     return _uno("memoria", "Memoria", "ok", _maiuscola(testo) + ".")
 
 
@@ -369,7 +369,7 @@ def _uccisi(sonde: Sonde, mem: dict, adesso: int, contenitori: Optional[List[dic
         chi = " Contenitori colpiti: " + ", ".join(v["chi"]) + "." if v.get("chi") else ""
         return _uno("uccisi", nome, "errore" if v["fatto"] == adesso else "avviso",
                     f"Nelle ultime 24 ore il sistema ha fermato {v['quanti']} " + ("processo" if v["quanti"] == 1 else "processi") +
-                    " perché la memoria era finita." + chi + " Docker li riaccende da solo, ma chi era collegato è stato scollegato.",
+                    " perché la memoria era esaurita." + chi + " Docker li riavvia automaticamente, ma gli utenti collegati sono stati disconnessi.",
                     evento=int(v["fatto"]))
     return _uno("uccisi", nome, "ok", "Nessuno nelle ultime 24 ore.")
 
@@ -379,10 +379,10 @@ def _rete(sonde: Sonde, mem: dict) -> dict:
     giri = _di_fila(mem, "rete_giu", fuori)
     if giri >= GIRI_RETE:
         return _uno("rete", "Collegamento a internet", "errore",
-                    f"Il server non raggiunge internet da {giri} controlli di fila (circa {giri * 5} minuti): né 1.1.1.1 né 8.8.8.8 "
-                    "né 9.9.9.9 rispondono. I telefoni in rete locale possono funzionare ancora; da fuori no. "
-                    "Di solito è il fornitore del server.")
-    return _uno("rete", "Collegamento a internet", "ok", "Un controllo non è riuscito: si aspetta il prossimo." if fuori else "Raggiunge internet.")
+                    f"Il server non raggiunge internet da {giri} controlli consecutivi (circa {giri * 5} minuti): né 1.1.1.1 né 8.8.8.8 "
+                    "né 9.9.9.9 rispondono. I telefoni in rete locale possono ancora funzionare, quelli esterni no. "
+                    "Di solito la causa è il fornitore del server.")
+    return _uno("rete", "Collegamento a internet", "ok", "Un controllo non è riuscito: si attende il successivo." if fuori else "Internet raggiungibile.")
 
 
 def _contenitori(lista: Optional[List[dict]], mem: dict, accesi: Set[str]) -> dict:
@@ -400,27 +400,27 @@ def _contenitori(lista: Optional[List[dict]], mem: dict, accesi: Set[str]) -> di
         if c["stato"] != "running":
             guai.append(f"{c['nome']} è fermo ({c['stato'] or 'stato ignoto'})" + (", fermato per mancanza di memoria" if c.get("senza_memoria") else ""))
         elif c["salute"] == "unhealthy":
-            guai.append(f"{c['nome']} è acceso ma il suo controllo interno dice che non funziona")
+            guai.append(f"{c['nome']} è acceso, ma il suo controllo interno segnala un malfunzionamento")
         elif c["nome"] in prima and c["riavvii"] - int(prima[c["nome"]]) >= RIAVVII_DI_FILA:
-            guai.append(f"{c['nome']} è ripartito {c['riavvii'] - int(prima[c['nome']])} volte dall'ultimo controllo")
+            guai.append(f"{c['nome']} si è riavviato {c['riavvii'] - int(prima[c['nome']])} volte dall'ultimo controllo")
     mem["riavvii"] = adesso_riavvii
     if guai:
-        return _uno("contenitori", nome, "errore", "; ".join(guai)[:400] + ". La pagina del modulo può dire \"risponde\" lo stesso: "
-                    "apri \"Manutenzione\", \"Mostra il registro\".")
-    return _uno("contenitori", nome, "ok", f"Accesi e in salute tutti e {guardati}." if guardati else "Nessun modulo acceso.")
+        return _uno("contenitori", nome, "errore", "; ".join(guai)[:400] + ". La pagina del modulo può comunque indicare \"risponde\": "
+                    "aprire \"Manutenzione\", \"Mostra il registro\".")
+    return _uno("contenitori", nome, "ok", f"Tutti i {guardati} contenitori sono accesi e funzionanti." if guardati else "Nessun modulo acceso.")
 
 
 def come_si_e_spento(diario: Optional[str]) -> Tuple[str, str]:
     """Dal diario del sistema prima del riavvio: ("chiesto" | "da-fuori" | "non-ordinato" | "ignoto", frase)."""
     if diario is None or not diario.strip():
-        return "ignoto", "Non si sa come si è spento: il diario del sistema di prima non c'è."
+        return "ignoto", "Modalità di spegnimento sconosciuta: il registro di sistema precedente non è disponibile."
     if DA_FUORI.search(diario):
-        return "da-fuori", ("Lo ha spento il tasto di spegnimento: su un server in affitto vuol dire il pannello del "
-                            "fornitore, o il fornitore stesso.")
+        return "da-fuori", ("Spegnimento dal tasto di accensione: su un server in affitto significa il pannello del "
+                            "fornitore o il fornitore stesso.")
     if ORDINATO.search(diario):
-        return "chiesto", "Spegnimento ordinato: riavvio chiesto dalla console, dal terminale o da un aggiornamento."
-    return "non-ordinato", ("Spegnimento NON ordinato: il diario si interrompe senza i passi dello spegnimento. Corrente tolta, "
-                            "macchina bloccata, o spenta di forza dal fornitore.")
+        return "chiesto", "Spegnimento regolare: riavvio richiesto dalla console, dal terminale o da un aggiornamento."
+    return "non-ordinato", ("Spegnimento non regolare: il registro di sistema si interrompe senza la procedura di spegnimento. Possibili "
+                            "cause: interruzione di corrente, blocco della macchina o spegnimento forzato dal fornitore.")
 
 
 def _riavvio(sonde: Sonde, mem: dict, adesso: int) -> dict:
@@ -437,23 +437,23 @@ def _riavvio(sonde: Sonde, mem: dict, adesso: int) -> dict:
     mem["riavvio"] = v
     if v.get("fatto") and adesso - int(v["fatto"]) < QUANTO_RESTA_UN_FATTO:
         quando = time.strftime("%H:%M del %d/%m", time.localtime(int(v["fatto"])))
-        fermo = f" Tra l'ultimo controllo prima e la ripartenza sono passati circa {max(1, round(int(v.get('fermo') or 0) / 60))} minuti."
+        fermo = f" Tra l'ultimo controllo precedente e il riavvio sono trascorsi circa {max(1, round(int(v.get('fermo') or 0) / 60))} minuti."
         if v.get("come") == "chiesto":       # un riavvio chiesto non e' un guasto: resta scritto, non avvisa nessuno
-            return _uno("riavvio", nome, "ok", f"Il server è ripartito alle {quando}. {v.get('frase', '')}")
-        return _uno("riavvio", nome, "avviso", f"Il server è ripartito alle {quando} senza che lo stack lo sapesse. {v.get('frase', '')}{fermo}",
+            return _uno("riavvio", nome, "ok", f"Il server si è riavviato alle {quando}. {v.get('frase', '')}")
+        return _uno("riavvio", nome, "avviso", f"Il server si è riavviato alle {quando} senza una richiesta dello stack. {v.get('frase', '')}{fermo}",
                     evento=int(v["fatto"]))
     return _uno("riavvio", nome, "ok", "Nessun riavvio nelle ultime 24 ore." if acceso is None or acceso >= QUANTO_RESTA_UN_FATTO
-                else "Acceso da meno di un giorno; nessun riavvio visto dalla sorveglianza.")
+                else "Acceso da meno di un giorno; nessun riavvio rilevato dalla sorveglianza.")
 
 
 def _orologio(sonde: Sonde, mem: dict) -> dict:
     giusto = sonde.orologio()
     if giusto is None:
         mem["orologio_fermo"] = 0
-        return _uno("orologio", "Orologio", "ignoto", "questo sistema non dice se l'ora è sincronizzata")
+        return _uno("orologio", "Orologio", "ignoto", "il sistema non indica se l'ora è sincronizzata")
     if _di_fila(mem, "orologio_fermo", not giusto) >= GIRI_OROLOGIO:
         return _uno("orologio", "Orologio", "avviso", "L'ora del server non è sincronizzata. Certificati, login e arruolamento dipendono "
-                    "dall'ora giusta: se l'orologio scappa, i telefoni vengono rifiutati senza un motivo apparente.")
+                    "dall'ora esatta: se l'orologio si sposta, i telefoni vengono rifiutati senza un motivo apparente.")
     return _uno("orologio", "Orologio", "ok", "Sincronizzato.")
 
 
@@ -462,15 +462,15 @@ def _lentezza(sonde: Sonde, imp, mem: dict) -> dict:
     ms = sonde.lentezza(imp.lavoro)
     campioni = [float(x) for x in mem.get("lentezza", []) if isinstance(x, (int, float))] if isinstance(mem.get("lentezza"), list) else []
     if ms is None:
-        return _uno("lentezza", nome, "ignoto", "non si riesce a scrivere il file di prova")
+        return _uno("lentezza", nome, "ignoto", "impossibile scrivere il file di prova")
     campioni = (campioni + [ms])[-CAMPIONI_LENTO:]
     mem["lentezza"] = campioni
     dice = f"{ms:.1f}".replace(".", ",") + " millisecondi per scrittura"
     if len(campioni) >= CAMPIONI_BLOCCO and all(x > BLOCCO_MS for x in campioni[-CAMPIONI_BLOCCO:]):
-        return _uno("lentezza", nome, "errore", f"Il disco è quasi bloccato: {dice} negli ultimi tre controlli (uno sano sta sotto i 5). "
-                    "I database rallentano tutto. Di solito è il fornitore del server: va chiesto a lui.")
+        return _uno("lentezza", nome, "errore", f"Disco quasi bloccato: {dice} negli ultimi tre controlli (un disco efficiente resta sotto i 5). "
+                    "I database rallentano tutto il sistema. Di solito la causa è il fornitore del server: contattarlo.")
     if len(campioni) >= CAMPIONI_LENTO and all(x > LENTO_MS for x in campioni):
-        return _uno("lentezza", nome, "avviso", f"Il disco è lento da tre ore: {dice} (uno sano sta sotto i 5). Se dura, va chiesto al fornitore del server.")
+        return _uno("lentezza", nome, "avviso", f"Disco lento da tre ore: {dice} (un disco efficiente resta sotto i 5). Se continua, contattare il fornitore del server.")
     return _uno("lentezza", nome, "ok", _maiuscola(dice) + ".")
 
 
@@ -490,7 +490,7 @@ def _accesso(sonde: Sonde) -> dict:
     nome = "Ingresso nel server dal terminale"
     s = sonde.accesso_ssh()
     if not s:
-        return _sicuro("accesso", nome, "ignoto", "non si riesce a leggere come è impostato (il programma sshd non risponde)")
+        return _sicuro("accesso", nome, "ignoto", "impossibile leggere la configurazione (il programma sshd non risponde)")
     # anche la "tastiera" (keyboard-interactive) fa entrare con una password, quando passa da PAM
     tastiera = (s.get("kbdinteractiveauthentication") or s.get("challengeresponseauthentication")) == "yes" and s.get("usepam") == "yes"
     if s.get("passwordauthentication") == "yes" or tastiera:
@@ -499,15 +499,15 @@ def _accesso(sonde: Sonde) -> dict:
         if b is not None:
             # la scelta del 21/11 (Andrea): la password resta, con il blocco dei tentativi. Non e' piu' una cosa da
             # fare: resta scritta qui, con quello che la rende accettabile
-            return _sicuro("accesso", nome, "ok", f"Si entra con la password{chi}, e chi la sbaglia più volte di seguito viene "
-                           f"bloccato (fail2ban: {b['bloccati_ora']} indirizzi bloccati adesso). Va bene se la password è lunga, "
+            return _sicuro("accesso", nome, "ok", f"Accesso con password{chi}; chi la sbaglia più volte di seguito viene "
+                           f"bloccato (fail2ban: {b['bloccati_ora']} indirizzi bloccati ora). Accettabile se la password è lunga, "
                            "casuale e usata solo qui; una chiave resta più sicura (pagina \"Accesso al server\").",
                            pagina="accesso-server")
-        return _sicuro("accesso", nome, "avviso", f"Nel server si entra con una password{chi}, e chi prova a indovinarla può "
-                       "provare senza limiti: su internet i tentativi sono continui, giorno e notte. Dalla pagina \"Accesso al "
+        return _sicuro("accesso", nome, "avviso", f"Accesso al server con password{chi}, senza limite ai tentativi di "
+                       "indovinarla: su internet i tentativi sono continui, giorno e notte. Dalla pagina \"Accesso al "
                        "server\": \"Attiva il blocco dei tentativi\", oppure una chiave al posto della password. La password deve "
                        "essere lunga, casuale e usata solo qui.", pagina="accesso-server")
-    return _sicuro("accesso", nome, "ok", "Si entra solo con una chiave: le password sono rifiutate.")
+    return _sicuro("accesso", nome, "ok", "Accesso solo con chiave: le password vengono rifiutate.")
 
 
 def _aggiornamenti(sonde: Sonde, mem: dict, adesso: int) -> dict:
@@ -515,19 +515,19 @@ def _aggiornamenti(sonde: Sonde, mem: dict, adesso: int) -> dict:
     accesi, aspettano = sonde.aggiornamenti_di_sicurezza()
     if accesi is None and aspettano is None:
         mem.pop("aspettano_da", None)
-        return _sicuro("aggiornamenti", nome, "ignoto", "questo sistema non dice come sono impostati")
+        return _sicuro("aggiornamenti", nome, "ignoto", "il sistema non indica come sono configurati")
     if aspettano:
         mem.setdefault("aspettano_da", adesso)
     else:
         mem.pop("aspettano_da", None)
     if accesi is False:
-        return _sicuro("aggiornamenti", nome, "avviso", "Il sistema non installa da solo gli aggiornamenti di sicurezza: le falle "
-                       "corrette da chi fa il sistema qui restano aperte. Va riacceso (pacchetto unattended-upgrades) con chi cura lo stack.")
+        return _sicuro("aggiornamenti", nome, "avviso", "Il sistema non installa automaticamente gli aggiornamenti di sicurezza: le vulnerabilità "
+                       "corrette dal produttore restano aperte su questo server. Da riattivare (pacchetto unattended-upgrades) con i manutentori dello stack.")
     da = adesso - int(mem.get("aspettano_da") or adesso)
     if aspettano and da >= GIORNI_DI_ATTESA * 86400:
-        return _sicuro("aggiornamenti", nome, "avviso", f"{aspettano} aggiornamenti di sicurezza aspettano da {da // 86400} giorni: "
-                       "il sistema dovrebbe installarli da solo ogni notte e non lo sta facendo. Va guardato con chi cura lo stack.")
-    return _sicuro("aggiornamenti", nome, "ok", "Il sistema li installa da solo" + (f"; {aspettano} in attesa di stanotte." if aspettano else "; nessuno in attesa."))
+        return _sicuro("aggiornamenti", nome, "avviso", f"{aspettano} aggiornamenti di sicurezza in attesa da {da // 86400} giorni: "
+                       "il sistema dovrebbe installarli automaticamente ogni notte, ma non lo sta facendo. Da verificare con i manutentori dello stack.")
+    return _sicuro("aggiornamenti", nome, "ok", "Installazione automatica attiva" + (f"; {aspettano} in attesa per stanotte." if aspettano else "; nessuno in attesa."))
 
 
 def _segreti(sonde: Sonde, imp) -> dict:
@@ -539,25 +539,25 @@ def _segreti(sonde: Sonde, imp) -> dict:
             continue
         visti += 1
         if modo & 0o007:
-            guai.append(f"{che} ({percorso}) si può {'leggere e cambiare' if modo & 0o002 else 'leggere'} da qualunque utente del server")
+            guai.append(f"{che} ({percorso}) è {'leggibile e modificabile' if modo & 0o002 else 'leggibile'} da qualunque utente del server")
     if guai:
-        return _sicuro("segreti", nome, "errore", _maiuscola("; ".join(guai)) + ". Dentro ci sono le password di database, login e "
-                       "certificati. Rimedio, dal terminale: chmod o-rwx sul file; poi va capito chi ha cambiato i permessi.")
-    return _sicuro("segreti", nome, "ok" if visti else "ignoto", "Li legge solo chi deve." if visti else "non si trovano i file da guardare")
+        return _sicuro("segreti", nome, "errore", _maiuscola("; ".join(guai)) + ". Contiene le password di database, login e "
+                       "certificati. Rimedio, dal terminale: chmod o-rwx sul file; poi occorre capire chi ha modificato i permessi.")
+    return _sicuro("segreti", nome, "ok" if visti else "ignoto", "Accessibili solo agli utenti autorizzati." if visti else "file da controllare non trovati")
 
 
 def _porte(sonde: Sonde, attese: Set[int]) -> dict:
     nome = "Porte aperte verso internet"
     aperte = sonde.porte_in_ascolto()
     if aperte is None:
-        return _sicuro("porte", nome, "ignoto", "non si riesce a leggere su quali porte ascolta il server")
+        return _sicuro("porte", nome, "ignoto", "impossibile leggere su quali porte ascolta il server")
     ssh = (sonde.accesso_ssh() or {}).get("port", "")
     previste = set(attese) | set(PORTE_DI_SEMPRE) | ({int(ssh)} if ssh.isdigit() else set())
     in_piu = sorted(aperte - previste)
     if in_piu:
-        return _sicuro("porte", nome, "avviso", "Il server ascolta da qualunque indirizzo anche su porte che lo stack non prevede: "
+        return _sicuro("porte", nome, "avviso", "Il server accetta collegamenti da qualunque indirizzo anche su porte non previste dallo stack: "
                        + ", ".join(str(p) for p in in_piu[:12]) + ". Se dietro c'è un database o una pagina di amministrazione, chiunque "
-                       "su internet può provarci. Se non le hai aperte tu apposta, vanno chiuse con chi cura lo stack.")
+                       "su internet può tentare l'accesso. Se non sono state aperte intenzionalmente, vanno chiuse con i manutentori dello stack.")
     return _sicuro("porte", nome, "ok", "Aperte solo quelle previste: " + ", ".join(str(p) for p in sorted(aperte & previste)) + ".")
 
 
@@ -570,30 +570,30 @@ def _codice(sonde: Sonde, imp, mem: dict, adesso: int, accesi: Set[str]) -> dict
     nome = "Codice dal telefono per chi amministra"
     if "identita" not in accesi:
         mem.pop("senza_codice_da", None)
-        return _sicuro("codice", nome, "ok", "Il login dello stack non è acceso: niente da guardare.")
+        return _sicuro("codice", nome, "ok", "Il login dello stack non è attivo: nessun controllo da eseguire.")
     chi = sonde.amministratori_del_login(getattr(imp, "segreti", ""))
     if chi is None:
-        return _sicuro("codice", nome, "ignoto", "il login non ha detto chi amministra e chi ha il codice")
+        return _sicuro("codice", nome, "ignoto", "il login non ha indicato gli amministratori e chi ha il codice")
     senza = sorted(n for n, ha in chi if not ha)
     spento = getattr(imp, "secondo_fattore", True) is False
     if not senza and not spento:
         mem.pop("senza_codice_da", None)
-        return _sicuro("codice", nome, "ok", f"Chi amministra ha il codice ({len(chi)} su {len(chi)}).")
+        return _sicuro("codice", nome, "ok", f"Tutti gli amministratori hanno il codice ({len(chi)} su {len(chi)}).")
     nomi = ", ".join(senza[:8]) + (f" e altri {len(senza) - 8}" if len(senza) > 8 else "")
     da = adesso - int(mem.setdefault("senza_codice_da", adesso))
     quanto = f"{da // 86400} giorni" if da >= 2 * 86400 else f"{max(1, da // 3600)} ore"
     if spento:
-        frase = ("Il codice per chi amministra è spento (pulsante \"Spegni il codice per chi amministra\", nella pagina del login)"
-                 + (f": {nomi} entra con la sola password" if senza else "") + ". Passato il guasto va riacceso.")
+        frase = ("Il codice per gli amministratori è disattivato (pulsante \"Disattiva il codice per gli amministratori\", nella pagina del login)"
+                 + (f": {nomi} accede con la sola password" if senza else "") + ". Risolto il guasto, va riattivato.")
         return _sicuro("codice", nome, "avviso" if da >= ORE_SENZA_CODICE * 3600 else "ok",
-                       frase + (f" È così da {quanto}." if da >= ORE_SENZA_CODICE * 3600 else ""))
+                       frase + (f" Situazione invariata da {quanto}." if da >= ORE_SENZA_CODICE * 3600 else ""))
     if da < ORE_SENZA_CODICE * 3600:
-        return _sicuro("codice", nome, "ok", f"Non ha ancora configurato il codice: {nomi}. Il login glielo fa configurare al "
+        return _sicuro("codice", nome, "ok", f"Codice non ancora configurato: {nomi}. Il login lo farà configurare al "
                        "prossimo accesso.")
-    return _sicuro("codice", nome, "avviso", f"Amministra senza il codice dal telefono, da {quanto}: {nomi}. Per entrare al suo "
-                   "posto basta indovinare la password, e per chi amministra i tentativi non hanno limite; il primo che entra con "
-                   "quella password sceglie anche il codice. Fai un accesso con quel nome (il login fa configurare il codice), "
-                   "oppure toglilo da chi amministra.")
+    return _sicuro("codice", nome, "avviso", f"Amministratore senza codice dal telefono da {quanto}: {nomi}. Per accedere al suo "
+                   "posto basta indovinare la password, e per gli amministratori i tentativi non hanno limite; il primo che entra con "
+                   "quella password sceglie anche il codice. Eseguire un accesso con quel nome (il login fa configurare il codice), "
+                   "oppure rimuoverlo dagli amministratori.")
 
 
 def controlli(imp, mem: Optional[dict], adesso: int, accesi: Set[str], sonde: Optional[Sonde] = None,

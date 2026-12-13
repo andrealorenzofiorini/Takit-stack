@@ -145,7 +145,7 @@ class Guardia(Banco):
 
     def test_dopo_due_giri_andati_male_preme_il_rimedio_e_lo_lascia_scritto(self):
         testo = self.guardia(100000)
-        self.assertIn("in coda: Login unico (Authentik), Fai ripartire l'elenco di utenti e gruppi", testo)
+        self.assertIn("in coda: Login unico (Authentik), Riavvia l'elenco di utenti e gruppi", testo)
         lavori = self.coda()
         self.assertEqual(len(lavori), 1)
         self.assertEqual({k: lavori[0][k] for k in ("tipo", "utente", "modulo", "azione")},
@@ -169,18 +169,18 @@ class Guardia(Banco):
     def test_non_preme_a_catena(self):
         self.guardia(100000)
         # la console sta gia' lavorando (il rimedio di prima e' ancora in coda): aspetta
-        self.assertIn("premuto da poco", self.guardia(100000 + 300))
+        self.assertIn("eseguito da poco", self.guardia(100000 + 300))
         self.svuota()
-        self.assertIn("premuto da poco", self.guardia(100000 + 600))                # non sono passati 15 minuti
+        self.assertIn("eseguito da poco", self.guardia(100000 + 600))                # non sono passati 15 minuti
         self.assertEqual(self.coda(), [])
         self.assertIn("in coda", self.guardia(100000 + 1000))
-        self.assertIn("sta già facendo un lavoro", self.guardia(100000 + 2000))    # il secondo e' ancora in coda
+        self.assertIn("ha già un'operazione in corso", self.guardia(100000 + 2000))    # il secondo e' ancora in coda
         self.svuota()
         self.assertIn("in coda", self.guardia(100000 + 2000))
         self.svuota()
         # tre in un giorno: il quarto no, e lo dice come errore
         testo = self.guardia(100000 + 3000)
-        self.assertIn("ERRORE: Login unico (Authentik): il rimedio \"Fai ripartire l'elenco di utenti e gruppi\" è già stato premuto 3 volte", testo)
+        self.assertIn("ERRORE: Login unico (Authentik): il ripristino \"Riavvia l'elenco di utenti e gruppi\" è già stato eseguito 3 volte", testo)
         self.assertEqual(self.coda(), [])
         # il giorno dopo si ricomincia
         self.assertIn("in coda", self.guardia(100000 + 90000))
@@ -196,18 +196,18 @@ class Guardia(Banco):
                           "mittente": "takit@esempio.it", "destinatari": ["anna@esempio.it"]}
         # tre rimedi gia' premuti oggi, l'ultimo da piu' di un quarto d'ora
         scrivi(self.imp.p(*c.RIMEDI), json.dumps({"identita": [100000, 101000, 102000]}))
-        self.assertIn("serve una persona", self.guardia(104000))
+        self.assertIn("serve un'azione manuale", self.guardia(104000))
         self.assertEqual(self.coda(), [])
         (una,) = fornitore.arrivate
         m = email.message_from_string(una, policy=email.policy.default)
-        self.assertEqual(str(m["Subject"]), "takit esempio.it: Login unico (Authentik) non si ripara da solo, serve una persona")
+        self.assertEqual(str(m["Subject"]), "takit esempio.it: Login unico (Authentik) non si ripristina automaticamente, serve un'azione manuale")
         testo = m.get_content()
         self.assertIn("l'elenco non accetta l'utente di servizio", testo)
-        self.assertIn("ha premuto da solo \"Fai ripartire l'elenco di utenti e gruppi\" 3 volte in un giorno e non è bastato", testo)
+        self.assertIn("ha eseguito automaticamente \"Riavvia l'elenco di utenti e gruppi\" 3 volte in un giorno senza risultato", testo)
         self.assertIn("https://admin.esempio.it/", testo)
         # ai giri dopo lo ripete nel registro, ma non manda un'altra email
         for dopo in (104300, 110000, 150000):
-            self.assertIn("serve una persona", self.guardia(dopo))
+            self.assertIn("serve un'azione manuale", self.guardia(dopo))
         self.assertEqual(len(fornitore.arrivate), 1)
         # quello che si ricorda sta nello stesso file dei rimedi, sotto una voce che non e' un modulo, e non disturba
         scritto = leggi_json(self.imp.p(*c.RIMEDI))
@@ -219,7 +219,7 @@ class Guardia(Banco):
     def test_senza_posta_la_guardia_si_ferma_lo_stesso_e_non_si_rompe(self):
         scrivi(self.imp.p(*c.RIMEDI), json.dumps({"identita": [100000, 101000, 102000]}))
         self.assertIsNone(self.imp.posta)
-        self.assertIn("serve una persona", self.guardia(104000))
+        self.assertIn("serve un'azione manuale", self.guardia(104000))
         self.assertEqual(leggi_json(self.imp.p(*c.RIMEDI)), {"identita": [100000, 101000, 102000]})
 
     def test_la_guardia_gira_dopo_ogni_giro_di_sorveglianza(self):

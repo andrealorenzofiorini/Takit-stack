@@ -44,7 +44,7 @@ Finché il repository è privato, il secondo comando chiede un nome utente e una
    conservata: se ne tiene solo l'impronta, finché il login non l'ha presa. Al primo accesso dal login, a chi
    amministra si chiede anche di configurare un **codice dal telefono** (secondo fattore): tieni pronta un'app per i
    codici, per esempio Google Authenticator, Microsoft Authenticator o FreeOTP.
-4. **La password del secondo accesso**, scritta due volte. Serve per entrare nella console la prima volta, e per
+4. **La password dell'accesso diretto**, scritta due volte. Serve per entrare nella console la prima volta, e per
    rientrare se un giorno il login non dovesse funzionare. Diversa dalla prima. Conservale tutte e due.
 
 Alla fine dice l'indirizzo da aprire: `https://<indirizzo del server>:19392/`. Dice anche come vede il collegamento a
@@ -107,18 +107,18 @@ possono togliere. Due conviene metterli subito:
   e senza scriverla altrove: nella pagina del login compare **"Password dimenticata?"** (chi l'ha scordata ne sceglie
   una nuova da un'email), e il portale manda le sue email (Locate per email, l'email ai nuovi utenti, gli avvisi sulle
   richieste di accesso). Impostandola, la console rifà da sola l'installazione di login e portale: il login si ferma
-  per un paio di minuti. Per provarla: pagina Posta di servizio, "Manda un'email di prova"; pagina Login unico,
-  "Manda un'email di prova dal login".
+  per un paio di minuti. Per provarla: pagina Posta di servizio, "Invia un'email di prova"; pagina Login unico,
+  "Invia un'email di prova dal login".
 
 ## 5. Controllare che sia tutto a posto
 
-- Pagina **Sistema** → **"Fai il collaudo del server"**. Deve finire con "Collaudo passato".
+- Pagina **Sistema** → **"Esegui il collaudo del server"**. Deve finire con "Collaudo passato".
 - Pagina **TAK Server** → **"Prova l'arruolamento di un utente"**, dopo aver creato un utente dal portale.
-- Quando il login funziona, chiudi il **secondo accesso** dal Riepilogo (si riapre dal terminale, con
+- Quando il login funziona, chiudi il **accesso diretto** dal Riepilogo (si riapre dal terminale, con
   `sudo python3 /opt/takit-stack/console/takit_console.py apri-accesso --impianto /etc/takit-stack/impianto.json`).
-  Il secondo accesso non chiede il codice dal telefono: per questo va tenuto chiuso.
-- **Telefono perso o cambiato**: pagina Login unico → **"Togli il codice di un utente"**; al prossimo accesso il login
-  ne fa configurare uno nuovo. Se non entra più nessun amministratore, riapri il secondo accesso dal terminale (comando
+  L'accesso diretto non chiede il codice dal telefono: per questo va tenuto chiuso.
+- **Telefono perso o cambiato**: pagina Login unico → **"Rimuovi il codice di un utente"**; al prossimo accesso il login
+  ne fa configurare uno nuovo. Se non entra più nessun amministratore, riapri l'accesso diretto dal terminale (comando
   qui sopra) e premi lo stesso pulsante da lì.
 
 ## Dopo

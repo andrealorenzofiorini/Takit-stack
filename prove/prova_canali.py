@@ -247,7 +247,7 @@ class LaPagina(unittest.TestCase):
         self.assertIn('c.tipo==="canali"&&canaliNoti.length', self.pagina)
         self.assertIn('v.type="checkbox";v.value=n;v.checked=haPrima(n)', self.pagina)
         self.assertIn("Un canale che non è nell'elenco (facoltativo)", self.pagina)
-        self.assertIn("segnane almeno uno", self.pagina)
+        self.assertIn("selezionarne almeno uno", self.pagina)
         # senza elenco il campo resta quello di sempre: una riga da scrivere
         self.assertIn('c.tipo==="riga"||c.tipo==="canali"', self.pagina)
 
@@ -277,7 +277,7 @@ console.log(JSON.stringify([
         uno, due, nessuno, troppi = json.loads(r.stdout)
         self.assertEqual(uno, "Squadra, Direzione")
         self.assertEqual(due, "Squadra, Nuovo Gruppo, Altro")              # lo stesso canale scritto due volte e' uno
-        self.assertEqual(nessuno, "Canali: segnane almeno uno.")
+        self.assertEqual(nessuno, "Canali: selezionarne almeno uno.")
         self.assertEqual(troppi, "Canali: al massimo dieci.")
         for riga in (uno, due):
             self.assertEqual(c.difetto_del_campo("canali", riga), "")

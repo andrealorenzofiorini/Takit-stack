@@ -288,12 +288,12 @@ class CampiEConsegna(unittest.TestCase):
         self.segno("niente-file")
         esito = c.esegui_lavoro(self.imp, lavoro({"password": PASSWORD}, lid="fedcba9876543210"))
         self.assertEqual(esito["codice"], 1)
-        self.assertIn("non ha lasciato il file promesso", esito["uscita"])
+        self.assertIn("senza produrre il file previsto", esito["uscita"])
         self.assertNotIn("consegna", esito)
 
     def test_chi_lavora_ricontrolla_i_campi(self):
-        for campi, perche in ((None, "mancano"), ({}, "mancano"), ({"password": "corta"}, "almeno 12"),
-                              ({"password": PASSWORD, "altro": "x" * 12}, "mancano"),
+        for campi, perche in ((None, "mancanti"), ({}, "mancanti"), ({"password": "corta"}, "almeno 12"),
+                              ({"password": PASSWORD, "altro": "x" * 12}, "mancanti"),
                               ({"password": "Perché-no-42-sì"}, "senza accento"),
                               ({"password": "password-di-prova-42X"}, "ovvie")):
             with self.subTest(campi=campi):
@@ -317,7 +317,7 @@ class CampiEConsegna(unittest.TestCase):
         imp = impianto(self, repository(self, stack(azioni=[senza])))
         esito = c.esegui_lavoro(imp, lavoro({"password": PASSWORD}))
         self.assertEqual(esito["codice"], 2)
-        self.assertIn("non chiede nulla", esito["uscita"])
+        self.assertIn("non richiede dati", esito["uscita"])
 
     def test_le_righe_mostrate_mentre_lavora_non_mostrano_la_password(self):
         vivo = os.path.join(finto.cartella_temporanea(self), "vivo.txt")
@@ -419,15 +419,15 @@ class ServizioWeb(unittest.TestCase):
         blocco = pagina[pagina.index("function bloccoConsegna(e){"):pagina.index("function cartaRisultato(e){")]
         dentro = blocco[blocco.index("if(DENTRO_UN_APP){"):]
         self.assertLess(dentro.index("return z;}"), dentro.index('el("button","deciso","Scarica "+c.nome)'))
-        self.assertIn("Da questa app i file non si salvano: scaricandolo da qui lo perderesti.", dentro)
-        self.assertIn("Apri la console in Chrome o Safari", dentro)
+        self.assertIn("Da questa app i file non vengono salvati: scaricandolo da qui andrebbe perso.", dentro)
+        self.assertIn("Aprire la console in Chrome o Safari", dentro)
         self.assertIn('bottoneCopia("Copia l\'indirizzo della console",dove,"deciso")', dentro)
         self.assertIn('const dove=location.origin+location.pathname, i=el("p","mono",dove);i.style.userSelect="all";', dentro)
 
     def test_i_campi_sbagliati_si_dicono_subito_e_non_entrano_in_coda(self):
-        for campi, perche in ((None, "mancano"), ({"password": "corta"}, "almeno 12"),
+        for campi, perche in ((None, "mancanti"), ({"password": "corta"}, "almeno 12"),
                               ({"password": "Perché-no-42-sì"}, "senza accento"),
-                              ({"password": "aaaaaaaaaaaaaaaa"}, "ripete"), ({"password": PASSWORD, "in-piu": "x"}, "mancano")):
+                              ({"password": "aaaaaaaaaaaaaaaa"}, "ripetizioni"), ({"password": PASSWORD, "in-piu": "x"}, "mancanti")):
             with self.subTest(campi=campi):
                 codice, risposta = self.premi(campi)
                 self.assertEqual(codice, 400)
@@ -453,7 +453,7 @@ class ServizioWeb(unittest.TestCase):
         self.assertEqual(r.getheader("Cache-Control"), "no-store")
         codice, risposta, _ = self.chiedi("GET", dove, **{"X-Takit-Console": "1"}, **chi)
         self.assertEqual(codice, 410)
-        self.assertIn("già stato scaricato", risposta["errore"])
+        self.assertIn("già scaricato", risposta["errore"])
         self.assertEqual(self.chiedi("GET", "/api/stato", **chi)[1]["in_coda"], False)
         c.cmd_lavora(self.imp)
         self.assertEqual(os.listdir(self.imp.p(*c.CONSEGNE)), [])

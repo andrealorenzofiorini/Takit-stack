@@ -19,14 +19,14 @@
   ],
   "segreti": [],
   "dati": [
-    {"nome": "rete dei gateway", "tipo": "cartella", "nota": "Gateway approvati e loro chiavi, certificato e canale per i gateway nuovi, icone e dati degli impianti: con questi i gateway non vanno approvati di nuovo. Rilievo e luoghi si riscaricano.", "esporta": "azioni/esporta.sh", "rimetti": "azioni/rimetti.sh"}
+    {"nome": "rete dei gateway", "tipo": "cartella", "nota": "Gateway approvati e relative chiavi, certificato e canale per i nuovi gateway, icone e dati degli impianti: con questi dati i gateway non vanno approvati di nuovo. Rilievo e luoghi si scaricano di nuovo.", "esporta": "azioni/esporta.sh", "rimetti": "azioni/rimetti.sh"}
   ],
   "controllo": {"tipo": "http", "bersaglio": "pagina della rete", "porta": 19400, "percorso": "/icona.svg"},
   "servizi": {"sistema": ["mesh2tak-rete-web.service", "mesh2tak-rete-lavori.path"], "prepara": "servizi/installa.sh", "togli": "servizi/togli.sh"},
   "versione": {"variabile": "RETE_RADIO_VERSIONE", "provata": "1.23.0", "novita": {"github": "andrealorenzofiorini/mesh2tak"}, "prova": {"file": "prova/prova-versione.sh", "minuti": 3}},
   "azioni": [
     {"id": "elenco", "collaudo": true, "nome": "Mostra i gateway e i loro tunnel",
-     "descrizione": "Quali gateway sono registrati, la porta del loro tunnel e se il tunnel è collegato adesso. Non cambia niente.",
+     "descrizione": "I gateway registrati, la porta del loro tunnel e lo stato attuale del tunnel. Non modifica nulla.",
      "file": "azioni/elenco.sh", "argomenti": []},
     {"id": "certificato-ascolto", "nome": "Certificato per i gateway in ascolto",
      "descrizione": "Serve una volta, prima di approvare un gateway nuovo nella pagina della rete: i dati delle sue radio li converte questo server, nei due sensi (mesh2tak dalla 1.28.0). Vale anche per i gateway in ascolto. Crea un programma che scrive e legge solo nei canali scelti. Ripremuto, li cambia.",

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Imposta la posta di servizio: quello che l'amministratore ha scritto nella console arriva sull'ingresso, una
+# Configura la posta di servizio: quello che l'amministratore ha scritto nella console arriva sull'ingresso, una
 # riga per campo (server, porta, nome utente, password o chiave, mittente, destinatari). Il lavoro lo fa
 # strumenti/posta.py: prima manda un'email di prova, e solo se parte scrive il file dell'impianto e i segreti.
 set -uo pipefail
