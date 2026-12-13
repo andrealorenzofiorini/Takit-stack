@@ -2413,3 +2413,36 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   nel ramo: nessuna unione da rifare. Prove: 1347 al banco, tutte a posto. Nessun file di installazione dei moduli è
   cambiato (`servizi/`) e i file generati per ingresso e login sono identici a quelli della 2.5.3 (confrontati
   generandoli dalle due versioni): dopo l'aggiornamento riparte solo la console.
+
+**Le versioni nuove dell'Hub di ICARO si verificano da sole (13/12/2026, `2.5.5`, ramo `icaro-controllo-versioni`).**
+
+- Andrea, 13:31: "Le versioni che [il gestore di ICARO] pubblica dovrebbero essere sempre compatibili, non possiamo
+  avere lo stesso approccio che usiamo con gli altri moduli?". Claude: lo stesso approccio sì; "sempre compatibili"
+  invece non si può dare per certo (l'11/12 una versione mostrava l'email dell'autore nella pagina sulla privacy e
+  chiedeva lo stato all'Hub del gestore). Quindi controllo leggero e prova su una copia, come per il login. Andrea,
+  13:41: "La memoria del server é stata aumentata a 16 gb con 8 core quindi credo si possa fare".
+- Leggero (`prova/immagini.py`, `"minuti": 3`): `registri.descrizione()` legge indice, manifesto per il processore e
+  configurazione di ogni immagine (pochi KB, l'accesso non segue il rinvio verso l'indirizzo da cui il registro manda i
+  file) e l'impronta che Docker annoterà. Controlla che le tre immagini ci siano, la versione dichiarata, le impronte
+  già note con lo stesso numero, il patto con lo stack se c'è. Esce con "da verificare" e lascia le impronte lette.
+- A fondo (`prova/prova-versione.sh`, `"a_fondo": {"memoria_mb": 2048, "minuti": 45, "di_notte": true}`): scarica le
+  immagini (devono avere le impronte appena lette), copia il database in uso (schema `public` con `--no-owner
+  --no-privileges`, senza i dati di `osm_*`, `overpass_cache`, `dem_rasters`; nella copia prima le stesse estensioni) e
+  i dati dell'Hub (fino a 500 MB), avvia programma e pagine su una rete `internal` senza porte, e chiede attraverso le
+  pagine: stato e versione, login (`/api/auth/oidc/status`, nessuna rete serve), privacy con l'email scelta e nessun
+  altro indirizzo (si contano, non si scrivono), pagina principale, Socket.IO (`EIO=4`, polling). Il lavoratore non si
+  avvia (i suoi lavori scaricano meteo e radar): `supercronic -test` sul suo file degli orari, senza rete. Se passa,
+  `versioni-compatibili.txt` con le impronte: `prepara.sh` accetta la versione e non riscarica le immagini.
+- Esiti: programma fermo o risposte sbagliate → non compatibile, immagini rimosse (si ricontrolla dalla pagina).
+  Copia che non risponde entro 15 minuti → da riprovare, non "non compatibile": può dipendere dal server. Prima di
+  copiare si stima lo spazio (due volte il peso delle tabelle copiate più 1,5 GB): se manca, da riprovare.
+- Trovato provando con un PostgreSQL vero: una copia del solo schema `public` inizia con `CREATE SCHEMA public`, che nel
+  database nuovo c'è già: con `ON_ERROR_STOP` il caricamento si fermava sempre. Quella riga si salta. Le prove
+  (`prove/prova_hub_icaro_versione.py`) provano la copia con due PostgreSQL veri quando ci sono (su GitHub sì).
+- Limiti, detti ad Andrea: la prova automatica non vede un'impostazione nuova che, se manca, usa risorse del gestore
+  (com'era l'email della privacy): quella della privacy si controlla, le altre no. Non prova il TAK Server, le carte e
+  i lavori del lavoratore. Le immagini vere e PostGIS vero non sono mai passate da qui: si vedono su takit lab.
+- Di passaggio: nei file dell'Hub i segreti si nascondono prima di accorciare una riga (tagliata a metà di un segreto
+  ne lasciava un pezzo); i testi di `prepara.sh` e dei pulsanti dell'Hub seguono `docs/testi.md` (lasciati nella 2.5.4
+  perché stanno in `servizi/`, ora cambiati comunque); `prove/prova_testi.py` guarda anche i file Python delle prove
+  di versione.

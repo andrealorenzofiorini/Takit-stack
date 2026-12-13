@@ -1,0 +1,84 @@
+# La copia di prova dell'Hub di ICARO, per la prova di compatibilita' di una versione nuova (13/12/2026). La avvia
+# prova-versione.sh, con un nome di progetto suo (TAKIT_PROVA_PROGETTO); la spegne e la rimuove il motore.
+# Una rete chiusa: nessuna porta sul server, niente internet, nessun contatto con l'Hub in uso, con il login o con il
+# TAK Server. Il database e i dati dell'Hub sono copie, in una cartella che il motore cancella alla fine. Ricalca
+# servizi/compose.yaml (stesse impostazioni del programma e delle pagine): se cambia quello, va cambiato anche questo.
+# Il lavoratore non si avvia (i suoi lavori scaricano meteo e radar da internet): prova-versione.sh verifica a parte che
+# legga i suoi orari.
+
+x-hub-ambiente: &hub-ambiente
+  ICARO_SERVER_ROOT: /home/pi/icaro-server
+  ICARO_DATA_DIR: /home/pi/icaro-server/data
+  ICARO_HUB_SECRETS_FILE: /home/pi/icaro-server/data/hub_secrets.json
+  ICARO_SECRET_KEY_FILE: /home/pi/icaro-server/data/flask_secret_key
+  ICARO_DB_HOST: hub-icaro-db
+  ICARO_DB_PORT: "5432"
+  ICARO_DB_USER: icaro_user
+  ICARO_DB_NAME: icaro_gis
+  ICARO_DB_PASSWORD: ${HUB_ICARO_DB_PASSWORD:?}
+  ICARO_ALLOW_REGISTER: "0"
+  ICARO_OIDC_ENABLED: "1"
+  ICARO_TAK_HOST: takserver.${TAKIT_DOMINIO:?}
+  ICARO_REVIEW_LOGIN: "0"
+  RCLONE_CONFIG: /home/pi/icaro-server/data/rclone.conf
+  ICARO_EDGE_URL: http://hub-icaro-pagine:80
+
+services:
+  hub-icaro-db:
+    image: docker.io/postgis/postgis:15-3.4
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    environment:
+      POSTGRES_USER: icaro_user
+      POSTGRES_PASSWORD: ${HUB_ICARO_DB_PASSWORD:?}
+      POSTGRES_DB: icaro_gis
+    volumes:
+      - ${TAKIT_PROVA:?}/database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U icaro_user -d icaro_gis"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    networks: [prova]
+
+  hub-icaro-api:
+    image: takit/hub-icaro-api:${HUB_ICARO_VERSIONE:?}
+    pull_policy: never
+    user: "1000:1000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    depends_on:
+      hub-icaro-db:
+        condition: service_healthy
+    environment: *hub-ambiente
+    env_file:
+      - path: ${TAKIT_PROVA:?}/login.env
+        required: false
+      - path: ${TAKIT_PROVA:?}/hub.env
+        required: false
+    volumes:
+      - ${TAKIT_PROVA:?}/dati:/home/pi/icaro-server/data
+      - ${TAKIT_PROVA:?}/tak-vuota:/home/pi/icaro-server/data/tak-tls:ro
+    networks:
+      prova:
+        aliases:
+          - api                 # come nell'Hub vero: le pagine di ICARO cercano il programma con questo nome
+
+  hub-icaro-pagine:
+    image: takit/hub-icaro-edge:${HUB_ICARO_VERSIONE:?}
+    pull_policy: never
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    depends_on:
+      hub-icaro-api:
+        condition: service_started
+    networks: [prova]
+
+networks:
+  prova:
+    internal: true

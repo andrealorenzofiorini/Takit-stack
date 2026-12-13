@@ -31,7 +31,8 @@ FUORI = ("strumenti/controlla.py", "strumenti/nuovo_modulo.py")
 PROGRAMMI = tuple(sorted(
     p for p in ["console/takit_console.py", "installa.sh", "aggiorna.sh"]
     + [os.path.relpath(x, RADICE) for x in glob.glob(os.path.join(RADICE, "strumenti", "*.py"))
-       + glob.glob(os.path.join(RADICE, "moduli", "*", "azioni", "*")) + glob.glob(os.path.join(RADICE, "moduli", "*", "prova", "*.sh"))]
+       + glob.glob(os.path.join(RADICE, "moduli", "*", "azioni", "*")) + glob.glob(os.path.join(RADICE, "moduli", "*", "prova", "*.sh"))
+       + glob.glob(os.path.join(RADICE, "moduli", "*", "prova", "*.py"))]
     if p not in FUORI and os.path.isfile(os.path.join(RADICE, p))))
 
 

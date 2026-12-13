@@ -1,10 +1,11 @@
-# Le versioni dell'Hub di ICARO che questo stack conosce: solo queste si installano. Una riga per versione: il numero e,
-# dopo la prova su un server, le impronte (sha256) delle tre immagini nel registro del gestore di ICARO
-# ("api=sha256:... worker=sha256:... edge=sha256:..."). Con le impronte, le immagini devono essere proprio quelle.
-# Senza, si annotano sul server alla prima installazione (versioni-viste.txt) e si pretendono uguali le volte dopo.
+# Le versioni dell'Hub di ICARO provate dai manutentori dello stack. Una riga per versione: il numero e, dopo la prova
+# su un server, le impronte (sha256) delle tre immagini nel registro del gestore di ICARO ("api=sha256:...
+# worker=sha256:... edge=sha256:..."). Con le impronte, le immagini devono essere proprio quelle. Senza, si annotano sul
+# server alla prima installazione (versioni-viste.txt) e si pretendono uguali le volte dopo.
 # La versione piu' alta scritta qui e' anche la "provata" della scheda (voce "versione"): un'installazione nuova parte
-# da quella, e una versione piu' nuova si aggiorna dalla pagina del modulo quando compare qui, con un aggiornamento
-# dello stack. Le immagini di ICARO non dicono da sole se si accendono come lo stack sa fare.
+# da quella. Le versioni piu' nuove non hanno bisogno di comparire qui (dal 13/12/2026): il controllo degli
+# aggiornamenti le trova nel registro e le verifica da solo (prova/prova-versione.sh, leggera e poi su una copia
+# dell'Hub); quelle che passano si annotano sul server in versioni-compatibili.txt e si installano con "Aggiorna alla".
 #
 # 0.3.0: rilasciata dal gestore (etichetta v0.3.0). File dei servizi letto il 7/12/2026 sul commit 4f8279be e riletto
 # l'11/12/2026 sul commit 85da868f, dopo il rilascio. Non ancora accesa su un server: impronte da annotare dopo la prima

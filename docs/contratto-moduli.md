@@ -382,6 +382,13 @@ correzioni per tre giorni. Senza `versione.prova` una versione più nuova di `pr
 finché i manutentori dello stack non alzano `provata`. Le prove guardano un registro finto: `TAKIT_REGISTRO_DI_PROVA` (un
 indirizzo `http://127.0.0.1:<porta>`) vale al posto di ogni registro vero. Primo modulo così: l'Hub di ICARO.
 
+Con `versione.prova` le versioni nuove si verificano da sole, come per gli altri moduli (dal 13/12/2026 l'Hub di ICARO:
+`"minuti": 3`, `"a_fondo": {"memoria_mb": 2048, "minuti": 45, "di_notte": true}`). Per il controllo leggero
+`registri.descrizione()` legge com'è fatta un'etichetta senza scaricarla (pochi KB: l'indice, il manifesto per il
+processore del server, la configurazione con le etichette dell'immagine) e l'impronta che Docker annoterà dopo averla
+scaricata. La prova a fondo scarica le immagini, le avvia su una copia e, se passa, lascia al modulo quello che serve
+perché il file `prepara` installi la versione (per l'Hub: `versioni-compatibili.txt`, con le impronte).
+
 ### Altri pulsanti "Apri" (formato 18)
 
 Dentro `pagina`, con `sottodominio`, **`"altre": [{"nome": "Apri la gestione", "percorso": "/gestione.html"}]`** (da 1 a 4

@@ -19,7 +19,8 @@
 #   lo stesso file, qui non serve;
 # - niente bot Telegram (servizio facoltativo di ICARO, con il profilo "telegram");
 # - ogni contenitore senza privilegi in piu', con un limite di memoria e un limite ai registri.
-# Si installano solo le versioni che questo stack conosce (servizi/versioni-provate.txt): le sceglie il motore.
+# Si installano solo le versioni provate dai manutentori (servizi/versioni-provate.txt) o che su questo server hanno
+# superato la prova su una copia (prova/prova-versione.sh, con prova/compose.yaml): le sceglie il motore.
 
 x-registro: &registro
   driver: json-file

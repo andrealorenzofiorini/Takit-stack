@@ -73,9 +73,10 @@ class Scheda(unittest.TestCase):
         presenti = sorted(os.path.relpath(os.path.join(c, f), MODULO) for c, _, ff in os.walk(MODULO) for f in ff
                           if "__pycache__" not in c)
         self.assertEqual(presenti, sorted(["azioni/accesso.sh", "azioni/controlla.sh", "azioni/versioni.sh", "copie/esporta-db.sh",
-                                           "copie/rimetti-db.sh", "modulo.json", "servizi/comune.sh", "servizi/compose.yaml",
-                                           "servizi/dopo.sh", "servizi/icaro.py", "servizi/prepara.sh", "servizi/registro.py",
-                                           "servizi/togli.sh", "servizi/versioni-provate.txt"]))
+                                           "copie/rimetti-db.sh", "modulo.json", "prova/compose.yaml", "prova/domande.py",
+                                           "prova/immagini.py", "prova/prova-versione.sh", "servizi/comune.sh",
+                                           "servizi/compose.yaml", "servizi/dopo.sh", "servizi/icaro.py", "servizi/prepara.sh",
+                                           "servizi/registro.py", "servizi/togli.sh", "servizi/versioni-provate.txt"]))
 
     def test_la_pagina_e_pubblica_perche_il_login_lo_fa_l_hub_e_le_app_devono_raggiungerlo(self):
         (indirizzo,) = scheda()["indirizzi"]
@@ -149,10 +150,13 @@ class Scheda(unittest.TestCase):
     def test_la_versione_arriva_dal_registro_con_l_accesso_dell_amministratore(self):
         m = scheda()
         self.assertEqual(m["versione"], {"variabile": "HUB_ICARO_VERSIONE", "provata": "0.3.0", "novita": {
-            "registro": "ghcr.io/drmauro82/icaro-hub-api", "accesso": ["HUB_ICARO_REGISTRO_UTENTE", "HUB_ICARO_REGISTRO_TOKEN"]}})
+            "registro": "ghcr.io/drmauro82/icaro-hub-api", "accesso": ["HUB_ICARO_REGISTRO_UTENTE", "HUB_ICARO_REGISTRO_TOKEN"]},
+            # (13/12/2026) le versioni nuove si verificano da sole, come per il login e i flussi: leggera, poi su una copia,
+            # anche di notte con il server libero
+            "prova": {"file": "prova/prova-versione.sh", "minuti": 3,
+                      "a_fondo": {"memoria_mb": 2048, "minuti": 45, "di_notte": True}}})
         self.assertTrue(set(m["versione"]["novita"]["accesso"]) <= set(m["segreti_forniti"]))
-        # niente controllo automatico di compatibilita': le immagini non dicono se si accendono come lo stack sa fare
-        self.assertNotIn("prova", m["versione"])
+        self.assertTrue(os.access(os.path.join(MODULO, "prova", "prova-versione.sh"), os.X_OK))
         # la versione "provata" della scheda e' tra quelle che il modulo conosce, ed e' la piu' alta
         righe = [r.split()[0] for r in leggi(os.path.join(MODULO, "servizi", "versioni-provate.txt")).split("\n")
                  if r and not r.startswith("#")]
@@ -373,10 +377,10 @@ class Preparazione(unittest.TestCase):
     def test_la_prima_volta_scarica_controlla_prepara_le_cartelle_e_collega_il_login(self):
         codice, testo = self.prepara()
         self.assertEqual(codice, 0, testo)
-        for atteso in ("== Immagini di ICARO 9.9.1", "scarico api", "scarico worker", "scarico edge",
-                       "immagini della versione 9.9.1 scaricate e controllate",
-                       "cartelle pronte", "La cartella delle carte e' vuota",
-                       "l'Hub entra nel login di questo server come https://icaro.lab.esempio.org"):
+        for atteso in ("== Immagini di ICARO 9.9.1", "download dell'immagine api", "download dell'immagine worker",
+                       "download dell'immagine edge", "immagini della versione 9.9.1 scaricate e verificate",
+                       "cartelle pronte", "La cartella delle carte è vuota",
+                       "l'Hub usa il login di questo server come https://icaro.lab.esempio.org"):
             self.assertIn(atteso, testo)
         # le immagini del registro, con il nome dello stack e "corrente"
         for nome in ("api", "worker", "edge"):
@@ -417,7 +421,7 @@ class Preparazione(unittest.TestCase):
             self.assertEqual(f.read(), "ICARO_CONTACT_EMAIL=privacy@esempio.org\nICARO_PUBLIC_HUB=icaro.lab.esempio.org\n")
         self.assertEqual(os.stat(os.path.join(self.hub, "hub.env")).st_mode & 0o777, 0o600)
         self.assertIn("contatto della privacy: privacy@esempio.org; indirizzo pubblico: icaro.lab.esempio.org", testo)
-        self.assertIn("la versione 9.9.1 e' una di quelle che questo stack conosce", testo)
+        self.assertIn("versione 9.9.1 nota allo stack (le impronte delle immagini restano annotate su questo server)", testo)
 
     def test_la_seconda_volta_non_rifa_niente(self):
         self.assertEqual(self.prepara()[0], 0)
@@ -425,7 +429,7 @@ class Preparazione(unittest.TestCase):
         open(os.path.join(self.base, "docker.txt"), "w").close()
         codice, testo = self.prepara()
         self.assertEqual(codice, 0, testo)
-        for atteso in ("gia' scaricate e controllate", "collegamento con il login gia' a posto"):
+        for atteso in ("immagini già scaricate e verificate", "collegamento con il login già configurato"):
             self.assertIn(atteso, testo)
         self.assertEqual([r for r in self.docker_ha_fatto() if "pull" in r or "login" in r], [])
         self.assertEqual(self.login_env(), prima)
@@ -434,14 +438,14 @@ class Preparazione(unittest.TestCase):
         scrivi(self.segreti, f"IDENTITA_TOKEN_GESTIONE={finto_authentik.TOKEN}\nHUB_ICARO_DB_PASSWORD=segreto-del-database\n")
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("manca l'accesso alle immagini di ICARO. Premi \"Accesso alle immagini di ICARO\"", testo)
+        self.assertIn("manca l'accesso alle immagini di ICARO. Premere \"Accesso alle immagini di ICARO\"", testo)
         self.assertEqual(self.immagini(), [])
 
     def test_un_token_che_il_registro_non_accetta_piu(self):
         self.segna("accesso-rotto")
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn(f"il registro delle immagini non accetta l'accesso di {UTENTE}", testo)
+        self.assertIn(f"il registro delle immagini non accetta l'accesso di {UTENTE}: token scaduto o revocato?", testo)
         self.assertIn("unauthorized", testo)
         self.assertNotIn(TOKEN, testo)
         self.assertEqual([f for f in os.listdir(self.hub) if f.startswith(".accesso")], [])
@@ -450,12 +454,12 @@ class Preparazione(unittest.TestCase):
         self.segna("manca-9.9.1")
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("nel registro di ICARO non c'e' la versione 9.9.1", testo)
+        self.assertIn("nel registro di ICARO non c'è l'immagine api della versione 9.9.1", testo)
         os.unlink(os.path.join(self.base, "manca-9.9.1"))
         self.segna("negato")
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn(f"il registro non lascia scaricare la versione 9.9.1 a {UTENTE}", testo)
+        self.assertIn(f"il registro non consente a {UTENTE} di scaricare la versione 9.9.1", testo)
         self.assertFalse(os.path.exists(os.path.join(self.hub, "versione-in-uso")))
 
     def test_senza_la_versione_del_motore_non_fa_niente(self):
@@ -463,7 +467,7 @@ class Preparazione(unittest.TestCase):
             self.risposte["HUB_ICARO_VERSIONE"] = scritta
             codice, testo = self.prepara()
             self.assertEqual(codice, 1, scritta)
-            self.assertIn("il motore non ha detto quale versione di ICARO installare", testo)
+            self.assertIn("il motore non ha indicato quale versione di ICARO installare", testo)
         self.assertEqual([r for r in self.docker_ha_fatto() if "pull" in r], [])
 
     def test_l_email_della_privacy_deve_essere_un_indirizzo(self):
@@ -471,7 +475,7 @@ class Preparazione(unittest.TestCase):
             self.risposte["TAKIT_RISPOSTA_CONTATTO"] = scritta
             codice, testo = self.prepara()
             self.assertEqual(codice, 1, scritta)
-            self.assertIn("l'email di contatto per la privacy non sembra un indirizzo", testo)
+            self.assertIn("l'email di contatto per la privacy non è un indirizzo valido", testo)
             self.assertFalse(os.path.exists(os.path.join(self.hub, "hub.env")))
         self.assertEqual([r for r in self.docker_ha_fatto() if "pull" in r], [])
         self.risposte["TAKIT_RISPOSTA_CONTATTO"] = " privacy@esempio.org "      # gli spazi copiati con l'indirizzo si perdonano
@@ -481,12 +485,12 @@ class Preparazione(unittest.TestCase):
         self.segna("etichetta-9.9.1", "9.9.0")
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("l'immagine api dice di essere la versione \"9.9.0\", non la 9.9.1", testo)
+        self.assertIn("l'immagine api dichiara la versione \"9.9.0\", non la 9.9.1", testo)
         self.assertNotIn("takit/hub-icaro-api:9.9.1", self.immagini())
         self.segna("senza-etichette")                 # un'immagine fatta a mano, non dal rilascio di GitHub
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("l'immagine api dice di essere la versione \"nessuna\", non la 9.9.1", testo)
+        self.assertIn("l'immagine api dichiara la versione \"nessuna\", non la 9.9.1", testo)
 
     def test_immagini_cambiate_dietro_alla_stessa_versione_non_si_installano(self):
         # rispetto alle impronte scritte tra le versioni provate con lo stack
@@ -494,8 +498,8 @@ class Preparazione(unittest.TestCase):
                " edge=" + impronta("edge", "9.9.1") + "\n")
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("l'immagine worker della versione 9.9.1 non e' quella provata con questo stack", testo)
-        self.assertIn("dietro allo stesso numero di versione ci sono immagini diverse", testo)
+        self.assertIn("l'immagine worker della versione 9.9.1 non è quella provata dai manutentori dello stack", testo)
+        self.assertIn("con lo stesso numero di versione ci sono immagini diverse", testo)
         # rispetto a quelle annotate qui la prima volta
         scrivi(self.provate, "9.9.1\n")
         self.assertEqual(self.prepara()[0], 0)
@@ -503,15 +507,16 @@ class Preparazione(unittest.TestCase):
         self.segna("variante-edge", "ricostruita")
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("l'immagine edge della versione 9.9.1 non e' quella scaricata qui la prima volta", testo)
-        self.assertIn("allora:  " + impronta("edge", "9.9.1"), testo)
+        self.assertIn("l'immagine edge della versione 9.9.1 non è quella scaricata su questo server la prima volta", testo)
+        self.assertIn("impronta attesa:  " + impronta("edge", "9.9.1"), testo)
 
     def test_una_versione_che_lo_stack_non_conosce_non_si_scarica_nemmeno(self):
         self.risposte["HUB_ICARO_VERSIONE"] = "9.9.2"
         self.segna("patto", "1")             # nemmeno con un'etichetta del patto: il modulo non la legge piu'
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("la versione 9.9.2 di ICARO questo stack non la conosce ancora. Non la installo: l'Hub resta com'e'", testo)
+        self.assertIn("la versione 9.9.2 di ICARO non è ancora stata verificata con questo stack: non viene installata", testo)
+        self.assertIn("Nessuna modifica: l'Hub resta com'è.", testo)
         self.assertEqual([r for r in self.docker_ha_fatto() if "pull" in r or "login" in r], [])
         self.assertFalse(os.path.exists(os.path.join(self.hub, "versioni-viste.txt")))
 
@@ -519,7 +524,7 @@ class Preparazione(unittest.TestCase):
         scrivi(self.provate, "9.9.1 " + " ".join(f"{n}={impronta(n, '9.9.1')}" for n in ("api", "worker", "edge")) + "\n")
         codice, testo = self.prepara()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("la versione 9.9.1 e' stata provata con questo stack", testo)
+        self.assertIn("versione 9.9.1 provata dai manutentori dello stack", testo)
 
     def test_passando_a_una_versione_nuova_mette_da_parte_il_database_senza_le_carte_osm(self):
         self.assertEqual(self.prepara()[0], 0)
@@ -527,7 +532,7 @@ class Preparazione(unittest.TestCase):
         self.segna("acceso")
         codice, testo = self.prepara()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("database della versione 9.9.1 messo da parte", testo)
+        self.assertIn("database della versione 9.9.1 salvato", testo)
         copie = os.listdir(os.path.join(self.hub, "prima-di-aggiornare"))
         self.assertEqual(len(copie), 1)
         self.assertRegex(copie[0], r"^icaro-9\.9\.1-\d{8}-\d{6}\.sql\.gz$")
@@ -543,7 +548,7 @@ class Preparazione(unittest.TestCase):
         self.segna("database-rotto")
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("non cambio versione", testo)
+        self.assertIn("salvataggio del database dell'Hub non riuscito: la versione non viene cambiata. Nessuna modifica.", testo)
         with open(os.path.join(self.hub, "versione-in-uso")) as f:
             self.assertEqual(f.read().strip(), "9.9.5")
         # con il database a posto si passa alla 9.9.6: restano la 9.9.6 e la 9.9.5, la 9.9.1 se ne va
@@ -561,7 +566,7 @@ class Preparazione(unittest.TestCase):
         lib.scrivi_json(os.path.join(self.base, "lavoro", "installati.json"), {"ingresso": {"quando": 1, "acceso": True}})
         codice, testo = self.prepara()
         self.assertEqual(codice, 1)
-        self.assertIn("non riesco a collegare l'Hub al login unico", testo)
+        self.assertIn("collegamento dell'Hub al login unico non riuscito", testo)
         self.assertIn("prima vanno installati", testo.lower().replace("Prima", "prima"))
         self.assertFalse(os.path.exists(os.path.join(self.hub, "login.env")))
         self.assertEqual([f for f in os.listdir(self.hub) if f.startswith(".codici")], [])
@@ -673,8 +678,8 @@ class Pulsanti(unittest.TestCase):
         self.G.scade = (datetime.now(timezone.utc) + timedelta(days=365)).strftime("%Y-%m-%d %H:%M:%S UTC")
         codice, testo = self.accesso(utente="Andrea-Prova")
         self.assertEqual(codice, 0, testo)
-        for atteso in (f"token di {UTENTE}, che puo' solo leggere le immagini (read:packages)", "scade il ",
-                       "si leggono. Versioni pubblicate: 0.3.0, 0.3.1, 0.4.0", "accesso alle immagini di ICARO salvato"):
+        for atteso in (f"token di {UTENTE}, che può solo leggere le immagini (read:packages)", "scade il ",
+                       "leggibili. Versioni pubblicate: 0.3.0, 0.3.1, 0.4.0", "accesso alle immagini di ICARO salvato"):
             self.assertIn(atteso, testo)
         self.assertNotIn(TOKEN, testo)
         self.assertEqual(self.salvati(), {"HUB_ICARO_REGISTRO_UTENTE": UTENTE, "HUB_ICARO_REGISTRO_TOKEN": TOKEN})
@@ -684,13 +689,13 @@ class Pulsanti(unittest.TestCase):
         self.G.permessi = "read:packages, repo, write:packages"
         codice, testo = self.accesso()
         self.assertEqual(codice, 1)
-        self.assertIn("questo token puo' fare piu' del necessario (repo, write:packages)", testo)
+        self.assertIn("questo token ha più permessi del necessario (repo, write:packages)", testo)
         self.assertEqual(self.salvati(), {})
 
     def test_token_sbagliati(self):
         for utente, token, atteso in ((UTENTE, "github_pat_" + "x" * 60, "\"fine-grained\""),
-                                      (UTENTE, "password", "non sembra un token classic"),
-                                      ("@andrea", TOKEN, "il nome utente GitHub non e' scritto bene"),
+                                      (UTENTE, "password", "non è un token classic"),
+                                      ("@andrea", TOKEN, "il nome utente GitHub non è valido"),
                                       (UTENTE, "ghp_" + "Z" * 36, "GitHub non accetta questo token")):
             codice, testo = self.accesso(utente, token)
             self.assertEqual(codice, 1, testo)
@@ -698,7 +703,7 @@ class Pulsanti(unittest.TestCase):
         self.G.utente = "qualcun-altro"
         codice, testo = self.accesso()
         self.assertEqual(codice, 1)
-        self.assertIn(f"il token e' dell'utente qualcun-altro, non di {UTENTE}", testo)
+        self.assertIn(f"il token è dell'utente qualcun-altro, non di {UTENTE}", testo)
         self.G.utente, self.G.permessi = UTENTE, None              # un token che non dice i permessi (fine-grained)
         codice, testo = self.accesso()
         self.assertEqual(codice, 1)
@@ -709,7 +714,7 @@ class Pulsanti(unittest.TestCase):
         self.G.leggibili = False
         codice, testo = self.accesso()
         self.assertEqual(codice, 0, testo)
-        self.assertIn("non si leggono ancora: o il gestore di ICARO non ha ancora pubblicato una versione", testo)
+        self.assertIn("non ancora leggibili: il gestore di ICARO non ha ancora pubblicato una versione", testo)
         self.assertIn("non ha una scadenza", testo)
         self.assertEqual(len(self.salvati()), 2)
 
@@ -722,21 +727,28 @@ class Pulsanti(unittest.TestCase):
         scrivi(os.path.join(self.hub, "versioni-viste.txt"), "0.3.0 api=sha256:1\n")
         codice, testo = self.lancia("versioni.sh")
         self.assertEqual(codice, 0, testo)
-        self.assertIn("  0.3.0  (in uso, lo stack la conosce)", testo)
+        self.assertIn("  0.3.0  (in uso, provata dai manutentori dello stack)", testo)
         self.assertIn("  0.4.0\n", testo)
         self.assertNotIn("latest", testo)
-        self.assertIn("e' uscita la versione 0.4.0 di ICARO (in uso la 0.3.0)", testo)
-        # lo stack non la conosce: si dice che arrivera' con un aggiornamento dello stack, non come cambiarla a mano
-        self.assertIn("La 0.4.0 questo stack non la conosce ancora", testo)
+        self.assertIn("è uscita la versione 0.4.0 di ICARO (in uso la 0.3.0)", testo)
+        # (13/12/2026) una versione nuova la verifica lo stack da solo: si dice come, non come cambiarla a mano
+        self.assertIn("La 0.4.0 viene verificata automaticamente", testo)
+        self.assertIn("\"Prova su una copia\"", testo)
         self.assertNotIn("Cambia i dati", testo)
-        self.assertNotIn("Aggiorna alla", testo)
-        # una piu' nuova che lo stack conosce si installa dall'avviso della pagina del modulo
+        self.assertNotIn("\"Aggiorna alla 0.", testo)
+        # una piu' nuova verificata (dai manutentori o su una copia qui) si installa dall'avviso della pagina del modulo
         provate = os.path.join(self.base, "provate.txt")
         scrivi(provate, "0.3.0\n0.3.1\n")
         codice, testo = self.lancia("versioni.sh", TAKIT_HUB_ICARO_PROVATE=provate)
         self.assertEqual(codice, 0, testo)
         self.assertIn("\"Aggiorna alla 0.3.1\"", testo)
-        self.assertIn("La 0.4.0 questo stack non la conosce ancora", testo)
+        self.assertIn("La 0.4.0 viene verificata automaticamente", testo)
+        scrivi(os.path.join(self.hub, "versioni-compatibili.txt"), "0.4.0 api=sha256:2\n")
+        codice, testo = self.lancia("versioni.sh", TAKIT_HUB_ICARO_PROVATE=provate)
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("  0.4.0  (verificata su una copia su questo server)", testo)
+        self.assertIn("\"Aggiorna alla 0.4.0\"", testo)
+        self.assertNotIn("viene verificata automaticamente", testo)
 
     def test_di_notte_parla_solo_quando_c_e_qualcosa_di_nuovo_e_una_volta_sola(self):
         self.assertEqual(self.accesso()[0], 0)
@@ -750,7 +762,7 @@ class Pulsanti(unittest.TestCase):
         self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))
         # l'accesso che non va piu': una volta, e quando torna a posto si puo' ridire
         self.G.leggibili = False
-        self.assertIn("non fa piu' leggere le immagini di ICARO", self.lancia("versioni.sh", **notte)[1])
+        self.assertIn("non consente più a andrea-prova di leggere le immagini di ICARO", self.lancia("versioni.sh", **notte)[1])
         self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))
         self.G.leggibili = True
         self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))
@@ -788,8 +800,8 @@ class AvvisiPerEmail(unittest.TestCase):
         self.G.leggibili = False
         codice, testo = self.lancia("versioni.sh", **notte)
         self.assertEqual(codice, 0, testo)
-        self.assertIn("non fa piu' leggere le immagini di ICARO", testo)
-        self.assertIn("(mandato anche per email agli amministratori)", testo)
+        self.assertIn("non consente più a andrea-prova di leggere le immagini di ICARO", testo)
+        self.assertIn("(inviato anche per email agli amministratori)", testo)
         self.assertEqual(len(self.posta.arrivate), 1)
         self.assertIn("Hub di ICARO", self.posta.arrivate[0])
         self.assertNotIn(TOKEN, self.posta.arrivate[0])
@@ -809,7 +821,7 @@ class AvvisiPerEmail(unittest.TestCase):
         self.G.leggibili = False
         codice, testo = self.lancia("versioni.sh", TAKIT_DI_NOTTE="1")
         self.assertEqual(codice, 0, testo)
-        self.assertIn("non fa piu' leggere le immagini di ICARO", testo)
+        self.assertIn("non consente più a andrea-prova di leggere le immagini di ICARO", testo)
         self.assertNotIn("email", testo)
         self.assertEqual(self.posta.arrivate, [])
 

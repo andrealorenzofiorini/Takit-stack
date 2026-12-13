@@ -1684,9 +1684,8 @@ versione la sceglie il motore, come per gli altri moduli con una versione):
 3. controlla che ogni immagine dica di essere quella versione (`org.opencontainers.image.version`) e ne annota
    l'impronta in `<dati>/hub-icaro/versioni-viste.txt`: le volte dopo deve essere uguale (o uguale a quella scritta in
    `servizi/versioni-provate.txt`, quando c'è). Immagini diverse dietro lo stesso numero: si ferma;
-4. installa solo una versione scritta in `servizi/versioni-provate.txt`, e lo ricontrolla prima di scaricare. Le
-   immagini di ICARO non dicono se si accendono come lo stack sa fare (l'etichetta `org.icaro.patto-stack` chiesta al
-   gestore non c'è): una versione nuova la aggiunge chi cura lo stack, dopo averla letta;
+4. installa solo una versione scritta in `servizi/versioni-provate.txt` o che su questo server ha superato la prova su
+   una copia (`<dati>/hub-icaro/versioni-compatibili.txt`, dal 13/12/2026), e lo ricontrolla prima di scaricare;
 5. le mette in uso come `takit/hub-icaro-*:corrente`; cambiando versione, prima mette da parte il database; tiene le
    immagini della versione di prima, per tornare indietro, e toglie le più vecchie;
 6. prepara le cartelle in `<dati>/hub-icaro/` (`dati` e `database` nei backup; `carte`, `cache` e `backup-icaro` no);
@@ -1699,10 +1698,20 @@ versione la sceglie il motore, come per gli altri moduli con una versione):
 
 Versioni nuove (dal 12/12/2026): la scheda dice dove guardare (`versione.novita.registro`, formato 18, con l'accesso
 dei due segreti del modulo) e il controllo degli aggiornamenti dello stack, ogni notte, legge le etichette del
-registro. Una versione che lo stack conosce compare nella pagina del modulo con "Aggiorna alla ..." (e per email); una
-che non conosce ancora si annuncia con "si potrà installare quando chi cura lo stack l'avrà provata", senza pulsante.
-"Versioni di ICARO pubblicate" dice quali ci sono; di notte guarda anche se l'accesso alle immagini funziona e se il
-token scade entro un mese, e lo dice una volta sola, anche per email.
+registro. Dal 13/12/2026 (`2.5.5`) una versione nuova si verifica da sola, come per il login e i flussi
+(`versione.prova`): il controllo leggero (`prova/immagini.py`) legge dal registro le tre immagini senza scaricarle
+(ci sono per il processore del server, dichiarano quella versione, non sono diverse da quelle già note con lo stesso
+numero; il patto con lo stack, se il gestore lo scrive). Poi la prova su una copia (`prova/prova-versione.sh`, di
+notte se il server è libero, o con "Prova su una copia"): scarica le immagini, copia il database (solo lo schema
+`public`, senza i dati di `osm_*`, `overpass_cache` e `dem_rasters`; prima le stesse estensioni del database in uso) e
+i dati dell'Hub, avvia programma e pagine su una rete chiusa (`prova/compose.yaml`, nessuna porta, niente internet) e
+verifica: avvio con quei dati, stato e versione, login di questo server, pagina sulla privacy con l'email scelta e
+nessun altro indirizzo, pagina principale, Socket.IO attraverso le pagine, orari del lavoratore (`supercronic -test`,
+senza avviare i lavori). Se passa, la versione va in `versioni-compatibili.txt` con le impronte e le immagini restano:
+compare "Aggiorna alla ...". Se il programma si ferma o risponde male: non compatibile, le immagini si rimuovono. Se
+la prova non si può fare (database spento, spazio, copia che non risponde in 15 minuti): si riprova la notte dopo.
+"Versioni di ICARO pubblicate" dice quali ci sono e quali sono verificate; di notte guarda anche se l'accesso alle
+immagini funziona e se il token scade entro un mese, e lo dice una volta sola, anche per email.
 
 "Controlla l'Hub di ICARO" dice anche quanto è pieno il disco dei backup di ICARO (di solito lo stesso del database):
 oltre l'80 per cento consiglia di spegnere i backup di ICARO dalla sua gestione, perché lo stack salva già database e
@@ -1724,6 +1733,27 @@ invernale), montato in `<dati>/hub-icaro/carte` prima di installare.
 **Mai provato**: lo scaricamento vero dal registro, l'Hub dietro l'ingresso (collegamento continuo di Socket.IO), il
 login dall'Hub, ICARO Web che si arruola al TAK Server dello stack (`takserver.<dominio>:8446`, e il certificato che
 quella porta presenta), il backup e il ripristino del suo database, lo spazio che occupano i backup di ICARO.
+
+**Le versioni nuove dell'Hub di ICARO (`2.5.5`, 13/12/2026).** Mai provato con le immagini vere: la copia del database
+è provata con un PostgreSQL vero (senza PostGIS), il resto con un registro, un Docker e un Hub finti. Passi su takit
+lab, con l'Hub 0.3.0 installato e una versione più nuova pubblicata dal gestore:
+
+1. "Aggiorna tutto". Dopo, l'Hub si reinstalla da solo (cambiano i suoi file `servizi/`: pochi secondi, le immagini
+   restano) e parte da solo "Controlla gli aggiornamenti".
+2. Pagina "Hub di ICARO". Atteso: "Disponibile la versione 0.3.x: prima dell'installazione si prova su una copia",
+   con "Immagini corrette: prima dell'installazione si verificano su una copia dell'Hub". Altrimenti il motivo.
+3. "Prova su una copia" (alcuni minuti: la prima volta scarica le immagini). Atteso: "✔ immagini scaricate e
+   verificate", "✔ copia del database pronta", "✔ Hub di ICARO 0.3.x avviato sulla copia", "✔ stato, versione, login di
+   questo server, pagina sulla privacy, pagine e collegamento continuo corretti", "✔ il lavoratore legge i suoi orari"
+   e, in breve, compatibile. L'Hub in uso non si ferma.
+4. "Aggiorna alla 0.3.x". Atteso: "✔ versione 0.3.x verificata su una copia su questo server", "✔ immagini già
+   scaricate e verificate", "✔ database della versione 0.3.0 salvato".
+5. Aprire ICARO ed entrare con il login; "Controlla l'Hub di ICARO".
+
+Che cosa dice questa prova, che in sessione non si poteva sapere: se la copia del database con PostGIS vero si
+carica; quanto tempo e quanta memoria servono alla prima partenza sulla copia; se le domande dello stack passano con
+le pagine vere di ICARO. Se la prova risponde "non compatibile" per un motivo che non dipende da ICARO, "Ricontrolla"
+e poi di nuovo "Prova su una copia".
 
 **La figura di ICARO nel login (`2.5.3`, 13/12/2026).** Dopo "Aggiorna tutto" l'Hub di ICARO si reinstalla da solo
 (cambia `servizi/icaro.py`). Atteso nella pagina iniziale del login: ICARO con il riquadro scuro e il bordo arancio

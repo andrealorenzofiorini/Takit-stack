@@ -12,6 +12,26 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.5.5 (13/12/2026)
+
+- "Hub di ICARO": le versioni nuove si verificano automaticamente, come quelle del login e degli altri moduli, senza
+  attendere un aggiornamento dello stack. Dopo il controllo degli aggiornamenti un controllo leggero legge dal registro
+  le tre immagini della versione, senza scaricarle: che esistano per il processore del server, che dichiarino quella
+  versione e che non siano diverse da quelle già note con lo stesso numero.
+- Poi la versione si prova su una copia dell'Hub: di notte, se il server è poco utilizzato, oppure subito con "Prova
+  su una copia" nella pagina del modulo. La copia usa una copia del database (senza i dati delle carte OSM) e dei dati
+  dell'Hub, su una rete chiusa: l'Hub in uso non si ferma. Si verifica che il programma si avvii con quei dati, che
+  dichiari la versione giusta, che usi il login di questo server, che la pagina sulla privacy mostri l'email scelta
+  all'installazione e nessun altro indirizzo, che pagine e collegamento continuo funzionino e che il lavoratore legga i
+  suoi orari. Se la prova passa compare "Aggiorna alla …"; prima dell'aggiornamento il database viene salvato.
+- Una versione che non passa la prova non si installa: la pagina del modulo indica il motivo e le sue immagini vengono
+  rimosse. Se la prova non si può eseguire (database spento, spazio sul disco insufficiente, copia che non risponde),
+  si ripete la notte successiva.
+- "Versioni di ICARO pubblicate" indica per ogni versione se è in uso, provata dai manutentori dello stack o verificata
+  su una copia su questo server. Testi dei pulsanti dell'Hub allineati al resto della console.
+- Se l'Hub di ICARO è installato, dopo l'aggiornamento si reinstalla da solo: pochi secondi, le immagini restano. Per
+  il resto riparte solo la console. Il TAK Server non riparte.
+
 ## 2.5.4 (13/12/2026)
 
 - Testi più chiari e uniformi in tutta la console: pagina, pulsanti, descrizioni, avvisi, email e risultati delle

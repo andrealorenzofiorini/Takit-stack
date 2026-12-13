@@ -13,8 +13,8 @@ for _ in $(seq 1 "${TAKIT_ATTESA_HUB:-60}"); do
 done
 if [ -z "$pronto" ]; then
   echo "ERRORE: l'Hub di ICARO non risponde. Ultime righe dei registri:"
-  "$D" logs --tail 14 "$API" 2>&1 | cut -c1-220 | nascondi | sed 's/^/    /' || true
-  "$D" logs --tail 4 "$PAGINE" 2>&1 | cut -c1-220 | nascondi | sed 's/^/    /' || true
+  "$D" logs --tail 14 "$API" 2>&1 | nascondi | cut -c1-220 | sed 's/^/    /' || true
+  "$D" logs --tail 4 "$PAGINE" 2>&1 | nascondi | cut -c1-220 | sed 's/^/    /' || true
   exit 1
 fi
 echo "  ✔ l'Hub risponde${VERSIONE_HUB:+ (versione $VERSIONE_HUB)}"
