@@ -1718,8 +1718,8 @@ oltre l'80 per cento consiglia di spegnere i backup di ICARO dalla sua gestione,
 dati dell'Hub.
 
 Scelte dello stack, diverse dal file di ICARO: il TAK Server è quello dello stack (`ICARO_TAK_HOST=takserver.<dominio>`,
-il nome con cui risponde anche dentro lo stack); niente amministratore di emergenza, niente certificato TAK condiviso
-(cartella vuota in sola lettura), niente account di servizi esterni del gestore, login per la revisione di Apple spento,
+il nome con cui risponde anche dentro lo stack); niente amministratore di emergenza; il certificato TAK dell'Hub solo
+dal pulsante "Certificato TAK dell'Hub" (dal 13/12/2026: legge soltanto, nei canali scelti; cartella in sola lettura), niente account di servizi esterni del gestore, login per la revisione di Apple spento,
 niente bot Telegram, limiti di memoria, nessun privilegio. La configurazione delle pagine è quella dentro l'immagine
 (il pacchetto di ICARO ci monta sopra lo stesso file). Nel backup il database entra senza le tabelle `osm_*` e
 `overpass_cache`, le stesse che ICARO lascia fuori dal suo backup di ogni giorno. ICARO fa anche i suoi backup (di
@@ -1754,6 +1754,21 @@ Che cosa dice questa prova, che in sessione non si poteva sapere: se la copia de
 carica; quanto tempo e quanta memoria servono alla prima partenza sulla copia; se le domande dello stack passano con
 le pagine vere di ICARO. Se la prova risponde "non compatibile" per un motivo che non dipende da ICARO, "Ricontrolla"
 e poi di nuovo "Prova su una copia".
+
+**Il certificato TAK dell'Hub (`2.5.6`, 13/12/2026).** Dalla 0.3.1 ICARO Web dal computer mostra i dati TAK che
+l'Hub ascolta con il suo certificato. Provato con un TAK Server e un Hub finti; mai con quelli veri. Passi su takit lab:
+
+1. "Aggiorna tutto". L'Hub si reinstalla da solo (cambia la cartella del certificato).
+2. Pagina "Hub di ICARO", "Certificato TAK dell'Hub": scegliere i canali (per la prova, quello del telefono di prova),
+   confermare. Atteso: "✔ L'Hub di ICARO è collegato al TAK Server e ascolta nel canale ...".
+3. "Controlla l'Hub di ICARO". Atteso: "✔ ascolta il TAK Server nei canali ...".
+4. Con un telefono collegato a takit lab in quel canale: la sua posizione compare in ICARO Web aperto dal computer.
+
+Che cosa dice questa prova, che in sessione non si poteva sapere: se la 0.3.1 legge il certificato dai tre file
+(`client.pem`, `client.key`, `ca.pem`) come il codice del 7/12; se l'Hub mostra a tutti gli utenti quello che riceve
+(entrare in ICARO Web con un utente di un'altra agenzia); se l'Hub prova a scrivere nei canali (con un certificato che
+legge soltanto il TAK Server non inoltra nulla). Se il pulsante risponde "l'Hub non trova il certificato" dopo "Aggiorna
+tutto": la 0.3.1 lo cerca altrove, da chiedere al gestore.
 
 **La figura di ICARO nel login (`2.5.3`, 13/12/2026).** Dopo "Aggiorna tutto" l'Hub di ICARO si reinstalla da solo
 (cambia `servizi/icaro.py`). Atteso nella pagina iniziale del login: ICARO con il riquadro scuro e il bordo arancio

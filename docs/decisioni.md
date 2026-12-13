@@ -2451,3 +2451,34 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   stessa che non passa con `main` 2.5.4 sulla stessa macchina (il collaudo dalla console: dipende dall'ambiente).
   Cambiano i file `servizi/` dell'Hub di ICARO: se è installato, dopo l'aggiornamento si reinstalla da solo. Il TAK
   Server non riparte.
+
+**Il certificato TAK dell'Hub di ICARO (13/12/2026, `2.5.6`, ramo `hub-icaro-certificato-tak`).**
+
+- 15:55: il gestore di ICARO manda guida e pacchetto della 0.3.1 (`icaro-hub-stack-0.3.1.tgz`). Confrontati con la
+  copia del 7/12: file uguali, in più il bot Telegram (escluso dallo stack). Per il modulo nessuna impostazione nuova;
+  i passi a mano della guida non vanno eseguiti su un server con lo stack (la console fa già tutto, e `docker login`
+  lascerebbe il token salvato sul server). La novità che riguarda lo stack: dalla 0.3.1 ICARO Web dal computer non è
+  un EUD (non manda la posizione) e ascolta TAK con il certificato dell'Hub; diventa EUD per la sessione con "EUD di
+  emergenza". Nello stack l'Hub non aveva un certificato TAK (scelta del 27/11: "se serve, solo un certificato che
+  legge"), quindi ICARO Web non mostrava i dati TAK.
+- Due strade proposte: A, lasciare così; B, dare all'Hub un certificato che legge soltanto. Claude consigliava A finché
+  il gestore non conferma che l'Hub mostra a ogni utente solo i canali dei suoi gruppi (il difetto B1 del 16/11).
+  Andrea, 16:03: "facciamo B". La 0.3.1 era intanto installata su takit lab dalla verifica automatica della 2.5.5
+  (controllo leggero, prova su una copia, "Aggiorna alla 0.3.1"): la prima volta con immagini e PostGIS veri.
+- Il pulsante "Certificato TAK dell'Hub" (`azioni/certificato-tak.sh`, canali da un elenco come per la rete radio):
+  programma `hub-icaro` del TAK Server, `certmod -og` (legge soltanto), mai amministratore, con
+  `nucleo-tak/servizi/programmi.sh`; nella cartella `<dati>/hub-icaro/tak` (al posto di `tak-vuota`, montata in sola
+  lettura in `data/tak-tls`) `client.pem`, `client.key` senza password e `ca.pem` con intermedia e radice (ICARO
+  verifica il TAK Server con `CERT_REQUIRED` e non accetta una catena a metà); `ICARO_TAK_TLS_CERT`, `_KEY`, `_CA`
+  nel file dei servizi. Niente `.p12` con la password: nel codice letto il 7/12 un `.p12` da solo non basta (serve
+  anche `ICARO_TAK_TLS_CA_P12`), i tre file sì, sia indicati sia trovati nella cartella. Il codice della 0.3.1 non è
+  stato letto: se la cerca altrove, il pulsante lo dice ("l'Hub non trova il certificato"). Poi riavvia il programma
+  dell'Hub e chiede a `/api/tak/status` (senza login) se è collegato. L'Hub si collega a `takserver.<dominio>:8089`,
+  che dentro lo stack porta direttamente al TAK Server.
+- La conferma del pulsante dice che quello che arriva nei canali scelti è visibile a chiunque acceda a ICARO Web. Da
+  chiedere comunque al gestore se l'Hub filtra per gruppi.
+- "Controlla l'Hub di ICARO" dice se l'Hub ascolta e in quali canali (anomalia se il certificato è registrato ma
+  l'Hub non lo trova o non si collega; senza certificato è solo un'informazione). `servizi/togli.sh` alla
+  disinstallazione toglie l'ascolto (`certmod -D`, in un processo a parte: i file del TAK Server hanno variabili con
+  gli stessi nomi di quelli dell'Hub) e cancella il certificato; i suoi testi seguono `docs/testi.md`. La copia della
+  prova di versione resta senza certificato: non ascolta il TAK Server.

@@ -12,6 +12,20 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.5.6 (13/12/2026)
+
+- "Hub di ICARO": nuovo pulsante "Certificato TAK dell'Hub". Dalla versione 0.3.1 di ICARO, ICARO Web aperto dal
+  computer non è un EUD: non invia la posizione e mostra i dati TAK ricevuti dall'Hub, che li ascolta con un suo
+  certificato (oppure diventa EUD per la sessione con "EUD di emergenza"). Il pulsante crea per l'Hub un certificato
+  che legge soltanto, nei canali scelti da un elenco, senza mai essere amministratore; lo consegna all'Hub, riavvia il
+  programma dell'Hub (pochi secondi) e verifica il collegamento con il TAK Server. Ripremuto, cambia i canali.
+- Attenzione: quello che arriva nei canali scelti è visibile a chiunque acceda a ICARO Web, di qualunque agenzia. La
+  conferma del pulsante lo ricorda.
+- "Controlla l'Hub di ICARO" indica anche se l'Hub ascolta il TAK Server e in quali canali. Disinstallando l'Hub,
+  l'ascolto del TAK Server viene tolto e il certificato rimosso dalla sua cartella.
+- Se l'Hub di ICARO è installato, dopo l'aggiornamento si reinstalla da solo: pochi secondi, le immagini restano. Per
+  il resto riparte solo la console. Il TAK Server non riparte.
+
 ## 2.5.5 (13/12/2026)
 
 - "Hub di ICARO": le versioni nuove si verificano automaticamente, come quelle del login e degli altri moduli, senza

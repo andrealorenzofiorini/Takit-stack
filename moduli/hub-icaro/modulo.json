@@ -46,8 +46,14 @@
     {"id": "versioni", "nome": "Versioni di ICARO pubblicate", "ogni_notte": true,
      "descrizione": "Le versioni rilasciate dal gestore di ICARO, quella in uso e quelle già verificate con lo stack. Ogni notte verifica anche l'accesso alle immagini e la scadenza del token, e lo segnala una volta, anche per email. Non modifica nulla.",
      "file": "azioni/versioni.sh", "argomenti": []},
+    {"id": "certificato-tak", "nome": "Certificato TAK dell'Hub",
+     "descrizione": "Fa ascoltare all'Hub i canali scelti del TAK Server, per mostrarli in ICARO Web dal computer: crea un programma che legge soltanto, mai amministratore, e riavvia il programma dell'Hub (pochi secondi). Ripremuto, cambia i canali.",
+     "file": "azioni/certificato-tak.sh", "argomenti": [],
+     "conferma": "Far ascoltare all'Hub questi canali? Quello che vi arriva è visibile a chiunque acceda a ICARO Web, di qualunque agenzia. Il programma dell'Hub si riavvia: per pochi secondi ICARO non risponde.",
+     "chiede": [{"id": "canali", "nome": "Canali", "tipo": "canali", "ricorda": true,
+                 "descrizione": "I canali del TAK Server che l'Hub ascolta. Ripremendo si cambiano: valgono quelli segnati.", "esempio": "Squadra"}]},
     {"id": "controlla", "collaudo": true, "nome": "Controlla l'Hub di ICARO",
-     "descrizione": "Dice se l'Hub risponde e con che versione, se usa il login di questo server, se lavoratore e database sono accesi, quanto spazio occupano carte, meteo e dati e se il disco del database si sta riempiendo. Non cambia nulla.",
+     "descrizione": "Dice se l'Hub risponde e con che versione, se usa il login di questo server e ascolta il TAK Server, se lavoratore e database sono accesi, quanto spazio occupano carte, meteo e dati e se il disco del database si sta riempiendo. Non cambia nulla.",
      "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true}
   ]
 }

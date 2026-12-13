@@ -110,13 +110,16 @@ done
 # ---------------------------------------------------------------------------------------------------
 echo "== Cartelle"
 # I contenitori di ICARO girano come utente 1000: le loro cartelle sono sue. Quella del database la prepara PostGIS.
-mkdir -p "$CARTELLA/database" "$CARTELLA/dati" "$CARTELLA/tak-vuota" "$CARTELLA/backup-icaro" \
+mkdir -p "$CARTELLA/database" "$CARTELLA/dati" "$CARTELLA/tak" "$CARTELLA/backup-icaro" \
          "$CARTELLA/carte/icaro-tiles" "$CARTELLA/carte/dem_data" "$CARTELLA/carte/www" "$CARTELLA/carte/osm-pbf" \
          "$CARTELLA/cache/icaro-meteo/grib-tmp" "$CARTELLA/cache/www-meteo/gfs" "$CARTELLA/cache/www-meteo/openmeteo" "$CARTELLA/cache/www-meteo/snow"
-chmod 700 "$CARTELLA/dati" "$CARTELLA/backup-icaro"
-chmod 755 "$CARTELLA/carte" "$CARTELLA/cache" "$CARTELLA/tak-vuota"
+# "tak": il certificato con cui l'Hub ascolta il TAK Server, se e' stato creato ("Certificato TAK dell'Hub"). Fino al
+# 13/12/2026 era "tak-vuota", sempre vuota: se c'e' ancora (e' vuota) si toglie
+chmod 700 "$CARTELLA/dati" "$CARTELLA/backup-icaro" "$CARTELLA/tak"
+chmod 755 "$CARTELLA/carte" "$CARTELLA/cache"
+rmdir "$CARTELLA/tak-vuota" 2>/dev/null || true
 # solo la cima di ogni cartella: dentro "carte" ci possono essere decine di GB gia' a posto
-for c in dati backup-icaro carte carte/icaro-tiles carte/dem_data carte/www carte/osm-pbf cache cache/icaro-meteo \
+for c in dati tak backup-icaro carte carte/icaro-tiles carte/dem_data carte/www carte/osm-pbf cache cache/icaro-meteo \
          cache/icaro-meteo/grib-tmp cache/www-meteo cache/www-meteo/gfs cache/www-meteo/openmeteo cache/www-meteo/snow; do
   chown 1000:1000 "$CARTELLA/$c" 2>/dev/null || { [ -n "${TAKIT_PROVA_SENZA_CHOWN:-}" ] || { echo "ERRORE: impossibile assegnare la cartella $c all'utente dei contenitori."; exit 1; }; }
 done

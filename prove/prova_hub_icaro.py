@@ -72,7 +72,8 @@ class Scheda(unittest.TestCase):
         # al login, scritto per lo stack: fino alla 2.5.0 stava nel modulo "ICARO")
         presenti = sorted(os.path.relpath(os.path.join(c, f), MODULO) for c, _, ff in os.walk(MODULO) for f in ff
                           if "__pycache__" not in c)
-        self.assertEqual(presenti, sorted(["azioni/accesso.sh", "azioni/controlla.sh", "azioni/versioni.sh", "copie/esporta-db.sh",
+        self.assertEqual(presenti, sorted(["azioni/accesso.sh", "azioni/certificato-tak.sh", "azioni/controlla.sh",
+                                           "azioni/versioni.sh", "copie/esporta-db.sh",
                                            "copie/rimetti-db.sh", "modulo.json", "prova/compose.yaml", "prova/domande.py",
                                            "prova/immagini.py", "prova/prova-versione.sh", "servizi/comune.sh",
                                            "servizi/compose.yaml", "servizi/dopo.sh", "servizi/icaro.py", "servizi/prepara.sh",
@@ -195,13 +196,25 @@ class FileDeiServizi(unittest.TestCase):
 
     def test_niente_di_quello_che_lo_stack_ha_deciso_di_non_dare(self):
         testo = servizi_senza_commenti()
-        for vietato in ("ICARO_ADMIN_", "ICARO_TAK_TLS", "ICARO_WEKEO", "ICARO_CONTACT_EMAIL", "privileged", "network_mode",
-                        "docker.sock", "raspberry"):
+        # (13/12/2026) il certificato TAK dell'Hub si', ma in tre file (certificato, chiave, autorita') che crea lo stack:
+        # niente .p12 con la password, niente indirizzo del TAK Server scritto a mano
+        for vietato in ("ICARO_ADMIN_", "ICARO_TAK_TLS_P12", "ICARO_TAK_TLS_PASSWORD", "ICARO_TAK_TLS_DIR", "ICARO_TAK_COT_URL",
+                        "ICARO_WEKEO", "ICARO_CONTACT_EMAIL", "privileged", "network_mode", "docker.sock", "raspberry"):
             self.assertNotIn(vietato, testo)
         self.assertIn('ICARO_ALLOW_REGISTER: "0"', testo)
         self.assertIn('ICARO_REVIEW_LOGIN: "0"', testo)
         self.assertIn("ICARO_DB_PASSWORD: ${HUB_ICARO_DB_PASSWORD:?}", testo)
-        self.assertIn("/hub-icaro/tak-vuota:/home/pi/icaro-server/data/tak-tls:ro", testo)
+        self.assertIn("/hub-icaro/tak:/home/pi/icaro-server/data/tak-tls:ro", testo)
+        self.assertNotIn("tak-vuota", testo)
+
+    def test_il_certificato_tak_dell_hub_sta_nella_cartella_in_sola_lettura(self):
+        testo = servizi_senza_commenti()
+        for nome, file in (("CERT", "client.pem"), ("KEY", "client.key"), ("CA", "ca.pem")):
+            self.assertIn(f"ICARO_TAK_TLS_{nome}: /home/pi/icaro-server/data/tak-tls/{file}\n", testo)
+        # la copia della prova di versione non ascolta il TAK Server: la sua cartella e' vuota e non ha queste voci
+        copia = leggi(os.path.join(MODULO, "prova", "compose.yaml"))
+        self.assertNotIn("ICARO_TAK_TLS", copia)
+        self.assertIn("${TAKIT_PROVA:?}/tak-vuota:/home/pi/icaro-server/data/tak-tls:ro", copia)
 
     def test_usa_il_tak_server_di_questo_stack(self):
         self.assertIn("ICARO_TAK_HOST: takserver.${TAKIT_DOMINIO:?}", servizi_senza_commenti())
@@ -398,10 +411,12 @@ class Preparazione(unittest.TestCase):
         with open(os.path.join(self.hub, "versione-in-uso")) as f:
             self.assertEqual(f.read().strip(), "9.9.1")
         # le cartelle che il file dei servizi monta ci sono tutte
-        for c in ("database", "dati", "tak-vuota", "backup-icaro", "carte/icaro-tiles", "carte/dem_data", "carte/www", "carte/osm-pbf",
+        for c in ("database", "dati", "tak", "backup-icaro", "carte/icaro-tiles", "carte/dem_data", "carte/www", "carte/osm-pbf",
                   "cache/icaro-meteo/grib-tmp", "cache/www-meteo/gfs", "cache/www-meteo/openmeteo", "cache/www-meteo/snow"):
             self.assertTrue(os.path.isdir(os.path.join(self.hub, c)), c)
-        self.assertEqual(os.listdir(os.path.join(self.hub, "tak-vuota")), [])        # nessun certificato condiviso
+        # (13/12/2026) la cartella del certificato TAK dell'Hub: vuota finche' non si preme "Certificato TAK dell'Hub"
+        self.assertEqual(os.listdir(os.path.join(self.hub, "tak")), [])
+        self.assertEqual(os.stat(os.path.join(self.hub, "tak")).st_mode & 0o777, 0o700)
         # il login: creato in Authentik con l'indirizzo di questo server, e i codici in un file per il solo amministratore
         (prov,) = self.ak.stato["provider"].values()
         self.assertEqual(prov["redirect_uris"], [{"matching_mode": "strict", "url": "https://icaro.lab.esempio.org/api/auth/oidc/callback"}])
@@ -422,6 +437,14 @@ class Preparazione(unittest.TestCase):
         self.assertEqual(os.stat(os.path.join(self.hub, "hub.env")).st_mode & 0o777, 0o600)
         self.assertIn("contatto della privacy: privacy@esempio.org; indirizzo pubblico: icaro.lab.esempio.org", testo)
         self.assertIn("versione 9.9.1 nota allo stack (le impronte delle immagini restano annotate su questo server)", testo)
+
+    def test_la_cartella_vuota_di_prima_diventa_quella_del_certificato_tak(self):
+        """(13/12/2026) "tak-vuota", sempre vuota, lascia il posto a "tak", la cartella del certificato TAK dell'Hub."""
+        os.makedirs(os.path.join(self.hub, "tak-vuota"))
+        codice, testo = self.prepara()
+        self.assertEqual(codice, 0, testo)
+        self.assertFalse(os.path.exists(os.path.join(self.hub, "tak-vuota")))
+        self.assertTrue(os.path.isdir(os.path.join(self.hub, "tak")))
 
     def test_la_seconda_volta_non_rifa_niente(self):
         self.assertEqual(self.prepara()[0], 0)
@@ -590,7 +613,7 @@ class Preparazione(unittest.TestCase):
         self.ak.chiudi()
         r = subprocess.run(["bash", os.path.join(MODULO, "servizi", "togli.sh")], capture_output=True, text=True, env=ambiente)
         self.assertEqual(r.returncode, 1)
-        self.assertIn("non riesco a scollegare l'Hub di ICARO dal login", r.stdout)
+        self.assertIn("impossibile scollegare l'Hub di ICARO dal login", r.stdout)
 
     def test_un_ruolo_che_icaro_non_conosce_ferma_tutto(self):
         self.risposte["TAKIT_RISPOSTA_RUOLO"] = "capo"
@@ -829,12 +852,14 @@ class AvvisiPerEmail(unittest.TestCase):
 class HubFinto(http.server.BaseHTTPRequestHandler):
     salute = {"ok": True, "version": "9.9.1"}
     login = {"enabled": True, "issuer": "https://authentik.lab.esempio.org/application/o/icaro/"}
+    # (13/12/2026) come va il collegamento con il TAK Server: qui, senza certificato
+    tak = {"ok": True, "ingress": {"certConfigured": False, "connected": False, "lastError": "certificato client mancante"}}
 
     def log_message(self, *a):
         pass
 
     def do_GET(self):
-        corpo = {"/api/health": self.salute, "/api/auth/oidc/status": self.login}.get(self.path)
+        corpo = {"/api/health": self.salute, "/api/auth/oidc/status": self.login, "/api/tak/status": self.tak}.get(self.path)
         dati = json.dumps(corpo).encode() if corpo is not None else b"{}"
         self.send_response(200 if corpo is not None else 404)
         self.send_header("Content-Length", str(len(dati)))
@@ -933,6 +958,38 @@ exit 0
         self.assertNotIn("segreto-del-database", testo)
         self.assertNotIn("segreto-del-login", testo)
         self.assertIn("•••", testo)
+
+    def test_l_ascolto_del_tak_server(self):
+        """(13/12/2026) Il certificato TAK dell'Hub: senza, ICARO Web mostra i dati TAK solo con "EUD di emergenza"."""
+        codice, testo = self.lancia("azioni/controlla.sh")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn('  - non ascolta il TAK Server: ICARO Web mostra i dati TAK solo con "EUD di emergenza" (pulsante '
+                      '"Certificato TAK dell\'Hub")', testo)
+        programma = os.path.join(self.dati, "nucleo-tak", "programmi", "hub-icaro")
+        scrivi(programma, "Squadra, PROVA Squadra\nlegge\nhub-icaro\n")
+        for tak, codice_atteso, atteso in (
+                ({"certConfigured": True, "connected": True, "lastError": None}, 0,
+                 '  ✔ ascolta il TAK Server nei canali "Squadra", "PROVA Squadra": ICARO Web mostra quello che vi arriva'),
+                ({"certConfigured": True, "connected": False, "lastError": "certificate verify failed <b>"}, 1,
+                 "ERRORE: l'Hub ha il certificato TAK ma non è collegato al TAK Server (certificate verify failed b)."),
+                ({"certConfigured": False, "connected": False}, 1,
+                 "ERRORE: il certificato TAK dell'Hub è registrato, ma l'Hub non lo trova: premere di nuovo")):
+            with self.subTest(atteso):
+                self.Hub.tak = {"ingress": tak}
+                codice, testo = self.lancia("azioni/controlla.sh")
+                self.assertEqual(codice, codice_atteso, testo)
+                self.assertIn(atteso, testo)
+        # accesso tolto dalla pagina del TAK Server: collegato, ma senza canali
+        open(programma + ".tolto", "w").close()
+        self.Hub.tak = {"ingress": {"certConfigured": True, "connected": True}}
+        codice, testo = self.lancia("azioni/controlla.sh")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("! collegato al TAK Server, ma senza canali", testo)
+        # un Hub che non lo dice (versione di prima)
+        self.Hub.tak = None
+        codice, testo = self.lancia("azioni/controlla.sh")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("! stato del collegamento con il TAK Server non disponibile", testo)
 
     def test_una_versione_diversa_da_quella_installata_e_un_avviso(self):
         self.Hub.salute = {"ok": True, "version": "9.9.0"}

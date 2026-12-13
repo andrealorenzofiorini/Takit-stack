@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pulsante "Controlla l'Hub di ICARO": dice se l'Hub risponde e con che versione, se usa il login di questo server,
-# se database e lavoratore sono accesi, quanto spazio occupano le sue cartelle e se il disco del database si sta
+# se ascolta il TAK Server (dal 13/12/2026, "Certificato TAK dell'Hub"), se database e lavoratore sono accesi, quanto spazio occupano le sue cartelle e se il disco del database si sta
 # riempiendo (anche con i backup che ICARO fa da se'). Non cambia nulla.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}" "${TAKIT_SEGRETI:?}"
@@ -24,6 +24,38 @@ if login_dell_hub; then
 else
   male=1; echo "ERRORE: non usa il login di questo server ($LOGIN_HUB): premere \"Aggiorna l'installazione\"."
 fi
+# L'ascolto del TAK Server con il certificato dell'Hub: l'Hub lo dice in /api/tak/status, senza login
+programma="$TAKIT_DATI/nucleo-tak/programmi/hub-icaro"
+canali=""; tolto=""
+if [ -f "$programma.tolto" ]; then tolto=1
+elif [ -f "$programma" ]; then canali="\"$(head -n 1 "$programma" | sed 's/, /", "/g')\""; fi
+tak=$(PORTA="$PORTA" python3 -I - <<'PY' 2>/dev/null || echo "NON-SO"
+import json, os, re, urllib.request
+with urllib.request.urlopen(f"http://127.0.0.1:{os.environ['PORTA']}/api/tak/status", timeout=10) as r:
+    d = json.loads(r.read(200000).decode())
+i = d.get("ingress") if isinstance(d, dict) and isinstance(d.get("ingress"), dict) else {}
+e = re.sub(r"[^\w .:/()'-]", "", str(i.get("lastError") or ""))[:160]
+print("COLLEGATO" if i.get("connected") is True else ("SENZA" if not i.get("certConfigured") else "ATTESA " + e))
+PY
+)
+case "$tak" in
+  COLLEGATO)
+    if [ -n "$tolto" ]; then
+      echo "  ! collegato al TAK Server, ma senza canali: l'accesso è stato tolto dalla pagina del TAK Server"
+    else
+      echo "  ✔ ascolta il TAK Server${canali:+ nei canali $canali}: ICARO Web mostra quello che vi arriva"
+    fi ;;
+  SENZA)
+    if [ -n "$canali" ]; then
+      male=1; echo "ERRORE: il certificato TAK dell'Hub è registrato, ma l'Hub non lo trova: premere di nuovo \"Certificato TAK dell'Hub\"."
+    else
+      echo "  - non ascolta il TAK Server: ICARO Web mostra i dati TAK solo con \"EUD di emergenza\" (pulsante \"Certificato TAK dell'Hub\")"
+    fi ;;
+  ATTESA*)
+    male=1; motivo=${tak#ATTESA }
+    echo "ERRORE: l'Hub ha il certificato TAK ma non è collegato al TAK Server${motivo:+ ($motivo)}." ;;
+  *) echo "  ! stato del collegamento con il TAK Server non disponibile" ;;
+esac
 for coppia in "$DB:database" "$LAVORATORE:lavoratore (meteo, radar, vento)" "$PAGINE:pagine"; do
   if acceso "${coppia%%:*}"; then echo "  ✔ ${coppia#*:}: acceso"; else male=1; echo "ERRORE: ${coppia#*:}: non e' acceso."; fi
 done
