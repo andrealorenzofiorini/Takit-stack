@@ -2482,3 +2482,7 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   disinstallazione toglie l'ascolto (`certmod -D`, in un processo a parte: i file del TAK Server hanno variabili con
   gli stessi nomi di quelli dell'Hub) e cancella il certificato; i suoi testi seguono `docs/testi.md`. La copia della
   prova di versione resta senza certificato: non ascolta il TAK Server.
+- **2.5.6 in main** (13/12/2026, 16:42, Andrea: "Pubblica"). `main` era alla 2.5.5: nessuna unione da rifare. Prove:
+  tutte quelle su GitHub; al banco 1373, una sola non passa ed è quella del collaudo che non passa nemmeno con `main`
+  sulla stessa macchina. Cambiano i file `servizi/` dell'Hub: dopo l'aggiornamento si reinstalla da solo (programma e
+  lavoratore ripartono con la cartella del certificato montata). Il TAK Server non riparte.
