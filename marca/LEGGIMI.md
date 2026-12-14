@@ -27,7 +27,7 @@ Scelto da Andrea il 26/11/2026. Dalla alfa.46 lo stack lo applica da solo: non c
 
 Quale figura va a quale pagina lo dice `ICONE_DELLE_PAGINE` in `strumenti/motore.py`:
 Sistema → `console`, Portale → `tak-portal`, Flussi → `node-red`, Rete radio → `rete-meshtastic`,
-Revisione degli interventi → `revisione`. Una pagina senza figura qui mostra nel login le sue iniziali: ogni modulo
+Revisione degli interventi → `revisione`, APRS → `aprs`. Una pagina senza figura qui mostra nel login le sue iniziali: ogni modulo
 nuovo con una pagina dietro al login deve avere la sua (lo controlla `prove/prova_marca.py`).
 L'applicazione di ICARO non è una pagina protetta: la crea il modulo "Hub di ICARO", che le dà la figura
 `icone/icaro.svg` con lo stesso indirizzo delle altre (`FIGURA_DEL_MARCHIO` in `moduli/hub-icaro/servizi/icaro.py`;

@@ -1,0 +1,7 @@
+# Le versioni di aprs2tak provate con questo stack, con l'impronta (sha256) di aprs2tak.py della loro release: se il
+# file scaricato per una di queste versioni non ha questa impronta, installa.py si ferma.
+# Una versione che non è in questo elenco (un aggiornamento autorizzato dalla console) si installa lo stesso, se
+# l'impronta è quella del SHA256SUMS della sua release: viene annotata la prima volta e pretesa uguale le volte dopo.
+# Come per gli altri moduli dal 4/12/2026, l'elenco non si allunga a mano a ogni versione: qui c'è la prima.
+# aprs2tak.py si costruisce sempre uguale dagli stessi sorgenti: l'impronta si ricalcola dal codice della versione.
+1.0.0 34f0afabff7ced492d3c111eed7daf48efd233cf638b93e701e9154e1c646745

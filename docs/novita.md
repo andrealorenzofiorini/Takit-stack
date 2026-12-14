@@ -12,6 +12,23 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.6.0 (14/12/2026)
+
+- Nuovo modulo aggiuntivo "APRS (aprs2tak)": porta sulla mappa TAK le posizioni APRS delle stazioni di altre
+  organizzazioni (sezioni di radioamatori, protezione civile), da un elenco di nominativi per organizzazione. Solo
+  ricezione, da internet (APRS-IS): non trasmette nulla, né via radio né su internet.
+- Ogni organizzazione ha un canale del TAK Server e un certificato che scrive solo in quel canale. Gli utenti che fanno
+  parte del canale vedono le sue stazioni e le mostrano o nascondono come gli altri canali. Il certificato viene creato
+  automaticamente quando si aggiunge l'organizzazione, dalla pagina APRS o dalla console.
+- La pagina APRS (`aprs.<dominio>`, dietro il login, solo amministratori) gestisce organizzazioni, elenchi di
+  nominativi anche lunghi, zona e aspetto sulla mappa, e mostra stazioni ricevute e collegamenti. Nella console:
+  "Controlla APRS", "Aggiungi un'organizzazione", "Rimuovi un'organizzazione", "Aggiorna i certificati delle
+  organizzazioni".
+- Organizzazioni e certificati entrano nei backup. La sorveglianza invia un avviso se APRS-IS o il TAK Server restano
+  scollegati per più di 15 minuti, o se il certificato di un'organizzazione manca o è scaduto.
+- Il modulo si installa solo su richiesta, da "Moduli aggiuntivi". Con l'aggiornamento riparte solo la console. Il TAK
+  Server non riparte.
+
 ## 2.5.9 (13/12/2026)
 
 - "Hub di ICARO": il certificato TAK dell'Hub torna a leggere soltanto, come nella 2.5.6. ICARO Web dal computer

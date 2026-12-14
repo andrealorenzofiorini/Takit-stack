@@ -2000,3 +2000,42 @@ Da provare su takit lab dopo l'aggiornamento:
    canali ...". Se invece dice "il TAK Server non l'ha registrato", i canali di prima sono rimasti: segnalo, e intanto
    si usa un canale solo.
 5. Nel portale crea un gruppo nuovo: entro cinque minuti compare tra le caselle.
+
+## APRS in laboratorio (modulo `aprs`, `2.6.0`, dal 14/12/2026)
+
+Modulo aggiuntivo nuovo: le posizioni APRS delle stazioni di altre organizzazioni sulla mappa TAK, ciascuna
+organizzazione nel proprio canale, da un elenco di nominativi. Solo ricezione, da APRS-IS. Il programma è `aprs2tak`
+(repository pubblico `andrealorenzofiorini/aprs2tak`, AGPL-3.0), che funziona anche da solo fuori dallo stack; qui c'è
+l'installazione (`servizi/installa.py`: release da GitHub, impronta controllata, 1.0.0 scritta in
+`servizi/versioni-provate.txt`) e i pulsanti che creano i certificati delle organizzazioni. **Mai acceso su un server.**
+
+Passi:
+
+1. "Aggiorna lo stack", poi Catalogo dei moduli, "APRS (aprs2tak)", "Installa".
+   Atteso: "aprs2tak 1.0.0 scaricato: è quello provato con lo stack", poi "aprs2tak 1.0.0 installato nello stack takit".
+2. "Apri la pagina APRS". Atteso: pagina con i colori della console, "Nessuna organizzazione attiva", nessuna richiesta
+   di password (basta il login dello stack).
+3. Nella pagina, "Aggiungi un'organizzazione": un nome di prova, un canale (l'elenco propone i canali del portale),
+   uno o due nominativi di stazioni APRS attive in zona (per esempio quelli di un ripetitore o di un iGate, visibili su
+   aprs.fi). Atteso entro un minuto: sotto "Operazioni recenti" la console crea il certificato ("Certificati delle
+   organizzazioni pronti: 1"), la scheda dell'organizzazione passa a "Funziona" e "TAK Server: Collegato".
+4. Su un telefono in quel canale: le stazioni compaiono sulla mappa quando trasmettono, con nome, nominativo, direzione
+   e velocità. Nelle app che gestiscono i canali (ATAK), disattivando il canale spariscono e riattivandolo ricompaiono.
+5. Nella console: "Controlla APRS" (organizzazioni, nominativi, collegamenti); "Aggiungi un'organizzazione" con un
+   secondo canale; "Rimuovi un'organizzazione". Nella pagina del TAK Server, "Revoca l'accesso a un programma" mostra
+   i programmi `aprs-<codice>`.
+6. "Collaudo": la riga di APRS deve essere superata.
+
+Che cosa questa prova dice, che in sessione non si poteva sapere:
+
+- **che il TAK Server 5.8 consegni ai telefoni del canale le posizioni scritte da un certificato in sola scrittura
+  (`certmod -ig`)**: in sessione il TAK Server era finto. Se le posizioni non arrivano, il certificato registrato in
+  scrittura e lettura (`-g`) è la prova successiva;
+- che il server raggiunga APRS-IS (`euro.aprs2.net`, porta 14580 in uscita) e GitHub per la release;
+- che i simboli APRS diventino le figure giuste in ATAK e iTAK;
+- che la pagina chieda e mostri i canali del portale (copiati dall'elenco che la console aggiorna ogni cinque minuti).
+
+Provato in sessione: il programma con un APRS-IS e un TAK Server finti (TLS con certificato del client), il parser sugli
+esempi della specifica APRS 1.0.1 (posizioni normali, compresse, Mic-E, oggetti, frasi GPS), la pagina in un browser
+vero su computer e telefono, l'installazione nei due modi in una cartella di prova, l'aggiornamento da una release
+finta, i pulsanti dello stack con openssl vero e Docker finto, e un pulsante dello stack con aprs2tak vero.

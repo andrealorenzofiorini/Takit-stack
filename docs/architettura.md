@@ -15,7 +15,7 @@ la rete dati sia senza.
   ------------------------+--------------------------------------------------+-----------------
   Moduli            ingresso     identita   nucleo-tak   portale             <- il nucleo
                     sistema      sorveglianza   accesso-server   copie   posta   <- la gestione
-                    rete-radio   icaro   flussi   federazione   collegamento   revisione   <- le funzioni
+                    rete-radio   icaro   flussi   federazione   collegamento   revisione   aprs   <- le funzioni
                     video        carte-offline                              <- previsti, non ancora fatti
 ```
 
@@ -32,7 +32,7 @@ L'elenco completo, sempre aggiornato, è in [quadro.md](quadro.md). In sintesi:
 |---|---|---|
 | Nucleo | `ingresso` (Caddy), `identita` (Authentik), `nucleo-tak` (TAK Server), `portale` (TAK Portal) | Programmi di altri, richiamati per versione: lo stack li installa, li collega tra loro e li aggiorna |
 | Gestione | `sistema` (la console), `sorveglianza`, `accesso-server`, `copie` (backup), `posta` | Programmi dello stack |
-| Funzioni | `rete-radio` (mesh2tak), `icaro`, `flussi` (Node-RED), `federazione`, `collegamento`, `revisione` | Si aggiungono dalla console solo se servono, e si possono togliere |
+| Funzioni | `rete-radio` (mesh2tak), `icaro`, `flussi` (Node-RED), `federazione`, `collegamento`, `revisione`, `aprs` (aprs2tak) | Si aggiungono dalla console solo se servono, e si possono togliere |
 | Previsti | `video` (MediaMTX), `carte-offline` | C'è solo la scheda: non si installano ancora |
 
 Su un server i moduli **necessari** sono `ingresso`, `identita`, `nucleo-tak`, `portale`, `sistema`, `sorveglianza` e
@@ -89,6 +89,7 @@ ingresso ──> identita ──> nucleo-tak ──> portale ──> icaro
                 │              ├──> rete-radio
                 │              ├──> flussi
                 │              ├──> revisione
+                │              ├──> aprs
                 │              └──> federazione
                 └──> sistema (la console)
 posta, copie, sorveglianza, accesso-server, collegamento: non richiedono altri moduli per partire

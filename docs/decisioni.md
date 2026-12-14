@@ -2578,3 +2578,38 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   da rifare. Prove: tutte quelle su GitHub (1384), dopo ciascuno dei due commit; al banco quelle dell'Hub e dei
   testi. Cambia un commento del file dei servizi dell'Hub: dopo l'aggiornamento si reinstalla da solo. Il TAK Server
   non riparte.
+
+**Il modulo APRS (14/12/2026, `2.6.0`, programma `aprs2tak` 1.0.0).**
+
+- 20/11, Andrea: APRStac come modulo no (sorgente chiuso, si collega di serie a un riflettore pubblico, un suo ponte
+  Meshtastic in conflitto con la rete radio); "potremmo fare una versione ad-hoc con tutto quello che ci interessa".
+  Risposte alle domande di Claude: solo ricezione, solo internet (APRS-IS) per ora, dopo i punti 5 e 6.
+  Poi: "devono essere previsti più elenchi dei nominativi e degli ssid a seconda delle organizzazioni, ogni elenco deve
+  poter essere inserito direttamente dalla console, il programma deve trasmettere ogni agenzia su un canale dedicato la
+  cui vista deve poter essere accesa e spenta direttamente dall'user all'interno dell'app o interfaccia web";
+  "il programma deve poter essere completamente standalone, nel momento in cui viene integrato nella console si
+  comporta come mesh2tak"; "evitiamo il terzo modo". Il repository `aprs2tak` (AGPL-3.0) l'ha creato Andrea.
+- 13/12, 22:53, Andrea: "Procediamo con lo sviluppo di questo modulo alla luce di tutto quello fatto finora".
+- Canali privati in APRS non esistono (via radio non si può cifrare): si filtra quello che arriva. Il filtro di
+  APRS-IS (`b/`, elenco dei nominativi) è una riga di al massimo 512 caratteri e i filtri si sommano: aprs2tak ne usa
+  fino a quattro collegamenti; oltre, le organizzazioni con una zona si chiedono per zona (`r/`) e i nominativi si
+  filtrano in casa. In tutto circa 140 nominativi scritti uno per uno; con l'asterisco una serie di SSID conta uno.
+- Scelte di Claude: un programma solo, libreria standard di Python, un file costruito sempre uguale dagli stessi
+  sorgenti (l'impronta della 1.0.0 in `versioni-provate.txt` si ricalcola dal codice). Due modi, da solo e nello
+  stack, come mesh2tak. Organizzazioni ed elenchi si gestiscono nella pagina di aprs2tak in tutti e due i modi
+  (elenchi lunghi, zona, nomi sulla mappa); nella console ci sono anche "Aggiungi un'organizzazione" e "Rimuovi
+  un'organizzazione" per i casi semplici (il campo "riga" ha al massimo 128 caratteri e niente spazi).
+- Un canale per organizzazione: ogni organizzazione ha un programma suo nel TAK Server (`aprs-<codice>`, come "Crea il
+  certificato per un programma") registrato **solo in scrittura** (`certmod -ig`) nel suo canale. Così una stazione
+  arriva solo a chi è nel canale dell'organizzazione e ciascuno la mostra o la nasconde come ogni canale; aprs2tak non
+  riceve niente dal TAK Server. Quando dalla pagina si aggiunge un'organizzazione, aprs2tak chiede alla console il
+  pulsante "Aggiorna i certificati delle organizzazioni" (`takit_console.py chiedi`, permesso aggiunto in
+  `SI_PUO_CHIEDERE`): il pulsante non riceve campi, crea e registra i programmi mancanti, li consegna ad aprs2tak e
+  revoca l'accesso a quelli delle organizzazioni rimosse. Gli avvisi li invia la sorveglianza (`controllo.in_piu`).
+- Il nome con cui aprs2tak entra in APRS-IS è scelto a caso all'installazione ("AT" e sei caratteri): due collegamenti
+  con lo stesso nome sullo stesso server si escludono (regola di APRS-IS). I collegamenti in più usano SSID da 91 in
+  su, che nessuna stazione radio può avere.
+- Il punto che solo il laboratorio può dire è scritto in `laboratorio.md`: che il TAK Server 5.8 consegni ai telefoni
+  del canale quello che scrive un certificato in sola scrittura.
+- Da fare dopo, fuori dallo stack: gli elenchi dei nominativi li raccoglie Andrea dalle organizzazioni; nell'app di
+  ICARO e in ICARO Web serve un modo per mostrare e nascondere un canale (da chiedere al gestore di ICARO).

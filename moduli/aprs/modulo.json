@@ -1,0 +1,49 @@
+{
+  "formato": 18,
+  "id": "aprs",
+  "nome": "APRS (aprs2tak)",
+  "icona": "antenna",
+  "descrizione": "Porta sulla mappa TAK le posizioni APRS delle stazioni di altre organizzazioni (sezioni di radioamatori, protezione civile), ciascuna nel proprio canale, da un elenco di nominativi. Solo ricezione, da internet (APRS-IS): non trasmette nulla.",
+  "tipo": "servizio",
+  "stato": "in-lavorazione",
+  "origine": {"progetto": "aprs2tak", "indirizzo": "https://github.com/andrealorenzofiorini/aprs2tak", "licenza": "AGPL-3.0", "uso": "richiamato"},
+  "x-programma": "Il programma risiede nel suo repository e funziona anche da solo, fuori dallo stack: qui ci sono solo l'installazione, che ne scarica la release e la verifica (servizi/installa.py), e i pulsanti che creano i certificati delle organizzazioni nel TAK Server dello stack.",
+  "richiede": ["ingresso", "identita", "nucleo-tak"],
+  "offre": [],
+  "usa": ["https", "accesso-protetto", "tak-dati"],
+  "usa_se_presente": [],
+  "pagina": {"nome": "Apri la pagina APRS", "sottodominio": "aprs"},
+  "indirizzi": [
+    {"tipo": "sottodominio", "valore": "aprs", "accesso": "login-amministratori", "porta_locale": 19560}
+  ],
+  "segreti": [],
+  "dati": [
+    {"nome": "organizzazioni APRS", "tipo": "cartella", "nota": "Organizzazioni, elenchi dei nominativi e certificati delle organizzazioni. Senza, gli elenchi vanno riscritti e i certificati creati di nuovo.", "esporta": "azioni/esporta.sh", "rimetti": "azioni/rimetti.sh"}
+  ],
+  "controllo": {"tipo": "http", "bersaglio": "pagina APRS", "porta": 19560, "percorso": "/api/salute", "in_piu": "azioni/controlla.sh"},
+  "servizi": {"sistema": ["aprs2tak.service", "aprs2tak-lavori.path"], "prepara": "servizi/installa.sh", "togli": "servizi/togli.sh"},
+  "versione": {"variabile": "APRS_VERSIONE", "provata": "1.0.0", "novita": {"github": "andrealorenzofiorini/aprs2tak"}, "prova": {"file": "prova/prova-versione.sh", "minuti": 3}},
+  "azioni": [
+    {"id": "controlla", "collaudo": true, "evidenza": true, "nome": "Controlla APRS",
+     "descrizione": "Dice se i collegamenti con APRS-IS e con il TAK Server funzionano e mostra le organizzazioni con i loro nominativi. Non modifica nulla.",
+     "file": "azioni/stato.sh", "argomenti": []},
+    {"id": "aggiungi", "nome": "Aggiungi un'organizzazione",
+     "descrizione": "Aggiunge un'organizzazione con il suo elenco di nominativi e crea il certificato con cui scrive solo nel suo canale. Per elenchi lunghi, zona e nomi sulla mappa si usa la pagina APRS.",
+     "file": "azioni/aggiungi.sh", "argomenti": [],
+     "chiede": [
+       {"id": "nome", "nome": "Nome", "tipo": "testo", "descrizione": "Il nome mostrato nella pagina APRS e sulla mappa.", "esempio": "ARI Varese"},
+       {"id": "canale", "nome": "Canale", "tipo": "canali", "descrizione": "Il canale del TAK Server in cui compaiono le sue stazioni: uno solo, diverso da quelli delle squadre.", "esempio": "APRS ARI"},
+       {"id": "nominativi", "nome": "Nominativi", "tipo": "riga", "descrizione": "Separati da una virgola, senza spazi. Con l'asterisco in fondo valgono tutti gli SSID del nominativo.", "esempio": "IZ2ABC-9,IU2XYZ*"}
+     ]},
+    {"id": "rimuovi", "nome": "Rimuovi un'organizzazione",
+     "descrizione": "Rimuove un'organizzazione con il suo elenco e il suo certificato: le sue stazioni spariscono dalla mappa.",
+     "file": "azioni/rimuovi.sh", "argomenti": [],
+     "chiede": [
+       {"id": "organizzazione", "nome": "Organizzazione", "tipo": "testo", "descrizione": "Il codice o il nome, come li mostra «Controlla APRS».", "esempio": "ari-varese"}
+     ],
+     "conferma": "Rimuovere l'organizzazione? Elenco dei nominativi e certificato vengono cancellati e le sue stazioni spariscono dalla mappa. Per riaverla va aggiunta di nuovo."},
+    {"id": "certificati", "nome": "Aggiorna i certificati delle organizzazioni",
+     "descrizione": "Crea il certificato delle organizzazioni nuove, lo registra nel canale scelto e rimuove l'accesso al TAK Server di quelle rimosse. La pagina APRS lo esegue automaticamente quando serve.",
+     "file": "azioni/certificati.sh", "argomenti": []}
+  ]
+}

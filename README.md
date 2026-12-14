@@ -54,6 +54,7 @@ aggiungono dalla console solo se servono, e si possono rimuovere.
 | Collegamento | Raggiungibilità di una macchina dietro un router o una rete cellulare | aggiuntivo |
 | Revisione degli interventi | Revisione di un intervento concluso su mappa e linea del tempo | aggiuntivo |
 | Hub di ICARO | La parte server di ICARO (carte, meteo, pianificazione); il codice resta del suo gestore | aggiuntivo |
+| APRS (aprs2tak) | Le posizioni APRS delle stazioni di altre organizzazioni sulla mappa, ciascuna nel suo canale; solo ricezione | aggiuntivo |
 
 Video e carte offline sono previsti, non ancora realizzati.
 
@@ -126,6 +127,7 @@ python3 strumenti/piano.py centrale-con-meteo --estensione esempi/estensione-di-
 |---|---|---|
 | `mesh2tak` (pubblico) | Gateway radio e pagina della rete | Resta separato: qui è richiamato come modulo, per versione |
 | `After-action-review-` | Il programma del modulo Revisione degli interventi | Resta separato: qui è richiamato come modulo, per versione |
+| `aprs2tak` (pubblico) | Il programma del modulo APRS, che funziona anche da solo | Resta separato: qui è richiamato come modulo, per versione |
 | `Takit-admin` (privato) | La console precedente, in funzione sul server takit con infra-TAK | Resta separato finché quel server non viene sostituito |
 
 ## Regole

@@ -7,6 +7,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Modulo | Cosa fa | Viene da | Stato nello stack |
 |---|---|---|---|
 | Accesso al server (`accesso-server`) | Accesso al server dal terminale (SSH), per le operazioni che la console non esegue. Da qui si attiva il blocco dei tentativi, che ferma chi prova a indovinare la password, e si creano le chiavi che possono sostituirla. Riguarda l'amministratore del server (root). | takit-stack | in-lavorazione |
+| APRS (aprs2tak) (`aprs`) | Porta sulla mappa TAK le posizioni APRS delle stazioni di altre organizzazioni (sezioni di radioamatori, protezione civile), ciascuna nel proprio canale, da un elenco di nominativi. Solo ricezione, da internet (APRS-IS): non trasmette nulla. | aprs2tak | in-lavorazione |
 | Carte offline (`carte-offline`) | Prepara e distribuisce pacchetti di carte per zona, da usare dove non c'è rete. | takit-stack | previsto |
 | Collegamento (`collegamento`) | Rende raggiungibile da internet una macchina che altrimenti non lo è: dietro un router, dietro Starlink, dietro la rete di un operatore cellulare, oppure in movimento. La macchina apre un tunnel cifrato verso un relay, un piccolo server in affitto con un indirizzo pubblico fisso, che le inoltra tutto il traffico in arrivo. Non serve dove c'è già un indirizzo pubblico. | takit-stack | in-lavorazione |
 | Backup (`copie`) | Ogni notte esegue il backup dei dati di tutti i moduli (utenti, certificati, database), lo cifra e lo conserva, anche fuori dal server. Se un backup è incompleto invia un'email. La chiave di cifratura dei backup va conservata anche fuori dal server: senza, i backup non si possono aprire. | takit-stack | in-lavorazione |
@@ -28,11 +29,11 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 
 | Interfaccia | A cosa serve | La offre | La usa |
 |---|---|---|---|
-| Pagina dietro il login (`accesso-protetto`) | Mette una pagina dietro il login unico: chi non è entrato viene mandato al login, e alla pagina arrivano il nome e i gruppi di chi è entrato. Una pagina può lasciare aperti alcuni percorsi a chi non è entrato. | identita | flussi, portale, rete-radio, revisione, sistema, carte-offline (se c'è) |
+| Pagina dietro il login (`accesso-protetto`) | Mette una pagina dietro il login unico: chi non è entrato viene mandato al login, e alla pagina arrivano il nome e i gruppi di chi è entrato. Una pagina può lasciare aperti alcuni percorsi a chi non è entrato. | identita | aprs, flussi, portale, rete-radio, revisione, sistema, carte-offline (se c'è) |
 | Archivio esterno (`archivio-s3`) | Archivio fuori dal server per le copie di sicurezza (oggi Cloudflare R2). | servizio esterno | copie |
 | Portale di arruolamento (`arruolamento-utenti`) | Richiesta di accesso, approvazione, agenzie, QR di arruolamento e delle preferenze, nominativo calcolato. | portale | hub-icaro |
 | Pacchetti di carte offline (`carte-pacchetti`) | Pacchetti di carte per zona, da scaricare e usare senza rete. | carte-offline | nessuno |
-| Pubblicazione HTTPS (`https`) | Pubblica una pagina o un servizio su un indirizzo https con un certificato valido. | ingresso | carte-offline, flussi, hub-icaro, identita, portale, rete-radio, revisione, sistema, video |
+| Pubblicazione HTTPS (`https`) | Pubblica una pagina o un servizio su un indirizzo https con un certificato valido. | ingresso | aprs, carte-offline, flussi, hub-icaro, identita, portale, rete-radio, revisione, sistema, video |
 | Gestione di utenti e applicazioni (`identita-gestione`) | Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico. Chi la offre risponde, dentro lo stack, a http://identita-server:9000 (su questo server: 127.0.0.1:9000) e accetta come chiave di amministratore il segreto IDENTITA_TOKEN_GESTIONE, che appartiene all'utente di servizio adm_takit-gestione. | identita | hub-icaro, portale, sistema |
 | Elenco di utenti e gruppi (LDAP) (`ldap`) | Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali. Chi lo offre risponde, dentro lo stack, al nome takit-elenco sulla porta 3389, con radice dc=takldap (utenti in ou=users, gruppi in ou=groups) e l'utente di servizio cn=adm_ldapservice, la cui password è il segreto LDAP_SERVIZIO_PASSWORD. | identita | nucleo-tak, video (se c'è) |
 | Login unico (OpenID Connect) (`oidc`) | Un programma chiede al login unico chi è l'utente e riceve nome, gruppi e attributi. | identita | hub-icaro |
@@ -41,7 +42,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | API del TAK Server (`tak-api`) | API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni, certificati. Chi la offre risponde, dentro lo stack, al suo nome pubblico takserver.<dominio> sulla porta 8443, e lascia in <dati>/nucleo-tak/per-i-servizi/ un certificato di amministratore per gli altri moduli (takit-servizi.p12, la cui password è il segreto TAK_SERVIZI_PASSWORD) e le autorità con cui riconoscere il server (ca.pem). | nucleo-tak | federazione, hub-icaro, portale |
 | Archivio del TAK Server in sola lettura (`tak-archivio`) | Il database in cui il TAK Server tiene posizioni, oggetti e chat, per chi deve solo rileggerli. Chi la offre risponde, dentro lo stack, al nome tak-database sulla porta 5432 (database cot); chi la usa si crea da solo un utente che può soltanto leggere le tabelle che gli servono, e non scrive mai. | nucleo-tak | revisione |
 | Arruolamento dei dispositivi (`tak-arruolamento`) | Un dispositivo ottiene il proprio certificato con nome utente e password (porta 8446). | nucleo-tak | hub-icaro, portale, fuori dallo stack |
-| Flusso dei dati TAK (`tak-dati`) | Collegamento TAK cifrato con certificato del client (porta 8089): posizioni, chat, oggetti. | nucleo-tak | flussi, hub-icaro, rete-radio |
+| Flusso dei dati TAK (`tak-dati`) | Collegamento TAK cifrato con certificato del client (porta 8089): posizioni, chat, oggetti. | nucleo-tak | aprs, flussi, hub-icaro, rete-radio |
 | Federazione tra server TAK (`tak-federazione`) | Due server TAK si scambiano i dati dei canali scelti quando sono collegati tra loro: federazione versione 2 del TAK Server, porta 9001, con certificato da tutte e due le parti. Ognuno si fida delle autorita' dell'altro in un deposito suo (fed-truststore.jks); uno solo dei due si collega all'altro, con il nome scritto nel suo certificato. | federazione | fuori dallo stack |
 | Video in diretta (`video-rtsp`) | Ricezione e distribuzione di flussi video (RTSP). | video | nessuno |
 
@@ -67,7 +68,7 @@ Lo stack completo su un server sempre collegato a internet.
 
 Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, sorveglianza, accesso-server.
 
-Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, hub-icaro, flussi, federazione, collegamento, revisione.
+Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, hub-icaro, flussi, federazione, collegamento, revisione, aprs.
 
 Servizi esterni: smtp-esterno, archivio-s3.
 

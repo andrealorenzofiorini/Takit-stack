@@ -89,7 +89,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.5.9"
+VERSIONE = "2.6.0"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -1830,7 +1830,9 @@ def metti_in_coda(imp: Impianto, lavoro: dict) -> None:
 # Che cosa un programma di un modulo, da amministratore del server, puo' chiedere alla console (comando "chiedi"): oggi la
 # rete radio, quando cambia l'elenco dei gateway e quando dalla sua pagina si preme "Aggiorna il server". Il lavoro lo
 # fa chi lavora per la console, in coda con gli altri, e resta tra le operazioni con il nome di chi l'ha chiesto.
-SI_PUO_CHIEDERE = {("sistema", "rileggi-indirizzi"), ("sistema", "aggiornamenti")}
+# (13/12/2026) la pagina APRS chiede i certificati delle organizzazioni nuove: li crea il pulsante del modulo, che
+# non riceve campi e allinea soltanto i programmi del TAK Server alle organizzazioni di aprs2tak
+SI_PUO_CHIEDERE = {("sistema", "rileggi-indirizzi"), ("sistema", "aggiornamenti"), ("aprs", "certificati")}
 SI_PUO_CHIEDERE_PER_OGNI_MODULO = ("sistema-aggiorna",)
 
 
