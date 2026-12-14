@@ -2621,3 +2621,26 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   versione. Prove: tutte quelle su GitHub (3.10 e 3.12); al banco 1411, una sola non passa ed è quella del collaudo
   che non passa nemmeno con `main` sulla stessa macchina. Riparte solo la console; il TAK Server non riparte. Il modulo
   si installa da "Moduli aggiuntivi"; i passi per la prova sono in `laboratorio.md`.
+
+**Le pagine dell'Hub di ICARO non leggevano carte e meteo (14/12/2026, `2.6.1`, ramo `hub-icaro-permessi-pagine`).**
+
+- 15:38, Andrea allega la terza diagnosi (Hub 0.3.3, stack 2.5.9, creata alle 14:37 UTC). Nel registro delle pagine
+  "Permission denied" su `/var/www/html` (`carte/www`), su `/mnt/nvme/icaro-tiles/local-topo` (`carte/icaro-tiles`) e,
+  dietro i collegamenti `meteo_data_*`, su `/mnt/nvme/icaro-meteo` (`cache/icaro-meteo`): 30 risposte 403. In
+  `cartelle.txt` quelle tre cartelle sono `drwx------` dell'utente 1000. Causa: `prepara.sh` ha `umask 077`, quindi
+  `mkdir -p` le creava 700, e il `chmod 755` toccava solo `carte` e `cache`. Il pacchetto di ICARO
+  (`prepare-dirs.sh`) non cambia l'umask: 755. Le pagine (nginx, un utente diverso da 1000) non potevano entrarci:
+  in ICARO Web niente livelli meteo serviti dalle pagine e niente carte locali.
+- Correzione: `chmod 755` sulle cartelle di carte e meteo che crea la preparazione (solo la cima di ognuna: dentro, il
+  lavoratore crea gia' cartelle 755); `dati`, `tak` e `backup-icaro` restano 700, come la cartella del modulo (i
+  contenitori montano le sottocartelle). "Controlla l'Hub di ICARO" verifica i permessi delle sei cartelle che le pagine
+  montano. Cambia `prepara.sh`: dopo l'aggiornamento l'Hub si reinstalla da solo e le cartelle si sistemano.
+- Diagnosi: le barre di avanzamento dei registri dei lavori (righe riscritte con "\r") ora tengono solo l'ultimo stato;
+  i file si leggono e si scrivono senza convertire i ritorni a capo (prima l'ECMWF diventava 3115 righe e 294 KB).
+- Il resto della terza diagnosi. TAK: l'Hub riceve dal TAK Server, nel canale "CNSAS - VA", le posizioni del ripetitore e
+  del gateway della rete radio di Varese (246 messaggi `a-f-G-I` in un'ora e 40 minuti); nessun telefono in quel
+  periodo (`presenceCount` 0 conta le persone). ECMWF a posto con la 0.3.3 (giri delle 09:20, 10:20 e 11:20 UTC con
+  codice 0). Database ancora a 2741 MB: l'import OSM resta fermo. Nuovo: 10 errori "function
+  get_elevations_batch(unknown) does not exist" tra le 10:18 e le 10:20 UTC, con risposte 502 a `POST
+  /api/missions/elevation/batch` (la funzione dovrebbe arrivare con i dati delle quote, nel pack di Mauro). Meteo a
+  14,4 GB, in calo.

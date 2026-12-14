@@ -254,15 +254,20 @@ REGOLE = [
 in_ordine = sorted(valori, key=len, reverse=True)
 file = [os.path.join(c, n) for c, _, nn in os.walk(cartella) for n in nn]
 for percorso in file:
-    with open(percorso, encoding="utf-8", errors="replace") as f:
+    # newline="": i "\r" restano come sono (letti come ritorni a capo, ogni barra di avanzamento diventava migliaia di
+    # righe: ECMWF 3115 righe e 294 KB nella diagnosi di takit lab del 14/12/2026)
+    with open(percorso, encoding="utf-8", errors="replace", newline="") as f:
         testo = f.read()
+    if os.path.basename(os.path.dirname(percorso)) == "log-lavori":
+        # una barra di avanzamento si riscrive con "\r" sulla stessa riga: resta l'ultimo stato, come sullo schermo
+        testo = "\n".join(r.rstrip("\r").rsplit("\r", 1)[-1] for r in testo.split("\n"))
     for v in in_ordine:
         testo = testo.replace(v, "***")
     # il file dei servizi e' quello del repository dello stack: dentro non ci sono valori, solo i nomi delle variabili
     if os.path.basename(percorso) != "compose-config.txt":
         for regola, al_posto in REGOLE:
             testo = regola.sub(al_posto, testo)
-    with open(percorso, "w", encoding="utf-8") as f:
+    with open(percorso, "w", encoding="utf-8", newline="") as f:
         f.write(testo)
 for percorso in file:
     with open(percorso, encoding="utf-8") as f:

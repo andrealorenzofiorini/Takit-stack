@@ -429,7 +429,14 @@ class Preparazione(unittest.TestCase):
             self.assertTrue(os.path.isdir(os.path.join(self.hub, c)), c)
         # (13/12/2026) la cartella del certificato TAK dell'Hub: vuota finche' non si preme "Certificato TAK dell'Hub"
         self.assertEqual(os.listdir(os.path.join(self.hub, "tak")), [])
-        self.assertEqual(os.stat(os.path.join(self.hub, "tak")).st_mode & 0o777, 0o700)
+        # (14/12/2026) i segreti solo per l'utente dei contenitori; carte e meteo leggibili anche dalle pagine (nginx),
+        # come nel pacchetto di ICARO: fino alla 2.6.0 nascevano 700 e le pagine non le leggevano
+        for c in ("dati", "tak", "backup-icaro"):
+            self.assertEqual(os.stat(os.path.join(self.hub, c)).st_mode & 0o777, 0o700, c)
+        for c in ("carte", "carte/icaro-tiles", "carte/dem_data", "carte/www", "carte/osm-pbf", "carte/maps", "cache",
+                  "cache/icaro-meteo", "cache/icaro-meteo/grib-tmp", "cache/www-meteo", "cache/www-meteo/gfs",
+                  "cache/www-meteo/openmeteo", "cache/www-meteo/snow"):
+            self.assertEqual(os.stat(os.path.join(self.hub, c)).st_mode & 0o777, 0o755, c)
         # il login: creato in Authentik con l'indirizzo di questo server, e i codici in un file per il solo amministratore
         (prov,) = self.ak.stato["provider"].values()
         self.assertEqual(prov["redirect_uris"], [{"matching_mode": "strict", "url": "https://icaro.lab.esempio.org/api/auth/oidc/callback"}])
@@ -920,11 +927,30 @@ exit 0
         self.assertEqual(codice, 0, testo)
         for atteso in ("✔ risponde (versione 9.9.1)", "✔ usa il login di questo server", "✔ database: acceso",
                        "✔ lavoratore (meteo, radar, vento): acceso", "la cartella delle carte e' vuota",
+                       "✔ pagine: possono leggere carte e meteo",
                        "✔ L'Hub di ICARO funziona e usa il login di questo server."):
             self.assertIn(atteso, testo)
         codice, testo = self.lancia("servizi/dopo.sh")
         self.assertEqual(codice, 0, testo)
         self.assertIn("ICARO si apre da https://icaro.lab.esempio.org", testo)
+
+    def test_le_pagine_devono_poter_leggere_carte_e_meteo(self):
+        """(14/12/2026) Diagnosi di takit lab: carte/www, carte/icaro-tiles e cache/icaro-meteo erano 700, le pagine
+        (nginx, un altro utente) rispondevano "Permission denied" e in ICARO Web mancavano i livelli meteo."""
+        hub = os.path.join(self.dati, "hub-icaro")
+        for c in ("carte/www", "cache/icaro-meteo"):
+            os.makedirs(os.path.join(hub, c))
+            os.chmod(os.path.join(hub, c), 0o700)
+        codice, testo = self.lancia("azioni/controlla.sh")
+        self.assertEqual(codice, 1, testo)
+        self.assertIn('ERRORE: le pagine non possono leggere carte/www cache/icaro-meteo: in ICARO Web mancano livelli meteo e '
+                      'carte. Premere "Aggiorna l\'installazione".', testo)
+        self.assertNotIn("✔ pagine: possono leggere", testo)
+        for c in ("carte/www", "cache/icaro-meteo"):
+            os.chmod(os.path.join(hub, c), 0o755)
+        codice, testo = self.lancia("azioni/controlla.sh")
+        self.assertEqual(codice, 0, testo)
+        self.assertIn("✔ pagine: possono leggere carte e meteo", testo)
 
     def test_lo_spazio_del_disco_del_database_e_dei_backup_di_icaro(self):
         # (revisione del 9/12/2026) ICARO fa da se' i suoi backup sullo stesso disco del database

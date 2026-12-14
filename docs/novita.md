@@ -12,6 +12,16 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.6.1 (14/12/2026)
+
+- "Hub di ICARO": le cartelle di carte e meteo diventano leggibili anche dal programma che serve le pagine di ICARO.
+  Prima non riusciva a leggerle ("Permission denied"), e in ICARO Web dal computer mancavano i livelli meteo e le carte
+  locali. "Controlla l'Hub di ICARO" ora verifica anche questo.
+- "Diagnosi per il gestore di ICARO": dei registri dei lavori restano davvero le ultime 200 righe, e delle barre di
+  avanzamento solo l'ultimo stato (prima diventavano migliaia di righe).
+- Se l'Hub di ICARO è installato, dopo l'aggiornamento si reinstalla da solo e sistema le cartelle: pochi secondi, le
+  immagini restano. Per il resto riparte solo la console. Il TAK Server non riparte.
+
 ## 2.6.0 (14/12/2026)
 
 - Nuovo modulo aggiuntivo "APRS (aprs2tak)": porta sulla mappa TAK le posizioni APRS delle stazioni di altre

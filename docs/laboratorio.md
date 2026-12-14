@@ -1772,6 +1772,15 @@ Che cosa dice questa prova, che in sessione non si poteva sapere: se la 0.3.2 le
 (entrare in ICARO Web con un utente di un'altra agenzia). Se il pulsante risponde "l'Hub non trova il certificato" dopo
 "Aggiorna tutto": la 0.3.2 lo cerca altrove, da chiedere al gestore.
 
+**Le pagine leggono carte e meteo (`2.6.1`, 14/12/2026).** Provato con le cartelle vere della preparazione e con il
+controllo; mai con le pagine vere. Passi su takit lab:
+
+1. "Aggiorna tutto". L'Hub si reinstalla da solo (cambia la preparazione delle cartelle).
+2. "Controlla l'Hub di ICARO". Atteso: "✔ pagine: possono leggere carte e meteo".
+3. In ICARO Web dal computer: i livelli meteo (pioggia, neve, vento, fulmini) si aprono.
+4. "Diagnosi per il gestore di ICARO": nel registro delle pagine (`log-edge.txt`) niente "Permission denied"; i
+   registri dei lavori di 200 righe al massimo.
+
 **La diagnosi per il gestore e la 0.3.2 (`2.5.8`, 13/12/2026).** Provata con un Docker e un Hub finti. Passi su takit
 lab:
 

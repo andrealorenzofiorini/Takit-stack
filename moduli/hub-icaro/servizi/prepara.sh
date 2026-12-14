@@ -116,7 +116,13 @@ mkdir -p "$CARTELLA/database" "$CARTELLA/dati" "$CARTELLA/tak" "$CARTELLA/backup
 # "tak": il certificato con cui l'Hub si collega al TAK Server, se e' stato creato ("Certificato TAK dell'Hub"). Fino al
 # 13/12/2026 era "tak-vuota", sempre vuota: se c'e' ancora (e' vuota) si toglie
 chmod 700 "$CARTELLA/dati" "$CARTELLA/backup-icaro" "$CARTELLA/tak"
-chmod 755 "$CARTELLA/carte" "$CARTELLA/cache"
+# Carte e meteo leggibili da tutti, come le crea il pacchetto di ICARO (senza umask): le pagine (nginx) girano con un
+# utente diverso da 1000 e servono da qui carte, livelli meteo e file statici. Fino alla 2.6.0 queste cartelle
+# nascevano con l'umask 077 di questo file, solo per 1000: alle pagine "Permission denied" (diagnosi di takit lab del
+# 14/12/2026) e in ICARO Web niente livelli meteo. Dentro restano segreti solo dati, tak e backup-icaro (700).
+CARTELLE_LEGGIBILI=(carte carte/icaro-tiles carte/dem_data carte/www carte/osm-pbf carte/maps cache cache/icaro-meteo
+                    cache/icaro-meteo/grib-tmp cache/www-meteo cache/www-meteo/gfs cache/www-meteo/openmeteo cache/www-meteo/snow)
+for c in "${CARTELLE_LEGGIBILI[@]}"; do chmod 755 "$CARTELLA/$c"; done
 rmdir "$CARTELLA/tak-vuota" 2>/dev/null || true
 # solo la cima di ogni cartella: dentro "carte" ci possono essere decine di GB gia' a posto
 # (13/12/2026) carte/maps: dalla 0.3.2 le carte MBTiles di OpenFreeMap

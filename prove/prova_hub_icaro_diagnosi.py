@@ -87,7 +87,9 @@ class DiagnosiPerIlGestore(unittest.TestCase):
             os.makedirs(os.path.join(h, c), exist_ok=True)
         lavori = os.path.join(h, "cache", "icaro-meteo", "cron-logs")
         hub.scrivi(os.path.join(lavori, "ecmwf.log"), "".join(f"riga {i}\n" for i in range(250))
-                   + "scarico https://api.esempio.org/dati?apikey=chiave-openaip-888&giorno=13\n")
+                   + "scarico https://api.esempio.org/dati?apikey=chiave-openaip-888&giorno=13\n"
+                   # (14/12/2026) una barra di avanzamento come nel registro vero: riscritta con "\r" sulla stessa riga
+                   + "".join(f"campo.grib2: {p:3d}%|\r" for p in range(0, 100, 5)) + "campo.grib2: 100%|fatto\n")
         hub.scrivi(os.path.join(base, "ambiente-api"),
                    "PATH=/usr/local/bin:/usr/bin\nICARO_DB_HOST=hub-icaro-db\nICARO_DB_PASSWORD=segreto-del-database\n"
                    "ICARO_OIDC_CLIENT_ID=icaro-hub\nICARO_OIDC_CLIENT_SECRET=segreto-del-login-555\n"
@@ -219,10 +221,14 @@ class DiagnosiPerIlGestore(unittest.TestCase):
         for atteso in ("lavoro con ***", "drive ***", "flask ***", "certificati ***"):
             self.assertIn(atteso, contenuti["log-worker.txt"])
         self.assertIn("nessuna riga", contenuti["log-edge.txt"])
-        # dei registri dei lavori, le ultime 200 righe
+        # dei registri dei lavori, le ultime 200 righe; di una barra di avanzamento resta solo l'ultimo stato
         lavori = contenuti["log-lavori/ecmwf.log.txt"]
-        self.assertNotIn("riga 50\n", lavori)
-        self.assertIn("riga 51\n", lavori)
+        self.assertNotIn("riga 51\n", lavori)
+        self.assertIn("riga 52\n", lavori)
+        self.assertIn("\ncampo.grib2: 100%|fatto\n", lavori)
+        self.assertNotIn("campo.grib2:  50%", lavori)
+        self.assertNotIn("\r", lavori)
+        self.assertEqual(len(lavori.splitlines()), 200)
         self.assertIn("?apikey=***&giorno=13", lavori)
 
     def test_leggimi_dice_dove_sono_le_cose(self):

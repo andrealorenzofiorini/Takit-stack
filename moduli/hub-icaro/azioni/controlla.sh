@@ -64,6 +64,19 @@ esac
 for coppia in "$DB:database" "$LAVORATORE:lavoratore (meteo, radar, vento)" "$PAGINE:pagine"; do
   if acceso "${coppia%%:*}"; then echo "  ✔ ${coppia#*:}: acceso"; else male=1; echo "ERRORE: ${coppia#*:}: non e' acceso."; fi
 done
+# (14/12/2026) Le pagine (nginx, non l'utente 1000) devono poter leggere le cartelle di carte e meteo che montano: se
+# no, "Permission denied" e in ICARO Web niente livelli meteo ne' carte. Le rimette a posto la preparazione.
+chiuse=()
+for c in carte/icaro-tiles carte/www cache/icaro-meteo cache/www-meteo/gfs cache/www-meteo/openmeteo cache/www-meteo/snow; do
+  [ -d "$CARTELLA/$c" ] || continue
+  permessi=$(stat -c %a "$CARTELLA/$c" 2>/dev/null)
+  case "${permessi: -1}" in 5|7) ;; *) chiuse+=("$c") ;; esac
+done
+if [ "${#chiuse[@]}" -eq 0 ]; then
+  echo "  ✔ pagine: possono leggere carte e meteo"
+else
+  male=1; echo "ERRORE: le pagine non possono leggere ${chiuse[*]}: in ICARO Web mancano livelli meteo e carte. Premere \"Aggiorna l'installazione\"."
+fi
 echo "== Spazio"
 for coppia in "carte:carte e altimetria" "cache:meteo (si scarica di nuovo automaticamente)" "database:database" "dati:dati dell'Hub" \
               "backup-icaro:backup fatti da ICARO (restano qui, fuori dai backup dello stack)"; do
