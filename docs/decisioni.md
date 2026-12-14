@@ -2644,3 +2644,6 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   get_elevations_batch(unknown) does not exist" tra le 10:18 e le 10:20 UTC, con risposte 502 a `POST
   /api/missions/elevation/batch` (la funzione dovrebbe arrivare con i dati delle quote, nel pack di Mauro). Meteo a
   14,4 GB, in calo.
+- **2.6.1 in main** (14/12/2026, 15:58, Andrea: "Pubblica"). `main` era alla 2.6.0: nessuna unione da rifare. Prove:
+  tutte quelle su GitHub (1412); al banco quelle dell'Hub e dei testi. Cambia `prepara.sh` dell'Hub: dopo l'aggiornamento
+  si reinstalla da solo e le cartelle di carte e meteo diventano 755. Il TAK Server non riparte.
