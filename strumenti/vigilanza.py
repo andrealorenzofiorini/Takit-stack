@@ -567,7 +567,7 @@ def _codice(sonde: Sonde, imp, mem: dict, adesso: int, accesi: Set[str]) -> dict
     password sbagliate (perche' nessuno lo possa chiudere fuori sbagliando apposta col suo nome), quindi chi prova a
     indovinarla non ha limiti, e il primo che entra con la password sceglie anche il codice. Capita ad akadmin, se si
     entra sempre con un altro nome; capita a tutti finche' il codice resta spento dopo un guasto. Qui lo si dice."""
-    nome = "Codice dal telefono per chi amministra"
+    nome = "Codice dal telefono per gli amministratori"
     if "identita" not in accesi:
         mem.pop("senza_codice_da", None)
         return _sicuro("codice", nome, "ok", "Il login dello stack non è attivo: nessun controllo da eseguire.")

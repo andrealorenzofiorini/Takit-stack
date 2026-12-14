@@ -20,8 +20,31 @@ DA_EVITARE = re.compile(
     r"|riesco|faccio|sistemo|premo|lancio|accetto|metto|non so"
     r"|tutto a posto|da fuori|rimedi automatici|rimedio automatico|secondo accesso|chi cura lo stack|da guardare"
     r"|ricordi|scrivine|scegline|entri|sono riuscito|non ho|ho rimesso|rifaccio|rimetto|tolgo|preparo|aspetto che"
-    r"|vado avanti|procedo|non posso|ridò|mandalo|scaricalo|premi|rifà da sola|rifà da solo)\b",
+    r"|vado avanti|procedo|non posso|ridò|mandalo|scaricalo|premi|rifà da sola|rifà da solo"
+    r"|chi amministra|chi non amministra)\b",
     re.IGNORECASE)
+# (14/12/2026) Testi dei file che il motore genera per il login, che vedono i volontari: non si cambiano per il solo
+# stile, perche' cambiarli fa riscrivere quei file su ogni server (docs/testi.md, "Eccezioni").
+NEI_FILE_GENERATI = {
+    ("strumenti/motore.py", "  name: takit - codice per chi amministra"),
+    ("strumenti/motore.py", "Il secondo fattore per chi amministra. Lo scrive il motore."),
+    ("strumenti/motore.py", "        # chi amministra e non ha ancora un secondo fattore: questo passo glielo fa configurare"),
+}
+# (14/12/2026) I pulsanti rinominati il 13/12 (2.5.4): il vecchio nome non deve tornare in un messaggio. Il rapporto di
+# takit lab del 14/12 citava ancora "Togli l'accesso a un programma", scritto il giorno dopo da un'altra parte dello stack.
+VECCHI_NOMI = (
+    "Mostra come si entra", "Togli tutti i blocchi", "Togli una chiave", "Spegni l'accesso con la password",
+    "Spegni il blocco dei tentativi", "Riaccendi l'accesso con la password", "Prova le porte da fuori",
+    "Fai un backup adesso", "Imposta l'archivio fuori dal server", "Rimetti un backup", "Accendi la federazione",
+    "Collegati a un server federato", "Cambia i canali di un server federato", "Togli un server federato",
+    "Spegni la federazione", "Togli un certificato a Node-RED", "Fai ripartire l'elenco di utenti e gruppi",
+    "Manda un'email di prova", "Togli il codice di un utente", "Spegni il codice per chi amministra",
+    "Riaccendi il codice per chi amministra", "Fai ripartire il TAK Server", "Togli l'accesso a un programma",
+    "Imposta la posta", "Togli la posta", "Fai il collaudo del server", "Guarda il collegamento a internet",
+    "Rileggi gli indirizzi dei moduli", "Riaccendi gli avvisi", "Imposta l'allarme da fuori",
+    "Prova l'allarme da fuori", "Togli l'allarme da fuori", "Ferma i rimedi automatici",
+    "Riaccendi i rimedi automatici", "Dati di questo server per la federazione", "Rifai autorità e certificati",
+    "Crea o cambia un utente per l'arruolamento")
 # chiavi delle schede che non sono testo da leggere
 CHIAVI_TECNICHE = ("id", "file", "comando", "immagine", "variabile", "registro", "prefisso", "estensione")
 # i file di programma i cui messaggi sono già stati riscritti: la console, gli strumenti, le azioni e le prove di versione
@@ -84,8 +107,20 @@ class Testi(unittest.TestCase):
     def test_schede_pagina_e_messaggi_non_usano_le_forme_da_evitare(self):
         trovati = [f"{dove}: {testo[:140]}"
                    for dove, testo in [*testi_delle_schede(), *testi_della_pagina(), *testi_dei_programmi()]
-                   if DA_EVITARE.search(testo)]
+                   if DA_EVITARE.search(testo) and (dove, testo) not in NEI_FILE_GENERATI]
         self.assertEqual(trovati, [], "Testi da riscrivere secondo docs/testi.md:\n" + "\n".join(trovati))
+
+    def test_i_messaggi_non_citano_pulsanti_con_il_vecchio_nome(self):
+        trovati = [f"{dove}: \"{vecchio}\" in {testo[:120]}"
+                   for dove, testo in [*testi_delle_schede(), *testi_della_pagina(), *testi_dei_programmi()]
+                   for vecchio in VECCHI_NOMI if vecchio in testo.replace('\\"', '"')]
+        self.assertEqual(trovati, [], "Pulsanti citati con il nome di prima del 13/12/2026:\n" + "\n".join(trovati))
+
+    def test_le_eccezioni_esistono_ancora(self):
+        # un'eccezione rimasta senza il suo testo nasconderebbe la prossima frase scritta male
+        presenti = set(testi_dei_programmi())
+        for voce in NEI_FILE_GENERATI:
+            self.assertIn(voce, presenti)
 
     def test_la_prova_vede_davvero_i_testi(self):
         # se il modo di leggerli smettesse di funzionare, la prova sopra passerebbe senza controllare nulla
@@ -99,6 +134,7 @@ class Testi(unittest.TestCase):
         self.assertTrue(DA_EVITARE.search("Non riesco a leggere il risultato"))
         self.assertTrue(DA_EVITARE.search("Se non ricordi il nome, scrivine uno qualunque"))
         self.assertTrue(DA_EVITARE.search("Non ho cambiato niente"))
+        self.assertTrue(DA_EVITARE.search("Codice dal telefono per chi amministra"))
         self.assertFalse(DA_EVITARE.search("Allarme esterno non configurato"))
 
 

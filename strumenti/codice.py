@@ -114,7 +114,7 @@ def togli(imp: Impianto, righe: List[str]) -> int:
 
 
 def cambia(imp: Impianto, acceso: bool) -> int:
-    print("== Codice per chi amministra")
+    print("== Codice per gli amministratori")
     dati = leggi_json(imp.file)
     if not isinstance(dati, dict):
         print("ERRORE: impossibile leggere il file dell'impianto.")
@@ -143,7 +143,7 @@ def cambia(imp: Impianto, acceso: bool) -> int:
 
 def racconta(imp: Impianto) -> int:
     """Le righe "Codice per chi amministra" del risultato dell'installazione del login. Non fa fallire nulla."""
-    print("== Codice per chi amministra")
+    print("== Codice per gli amministratori")
     voluto = imp.secondo_fattore
     d: Optional[dict] = None
     for volta in range(max(1, ATTESA)):
@@ -179,7 +179,7 @@ def racconta(imp: Impianto) -> int:
 
 
 def main(argomenti: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(description="Il codice per chi amministra, nel login dello stack.")
+    ap = argparse.ArgumentParser(description="Il codice per gli amministratori, nel login dello stack.")
     ap.add_argument("comando", choices=("togli", "spegni", "riaccendi", "racconta"))
     ap.add_argument("--impianto", required=True)
     a = ap.parse_args(argomenti)

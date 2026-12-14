@@ -1,9 +1,10 @@
 # Come si scrivono i testi dello stack
 
-Regole per tutto quello che legge chi amministra: la pagina della console, le schede dei moduli (nomi e descrizioni
-dei pulsanti, conferme, domande), i controlli della sorveglianza, le email, i messaggi di errore. Decise il
+Regole per tutto quello che leggono gli amministratori: la pagina della console, le schede dei moduli (nomi e
+descrizioni dei pulsanti, conferme, domande), i controlli della sorveglianza, le email, i messaggi di errore. Decise il
 13/12/2026 (Andrea: "la parte scritta di tutto lo stack dovrebbe essere un po' più professionale"). Chi aggiunge un
-testo nuovo lo scrive così; `prove/prova_testi.py` controlla le forme più comuni da evitare.
+testo nuovo lo scrive così; `prove/prova_testi.py` controlla le forme più comuni da evitare e, dal 14/12/2026, che
+nessun messaggio citi un pulsante con il nome che aveva prima del 13/12/2026.
 
 ## Registro
 
@@ -50,7 +51,8 @@ Quello che un pulsante scrive mentre lavora e alla fine (dal 13/12/2026, seconda
   del modulo dopo l'aggiornamento dello stack (login, portale, TAK Server). Alcuni messaggi lì dentro usano ancora le
   forme precedenti e si allineano quando il file cambia per altri motivi.
 - **I testi dei file generati per l'ingresso (Caddy) e per il login (Authentik)**, quelli che vedono i volontari, non
-  si modificano per il solo stile: cambiarli fa riscrivere quei file su ogni server.
+  si modificano per il solo stile: cambiarli fa riscrivere quei file su ogni server. Per questo il login dice ancora
+  "takit - codice per chi amministra" (`prove/prova_testi.py`, `NEI_FILE_GENERATI`).
 - **Le parole che i programmi riconoscono** (stati, chiavi, intestazioni lette da un altro programma) restano come
   sono, anche se oggi si scriverebbero diversamente.
 - **I nomi dei pulsanti citati fuori dalle schede restano**: "Certificato per i gateway in ascolto" (citato da
@@ -80,5 +82,6 @@ Quello che un pulsante scrive mentre lavora e alla fine (dal 13/12/2026, seconda
 | non ho cambiato nulla, non ho toccato niente | Nessuna modifica |
 | a posto | funziona, corretto, aggiornato (secondo il caso) |
 | adesso | ora |
+| chi amministra (nei messaggi, nelle schede, nella pagina) | gli amministratori |
 
 "Intervento" vuol dire sempre un intervento di soccorso: non si usa per le operazioni sul server.

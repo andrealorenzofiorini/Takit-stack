@@ -24,7 +24,7 @@
 #      (takserver.<dominio>:8089: dentro lo stack porta direttamente al TAK Server).
 # Quello che l'Hub riceve e' visibile a chiunque acceda a ICARO Web, di qualunque agenzia, finche' ICARO non mostra a
 # ogni utente solo i canali dei suoi gruppi: la conferma del pulsante lo dice. Per togliere l'accesso:
-# "Togli l'accesso a un programma" nella pagina del TAK Server; disinstallando l'Hub si toglie da solo.
+# "Revoca l'accesso a un programma" nella pagina del TAK Server; disinstallando l'Hub si toglie da solo.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}" "${TAKIT_SEGRETI:?}" "${TAKIT_DOMINIO:?}"
 QUI=$(cd "$(dirname "$0")" && pwd)
@@ -139,5 +139,5 @@ echo "== In breve"
 echo "✔ L'Hub di ICARO è collegato al TAK Server e ascolta $DOVE. Certificato valido fino al $(scadenza "$CERTIFICATI/client.pem")."
 echo "✔ Nel TAK Server il programma \"$NOME\" legge soltanto (non scrive) e non è amministratore."
 echo "! Quello che arriva in questi canali è visibile a chiunque acceda a ICARO Web, di qualunque agenzia."
-echo "  Ripremendo il pulsante si cambiano i canali; \"Togli l'accesso a un programma\" (pagina del TAK Server) lo esclude."
+echo "  Premendo di nuovo il pulsante si cambiano i canali; \"Revoca l'accesso a un programma\" (pagina del TAK Server) lo esclude."
 exit 0

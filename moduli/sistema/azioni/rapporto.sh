@@ -41,7 +41,7 @@ ACCESO_DA=${TAKIT_ACCESO_DA:-$(cut -d. -f1 /proc/uptime 2>/dev/null)}
 case "$ACCESO_DA" in ''|*[!0-9]*) ACCESO_DA=999999 ;; esac
 APPENA_PARTITO=""
 if [ "$ACCESO_DA" -lt 600 ]; then
-  APPENA_PARTITO="Il server e' acceso da $((ACCESO_DA / 60)) minuti: carico, memoria e risposte dei moduli sono ancora quelli dell'avvio (un modulo puo' risultare chiuso solo perche' non ha finito di partire). Per giudicare come lavora, rifai il rapporto quando e' acceso da almeno dieci minuti."
+  APPENA_PARTITO="Il server e' acceso da $((ACCESO_DA / 60)) minuti: carico, memoria e risposte dei moduli sono ancora quelli dell'avvio (un modulo puo' risultare chiuso solo perche' non ha finito di partire). Per giudicare come lavora, ripetere il rapporto quando e' acceso da almeno dieci minuti."
   printf '\n--- ATTENZIONE: server appena partito\n%s\n' "$APPENA_PARTITO" >> "$R"
 fi
 prova "processori" 5 nproc
@@ -178,7 +178,7 @@ prova "stato" 20 "$D" ps -a --format 'table {{.Names}}\t{{.Status}}'
 prova "riavvii, memoria, indirizzi" 30 bash -c '
   for c in $("$0" ps -aq); do
     "$0" inspect -f "{{.Name}} riavvii={{.RestartCount}} fermato-per-memoria={{.State.OOMKilled}} partito={{.State.StartedAt}} indirizzo={{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}" "$c"
-  done' "$D"
+  done | sed -E "s/indirizzo=(invalid IP)? *$/indirizzo=nessuno (rete del server, o contenitore fermo)/"' "$D"
 prova "consumo" 40 "$D" stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}'
 
 sezione "Login (Authentik)"
@@ -323,10 +323,49 @@ for pezzo in testo.split("@@@ PROCESSO ")[1:]:
     if len(scelti) > 14:
         print(f"\n(e altri {len(scelti) - 14} fili simili)")
 PY
+# (14/12/2026) Sulla porta dei telefoni (8089), aperta su internet, arrivano di continuo collegamenti di programmi che
+# esplorano la rete: il TAK Server li respinge perche' non hanno un certificato valido, e ognuno lascia una riga di
+# errore. Nel rapporto di takit lab del 14/12 erano 40 righe su 45 e coprivano le altre. Qui si contano per indirizzo:
+# un telefono dell'organizzazione nell'elenco avrebbe un problema di certificato. Le altre righe restano com'erano.
+REGISTRO_TAK=$(cat <<'PY'
+import collections, re, sys
+modo, percorso = sys.argv[1], sys.argv[2]
+try:
+    with open(percorso, encoding="utf-8", errors="replace") as f:
+        righe = f.read().splitlines()[-4000:]
+except OSError as e:
+    print("illeggibile: " + (e.strerror or str(e)))
+    raise SystemExit(0)
+respinto = re.compile(r"(NotSslRecordException|SslHandshakeException|SSLHandshakeException).*Certificate error: peer not ver")
+indirizzo = re.compile(r"Remote address: ([0-9A-Fa-f.:]+)")
+respinti, altre = collections.Counter(), []
+for riga in righe:
+    if respinto.search(riga):
+        m = indirizzo.search(riga)
+        respinti[m.group(1) if m else "?"] += 1
+    else:
+        altre.append(riga)
+if modo == "errori":
+    altre = [r for r in altre if re.search(r"error|exception|warn|ldap|refused|timed out", r, re.I)][-45:]
+else:
+    altre = altre[-25:]
+for riga in altre:
+    print(riga)
+if respinti:
+    elenco = ", ".join(f"{a} ({n})" for a, n in respinti.most_common(8))
+    if len(respinti) > 8:
+        elenco += f" e altri {len(respinti) - 8}"
+    print(f"(tolte {sum(respinti.values())} righe di collegamenti respinti senza un certificato valido, da "
+          f"{len(respinti)} indirizzi: {elenco}. Su una porta aperta su internet sono normali; un telefono "
+          "dell'organizzazione in questo elenco avrebbe un problema di certificato)")
+if modo == "errori":
+    print("(fine elenco)")
+PY
+)
 for registro in takserver-api.log takserver-messaging.log takserver-config.log; do
   if [ -s "$TAK/logs/$registro" ]; then
-    prova "$registro: errori e avvisi recenti" 30 bash -c 'tail -n 4000 "$0" | grep -i -E "error|exception|warn|ldap|refused|timed out" | tail -n 45; echo "(fine elenco)"' "$TAK/logs/$registro"
-    prova "$registro: ultime righe" 20 tail -n 25 "$TAK/logs/$registro"
+    prova "$registro: errori e avvisi recenti" 30 python3 -I -c "$REGISTRO_TAK" errori "$TAK/logs/$registro"
+    prova "$registro: ultime righe" 20 python3 -I -c "$REGISTRO_TAK" ultime "$TAK/logs/$registro"
   fi
 done
 prova "i suoi registri" 10 bash -c 'ls -la --time-style=long-iso "$0" | cut -c1-160' "$TAK/logs"
@@ -364,7 +403,7 @@ prova "database del TAK Server: il registro di PostgreSQL (ultime righe)" 30 "$D
 # Quando PostgreSQL non parte lo script scrive due righe ogni due secondi ("postgres server is not ready", "no response"):
 # si contano e si tolgono, altrimenti in mezz'ora coprono il motivo. Due giorni di registro, con l'ora di ogni riga.
 prova "database del TAK Server: quante volte ha scritto che PostgreSQL non e' pronto (ultime 48 ore)" 40 bash -c \
-  '"$0" logs --since 48h "$1" 2>&1 | grep -c -E "not ready|no response"' "$D" "$DB_TAK"
+  '"$0" logs --since 48h "$1" 2>&1 | grep -c -E "not ready|no response" || true' "$D" "$DB_TAK"
 prova "database del TAK Server: registro, errori e avvii (ultime 48 ore)" 40 bash -c \
   '"$0" logs --since 48h --timestamps "$1" 2>&1 | grep -v -E "not ready|no response" | grep -i -E "fatal|panic|error|could not|lock file|recovery|shut ?down|starting|ready to accept|invalid|denied|no space|terminat|abort" | tail -n 50; echo "(fine elenco)"' "$D" "$DB_TAK"
 prova "database del TAK Server: registro, ultime righe" 40 bash -c \
@@ -389,6 +428,23 @@ sezione "Portale e ingresso"
 prova "registro del portale (ultime righe)" 20 "$D" logs --tail 60 "$PORTALE"
 prova "registro del lavoratore del portale (ultime righe)" 20 "$D" logs --tail 40 takit-portale-lavoratore-1
 prova "registro dell'ingresso (ultime righe)" 20 "$D" logs --tail 15 takit-ingresso-1
+
+# (14/12/2026) Fino alla 2.6.1 il rapporto non diceva nulla dell'Hub di ICARO (rapporto di takit lab del 14/12). Se e'
+# installato: il controllo del suo pulsante "Controlla l'Hub di ICARO", che non cambia nulla, e gli errori recenti dei
+# suoi contenitori. I registri completi sono nella "Diagnosi per il gestore di ICARO", che va al gestore.
+HUB_ICARO=$("$D" ps -a --format '{{.Names}}' 2>/dev/null | grep '^takit-hub-icaro-' | sort)
+if [ -n "$HUB_ICARO" ]; then
+  sezione "Hub di ICARO"
+  if [ -f "$MODULI/hub-icaro/azioni/controlla.sh" ]; then
+    # la pagina e' quella del modulo Sistema, che lancia il rapporto: al controllo dell'Hub non va passata
+    prova "il risultato di \"Controlla l'Hub di ICARO\"" 120 env -u TAKIT_PAGINA TAKIT_MODULO=hub-icaro \
+      bash "$MODULI/hub-icaro/azioni/controlla.sh"
+  fi
+  for contenitore in $HUB_ICARO; do
+    prova "$contenitore: errori e avvisi (ultime 24 ore)" 30 bash -c \
+      '"$0" logs --since 24h --timestamps "$1" 2>&1 | grep -i -E "error|exception|warn|denied|fatal|panic|killed|refused|timed? ?out" | tail -n 25; echo "(fine elenco)"' "$D" "$contenitore"
+  done
+fi
 
 # Via tutto quello che e' segreto: i valori del file dei segreti e cio' che somiglia a una password o a una chiave.
 if ! python3 -I - "$R" "$TAKIT_SEGRETI" "$TAKIT_CONSEGNA" <<'PY'

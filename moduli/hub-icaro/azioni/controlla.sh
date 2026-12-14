@@ -45,7 +45,7 @@ PY
 case "$tak" in
   COLLEGATO)
     if [ -n "$tolto" ]; then
-      echo "  ! collegato al TAK Server, ma senza canali: l'accesso è stato tolto dalla pagina del TAK Server"
+      echo "  ! collegato al TAK Server, ma senza canali: l'accesso è stato revocato dalla pagina del TAK Server"
     else
       echo "  ✔ collegato al TAK Server${canali:+ nei canali $canali} ($verso): ICARO Web mostra quello che vi arriva"
       [ "$verso" = "scrive e legge" ] && echo "    ! scrive anche: per tornare alla sola lettura, premere di nuovo \"Certificato TAK dell'Hub\""

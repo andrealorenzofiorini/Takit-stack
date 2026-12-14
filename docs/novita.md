@@ -12,6 +12,21 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.6.2 (14/12/2026)
+
+- Il risultato di "Certificato TAK dell'Hub" cita il pulsante della pagina del TAK Server con il nome attuale,
+  "Revoca l'accesso a un programma". Il controllo della sorveglianza sul codice dal telefono si chiama "Codice dal
+  telefono per gli amministratori". Allineati altri testi: pagina del login, "Libera spazio sul disco", domanda sul
+  ruolo nell'installazione dell'Hub di ICARO.
+- "Prepara un rapporto per l'assistenza":
+  - i collegamenti respinti sulla porta dei telefoni (programmi che esplorano internet, senza un certificato valido)
+    non coprono più gli altri errori del TAK Server: vengono contati, per indirizzo, in una riga;
+  - con l'Hub di ICARO installato c'è una sezione dedicata: il risultato di "Controlla l'Hub di ICARO" e gli errori
+    recenti dei suoi contenitori;
+  - un contenitore senza indirizzo proprio è indicato come "nessuno" invece di "invalid IP"; un conteggio a zero non
+    è più segnalato come errore.
+- Con l'aggiornamento riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
+
 ## 2.6.1 (14/12/2026)
 
 - "Hub di ICARO": le cartelle di carte e meteo diventano leggibili anche dal programma che serve le pagine di ICARO.

@@ -20,10 +20,10 @@ echo "== Spazio sul disco"
 echo "  prima: pieno al ${pc:-?}%"
 if [ "${pc:-0}" -ge 80 ]; then
   echo "  rimozione di tutti i residui della costruzione delle immagini..."
-  "$D" builder prune -af >/dev/null 2>&1 || echo "  (Docker non ha tolto gli avanzi delle costruzioni)"
+  "$D" builder prune -af >/dev/null 2>&1 || echo "  (Docker non ha rimosso i residui della costruzione delle immagini)"
 else
   echo "  rimozione dei residui della costruzione piu' vecchi di sette giorni..."
-  "$D" builder prune -af --filter until=168h >/dev/null 2>&1 || echo "  (Docker non ha tolto gli avanzi delle costruzioni)"
+  "$D" builder prune -af --filter until=168h >/dev/null 2>&1 || echo "  (Docker non ha rimosso i residui della costruzione delle immagini)"
 fi
 echo "  rimozione delle immagini rimaste senza nome..."
 "$D" image prune -f >/dev/null 2>&1 || true

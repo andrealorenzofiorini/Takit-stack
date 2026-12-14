@@ -43,14 +43,24 @@ class Rapporto(unittest.TestCase):
         with open(os.path.join(tak, "logs", "takserver-api.log"), "w") as f:
             f.write("riga normale\nERROR exception connecting to LDAP con segreto-dei-certificati\n")
 
-    def scrivi_docker(self, rotto=False):
+    def scrivi_docker(self, rotto=False, hub=False):
+        # con hub=True ci sono anche i contenitori dell'Hub di ICARO: uno sta sulla rete del server, e Docker al posto
+        # del suo indirizzo scrive "invalid IP" (rapporto di takit lab del 14/12/2026)
+        elenco = "echo abc123; echo def456" if hub else "echo abc123"
+        nomi = ("printf '%s\\n' takit-nucleo-tak-server-1 takit-hub-icaro-db-1 takit-hub-icaro-api-1" if hub
+                else 'echo "takit-nucleo-tak-server-1 Up 2 hours"')
         with open(self.docker, "w") as f:
             f.write("#!/bin/bash\nexit 1\n" if rotto else f"""#!/bin/bash
 case "$1" in
-  ps) if [ "$2" = "-aq" ]; then echo abc123; else echo "takit-nucleo-tak-server-1 Up 2 hours"; fi ;;
-  inspect) echo "/takit-nucleo-tak-server-1 riavvii=3 fermato-per-memoria=true indirizzo=172.18.0.4" ;;
+  ps) if [ "$2" = "-aq" ]; then {elenco}; else {nomi}; fi ;;
+  inspect) if [ "$4" = def456 ]; then echo "/takit-hub-icaro-api-1 riavvii=0 fermato-per-memoria=false indirizzo=invalid IP "
+           else echo "/takit-nucleo-tak-server-1 riavvii=3 fermato-per-memoria=true indirizzo=172.18.0.4"; fi ;;
   stats) echo "takit-nucleo-tak-server-1 3% 3.1GiB / 7.6GiB" ;;
-  logs) echo "registro: chiave-del-login"; echo 'password="pippo-123456" Authorization: Bearer abcdefghij0123456789'
+  logs) case "$*" in
+          *takit-hub-icaro-api-1) echo "2026-12-14T21:00:00Z ERROR geocoder: timeout dopo 10 s"
+                                  echo "2026-12-14T21:00:01Z GET /api/health 200"; exit 0 ;;
+        esac
+        echo "registro: chiave-del-login"; echo 'password="pippo-123456" Authorization: Bearer abcdefghij0123456789'
         echo 'db_pass=zucca-987654 PASSWORDS: rapa-987654 passcode: cece-987654 keystorePass="fava-987654" PGPASSWORD=orzo-987654' ;;
   exec) case "$*" in
           *Thread.print*) printf '{FILI}' ;;
@@ -98,7 +108,7 @@ exit 0
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         frase = "Il server e' acceso da 1 minuti: carico, memoria e risposte dei moduli sono ancora quelli dell'avvio"
         self.assertIn("! " + frase, r.stdout)
-        self.assertIn("rifai il rapporto quando e' acceso da almeno dieci minuti", r.stdout)
+        self.assertIn("ripetere il rapporto quando e' acceso da almeno dieci minuti", r.stdout)
         testo = self.rapporto()
         self.assertIn("--- ATTENZIONE: server appena partito\n" + frase, testo)
         self.assertLess(testo.index("server appena partito"), testo.index("======== Memoria e disco"))
@@ -199,6 +209,62 @@ exit 0
         self.assertNotIn("riga normale\nERROR SchemaManager", testo)
         self.assertIn("takserver-aggiornamento.log: ultime righe\n#9 naming to", testo)
         self.assertNotIn("pacchetto di prima, tenuto", testo)
+
+    def test_i_collegamenti_respinti_sulla_porta_dei_telefoni_si_contano(self):
+        """(14/12/2026) Nel rapporto di takit lab 40 delle 45 righe di errore del registro dei messaggi erano collegamenti
+        di programmi che esplorano internet, respinti perche' senza certificato: coprivano le altre. Ora si contano per
+        indirizzo, e le altre righe restano. Anche una riga tagliata a meta' si riconosce."""
+        respinto = ("2026-12-14-17:00:24.166 [epollEventLoopGroup-4-16] ERROR c.b.m.n.n.h.NioNettyHandlerBase - NioNettyServerHandler "
+                    "error. Cause: io.netty.handler.ssl.NotSslRecordException: not an SSL/TLS record. Additional info: Remote "
+                    "address: {}; Remote port: 42142; Local port: 8089; Certificate error: peer not verified; ")
+        stretta = ("2026-12-14-17:00:24.666 [epollEventLoopGroup-4-7] ERROR c.b.m.n.n.h.NioNettyHandlerBase - NioNettyServerHandler "
+                   "error. Cause: io.netty.handler.ssl.ReferenceCountedOpenSslEngine$OpenSslHandshakeException: error:100000c0:SSL "
+                   "routines:OPENSSL_internal:PEER_DID_NOT_RETURN_A_CERTIFICATE. Additional info: Remote address: 43.165.62.54; "
+                   "Remote port: 42168; Local port: 8089; Certificate error: peer not ver")
+        telefono = ("2026-12-14-21:19:09.742 [epollEventLoopGroup-4-9] ERROR c.b.m.n.n.h.NioNettyHandlerBase - NioNettyServerHandler "
+                    "error. Cause: recvAddress(..) failed with error(-104): Connection reset by peer. Additional info: Remote "
+                    "address: 2.196.93.225; Remote port: 21200; Local port: 8089; Peer certificate Subject DN: CN=prova; ")
+        iscritto = "2026-12-14-21:22:26.653 [epollEventLoopGroup-4-14] INFO c.b.m.s.DistributedSubscriptionManager - Added Subscription"
+        tak = os.path.join(self.base, "dati", "nucleo-tak", "pacchetto-aperto", "tak", "logs")
+        with open(os.path.join(tak, "takserver-messaging.log"), "w") as f:
+            f.write("\n".join([respinto.format("43.165.62.54"), stretta, respinto.format("193.176.31.199"), telefono, iscritto]) + "\n")
+        self.scrivi_docker()
+        r = self.lancia()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        testo = self.rapporto()
+        riassunto = ("(tolte 3 righe di collegamenti respinti senza un certificato valido, da 2 indirizzi: 43.165.62.54 (2), "
+                     "193.176.31.199 (1). Su una porta aperta su internet sono normali; un telefono dell'organizzazione in "
+                     "questo elenco avrebbe un problema di certificato)")
+        errori = testo.split("--- takserver-messaging.log: errori e avvisi recenti\n")[1].split("\n---")[0]
+        self.assertEqual(errori, telefono + "\n" + riassunto + "\n(fine elenco)\n")
+        ultime = testo.split("--- takserver-messaging.log: ultime righe\n")[1].split("\n---")[0]
+        self.assertEqual(ultime, telefono + "\n" + iscritto + "\n" + riassunto + "\n")
+        # gli altri registri, senza collegamenti respinti, non hanno il riassunto
+        api = testo.split("--- takserver-api.log: errori e avvisi recenti\n")[1].split("\n---")[0]
+        self.assertEqual(api, "ERROR exception connecting to LDAP con •••\n(fine elenco)\n")
+        # un conteggio a zero non e' un errore (fino alla 2.6.1: "0" e poi "finito con codice 1")
+        conta = testo.split("PostgreSQL non e' pronto (ultime 48 ore)\n")[1].split("\n---")[0]
+        self.assertEqual(conta, "0\n")
+
+    def test_l_hub_di_icaro_ha_la_sua_sezione(self):
+        """(14/12/2026) Fino alla 2.6.1 il rapporto non diceva nulla dell'Hub di ICARO. Se c'e': il controllo del suo pulsante e
+        gli errori recenti di ogni contenitore. Senza Hub la sezione non c'e' (le prove sopra)."""
+        self.scrivi_docker(hub=True)
+        r = self.lancia()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        testo = self.rapporto()
+        hub = testo.split("\n======== Hub di ICARO\n")[1]
+        controllo = hub.split("--- il risultato di \"Controlla l'Hub di ICARO\"\n")[1].split("\n---")[0]
+        self.assertIn("== Hub di ICARO\nERRORE: l'Hub non risponde.", controllo)          # qui non c'e' un Hub che risponde
+        self.assertIn("(finito con codice 1 dopo", controllo)
+        self.assertIn("--- takit-hub-icaro-api-1: errori e avvisi (ultime 24 ore)\n"
+                      "2026-12-14T21:00:00Z ERROR geocoder: timeout dopo 10 s\n(fine elenco)\n", hub)
+        self.assertNotIn("GET /api/health 200", hub)
+        self.assertLess(hub.index("takit-hub-icaro-api-1:"), hub.index("takit-hub-icaro-db-1:"))
+        # un contenitore senza indirizzo proprio non e' un errore: il rapporto lo dice a parole
+        self.assertIn("/takit-hub-icaro-api-1 riavvii=0 fermato-per-memoria=false indirizzo=nessuno (rete del server, o contenitore fermo)",
+                      testo)
+        self.assertNotIn("invalid IP", testo)
 
 
 if __name__ == "__main__":

@@ -2647,3 +2647,49 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
 - **2.6.1 in main** (14/12/2026, 15:58, Andrea: "Pubblica"). `main` era alla 2.6.0: nessuna unione da rifare. Prove:
   tutte quelle su GitHub (1412); al banco quelle dell'Hub e dei testi. Cambia `prepara.sh` dell'Hub: dopo l'aggiornamento
   si reinstalla da solo e le cartelle di carte e meteo diventano 755. Il TAK Server non riparte.
+
+**Rapporto di takit lab del 14/12/2026 e quattro difetti dello stack (14/12/2026, `2.6.2`, ramo `rapporto-14-12`).**
+
+- 22:25, Andrea allega un rapporto per l'assistenza di takit lab (stack 2.6.1, preso alle 21:25 UTC), poi: "ho fatto
+  questo rapporto per un controllo generale". Il server è sano: 15 contenitori accesi, nessun riavvio, nessuna chiusura
+  per memoria; disco al 30%, 10 GB di memoria liberi su 16; aggiornamento alla 2.6.1 riuscito; collaudo delle 06:10
+  superato (13 su 13); il portale raggiunge il TAK Server in tutti e 7 i modi. Per un controllo generale il pulsante
+  giusto è "Esegui il collaudo del server" (moduli, un backup fatto e verificato, scadenze dei certificati, tutti i
+  controlli della sorveglianza); il rapporto serve quando qualcosa non va.
+- Da fare per Andrea: un amministratore è senza codice dal telefono da sabato sera (avviso della sorveglianza); si
+  risolve con un accesso con quel nome, che fa configurare il codice. Da decidere: il certificato TAK dell'Hub di ICARO
+  (06:15) ascolta il canale "CNSAS - VA", e quello che vi arriva lo vede ogni utente di ICARO Web, di qualunque agenzia;
+  in alternativa un gruppo dedicato nel portale e di nuovo "Certificato TAK dell'Hub". Da tenere d'occhio: l'API di
+  ICARO usa 1,46 dei suoi 2 GB.
+- Normali: i collegamenti respinti sulla 8089 (programmi che esplorano internet); un telefono scollegato per tre
+  minuti; un errore isolato del portale nell'elenco dei certificati; due contenitori fermi di metà novembre con nomi
+  casuali, che non sono dello stack. L'ingresso è ripartito alle 21:40 con l'aggiornamento alla 2.6.1: ogni
+  installazione o reinstallazione di un modulo lo riavvia (`ricarica_ingresso()` in `motore.py`), e la nota della 2.6.1
+  ("Per il resto riparte solo la console") non lo diceva.
+- 22:47, Andrea: "vai" (alla domanda "Correggo i quattro piccoli difetti dello stack nella 2.6.2? Riparte solo la
+  console."). Le correzioni:
+  1. "Certificato TAK dell'Hub" citava il pulsante con il nome di prima del 13/12/2026, "Togli l'accesso a un
+     programma": il testo era stato scritto da un'altra parte dello stack mentre i pulsanti cambiavano nome. Ora
+     "Revoca l'accesso a un programma"; "Controlla l'Hub di ICARO" dice "revocato". `prova_testi` controlla che nessun
+     testo citi un pulsante con il nome di prima (`VECCHI_NOMI`).
+  2. "chi amministra" restava nel nome del controllo della sorveglianza, nell'intestazione di `codice.py` e nella
+     descrizione di "Riattiva il codice per gli amministratori": ora "gli amministratori", e `prova_testi` lo cerca.
+     Restano i testi che il motore scrive nella configurazione del login ("takit - codice per chi amministra"):
+     cambiarli fa riscrivere quei file su ogni server (`NEI_FILE_GENERATI`; `testi.md`, "Eccezioni"). La sorveglianza
+     ricorda il controllo con la chiave `codice`, non con il nome: il nome nuovo non manda avvisi nuovi.
+  3. Il rapporto scriveva "(finito con codice 1…)" dopo un conteggio a zero (`grep -c` esce con 1 quando non trova
+     nulla): non più. "indirizzo=invalid IP", che Docker scrive per i contenitori sulla rete del server o fermi, diventa
+     "nessuno (rete del server, o contenitore fermo)". "rifai il rapporto" diventa "ripetere il rapporto".
+  4. Nel registro dei messaggi del TAK Server 40 righe di errore su 45 erano collegamenti respinti sulla 8089
+     (`NotSslRecordException` o `OpenSslHandshakeException` con "Certificate error: peer not verified", anche tagliate
+     a 400 caratteri) e coprivano le altre: ora si contano per indirizzo in una riga in fondo, e le altre righe restano,
+     comprese quelle con il certificato di un telefono ("Peer certificate Subject DN"). Il rapporto non diceva nulla
+     dell'Hub di ICARO: ora, se è installato, ha una sezione con il risultato di "Controlla l'Hub di ICARO" (lanciato
+     senza `TAKIT_PAGINA`, che nel rapporto è quella del modulo Sistema) e gli errori delle ultime 24 ore di ogni suo
+     contenitore.
+  Altri testi allineati: "Libera spazio sul disco" ("Docker non ha rimosso i residui della costruzione delle
+  immagini") e la domanda sul ruolo nell'installazione dell'Hub di ICARO ("Ruolo in ICARO degli utenti non
+  amministratori"), che sta in `modulo.json` e non in `servizi/`: nessun modulo si reinstalla.
+- **2.6.2 in main** (14/12/2026, Andrea: "vai"). `main` era alla 2.6.1: nessuna unione da rifare. Prove al banco:
+  1416, tutte passate (6 saltate). Riparte solo la console; nessun modulo si reinstalla, quindi nemmeno l'ingresso
+  riparte. Il TAK Server non riparte.

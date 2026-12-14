@@ -40,7 +40,7 @@
      "file": "azioni/spegni-codice.sh", "argomenti": [],
      "conferma": "Disattivare il codice per gli amministratori? Fino alla riattivazione, per entrare nella console può bastare la password."},
     {"id": "riaccendi-codice", "nome": "Riattiva il codice per gli amministratori",
-     "descrizione": "Chi amministra dà di nuovo, oltre alla password, il codice dal telefono. Chi non l'ha ancora configurato lo fa al prossimo accesso.",
+     "descrizione": "Gli amministratori inseriscono di nuovo, oltre alla password, il codice dal telefono. Chi non l'ha ancora configurato lo configura al prossimo accesso.",
      "file": "azioni/riaccendi-codice.sh", "argomenti": []}
   ],
   "versione": {"variabile": "IDENTITA_VERSIONE", "provata": "2026.8.6", "novita": {"github": "goauthentik/authentik", "togli": "version/", "passo": 2},

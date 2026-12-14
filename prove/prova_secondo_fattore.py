@@ -215,7 +215,7 @@ class IPulsanti(Banco):
         r, uscita = self.premi("racconta")
         self.assertEqual(r, 0)
         self.assertEqual(uscita.splitlines(), [
-            "== Codice per chi amministra",
+            "== Codice per gli amministratori",
             "✔ gli amministratori inseriscono, oltre alla password, un codice dal telefono (secondo fattore)",
             "✔ akadmin: ha il codice",
             "! andrea: non ancora. Al prossimo accesso il login lo farà configurare: serve " + codice.APP,

@@ -275,7 +275,7 @@ server è il modo più rapido per restarne chiusi fuori.
 | Aggiornamenti di sicurezza del sistema | se il sistema non li installa da solo, o se aspettano da più di tre giorni |
 | File con i segreti | se il file dei segreti o quello dell'impianto si possono leggere da qualunque utente (errore) |
 | Porte aperte verso internet | se il server ascolta da qualunque indirizzo su porte che le schede dei moduli accesi non prevedono |
-| Codice dal telefono per chi amministra | se da più di un giorno qualcuno amministra senza aver configurato il codice (il login lo fa configurare al primo accesso: finché uno non entra ha solo la password, e per chi amministra i tentativi non hanno limite), o se il codice è rimasto spento dopo un guasto |
+| Codice dal telefono per gli amministratori | se da più di un giorno qualcuno amministra senza aver configurato il codice (il login lo fa configurare al primo accesso: finché uno non entra ha solo la password, e per chi amministra i tentativi non hanno limite), o se il codice è rimasto spento dopo un guasto |
 
 **Ogni notte**: scadenze dei certificati, certificato pubblico, e "Controlla il database del TAK Server"
 (grandezza: avviso a 25 GB, errore a 40; pulizia ordinaria sopra un milione di righe cancellate da ripulire).
@@ -1520,3 +1520,12 @@ o ripartiti, pacchetti del sistema installati o aggiornati (anche quelli che Ubu
 (impianto, segreti, Caddyfile, `CoreConfig.xml`, `fed-truststore.jks`, ssh, chiavi, fail2ban): dei file solo
 quando, mai il contenuto. Il 20/11 "dopo l'ultimo aggiornamento succede questo" si è capito mettendo in fila proprio
 queste cose.
+
+Dalla 2.6.2 (14/12/2026):
+
+- nei registri del TAK Server i collegamenti respinti sulla porta dei telefoni (programmi che esplorano internet,
+  senza un certificato valido) non si elencano più uno per uno: si contano per indirizzo in una riga in fondo. Un
+  indirizzo che è di un telefono dell'organizzazione vuol dire che quel telefono ha un problema di certificato;
+- se l'Hub di ICARO è installato c'è la sezione "Hub di ICARO": il risultato di "Controlla l'Hub di ICARO" e gli
+  errori delle ultime 24 ore di ogni suo contenitore. I registri completi per il gestore di ICARO restano nella
+  "Diagnosi per il gestore di ICARO".
