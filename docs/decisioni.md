@@ -2613,3 +2613,11 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
   del canale quello che scrive un certificato in sola scrittura.
 - Da fare dopo, fuori dallo stack: gli elenchi dei nominativi li raccoglie Andrea dalle organizzazioni; nell'app di
   ICARO e in ICARO Web serve un modo per mostrare e nascondere un canale (da chiedere al gestore di ICARO).
+- **2.6.0 in main** (14/12/2026, 06:38, Andrea alle 06:24: "Pubblica entrambi"). Prima aprs2tak: ramo `prima-versione`,
+  prove su GitHub con Python 3.10 e 3.13 passate, poi `main`: release v1.0.0 con `aprs2tak.py` identico a quello
+  costruito in sessione (impronta `34f0afab…`, la stessa di `servizi/versioni-provate.txt`), scaricato dalla release vera
+  e installato con `servizi/installa.py` in una cartella di prova ("è quello provato con lo stack"). Poi lo stack:
+  `main` era passato alla 2.5.9 (Hub di ICARO), ramo riportato in cima con conflitti solo in novità, diario e numero di
+  versione. Prove: tutte quelle su GitHub (3.10 e 3.12); al banco 1411, una sola non passa ed è quella del collaudo
+  che non passa nemmeno con `main` sulla stessa macchina. Riparte solo la console; il TAK Server non riparte. Il modulo
+  si installa da "Moduli aggiuntivi"; i passi per la prova sono in `laboratorio.md`.
