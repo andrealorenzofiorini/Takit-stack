@@ -89,7 +89,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.6.2"
+VERSIONE = "2.7.0"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -806,6 +806,9 @@ def genera_stato(imp: Impianto) -> dict:
             "dati": [d["nome"] for d in m["dati"]], "segreti": len(m["segreti"]),
             "azioni": [{"id": a["id"], "nome": a["nome"], "descrizione": a["descrizione"],
                         "evidenza": bool(a.get("evidenza")), "conferma": a.get("conferma") or "",
+                        # (formato 19) il nome corto e la riga sotto: sul telefono, le tessere in cima alla pagina
+                        "scorciatoia": a["scorciatoia"] if controlla.almeno(m, 19) and isinstance(a.get("scorciatoia"), dict)
+                                       else None,
                         "chiede": campi_di(mid, m, a),
                         "consegna": consegna_di(m, a, imp.dominio), "ogni_notte": ogni_notte(m, a),
                         "riceve": riceve_di(m, a),

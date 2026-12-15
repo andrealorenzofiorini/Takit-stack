@@ -112,7 +112,7 @@ class Formato11(unittest.TestCase):
 
     def test_un_pulsante_puo_ricevere_un_file_e_consegnarne_uno_grande_con_il_nome_scelto(self):
         self.assertEqual(self.errori(), [])
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (18, 18))
+        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (19, 19))
 
     def test_prima_del_formato_11_non_si_puo(self):
         errori = self.errori(formato=10)
@@ -150,7 +150,7 @@ class Formato11(unittest.TestCase):
         s = controlla.carica(RADICE, [])
         self.assertEqual(s.errori, [])
         backup = {a["id"]: a for a in s.moduli["copie"]["azioni"]}
-        self.assertEqual(s.moduli["copie"]["formato"], 15)
+        self.assertEqual(s.moduli["copie"]["formato"], 19)   # (15/12/2026) le scorciatoie del telefono
         self.assertEqual(backup["scarica"]["consegna"], {"nome": "takit-*.tar.gz.gpg", "descrizione": backup["scarica"]["consegna"]["descrizione"],
                                                          "minuti": 60, "massimo_mb": 20480})
         self.assertEqual([x["id"] for x in backup["scarica"]["chiede"]], ["quale"])

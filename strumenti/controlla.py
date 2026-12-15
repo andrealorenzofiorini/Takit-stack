@@ -25,8 +25,8 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 18               # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 19               # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19)  # i formati che si leggono: le schede dei formati vecchi restano valide
 # dal formato 12 (21/11/2026) i servizi di un modulo possono dire in quali file scrivono i loro registri, oltre a quello
 # che mostrano Docker o systemd ("servizi.registri": file dentro la cartella dei dati del modulo, anche con * e ?). Li
 # legge "Mostra solo gli errori": il TAK Server scrive i suoi errori nei file, non nell'uscita del contenitore, e senza
@@ -123,6 +123,13 @@ CHIAVI_AZIONE_FORMATO_11 = ("riceve",)
 # dal formato 15 un pulsante puo' dire di essere una prova del modulo ("collaudo": true): non chiede niente e non cambia
 # niente di importante. Il collaudo del server (pagina Sistema) li preme tutti in fila e ne fa un risultato solo.
 CHIAVI_AZIONE_FORMATO_15 = ("collaudo",)
+# dal formato 19 (15/12/2026) un pulsante puo' avere una scorciatoia: un nome corto e una riga sotto ("Nuovo
+# certificato", "per un programma"). Sul telefono la pagina del modulo mette in cima, in quattro tessere, i pulsanti
+# che ne hanno una: quelli che si usano di piu'. Al massimo quattro per modulo.
+CHIAVI_AZIONE_FORMATO_19 = ("scorciatoia",)
+CHIAVI_SCORCIATOIA = ("nome", "sotto")
+SCORCIATOIE_MASSIME = 4
+SCORCIATOIA_NOME_MASSIMO, SCORCIATOIA_SOTTO_MASSIMO = 22, 24
 CHIAVI_RICEVE = ("nome", "prefisso", "estensione", "massimo_mb")
 RE_ESTENSIONE = re.compile(r"^(\.[a-z0-9]{1,8}){1,3}$")
 MB_MASSIMI = 20480       # un file che si carica o si scarica dalla console: al massimo 20 GB (un backup grande)
@@ -419,8 +426,10 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
         errori.append(f"{dove}: troppe azioni (al massimo {AZIONI_MASSIME})")
     permesse = (CHIAVI_AZIONE + (CHIAVI_AZIONE_FORMATO_4 if almeno(m, 4) else ())
                 + (CHIAVI_AZIONE_FORMATO_9 if almeno(m, 9) else ()) + (CHIAVI_AZIONE_FORMATO_11 if almeno(m, 11) else ())
-                + (CHIAVI_AZIONE_FORMATO_15 if almeno(m, 15) else ()))
+                + (CHIAVI_AZIONE_FORMATO_15 if almeno(m, 15) else ()) + (CHIAVI_AZIONE_FORMATO_19 if almeno(m, 19) else ()))
     visti = set()
+    if sum(1 for a in azioni if isinstance(a, dict) and "scorciatoia" in a) > SCORCIATOIE_MASSIME:
+        errori.append(f"{dove}: al massimo {SCORCIATOIE_MASSIME} azioni con 'scorciatoia' (sul telefono sono le tessere in cima)")
     for i, a in enumerate(azioni):
         qui = f"{dove}: azione {i + 1}"
         if not isinstance(a, dict):
@@ -441,7 +450,8 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
                 dal = (" (c'e' dal formato 4)" if k in CHIAVI_AZIONE_FORMATO_4 else
                        " (c'e' dal formato 9)" if k in CHIAVI_AZIONE_FORMATO_9 else
                        " (c'e' dal formato 11)" if k in CHIAVI_AZIONE_FORMATO_11 else
-                       " (c'e' dal formato 15)" if k in CHIAVI_AZIONE_FORMATO_15 else "")
+                       " (c'e' dal formato 15)" if k in CHIAVI_AZIONE_FORMATO_15 else
+                       " (c'e' dal formato 19)" if k in CHIAVI_AZIONE_FORMATO_19 else "")
                 errori.append(f"{qui}: voce '{k}' non prevista in un'azione{dal}")
         if "minuti_massimi" in a and "minuti_massimi" in permesse:
             minuti = a["minuti_massimi"]
@@ -467,6 +477,14 @@ def controlla_azioni(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> L
             elif any(k in a for k in ("chiede", "consegna", "conferma", "riceve")):
                 errori.append(f"{qui}: un'azione con 'collaudo' non puo' chiedere nulla, consegnare o ricevere un file, "
                               "o volere una conferma")
+        if "scorciatoia" in a and "scorciatoia" in permesse:
+            s = a["scorciatoia"]
+            if (not isinstance(s, dict) or sorted(s) != sorted(CHIAVI_SCORCIATOIA)
+                    or not all(isinstance(s[k], str) and s[k].strip() == s[k] and s[k] for k in CHIAVI_SCORCIATOIA)
+                    or len(s["nome"]) > SCORCIATOIA_NOME_MASSIMO or len(s["sotto"]) > SCORCIATOIA_SOTTO_MASSIMO):
+                errori.append(f"{qui}: 'scorciatoia' e' un oggetto con 'nome' (al massimo {SCORCIATOIA_NOME_MASSIMO} caratteri, "
+                              f"per esempio \"Nuovo certificato\") e 'sotto' (al massimo {SCORCIATOIA_SOTTO_MASSIMO}, per esempio "
+                              "\"per un programma\")")
         if "ogni_notte" in a and "ogni_notte" in permesse:
             # un pulsante che lo stack preme anche da solo: di notte non c'e' nessuno a rispondere
             if a["ogni_notte"] is not True:

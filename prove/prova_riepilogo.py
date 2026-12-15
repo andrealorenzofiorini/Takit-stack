@@ -270,11 +270,13 @@ class FraseECordata(unittest.TestCase):
         nuovo = t[t.index("/* ---- (11/12/2026) Il Riepilogo comincia con una frase"):t.index("/* ---- telefono (e tavoletta in piedi)")]
         self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,6}\b", nuovo), "un colore scritto a mano nel pezzo nuovo")
 
-    def test_sul_telefono_la_cordata_sta_in_piedi(self):
+    def test_sul_telefono_la_cordata_e_una_fila_corta_nel_riquadro_in_cima(self):
+        # (15/12/2026) fino al 14/12 sul telefono stava in piedi, un servizio per riga, sotto la frase: ora e' una fila
+        # da sinistra a destra dentro il riquadro della frase, con i nomi corti (prova_telefono.py)
         tel = self.telefono
-        self.assertIn(".cordata{grid-template-columns:1fr}", tel)
-        self.assertIn(".anello{display:flex;align-items:stretch;justify-content:flex-start;gap:12px;min-height:58px;padding:0}", tel)
-        self.assertIn(".anello.rotta .filo i{width:0;border-top:0;border-left:3px dashed var(--spento)}", tel)
+        self.assertIn(".cordina{display:grid;grid-template-columns:repeat(var(--anelli,5),minmax(0,1fr));", tel)
+        self.assertIn(".nodino .filo i.rotta{height:0;background:none;border-top:3px dashed var(--spento)}", tel)
+        self.assertNotIn(".cordata{grid-template-columns:1fr}", tel)
         # le regole del pezzo nuovo stanno prima di quelle del telefono, che restano le ultime a decidere
         self.assertLess(self.t.index(".cordata{display:grid;"), self.t.index("@media (max-width:899px){"))
 
@@ -399,52 +401,36 @@ class IntestazioneFerma(unittest.TestCase):
 
 
 class Telefono(unittest.TestCase):
-    """Sul telefono la console ha una colonna sola e, dal 12/12/2026, una barra in basso con quattro voci; "Moduli"
-    apre il menu intero: le stesse voci del computer, nello stesso ordine. Fino alla alfa.13 c'era una fila di
-    linguette da far scorrere di lato; fino all'11/12 un cassetto aperto da un pulsante in alto."""
+    """Sul telefono la console ha una colonna sola e, dal 12/12/2026, una barra in basso con quattro voci. Dal
+    15/12/2026 "Moduli" e' una pagina (la ricerca e i moduli in tessere): fino al 14/12 apriva il menu intero, la
+    colonna del computer, che saliva da sotto. Fino alla alfa.13 c'era una fila di linguette da far scorrere di lato;
+    fino all'11/12 un cassetto aperto da un pulsante in alto. Il resto del telefono nuovo sta in prova_telefono.py."""
 
     def setUp(self):
         self.t = pagina()
         self.telefono = self.t.split("@media (max-width:899px){")[1].split("\n}\n")[0]
 
-    def test_le_linguette_non_ci_sono_piu(self):
-        for vecchio in ('id="schede"', "#schede", '"scheda-"+', 'role="tablist"', '"role","tab"'):
+    def test_le_linguette_e_il_menu_che_sale_non_ci_sono_piu(self):
+        for vecchio in ('id="schede"', "#schede", '"scheda-"+', 'role="tablist"', '"role","tab"',
+                        'id="apri-menu"', "apriMenu", "menuAperto", "menu-aperto"):
             self.assertNotIn(vecchio, self.t)
         self.assertEqual(self.t.count("@media (max-width:899px){"), 1)
-
-    def test_il_menu_si_apre_da_un_pulsante_e_dice_in_che_stato_e(self):
-        self.assertIn('<button type="button" id="apri-menu" aria-label="Moduli: apri il menu" aria-controls="lato" aria-expanded="false">', self.t)
-        self.assertIn('<div id="velo" hidden></div>', self.t)
-        a = funzione(self.t, "apriMenu")
-        self.assertIn('document.body.classList.toggle("menu-aperto",aperto);document.getElementById("velo").hidden=!aperto;', a)
-        self.assertIn('b.setAttribute("aria-expanded",aperto?"true":"false");b.setAttribute("aria-label",aperto?"Moduli: chiudi il menu":"Moduli: apri il menu");', a)
-        # sul computer la colonna c'e' sempre: il cassetto non si apre
-        self.assertIn("aperto=aperto&&stretto.matches;", a)
+        # la colonna di sinistra sul telefono non c'e': chi e' entrato, la versione e il tema stanno nella pagina Moduli
+        self.assertIn("#lato{display:none}", self.telefono)
         self.assertIn('const stretto=matchMedia("(max-width:899px)");', self.t)
-
-    def test_chiuso_il_menu_non_si_raggiunge_nemmeno_con_la_tastiera(self):
-        a = funzione(self.t, "apriMenu")
-        self.assertIn("lato.inert=stretto.matches&&!aperto;", a)
-        self.assertIn("transform:translateY(104%);visibility:hidden;", self.telefono)
-        self.assertIn("body.menu-aperto #lato{transform:none;visibility:visible;", self.telefono)
-        # all'apertura il fuoco va sulla voce della pagina in cui si e'; alla chiusura torna sul pulsante
-        self.assertIn("""const qui=lato.querySelector('[aria-current="page"]')||lato.querySelector("button");if(qui)qui.focus();""", a)
-        self.assertIn("else if(fuoco)b.focus();", a)
 
     def test_in_basso_c_e_una_barra_con_le_quattro_pagine_che_servono_di_piu(self):
         # (12/12/2026) Andrea: "procedi con ... il menu in basso per i cellulari"
         t = self.t
         barra = t[t.index('<nav id="barra" aria-label="Pagine principali">'):t.index("</nav>", t.index('<nav id="barra"'))]
         self.assertEqual(re.findall(r"<span>([^<]+)</span>", barra), ["Riepilogo", "Moduli", "Sistema", "Aiuto"])
-        self.assertEqual(re.findall(r'data-va="([a-z]+)"', barra), ["stato", "sistema", "aiuto"])
-        # il nome che legge il lettore di schermo comincia con la scritta che si vede
-        self.assertIn('id="apri-menu" aria-label="Moduli: apri il menu"', barra)
-        # sul computer non c'e'; sul telefono sta in basso, sopra il velo, e tiene conto del bordo dello schermo
+        self.assertEqual(re.findall(r'data-va="([a-z]+)"', barra), ["stato", "moduli", "sistema", "aiuto"])
+        # sul computer non c'e'; sul telefono sta in basso e tiene conto del bordo dello schermo
         self.assertIn("\n#barra{display:none}\n", t)
         self.assertIn("#barra{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:21;padding-bottom:env(safe-area-inset-bottom);", self.telefono)
+        # il velo sta sotto il foglio di un'azione, sopra la barra
         self.assertIn("#velo{position:fixed;inset:0;z-index:19;", t)
-        # il menu sale da sotto e si ferma sopra la barra: "Moduli" resta li' per chiuderlo
-        self.assertIn("#lato{position:fixed;top:auto;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:20;", self.telefono)
+        self.assertIn("#velo{z-index:29}", self.telefono)
         # la pagina non finisce sotto la barra, e nemmeno l'avviso in basso
         self.assertIn("main{padding:14px 14px calc(110px + env(safe-area-inset-bottom));", self.telefono)
         self.assertIn("#avviso-basso{bottom:calc(74px + env(safe-area-inset-bottom))}", self.telefono)
@@ -456,22 +442,16 @@ class Telefono(unittest.TestCase):
         self.assertIn('if(id===scheda)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");', s)
         # una voce che su questo server non ha la sua pagina non si vede
         self.assertIn("b.hidden=!PAGINE_FISSE.includes(id)&&!stato.moduli.some(m=>m.id===id);if(!b.hidden)inBarra.push(id);", s)
-        # "Moduli" vale per tutte le altre pagine
-        self.assertIn('document.getElementById("apri-menu").classList.toggle("qui",!inBarra.includes(scheda));', s)
+        # "Moduli" vale anche per tutte le altre pagine: quella di un modulo, il Catalogo
+        self.assertIn('document.getElementById("barra-moduli").classList.toggle("qui",!inBarra.includes(scheda));', s)
         self.assertIn("#barra button[aria-current=page],#barra button.qui,#barra button[aria-expanded=true]{color:var(--testo);font-weight:700}", self.telefono)
-        # scegliere una voce della barra chiude il menu, se era aperto
-        self.assertIn("const dalMenu=menuAperto();apriMenu(false,false);disegna(true);", funzione(t, "vai"))
 
-    def test_il_menu_si_chiude_scegliendo_toccando_fuori_e_con_esc(self):
-        self.assertIn('document.getElementById("velo").addEventListener("click",()=>apriMenu(false,true));', self.t)
-        self.assertIn('document.addEventListener("keydown",e=>{if(e.key==="Escape"&&menuAperto())apriMenu(false,true);});', self.t)
+    def test_chi_sceglie_una_pagina_riparte_dal_suo_inizio(self):
         v = funzione(self.t, "vai")
-        self.assertIn("const dalMenu=menuAperto();apriMenu(false,false);disegna(true);", v)
-        # chi sceglie una pagina riparte dal suo inizio, anche con la tastiera
-        self.assertIn('if(fuoco||dalMenu){const p=document.getElementById("pannello");if(p)p.focus({preventScroll:true});}', v)
+        self.assertIn('if(fuoco){const p=document.getElementById("pannello");if(p)p.focus({preventScroll:true});}window.scrollTo({top:0});', v)
         self.assertRegex(self.t, r'<div id="pannello"[^>]*tabindex="-1"')
-        # girando il telefono, o allargando la finestra, non resta un cassetto aperto a meta'
-        self.assertIn('stretto.addEventListener("change",()=>apriMenu(false,false));', self.t)
+        # girando il telefono, o allargando la finestra, la pagina si ridisegna per lo schermo che c'e' adesso
+        self.assertIn('stretto.addEventListener("change",()=>{chiudiFoglio();if(stato)disegna(true);});', self.t)
 
     def test_se_la_pagina_si_ridisegna_il_posto_nel_menu_non_si_perde(self):
         """La pagina si ridisegna da sola quando lo stato cambia: con il menu aperto il fuoco finiva nel nulla."""
@@ -488,30 +468,33 @@ class Telefono(unittest.TestCase):
 
     def test_quello_che_si_tocca_e_alto_almeno_44_punti(self):
         self.assertIn("button.piccolo{min-height:44px;", self.telefono)
-        self.assertIn("#menu button{min-height:44px;", self.telefono)
         self.assertIn("#barra button{flex:1 1 0;min-width:0;min-height:62px;", self.telefono)
         self.assertIn("details>summary{padding:12px 0}", self.telefono)
+        self.assertIn("#foglio button.chiudi{flex:none;width:44px;height:44px;min-height:44px;", self.telefono)
+        self.assertIn("min-height:52px;padding:0 0 4px;", self.telefono)
+        self.assertIn(".indietro{align-self:start;justify-self:start;min-height:44px;", self.telefono)
         # i campi: sotto i 16 punti di carattere il telefono ingrandisce la pagina a ogni tocco
         self.assertIn("body{font-size:16px}", self.telefono)
         self.assertIn(".campi input[type=password],.campi input[type=text]{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;min-height:44px;", self.t)
 
-    def test_i_moduli_sono_righe_e_la_scheda_e_in_colonna(self):
-        self.assertIn(".griglia{grid-template-columns:1fr;gap:8px}", self.telefono)
-        self.assertIn(".tessera{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 14px;min-height:52px}", self.telefono)
+    def test_i_moduli_sono_tessere_e_la_scheda_e_in_colonna(self):
+        self.assertIn(".griglia{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}", self.telefono)
+        self.assertIn(".tessera{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px;min-height:118px;", self.telefono)
         self.assertIn(".el.voce2{grid-template-columns:1fr;gap:1px}", self.telefono)
         # il nome di un'operazione resta di fianco al suo segno: prima il segno restava solo sulla sua riga
         self.assertIn("details.riga-storia>summary .cosa{flex:1 1 0}", self.telefono)
-        # i nomi lunghi nel menu vanno a capo invece di essere tagliati
-        self.assertIn("#menu button span.nome{white-space:normal;overflow:visible}", self.telefono)
 
     def test_la_pagina_tiene_conto_dei_bordi_dello_schermo(self):
         self.assertIn('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">', self.t)
         self.assertIn("padding-top:max(8px,env(safe-area-inset-top));", self.t)
-        self.assertIn("main{padding:14px 14px calc(110px + env(safe-area-inset-bottom));", self.telefono)
+        self.assertIn(".cima,main{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}", self.telefono)
+        self.assertIn("html{scroll-padding-top:calc(max(8px,env(safe-area-inset-top)) + 60px)}", self.telefono)
         self.assertIn('<meta name="theme-color" content="#1e242b">', self.t)
         self.assertIn("""const colore=document.querySelector('meta[name="theme-color"]');if(colore)colore.content=nome==="chiaro"?"#ffffff":"#1e242b";""", self.t)
-        # chi ha chiesto meno movimento non vede scorrere il cassetto
-        self.assertIn("@media (prefers-reduced-motion:reduce){#lato{transition:none!important}}", self.t)
+        # chi ha chiesto meno movimento non vede salire il foglio
+        self.assertIn("@media (prefers-reduced-motion:reduce){#foglio:not([hidden]){animation:none}}", self.t)
+        # il telefono girato: la barra in basso si abbassa
+        self.assertIn("@media (max-width:899px) and (max-height:520px){\n #barra button{min-height:48px;flex-direction:row;", self.t)
 
     def test_anche_la_pagina_del_secondo_accesso_sta_nello_schermo(self):
         self.assertIn('<meta name="viewport" content="width=device-width, initial-scale=1">', c.PAGINA_ACCESSO)

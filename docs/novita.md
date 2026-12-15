@@ -12,6 +12,24 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.7.0 (15/12/2026)
+
+- La console sul telefono è stata rifatta. Sul computer non cambia nulla.
+  - Riepilogo: in cima un riquadro dice come va, con i servizi essenziali in fila; sotto c'è una sola cosa da fare
+    adesso, con il suo pulsante. Le altre sono sotto "Poi": toccandone una, diventa quella da fare adesso.
+  - "Moduli", nella barra in basso, è una pagina: una ricerca, che trova anche le azioni (per esempio "certificato" o
+    "backup"), e i moduli in tessere su due colonne. In fondo: utente, versione, sorgente e tema.
+  - La pagina di un modulo: in cima, in tessere, le azioni che si usano di più; le altre sotto "Altre azioni", la
+    scheda sotto "Scheda e dettagli tecnici". Una descrizione lunga si ferma alla terza riga ("Continua a leggere").
+  - Un'azione si apre in un foglio che sale dal basso: i dati si chiedono uno alla volta, e quelli già compilati si
+    possono cambiare. Poi il foglio mostra l'avanzamento e, alla fine, il risultato, con il file da scaricare se c'è.
+    Il foglio si può chiudere: l'operazione continua e resta visibile sopra la barra in basso.
+  - In alto, sotto "takit", c'è il nome del server.
+- Schede dei moduli, formato 19: un pulsante può avere una scorciatoia (un nome corto e una riga sotto). Sul telefono
+  i pulsanti con la scorciatoia sono le tessere in cima alla pagina del modulo. Le hanno TAK Server, Backup, Sistema e
+  Sorveglianza.
+- Con l'aggiornamento riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
+
 ## 2.6.2 (14/12/2026)
 
 - Il risultato di "Certificato TAK dell'Hub" cita il pulsante della pagina del TAK Server con il nome attuale,

@@ -187,7 +187,7 @@ class FormatoDiciassette(unittest.TestCase):
             self.assertTrue(any("'ricorda' (dal formato 17" in x for x in e), (formato, campo, e))
 
     def test_il_formato_nuovo(self):
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (18, 18))
+        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (19, 19))
 
 
 class LaConsoleRicorda(unittest.TestCase):

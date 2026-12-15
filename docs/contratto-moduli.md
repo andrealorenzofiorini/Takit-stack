@@ -25,7 +25,9 @@ pulsante non riesce (`consegna.sempre`). Il formato 16 permette a una pagina die
 un account (`registrazione`). Il formato 17 permette a un campo `canali` di un pulsante di farsi ricordare
 (`ricorda`). Il formato 18 permette a una pagina di avere altri pulsanti "Apri" (`pagina.altre`), a un modulo di
 prendere le sue versioni da un registro privato di immagini (`versione.novita.registro`) e a un modulo con Docker di
-avere un file che toglie quello che ha messo fuori dai suoi contenitori, quando lo si disinstalla (`servizi.togli`). Ogni formato tiene tutto
+avere un file che toglie quello che ha messo fuori dai suoi contenitori, quando lo si disinstalla (`servizi.togli`). Il
+formato 19 permette a un pulsante di avere una scorciatoia (`scorciatoia`): sul telefono è una tessera in cima alla
+pagina del modulo. Ogni formato tiene tutto
 quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
@@ -403,6 +405,16 @@ percorso chi non ha ancora un account lo chiede. Il percorso inizia con `/` e de
 o coperto da uno che finisce con `*`). Con quel modulo installato, la pagina del login mostra il collegamento
 "Hai bisogno di un account? Registrati." che porta li' (file `login/takit-registrazione.yaml`, scritto dal motore);
 senza, il collegamento non c'e'. In un profilo la puo' avere una pagina sola. Oggi: il portale, `/request-access`.
+
+### Le scorciatoie sul telefono (formato 19)
+
+Un pulsante può avere **`"scorciatoia": {"nome": "Nuovo certificato", "sotto": "per un programma"}`**: un nome corto
+(al massimo 22 caratteri) e una riga sotto (al massimo 24) che dice per che cosa è. Sul telefono la pagina del modulo
+mette in cima, in tessere su due colonne, i pulsanti che hanno una scorciatoia, nell'ordine della scheda; gli altri
+stanno sotto "Altre azioni". Al massimo quattro per modulo: sono i pulsanti che si usano di più, non i più importanti.
+Non vanno date a un pulsante che fa qualcosa di pesante senza chiedere conferma (in una tessera si preme facilmente).
+Sul computer non cambia niente. Se due pulsanti si vedono uno alla volta (della sorveglianza "Sospendi gli avvisi" e
+"Riattiva gli avvisi"), contano tutti e due. Oggi: TAK Server, Backup, Sistema e Sorveglianza.
 
 ### I canali scelti da un elenco, e ricordati (formato 17)
 

@@ -423,7 +423,9 @@ class PostaEBackup(unittest.TestCase):
     def test_la_pagina_mostra_i_pulsanti_secondo_l_uso(self):
         t = pagina()
         self.assertIn('const delloStack=m=>classe(m)==="aggiuntivo"&&!m.sistema&&m.stato!=="previsto";', t)
-        self.assertIn('const azioni=(delloStack(m)?m.azioni.filter(a=>a.id!==(fuori?"disattiva":"attiva")):m.azioni)', t)
+        # (15/12/2026) le azioni che si vedono le sceglie una funzione sola: la pagina del modulo e la ricerca del telefono
+        self.assertIn('return (delloStack(m)?m.azioni.filter(a=>a.id!==(fuori?"disattiva":"attiva")):m.azioni)', t)
+        self.assertIn("const tutte=azioniVisibili(m), tessere=", t)
         self.assertIn('if(delloStack(m)&&!inUso(m))return {tipo:"",testo:"Non in uso",perche:""};', t)
         self.assertIn("const siPuoAggiungere=m=>!inUso(m)&&(!!m.sistema||delloStack(m));", t)
         # e il Riepilogo dice che cosa si perde, come avviso tra le cose da fare (prova_riepilogo.py)

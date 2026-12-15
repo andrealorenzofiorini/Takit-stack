@@ -2693,3 +2693,56 @@ comune). Andrea, 11:43: "A". Per questo `icaro.svg` è l'unica figura con un dis
 - **2.6.2 in main** (14/12/2026, Andrea: "vai"). `main` era alla 2.6.1: nessuna unione da rifare. Prove al banco:
   1416, tutte passate (6 saltate). Riparte solo la console; nessun modulo si reinstalla, quindi nemmeno l'ingresso
   riparte. Il TAK Server non riparte.
+
+**La console sul telefono, rifatta (15/12/2026, `2.7.0`, ramo `console-telefono`).** Il 14/12 alle 22:01 Andrea:
+"bisogna rivedere ampiamente la visualizzazione su dispositivi mobili, com'e' ora e' poco fruibile". Una prima
+correzione (cordata più bassa, testata più corta, la barra in alto che dice quando si lavora) non è stata pubblicata:
+"penso si possa fare meglio". Alle due domande di Claude ha risposto: che cosa non va, tutte e quattro ("Computer
+rimpicciolito", "Troppo testo", "Azioni scomode", "Aspetto grafico"); come procedere, "2-3 proposte". Il 15/12 tre
+proposte su una tela (A "Quadro", B "Elenco", C "Guida"); alle 08:40 Andrea: "La A mi piace come grafica, ma vorrei
+che fosse semplice da usare". Una quarta pagina della tela, "A, semplice da usare", otto schermate; alle 08:59 "Ok
+procedi". Che cosa cambia, solo sotto i 900 punti di larghezza (sul computer le dieci pagine provate sono identiche
+a quelle della 2.6.2, punto per punto):
+- Riepilogo: un riquadro con il pallino, la frase e i servizi essenziali in fila da sinistra a destra (la cordata
+  corta: nomi di una parola, corda tratteggiata dal primo che non risponde); poi "Da fare adesso", una cosa sola con
+  il pulsante grande, e sotto "Poi" le altre: toccandone una diventa quella di adesso. Restano il server in quattro
+  numeri, le ultime operazioni e le note. I moduli non si ripetono: hanno la loro pagina.
+- "Moduli" nella barra in basso è una pagina, non più il menu che saliva da sotto: una ricerca che trova moduli e
+  azioni (nome, scorciatoia, descrizione; senza maiuscole e senza accenti), i moduli in tessere su due colonne
+  (servizi essenziali, sistema, aggiuntivi e Catalogo), in fondo utente, versione, sorgente e tema. La colonna di
+  sinistra sul telefono non c'è più.
+- La pagina di un modulo: "‹ Moduli"; il disegno, il nome e come sta; la descrizione ferma alla terza riga con
+  "Continua a leggere"; le scorciatoie in tessere; le altre azioni sotto "Altre azioni"; la scheda sotto "Scheda e
+  dettagli tecnici"; l'ultima operazione in una riga che si apre.
+- Ogni azione passa da un foglio che sale dal basso. I dati uno alla volta ("Passo 1 di 4"), con "Avanti" e
+  "Indietro"; quelli che hanno già un valore (l'ultima risposta che la scheda fa ricordare, o quello appena scritto)
+  stanno in "Già compilati", con "Cambia". I campi e il controllo finale sono quelli di sempre (`apriCampi`): il foglio
+  sceglie solo quali si vedono, e un errore trovato alla fine riporta al passo del suo campo. Poi il foglio mostra il
+  lavoro (le ultime righe, il tempo) e alla fine il risultato, con il file da scaricare. Si può chiudere: il lavoro si
+  vede in una pillola sopra la barra in basso, e il risultato si riapre da solo alla fine. Un'azione che non chiede
+  niente parte al tocco, come sul computer.
+- Schede, formato 19: `scorciatoia` (nome di al massimo 22 caratteri, riga sotto di al massimo 24, al massimo quattro
+  per modulo). `controlla.py` la controlla, la console la passa alla pagina. Le schede cambiate sono solo `modulo.json`:
+  nessun modulo si reinstalla.
+- Ripresi dalla correzione del 14/12: i bordi dello schermo (tacca, angoli), la barra in basso che si toglie mentre si
+  scrive, il segno al tocco, la barra più bassa con il telefono girato.
+Scelte di Claude, da rivedere se non vanno:
+- Le scorciatoie. TAK Server: "Scadenze", "Prova un utente", "Certificato" (dell'amministratore), "Nuovo certificato";
+  non "Crea o modifica un utente" (dove c'è il login gli utenti li gestisce il portale) e non "Riavvia il TAK Server"
+  (parte senza conferma, e in una tessera si preme facilmente). Backup: "Backup adesso", "Verifica", "Elenco",
+  "Scarica". Sistema: "Aggiorna tutto", "Collaudo", "Rapporto", "Libera spazio". Sorveglianza: "Controlla adesso",
+  "Sospendi gli avvisi" o "Riattiva gli avvisi", "Allarme esterno".
+- Dalla proposta alla pagina vera: "Cosa puoi fare" è rimasto "Azioni", "Il tuo certificato" è diventato "Certificato"
+  e "Già scelto per te" "Già compilati" (la seconda persona `testi.md` la esclude). Il pulsante che manda i dati resta
+  "Procedi", come sul computer.
+- Nelle tessere il nome del modulo è senza la parte tra parentesi ("Login unico", non "Login unico (Authentik)").
+- "Da fare adesso" è la cosa più urgente nell'ordine del computer: con gli aggiornamenti di sicurezza in attesa vengono
+  prima della versione nuova del portale, che nella proposta era in cima.
+- Il canale del "Nuovo certificato" è una riga da scrivere: la scheda non lo fa ricordare, quindi la prima volta i
+  passi sono quattro e "Già compilati" non c'è.
+- **2.7.0 in main** (15/12/2026, 10:12, Andrea: "Pubblica", dopo le schermate). `main` era alla 2.6.2: nessuna unione
+  da rifare. Prove al banco: 1438, una non passa ed è quella del collaudo che al banco non passa nemmeno con `main`
+  (gira come root). Sul computer 14 pagine identiche alla 2.6.2, punto per punto; sul telefono 31 prove in un browser
+  vero (passi, Invio, errore che riporta al campo, "Già compilati", Esc, velo, pillola, telefono girato). **Da vedere
+  su takit lab**: il percorso intero di un'azione (lavoro e risultato nel foglio), che nell'anteprima non parte.
+  Riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.

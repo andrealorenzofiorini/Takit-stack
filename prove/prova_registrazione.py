@@ -43,7 +43,7 @@ class Schede(unittest.TestCase):
         return m
 
     def test_il_formato_16_ha_la_pagina_dove_si_chiede_un_account(self):
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (18, 18))
+        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (19, 19))
         self.assertEqual(self.errori(self.solo()), [])
         for cambi in ({"formato": 15}, {"registrazione": "/altrove"}, {"registrazione": "chiedi"}, {"registrazione": "/chiedi*"},
                       {"registrazione": True}, {"accesso": "login-amministratori"}, {"aperti": None}):

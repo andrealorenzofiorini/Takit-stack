@@ -117,18 +117,33 @@ versione per il telefono c'era già, ma era la pagina del computer rimpicciolita
 da far scorrere di lato, dove con otto sezioni non si capiva dove si era, e pulsanti alti 34 punti. Ora, sotto
 i 900 punti di larghezza:
 
-- **in alto resta ferma una barra** con il nome e una spia che dice come va tutto (verde, rossa se un modulo
-  non risponde o la console è ferma), anche mentre si guarda un'altra pagina;
-- **in basso c'è il menu** (dalla 2.4.5, 12/12/2026; prima era un cassetto che usciva da sinistra,
-  aperto da un pulsante in alto): quattro voci dove arriva il pollice, Riepilogo, Moduli, Sistema, Aiuto.
-  "Moduli" apre il menu intero, che sale da sotto e si ferma sopra la barra: le stesse voci del computer, nello
-  stesso ordine, con la spia di ogni modulo. Si chiude scegliendo una voce, toccando fuori, toccando di nuovo
-  "Moduli", con Esc. Chiuso, non si raggiunge nemmeno con la tastiera o con un lettore di schermo;
-- **tutto quello che si tocca è alto almeno 44 punti**;
-- nel Riepilogo **i moduli sono righe**, nome a sinistra e stato a destra; i pulsanti di "Da fare" stanno sotto
-  il loro testo;
-- nella scheda di un modulo il nome di ogni voce sta sopra il suo valore;
-- la pagina tiene conto della tacca e dei bordi arrotondati dello schermo.
+- **in alto resta ferma una barra** con il nome del server e una spia che dice come va tutto (verde, rossa se un
+  modulo non risponde o la console è ferma), anche mentre si guarda un'altra pagina;
+- **in basso c'è il menu** (dalla 2.4.5, 12/12/2026; prima era un cassetto che usciva da sinistra, aperto da un
+  pulsante in alto): quattro voci dove arriva il pollice, Riepilogo, Moduli, Sistema, Aiuto.
+
+Dalla 2.7.0 (15/12/2026) il telefono ha pagine fatte per lui; sul computer non cambia niente:
+
+- **Riepilogo**: in cima un riquadro con la frase che dice come va e i servizi essenziali in fila; sotto, **una sola
+  cosa da fare adesso**, con il suo pulsante grande. Le altre stanno sotto "Poi": toccandone una, diventa quella da
+  fare adesso. Seguono il server in quattro numeri e le ultime operazioni. I moduli non si ripetono qui;
+- **Moduli** (nella barra in basso; fino alla 2.6.2 apriva il menu intero): una ricerca che trova moduli e azioni
+  ("certificato", "backup"; senza maiuscole e senza accenti), poi i moduli in tessere su due colonne. In fondo chi è
+  entrato, la versione, il sorgente e il tema chiaro o scuro;
+- **la pagina di un modulo**: "‹ Moduli" in alto; la descrizione si ferma alla terza riga ("Continua a leggere"); in
+  cima alle azioni fino a quattro tessere, i pulsanti che la scheda indica come scorciatoie (`scorciatoia`, formato
+  19, in `contratto-moduli.md`); le altre righe sotto "Altre azioni", la scheda sotto "Scheda e dettagli tecnici";
+- **ogni azione si apre in un foglio che sale dal basso**: i dati uno alla volta ("Passo 1 di 4", "Avanti",
+  "Indietro"; Invio porta al passo dopo), quelli già compilati in un riquadro con "Cambia"; un'azione con conferma
+  chiede lì la conferma; un'azione che non chiede niente parte al tocco. Poi il foglio mostra il lavoro e alla fine
+  il risultato, con il file da scaricare. Si chiude con la ✕, toccando fuori o con Esc: il lavoro continua e si vede
+  in una pillola sopra la barra in basso; toccandola il foglio si riapre, e il risultato si apre da solo alla fine.
+  Mentre il foglio è aperto la pagina dietro non si raggiunge, nemmeno con la tastiera;
+- **tutto quello che si tocca è alto almeno 44 punti**; mentre si scrive la barra in basso si toglie;
+- nella scheda di un modulo il nome di ogni voce sta sopra il suo valore; un indirizzo lungo va a capo dopo il primo
+  punto;
+- la pagina tiene conto della tacca e dei bordi arrotondati dello schermo; con il telefono girato la barra in basso
+  si abbassa.
 
 Il confine a 900 punti vuol dire che anche una tavoletta tenuta in piedi ha il menu in basso. Non c'è un'app da
 installare: è la stessa pagina, allo stesso indirizzo, e si può aggiungere alla schermata iniziale dal menu

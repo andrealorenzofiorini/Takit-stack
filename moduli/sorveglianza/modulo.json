@@ -1,5 +1,5 @@
 {
-  "formato": 15,
+  "formato": 19,
   "id": "sorveglianza",
   "nome": "Sorveglianza",
   "icona": "occhio",
@@ -17,14 +17,18 @@
   "controllo": {"tipo": "stato", "bersaglio": "ultimo controllo da meno di 30 minuti", "file": "controllo/stato.sh"},
   "segreti_forniti": ["SORVEGLIANZA_CAMPANELLO"],
   "azioni": [
-    {"id": "giro", "nome": "Controlla adesso", "descrizione": "Controlla tutti i moduli e, se qualcosa è cambiato, invia l'avviso.", "file": "azioni/giro.sh", "argomenti": [], "evidenza": true},
+    {"id": "giro", "nome": "Controlla adesso",
+     "scorciatoia": {"nome": "Controlla adesso", "sotto": "tutto il server"}, "descrizione": "Controlla tutti i moduli e, se qualcosa è cambiato, invia l'avviso.", "file": "azioni/giro.sh", "argomenti": [], "evidenza": true},
     {"id": "pausa", "nome": "Sospendi gli avvisi per due ore",
+     "scorciatoia": {"nome": "Sospendi gli avvisi", "sotto": "per due ore"},
      "descrizione": "Da usare prima di un intervento tecnico che ferma intenzionalmente alcuni moduli. La sorveglianza continua a controllare e a ripristinare; trattiene solo le email. Al termine, se resta qualche anomalia, arriva una sola email.",
      "file": "azioni/pausa.sh", "argomenti": []},
     {"id": "riprendi", "nome": "Riattiva gli avvisi",
+     "scorciatoia": {"nome": "Riattiva gli avvisi", "sotto": "via email"},
      "descrizione": "Termina subito la sospensione degli avvisi email.",
      "file": "azioni/riprendi.sh", "argomenti": []},
     {"id": "campanello", "nome": "Configura l'allarme esterno",
+     "scorciatoia": {"nome": "Allarme esterno", "sotto": "se il server si spegne"},
      "descrizione": "Un servizio esterno al server (per esempio healthchecks.io) che invia un avviso se il server smette di segnalarsi: spento, senza rete, bloccato. Qui va inserito l'indirizzo fornito dal servizio. Prima di salvarlo lo chiama una volta: se non risponde, non modifica nulla.",
      "file": "azioni/campanello.sh", "argomenti": [],
      "chiede": [
