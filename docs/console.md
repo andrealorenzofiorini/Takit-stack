@@ -1538,9 +1538,16 @@ queste cose.
 
 Dalla 2.6.2 (14/12/2026):
 
-- nei registri del TAK Server i collegamenti respinti sulla porta dei telefoni (programmi che esplorano internet,
-  senza un certificato valido) non si elencano più uno per uno: si contano per indirizzo in una riga in fondo. Un
-  indirizzo che è di un telefono dell'organizzazione vuol dire che quel telefono ha un problema di certificato;
+- nei registri del TAK Server i collegamenti sulla porta dei telefoni senza un certificato valido (programmi che
+  esplorano internet) non si elencano più uno per uno: si contano per indirizzo in una riga in fondo. Dalla 2.7.1
+  anche quelli interrotti prima di presentare un certificato ("Connection reset by peer"). Se un indirizzo è di un
+  telefono dell'organizzazione, quel telefono non è riuscito a presentare il suo certificato;
 - se l'Hub di ICARO è installato c'è la sezione "Hub di ICARO": il risultato di "Controlla l'Hub di ICARO" e gli
   errori delle ultime 24 ore di ogni suo contenitore. I registri completi per il gestore di ICARO restano nella
-  "Diagnosi per il gestore di ICARO".
+  "Diagnosi per il gestore di ICARO". Dalla 2.7.1 i lavori riusciti di ICARO, che nel loro esito scrivono
+  `"error": null`, non risultano più tra gli errori; le barre di avanzamento dei download non sporcano l'elenco; le
+  richieste di file che non ci sono (per esempio le carte Topo Alpi) si contano per file.
+
+Dalla 2.7.1 (16/12/2026) c'è anche la sezione "Sorveglianza": quando è stato fatto l'ultimo giro, quello che non è a
+posto (per intero, con il testo del controllo), i moduli non misurati, quanti moduli e controlli del server sono a
+posto, e se gli avvisi per posta sono in pausa. Così il rapporto serve anche per un controllo generale.

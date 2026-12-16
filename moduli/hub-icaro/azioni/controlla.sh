@@ -85,7 +85,9 @@ for coppia in "carte:carte e altimetria" "cache:meteo (si scarica di nuovo autom
 done
 libero=$(df -Pk "$CARTELLA/carte" 2>/dev/null | awk 'NR==2 {print int($4/1048576)}')
 echo "  spazio libero dove stanno le carte: ${libero:-?} GB"
-[ -n "$(ls -A "$CARTELLA/carte/icaro-tiles" 2>/dev/null)" ] || echo "  ! la cartella delle carte e' vuota: l'Hub non ha carte proprie"
+# (16/12/2026) "carte e altimetria" conta anche le pagine di ICARO Web e le altre carte (1170 MB su takit lab), mentre qui
+# si guarda solo la cartella delle carte Topo Alpi: "la cartella delle carte e' vuota" sotto 1170 MB confondeva
+[ -n "$(ls -A "$CARTELLA/carte/icaro-tiles" 2>/dev/null)" ] || echo "  ! nessuna carta Topo Alpi sul server (cartella icaro-tiles vuota): ICARO Web non trova base, curve di livello e rilievo"
 # ICARO fa da se' un backup ogni giorno (database e impostazioni, ne tiene 7) e ogni settimana delle tabelle OSM (decine
 # di GB, ne tiene 2), in backup-icaro: di solito sullo stesso disco del database. La soglia e' quella della sorveglianza.
 stretto=""

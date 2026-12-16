@@ -166,6 +166,57 @@ if not fatti:
     print("(nulla negli ultimi 7 giorni)")
 ' "${TAKIT_IMPIANTO:-}" "$D"
 
+# (16/12/2026) Andrea usa il rapporto anche per un controllo generale (14/12 e 16/12), ma il rapporto non diceva che
+# cosa vede la sorveglianza: dal rapporto del 16/12 non si capiva se l'avviso del codice dal telefono c'era ancora.
+# Qui l'ultimo giro (salute.json): quello che non e' a posto, per intero, e quanti controlli sono a posto.
+sezione "Sorveglianza"
+prova "l'ultimo giro: quello che non e' a posto" 10 python3 -I -c '
+import json, os, sys, time
+def leggi(nome):
+    try:
+        v = json.load(open(os.path.join(lavoro, nome), encoding="utf-8"))
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+def quando(t):
+    return time.strftime("%d/%m %H:%M UTC", time.gmtime(t))
+try:
+    lavoro = json.load(open(sys.argv[1], encoding="utf-8"))["lavoro"]
+except (OSError, ValueError, KeyError, TypeError):
+    lavoro = ""
+s = leggi("salute.json")
+try:
+    fatto = int(s.get("quando") or 0)
+except (TypeError, ValueError):
+    fatto = 0
+if not fatto:
+    print("(nessun giro di sorveglianza registrato)")
+    raise SystemExit(0)
+print("ultimo giro: %s, %d minuti prima del rapporto" % (quando(fatto), max(0, int(time.time() - fatto) // 60)))
+moduli = [x for x in (s.get("moduli") or {}).values() if isinstance(x, dict)] if isinstance(s.get("moduli"), dict) else []
+server = [x for x in (s.get("server") or []) if isinstance(x, dict)] if isinstance(s.get("server"), list) else []
+for x in moduli:
+    if x.get("tipo") == "errore":
+        da = int(x.get("da") or 0) if str(x.get("da") or "").isdigit() else 0
+        print("! modulo %s: %s%s" % (str(x.get("nome"))[:60], str(x.get("testo"))[:300], " (dal %s)" % quando(da) if da else ""))
+for x in server:
+    if x.get("tipo") in ("avviso", "errore"):
+        print("! %s: %s" % (str(x.get("nome"))[:80], str(x.get("testo"))[:400]))
+non_misurati = [str(x.get("nome"))[:60] for x in moduli + server if x.get("tipo") not in ("ok", "avviso", "errore")]
+if non_misurati:
+    print("non misurati: " + ", ".join(non_misurati))
+print("moduli a posto: %d su %d; controlli del server a posto: %d su %d" % (
+    len([x for x in moduli if x.get("tipo") == "ok"]), len(moduli), len([x for x in server if x.get("tipo") == "ok"]), len(server)))
+try:
+    pausa = int(leggi("pausa-avvisi.json").get("fino") or 0)
+except (TypeError, ValueError):
+    pausa = 0
+if pausa > time.time():
+    print("avvisi per posta in pausa fino alle " + quando(pausa))
+if s.get("ultimo_avviso"):
+    print("avviso per posta di quel giro: " + str(s["ultimo_avviso"])[:200])
+' "${TAKIT_IMPIANTO:-}"
+
 sezione "Memoria e disco"
 prova "memoria (MB)" 5 free -m
 prova "i processi che ne usano di piu' (KB)" 10 bash -c 'ps -eo rss,pid,etime,comm --sort=-rss | head -n 16'
@@ -327,6 +378,10 @@ PY
 # esplorano la rete: il TAK Server li respinge perche' non hanno un certificato valido, e ognuno lascia una riga di
 # errore. Nel rapporto di takit lab del 14/12 erano 40 righe su 45 e coprivano le altre. Qui si contano per indirizzo:
 # un telefono dell'organizzazione nell'elenco avrebbe un problema di certificato. Le altre righe restano com'erano.
+# (16/12/2026) Nel rapporto del 16/12 restavano 19 righe su 21 della stessa specie: "Connection reset by peer", cioe'
+# chi chiama chiude prima di presentare un certificato. Ora conta ogni riga in cui il TAK Server non ha verificato un
+# certificato ("Certificate error: peer not verified"), qualunque sia la causa. Un telefono che presenta il suo
+# certificato scrive invece "Peer certificate Subject DN", e quelle righe restano.
 REGISTRO_TAK=$(cat <<'PY'
 import collections, re, sys
 modo, percorso = sys.argv[1], sys.argv[2]
@@ -336,11 +391,11 @@ try:
 except OSError as e:
     print("illeggibile: " + (e.strerror or str(e)))
     raise SystemExit(0)
-respinto = re.compile(r"(NotSslRecordException|SslHandshakeException|SSLHandshakeException).*Certificate error: peer not ver")
+senza_certificato = re.compile(r"Certificate error: peer not ver")       # anche tagliata a 400 caratteri
 indirizzo = re.compile(r"Remote address: ([0-9A-Fa-f.:]+)")
 respinti, altre = collections.Counter(), []
 for riga in righe:
-    if respinto.search(riga):
+    if senza_certificato.search(riga) and "Peer certificate Subject DN" not in riga:
         m = indirizzo.search(riga)
         respinti[m.group(1) if m else "?"] += 1
     else:
@@ -355,9 +410,9 @@ if respinti:
     elenco = ", ".join(f"{a} ({n})" for a, n in respinti.most_common(8))
     if len(respinti) > 8:
         elenco += f" e altri {len(respinti) - 8}"
-    print(f"(tolte {sum(respinti.values())} righe di collegamenti respinti senza un certificato valido, da "
-          f"{len(respinti)} indirizzi: {elenco}. Su una porta aperta su internet sono normali; un telefono "
-          "dell'organizzazione in questo elenco avrebbe un problema di certificato)")
+    print(f"(tolte {sum(respinti.values())} righe di collegamenti senza un certificato valido, respinti o interrotti, "
+          f"da {len(respinti)} indirizzi: {elenco}. Su una porta aperta su internet sono normali; se in questo elenco "
+          "c'e' un telefono dell'organizzazione, non e' riuscito a presentare il suo certificato)")
 if modo == "errori":
     print("(fine elenco)")
 PY
@@ -407,7 +462,10 @@ prova "database del TAK Server: quante volte ha scritto che PostgreSQL non e' pr
 prova "database del TAK Server: registro, errori e avvii (ultime 48 ore)" 40 bash -c \
   '"$0" logs --since 48h --timestamps "$1" 2>&1 | grep -v -E "not ready|no response" | grep -i -E "fatal|panic|error|could not|lock file|recovery|shut ?down|starting|ready to accept|invalid|denied|no space|terminat|abort" | tail -n 50; echo "(fine elenco)"' "$D" "$DB_TAK"
 prova "database del TAK Server: registro, ultime righe" 40 bash -c \
-  '"$0" logs --since 48h --timestamps "$1" 2>&1 | grep -v -E "not ready|no response" | tail -n 50' "$D" "$DB_TAK"
+  'tutte=$("$0" logs --since 48h --timestamps "$1" 2>&1); codice=$?
+   righe=$(printf "%s\n" "$tutte" | grep -v -E "not ready|no response" | tail -n 50)
+   if [ -n "$righe" ]; then printf "%s\n" "$righe"; elif [ "$codice" = 0 ]; then echo "(nessuna riga nelle ultime 48 ore)"; fi
+   exit "$codice"' "$D" "$DB_TAK"
 # l'aggiornamento del pacchetto (azioni/pacchetto.py, dalla alfa.27): un lavoro interrotto, il pacchetto di prima tenuto
 # per tornare indietro, e i registri di un tentativo non riuscito, che restano nella cartella lasciata
 NT="$TAKIT_DATI/nucleo-tak"
@@ -433,6 +491,36 @@ prova "registro dell'ingresso (ultime righe)" 20 "$D" logs --tail 15 takit-ingre
 # installato: il controllo del suo pulsante "Controlla l'Hub di ICARO", che non cambia nulla, e gli errori recenti dei
 # suoi contenitori. I registri completi sono nella "Diagnosi per il gestore di ICARO", che va al gestore.
 HUB_ICARO=$("$D" ps -a --format '{{.Names}}' 2>/dev/null | grep '^takit-hub-icaro-' | sort)
+# (16/12/2026) Nel rapporto del 16/12 l'elenco del lavoratore aveva 16 righe di lavori riusciti, scelte perche'
+# contengono la parola "error" ('"error": null', "'errors': []"), e le barre di avanzamento dei download (righe
+# riscritte con "\r"); quello delle pagine, 25 righe uguali di carte che non ci sono. Qui: i campi di errore vuoti non
+# contano, ogni pezzo riscritto con "\r" e' una riga (con l'ora della sua riga), e i file che mancano si contano.
+REGISTRO_HUB=$(cat <<'PY'
+import collections, re, sys
+guaio = re.compile(r"error|exception|warn|denied|fatal|panic|killed|refused|timed? ?out", re.I)
+vuoto = re.compile(r"""["']errors?["']\s*:\s*(null|None|0|\[\]|""|'')(?![\w.])""")
+mancante = re.compile(r'open\(\) "([^"]+)" failed \(2: No such file or directory\)')
+ora = re.compile(r"^\d{4}-\d{2}-\d{2}T[0-9:.]+Z ")
+mancanti, scelte = collections.Counter(), []
+for fila in sys.stdin.read().split("\n"):
+    inizio = ora.match(fila)
+    for n, pezzo in enumerate(fila.split("\r")):
+        riga = pezzo if n == 0 or not inizio or ora.match(pezzo) else inizio.group(0) + pezzo.strip()
+        m = mancante.search(riga)
+        if m:
+            mancanti[m.group(1)] += 1
+        elif guaio.search(vuoto.sub("", riga)):
+            scelte.append(riga.rstrip()[:400])
+for riga in scelte[-25:]:
+    print(riga)
+if mancanti:
+    elenco = ", ".join(f"{f} ({n})" for f, n in mancanti.most_common(6))
+    if len(mancanti) > 6:
+        elenco += f" e altri {len(mancanti) - 6}"
+    print(f"(tolte {sum(mancanti.values())} righe di file chiesti alle pagine che non ci sono: {elenco})")
+print("(fine elenco)")
+PY
+)
 if [ -n "$HUB_ICARO" ]; then
   sezione "Hub di ICARO"
   if [ -f "$MODULI/hub-icaro/azioni/controlla.sh" ]; then
@@ -442,7 +530,7 @@ if [ -n "$HUB_ICARO" ]; then
   fi
   for contenitore in $HUB_ICARO; do
     prova "$contenitore: errori e avvisi (ultime 24 ore)" 30 bash -c \
-      '"$0" logs --since 24h --timestamps "$1" 2>&1 | grep -i -E "error|exception|warn|denied|fatal|panic|killed|refused|timed? ?out" | tail -n 25; echo "(fine elenco)"' "$D" "$contenitore"
+      '"$0" logs --since 24h --timestamps "$1" 2>&1 | python3 -I -c "$2"' "$D" "$contenitore" "$REGISTRO_HUB"
   done
 fi
 

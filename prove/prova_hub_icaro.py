@@ -926,7 +926,9 @@ exit 0
         codice, testo = self.lancia("azioni/controlla.sh")
         self.assertEqual(codice, 0, testo)
         for atteso in ("✔ risponde (versione 9.9.1)", "✔ usa il login di questo server", "✔ database: acceso",
-                       "✔ lavoratore (meteo, radar, vento): acceso", "la cartella delle carte e' vuota",
+                       "✔ lavoratore (meteo, radar, vento): acceso",
+                       "! nessuna carta Topo Alpi sul server (cartella icaro-tiles vuota): ICARO Web non trova base, curve di "
+                       "livello e rilievo",
                        "✔ pagine: possono leggere carte e meteo",
                        "✔ L'Hub di ICARO funziona e usa il login di questo server."):
             self.assertIn(atteso, testo)

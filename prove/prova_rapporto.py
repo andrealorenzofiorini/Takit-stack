@@ -47,7 +47,7 @@ class Rapporto(unittest.TestCase):
         # con hub=True ci sono anche i contenitori dell'Hub di ICARO: uno sta sulla rete del server, e Docker al posto
         # del suo indirizzo scrive "invalid IP" (rapporto di takit lab del 14/12/2026)
         elenco = "echo abc123; echo def456" if hub else "echo abc123"
-        nomi = ("printf '%s\\n' takit-nucleo-tak-server-1 takit-hub-icaro-db-1 takit-hub-icaro-api-1" if hub
+        nomi = ("printf '%s\\n' takit-nucleo-tak-server-1 takit-hub-icaro-pagine-1 takit-hub-icaro-db-1 takit-hub-icaro-api-1" if hub
                 else 'echo "takit-nucleo-tak-server-1 Up 2 hours"')
         with open(self.docker, "w") as f:
             f.write("#!/bin/bash\nexit 1\n" if rotto else f"""#!/bin/bash
@@ -58,7 +58,19 @@ case "$1" in
   stats) echo "takit-nucleo-tak-server-1 3% 3.1GiB / 7.6GiB" ;;
   logs) case "$*" in
           *takit-hub-icaro-api-1) echo "2026-12-14T21:00:00Z ERROR geocoder: timeout dopo 10 s"
-                                  echo "2026-12-14T21:00:01Z GET /api/health 200"; exit 0 ;;
+                                  echo "2026-12-14T21:00:01Z GET /api/health 200"
+                                  # (16/12/2026) righe del lavoratore di takit lab: lavori riusciti con dentro "error",
+                                  # e un download che riscrive la riga con "\r" e nasconde il messaggio che conta
+                                  echo '2026-12-14T21:00:02Z {{"ok": true, "blocks": {{"ok": 117, "error": 0}}, "error": null}}'
+                                  echo "2026-12-14T21:00:03Z   {{'day': '2026-12-14', 'found': 30, 'complete': True, 'errors': []}}"
+                                  printf '2026-12-14T21:00:04Z \r1-sfc.grib2:   0%%|  | 0/224\rRecovering from HTTP error [503 Service Unavailable], attempt 2 of 500\r1-sfc.grib2: 100%%|##| 224/224\r\n'
+                                  echo '2026-12-14T21:00:05Z {{"ok": false, "error": "timeout del fornitore"}}'; exit 0 ;;
+          *takit-hub-icaro-pagine-1) for i in 1 2; do
+                                       echo '2026-12-16T07:11:57Z 2026/12/16 07:11:57 [error] 31#31: *2458 open() "/mnt/nvme/icaro-tiles/local-topo/alps-basemap.pmtiles" failed (2: No such file or directory), client: 172.18.0.1'
+                                     done
+                                     echo '2026-12-16T07:11:58Z 2026/12/16 07:11:58 [error] 34#34: *2435 open() "/mnt/nvme/icaro-tiles/local-topo/alps-terrain.pmtiles" failed (2: No such file or directory), client: 172.18.0.1'
+                                     exit 0 ;;
+          *takit-nucleo-tak-db-1) [ -n "{'1' if hub else ''}" ] && exit 0 ;;
         esac
         echo "registro: chiave-del-login"; echo 'password="pippo-123456" Authorization: Bearer abcdefghij0123456789'
         echo 'db_pass=zucca-987654 PASSWORDS: rapa-987654 passcode: cece-987654 keystorePass="fava-987654" PGPASSWORD=orzo-987654' ;;
@@ -221,20 +233,25 @@ exit 0
                    "error. Cause: io.netty.handler.ssl.ReferenceCountedOpenSslEngine$OpenSslHandshakeException: error:100000c0:SSL "
                    "routines:OPENSSL_internal:PEER_DID_NOT_RETURN_A_CERTIFICATE. Additional info: Remote address: 43.165.62.54; "
                    "Remote port: 42168; Local port: 8089; Certificate error: peer not ver")
+        # (16/12/2026) chi chiude prima di presentare un certificato: nel rapporto del 16/12 erano 19 righe su 21
+        interrotto = ("2026-12-16-10:18:35.224 [epollEventLoopGroup-4-16] ERROR c.b.m.n.n.h.NioNettyHandlerBase - NioNettyServerHandler "
+                      "error. Cause: recvAddress(..) failed with error(-104): Connection reset by peer. Additional info: Remote "
+                      "address: 66.132.172.189; Remote port: 17006; Local port: 8089; Certificate error: peer not verified; ")
         telefono = ("2026-12-14-21:19:09.742 [epollEventLoopGroup-4-9] ERROR c.b.m.n.n.h.NioNettyHandlerBase - NioNettyServerHandler "
                     "error. Cause: recvAddress(..) failed with error(-104): Connection reset by peer. Additional info: Remote "
                     "address: 2.196.93.225; Remote port: 21200; Local port: 8089; Peer certificate Subject DN: CN=prova; ")
         iscritto = "2026-12-14-21:22:26.653 [epollEventLoopGroup-4-14] INFO c.b.m.s.DistributedSubscriptionManager - Added Subscription"
         tak = os.path.join(self.base, "dati", "nucleo-tak", "pacchetto-aperto", "tak", "logs")
         with open(os.path.join(tak, "takserver-messaging.log"), "w") as f:
-            f.write("\n".join([respinto.format("43.165.62.54"), stretta, respinto.format("193.176.31.199"), telefono, iscritto]) + "\n")
+            f.write("\n".join([respinto.format("43.165.62.54"), stretta, respinto.format("193.176.31.199"), interrotto, telefono,
+                               iscritto]) + "\n")
         self.scrivi_docker()
         r = self.lancia()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         testo = self.rapporto()
-        riassunto = ("(tolte 3 righe di collegamenti respinti senza un certificato valido, da 2 indirizzi: 43.165.62.54 (2), "
-                     "193.176.31.199 (1). Su una porta aperta su internet sono normali; un telefono dell'organizzazione in "
-                     "questo elenco avrebbe un problema di certificato)")
+        riassunto = ("(tolte 4 righe di collegamenti senza un certificato valido, respinti o interrotti, da 3 indirizzi: "
+                     "43.165.62.54 (2), 193.176.31.199 (1), 66.132.172.189 (1). Su una porta aperta su internet sono normali; "
+                     "se in questo elenco c'e' un telefono dell'organizzazione, non e' riuscito a presentare il suo certificato)")
         errori = testo.split("--- takserver-messaging.log: errori e avvisi recenti\n")[1].split("\n---")[0]
         self.assertEqual(errori, telefono + "\n" + riassunto + "\n(fine elenco)\n")
         ultime = testo.split("--- takserver-messaging.log: ultime righe\n")[1].split("\n---")[0]
@@ -257,14 +274,61 @@ exit 0
         controllo = hub.split("--- il risultato di \"Controlla l'Hub di ICARO\"\n")[1].split("\n---")[0]
         self.assertIn("== Hub di ICARO\nERRORE: l'Hub non risponde.", controllo)          # qui non c'e' un Hub che risponde
         self.assertIn("(finito con codice 1 dopo", controllo)
+        # (16/12/2026) i lavori riusciti non sono errori; il messaggio nascosto da "\r" si vede, con l'ora della sua riga;
+        # un errore vero resta
         self.assertIn("--- takit-hub-icaro-api-1: errori e avvisi (ultime 24 ore)\n"
-                      "2026-12-14T21:00:00Z ERROR geocoder: timeout dopo 10 s\n(fine elenco)\n", hub)
-        self.assertNotIn("GET /api/health 200", hub)
+                      "2026-12-14T21:00:00Z ERROR geocoder: timeout dopo 10 s\n"
+                      "2026-12-14T21:00:04Z Recovering from HTTP error [503 Service Unavailable], attempt 2 of 500\n"
+                      '2026-12-14T21:00:05Z {"ok": false, "error": "timeout del fornitore"}\n(fine elenco)\n', hub)
+        for tolto in ("GET /api/health 200", '"ok": true', "'errors': []", "grib2"):
+            self.assertNotIn(tolto, hub)
+        # le carte che non ci sono: contate, non elencate
+        self.assertIn("--- takit-hub-icaro-pagine-1: errori e avvisi (ultime 24 ore)\n(tolte 3 righe di file chiesti alle "
+                      "pagine che non ci sono: /mnt/nvme/icaro-tiles/local-topo/alps-basemap.pmtiles (2), "
+                      "/mnt/nvme/icaro-tiles/local-topo/alps-terrain.pmtiles (1))\n(fine elenco)\n", hub)
         self.assertLess(hub.index("takit-hub-icaro-api-1:"), hub.index("takit-hub-icaro-db-1:"))
+        self.assertLess(hub.index("takit-hub-icaro-db-1:"), hub.index("takit-hub-icaro-pagine-1:"))
+        # un registro del database vuoto lo dice (fino alla 2.7.0 restava una sezione vuota)
+        self.assertIn("--- database del TAK Server: registro, ultime righe\n(nessuna riga nelle ultime 48 ore)\n", testo)
         # un contenitore senza indirizzo proprio non e' un errore: il rapporto lo dice a parole
         self.assertIn("/takit-hub-icaro-api-1 riavvii=0 fermato-per-memoria=false indirizzo=nessuno (rete del server, o contenitore fermo)",
                       testo)
         self.assertNotIn("invalid IP", testo)
+
+    def test_la_sorveglianza_dice_che_cosa_non_e_a_posto(self):
+        """(16/12/2026) Andrea usa il rapporto anche per un controllo generale, ma il rapporto non diceva che cosa vede la
+        sorveglianza. Ora c'e' l'ultimo giro: quello che non e' a posto per intero, e quanti controlli sono a posto."""
+        import time
+        self.scrivi_docker()
+        r = self.lancia()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("\n======== Sorveglianza\n\n--- l'ultimo giro: quello che non e' a posto\n"
+                      "(nessun giro di sorveglianza registrato)\n", self.rapporto())
+        adesso = int(time.time())
+        lavoro = os.path.join(self.base, "lavoro")
+        with open(os.path.join(lavoro, "salute.json"), "w") as f:
+            json.dump({"quando": adesso - 150, "ultimo_avviso": "mandato a 1 indirizzo",
+                       "moduli": {"nucleo-tak": {"tipo": "ok", "nome": "TAK Server", "testo": "risponde"},
+                                  "copie": {"tipo": "errore", "nome": "Backup", "testo": "l'ultimo backup ha 3 giorni",
+                                            "da": 1797379200},
+                                  "revisione": {"tipo": "ignoto", "nome": "Revisione", "testo": ""}},
+                       "server": [{"id": "codice", "nome": "Codice dal telefono per gli amministratori", "tipo": "avviso",
+                                   "testo": "Amministratore senza codice dal telefono da 50 ore: amministratore-di-prova."},
+                                  {"id": "disco", "nome": "Disco", "tipo": "ok", "testo": "pieno al 30%"},
+                                  {"id": "orologio", "nome": "Orologio", "tipo": "ok", "testo": "giusto"}]}, f)
+        with open(os.path.join(lavoro, "pausa-avvisi.json"), "w") as f:
+            json.dump({"fino": 4102444800}, f)
+        r = self.lancia()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        sezione = self.rapporto().split("\n======== Sorveglianza\n")[1].split("\n========")[0]
+        self.assertIn("ultimo giro: " + time.strftime("%d/%m %H:%M UTC", time.gmtime(adesso - 150)) + ", 2 minuti prima del "
+                      "rapporto\n", sezione)
+        self.assertIn("\n! modulo Backup: l'ultimo backup ha 3 giorni (dal 16/12 00:00 UTC)\n"
+                      "! Codice dal telefono per gli amministratori: Amministratore senza codice dal telefono da 50 ore: "
+                      "amministratore-di-prova.\nnon misurati: Revisione\nmoduli a posto: 1 su 3; controlli del server a posto: 2 su 3\n"
+                      "avvisi per posta in pausa fino alle 01/01 00:00 UTC\navviso per posta di quel giro: mandato a 1 indirizzo\n",
+                      sezione)
+        self.assertNotIn("TAK Server", sezione)                     # quello che e' a posto si conta, non si elenca
 
 
 if __name__ == "__main__":

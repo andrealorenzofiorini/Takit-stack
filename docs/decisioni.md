@@ -2746,3 +2746,45 @@ Scelte di Claude, da rivedere se non vanno:
   vero (passi, Invio, errore che riporta al campo, "Già compilati", Esc, velo, pillola, telefono girato). **Da vedere
   su takit lab**: il percorso intero di un'azione (lavoro e risultato nel foglio), che nell'anteprima non parte.
   Riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
+
+**Rapporto di takit lab del 16/12/2026 (16/12/2026, `2.7.1`, ramo `rapporto-16-12`).**
+
+- 16:42, Andrea allega un rapporto per l'assistenza di takit lab (stack 2.7.0, preso alle 15:40 UTC), senza testo:
+  come il 14/12, un controllo generale. Il server è sano: 15 contenitori accesi, nessun riavvio, nessuna chiusura per
+  memoria; carico 0,5 su 8 processori; 9,4 GB di memoria liberi su 16 (scambio usato 1,6 GB, come il 14/12); disco al
+  30%. TAK Portal 2.1.10, aggiornato alle 07:30 UTC, è acceso e si è ricollegato al TAK Server. Hub di ICARO 0.3.3: a
+  posto in tutti i controlli; meteo a 14,6 GB (14,4 il 14/12); l'API di ICARO da 1,46 GB a 130 MB (il 14/12 era un
+  picco, non una tendenza).
+- Da decidere, già aperto il 14/12 (`claude/icaro-hub-modulo-stack.md`, "Le carte"): alle 07:11 UTC ICARO Web ha
+  chiesto `alps-basemap`, `alps-contours` e `alps-terrain.pmtiles` e ha avuto 25 risposte "No such file": la cartella
+  `carte/icaro-tiles` è vuota. Proposta ad Andrea: base e rilievo (circa 74 GB) dalla gestione di ICARO, "Carte → Topo
+  Alpi", direttamente sul server (le carte non entrano nei backup dello stack: il backup prende solo `dati` e il
+  database senza le tabelle OSM); il pacchetto di Mauro (circa 30 GB) da un indirizzo di download, con un pulsante
+  nuovo della console che lo scarica, lo verifica e lo importa, invece di ssh o di un disco USB (un disco USB non si
+  collega a un server in affitto; con ssh un'altra persona avrebbe l'accesso al server).
+- Da guardare: il database dell'Hub da 2741 MB (14/12) a 3919 MB; probabilmente l'importazione OSM, ferma il 14/12, è
+  ripartita (lo dirà la prossima diagnosi per Mauro). Normale: il server di ECMWF ha risposto 503 dalle 09:20 alle 11:20
+  UTC circa, e il lavoratore di ICARO ha riprovato da solo fino a scaricare.
+- Difetti del rapporto della 2.6.2, trovati in questo rapporto: il filtro dei collegamenti senza certificato
+  riconosceva solo quelli respinti (`NotSslRecordException`, `OpenSslHandshakeException`), e 19 delle 21 righe
+  rimaste erano "Connection reset by peer" con "Certificate error: peer not verified"; nella sezione dell'Hub 16 righe
+  su 25 del lavoratore erano lavori riusciti (`"error": null`, `'errors': []`) e c'erano le barre di avanzamento dei
+  download (righe riscritte con "\r", che il rapporto spezza); le pagine avevano 25 righe uguali di carte che non ci
+  sono; il registro del database del TAK Server era una sezione vuota; mancava quello che vede la sorveglianza, e quindi
+  non si capiva se l'avviso del codice dal telefono del 14/12 c'era ancora. "Controlla l'Hub di ICARO" scriveva "la
+  cartella delle carte e' vuota" sotto "carte e altimetria: 1170 MB" (quella riga conta tutta la cartella `carte`, con
+  le pagine di ICARO Web).
+- Correzioni nella 2.7.1, preparate sul ramo prima del sì di Andrea (si pubblicano solo con il suo sì): conta ogni riga
+  con "Certificate error: peer not ver" (anche tagliata), qualunque sia la causa, tranne quelle con "Peer certificate
+  Subject DN"; per i contenitori dell'Hub un filtro in Python che toglie i campi di errore vuoti prima di cercare
+  "error", spezza le righe sui "\r" (ogni pezzo con l'ora della sua riga) e conta per file le richieste di file che non
+  ci sono; "(nessuna riga nelle ultime 48 ore)" per il registro del database vuoto (resta il codice di uscita di
+  Docker, se fallisce); sezione "Sorveglianza" da `salute.json` e `pausa-avvisi.json` (ultimo giro, moduli e controlli
+  non a posto per intero, non misurati, quanti a posto, pausa degli avvisi); in "Controlla l'Hub di ICARO" il messaggio
+  nomina le carte Topo Alpi. Nessun file `servizi/` cambia: dopo l'aggiornamento riparte solo la console. Filtri
+  provati anche sulle righe vere del rapporto del 16/12. Prove al banco: 1439, tutte passate (6 saltate); su GitHub,
+  sul ramo, passate.
+- **2.7.1 in main** (16/12/2026, Andrea: "Pubblica"). `main` era alla 2.7.0: nessuna unione da rifare. Riparte solo la
+  console; nessun modulo si reinstalla; il TAK Server non riparte. Nello stesso messaggio Andrea ha chiesto se dal
+  rapporto si vedeva una radio nuova collegata alla rete Meshtastic ("Si chiama F161"): no, il rapporto non legge la
+  rete radio (sotto).

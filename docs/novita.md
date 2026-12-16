@@ -12,6 +12,19 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.7.1 (16/12/2026)
+
+- "Prepara un rapporto per l'assistenza":
+  - nuova sezione "Sorveglianza": l'ultimo giro, con quello che non è a posto e quanti controlli sono a posto;
+  - nei registri del TAK Server si contano per indirizzo anche i collegamenti interrotti prima di presentare un
+    certificato ("Connection reset by peer"), non solo quelli respinti;
+  - sezione "Hub di ICARO": i lavori riusciti non risultano più tra gli errori, le barre di avanzamento dei download
+    non sporcano l'elenco e le richieste di file che non ci sono si contano per file;
+  - se il registro del database del TAK Server non ha righe, il rapporto lo dice invece di lasciare la sezione vuota.
+- "Controlla l'Hub di ICARO": se mancano le carte Topo Alpi lo dice con il loro nome. Prima scriveva "la cartella delle
+  carte è vuota", sotto una riga che dava alle carte più di un gigabyte (le pagine di ICARO Web e le altre carte).
+- Con l'aggiornamento riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
+
 ## 2.7.0 (15/12/2026)
 
 - La console sul telefono è stata rifatta. Sul computer non cambia nulla.
