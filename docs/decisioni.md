@@ -2810,3 +2810,6 @@ di Claude presi dalla documentazione di Anthropic (claude.com/docs/connectors/bu
 21/12/2026): 401 con `resource_metadata`, `authorization_servers` con il solo emittente, ritorno
 `https://claude.ai/api/mcp/auth_callback` e, per Claude Code, `http://localhost:<porta>/callback` con la porta libera.
 **Mai provato su un server né con Claude vero**: provato con un login finto e con le prove al banco.
+- **2.8.0 in main** (21/12/2026, Andrea: "Sì"). `main` era alla 2.7.1: nessuna unione da rifare. Riparte solo la
+  console; nessun modulo si reinstalla; il TAK Server non riparte. Il modulo Assistente si installa a parte, dopo aver
+  aggiunto `mcp.<dominio>` nel DNS.
