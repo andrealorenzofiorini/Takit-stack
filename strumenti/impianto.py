@@ -66,6 +66,8 @@ PERCHE_FISSI = {
                             "arruolato: cambiarlo vuol dire rifare l'arruolamento di tutti.",
     "rete-radio/meshtastic": "lo usa mesh2tak, che si installa e si aggiorna per conto suo: il nome lo decide lui.",
     "rete-radio/meshtastic-*": "una pagina per ogni gateway, con il nome del gateway: le crea e le toglie mesh2tak.",
+    "assistente/mcp": "è l'indirizzo scritto nel connettore di Claude e nel login unico: cambiarlo vuol dire rimuovere e "
+                      "aggiungere di nuovo il connettore in Claude.",
 }
 # la parte prima del dominio: da 2 a 40 caratteri tra lettere minuscole, cifre e trattini; comincia con una lettera,
 # non finisce con un trattino e non ha due trattini di seguito (xn--... e' la scrittura dei nomi con gli accenti)

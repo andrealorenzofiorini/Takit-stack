@@ -51,7 +51,7 @@ STATO_INIZIALE = {
 }
 CAMPI_PROVIDER = {"name", "authorization_flow", "invalidation_flow", "client_type", "redirect_uris", "grant_types",
                   "property_mappings", "sub_mode", "include_claims_in_id_token", "refresh_token_validity", "signing_key",
-                  "client_secret"}
+                  "client_secret", "access_token_validity"}
 
 
 def pagina(risultati):
@@ -200,7 +200,7 @@ class Gestore(BaseHTTPRequestHandler):
                 obj.update(corpo)
                 return self._rispondi(200, obj)
             if metodo == "DELETE":
-                S["legami"] = [b for b in S["legami"] if b["policy"] != pk]
+                S["legami"] = [b for b in S["legami"] if b.get("policy") != pk]
                 del S["politiche"][pk]
                 return self._rispondi(204)
 
@@ -208,7 +208,10 @@ class Gestore(BaseHTTPRequestHandler):
             if metodo == "GET":
                 return self._rispondi(200, pagina([b for b in S["legami"] if b["target"] == q.get("target")]))
             if metodo == "POST":
-                if corpo["policy"] not in S["politiche"] or not any(a["pk"] == corpo["target"] for a in S["app"].values()):
+                # (2.8.0) un legame a un gruppo (connettore per Claude) invece che a una regola
+                legato = (corpo.get("group") in {g["pk"] for g in S["gruppi"]}) if "group" in corpo \
+                    else corpo.get("policy") in S["politiche"]
+                if not legato or not any(a["pk"] == corpo["target"] for a in S["app"].values()):
                     return self._rispondi(400, {"detail": "target/policy"})
                 obj = dict(corpo, pk=str(uuid.uuid4()))
                 S["legami"].append(obj)

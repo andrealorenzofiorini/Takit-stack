@@ -1,0 +1,38 @@
+{
+  "formato": 19,
+  "id": "assistente",
+  "nome": "Assistente (connettore per Claude)",
+  "icona": "occhio",
+  "descrizione": "Un connettore che permette a Claude di leggere lo stato del server per conto di un amministratore: moduli, sorveglianza, risultati delle operazioni, memoria e disco. Può eseguire solo pulsanti di lettura, come i controlli dei moduli e il rapporto per l'assistenza, e non modifica nulla. Si collega dal login unico con il codice dal telefono, solo per gli amministratori; ogni richiesta resta nel registro. I dati letti vengono inviati a Claude (Anthropic).",
+  "tipo": "servizio",
+  "stato": "in-lavorazione",
+  "origine": {"progetto": "takit-stack", "indirizzo": "", "licenza": "AGPL-3.0", "uso": "interno"},
+  "x-programma": "Server MCP in sola lettura scritto per lo stack (servizi/assistente.py), solo libreria standard di Python. Gira sul server come utente takit-assistente, senza privilegi e senza Docker. Fa da server di autorizzazione OAuth 2.1 per Claude (registrazione dinamica, PKCE) e rimanda al login unico. I pulsanti che può chiedere sono in pulsanti.json; la console li ricontrolla ed esegue da amministratore del server.",
+  "richiede": ["ingresso", "identita", "sistema"],
+  "offre": [],
+  "usa": ["https", "oidc", "identita-gestione"],
+  "usa_se_presente": [],
+  "indirizzi": [
+    {"tipo": "sottodominio", "valore": "mcp", "accesso": "pubblico", "porta_locale": 19580}
+  ],
+  "segreti": [],
+  "dati": [],
+  "controllo": {"tipo": "http", "bersaglio": "connettore per Claude", "porta": 19580, "percorso": "/salute"},
+  "servizi": {
+    "sistema": ["takit-assistente.service", "takit-assistente-richieste.path"],
+    "prepara": "servizi/installa.sh",
+    "togli": "servizi/togli.sh"
+  },
+  "azioni": [
+    {"id": "controlla", "collaudo": true, "nome": "Controlla il connettore",
+     "descrizione": "Verifica che il connettore risponda sul server e da internet, con il certificato pubblico, e mostra i collegamenti attivi di Claude. Non modifica nulla.",
+     "file": "azioni/controlla.sh", "argomenti": [], "evidenza": true},
+    {"id": "registro", "nome": "Mostra collegamenti e registro",
+     "descrizione": "Mostra chi ha collegato Claude, fino a quando vale il collegamento e le ultime 40 richieste ricevute dal connettore (strumento usato, utente, ora). Non modifica nulla.",
+     "file": "azioni/registro.sh", "argomenti": [], "evidenza": true},
+    {"id": "scollega", "nome": "Scollega Claude",
+     "descrizione": "Revoca subito tutti i collegamenti di Claude a questo server. Per usare di nuovo il connettore occorre ricollegarlo da Claude, con il login unico.",
+     "file": "azioni/scollega.sh", "argomenti": [],
+     "conferma": "Scollegare Claude? Tutti i collegamenti attivi vengono revocati subito; il connettore resta installato e si può ricollegare da Claude."}
+  ]
+}

@@ -20,9 +20,11 @@
     "federazione",
     "collegamento",
     "revisione",
-    "aprs"
+    "aprs",
+    "assistente"
   ],
-  "aggiuntivi": ["copie", "posta", "rete-radio", "hub-icaro", "flussi", "federazione", "collegamento", "revisione", "aprs"],
+  "aggiuntivi": ["copie", "posta", "rete-radio", "hub-icaro", "flussi", "federazione", "collegamento", "revisione", "aprs",
+                 "assistente"],
   "esterni": ["smtp-esterno", "archivio-s3"],
   "domande_aperte": [
     "Il modulo video serve davvero? Dipende dall'uso dei droni."

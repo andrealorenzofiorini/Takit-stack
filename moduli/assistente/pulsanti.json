@@ -1,0 +1,22 @@
+{
+  "formato": 1,
+  "nota": "I pulsanti della console che il connettore per Claude può eseguire. Solo pulsanti che leggono e non modificano nulla, senza campi da compilare, senza file da caricare e senza conferma. Questo elenco è l'unico: lo leggono il connettore e la console, che lo ricontrolla da amministratore del server prima di eseguire. Un pulsante che produce un file (rapporto, diagnosi) consegna il file al connettore, non alla pagina.",
+  "pulsanti": [
+    {"modulo": "sistema", "azione": "rapporto"},
+    {"modulo": "sistema", "azione": "aggiornamenti"},
+    {"modulo": "sistema", "azione": "collegamento"},
+    {"modulo": "accesso-server", "azione": "chiavi"},
+    {"modulo": "aprs", "azione": "controlla"},
+    {"modulo": "copie", "azione": "elenco"},
+    {"modulo": "federazione", "azione": "elenco"},
+    {"modulo": "flussi", "azione": "controlla"},
+    {"modulo": "hub-icaro", "azione": "controlla"},
+    {"modulo": "hub-icaro", "azione": "versioni"},
+    {"modulo": "hub-icaro", "azione": "diagnosi"},
+    {"modulo": "identita", "azione": "controlla-elenco"},
+    {"modulo": "nucleo-tak", "azione": "scadenze"},
+    {"modulo": "portale", "azione": "controlla"},
+    {"modulo": "rete-radio", "azione": "elenco"},
+    {"modulo": "revisione", "azione": "controlla"}
+  ]
+}

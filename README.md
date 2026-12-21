@@ -55,6 +55,7 @@ aggiungono dalla console solo se servono, e si possono rimuovere.
 | Revisione degli interventi | Revisione di un intervento concluso su mappa e linea del tempo | aggiuntivo |
 | Hub di ICARO | La parte server di ICARO (carte, meteo, pianificazione); il codice resta del suo gestore | aggiuntivo |
 | APRS (aprs2tak) | Le posizioni APRS delle stazioni di altre organizzazioni sulla mappa, ciascuna nel suo canale; solo ricezione | aggiuntivo |
+| Assistente (connettore per Claude) | Claude legge lo stato del server per un amministratore, in sola lettura | aggiuntivo |
 
 Video e carte offline sono previsti, non ancora realizzati.
 
@@ -68,6 +69,7 @@ modificare lo stack, anche da un altro repository.
 |---|---|
 | [docs/installazione.md](docs/installazione.md) | L'installazione, passo per passo |
 | [docs/novita.md](docs/novita.md) | Le novità di ogni versione (è il testo delle release) |
+| [docs/assistente.md](docs/assistente.md) | Il connettore per Claude: installazione, collegamento, sicurezza |
 | [docs/console.md](docs/console.md) | La console: struttura, aggiornamenti, backup, sorveglianza |
 | [docs/relay-guida.md](docs/relay-guida.md) | Rendere raggiungibile una macchina con un relay |
 | [docs/testi.md](docs/testi.md) | Le regole per i testi della console e dei moduli |

@@ -12,6 +12,15 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.8.0 (21/12/2026)
+
+- Nuovo modulo aggiuntivo **Assistente**: un connettore MCP con cui un assistente AI legge lo stato del server per
+  conto di un amministratore (moduli, sorveglianza, risultati delle operazioni, memoria e disco) ed esegue solo
+  pulsanti di sola lettura, come i controlli dei moduli e il rapporto per l'assistenza. Si collega dal login unico,
+  solo per gli amministratori, e ogni richiesta resta nel registro. Richiede il nome `mcp.<dominio>` nel DNS. Guida:
+  `docs/assistente.md`.
+- Con l'aggiornamento riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
+
 ## 2.7.1 (16/12/2026)
 
 - "Prepara un rapporto per l'assistenza":

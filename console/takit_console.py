@@ -26,6 +26,7 @@ import argparse
 import base64
 import fcntl
 import getpass
+import grp
 import hashlib
 import hmac
 import http.server
@@ -89,7 +90,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.7.1"
+VERSIONE = "2.8.0"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -390,6 +391,21 @@ CANALI_PER_CAMPO = 10
 RE_PAESE = re.compile(r"^[A-Z]{2}$")
 
 RE_LAVORO = re.compile(r"^[0-9a-f]{16}$")
+# (2.8.0) Il connettore per Claude (modulo "assistente"): gira senza privilegi e lascia le sue richieste di pulsanti in
+# <lavoro>/assistente/richieste; il comando "assistente" della console, da amministratore del server, le ricontrolla
+# contro l'elenco del modulo (moduli/assistente/pulsanti.json: solo pulsanti di lettura) e le mette in coda come se
+# fossero premute dalla pagina. I file che quei pulsanti producono vanno in <lavoro>/assistente/consegne, che il
+# connettore legge, invece che alla pagina.
+ASSISTENTE_RICHIESTE = ("assistente", "richieste")
+ASSISTENTE_CONSEGNE = ("assistente", "consegne")
+ASSISTENTE_CONTO = ("assistente", "conto.json")
+PULSANTI_DELL_ASSISTENTE = os.path.join(RADICE_STACK, "moduli", "assistente", "pulsanti.json")
+GRUPPO_DELL_ASSISTENTE = "takit-assistente"
+RE_RICHIESTA_ASSISTENTE = re.compile(r"^[0-9]{15}-([0-9a-f]{16})\.json$")
+ASSISTENTE_ALL_ORA = 30              # pulsanti all'ora che il connettore puo' chiedere
+ASSISTENTE_CONSEGNA_MAX = 20 << 20
+ASSISTENTE_CONSEGNA_ORE = 24
+PREFISSO_ASSISTENTE = "claude."
 RE_UTENTE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$")
 
 ESITI_TENUTI = 40
@@ -974,6 +990,7 @@ def lavoro_valido(lavoro: dict) -> bool:
             and bool(RE_LAVORO.match(lavoro["id"])) and bool(RE_UTENTE.match(lavoro["utente"]))
             and bool(controlla.RE_ID.match(lavoro["modulo"])) and bool(controlla.RE_ID.match(lavoro["azione"]))
             and lavoro.get("di_notte", False) in (True, False)
+            and lavoro.get("assistente", False) in (True, False)
             and isinstance(campi, dict) and len(campi) <= controlla.CAMPI_MASSIMI
             and all(isinstance(k, str) and controlla.RE_ID.match(k) and isinstance(v, str) and campo_scritto(v)
                     for k, v in campi.items()))
@@ -1106,6 +1123,10 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     mid, aid, utente = lavoro["modulo"], lavoro["azione"], lavoro["utente"]
     esito = {"id": lavoro["id"], "tipo": "azione", "modulo": mid, "azione": aid, "nome": f"{mid}: {aid}",
              "utente": utente, "inizio": int(time.time())}
+    # chiesto dal connettore per Claude: si ricontrolla qui, contro lo stesso elenco, che sia un pulsante di lettura
+    per_l_assistente = lavoro.get("assistente") is True
+    if per_l_assistente:
+        esito["assistente"] = True
     # il file caricato dalla pagina per un pulsante che ne riceve uno (formato 11): comunque vada, poi si toglie
     caricato = imp.p(*CARICATI, lavoro["file"]) if "file" in lavoro else ""
 
@@ -1174,6 +1195,10 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
     if a is None:
         return chiudi(2, f"ERRORE: la scheda del modulo {mid} non ha l'azione {aid}.")
     esito["nome"] = f"{m['nome']}: {a['nome']}"
+    if per_l_assistente:
+        perche = difetto_per_l_assistente(m, a, mid, aid)
+        if perche:
+            return chiudi(2, f"ERRORE: {perche}.")
     cartella = s.cartella_di[mid]
     percorso, perche = file_sicuro(cartella, a["file"])
     if perche:
@@ -1249,7 +1274,19 @@ def esegui_lavoro(imp: Impianto, lavoro: dict) -> Optional[dict]:
         # nella console restano solo le notti in cui e' successo qualcosa
         esito.update(fine=int(time.time()), codice=0, uscita="")
         return esito
-    if regole:
+    if regole and per_l_assistente:
+        # il file va al connettore, non alla pagina: in <lavoro>/assistente/consegne, letto solo da lui
+        if codice == 0 or (regole.get("sempre") and os.path.isfile(preparato)):
+            perche = consegna_all_assistente(imp, preparato, lavoro["id"])
+            if perche:
+                codice, uscita = codice or 1, uscita + f"\nERRORE: {perche}."
+            else:
+                esito["consegna_assistente"] = True
+                uscita += f"\n✔ File consegnato al connettore per Claude (resta {ASSISTENTE_CONSEGNA_ORE} ore)."
+        togli(preparato)
+        if scelta:
+            togli(scelta)
+    elif regole:
         if codice == 0 and scelta:
             nome = nome_scelto(regole["nome"], leggi_poco(scelta))
             regole = dict(regole, nome=nome)
@@ -1861,6 +1898,155 @@ def cmd_chiedi(imp: Impianto, modulo: str, azione: str, utente: str) -> int:
     lavoro = {"tipo": "azione", "id": secrets.token_hex(8), "utente": utente, "modulo": modulo, "azione": azione}
     metti_in_coda(imp, lavoro)
     print(lavoro["id"])
+    return 0
+
+
+def pulsanti_dell_assistente() -> set:
+    """(modulo, azione) dei pulsanti che il connettore per Claude puo' chiedere: l'elenco del suo modulo, nella cartella
+    dello stack (solo l'amministratore del server lo puo' cambiare)."""
+    d = leggi_json(PULSANTI_DELL_ASSISTENTE)
+    voci = d.get("pulsanti") if isinstance(d, dict) and d.get("formato") == 1 else None
+    return {(v["modulo"], v["azione"]) for v in voci or [] if isinstance(v, dict)
+            and isinstance(v.get("modulo"), str) and isinstance(v.get("azione"), str)}
+
+
+def difetto_per_l_assistente(m: dict, a: dict, mid: str, aid: str) -> str:
+    """Perche' il connettore non puo' eseguire questo pulsante, oppure "". Oltre all'elenco: niente campi, niente file
+    da caricare, niente conferma, mai di notte. Se un aggiornamento aggiungesse una di queste cose a un pulsante
+    dell'elenco, il connettore smetterebbe di poterlo eseguire."""
+    if (mid, aid) not in pulsanti_dell_assistente():
+        return "pulsante non consentito al connettore per Claude"
+    if chiede_di(m, a) or riceve_di(m, a) or a.get("conferma"):
+        return "il pulsante chiede dati, un file o una conferma: il connettore per Claude non può eseguirlo"
+    return ""
+
+
+def consegna_all_assistente(imp: Impianto, preparato: str, lid: str) -> str:
+    """Il file prodotto da un pulsante chiesto dal connettore: lo legge solo lui (gruppo takit-assistente). Restituisce
+    "" oppure il motivo per cui non e' stato consegnato."""
+    try:
+        st = os.lstat(preparato)
+    except OSError:
+        return "il pulsante è terminato senza produrre il file previsto"
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+        return "il pulsante ha prodotto qualcosa che non è un file normale"
+    if not 0 < st.st_size <= ASSISTENTE_CONSEGNA_MAX:
+        return f"il file prodotto è vuoto o supera {ASSISTENTE_CONSEGNA_MAX >> 20} MB"
+    cartella = imp.p(*ASSISTENTE_CONSEGNE)
+    try:
+        cst = os.lstat(cartella)
+        gid = grp.getgrnam(GRUPPO_DELL_ASSISTENTE).gr_gid
+    except (OSError, KeyError):
+        return "cartella delle consegne del connettore non disponibile: reinstallare il modulo Assistente"
+    if not stat.S_ISDIR(cst.st_mode) or cst.st_uid != os.geteuid():
+        return "cartella delle consegne del connettore non valida: reinstallare il modulo Assistente"
+    pulisci_consegne_dell_assistente(imp)
+    arrivo = os.path.join(cartella, lid + ".txt")
+    tmp = os.path.join(cartella, f".{lid}.{secrets.token_hex(4)}")
+    try:
+        with open(preparato, "rb") as dentro, open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600),
+                                                   "wb") as fuori:
+            shutil.copyfileobj(dentro, fuori)
+            os.fchown(fuori.fileno(), -1, gid)
+            os.fchmod(fuori.fileno(), 0o640)
+        os.replace(tmp, arrivo)
+    except OSError:
+        togli(tmp)
+        return "impossibile consegnare il file al connettore"
+    return ""
+
+
+def pulisci_consegne_dell_assistente(imp: Impianto) -> None:
+    """Restano al massimo 10 file, ognuno al massimo un giorno."""
+    cartella = imp.p(*ASSISTENTE_CONSEGNE)
+    try:
+        nomi = sorted(os.listdir(cartella), key=lambda n: os.lstat(os.path.join(cartella, n)).st_mtime, reverse=True)
+    except OSError:
+        return
+    for i, n in enumerate(nomi):
+        percorso = os.path.join(cartella, n)
+        try:
+            if i >= 10 or time.time() - os.lstat(percorso).st_mtime > ASSISTENTE_CONSEGNA_ORE * 3600:
+                togli(percorso)
+        except OSError:
+            pass
+
+
+def leggi_richiesta_dell_assistente(percorso: str) -> Optional[dict]:
+    """Una richiesta lasciata dal connettore: un file normale, piccolo, senza seguire collegamenti. Poi si toglie."""
+    try:
+        fd = os.open(percorso, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        togli(percorso)
+        return None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > 2048:
+            return None
+        dati = os.read(fd, 2049)
+    finally:
+        os.close(fd)
+        togli(percorso)
+    try:
+        r = json.loads(dati.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return r if isinstance(r, dict) else None
+
+
+def cmd_assistente(imp: Impianto, adesso: Optional[float] = None) -> int:
+    """Le richieste di pulsanti del connettore per Claude: ognuna si ricontrolla e va in coda come un pulsante premuto
+    dalla pagina, con il nome di chi l'ha chiesta preceduto da "claude.". Una richiesta respinta lascia comunque un
+    risultato, cosi' il connettore (e la console) sanno perche'."""
+    if os.geteuid() != 0 and not os.environ.get("TAKIT_PROVA_CHIEDI"):
+        print("ERRORE: solo l'amministratore del server può eseguire le richieste del connettore.", file=sys.stderr)
+        return 1
+    cartella = imp.p(*ASSISTENTE_RICHIESTE)
+    try:
+        nomi = sorted(os.listdir(cartella))
+    except OSError:
+        return 0
+    adesso = adesso if adesso is not None else time.time()
+    conto = leggi_json(imp.p(*ASSISTENTE_CONTO))
+    recenti = [t for t in (conto.get("chieste") if isinstance(conto, dict) else None) or []
+               if isinstance(t, (int, float)) and adesso - t < 3600]
+    for d in (LAVORI, TMP, ESITI):
+        os.makedirs(imp.p(*d), exist_ok=True)
+    s = None
+    for nome in nomi[:20]:
+        percorso = os.path.join(cartella, nome)
+        m = RE_RICHIESTA_ASSISTENTE.match(nome)
+        if not m:
+            if not nome.startswith("."):
+                togli(percorso)
+            continue
+        r = leggi_richiesta_dell_assistente(percorso)
+        if not (r and set(r) == {"id", "utente", "modulo", "azione"} and all(isinstance(r[k], str) for k in r)
+                and r["id"] == m.group(1) and RE_UTENTE.match(r["utente"])
+                and controlla.RE_ID.match(r["modulo"]) and controlla.RE_ID.match(r["azione"])):
+            continue
+        utente = (PREFISSO_ASSISTENTE + r["utente"])[:64]
+        esito = {"id": r["id"], "tipo": "azione", "modulo": r["modulo"], "azione": r["azione"], "assistente": True,
+                 "nome": f"{r['modulo']}: {r['azione']}", "utente": utente, "inizio": int(adesso), "fine": int(adesso),
+                 "codice": 2}
+        if (r["modulo"], r["azione"]) not in pulsanti_dell_assistente():
+            salva_esito(imp, dict(esito, uscita="== In breve\nERRORE: pulsante non consentito al connettore per Claude."))
+            continue
+        if len(recenti) >= ASSISTENTE_ALL_ORA:
+            salva_esito(imp, dict(esito, uscita=f"== In breve\nERRORE: il connettore per Claude ha già chiesto "
+                                               f"{ASSISTENTE_ALL_ORA} pulsanti nell'ultima ora. Riprovare più tardi."))
+            continue
+        s = s or carica_stack(imp)
+        if s.errori or r["modulo"] not in moduli_in_uso(s, imp) or not e_installato(
+                s.moduli[r["modulo"]], r["modulo"], leggi_installati(imp)):
+            salva_esito(imp, dict(esito, uscita=f"== In breve\nERRORE: il modulo {r['modulo']} non è installato su "
+                                               "questo server."))
+            continue
+        recenti.append(adesso)
+        metti_in_coda(imp, {"tipo": "azione", "id": r["id"], "utente": utente, "modulo": r["modulo"],
+                            "azione": r["azione"], "assistente": True})
+    scrivi_json(imp.p(*ASSISTENTE_CONTO), {"chieste": recenti}, 0o600)
+    pulisci_consegne_dell_assistente(imp)
     return 0
 
 
@@ -2828,7 +3014,8 @@ def main(argomenti: Optional[List[str]] = None) -> int:
                         ("chiudi-accesso", "disattiva l'accesso diretto"),
                         ("prima-installazione", "su un server nuovo: i moduli necessari si installano automaticamente"),
                         ("scegli-password", "imposta la password del primo amministratore del login (akadmin)"),
-                        ("chiedi", "per i programmi dei moduli: mette in coda un pulsante della console")):
+                        ("chiedi", "per i programmi dei moduli: mette in coda un pulsante della console"),
+                        ("assistente", "le richieste di pulsanti del connettore per Claude (modulo Assistente)")):
         c = sotto.add_parser(nome, help=aiuto)
         c.add_argument("--impianto", required=True, help="il file che dice profilo ed estensioni di questo server")
         if nome == "chiedi":
@@ -2865,6 +3052,8 @@ def main(argomenti: Optional[List[str]] = None) -> int:
         return cmd_guardia(imp)
     if a.comando == "chiedi":
         return cmd_chiedi(imp, a.modulo, a.azione, a.utente)
+    if a.comando == "assistente":
+        return cmd_assistente(imp)
     if a.comando == "stato":
         print(json.dumps(genera_stato(imp), ensure_ascii=False, indent=1))
         return 0

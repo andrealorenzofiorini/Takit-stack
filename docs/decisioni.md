@@ -2788,3 +2788,25 @@ Scelte di Claude, da rivedere se non vanno:
   console; nessun modulo si reinstalla; il TAK Server non riparte. Nello stesso messaggio Andrea ha chiesto se dal
   rapporto si vedeva una radio nuova collegata alla rete Meshtastic ("Si chiama F161"): no, il rapporto non legge la
   rete radio (sotto).
+
+**Connettore per Claude (21/12/2026, `2.8.0`, ramo `connettore-claude`).** Andrea ha chiesto se si potesse creare
+"un connettore mio per te" da usare con lo stack: oggi Claude non raggiunge il server e ogni diagnosi passa da un
+rapporto allegato o da comandi copiati. Alla domanda se valesse la pena ha risposto che i problemi da diagnosticare
+capitano "abbastanza spesso". Scelte di Claude, dette ad Andrea prima di cominciare e non contestate:
+- **sola lettura** nella prima versione: nessun pulsante che modifica (è un sistema di soccorso; un errore su
+  "Rigenera autorità e certificati" o su un ripristino lascia fuori i telefoni). Eventuali pulsanti che modificano,
+  più avanti, uno alla volta e con conferma dell'amministratore;
+- **niente posizioni dei volontari** tra i dati letti: il connettore non legge il database del TAK Server né la rete
+  radio. Quello che legge va ad Anthropic; con regole del CNSAS sui dati, vanno verificate prima di usarlo sul server
+  vero;
+- dietro il **login unico** con il codice dal telefono, solo per gli amministratori; un registro delle richieste.
+Scelte tecniche di Claude: il connettore è un server MCP sul server (utente `takit-assistente`, senza privilegi, niente
+Docker, solo libreria standard) che fa da server di autorizzazione OAuth per Claude (registrazione dinamica solo per
+gli indirizzi di ritorno di Claude, PKCE, rotazione dei rinnovi) e rimanda ad Authentik con un fornitore suo; ogni
+rinnovo ripassa da Authentik, così un amministratore tolto dal gruppo perde l'accesso entro un'ora. I pulsanti li
+esegue la console da amministratore del server, ricontrollati contro `moduli/assistente/pulsanti.json` (un solo
+elenco, letto da tutti e due), e compaiono tra le operazioni con l'utente `claude.<nome>`. Requisiti dei connettori
+di Claude presi dalla documentazione di Anthropic (claude.com/docs/connectors/building/authentication, letta il
+21/12/2026): 401 con `resource_metadata`, `authorization_servers` con il solo emittente, ritorno
+`https://claude.ai/api/mcp/auth_callback` e, per Claude Code, `http://localhost:<porta>/callback` con la porta libera.
+**Mai provato su un server né con Claude vero**: provato con un login finto e con le prove al banco.
