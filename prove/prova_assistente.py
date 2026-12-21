@@ -348,6 +348,14 @@ class Autorizzazione(Banco):
                                    intestazioni={"Origin": "https://altro.esempio.org"})
         self.assertEqual(codice, 403)
 
+    def test_la_pagina_di_conferma_lascia_al_browser_l_origine(self):
+        # (2.8.1) con "no-referrer" Safari mandava "Origin: null" e la conferma era respinta
+        codice, h, _ = self.chiedi("GET", "/")
+        self.assertEqual(h["Referrer-Policy"], "same-origin")
+        codice, _, _ = self.chiedi("POST", "/consenso", {"gettone": "scaduto", "scelta": "si"},
+                                   tipo="application/x-www-form-urlencoded", intestazioni={"Origin": "null"})
+        self.assertEqual(codice, 400)       # arriva al controllo del gettone, non e' respinta per l'origine
+
     def test_codice_con_verificatore_sbagliato_o_usato_due_volte(self):
         cid = self.registra()
         verificatore, sfida = pkce()

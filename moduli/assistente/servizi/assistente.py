@@ -853,7 +853,9 @@ def gestore_per(servizio: Servizio):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
-            self.send_header("Referrer-Policy", "no-referrer")
+            # "same-origin" e non "no-referrer": con "no-referrer" il browser manda "Origin: null" con il modulo della
+            # pagina di conferma, e la conferma veniva respinta (21/12/2026, primo collegamento su takit lab)
+            self.send_header("Referrer-Policy", "same-origin")
             self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
                                                         "form-action 'self' https://claude.ai https://claude.com http://localhost:* "
                                                         "http://127.0.0.1:*; frame-ancestors 'none'")
@@ -933,7 +935,8 @@ def gestore_per(servizio: Servizio):
                 return self._manda(codice, risposta, intestazioni={"Pragma": "no-cache"})
             if u.path == "/consenso":
                 # il modulo della pagina di conferma: solo dalla pagina stessa
-                if origine and origine.rstrip("/") != origine_base:
+                # "null": browser che nascondono l'origine; la protezione vera e' il gettone, casuale e da usare una volta
+                if origine and origine.rstrip("/") not in (origine_base, "null"):
                     return self._manda(403, pagina("<h1>Richiesta non valida</h1>"), "text/html")
                 codice, intestazioni, pag = servizio.consenso(self._modulo(corpo))
                 return self._manda(codice, pag, "text/html", intestazioni)

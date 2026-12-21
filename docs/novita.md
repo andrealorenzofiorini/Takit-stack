@@ -12,6 +12,13 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.8.1 (21/12/2026)
+
+- Assistente: la pagina di conferma del collegamento respingeva "Consenti" con "Richiesta non valida" (il browser non
+  indicava la provenienza della richiesta). Corretto.
+- Con l'aggiornamento riparte la console e si reinstalla automaticamente solo il modulo Assistente, se installato
+  (pochi secondi, con le pagine ferme per qualche secondo). Il TAK Server non riparte.
+
 ## 2.8.0 (21/12/2026)
 
 - Nuovo modulo aggiuntivo **Assistente**: un connettore MCP con cui un assistente AI legge lo stato del server per

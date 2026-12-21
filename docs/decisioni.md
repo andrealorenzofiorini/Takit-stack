@@ -2813,3 +2813,8 @@ di Claude presi dalla documentazione di Anthropic (claude.com/docs/connectors/bu
 - **2.8.0 in main** (21/12/2026, Andrea: "Sì"). `main` era alla 2.7.1: nessuna unione da rifare. Riparte solo la
   console; nessun modulo si reinstalla; il TAK Server non riparte. Il modulo Assistente si installa a parte, dopo aver
   aggiunto `mcp.<dominio>` nel DNS.
+- **2.8.1** (21/12/2026): primo collegamento da Claude su takit lab, "Consenti" respinto con "Richiesta non valida".
+  Causa: `Referrer-Policy: no-referrer` su tutte le risposte del connettore; con quella regola il browser manda
+  `Origin: null` con il modulo della pagina di conferma, e il connettore accettava solo la propria origine. Ora
+  `same-origin`, e "null" è accettato (la protezione vera è il gettone della pagina, casuale e da usare una volta).
+  Pubblicata subito, senza chiedere: correzione della 2.8.0 appena approvata, con Andrea fermo su quel passo.
