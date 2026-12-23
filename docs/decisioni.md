@@ -2818,3 +2818,11 @@ di Claude presi dalla documentazione di Anthropic (claude.com/docs/connectors/bu
   `Origin: null` con il modulo della pagina di conferma, e il connettore accettava solo la propria origine. Ora
   `same-origin`, e "null" è accettato (la protezione vera è il gettone della pagina, casuale e da usare una volta).
   Pubblicata subito, senza chiedere: correzione della 2.8.0 appena approvata, con Andrea fermo su quel passo.
+- **2.9.0** (23/12/2026, su un ramo, da approvare): email di "Password dimenticata?" non partite su takit lab per circa
+  un quarto d'ora. Nel registro del lavoratore: `gaierror(-5, 'No address associated with hostname')`, cioè il nome del
+  fornitore di posta non risolto da dentro il contenitore; più tardi le email sono partite senza interventi. Causa
+  del DNS **non accertata**. Aggiunti l'allarme e i dati per accertarla. Scartati, per ora:
+  - una posta interna con la coda: lo stack non ne ha una, e Authentik ripete già l'invio (5 volte, circa 15 minuti).
+    Una coda più lunga consegnerebbe collegamenti scaduti, perché valgono 30 minuti;
+  - DNS fissi nei contenitori: non si sa quali DNS si usano adesso né chi ha risposto male. Se il server usa già DNS
+    pubblici non cambierebbe nulla, e su una rete locale può nascondere i nomi interni. Si decide con i dati del rapporto.

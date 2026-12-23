@@ -40,6 +40,17 @@ class Finte(v.Sonde):
         self.da_soli, self.in_attesa, self.modi, self.porte = True, 0, {}, {22, 80, 443}
         self.fail2ban = None
         self.amministrano = [("akadmin", True), ("andrea", True)]
+        self.invii, self.dal_login, self.dal_server = [], True, True
+
+    def invii_del_login(self, docker, secondi):
+        self.chiesti = secondi
+        return self.invii
+
+    def nome_dal_login(self, docker, nome):
+        return self.dal_login
+
+    def nome_dal_server(self, nome):
+        return self.dal_server
 
     def amministratori_del_login(self, segreti):
         return self.amministrano
@@ -92,6 +103,8 @@ class Finte(v.Sonde):
 
 class Imp:
     dati, lavoro, docker, segreti, file = "/dati", "/lavoro", "docker", "/etc/segreti.env", "/etc/impianto.json"
+    posta = {"server": "smtp.esempio.org", "porta": 587, "sicurezza": "starttls", "mittente": "a@esempio.org",
+             "destinatari": ["b@esempio.org"]}
 
 
 def contenitore(nome, stato="running", salute_="healthy", riavvii=0, riparte="unless-stopped", senza_memoria=False):
@@ -133,6 +146,59 @@ class Controlli(unittest.TestCase):
         self.s.amministrano = [("akadmin", False)]
         c = self.giro(accesi=("nucleo-tak",))["codice"]
         self.assertEqual((c["tipo"], c["testo"]), ("ok", "Il login dello stack non è attivo: nessun controllo da eseguire."))
+
+    def test_le_email_del_login_che_non_partono_si_dicono(self):
+        """(23/12/2026) Il login non trovava il fornitore di posta e nessuno lo sapeva: la Posta di servizio era a posto."""
+        c = self.giro()["email-login"]
+        self.assertEqual((c["tipo"], c["testo"]), ("ok", "Il login trova il fornitore di posta; nessun invio non riuscito in attesa."))
+        # un tentativo solo non e' un guasto: il login lo ripete dopo mezzo minuto
+        self.s.invii = [("2026-12-23T10:54:46", "uno", "gaierror")]
+        self.assertEqual(self.giro()["email-login"]["tipo"], "ok")
+        # la stessa riga riletta al giro dopo (le finestre si sovrappongono) non conta due volte
+        self.assertEqual(self.giro()["email-login"]["tipo"], "ok")
+        self.s.invii = self.s.invii + [("2026-12-23T10:55:46", "uno", "gaierror")]
+        c = self.giro()["email-login"]
+        self.assertEqual(c["tipo"], "errore")
+        self.assertIn("non è riuscito a inviare un'email", c["testo"])
+        self.assertIn("errore: gaierror", c["testo"])
+        # resta scritto finche' un'email non parte, poi torna a posto
+        self.s.invii = []
+        self.assertEqual(self.giro()["email-login"]["tipo"], "errore")
+        self.s.invii = [("2026-12-23T11:58:00", "due", "")]
+        self.assertEqual(self.giro()["email-login"]["tipo"], "ok")
+        # abbandonato e nessun altro invio: dopo un giorno non si ripete piu'
+        self.s.invii = [("2026-12-24T10:00:00", "tre", "timeout"), ("2026-12-24T10:01:00", "tre", "timeout")]
+        self.assertEqual(self.giro()["email-login"]["tipo"], "errore")
+        self.s.invii = []
+        self.assertEqual(self.giro(86400)["email-login"]["tipo"], "ok")
+
+    def test_il_fornitore_di_posta_che_il_login_non_trova(self):
+        self.s.dal_login = False
+        self.assertEqual(self.giro()["email-login"]["tipo"], "ok")            # una volta sola: si aspetta
+        c = self.giro()["email-login"]
+        self.assertEqual(c["tipo"], "errore")
+        self.assertIn("non trova l'indirizzo del fornitore di posta (smtp.esempio.org). Il server invece lo trova", c["testo"])
+        self.s.dal_server = False
+        self.assertIn("Non lo trova nemmeno il server", self.giro()["email-login"]["testo"])
+        self.s.dal_login = True
+        self.assertEqual(self.giro()["email-login"]["tipo"], "ok")
+        # il login spento o che riparte: non si sa, e non parte nessun avviso; poi si rilegge anche il tempo perso
+        self.s.dal_login = self.s.invii = None
+        self.assertEqual(self.giro()["email-login"]["tipo"], "ignoto")
+        self.giro(3600)
+        self.assertGreater(self.s.chiesti, 3600)
+        self.assertEqual(self.giro(accesi=("nucleo-tak",))["email-login"]["testo"],
+                         "Il login non invia email: nessun controllo da eseguire.")
+
+    def test_gli_invii_letti_dal_registro_del_login(self):
+        riga = lambda **k: json.dumps({"event": "Task finished", "task_id": "a", "timestamp": "2026-12-23T10:00:00",     # noqa: E731
+                                       "task_name": "authentik.stages.email.tasks.send_mail", **k})
+        testo = "\n".join([riga(exc="gaierror(-5, 'No address associated with hostname')"), riga(exc=None, task_id="b"),
+                           riga(task_id="c"), riga(task_name="authentik.events.tasks.altro", exc="ValueError()"),
+                           '{"event": "Failed to process message authentik.stages.email.tasks.send_mail Task finished"}',
+                           "Task finished stages.email.tasks.send_mail {rotta"])
+        self.assertEqual(v.invii_nel_registro(testo), [("2026-12-23T10:00:00", "a", "gaierror"), ("2026-12-23T10:00:00", "b", ""),
+                                                       ("2026-12-23T10:00:00", "c", "")])
 
     def test_il_codice_lasciato_spento_dopo_un_guasto_si_dice(self):
         class Spento(Imp):
@@ -203,7 +269,7 @@ class Controlli(unittest.TestCase):
     def test_a_posto_dice_tutto_a_posto_e_fa_tutti_i_controlli(self):
         fatti = self.giro()
         self.assertEqual(list(fatti), ["disco", "memoria", "uccisi", "rete", "contenitori", "riavvio", "orologio", "lentezza",
-                                       "accesso", "aggiornamenti", "segreti", "porte", "codice"])
+                                       "accesso", "aggiornamenti", "segreti", "porte", "codice", "email-login"])
         self.assertEqual([x["id"] for x in fatti.values() if x.get("gruppo") == "sicurezza"],
                          ["accesso", "aggiornamenti", "segreti", "porte", "codice"])
         self.assertEqual({x["tipo"] for x in fatti.values()}, {"ok"})
@@ -408,7 +474,7 @@ class GiroConIlServer(Banco):
         self.assertIn("controlli del server.", testo)
         self.assertEqual(self.mandate, [])
         scritto = leggi_json(self.imp.p(*salute.FILE))
-        self.assertEqual(len(scritto["server"]), 13)
+        self.assertEqual(len(scritto["server"]), 14)
         self.assertIn("giro", scritto["vigilanza"])
         self.s.pieno = 92
         self.assertIn("ERRORE: Spazio sul disco", self.giro())

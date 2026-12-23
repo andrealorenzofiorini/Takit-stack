@@ -259,6 +259,15 @@ prova "registro del login: errori e avvisi recenti" 30 bash -c \
 prova "registro del login: ultime righe" 20 "$D" logs --tail 15 takit-identita-server-1
 prova "registro del lavoratore del login: errori e avvisi recenti" 30 bash -c \
   '"$0" logs --tail 600 takit-identita-worker-1 2>&1 | grep -i -E "error|exception|critical|timeout|killed" | tail -n 30; echo "(fine elenco)"' "$D"
+# (23/12/2026) Le email del login non partivano perche' da dentro il contenitore il nome del fornitore non si trovava, e
+# il rapporto non diceva quali DNS si usano: qui si vede da dove passa la domanda, e chi risponde.
+prova "email del login: i DNS del server" 10 bash -c \
+  'grep -hE "^(nameserver|search|options)" /etc/resolv.conf; echo "(dietro systemd-resolved:)"; grep -hE "^nameserver" /run/systemd/resolve/resolv.conf || echo "non in uso"'
+prova "email del login: i DNS del suo contenitore" 15 "$D" exec takit-identita-worker-1 cat /etc/resolv.conf
+if [ -n "${TAKIT_POSTA_SERVER:-}" ]; then
+  prova "email del login: il fornitore di posta, cercato dal server" 20 getent ahosts "$TAKIT_POSTA_SERVER"
+  prova "email del login: il fornitore di posta, cercato dal login" 20 "$D" exec takit-identita-worker-1 getent ahosts "$TAKIT_POSTA_SERVER"
+fi
 
 sezione "TAK Server, chiamato da questo server con il certificato dei moduli"
 if [ -f "$MODULI/nucleo-tak/servizi/prova-servizi.py" ] && [ -s "$TAK/certs/files/takit-servizi.pem" ]; then
