@@ -69,7 +69,7 @@ jobs:
           sudo sh -c 'umask 077; printf "Prova-%s\n" "$(openssl rand -hex 16)" > /root/akadmin-prova'
           sudo TAKIT_SENZA_DOMANDE=1 TAKIT_DOMINIO=prova.test TAKIT_PROFILO=centrale TAKIT_CERTIFICATI=interni \
             TAKIT_PASSWORD_AKADMIN_FILE=/root/akadmin-prova bash /opt/takit-stack/installa.sh | tee /tmp/installa.txt
-          grep -q "✔ password scelta: la riceve akadmin quando il login si installa" /tmp/installa.txt
+          grep -q "✔ password impostata: akadmin la riceve all'installazione del login" /tmp/installa.txt
           echo "== sul server c'e' l'impronta, non la password"
           sudo sh -c 'grep -c "^pbkdf2_sha256" /etc/takit-stack/primo-amministratore.impronta; stat -c "%a %U" /etc/takit-stack/primo-amministratore.impronta'
           sudo sh -c '! grep -rqF "$(cat /root/akadmin-prova)" /etc/takit-stack /var/lib/takit-stack/console'
@@ -236,7 +236,7 @@ jobs:
           $PREMI posta imposta --campo server=posta.prova.test --campo porta=1025 --campo utente=prova \
             --campo-da-file chiave=/tmp/posta/chiave --campo mittente=avvisi@prova.test --campo destinatari=admin@prova.test \
             | tee /tmp/posta.txt
-          grep -q "La console ne rifà adesso l'installazione, da sola." /tmp/posta.txt
+          grep -q "La console ne ripete ora automaticamente l'installazione." /tmp/posta.txt
           sudo python3 /opt/takit-stack/prove/installato_da_solo.py --impianto "$IMPIANTO" --chi takit-dopo-aggiornamento \
             --dopo "$DOPO" identita | tee /tmp/identita-posta.txt
           grep -A6 '^== Posta del login' /tmp/identita-posta.txt
@@ -295,24 +295,24 @@ jobs:
       # una persona: prove/secondo_fattore.py legge il segreto dal QR e calcola i codici come l'app del telefono
       - name: Codice per chi amministra e limite alle password sbagliate
         run: |
-          grep -A6 '^== Codice per chi amministra' /tmp/identita-posta.txt
-          grep -q "✔ chi amministra dà, oltre alla password, un codice dal telefono (secondo fattore)" /tmp/identita-posta.txt
+          grep -A6 '^== Codice per gli amministratori' /tmp/identita-posta.txt
+          grep -q "✔ gli amministratori inseriscono, oltre alla password, un codice dal telefono (secondo fattore)" /tmp/identita-posta.txt
           grep -q "! akadmin: non ancora" /tmp/identita-posta.txt
           ! grep -q "adm_takit-gestione" /tmp/identita-posta.txt     # un account di servizio: entra con la sua chiave, non dal login
-          grep -q "✔ dopo 5 password sbagliate per lo stesso nome il login si ferma, per 30 minuti al massimo" /tmp/identita-posta.txt
+          grep -q "✔ dopo 5 password errate per lo stesso nome il login si blocca, per 30 minuti al massimo" /tmp/identita-posta.txt
           sudo python3 /opt/takit-stack/prove/secondo_fattore.py primo
           echo "== telefono perso: si toglie il codice, e al prossimo accesso se ne configura uno nuovo"
           $PREMI identita togli-codice --campo utente=akadmin | tee /tmp/togli-codice.txt
-          grep -q "✔ Tolti i codici di akadmin (1)." /tmp/togli-codice.txt
+          grep -q "✔ Codici di akadmin rimossi (1)." /tmp/togli-codice.txt
           sudo python3 /opt/takit-stack/prove/secondo_fattore.py di-nuovo
           echo "== un guasto: si spegne il codice per chi amministra, e akadmin entra con la sola password"
           $PREMI identita spegni-codice | tee /tmp/spegni-codice.txt
-          grep -q "✔ Spento" /tmp/spegni-codice.txt
+          grep -q "✔ Disattivato" /tmp/spegni-codice.txt
           sudo grep -q '"secondo_fattore": false' /etc/takit-stack/impianto.json
           $PREMI identita togli-codice --campo utente=akadmin
           sudo python3 /opt/takit-stack/prove/secondo_fattore.py spento
           $PREMI identita riaccendi-codice | tee /tmp/riaccendi-codice.txt
-          grep -q "✔ Riacceso" /tmp/riaccendi-codice.txt
+          grep -q "✔ Riattivato" /tmp/riaccendi-codice.txt
           sudo python3 /opt/takit-stack/prove/secondo_fattore.py riacceso
 
       # (9/12/2026, 2.4.0) i canali che nella console si scelgono da un elenco: i gruppi "tak_" del login, letti come
@@ -333,7 +333,7 @@ jobs:
           $PREMI sorveglianza giro | tee /tmp/giro.txt
           ! grep -q '^ERRORE' /tmp/giro.txt
           # (2.3.1) tra i controlli del server: chi amministra ha il codice? Lo chiede al login vero, con la chiave della gestione
-          grep -q "✔ Codice dal telefono per chi amministra: Chi amministra ha il codice (" /tmp/giro.txt
+          grep -q "✔ Codice dal telefono per gli amministratori: Tutti gli amministratori hanno il codice (" /tmp/giro.txt
 
       # "Rimetti un backup" deve riportare davvero i dati di prima: dopo il backup si lascia un segno nel database
       # del login, e dopo il ripristino il segno non deve esserci piu'.
@@ -362,7 +362,7 @@ jobs:
       - name: Collaudo
         run: |
           $PREMI sistema collaudo | tee /tmp/collaudo.txt
-          grep -q '^✔ Collaudo passato' /tmp/collaudo.txt
+          grep -q '^✔ Collaudo superato' /tmp/collaudo.txt
           sudo sh -c 'cat /var/lib/takit-stack/console/pubblico/consegne/*/takit-collaudo.txt 2>/dev/null || find /var/lib/takit-stack/console/pubblico/consegne -type f | head' | head -150
 
       # Il modulo Collegamento con un relay finto: un contenitore su questa stessa macchina, con un suo indirizzo, in
@@ -392,7 +392,7 @@ jobs:
         run: |
           $PREMI collegamento prova | tee /tmp/prova.txt
           grep -q '✔ 443 ' /tmp/prova.txt
-          grep -q '^✔ Passando dal relay si raggiungono tutte le porte' /tmp/prova.txt
+          grep -q '^✔ Attraverso il relay si raggiungono tutte le porte' /tmp/prova.txt
           # la strada intera, come la farebbe un telefono: il nome della pagina, risolto all'indirizzo del relay
           risposta=$(curl -sS --max-time 20 --resolve prova.test:443:172.30.77.10 https://prova.test/)
           echo "dal relay: $risposta"
@@ -413,11 +413,11 @@ jobs:
           if $PREMI collegamento prova > /tmp/prova-rossa.txt; then cat /tmp/prova-rossa.txt; echo "doveva fallire"; exit 1; fi
           cat /tmp/prova-rossa.txt
           grep -q '✖ 443 ' /tmp/prova-rossa.txt
-          grep -q '^ERRORE: passando dal relay non si raggiungono le porte' /tmp/prova-rossa.txt
+          grep -q '^ERRORE: attraverso il relay non si raggiungono le porte' /tmp/prova-rossa.txt
           $PREMI collegamento aggiorna | tee /tmp/aggiorna-relay.txt
           grep -q '^✔ Relay 172.30.77.10 aggiornato' /tmp/aggiorna-relay.txt
           $PREMI collegamento prova | tail -2 | tee /tmp/prova-verde.txt
-          grep -q '^✔ Passando dal relay si raggiungono tutte le porte' /tmp/prova-verde.txt
+          grep -q '^✔ Attraverso il relay si raggiungono tutte le porte' /tmp/prova-verde.txt
           test "$prima" = "$(sudo wg show takitrelay public-key)"
 
       # "Aggiorna lo stack": esce una versione che cambia l'installazione dell'ingresso. Lo stack deve scaricarla,
@@ -459,7 +459,7 @@ jobs:
       - name: Aggiorna tutto
         run: |
           $PREMI sistema aggiorna-tutto | tee /tmp/tutto.txt
-          grep -q '^✔ Giro di aggiornamento avviato' /tmp/tutto.txt
+          grep -q '^✔ Aggiornamento completo avviato' /tmp/tutto.txt
           sudo python3 - <<'PY'
           import glob, json, os, sys, time
           segno = "/var/lib/takit-stack/console/aggiorna-tutto.json"
@@ -482,8 +482,8 @@ jobs:
           ultimo = giri[-1]
           print("\n" + ultimo.get("uscita", ""))
           testo = ultimo.get("uscita", "")
-          for serve in ("✔ Backup prima di cominciare", "✔ Aggiornamento dello stack: Stack aggiornato dalla versione 2.", " alla 99.0.0.",
-                        "✔ Collaudo del server", "rifatta da sola dopo l'aggiornamento dello stack"):
+          for serve in ("✔ Backup preliminare", "✔ Aggiornamento dello stack: Stack aggiornato dalla versione 2.", " alla 99.0.0.",
+                        "✔ Collaudo del server", "ripetuta automaticamente dopo l'aggiornamento dello stack"):
               if serve not in testo:
                   print(f"ERRORE: nel riepilogo manca: {serve}")
                   sys.exit(1)
@@ -530,7 +530,7 @@ jobs:
       - name: Collaudo dopo l'aggiornamento
         run: |
           $PREMI sistema collaudo | tee /tmp/collaudo2.txt
-          grep -q '^✔ Collaudo passato' /tmp/collaudo2.txt
+          grep -q '^✔ Collaudo superato' /tmp/collaudo2.txt
 
       - name: Scollega il relay
         run: |
@@ -553,8 +553,8 @@ jobs:
           case "$in_uso" in
             2026.8.*)
               $PREMI identita sistema-prova-a-fondo | tee /tmp/a-fondo.txt
-              grep -q "✔ l'elenco risponde dalla sua memoria (un controllo rifatto: " /tmp/a-fondo.txt
-              grep -Eq "Authentik 2026\.11\.[0-9]+ parte con una copia dei dati di questo server e fa tutto quello che lo stack gli chiede" /tmp/a-fondo.txt
+              grep -q "✔ l'elenco risponde dalla sua memoria (un controllo ripetuto: " /tmp/a-fondo.txt
+              grep -Eq "Authentik 2026\.11\.[0-9]+ si avvia con una copia dei dati di questo server ed esegue tutte le operazioni richieste dallo stack" /tmp/a-fondo.txt
               $PREMI identita sistema-aggiorna | tee /tmp/login-nuovo.txt
               grep -Eq "è aggiornato alla versione 2026\.11\.[0-9]+" /tmp/login-nuovo.txt ;;
             *) echo "il login e' gia' oltre la 2026.8: niente da far salire" ;;
@@ -570,10 +570,10 @@ jobs:
           echo "== sulla 2026.11: il codice per chi amministra e il limite alle password sbagliate"
           $PREMI identita togli-codice --campo utente=akadmin
           $PREMI sorveglianza giro | tee /tmp/giro-senza.txt
-          grep -q "Codice dal telefono per chi amministra: Non ha ancora configurato il codice: akadmin." /tmp/giro-senza.txt
+          grep -q "Codice dal telefono per gli amministratori: Codice non ancora configurato: akadmin." /tmp/giro-senza.txt
           sudo python3 /opt/takit-stack/prove/secondo_fattore.py primo
           $PREMI sorveglianza giro | tee /tmp/giro-con.txt
-          grep -q "✔ Codice dal telefono per chi amministra: Chi amministra ha il codice (" /tmp/giro-con.txt
+          grep -q "✔ Codice dal telefono per gli amministratori: Tutti gli amministratori hanno il codice (" /tmp/giro-con.txt
 
       - name: Rapporto per l'assistenza
         if: always()
