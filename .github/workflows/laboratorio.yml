@@ -290,18 +290,6 @@ jobs:
             'import json,sys; print("email arrivate:", [m["Subject"] for m in json.load(sys.stdin)["messages"]])'
           curl -s http://127.0.0.1:8025/api/v1/messages | grep -q "authentik Test-Email"
           sudo python3 /opt/takit-stack/prove/recupero_password.py
-          # (2.9.0) la sorveglianza legge dal registro del login vero com'e' finito l'invio, e se il fornitore si trova
-          sudo python3 - <<'PY'
-          import sys
-          sys.path.insert(0, "/opt/takit-stack/strumenti")
-          import vigilanza
-          s = vigilanza.Sonde()
-          invii = s.invii_del_login("docker", 1800)
-          print("invii letti dal registro del login:", invii)
-          assert invii and invii[-1][2] == "", invii
-          assert s.nome_dal_login("docker", "posta.prova.test") is True
-          assert s.nome_dal_login("docker", "non-esiste.invalid") is False
-          PY
 
       # (2.3.0, 7/12/2026) Il codice dal telefono per chi amministra e il limite alle password sbagliate, provati come
       # una persona: prove/secondo_fattore.py legge il segreto dal QR e calcola i codici come l'app del telefono

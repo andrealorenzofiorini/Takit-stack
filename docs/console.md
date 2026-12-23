@@ -249,7 +249,6 @@ la guardia e il rimedio "Riavvia il TAK Server", che aspetta anche la parte web.
 | Riavvii del server | un riavvio non chiesto: dice quando, per quanto, e se lo spegnimento è stato ordinato. Resta 24 ore nella pagina Sorveglianza; tra le cose da fare del Riepilogo finché qualcuno preme "Segna come letto" (dal 13/12/2026: vale per tutti, è scritto chi l'ha letto e quando, e un riavvio nuovo torna tra le cose da fare) |
 | Orologio | ora non sincronizzata per tre controlli |
 | Velocità del disco | oltre 30 ms per scrittura per tre controlli, o oltre 10 ms per tre ore |
-| Email del login | un'email del login ("Password dimenticata?") non partita dopo due tentativi, o il fornitore di posta che da dentro il login non si trova per due controlli di fila; dice se il server invece lo trova |
 
 Quello che chiede qualcosa compare anche nel Riepilogo, tra le cose da fare, con il suo pulsante.
 

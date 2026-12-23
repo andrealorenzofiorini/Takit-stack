@@ -144,9 +144,6 @@ exit 0
         self.assertNotIn("Il server e' acceso da", r.stdout)
         self.assertEqual(stat.S_IMODE(os.stat(self.consegna).st_mode), 0o600)
         testo = self.rapporto()
-        # (23/12/2026) da dove il server e il login cercano il fornitore di posta
-        self.assertIn("--- email del login: i DNS del server", testo)
-        self.assertIn("--- email del login: i DNS del suo contenitore", testo)
         # le ultime operazioni della console, dalla piu' recente, con chi le ha premute e com'e' finita
         self.assertRegex(testo, r"FALLITA  identita: riavvia-elenco  \(lo stack, per ripristino, 40 secondi\)\n      ERRORE: l'elenco risponde, ma non accetta")
         self.assertRegex(testo, r"riuscita  identita: controlla-elenco  \(andrea, 3 secondi\)\n      ✔ L'elenco di utenti e gruppi risponde: 6 utenti\.")

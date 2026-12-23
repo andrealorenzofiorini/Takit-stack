@@ -46,9 +46,6 @@ CAMPIONI_LENTO, CAMPIONI_BLOCCO = 36, 3    # 36 giri sono tre ore
 SCRITTURE = 48
 RIAVVII_DI_FILA = 3                        # ripartenze di un contenitore tra un giro e l'altro
 QUANTO_RESTA_UN_FATTO = 24 * 3600
-LAVORATORE_DEL_LOGIN = "takit-identita-worker-1"      # il contenitore di Authentik che invia le email
-GIRI_NOME_POSTA = 2                        # un nome che non si trova una volta sola non e' un guasto
-TENTATIVI_EMAIL = 2                        # un invio fallito una volta sola si ripete da solo dopo mezzo minuto
 
 ORDINATO = re.compile(r"systemd-shutdown|Reached target.{0,40}(Reboot|Power-Off|System Shutdown|Shutdown)|"
                       r"System is (rebooting|powering down|halting)|The system will (reboot|power off)", re.I)
@@ -265,53 +262,9 @@ class Sonde:
         except Exception:      # noqa: BLE001  il login spento, che riparte o che risponde altro: non si sa
             return None
 
-    def invii_del_login(self, docker: str, secondi: int) -> Optional[List[Tuple[str, str, str]]]:
-        """Come sono finiti gli invii di email del login negli ultimi secondi: [(quando, quale, errore)], con l'errore
-        vuoto se l'email e' partita. Dal registro del suo lavoratore; None se non si riesce a leggerlo."""
-        try:
-            r = subprocess.run([docker, "logs", "--since", f"{int(secondi)}s", LAVORATORE_DEL_LOGIN], stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, text=True, errors="replace", timeout=30, check=False)
-        except (OSError, subprocess.SubprocessError):
-            return None
-        return invii_nel_registro(r.stdout) if r.returncode == 0 else None
-
-    def nome_dal_login(self, docker: str, nome: str) -> Optional[bool]:
-        """Vero se da dentro il lavoratore del login il nome porta a un indirizzo; None se non si riesce a chiederlo."""
-        try:
-            r = subprocess.run([docker, "exec", LAVORATORE_DEL_LOGIN, "getent", "ahosts", nome], capture_output=True,
-                               timeout=30, check=False)
-        except (OSError, subprocess.SubprocessError):
-            return None
-        return {0: True, 2: False}.get(r.returncode)       # 2: getent non lo ha trovato; il resto e' un errore di Docker
-
-    def nome_dal_server(self, nome: str) -> bool:
-        try:
-            return bool(socket.getaddrinfo(nome, None))
-        except OSError:
-            return False
-
     def diario_di_prima(self) -> Optional[str]:
         """Le ultime righe del diario del sistema prima dell'ultimo riavvio."""
         return self._chiedi(["journalctl", "-b", "-1", "-n", "400", "--no-pager", "-o", "cat"], 20)
-
-
-def invii_nel_registro(testo: str) -> List[Tuple[str, str, str]]:
-    """Le righe "Task finished" dell'invio di un'email nel registro del lavoratore di Authentik. Dell'errore si tiene
-    solo il tipo (per esempio "gaierror"): il testo puo' contenere indirizzi e nomi utente."""
-    trovati = []
-    for riga in testo.splitlines():
-        if "Task finished" not in riga or "stages.email.tasks.send_mail" not in riga:
-            continue
-        try:
-            d = json.loads(riga[riga.index("{"):])
-        except ValueError:
-            continue
-        if (not isinstance(d, dict) or d.get("event") != "Task finished" or not d.get("task_id") or not d.get("timestamp")
-                or not str(d.get("task_name", "")).endswith("stages.email.tasks.send_mail")):
-            continue
-        errore = "" if d.get("exc") in (None, "", "None") else re.split(r"[^\w.]", str(d["exc"]), maxsplit=1)[0][:60] or "errore"
-        trovati.append((str(d["timestamp"]), str(d["task_id"]), errore))
-    return trovati
 
 
 def da_fuori(indirizzo: str) -> bool:
@@ -643,58 +596,6 @@ def _codice(sonde: Sonde, imp, mem: dict, adesso: int, accesi: Set[str]) -> dict
                    "oppure rimuoverlo dagli amministratori.")
 
 
-def _email_del_login(sonde: Sonde, imp, mem: dict, adesso: int, accesi: Set[str]) -> dict:
-    """(23/12/2026) Le email di "Password dimenticata?" le invia il login per conto suo: la Posta di servizio puo'
-    risultare a posto mentre quelle non partono, e la pagina del login dice comunque di controllare la posta. Il login
-    ripete un invio non riuscito 5 volte, in circa un quarto d'ora, poi lo abbandona. Qui si guardano due cose: se da
-    dentro il login il nome del fornitore si trova, e come sono finiti gli ultimi invii."""
-    cid, nome = "email-login", "Email del login"
-    posta = getattr(imp, "posta", None)
-    if "identita" not in accesi or not posta or posta.get("sicurezza") not in ("starttls", "ssl"):
-        mem.pop("email_login", None)
-        mem["nome_posta_perso"] = 0
-        return _uno(cid, nome, "ok", "Il login non invia email: nessun controllo da eseguire.")
-    docker = getattr(imp, "docker", "") or "docker"
-    v = mem.get("email_login") if isinstance(mem.get("email_login"), dict) else {}
-    aperti = {k: x for k, x in (v.get("aperti") or {}).items() if adesso - int(x["quando"]) < QUANTO_RESTA_UN_FATTO}
-    visto = str(v.get("visto") or "")
-    # dall'ultima lettura riuscita, con un margine; quello che si e' gia' contato si riconosce dall'ora scritta nella riga
-    da = min(QUANTO_RESTA_UN_FATTO, max(600, adesso - int(v.get("letto") or adesso - 3600) + 120))
-    invii = sonde.invii_del_login(docker, da)
-    for quando, quale, errore in sorted(invii or []):
-        if quando <= visto:
-            continue
-        visto = quando
-        if errore:
-            x = aperti.setdefault(quale, {"volte": 0})
-            x.update({"volte": int(x["volte"]) + 1, "quando": adesso, "errore": errore})
-        else:
-            aperti = {}         # le email ora partono: quelle perse prima non arriveranno, ma il guasto e' finito
-    mem["email_login"] = {"aperti": aperti, "visto": visto, "letto": adesso if invii is not None else v.get("letto")}
-    trovato = sonde.nome_dal_login(docker, posta["server"])
-    if trovato is None and invii is None:
-        return _uno(cid, nome, "ignoto", "il login non risponde: impossibile controllare le sue email")
-    persi = [x for x in aperti.values() if x["volte"] >= TENTATIVI_EMAIL]
-    giri = _di_fila(mem, "nome_posta_perso", trovato is False)
-    frasi = []
-    if persi:
-        quante = "un'email" if len(persi) == 1 else f"{len(persi)} email"
-        errori = ", ".join(sorted({x["errore"] for x in persi}))
-        frasi.append(f"Il login non è riuscito a inviare {quante} (per esempio \"Password dimenticata?\"; errore: {errori}). "
-                     "Chi attende un'email deve richiederla di nuovo, a guasto risolto.")
-    if giri >= GIRI_NOME_POSTA or (persi and trovato is False):
-        # dove si perde il nome: se il server lo trova e il login no, il guasto e' tra i contenitori e il DNS
-        dove = ("Il server invece lo trova: il problema è nel DNS usato dai contenitori (Docker)." if sonde.nome_dal_server(posta["server"])
-                else "Non lo trova nemmeno il server: il problema è nel DNS del server o del suo fornitore.")
-        frasi.append(f"Il login non trova l'indirizzo del fornitore di posta ({posta['server']}). {dove}")
-    if frasi:
-        return _uno(cid, nome, "errore", " ".join(frasi) + " Verifica: pagina del login, \"Invia un'email di prova dal login\".")
-    if trovato is False:
-        return _uno(cid, nome, "ok", "Il fornitore di posta non è stato trovato una volta: si attende il controllo successivo.")
-    return _uno(cid, nome, "ok", "Il login trova il fornitore di posta; nessun invio non riuscito in attesa." if trovato and invii is not None
-                else "Nessun problema rilevato, ma il controllo è parziale: il login ha risposto solo in parte.")
-
-
 def controlli(imp, mem: Optional[dict], adesso: int, accesi: Set[str], sonde: Optional[Sonde] = None,
               porte_attese: Optional[Set[int]] = None) -> Tuple[List[dict], dict]:
     """Fa tutti i controlli. "mem" e' quello che questa funzione ha restituito al giro prima (contatori e storia)."""
@@ -709,10 +610,9 @@ def controlli(imp, mem: Optional[dict], adesso: int, accesi: Set[str], sonde: Op
              lambda: _contenitori(contenitori, mem, accesi), lambda: _riavvio(sonde, mem, adesso),
              lambda: _orologio(sonde, mem), lambda: _lentezza(sonde, imp, mem),
              lambda: _accesso(sonde), lambda: _aggiornamenti(sonde, mem, adesso), lambda: _segreti(sonde, imp),
-             lambda: _porte(sonde, set(porte_attese or ())), lambda: _codice(sonde, imp, mem, adesso, accesi),
-             lambda: _email_del_login(sonde, imp, mem, adesso, accesi))
+             lambda: _porte(sonde, set(porte_attese or ())), lambda: _codice(sonde, imp, mem, adesso, accesi))
     nomi = ("disco", "memoria", "uccisi", "rete", "contenitori", "riavvio", "orologio", "lentezza",
-            "accesso", "aggiornamenti", "segreti", "porte", "codice", "email-login")
+            "accesso", "aggiornamenti", "segreti", "porte", "codice")
     fatti = []
     for cid, passo in zip(nomi, passi):
         try:

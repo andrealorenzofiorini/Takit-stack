@@ -12,15 +12,6 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
-## 2.9.0 (23/12/2026)
-
-- Sorveglianza: nuovo controllo "Email del login". Avvisa se le email di "Password dimenticata?" non partono, o se il
-  login non trova il fornitore di posta, e indica se il problema è nel DNS dei contenitori o in quello del server.
-  Prima la Posta di servizio poteva risultare a posto mentre quelle email andavano perse.
-- "Prepara un rapporto per l'assistenza": i DNS usati dal server e dal login, e se da entrambi si trova il fornitore
-  di posta.
-- Con l'aggiornamento riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
-
 ## 2.8.1 (21/12/2026)
 
 - Assistente: la pagina di conferma del collegamento respingeva "Consenti" con "Richiesta non valida" (il browser non
