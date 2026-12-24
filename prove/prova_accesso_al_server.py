@@ -340,12 +340,12 @@ class Banco(unittest.TestCase):
     def chiavi(self):
         return os.path.join(self.casa, ".ssh", "authorized_keys")
 
-    def entrato(self, riga_della_chiave, giorni_fa=0.0, metodo="publickey", da="203.0.113.7"):
-        """Una riga del registro di sshd: un ingresso riuscito come root."""
+    def entrato(self, riga_della_chiave, giorni_fa=0.0, metodo="publickey", da="203.0.113.7", utente="root"):
+        """Una riga del registro di sshd: un ingresso riuscito."""
         quando = time.time() - giorni_fa * 86400
         coda = f": ED25519 {impronta(riga_della_chiave)}" if metodo == "publickey" else ""
         with open(os.path.join(self.finti, "registro"), "a") as f:
-            f.write(f"{quando:.6f} lab sshd[4242]: Accepted {metodo} for root from {da} port 50122 ssh2{coda}\n")
+            f.write(f"{quando:.6f} lab sshd[4242]: Accepted {metodo} for {utente} from {da} port 50122 ssh2{coda}\n")
 
     def sbagliata(self, quante):
         with open(os.path.join(self.finti, "registro"), "a") as f:
@@ -450,6 +450,13 @@ class MostraEStato(Banco):
         self.assertIn(": root, con la password, da 203.0.113.7", r.stdout)
         self.assertIn("Nel server si entra con la password, senza blocco dei tentativi: \"Attiva il blocco dei tentativi\". "
                       "2 chiavi.", r.stdout)
+
+    def test_la_chiave_di_un_altro_utente_non_risulta_tolta(self):
+        self.entrato(chiave_pubblica("casa"), utente="ponte-casa")
+        self.entrato(chiave_pubblica("vecchia"))
+        r = self.accesso("mostra")
+        self.assertRegex(r.stdout, r": ponte-casa, con una chiave di quell'utente \(SHA256:")
+        self.assertRegex(r.stdout, r": root, con una chiave che non c'è più \(SHA256:")
 
     def test_stato_in_una_riga(self):
         r = self.accesso("stato")

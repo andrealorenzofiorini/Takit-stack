@@ -47,7 +47,7 @@ import urllib.parse
 import urllib.request
 from typing import Dict, List, Optional, Tuple
 
-VERSIONE = "1.0.0"
+VERSIONE = "1.0.1"
 # le versioni del protocollo MCP che questo server parla: la prima e' quella proposta se il client ne chiede un'altra
 PROTOCOLLI = ("2025-11-25", "2025-06-18", "2025-03-26")
 PORTA_PREDEFINITA = 19580
@@ -62,8 +62,9 @@ DURATA_ACCESSO = 3600               # secondi: il gettone che Claude usa a ogni 
 DURATA_RINNOVO = 30 * 86400         # quello con cui lo rinnova: comunque non oltre il rinnovo del login
 DURATA_CODICE = 120                 # il codice che Claude scambia con i gettoni, subito dopo il login
 DURATA_ATTESA = 600                 # dal pulsante "Connetti" di Claude alla conferma sulla pagina
-CLIENTI_MASSIMI = 50                # registrazioni tenute: oltre, si dimenticano le piu' vecchie
-REGISTRAZIONI_ALL_ORA = 30
+CLIENTI_MASSIMI = 500               # registrazioni senza un collegamento attivo: oltre, si dimenticano le piu' vecchie
+REGISTRAZIONI_ALL_ORA = 300         # in tutto
+REGISTRAZIONI_PER_INDIRIZZO = 20    # all'ora, dallo stesso indirizzo
 CORPO_MASSIMO = 256 * 1024
 TESTO_MASSIMO = 30000               # caratteri per risposta: il resto si chiede con "da"
 ATTESA_PULSANTE = 45                # secondi che una chiamata aspetta il risultato di un pulsante
@@ -198,23 +199,29 @@ class Archivio:
         d = d if isinstance(d, dict) else {}
         self.clienti: Dict[str, dict] = d.get("clienti") if isinstance(d.get("clienti"), dict) else {}
         self.gettoni: Dict[str, dict] = d.get("gettoni") if isinstance(d.get("gettoni"), dict) else {}
-        self.registrazioni: List[float] = []
+        self.registrazioni: List[Tuple[float, str]] = []     # quando, e da quale indirizzo
 
     def salva(self) -> None:
         adesso = time.time()
         self.gettoni = {k: v for k, v in self.gettoni.items() if isinstance(v, dict) and float(v.get("scade", 0)) > adesso}
-        if len(self.clienti) > CLIENTI_MASSIMI:
-            tenuti = sorted(self.clienti.items(), key=lambda kv: float(kv[1].get("usato") or kv[1].get("creato") or 0))
-            self.clienti = dict(tenuti[-CLIENTI_MASSIMI:])
+        # (2.8.2) chi ha un collegamento attivo resta sempre: la registrazione e' aperta a tutti, e prima bastava
+        # registrarne abbastanza per far dimenticare Claude, cioe' per scollegarlo
+        collegati = {v.get("cliente") for v in self.gettoni.values()}
+        liberi = [k for k in self.clienti if k not in collegati]
+        if len(liberi) > CLIENTI_MASSIMI:
+            liberi.sort(key=lambda k: float(self.clienti[k].get("usato") or self.clienti[k].get("creato") or 0))
+            for k in liberi[:-CLIENTI_MASSIMI]:
+                del self.clienti[k]
         scrivi_privato(self.file, {"formato": 1, "clienti": self.clienti, "gettoni": self.gettoni})
 
-    def registra(self, ritorni: List[str], nome: str) -> Optional[dict]:
+    def registra(self, ritorni: List[str], nome: str, da: str = "") -> Optional[dict]:
         with self.blocco:
             adesso = time.time()
-            self.registrazioni = [t for t in self.registrazioni if adesso - t < 3600]
-            if len(self.registrazioni) >= REGISTRAZIONI_ALL_ORA:
+            self.registrazioni = [x for x in self.registrazioni if adesso - x[0] < 3600]
+            if (len(self.registrazioni) >= REGISTRAZIONI_ALL_ORA
+                    or sum(1 for x in self.registrazioni if x[1] == da) >= REGISTRAZIONI_PER_INDIRIZZO):
                 return None
-            self.registrazioni.append(adesso)
+            self.registrazioni.append((adesso, da))
             cliente = {"ritorni": ritorni, "nome": nome[:80], "creato": int(adesso)}
             cid = "takit-" + secrets.token_urlsafe(18)
             self.clienti[cid] = cliente
@@ -260,7 +267,8 @@ class Archivio:
                 if v is not None:
                     self.salva()
                 return None
-            self.gettoni[chiave] = {"tipo": "usato", "famiglia": v.get("famiglia"), "scade": int(time.time() + 86400)}
+            self.gettoni[chiave] = {"tipo": "usato", "cliente": cliente, "famiglia": v.get("famiglia"),
+                                     "scade": int(time.time() + 86400)}
             # il gettone d'accesso della stessa famiglia resta valido fino alla sua scadenza (al massimo un'ora)
             self.salva()
             return v
@@ -632,7 +640,7 @@ class Servizio:
                 "authorization_response_iss_parameter_supported": True}
 
     # --- registrazione (RFC 7591) ---------------------------------------------------------------------------------
-    def registra(self, corpo: dict) -> Tuple[int, dict]:
+    def registra(self, corpo: dict, da: str = "") -> Tuple[int, dict]:
         ritorni = corpo.get("redirect_uris")
         if not (isinstance(ritorni, list) and 1 <= len(ritorni) <= 5 and all(isinstance(r, str) for r in ritorni)):
             return 400, {"error": "invalid_redirect_uri", "error_description": "redirect_uris mancante"}
@@ -642,7 +650,7 @@ class Servizio:
         # client pubblici soltanto: se il programma chiede un altro metodo, la risposta dice "none" (RFC 7591, 3.2.1:
         # il server di autorizzazione puo' cambiare i metadati chiesti e restituisce quelli che valgono)
         nome = str(corpo.get("client_name") or "")
-        cliente = self.archivio.registra(ritorni, nome)
+        cliente = self.archivio.registra(ritorni, nome, da)
         if cliente is None:
             return 429, {"error": "invalid_client_metadata", "error_description": "troppe registrazioni: riprovare tra un'ora"}
         self.annota({"evento": "registrazione", "client": nome[:80], "ritorni": ritorni})
@@ -771,6 +779,7 @@ class Servizio:
             if v is None:
                 return 400, {"error": "invalid_grant"}
             # ogni rinnovo ripassa dal login: l'amministratore deve esserlo ancora
+            nuovi = None
             try:
                 nuovi = self.login.rinnova(str(v.get("login") or "")) if self.login else None
                 if nuovi is None:
@@ -780,7 +789,10 @@ class Servizio:
                 if e.definitivo:
                     self.annota({"evento": "rinnovo negato dal login", "utente": v.get("utente")})
                     return 400, {"error": "invalid_grant"}
-                # il login non risponde: il rinnovo si rimette com'era, si riprova al prossimo tentativo
+                # il login non risponde: il rinnovo si rimette, si riprova al prossimo tentativo. Se il login aveva gia'
+                # dato il suo rinnovo nuovo si tiene quello (2.8.2): il vecchio non vale piu'
+                if nuovi and nuovi.get("refresh_token"):
+                    v = dict(v, login=str(nuovi["refresh_token"]))
                 with self.archivio.blocco:
                     self.archivio.gettoni[impronta(campi.get("refresh_token", ""))] = v
                     self.archivio.salva()
@@ -919,7 +931,9 @@ def gestore_per(servizio: Servizio):
                     return self._manda(400, {"error": "invalid_client_metadata"})
                 if not isinstance(dati, dict):
                     return self._manda(400, {"error": "invalid_client_metadata"})
-                codice, risposta = servizio.registra(dati)
+                # l'ultimo indirizzo e' quello scritto dall'ingresso; quelli prima li puo' scrivere chi chiama
+                da = (self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip()[:64]
+                codice, risposta = servizio.registra(dati, da)
                 return self._manda(codice, risposta)
             if u.path == "/token":
                 campi = self._modulo(corpo)

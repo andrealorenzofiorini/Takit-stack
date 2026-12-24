@@ -1066,7 +1066,8 @@ la console ha un accesso diretto, con una password, su una porta sua (19392) e c
   stack", dopo un riavvio del server): quel login sta nella memoria della console. La pagina se ne accorge,
   torna da sola alla porta, che spiega perché, e dopo la password ritrova l'operazione che si stava
   aspettando. Dal login questo non succede.
-- Dopo cinque password sbagliate ci si ferma per cinque minuti. Su quella porta conta solo la password: quello
+- Dopo cinque password sbagliate dallo stesso indirizzo, quell'indirizzo si ferma per cinque minuti; gli altri
+  possono entrare (dalla 2.8.2: prima si fermavano tutti). Su quella porta conta solo la password: quello
   che il browser dice di essere non viene letto.
 
 Finché resta aperto, sulla rete c'è una console con i poteri di amministratore protetta solo da quella

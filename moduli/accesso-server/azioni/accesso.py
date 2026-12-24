@@ -487,6 +487,8 @@ def password_sbagliate() -> Optional[int]:
 
 def come_e_entrato(x: dict, per_impronta: Dict[str, dict]) -> str:
     if x["metodo"] == "publickey":
+        if x["utente"] != "root":           # per_impronta ha solo le chiavi di root: delle altre non si puo' dire se ci sono
+            return f"con una chiave di quell'utente ({x['impronta'][:19]}…)"
         c = per_impronta.get(x["impronta"])
         return f"con la chiave {etichetta(c)}" if c else f"con una chiave che non c'è più ({x['impronta'][:19]}…)"
     if x["metodo"] == "password":

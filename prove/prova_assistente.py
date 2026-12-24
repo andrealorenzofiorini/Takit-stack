@@ -65,6 +65,7 @@ class LoginFinto(http.server.ThreadingHTTPServer):
         self.codici = {}          # codice -> sfida PKCE
         self.rinnovi = set()
         self.rinnovo_rifiutato = False
+        self.utente_guasto = 0    # quante volte ancora "chi e'" risponde con un guasto
         self.chiamate = []
         super().__init__(("127.0.0.1", 0), GestoreLogin)
         self.porta = self.server_address[1]
@@ -117,6 +118,9 @@ class GestoreLogin(http.server.BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         if self.headers.get("Authorization") != "Bearer ak-accesso":
             return self._json(401, {"error": "invalid_token"})
+        if self.server.utente_guasto:
+            self.server.utente_guasto -= 1
+            return self._json(503, {"error": "guasto"})
         return self._json(200, self.server.utente)
 
 
@@ -401,6 +405,37 @@ class Autorizzazione(Banco):
                                                       "refresh_token": gettoni["refresh_token"]},
                                    tipo="application/x-www-form-urlencoded")
         self.assertEqual(codice, 400)
+
+    def test_il_login_cade_a_meta_di_un_rinnovo_e_il_collegamento_resta(self):
+        _, gettoni, cid = self.collega()
+        campi = {"grant_type": "refresh_token", "refresh_token": gettoni["refresh_token"], "client_id": cid}
+        self.login.utente_guasto = 1              # da' il rinnovo nuovo, poi non risponde
+        codice, _, _ = self.chiedi("POST", "/token", campi, tipo="application/x-www-form-urlencoded")
+        self.assertEqual(codice, 503)
+        codice, _, corpo = self.chiedi("POST", "/token", campi, tipo="application/x-www-form-urlencoded")
+        self.assertEqual(codice, 200, corpo)
+
+    def test_le_registrazioni_di_estranei_non_scollegano_claude(self):
+        _, gettoni, cid = self.collega()
+        archivio = self.servizio.archivio
+        for i in range(a_.CLIENTI_MASSIMI + 20):
+            archivio.registrazioni.clear()        # come se passassero le ore
+            self.assertIsNotNone(archivio.registra([RITORNO_CLAUDE], "estraneo", f"203.0.113.{i % 250}"))
+        self.assertIn(cid, archivio.clienti)
+        self.assertEqual(len(archivio.clienti), a_.CLIENTI_MASSIMI + 1)
+        codice, _, corpo = self.chiedi("POST", "/token", {"grant_type": "refresh_token", "client_id": cid,
+                                                          "refresh_token": gettoni["refresh_token"]},
+                                       tipo="application/x-www-form-urlencoded")
+        self.assertEqual(codice, 200, corpo)
+
+    def test_limite_delle_registrazioni_per_indirizzo(self):
+        def registra(da):
+            return self.chiedi("POST", "/register", {"redirect_uris": [RITORNO_CLAUDE]}, intestazioni={"X-Forwarded-For": da})[0]
+        for i in range(a_.REGISTRAZIONI_PER_INDIRIZZO):
+            # il primo indirizzo lo scrive chi chiama: conta l'ultimo, messo dall'ingresso
+            self.assertEqual(registra(f"10.9.8.{i}, 203.0.113.7"), 201)
+        self.assertEqual(registra("10.9.9.9, 203.0.113.7"), 429)
+        self.assertEqual(registra("198.51.100.9"), 201)
 
     def test_claude_code_con_porta_locale_diversa(self):
         codice, gettoni, _ = self.collega(ritorno="http://localhost:33445/callback")
