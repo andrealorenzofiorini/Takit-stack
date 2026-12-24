@@ -206,6 +206,31 @@ class SecondoAccesso(unittest.TestCase):
         self.assertEqual(self.entra(self.password)[1:], ("/?errore=2", ""), "dopo cinque errori anche quella giusta aspetta")
         self.assertEqual(self.chiedi(self.diretto, "GET", "/api/stato", Cookie=c.BISCOTTO + "=inventato")[0], 403)
 
+    def test_gli_errori_di_un_estraneo_non_fermano_l_amministratore(self):
+        a = c.AccessoDiretto(self.imp)
+        for _ in range(c.TENTATIVI):
+            self.assertEqual(a.entra("sbagliata", "203.0.113.7")[0], 403)
+        self.assertEqual(a.entra(self.password, "203.0.113.7")[0], 429)
+        self.assertEqual(a.entra(self.password, "198.51.100.9")[0], 200)
+
+    def test_tante_password_insieme_non_passano_oltre_il_limite(self):
+        a, esiti, via = c.AccessoDiretto(self.imp), [], threading.Barrier(40)
+
+        def prova():
+            via.wait()
+            esiti.append(a.entra("sbagliata", "203.0.113.7")[0])
+        fili = [threading.Thread(target=prova) for _ in range(40)]
+        for f in fili:
+            f.start()
+        for f in fili:
+            f.join()
+        self.assertEqual((esiti.count(403), esiti.count(429)), (c.TENTATIVI, 40 - c.TENTATIVI))
+
+    def test_la_password_giusta_non_conta_come_errore(self):
+        a = c.AccessoDiretto(self.imp)
+        for _ in range(c.TENTATIVI * 2):
+            self.assertEqual(a.entra(self.password, "198.51.100.9")[0], 200)
+
     def test_una_richiesta_che_arriva_da_un_altro_sito_non_entra(self):
         codice, _, intestazioni = self.chiedi(self.diretto, "POST", "/accedi", "password=" + self.password,
                                               Origin="https://altro.esempio.org")

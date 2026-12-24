@@ -12,6 +12,17 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.8.2 (24/12/2026)
+
+- Assistente: un collegamento attivo non si perde più quando arrivano molte registrazioni di altri programmi,
+  né quando il login smette di rispondere a metà di un rinnovo.
+- Accesso diretto alla console: dopo cinque password sbagliate si ferma per cinque minuti solo l'indirizzo che ha
+  sbagliato, non più tutti.
+- "Mostra le modalità di accesso": gli ingressi con la chiave di un utente diverso dall'amministratore (per esempio un
+  gateway radio) non risultano più fatti "con una chiave che non c'è più".
+- Con l'aggiornamento riparte la console e si reinstalla automaticamente solo il modulo Assistente, se installato
+  (pochi secondi, con le pagine ferme per qualche secondo). Il TAK Server non riparte.
+
 ## 2.8.1 (21/12/2026)
 
 - Assistente: la pagina di conferma del collegamento respingeva "Consenti" con "Richiesta non valida" (il browser non

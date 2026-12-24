@@ -2818,3 +2818,15 @@ di Claude presi dalla documentazione di Anthropic (claude.com/docs/connectors/bu
   `Origin: null` con il modulo della pagina di conferma, e il connettore accettava solo la propria origine. Ora
   `same-origin`, e "null" è accettato (la protezione vera è il gettone della pagina, casuale e da usare una volta).
   Pubblicata subito, senza chiedere: correzione della 2.8.0 appena approvata, con Andrea fermo su quel passo.
+
+**Quattro difetti trovati rileggendo il codice (24/12/2026, `2.8.2`).** Andrea ha chiesto una revisione del lavoro fatto
+sullo stack. Correzioni, preparate in una richiesta di unione e da pubblicare solo con il suo sì:
+- connettore per Claude: le registrazioni sono aperte a tutti e se ne tenevano 50, le più recenti; registrandone altre si
+  faceva dimenticare Claude. Ora un programma con un collegamento attivo non si toglie mai; il limite all'ora è per
+  indirizzo (20) oltre che in tutto (300);
+- connettore per Claude: se il login dava il rinnovo nuovo e poi non rispondeva, si rimetteva quello vecchio, già
+  consumato. Ora si tiene il nuovo;
+- accesso diretto: il conto delle password sbagliate era uno per tutti, e si aggiornava dopo il controllo. Ora è per
+  indirizzo e si conta prima. Non c'è più un limite in tutto: con almeno 12 caratteri non ovvi, provare da molti
+  indirizzi resta impraticabile, mentre un limite comune lascia fuori l'amministratore;
+- "Mostra le modalità di accesso": confrontava anche le chiavi degli altri utenti con quelle di root.

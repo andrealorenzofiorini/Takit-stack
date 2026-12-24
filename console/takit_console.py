@@ -90,7 +90,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.8.1"
+VERSIONE = "2.8.2"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -350,7 +350,8 @@ CARICO_CHE_FRENA = 2.0                     # carico per processore oltre il qual
 RIMEDI_AL_GIORNO = 3                       # oltre, serve una persona: un rimedio che non rimedia non va ripetuto all'infinito
 BISCOTTO = "takit_sessione"
 SESSIONE_ORE = 12
-TENTATIVI = 5               # password sbagliate prima della pausa
+TENTATIVI = 5               # password sbagliate, dallo stesso indirizzo, prima della pausa
+CONTROLLI_INSIEME = 4       # password controllate nello stesso momento: ogni controllo occupa memoria e processore
 PAUSA_SECONDI = 300
 # I file che l'amministratore carica dalla pagina (per esempio il pacchetto di TAK Server da tak.gov).
 # Li riceve il servizio web, in una cartella sua; chi lavora li ricontrolla e li mette al sicuro tra i dati.
@@ -2587,27 +2588,37 @@ class AccessoDiretto:
     def __init__(self, imp: Impianto):
         self.imp = imp
         self.sessioni: Dict[str, Tuple[float, str]] = {}
-        self.falliti: List[float] = []
+        self.falliti: Dict[str, List[float]] = {}         # indirizzo -> quando ha sbagliato
         self.blocco = threading.Lock()
+        self.controlli = threading.BoundedSemaphore(CONTROLLI_INSIEME)
 
-    def entra(self, password: str) -> Tuple[int, str]:
-        """Restituisce (200, gettone) oppure (403 password sbagliata o accesso chiuso | 429 troppi tentativi, "")."""
-        adesso = time.time()
-        with self.blocco:
-            self.falliti = [x for x in self.falliti if adesso - x < PAUSA_SECONDI]
-            if len(self.falliti) >= TENTATIVI:
-                return 429, ""
+    def entra(self, password: str, da: str = "") -> Tuple[int, str]:
+        """Restituisce (200, gettone) oppure (403 password sbagliata o accesso chiuso | 429 troppi tentativi, "").
+
+        (2.8.2) Il conto e' per indirizzo ("da"): prima era uno solo, e cinque errori di un estraneo fermavano anche
+        l'amministratore. Il tentativo si conta prima del controllo e si toglie se la password e' giusta: contandolo
+        dopo, tante richieste insieme passavano tutte oltre il limite."""
         d = accesso_aperto(self.imp)
         if d is None:
             return 403, ""
-        try:
-            giusta = hmac.compare_digest(impronta(password[:200], bytes.fromhex(d["sale"])), d["impronta"])
-        except ValueError:
-            giusta = False
+        adesso = time.time()
+        with self.blocco:
+            recenti = {k: [x for x in v if adesso - x < PAUSA_SECONDI] for k, v in self.falliti.items()}
+            self.falliti = {k: v for k, v in recenti.items() if v}
+            suoi = self.falliti.setdefault(da, [])
+            if len(suoi) >= TENTATIVI:
+                return 429, ""
+            suoi.append(adesso)
+        with self.controlli:
+            try:
+                giusta = hmac.compare_digest(impronta(password[:200], bytes.fromhex(d["sale"])), d["impronta"])
+            except ValueError:
+                giusta = False
         with self.blocco:
             if not giusta:
-                self.falliti.append(adesso)
                 return 403, ""
+            if adesso in self.falliti.get(da, []):
+                self.falliti[da].remove(adesso)
             gettone = secrets.token_urlsafe(32)
             self.sessioni = {k: v for k, v in self.sessioni.items() if v[0] > adesso}
             self.sessioni[gettone] = (adesso + SESSIONE_ORE * 3600, d["impronta"])
@@ -2788,7 +2799,7 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
                 return self._manda(403, {"errore": "richiesta non accettata"})
             if diretto is not None and percorso == "/accedi":
                 password = (urllib.parse.parse_qs(grezzo.decode("utf-8", "replace")).get("password") or [""])[0]
-                codice, gettone = diretto.entra(password)
+                codice, gettone = diretto.entra(password, self.client_address[0])
                 if codice == 200:
                     biscotto = f"{BISCOTTO}={gettone}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={SESSIONE_ORE * 3600}"
                     return self._manda(303, b"", "text/plain", (("Location", "/"), ("Set-Cookie", biscotto)))
