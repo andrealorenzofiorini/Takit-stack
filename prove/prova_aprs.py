@@ -145,7 +145,7 @@ class Installatore(unittest.TestCase):
         self.cartella = os.path.join(self.dati, "aprs")
 
     def lancia(self, versione, **cambi):
-        ambiente = {"PATH": os.environ["PATH"], "TAKIT_DATI": self.dati, "TAKIT_DOMINIO": "lab.takit.org",
+        ambiente = {"PATH": os.environ["PATH"], "TAKIT_DATI": self.dati, "TAKIT_DOMINIO": "lab.esempio.org",
                     "TAKIT_RADICE": "/opt/takit-stack", "TAKIT_IMPIANTO": "/etc/takit/impianto.json",
                     "APRS_VERSIONE": versione, "TAKIT_PROVA_GITHUB": self.github.url}
         ambiente.update(cambi)
@@ -160,7 +160,7 @@ class Installatore(unittest.TestCase):
         self.github.pubblica("9.9.0", programma_finto("9.9.0"))
         codice, testo = self.lancia("9.9.0")
         self.assertEqual(codice, 0, testo)
-        self.assertEqual(self.argomenti(), ["installa", "--takit-stack", "--dominio", "lab.takit.org", "--takit-radice",
+        self.assertEqual(self.argomenti(), ["installa", "--takit-stack", "--dominio", "lab.esempio.org", "--takit-radice",
                                             "/opt/takit-stack", "--takit-impianto", "/etc/takit/impianto.json"])
         self.assertIn("controllato con la sua release", testo)
         self.assertEqual(oct(os.stat(self.cartella).st_mode & 0o777), "0o700")

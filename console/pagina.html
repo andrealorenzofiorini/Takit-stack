@@ -177,7 +177,7 @@ details>summary{cursor:pointer;padding:9px 0;font-weight:600;color:var(--testo2)
 .con-info{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;border-top:1px solid var(--bordo)}
 .con-info.prima,.con-info.grande{border-top:none}.con-info>.fila{border-top:none}
 .con-info>.spiegazione{grid-column:1/-1;margin:0 2px 12px;font-size:.92rem}
-/* (24/11/2026, Andrea: "la scritta info puo' essere ridotta alla sola icona standard delle informazioni") */
+/* (24/11/2026: "la scritta info puo' essere ridotta alla sola icona standard delle informazioni") */
 button.info{width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:50%;color:var(--testo2);background:transparent}
 button.info svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 button.info:hover{color:var(--testo)}button.info[aria-expanded=true]{color:var(--accento);background:var(--carta2)}
@@ -218,8 +218,8 @@ pre{background:var(--codice);border:1px solid var(--bordo);border-radius:10px;pa
 #vivo div{display:flex;gap:8px;align-items:flex-start}
 #avviso-basso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9;max-width:calc(100% - 32px);background:var(--testo);color:var(--fondo);padding:11px 16px;border-radius:12px;font-weight:600;display:none;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 #avviso-basso.su{display:block}
-/* ---- Veste (19/11/2026). Andrea: "l'impaginazione e' troppo semplicistica e poco professionale". Che cosa cambia:
-   i riquadri hanno una testata (il Riepilogo a due colonne del 19/11 e' tornato a una, il 20/11: ad Andrea non piaceva); le voci che si aprono hanno una freccia disegnata al posto del
+/* ---- Veste (19/11/2026). Richiesta: "l'impaginazione e' troppo semplicistica e poco professionale". Che cosa cambia:
+   i riquadri hanno una testata (il Riepilogo a due colonne del 19/11 e' tornato a una, il 20/11: non piaceva); le voci che si aprono hanno una freccia disegnata al posto del
    triangolo del browser; i titoli di sezione hanno la loro riga; dietro la testata della pagina ci sono le curve di
    livello di una carta, appena visibili: e' una console per chi lavora in montagna. ---- */
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
@@ -252,7 +252,7 @@ section.carta>details:not(.riga-storia){border-top:1px solid var(--bordo)}sectio
 #server details>summary{color:var(--tenue)}
 /* la scheda: il nome di ogni voce sopra il suo valore, su tutti gli schermi */
 .el.voce2{grid-template-columns:1fr;gap:2px}.el.voce2 span:first-child{font-size:.82rem}
-/* "Cosa puoi fare" (20/11/2026, Andrea: "migliorare l'infografica"): ogni pulsante ha un segno che dice che genere di
+/* "Cosa puoi fare" (20/11/2026: "migliorare l'infografica"): ogni pulsante ha un segno che dice che genere di
    cosa fa, e sotto il nome che cosa comporta (chiede dei dati, da' un file, dura a lungo); le tre voci chiuse hanno il
    loro segno, e quella delle azioni delicate si riconosce. La spiegazione resta sotto "info". */
 .glifo{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--carta2);border:1px solid var(--bordo);color:var(--accento)}
@@ -288,13 +288,13 @@ a.bottone.verso{background:var(--accento);color:var(--accento-t);border-color:va
 /* il Riepilogo, una colonna sola: la frase, la cordata, quello che c'e' da fare, il server, i moduli, la storia */
 #server{box-shadow:0 14px 30px -24px rgba(0,0,0,.75)}
 /* ---- (11/12/2026) Il Riepilogo comincia con una frase e con la cordata. Proposta grafica dell'11/12, scelta da
-   Andrea ("L'impianto generale e' ottimo, mi piace particolarmente il riepilogo"; poi "Procedi"). Primo passo: solo
+   Richiesta ("L'impianto generale e' ottimo, mi piace particolarmente il riepilogo"; poi "Procedi"). Primo passo: solo
    il Riepilogo.
    - La frase: il verdetto non e' piu' un riquadro con la barra colorata ma la prima cosa che si legge, in grande. Il
      titolo "Riepilogo" resta per chi usa un lettore di schermo.
    - La cordata: i moduli necessari legati in fila, nell'ordine in cui si reggono uno sull'altro, fino a chi si
      collega. Dal primo che non risponde in poi la corda e' tratteggiata. Prende il posto delle tessere "Moduli".
-   - I segni di stato sono pallini (Andrea, 12/12: "Lascia solo pallini, niente rombi o triangoli"): verde a posto,
+   - I segni di stato sono pallini (12/12: "Lascia solo pallini, niente rombi o triangoli"): verde a posto,
      giallo da guardare, rosso fermo. Chi non distingue i colori ha la parola accanto e, dove la parola non c'e'
      (menu, cima del telefono), la grandezza: chi sta bene ha un punto piccolo, gli altri un pallino pieno. */
 h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -351,7 +351,7 @@ h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
 .percorso li.da_fare b,.percorso li.saltata b{color:var(--testo2);font-weight:600}
 .percorso .detto{display:block;margin-top:2px;color:var(--testo2);overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){.percorso li.in_corso .punto{animation:none;border-right-color:var(--testo)}}
-/* ---- (11/12/2026) La veste nuova sul resto della console (Andrea: "Procedi con la nuova versione grafica di tutto
+/* ---- (11/12/2026) La veste nuova sul resto della console (richiesta: "Procedi con la nuova versione grafica di tutto
    lo stack"). Solo stile: quello che i pulsanti fanno non cambia.
    - L'arancio vuol dire "premi qui": resta al marchio e ai pulsanti che fanno partire qualcosa. Le icone, i segni
      delle righe e la voce attiva del menu non sono piu' arancioni.
@@ -395,7 +395,7 @@ h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
 .piede #chi .versione{flex:none}.piede #chi .versione::before{content:"·";margin-right:8px;color:var(--tenue)}
 .piede button[data-tema]{justify-self:start}
 .solo-voce{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-/* ---- (12/12/2026, Andrea: "l'intestazione con logo e nome takit nella vista da pc non devono sparire con lo
+/* ---- (12/12/2026: "l'intestazione con logo e nome takit nella vista da pc non devono sparire con lo
    scrolling") Sul computer la colonna di sinistra resta ferma mentre scorre la pagina, ma se l'elenco dei moduli e'
    piu' alto dello schermo (su un portatile succede) scorreva tutta, marchio compreso. Ora marchio in alto e piede
    (chi e' entrato, "Tema chiaro") in basso restano fermi: scorre solo l'elenco in mezzo, tra due righe sottili. Il
@@ -413,7 +413,7 @@ h1.per-chi-ascolta{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
 /* ---- telefono (e tavoletta in piedi): una colonna, il menu in basso, tutto a portata di pollice ---- */
 @media (max-width:899px){
  body{font-size:16px}.app{display:block}.cima{display:flex}
- /* (12/12/2026, Andrea: "procedi con ... il menu in basso per i cellulari") in basso, dove arriva il pollice, le
+ /* (12/12/2026: "procedi con ... il menu in basso per i cellulari") in basso, dove arriva il pollice, le
     quattro pagine che servono di piu'. "Moduli" apre il menu intero: lo stesso della colonna di sinistra, con le
     stesse voci nello stesso ordine, che sale da sotto e resta sopra la barra. Fino all'11/12 era un cassetto che
     usciva da sinistra, aperto da un pulsante in alto. */
@@ -624,11 +624,11 @@ const esitoDi=ver=>(ver&&ver.compatibilita&&ver.compatibilita.esito)||"compatibi
 const conMaiuscola=x=>x?x.charAt(0).toUpperCase()+x.slice(1):"";
 /* "A", "A e B", "A, B e C" */
 const eNomi=n=>n.length<2?n.join(""):n.slice(0,-1).join(", ")+" e "+n[n.length-1];
-/* (24/11/2026, Andrea: "mostrare un avviso solo se c'e' un problema") quello che lo stack fa da solo non e' un avviso:
+/* (24/11/2026: "mostrare un avviso solo se c'e' un problema") quello che lo stack fa da solo non e' un avviso:
    lo diventa il controllo che non riesce due volte di fila, o la prova su una copia rimandata per tre notti */
 const TENTATIVI_PER_DIRLO=2, NOTTI_PER_DIRLO=3;
 const quantaMemoria=mb=>(Math.round(mb/102.4)/10).toString().replace(".",",")+" GB";
-/* (23/11/2026, Andrea: "Il server deve essere autonomo") la prova su una copia di una versione da verificare il server
+/* (23/11/2026: "Il server deve essere autonomo") la prova su una copia di una versione da verificare il server
    la fa da solo di notte, quando e' libero: la riga dice a che punto e' */
 const provaDiNotte=(ver,c)=>"Il server la prova automaticamente su una copia, di notte, quando ha memoria libera."
   +(c.rimandata?" Finora rimandata "+(c.rimandata===1?"una volta":c.rimandata+" volte")+(c.rimandata_perche?" ("+c.rimandata_perche+")":"")+".":"");
@@ -719,7 +719,7 @@ function fila(nome,sotto,segnale,azione,classe){
   const t=el("span","testo");t.append(el("b",null,nome));if(sotto)t.append(el("span","tenue",sotto));b.append(t);
   const f=el("span","freccia","›");f.setAttribute("aria-hidden","true");b.append(f);b.addEventListener("click",azione);return b;
 }
-/* ---- La descrizione di un pulsante sta sotto una tendina "info" (richiesta di Andrea del 19/11/2026: "cosi' resta meno
+/* ---- La descrizione di un pulsante sta sotto una tendina "info" (richiesta del 19/11/2026: "cosi' resta meno
    congestionata la pagina"). La tendina e' un pulsante a parte, accanto: un pulsante non puo' contenerne un altro.
    Chi la apre la ritrova aperta finche' resta sulla pagina. ---- */
 let quanteInfo=0;
@@ -786,7 +786,7 @@ function rigaDettaglio(r){
   else if(r.tipo==="punto")d.append(segno("neutro"));
   d.append(el("span","t"+(r.tipo==="testo"?" tenue":""),r.testo));return d;
 }
-/* ---- (12/12/2026) Il percorso di "Aggiorna tutto" (Andrea: "procedi con l'aggiornamento a tappe"). Le tappe le da'
+/* ---- (12/12/2026) Il percorso di "Aggiorna tutto" (richiesta: "procedi con l'aggiornamento a tappe"). Le tappe le da'
    la console, lette a ogni richiesta (takit_console.py, giro_dal_vivo): fatta, male, in_corso, in_coda, da_fare,
    saltata, persa. Il riepilogo alla fine del giro ha la stessa forma: lo si ricava dalle sue righe. ---- */
 const COME_VA_LA_TAPPA={fatta:"Fatto",male:"Non riuscito",in_corso:"In corso",in_coda:"A breve",da_fare:"Dopo",saltata:"Saltato",persa:"Esito sconosciuto",guardare:"Da verificare"};
@@ -849,7 +849,7 @@ function corpoRisultato(e,conTitolo){
   }
   return k;
 }
-/* (24/11/2026) Andrea, dal telefono: "da Chrome riesco a scaricarlo. Da Google no". Le app che aprono le pagine nel loro
+/* (24/11/2026) Dal telefono: "da Chrome riesco a scaricarlo. Da Google no". Le app che aprono le pagine nel loro
    browser interno (l'app Google, Facebook, Instagram, LinkedIn, WeChat, LINE; su Android ogni "WebView") non salvano il
    file che la pagina prepara: lo scaricamento lo consumerebbe, perche' si scarica una volta sola, senza salvarlo. Li' il
    pulsante non c'e': la riga dice di aprire la console in Chrome o Safari, e il file resta sul server */
@@ -1221,7 +1221,7 @@ function pannelloAggiuntivi(p){
 }
 
 /* Una cosa che aspetta chi amministra: che cosa e', due parole di perche', e il pulsante che la risolve li' dove si
-   legge (richiesta di Andrea del 19/11/2026: gli avvisi erano riquadri alti, e per agire bisognava cambiare pagina).
+   legge (richiesta del 19/11/2026: gli avvisi erano riquadri alti, e per agire bisognava cambiare pagina).
    azione: {nome, vai} porta a una pagina; {nome, fai} lancia subito; con "conferma" prima chiede, sotto la riga. */
 /* ---- Un modulo di cui un aggiornamento dello stack ha cambiato i file con cui si installa (dalla alfa.29): finche' non
    si rifa' l'installazione gira come prima. Il 20/11/2026 la porta 9001 del TAK Server non c'era per questo: lo diceva
@@ -1235,7 +1235,7 @@ function faiDaRifare(m){return {nome:"Aggiorna l'installazione",si:"Sì, aggiorn
     "Il TAK Server può riavviarsi: per due-cinque minuti i telefoni si scollegano, poi si ricollegano automaticamente. Da eseguire quando nessuno lo sta usando.":
     "Può riavviarsi una volta: qualche secondo."),
   fai:()=>lancia({modulo:m.id,azione:"sistema-installa"},null,"Aggiorna l'installazione")};}
-/* (12/12/2026, Andrea: "anche il 'cosa cambia in questa versione' mi piace") Prima di premere "Aggiorna": le voci di
+/* (12/12/2026: "anche il 'cosa cambia in questa versione' mi piace") Prima di premere "Aggiorna": le voci di
    docs/novita.md delle versioni tra quella di questo server e quella nuova, lette dal controllo degli aggiornamenti
    dalla versione scaricata (non installata). Ogni voce dice anche se il TAK Server riparte. Il controllo puo' essere
    di qualche ora fa: lo si dice, e la domanda sul TAK Server la fa comunque il pulsante, guardando al momento. */
@@ -1420,7 +1420,7 @@ function pannelloRiepilogo(p){
      In fondo, chi si collega: dipende dal TAK Server, se su questo server c'e'; altrimenti da tutta la fila. */
   if(daAvere.length&&!stato.errori.length&&quadro)quadro.append(cordataBreve(daAvere));
   else if(daAvere.length&&!stato.errori.length){
-    /* (13/12/2026, Andrea: "l'intestazione «la cordata» deve essere cambiata con qualcosa di migliore") */
+    /* (13/12/2026: "l'intestazione «la cordata» deve essere cambiata con qualcosa di migliore") */
     const z=el("section");z.id="cordata";z.append(el("h2",null,"Servizi essenziali"));
     z.append(el("p","tenue","In ordine di dipendenza: ciascuno si appoggia al precedente. Se uno si ferma, ne risentono quelli che seguono."));
     const g=el("div","cordata");g.style.setProperty("--anelli",String(daAvere.length+1));
@@ -1516,14 +1516,14 @@ function pannelloRiepilogo(p){
   if(stato.avvisi.length){const a=el("details");a.append(el("summary",null,"Note sulle schede ("+stato.avvisi.length+")"));
     const l=el("div","elenco");l.style.marginTop="4px";for(const x of stato.avvisi){const r=el("div","el");r.append(segno("neutro"));r.append(el("span","t tenue",x));l.append(r);}
     a.append(l);p.append(a);}
-  /* una colonna sola (Andrea, 20/11/2026: le due colonne non gli piacevano). (11/12/2026) L'ordine: la frase, la
+  /* una colonna sola (20/11/2026: le due colonne non piacevano). (11/12/2026) L'ordine: la frase, la
      cordata, quello che c'e' da fare, la striscia del server, i moduli, la storia; sul telefono e' lo stesso. La
      striscia del server non risale piu' sotto il verdetto: quando il server e' sotto sforzo lo dice gia' una riga
      tra le cose da fare. */
 }
 
 /* ---- Quello che non serve a prima vista sta in un elenco chiuso, con il conto tra parentesi, come "Note sulle
-   schede" (richiesta di Andrea del 19/11/2026). Chi lo apre lo ritrova aperto finche' resta sulla pagina. ---- */
+   schede" (richiesta del 19/11/2026). Chi lo apre lo ritrova aperto finche' resta sulla pagina. ---- */
 const aperti={};
 function elencoChiuso(titolo,quanti,chiave){
   const d=el("details","chiuso");d.open=!!aperti[chiave];d.addEventListener("toggle",()=>{aperti[chiave]=d.open;});
@@ -1777,7 +1777,7 @@ function zonaFile(zona,m,a,ritorno,daMe){
   no.addEventListener("click",()=>{if(mio)carico=null;campiAperti=false;zona.hidden=true;zona.replaceChildren();ritorno.focus();});
   g.append(vai2);g.append(no);zona.append(scelta);zona.append(g);if(daMe)vai2.focus();
 }
-/* ---- La guida della prima installazione (4/12/2026, Andrea: "l'installazione deve essere automatica ma guidata passo
+/* ---- La guida della prima installazione (4/12/2026: "l'installazione deve essere automatica ma guidata passo
    passo sulle parti che richiedono l'intervento del futuro amministratore"). La console installa da sola i moduli
    necessari; qui stanno, in ordine, le cose che puo' dare solo chi amministra, da fare sul posto e in qualunque
    momento, anche mentre un modulo si sta installando. Lo stato viene letto dal vivo ("guida"): quello scritto da chi
@@ -1864,7 +1864,7 @@ function cartaPacchetto(m){
   z.append(el("p","tenue","Si chiama "+pk.prefisso+"…"+pk.estensione+". Resta su questo server: non va altrove."));k.append(z);
   return k;
 }
-/* ---- Gli indirizzi di tutti i moduli, nella pagina dell'ingresso (20/11/2026, Andrea: "caddy dovrebbe mostrare tutti
+/* ---- Gli indirizzi di tutti i moduli, nella pagina dell'ingresso (20/11/2026: "caddy dovrebbe mostrare tutti
    gli indirizzi degli altri moduli, eventualmente modificabili"). Le pagine passano dall'ingresso; le porte dirette vanno
    ai moduli senza passarci. Il nome si cambia solo dove la console lo permette (console, portale, Node-RED): lo fa il
    pulsante "Cambia il nome di una pagina" dell'ingresso, che prima lo prova. ---- */
@@ -1873,7 +1873,7 @@ let nuovaConsole="";   /* l'indirizzo nuovo della console, se da questa pagina e
 function rigaIndirizzo(dove,o){
   const r=el("div","indirizzo"+(o.porta?" porta":"")), t=el("div","testo"), s=el("div","sotto");
   if(o.porta)r.append(el("span","numero mono",o.testo));
-  /* (15/12/2026) sul telefono un nome lungo va a capo dopo il primo punto ("authentik." e sotto "lab.takit.org"),
+  /* (15/12/2026) sul telefono un nome lungo va a capo dopo il primo punto ("authentik." e sotto "lab.esempio.org"),
      non a meta' di una parola ("authentik.lab.takit.o" e sotto "rg"). Sul computer ci sta su una riga */
   else{r.append(glifo(o.glifo));const n=el(o.url?"a":"span","ospite mono"), punto=o.testo.indexOf(".");
     if(punto>0&&punto<o.testo.length-1)n.append(o.testo.slice(0,punto+1),el("wbr"),o.testo.slice(punto+1));else n.append(o.testo);
@@ -2028,7 +2028,7 @@ function pannelloModulo(p,m){
      il TAK Server): la conferma si apre sotto di lui, invece di stare chiusa tra le azioni delicate */
   const grande=a=>a.evidenza&&!chiede(a)&&(!a.conferma||(fuori&&a.id==="attiva"))&&(!fuori||a.id==="attiva");
   /* (4/12/2026) "Aggiorna tutto" chiede conferma, e per questo la 2.0.0 lo metteva tra le azioni delicate, in fondo e
-     chiuso; la 2.0.1 ne ha fatto un pulsante grande, e ad Andrea non e' piaciuto ("in uno stile completamente diverso
+     chiuso; la 2.0.1 ne ha fatto un pulsante grande, e non e' piaciuto ("in uno stile completamente diverso
      dagli altri pulsanti"). E' la prima riga della pagina Sistema, fatta come le altre righe: la conferma si apre
      sotto di lei */
   const inCima=a=>m.id==="sistema"&&a.id==="aggiorna-tutto";
@@ -2160,7 +2160,7 @@ function pannelloModulo(p,m){
   if(m.ultimo)p.append(tel()?rigaUltima(m):postoRisultato(m.ultimo.id));
 }
 
-/* ---- (15/12/2026) Il telefono, rifatto. Andrea, il 14/12: "bisogna rivedere ampiamente la visualizzazione su
+/* ---- (15/12/2026) Il telefono, rifatto. Richiesta del 14/12: "bisogna rivedere ampiamente la visualizzazione su
    dispositivi mobili, com'e' ora e' poco fruibile"; dopo una prima correzione "penso si possa fare meglio". Tra tre
    proposte ha scelto la prima ("mi piace come grafica, ma vorrei che fosse semplice da usare"), poi la sua versione
    semplice ("Ok procedi"). Sul computer non cambia niente.
@@ -2588,7 +2588,7 @@ function disegna(forza){
   document.getElementById("sotto").textContent=chi;
   /* (15/12/2026) sul telefono, sotto "takit", il nome del server: chi e' entrato sta in fondo alla pagina Moduli */
   if(tel()&&stato.dominio)document.getElementById("sotto").textContent=stato.dominio;
-  /* (12/12/2026, Andrea: "vorrei che il piede seppur fermo occupasse meno spazio possibile", poi "il tema chiaro e
+  /* (12/12/2026: "vorrei che il piede seppur fermo occupasse meno spazio possibile", poi "il tema chiaro e
      scuro mettilo su una terza linea, sulla prima linea aggiungi un'indicazione migliore per la versione") tre righe
      corte: chi e' entrato e "versione X.Y.Z"; sorgente e licenza; "Tema chiaro". Il profilo del server e il codice
      esatto della versione stanno nella pagina Sistema. */

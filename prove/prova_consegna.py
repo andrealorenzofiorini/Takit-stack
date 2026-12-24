@@ -392,7 +392,7 @@ class ServizioWeb(unittest.TestCase):
             self.assertEqual(len([u for u in usi if _re.search(regola, u)]), 1, (tabella, usi))
 
     def test_dentro_un_app_il_file_non_si_consuma(self):
-        """Andrea, 24/11/2026, dal telefono: "da Chrome riesco a scaricarlo. Da Google no". Il browser interno dell'app
+        """24/11/2026, dal telefono: "da Chrome riesco a scaricarlo. Da Google no". Il browser interno dell'app
         Google non salva il file, e il file si scarica una volta sola: li' la pagina non lo chiede nemmeno."""
         import re as _re
         import subprocess as _sp
@@ -618,7 +618,7 @@ class CertificatoPerUnProgramma(CertificatoDellAmministratore):
         self.assertNotIn(self.SEGRETO, r.stdout + r.stderr)
 
     def test_un_programma_che_legge_soltanto(self):
-        """L'Hub di ICARO in solo ascolto (decisione di Andrea del 16/11/2026): registrato con -og, guida 18.3."""
+        """L'Hub di ICARO in solo ascolto (decisione del 16/11/2026): registrato con -og, guida 18.3."""
         r = self.crea(nome="icaro-hub", cosa="legge")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('legge (senza scrivere) nel solo canale "PROVA Squadra"', r.stdout)

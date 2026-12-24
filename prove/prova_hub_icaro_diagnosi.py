@@ -108,7 +108,7 @@ class DiagnosiPerIlGestore(unittest.TestCase):
             "2026-12-13T21:00:06Z -----BEGIN PRIVATE KEY-----", CHIAVE_PRIVATA, "-----END PRIVATE KEY-----",
             "2026-12-13T21:00:07Z Cookie: sessione=biscotto0123456789",
             f"2026-12-13T21:00:08Z token {TOKEN_GITHUB}",
-            "2026-12-13T21:00:09Z utente andrea@lab.esempio.org entrato")) + "\n")
+            "2026-12-13T21:00:09Z utente mario@lab.esempio.org entrato")) + "\n")
         hub.scrivi(os.path.join(base, "registro-" + LAVORATORE),
                    "lavoro con valore-in-elenco-999\ndrive ya29.tokendrive000000\nflask chiave-flask-0123456789\n"
                    "certificati segreto-certificati-77\n")
@@ -214,7 +214,7 @@ class DiagnosiPerIlGestore(unittest.TestCase):
         api = contenuti["log-api.txt"]
         for atteso in ("GET /api/auth/oidc/callback?code=***&state=*** 200", "Authorization: Bearer ***", "password=***",
                        "/api/airspaces?apiKey=***&page=1", "invio email con ***", "Traceback (most recent call last):",
-                       "*** chiave tolta ***", "Cookie: ***", "token ***", "utente andrea@lab.esempio.org entrato"):
+                       "*** chiave tolta ***", "Cookie: ***", "token ***", "utente mario@lab.esempio.org entrato"):
             self.assertIn(atteso, api)
         self.assertIn('password authentication failed for user "icaro_user"', contenuti["log-db.txt"])
         self.assertIn("ruolo con ***", contenuti["log-db.txt"])

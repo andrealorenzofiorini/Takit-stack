@@ -9,7 +9,7 @@
 #     Quali principali sono uscite lo dice l'elenco dei rilasci su GitHub, non un calendario.
 #   - Una versione principale nuova puo' cambiare quello che lo stack usa: le regole non bastano. Esce con 4, "da
 #     verificare": il server la prova da solo su una copia, di notte e solo se e' libero (o a mano, "Prova su una
-#     copia"). Cosi' non dipende da nessuno (Andrea, 23/11: "Il server deve essere autonomo").
+#     copia"). Cosi' non dipende da nessuno (23/11: "Il server deve essere autonomo").
 #
 # A fondo (TAKIT_PROVA_A_FONDO=1: di notte da solo, o a mano). Il login in uso non viene toccato: si accende la
 # versione nuova con una COPIA del suo database, su una rete chiusa (compose.yaml, qui accanto), e le si fanno le

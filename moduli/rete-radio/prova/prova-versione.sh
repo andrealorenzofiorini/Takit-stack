@@ -6,7 +6,7 @@
 #   - che dentro ci sia scritta proprio questa versione;
 #   - che sappia ancora fare quello che lo stack gli chiede: le opzioni del comando "installa" che servizi/installa.py
 #     usa (--takit-stack, --dominio, --takit-radice, --takit-impianto, --takit-pagine, --takit-icone).
-# mesh2tak e' fatto per funzionare sia accanto a infra-TAK sia nello stack (Andrea, 19/11): questo controlla che la
+# mesh2tak e' fatto per funzionare sia accanto a infra-TAK sia nello stack (19/11): questo controlla che la
 # release lo dica davvero, prima di proporla.
 # Esce con 0 se la versione e' compatibile, 1 se non lo e', 3 se il controllo non si e' potuto fare. Il motivo, in una
 # riga, in $TAKIT_PROVA/esito.txt. Usa le funzioni di servizi/installa.py, le stesse dell'aggiornamento.

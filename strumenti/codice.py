@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Il codice dal telefono per chi amministra (secondo fattore) e il limite alle password sbagliate (7/12/2026).
 
-Andrea, scegliendo che cosa prendere da infra-TAK: il secondo fattore "Si', per chi amministra". Il login (Authentik)
+Scelta su che cosa prendere da infra-TAK: il secondo fattore "Si', per chi amministra". Il login (Authentik)
 lo chiede con i due file che scrive il motore (motore.blueprint_del_codice, motore.blueprint_dei_tentativi); qui ci
 sono i pulsanti della pagina del login che servono quando qualcosa va storto, e il racconto di com'e' messo:
 

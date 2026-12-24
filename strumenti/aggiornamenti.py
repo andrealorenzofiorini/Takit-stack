@@ -62,7 +62,7 @@ def novita_dello_stack(radice: str) -> Tuple[int, str]:
 
 
 def novita_in_arrivo(radice: str) -> Dict[str, object]:
-    """(12/12/2026, Andrea: "anche il 'cosa cambia in questa versione' mi piace") Che cosa cambia nella versione nuova
+    """(12/12/2026: "anche il 'cosa cambia in questa versione' mi piace") Che cosa cambia nella versione nuova
     dello stack (gia' scaricata da novita_dello_stack, non installata): il numero di adesso, quello nuovo e le voci di
     docs/novita.md delle versioni in mezzo, lette dalla versione nuova. {} se non si sa."""
     ambiente = dict(os.environ, GIT_TERMINAL_PROMPT="0")
@@ -106,7 +106,7 @@ def con_versione(m: dict) -> bool:
 
 # Le versioni che lo stack installava fino al 19/11/2026, quando non annotava quale aveva installato: per un
 # server di allora "la versione installata" era quella provata con lo stack. Da quando la versione provata
-# segue l'ultima uscita (decisione di Andrea: un server nuovo parte dalle versioni piu' recenti), un server gia'
+# segue l'ultima uscita (decisione presa: un server nuovo parte dalle versioni piu' recenti), un server gia'
 # installato deve sapere da se' che cosa ha: altrimenti cambiare la scheda cambierebbe quello che crede di avere
 # e, alla prima "Aggiorna l'installazione", anche quello che ha davvero, senza che nessuno l'abbia chiesto.
 # L'ingresso fino al 19/11/2026 usava l'immagine "caddy:2", cioe' l'ultima uscita il giorno dell'installazione: sul
@@ -257,7 +257,7 @@ def versione_del_rilascio(etichetta, togli: str = "") -> str:
     return versione if RE_VERSIONE.match(versione) and re.match(r"^\d", versione) and not RE_PROVA.search(versione) else ""
 
 
-# (4/12/2026, Andrea: "le nuove installazioni devono sempre partire dalle versioni piu' recenti pubblicate", e alla
+# (4/12/2026: "le nuove installazioni devono sempre partire dalle versioni piu' recenti pubblicate", e alla
 # domanda "l'ultima uscita o l'ultima uscita da almeno tre giorni" ha scelto la seconda.) Un modulo che si installa
 # per la prima volta parte dalla versione piu' nuova che e' rimasta senza correzioni per questi giorni. Non basta
 # "pubblicata da tre giorni": TAK Portal tra l'1 e il 3/12/2026 ha pubblicato cinque versioni, ognuna per correggere

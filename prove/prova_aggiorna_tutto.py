@@ -1,6 +1,6 @@
 """strumenti/aggiorna_tutto.py: il pulsante "Aggiorna tutto" (4/12/2026).
 
-Andrea: "tutto il sistema degli aggiornamenti e' un po' macchinoso". Un pulsante solo mette in coda, uno alla volta, i
+Richiesta: "tutto il sistema degli aggiornamenti e' un po' macchinoso". Un pulsante solo mette in coda, uno alla volta, i
 pulsanti che si premerebbero a mano: backup, stack, controllo delle versioni, moduli, collaudo, e alla fine riepiloga.
 
 Qui con le schede vere e un impianto in una cartella temporanea. Chi lavora per la console e' finto: dopo ogni passo
@@ -324,7 +324,7 @@ class Rifiniture(unittest.TestCase):
 
 
 class LeTappe(Banco):
-    """(12/12/2026) Andrea: "procedi con l'aggiornamento a tappe". La console legge a ogni richiesta a che tappa e'
+    """(12/12/2026) Richiesta: "procedi con l'aggiornamento a tappe". La console legge a ogni richiesta a che tappa e'
     il giro: i passi gia' in coda dal file del giro, com'e' andato ognuno dai risultati, chi lavora adesso dal lavoro
     in corso, e quello che viene dopo dalla fase."""
 

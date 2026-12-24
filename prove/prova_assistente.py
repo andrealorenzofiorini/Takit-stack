@@ -61,7 +61,7 @@ class LoginFinto(http.server.ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self):
-        self.utente = {"preferred_username": "andreaf-cnsas", "groups": ["authentik Admins", "tak_VA"]}
+        self.utente = {"preferred_username": "amministratore-prova", "groups": ["authentik Admins", "tak_VA"]}
         self.codici = {}          # codice -> sfida PKCE
         self.rinnovi = set()
         self.rinnovo_rifiutato = False
@@ -160,7 +160,7 @@ class Banco(unittest.TestCase):
 
     def scrivi_esito(self, lid, **campi):
         e = dict({"id": lid, "tipo": "azione", "modulo": "sistema", "azione": "rapporto", "nome": "Sistema: rapporto",
-                  "utente": "claude.andreaf-cnsas", "inizio": int(time.time()), "fine": int(time.time()), "codice": 0,
+                  "utente": "claude.amministratore-prova", "inizio": int(time.time()), "fine": int(time.time()), "codice": 0,
                   "uscita": "== In breve\n✔ fatto"}, **campi)
         lib.scrivi_json(os.path.join(self.lavoro, "pubblico", "esiti", f"{int(time.time() * 1000):015d}-{lid}.json"), e)
 
@@ -326,7 +326,7 @@ class Autorizzazione(Banco):
         # il registro dice chi ha chiesto che cosa
         with open(os.path.join(self.stato_dir, "registro.jsonl"), encoding="utf-8") as f:
             righe = [json.loads(r) for r in f]
-        self.assertIn({"evento": "strumento", "utente": "andreaf-cnsas", "strumento": "stato_del_server"},
+        self.assertIn({"evento": "strumento", "utente": "amministratore-prova", "strumento": "stato_del_server"},
                       [{k: v for k, v in r.items() if k in ("evento", "utente", "strumento")} for r in righe])
         # nell'archivio ci sono solo impronte, mai i gettoni
         with open(os.path.join(self.stato_dir, "archivio.json"), encoding="utf-8") as f:
@@ -365,7 +365,7 @@ class Autorizzazione(Banco):
         verificatore, sfida = pkce()
         with self.servizio.blocco:
             self.servizio.codici[a_.impronta("codice-x")] = {"cliente": cid, "ritorno": RITORNO_CLAUDE, "sfida": sfida,
-                                                              "utente": "andreaf-cnsas", "login": "r",
+                                                              "utente": "amministratore-prova", "login": "r",
                                                               "scade": time.time() + 60}
         campi = {"grant_type": "authorization_code", "code": "codice-x", "redirect_uri": RITORNO_CLAUDE,
                  "client_id": cid, "code_verifier": "x" * 50}
@@ -392,7 +392,7 @@ class Autorizzazione(Banco):
 
     def test_rinnovo_negato_a_chi_non_e_piu_amministratore(self):
         _, gettoni, cid = self.collega()
-        self.login.utente = {"preferred_username": "andreaf-cnsas", "groups": ["tak_VA"]}
+        self.login.utente = {"preferred_username": "amministratore-prova", "groups": ["tak_VA"]}
         codice, _, corpo = self.chiedi("POST", "/token", {"grant_type": "refresh_token", "client_id": cid,
                                                           "refresh_token": gettoni["refresh_token"]},
                                        tipo="application/x-www-form-urlencoded")
@@ -494,7 +494,7 @@ class Strumenti(Banco):
         self.assertEqual(len(nomi), 1)
         with open(os.path.join(cartella, nomi[0]), encoding="utf-8") as f:
             r = json.load(f)
-        self.assertEqual((r["utente"], r["modulo"], r["azione"]), ("andreaf-cnsas", "sistema", "rapporto"))
+        self.assertEqual((r["utente"], r["modulo"], r["azione"]), ("amministratore-prova", "sistema", "rapporto"))
         # la console esegue e consegna il file
         os.unlink(os.path.join(cartella, nomi[0]))
         scrivi(os.path.join(self.lavoro, "assistente", "consegne", r["id"] + ".txt"), "== Rapporto\nregistri...")
@@ -539,7 +539,7 @@ class RichiesteNellaConsole(unittest.TestCase):
         self.addCleanup(lambda: os.environ.pop("TAKIT_PROVA_CHIEDI", None))
 
     def richiesta(self, lid="0123456789abcdef", **campi):
-        r = dict({"id": lid, "utente": "andreaf-cnsas", "modulo": "sistema", "azione": "rapporto"}, **campi)
+        r = dict({"id": lid, "utente": "amministratore-prova", "modulo": "sistema", "azione": "rapporto"}, **campi)
         scrivi(os.path.join(self.richieste, f"{int(time.time() * 1000):015d}-{lid}.json"), json.dumps(r))
 
     def in_coda(self):
@@ -553,7 +553,7 @@ class RichiesteNellaConsole(unittest.TestCase):
         self.richiesta()
         self.assertEqual(c_.cmd_assistente(self.imp), 0)
         coda = self.in_coda()
-        self.assertEqual(coda, [{"tipo": "azione", "id": "0123456789abcdef", "utente": "claude.andreaf-cnsas",
+        self.assertEqual(coda, [{"tipo": "azione", "id": "0123456789abcdef", "utente": "claude.amministratore-prova",
                                  "modulo": "sistema", "azione": "rapporto", "assistente": True}])
         self.assertTrue(c_.lavoro_valido(coda[0]))
         self.assertEqual(os.listdir(self.richieste), [])

@@ -16,7 +16,7 @@ Comandi (li lanciano i file .sh dei pulsanti; i campi scritti nella console arri
   spegni-blocco  spegne il blocco dei tentativi (la prigione "sshd" resta spenta, fail2ban resta installato)
 
 Tocca soltanto le chiavi dell'amministratore (root), un file suo per ssh, /etc/ssh/sshd_config.d/00-takit-accesso.conf, e
-uno per fail2ban, /etc/fail2ban/jail.d/takit-ssh.local (dalla alfa.32: Andrea, 21/11, "restiamo con la password e
+uno per fail2ban, /etc/fail2ban/jail.d/takit-ssh.local (dalla alfa.32; 21/11: "restiamo con la password e
 aggiungiamo fail2ban"). Non si
 fida dei file: "sshd -T" dice come e' impostato il programma, e dopo ogni cambio un collegamento di prova da 127.0.0.1 dice
 che cosa offre davvero il programma in funzione (la lezione del 20/11: una prova che guarda solo una porta, o solo un
@@ -628,7 +628,7 @@ def mostra() -> int:
     password = con_la_password(imp)
     b = blocco_adesso()
     if password:
-        # con il blocco dei tentativi acceso e' una scelta (Andrea, 21/11), non una cosa da fare: si dice e basta
+        # con il blocco dei tentativi acceso e' una scelta (21/11), non una cosa da fare: si dice e basta
         (nota if b and b["attivo"] else avviso)(
             "si entra anche con la password" + (", anche come amministratore (root)" if root_con_la_password(imp) else
                                                 ", ma non come amministratore (root)") + ("." if b and b["attivo"] else ""))

@@ -2,11 +2,11 @@
 
     python3 -m unittest discover -s prove -p "prova_*.py" -v
 
-Il 14/12/2026 Andrea: "bisogna rivedere ampiamente la visualizzazione su dispositivi mobili, com'e' ora e' poco
+Richiesta del 14/12/2026: "bisogna rivedere ampiamente la visualizzazione su dispositivi mobili, com'e' ora e' poco
 fruibile"; dopo una prima correzione, "penso si possa fare meglio". Tra tre proposte ha scelto la prima ("mi piace come
 grafica, ma vorrei che fosse semplice da usare"), poi la sua versione semplice ("Ok procedi"). Qui si controlla che la
-pagina resti fatta cosi' e che sul computer non cambi niente; come si vede, lo si guarda con un browser vero
-(docs/laboratorio.md). Le scorciatoie dei pulsanti (formato 19) si provano qui con il controllo delle schede.
+pagina resti fatta cosi' e che sul computer non cambi niente; come si vede, lo si guarda con un browser vero.
+Le scorciatoie dei pulsanti (formato 19) si provano qui con il controllo delle schede.
 """
 import json
 import os
@@ -96,7 +96,7 @@ class Scorciatoie(unittest.TestCase):
         self.assertEqual([x[0] for x in con["sorveglianza"]], ["giro", "pausa", "riprendi", "campanello"])
 
     def test_la_console_le_passa_alla_pagina(self):
-        imp = pc.impianto(self, RADICE, dominio="lab.takit.org")
+        imp = pc.impianto(self, RADICE, dominio="lab.esempio.org")
         dentro = json.loads(re.search(r"window\.STATO_FINTO=(.*?);</script>", c.anteprima(imp, utente="akadmin"), re.S).group(1))
         moduli = {m["id"]: m for m in dentro["stato"]["moduli"]}
         tak = {a["id"]: a["scorciatoia"] for a in moduli["nucleo-tak"]["azioni"]}

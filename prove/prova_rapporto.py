@@ -96,7 +96,7 @@ exit 0
         with open(os.path.join(self.base, "lavoro", "installati.json"), "w") as f:
             json.dump({"nucleo-tak": {"quando": int(time.time()) - 3600, "acceso": True},
                        "identita": {"quando": int(time.time()) - 30 * 86400, "acceso": True}}, f)
-        for nome, e in (("000000000000001-aa.json", {"nome": "identita: controlla-elenco", "utente": "andrea", "inizio": 1000, "fine": 1003, "codice": 0,
+        for nome, e in (("000000000000001-aa.json", {"nome": "identita: controlla-elenco", "utente": "mario", "inizio": 1000, "fine": 1003, "codice": 0,
                                                      "uscita": "== Dettagli\nmolte righe\n== In breve\n✔ L'elenco di utenti e gruppi risponde: 6 utenti.\n"
                                                                "✔ Collaudo passato: 12 moduli rispondono.\n"}),
                         ("000000000000002-bb.json", {"nome": "identita: riavvia-elenco", "utente": "takit-di-guardia", "inizio": 2000, "fine": 2040, "codice": 1,
@@ -146,7 +146,7 @@ exit 0
         testo = self.rapporto()
         # le ultime operazioni della console, dalla piu' recente, con chi le ha premute e com'e' finita
         self.assertRegex(testo, r"FALLITA  identita: riavvia-elenco  \(lo stack, per ripristino, 40 secondi\)\n      ERRORE: l'elenco risponde, ma non accetta")
-        self.assertRegex(testo, r"riuscita  identita: controlla-elenco  \(andrea, 3 secondi\)\n      ✔ L'elenco di utenti e gruppi risponde: 6 utenti\.")
+        self.assertRegex(testo, r"riuscita  identita: controlla-elenco  \(mario, 3 secondi\)\n      ✔ L'elenco di utenti e gruppi risponde: 6 utenti\.")
         self.assertLess(testo.index("identita: riavvia-elenco"), testo.index("identita: controlla-elenco"))
         self.assertNotIn("molte righe", testo)
         # che cosa e' cambiato sul server, dal piu' recente: moduli, file di impostazione (solo quando, mai il contenuto)
@@ -231,26 +231,26 @@ exit 0
                     "address: {}; Remote port: 42142; Local port: 8089; Certificate error: peer not verified; ")
         stretta = ("2026-12-14-17:00:24.666 [epollEventLoopGroup-4-7] ERROR c.b.m.n.n.h.NioNettyHandlerBase - NioNettyServerHandler "
                    "error. Cause: io.netty.handler.ssl.ReferenceCountedOpenSslEngine$OpenSslHandshakeException: error:100000c0:SSL "
-                   "routines:OPENSSL_internal:PEER_DID_NOT_RETURN_A_CERTIFICATE. Additional info: Remote address: 43.165.62.54; "
+                   "routines:OPENSSL_internal:PEER_DID_NOT_RETURN_A_CERTIFICATE. Additional info: Remote address: 203.0.113.54; "
                    "Remote port: 42168; Local port: 8089; Certificate error: peer not ver")
         # (16/12/2026) chi chiude prima di presentare un certificato: nel rapporto del 16/12 erano 19 righe su 21
         interrotto = ("2026-12-16-10:18:35.224 [epollEventLoopGroup-4-16] ERROR c.b.m.n.n.h.NioNettyHandlerBase - NioNettyServerHandler "
                       "error. Cause: recvAddress(..) failed with error(-104): Connection reset by peer. Additional info: Remote "
-                      "address: 66.132.172.189; Remote port: 17006; Local port: 8089; Certificate error: peer not verified; ")
+                      "address: 198.51.100.189; Remote port: 17006; Local port: 8089; Certificate error: peer not verified; ")
         telefono = ("2026-12-14-21:19:09.742 [epollEventLoopGroup-4-9] ERROR c.b.m.n.n.h.NioNettyHandlerBase - NioNettyServerHandler "
                     "error. Cause: recvAddress(..) failed with error(-104): Connection reset by peer. Additional info: Remote "
-                    "address: 2.196.93.225; Remote port: 21200; Local port: 8089; Peer certificate Subject DN: CN=prova; ")
+                    "address: 203.0.113.225; Remote port: 21200; Local port: 8089; Peer certificate Subject DN: CN=prova; ")
         iscritto = "2026-12-14-21:22:26.653 [epollEventLoopGroup-4-14] INFO c.b.m.s.DistributedSubscriptionManager - Added Subscription"
         tak = os.path.join(self.base, "dati", "nucleo-tak", "pacchetto-aperto", "tak", "logs")
         with open(os.path.join(tak, "takserver-messaging.log"), "w") as f:
-            f.write("\n".join([respinto.format("43.165.62.54"), stretta, respinto.format("193.176.31.199"), interrotto, telefono,
+            f.write("\n".join([respinto.format("203.0.113.54"), stretta, respinto.format("192.0.2.199"), interrotto, telefono,
                                iscritto]) + "\n")
         self.scrivi_docker()
         r = self.lancia()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         testo = self.rapporto()
         riassunto = ("(tolte 4 righe di collegamenti senza un certificato valido, respinti o interrotti, da 3 indirizzi: "
-                     "43.165.62.54 (2), 193.176.31.199 (1), 66.132.172.189 (1). Su una porta aperta su internet sono normali; "
+                     "203.0.113.54 (2), 192.0.2.199 (1), 198.51.100.189 (1). Su una porta aperta su internet sono normali; "
                      "se in questo elenco c'e' un telefono dell'organizzazione, non e' riuscito a presentare il suo certificato)")
         errori = testo.split("--- takserver-messaging.log: errori e avvisi recenti\n")[1].split("\n---")[0]
         self.assertEqual(errori, telefono + "\n" + riassunto + "\n(fine elenco)\n")
@@ -296,7 +296,7 @@ exit 0
         self.assertNotIn("invalid IP", testo)
 
     def test_la_sorveglianza_dice_che_cosa_non_e_a_posto(self):
-        """(16/12/2026) Andrea usa il rapporto anche per un controllo generale, ma il rapporto non diceva che cosa vede la
+        """(16/12/2026) Il rapporto si usa anche per un controllo generale, ma il rapporto non diceva che cosa vede la
         sorveglianza. Ora c'e' l'ultimo giro: quello che non e' a posto per intero, e quanti controlli sono a posto."""
         import time
         self.scrivi_docker()

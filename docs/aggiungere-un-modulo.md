@@ -179,8 +179,7 @@ lo dice.
 ## Cosa non si può ancora fare
 
 - **Dire che tutto è stato provato su un server.** Installazione, ingresso, login e TAK Server girano sul
-  server di prova; sorveglianza, copie e ripristino sono ancora provati solo con servizi finti (vedi
-  [laboratorio.md](laboratorio.md)).
+  server di prova; sorveglianza, copie e ripristino sono ancora provati solo con servizi finti.
 
 L'estensione di esempio cresce insieme allo stack: se il modulo di esempio smette di entrare senza modifiche, le
 prove si fermano.

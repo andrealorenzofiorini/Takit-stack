@@ -123,7 +123,7 @@ fatto "console, sorveglianza, backup e operazioni notturne installati"
 # (4/12/2026) Su un server nuovo i moduli necessari si installano da soli, uno alla volta: ingresso, login, e dopo il
 # TAK Server (che aspetta il suo pacchetto e le risposte di chi amministra) il portale. Gli aggiuntivi restano una
 # scelta di chi amministra. Rilanciando questo comando su un server gia' in uso non parte niente.
-# (4/12/2026, Andrea: "il terminale deve chiedere la password da dare ad akadmin") Prima che parta, qui si sceglie la
+# (4/12/2026: "il terminale deve chiedere la password da dare ad akadmin") Prima che parta, qui si sceglie la
 # password del primo amministratore del login: scritta due volte, non si vede, e sul server ne resta solo l'impronta.
 # La riceve akadmin quando il login si installa. Se non viene scelta l'installazione va avanti lo stesso: akadmin
 # resta con una password provvisoria che nessuno conosce, e il Riepilogo della console dice come sceglierla dopo.

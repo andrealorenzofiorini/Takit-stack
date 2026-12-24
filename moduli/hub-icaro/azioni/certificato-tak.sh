@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Pulsante "Certificato TAK dell'Hub" (13/12/2026, Andrea: "facciamo B"). Dalla 0.3.1 ICARO Web dal computer non manda
+# Pulsante "Certificato TAK dell'Hub" (13/12/2026: "facciamo B"). Dalla 0.3.1 ICARO Web dal computer non manda
 # la posizione e vede i dati TAK attraverso il certificato dell'Hub ("EUD di emergenza" a parte): il gestore lo chiama
 # "solo ascolto col certificato dell'Hub". Senza certificato l'Hub non e' collegato, e ICARO Web non mostra i dati TAK.
-# Legge soltanto. Dalle 18:45 (2.5.7) alle 23:51 (2.5.9) del 13/12 scriveva anche, su richiesta; poi Andrea: "Sì e
+# Legge soltanto. Dalle 18:45 (2.5.7) alle 23:51 (2.5.9) del 13/12 scriveva anche, su richiesta; poi, sempre su richiesta: "Sì e
 # pubblica", sola lettura. Motivi: le regole del 15/11 (ogni utente di ICARO arriva al TAK Server con il suo
 # certificato, niente certificato condiviso per i dati degli utenti; le app di ICARO sono gia' EUD); scrivendo, l'Hub
 # rimanderebbe con un'unica identita' le posizioni di tutti gli utenti di ICARO, di ogni agenzia, nel canale scelto e

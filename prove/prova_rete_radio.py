@@ -83,7 +83,7 @@ class Installatore(unittest.TestCase):
         self.cartella = os.path.join(self.dati, "rete-radio")
 
     def lancia(self, versione, **cambi):
-        ambiente = {"PATH": os.environ["PATH"], "TAKIT_DATI": self.dati, "TAKIT_DOMINIO": "lab.takit.org",
+        ambiente = {"PATH": os.environ["PATH"], "TAKIT_DATI": self.dati, "TAKIT_DOMINIO": "lab.esempio.org",
                     "TAKIT_RADICE": "/opt/takit-stack", "TAKIT_IMPIANTO": "/etc/takit/impianto.json",
                     "RETE_RADIO_VERSIONE": versione, "TAKIT_PROVA_GITHUB": self.github.url}
         ambiente.update(cambi)
@@ -101,7 +101,7 @@ class Installatore(unittest.TestCase):
         # il catalogo delle icone qui non c'e' (GitHub finto risponde 404): lo dice e installa lo stesso, senza figure
         self.assertIn("! Figure delle icone: GitHub risponde 404", testo)
         # dalla 1.22.0 anche dove scrivere l'elenco dei gateway: lo stack pubblica meshtastic-NOME per ognuno
-        self.assertEqual(self.argomenti(), ["installa", "--takit-stack", "--dominio", "lab.takit.org", "--takit-radice",
+        self.assertEqual(self.argomenti(), ["installa", "--takit-stack", "--dominio", "lab.esempio.org", "--takit-radice",
                                             "/opt/takit-stack", "--takit-impianto", "/etc/takit/impianto.json",
                                             "--takit-pagine", os.path.join(self.cartella, "pagine.json")])
         self.assertIn("controllato con la sua release", testo)

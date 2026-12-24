@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Controllo di compatibilita' di una versione nuova dell'Hub di ICARO con lo stack (13/12/2026, Andrea: "non possiamo
+# Controllo di compatibilita' di una versione nuova dell'Hub di ICARO con lo stack (13/12/2026: "non possiamo
 # avere lo stesso approccio che usiamo con gli altri moduli?"). Le versioni nuove si verificano da sole, come per il
 # login e i flussi: senza attendere un aggiornamento dello stack.
 #

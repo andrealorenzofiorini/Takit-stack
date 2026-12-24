@@ -1,7 +1,7 @@
 """Dopo un aggiornamento dello stack (alfa.39): chi lavora per la console, ripartito con il codice nuovo, rifa' da solo
 l'installazione dei moduli cambiati, in ordine di accensione, e poi il controllo degli aggiornamenti.
 
-Andrea, 24/11/2026: "l'aggiornamento delle installazioni deve partire in automatico dopo un aggiornamento dello stack"."""
+24/11/2026: "l'aggiornamento delle installazioni deve partire in automatico dopo un aggiornamento dello stack"."""
 import json
 import os
 import shutil
@@ -127,7 +127,7 @@ class RifaDaSolo(Banco):
     def test_lo_stato_dice_quali_installazioni_si_stanno_rifacendo(self):
         self.gia_visto("aaaaaaa")
         self.installati(**{"nucleo-tak": "cambiato", "ingresso": "cambiato"})
-        c.metti_in_coda(self.imp, {"tipo": "azione", "id": "0123456789abcdef", "utente": "andrea", "modulo": "identita",
+        c.metti_in_coda(self.imp, {"tipo": "azione", "id": "0123456789abcdef", "utente": "mario", "modulo": "identita",
                                    "azione": "sistema-installa"})                   # premuto da una persona: non conta
         c.dopo_l_aggiornamento(self.imp, "bbbbbbb")
         self.assertEqual(c.rifatti_da_soli(self.imp), ["ingresso", "nucleo-tak"])

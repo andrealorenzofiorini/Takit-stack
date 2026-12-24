@@ -1,4 +1,4 @@
-"""I testi che legge chi amministra seguono docs/testi.md (13/12/2026, Andrea: "la parte scritta di tutto lo stack
+"""I testi che legge chi amministra seguono docs/testi.md (13/12/2026: "la parte scritta di tutto lo stack
 dovrebbe essere un po' più professionale").
 
 Si controllano le forme più comuni da evitare, dove sono già state tolte: le schede dei moduli, la pagina della

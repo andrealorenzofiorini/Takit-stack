@@ -26,7 +26,7 @@ import impianto as lib  # noqa: E402
 MODULO = os.path.join(RADICE, "moduli", "hub-icaro")
 REGISTRO = "ghcr.io/drmauro82"
 TOKEN = "ghp_" + "T0kenDiProva" * 3            # 40 caratteri, come un token classic vero
-UTENTE = "andrea-prova"
+UTENTE = "mario-prova"
 
 
 def scrivi(percorso, testo):
@@ -134,11 +134,11 @@ class Scheda(unittest.TestCase):
         # contatto serve perche' senza ICARO mette nella pagina della privacy l'indirizzo del suo autore
         chiede = {c["id"]: c for c in scheda()["servizi"]["chiede"]}
         self.assertEqual(list(chiede), ["contatto", "ruolo"])
-        # (13/12/2026) "testo" non accetta la chiocciola: Andrea non riusciva a scrivere l'indirizzo
+        # (13/12/2026) "testo" non accetta la chiocciola: non si riusciva a scrivere l'indirizzo
         self.assertEqual(chiede["contatto"]["tipo"], "email")
-        self.assertEqual(c_.difetto_dei_campi(scheda()["servizi"]["chiede"], {"contatto": "info@takit.org", "ruolo": "user"}), "")
+        self.assertEqual(c_.difetto_dei_campi(scheda()["servizi"]["chiede"], {"contatto": "info@esempio.org", "ruolo": "user"}), "")
         self.assertIn("deve essere un indirizzo email",
-                      c_.difetto_dei_campi(scheda()["servizi"]["chiede"], {"contatto": "info takit.org", "ruolo": "user"}))
+                      c_.difetto_dei_campi(scheda()["servizi"]["chiede"], {"contatto": "info esempio.org", "ruolo": "user"}))
         # prima del formato 18 "email" tra i dati dell'installazione non c'era
         m = dict(scheda(), formato=17)
         m.pop("pagina", None)
@@ -719,7 +719,7 @@ class Pulsanti(unittest.TestCase):
 
     def test_un_token_giusto_si_prova_e_si_salva(self):
         self.G.scade = (datetime.now(timezone.utc) + timedelta(days=365)).strftime("%Y-%m-%d %H:%M:%S UTC")
-        codice, testo = self.accesso(utente="Andrea-Prova")
+        codice, testo = self.accesso(utente="Mario-Prova")
         self.assertEqual(codice, 0, testo)
         for atteso in (f"token di {UTENTE}, che può solo leggere le immagini (read:packages)", "scade il ",
                        "leggibili. Versioni pubblicate: 0.3.0, 0.3.1, 0.4.0", "accesso alle immagini di ICARO salvato"):
@@ -738,7 +738,7 @@ class Pulsanti(unittest.TestCase):
     def test_token_sbagliati(self):
         for utente, token, atteso in ((UTENTE, "github_pat_" + "x" * 60, "\"fine-grained\""),
                                       (UTENTE, "password", "non è un token classic"),
-                                      ("@andrea", TOKEN, "il nome utente GitHub non è valido"),
+                                      ("@mario", TOKEN, "il nome utente GitHub non è valido"),
                                       (UTENTE, "ghp_" + "Z" * 36, "GitHub non accetta questo token")):
             codice, testo = self.accesso(utente, token)
             self.assertEqual(codice, 1, testo)
@@ -805,7 +805,7 @@ class Pulsanti(unittest.TestCase):
         self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))
         # l'accesso che non va piu': una volta, e quando torna a posto si puo' ridire
         self.G.leggibili = False
-        self.assertIn("non consente più a andrea-prova di leggere le immagini di ICARO", self.lancia("versioni.sh", **notte)[1])
+        self.assertIn("non consente più a mario-prova di leggere le immagini di ICARO", self.lancia("versioni.sh", **notte)[1])
         self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))
         self.G.leggibili = True
         self.assertEqual(self.lancia("versioni.sh", **notte), (0, ""))
@@ -843,7 +843,7 @@ class AvvisiPerEmail(unittest.TestCase):
         self.G.leggibili = False
         codice, testo = self.lancia("versioni.sh", **notte)
         self.assertEqual(codice, 0, testo)
-        self.assertIn("non consente più a andrea-prova di leggere le immagini di ICARO", testo)
+        self.assertIn("non consente più a mario-prova di leggere le immagini di ICARO", testo)
         self.assertIn("(inviato anche per email agli amministratori)", testo)
         self.assertEqual(len(self.posta.arrivate), 1)
         self.assertIn("Hub di ICARO", self.posta.arrivate[0])
@@ -864,7 +864,7 @@ class AvvisiPerEmail(unittest.TestCase):
         self.G.leggibili = False
         codice, testo = self.lancia("versioni.sh", TAKIT_DI_NOTTE="1")
         self.assertEqual(codice, 0, testo)
-        self.assertIn("non consente più a andrea-prova di leggere le immagini di ICARO", testo)
+        self.assertIn("non consente più a mario-prova di leggere le immagini di ICARO", testo)
         self.assertNotIn("email", testo)
         self.assertEqual(self.posta.arrivate, [])
 

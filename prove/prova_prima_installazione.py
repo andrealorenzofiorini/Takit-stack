@@ -1,6 +1,6 @@
 """La prima installazione: i moduli necessari si installano da soli (4/12/2026).
 
-Andrea: "l'installazione va in automatico sui moduli necessari e rimane a decisione dell'utente sui moduli aggiuntivi".
+Richiesta: "l'installazione va in automatico sui moduli necessari e rimane a decisione dell'utente sui moduli aggiuntivi".
 Su un server nuovo installa.sh lascia un file; finche' c'e', chi lavora per la console, quando non ha altro da fare,
 mette in coda l'installazione del prossimo modulo necessario. Si ferma dove serve chi amministra e dove non riesce.
 
@@ -198,7 +198,7 @@ class DaSola(Banco):
 
 
 class PasswordDiAkadmin(Banco):
-    """(4/12/2026, Andrea: "il terminale deve chiedere la password da dare ad akadmin") Sul server resta solo
+    """(4/12/2026: "il terminale deve chiedere la password da dare ad akadmin") Sul server resta solo
     l'impronta, nel formato di Django, finche' il login non l'ha presa."""
     BUONA = "Monte-Rosa-4634-metri"
 

@@ -6,7 +6,7 @@ sorveglianza e, dove servono, la rete radio LoRa, Node-RED e altri moduli. Nasce
 Varese).
 
 La versione attuale e le novità di ciascuna versione: pagina **Releases** di questo repository, oppure
-[docs/novita.md](docs/novita.md). Repository ancora privato.
+[docs/novita.md](docs/novita.md).
 
 ## Stato del progetto
 
@@ -78,9 +78,7 @@ modificare lo stack, anche da un altro repository.
 | [docs/aggiungere-un-modulo.md](docs/aggiungere-un-modulo.md) | Come si aggiunge un modulo |
 | [docs/contratto-moduli.md](docs/contratto-moduli.md) | Tutte le voci di schede, profili ed estensioni |
 | [docs/provenienza.md](docs/provenienza.md) | La provenienza di ogni componente |
-| [docs/decisioni.md](docs/decisioni.md), [docs/laboratorio.md](docs/laboratorio.md) | Il diario: decisioni e prove, con la data |
 | [docs/laboratorio-automatico.md](docs/laboratorio-automatico.md) | La prova automatica di installazione da zero |
-| [docs/tappe.md](docs/tappe.md), [docs/studio-infra-tak.md](docs/studio-infra-tak.md) | Documenti dei primi giorni (novembre 2026), conservati come storia |
 
 ## Versioni
 
@@ -130,7 +128,7 @@ python3 strumenti/piano.py centrale-con-meteo --estensione esempi/estensione-di-
 | `mesh2tak` (pubblico) | Gateway radio e pagina della rete | Resta separato: qui è richiamato come modulo, per versione |
 | `After-action-review-` | Il programma del modulo Revisione degli interventi | Resta separato: qui è richiamato come modulo, per versione |
 | `aprs2tak` (pubblico) | Il programma del modulo APRS, che funziona anche da solo | Resta separato: qui è richiamato come modulo, per versione |
-| `Takit-admin` (privato) | La console precedente, in funzione sul server takit con infra-TAK | Resta separato finché quel server non viene sostituito |
+| `Takit-admin` (privato) | La console precedente | Resta separato |
 
 ## Regole
 
@@ -138,6 +136,8 @@ python3 strumenti/piano.py centrale-con-meteo --estensione esempi/estensione-di-
 2. Il codice di altri progetti non si copia qui: si richiama per versione (vedere `docs/provenienza.md`).
 3. Dopo la modifica di una scheda: `--scrivi-quadro`, poi le prove.
 4. Lo stack deve superare il controllo da solo: non dipende mai da un'estensione.
+5. Il repository è pubblico: nei file non si scrivono nomi di persone, indirizzi IP e domini di server veri, né il diario
+   delle scelte. Negli esempi e nelle prove si usano `esempio.org` e indirizzi di fantasia (`203.0.113.x`).
 
 ## Licenza
 

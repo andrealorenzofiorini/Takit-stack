@@ -459,7 +459,7 @@ class LettereDelloStack(banco.Banco):
         self.assertNotIn("ogni notte", testo)
 
     def test_quello_che_preme_una_persona_non_manda_niente(self):
-        c.avvisa_per_posta(self.imp, self.esito(utente="andrea"))
+        c.avvisa_per_posta(self.imp, self.esito(utente="mario"))
         c.avvisa_per_posta(self.imp, self.esito(utente=c.UTENTE_DIRETTO))
         self.assertEqual(self.posta.arrivate, [])
 

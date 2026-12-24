@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Il collaudo del server: tutte le prove che non cambiano niente, in fila, con un risultato solo.
 
-Andrea, 24/11/2026, alla proposta di Claude ("Oggi le prove le fai tu, una pagina alla volta, e mi riporti i
+24/11/2026, risposta alla proposta di Claude ("Oggi le prove le fai tu, una pagina alla volta, e mi riporti i
 risultati"): "Procedi". Ogni modulo ha gia' i suoi pulsanti di prova (i collegamenti del portale, l'elenco di utenti e
 gruppi, l'email di prova, la verifica del backup...): dal formato 15 delle schede quelli che non chiedono niente e non
 cambiano niente di importante si dichiarano con "collaudo": true, e questo programma li preme uno dopo l'altro, sui

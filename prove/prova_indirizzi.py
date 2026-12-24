@@ -1,4 +1,4 @@
-"""I nomi delle pagine (20/11/2026, Andrea: "caddy dovrebbe mostrare tutti gli indirizzi degli altri moduli, eventualmente
+"""I nomi delle pagine (20/11/2026: "caddy dovrebbe mostrare tutti gli indirizzi degli altri moduli, eventualmente
 modificabili"): la voce "nomi" dell'impianto, l'ingresso e il login che la seguono, il pulsante "Cambia il nome di una
 pagina" dell'ingresso (con un motore finto, un DNS finto e risposte finte) e quello che la console mostra."""
 import json

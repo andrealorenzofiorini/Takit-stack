@@ -221,7 +221,7 @@ class LeRegoleNelLogin(unittest.TestCase):
 
 class NelloStack(unittest.TestCase):
     def test_il_modulo_icaro_non_c_e_piu_il_collegamento_lo_tiene_l_hub(self):
-        # (12/12/2026, Andrea: "il modulo ICARO lo eliminiamo del tutto") un Hub di ICARO nello stack gira sullo
+        # (12/12/2026: "il modulo ICARO lo eliminiamo del tutto") un Hub di ICARO nello stack gira sullo
         # stesso server: il modulo che collegava al login un Hub che gira altrove non serve piu'
         s = controlla.carica(RADICE, [])
         self.assertEqual(s.errori, [])

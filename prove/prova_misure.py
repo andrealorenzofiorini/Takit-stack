@@ -146,7 +146,7 @@ class NellaConsole(unittest.TestCase):
         c.scrivi_stato(self.imp)
         self.assertEqual(leggi_json(self.imp.p(*misure.CONTENITORI)), {ID1: "takit-identita-db-1", ID2: "takit-nucleo-tak-server-1"})
         self.assertEqual(stat.S_IMODE(os.stat(self.imp.p(*misure.CONTENITORI)).st_mode), 0o644)       # lo legge chi serve la pagina
-        stato = c.Servizio(self.imp).stato("andrea")
+        stato = c.Servizio(self.imp).stato("mario")
         self.assertEqual(stato["stack"], {"versione": misure.versione_dello_stack(RADICE), "nuove": 0, "cambiano": [], "novita": {},
                                           "sorgente": misure.sorgente_dello_stack(RADICE)})
         self.assertEqual(stato["rifa_da_solo"], [])                    # nessuna installazione si sta rifacendo da sola
@@ -164,7 +164,7 @@ class NellaConsole(unittest.TestCase):
         c.scrivi_stato(self.imp)
         s = c.Servizio(self.imp)
         s.misuratore = None                                                         # qualunque guasto
-        self.assertIsNone(s.stato("andrea")["server"])
+        self.assertIsNone(s.stato("mario")["server"])
 
 
 class Deposito(unittest.TestCase):
@@ -512,7 +512,7 @@ class NovitaDelloStack(Deposito):
         self.assertEqual(c.genera_stato(imp)["stack"]["novita"], {})
 
     def test_dopo_aver_aggiornato_lo_stack_l_avviso_della_versione_nuova_sparisce(self):
-        """19/11/2026: Andrea aggiorna lo stack e il portale; la nota del portale sparisce, quella dello stack no.
+        """19/11/2026: si aggiorna lo stack e il portale; la nota del portale sparisce, quella dello stack no.
         Il controllo che l'aveva scritta gira una volta al giorno, e nessuno la correggeva dopo l'aggiornamento."""
         imp = c.Impianto("centrale", radice=RADICE, dominio="esempio.it", lavoro=os.path.join(self.t, "lavoro3"))
         os.makedirs(imp.lavoro)

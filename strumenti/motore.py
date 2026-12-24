@@ -456,7 +456,7 @@ def blueprint_della_registrazione(pagina: Optional[dict]) -> str:
 def blueprint_del_recupero(attivo: bool) -> str:
     """Il file che mette (o toglie) nella pagina del login "Password dimenticata?".
 
-    (5/12/2026, Andrea: in infra-TAK c'e' l'opzione che passa la posta ad Authentik "so recovery emails ... use the same
+    (5/12/2026: in infra-TAK c'e' l'opzione che passa la posta ad Authentik "so recovery emails ... use the same
     relay") Il flusso e' quello d'esempio di Authentik (blueprints/example/flows-recovery-email-verification.yaml,
     uguale nella 2026.8.7 e nella 2026.11.0), con quattro differenze volute:
       1. activate_user_on_success: false. Nell'esempio e' true: chi riceve l'email ed e' stato disattivato (TAK Portal
@@ -651,7 +651,7 @@ def blueprint_del_recupero(attivo: bool) -> str:
 def blueprint_del_codice(acceso: bool) -> str:
     """Il file che chiede a chi amministra il codice dal telefono, oltre alla password (secondo fattore).
 
-    (7/12/2026, Andrea, scegliendo che cosa prendere da infra-TAK: "Si', per chi amministra"; infra-TAK lo ha nella
+    (7/12/2026, scegliendo che cosa prendere da infra-TAK: "Si', per chi amministra"; infra-TAK lo ha nella
     sua impostazione "Hardened") Letto sul sorgente di Authentik 2026.8.7 e 2026.11.0, uguali in questo:
       - il flusso di accesso di fabbrica ha gia' un passo del secondo fattore (default-authentication-mfa-validation,
         ordine 30): chiede il codice a chi ne ha configurato uno, e salta chi non ce l'ha. Resta com'e', per tutti;
@@ -1489,13 +1489,13 @@ def cancella_i_dati(imp: Impianto, s, m: dict, mid: str, installati: dict, base:
 
 
 # ---- la prova di compatibilita' di una versione nuova (23/11/2026) -----------------------------------------------------
-# Andrea: "le nuove versioni che vengono pubblicate passino attraverso un controllo di compatibilita' con lo stack e se sono
+# Richiesta: "le nuove versioni che vengono pubblicate passino attraverso un controllo di compatibilita' con lo stack e se sono
 # compatibili si puo' procedere all'installazione. Se non sono compatibili compare un messaggio di avviso".
 # La prova la fa un file del modulo (voce "versione.prova" della scheda, formato 13) su una copia separata da quello in
 # uso; qui si decide se farla (memoria, disco), la si ferma se non finisce, si toglie la copia e si annota l'esito.
 MEMINFO = "/proc/meminfo"
 LOADAVG = "/proc/loadavg"
-# (23/11/2026, Andrea: "Il server deve essere autonomo") la prova su una copia di una versione "da verificare" il server
+# (23/11/2026: "Il server deve essere autonomo") la prova su una copia di una versione "da verificare" il server
 # la fa da solo di notte, ma solo se e' libero: memoria libera senza contare quella di scambio (un TAK Server che finisce
 # nello scambio rallenta per tutti) piu' un margine, e carico basso. Altrimenti si rimanda alla notte dopo.
 MARGINE_DI_NOTTE_MB = 1024

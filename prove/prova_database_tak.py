@@ -3,7 +3,7 @@
 Tre cose, tutte attorno allo script ufficiale d'avvio, che non si cambia: l'involucro `servizi/avvio-db.sh` (toglie i
 file rimasti da un arresto di forza, ferma PostgreSQL con garbo), il file dei servizi che lo monta, e la correzione
 dell'archivio del diario (`sistema_il_diario` in `servizi/comune.sh`). Lo script ufficiale, `pg_ctl` e Docker sono
-finti; le domande al database sono provate a mano su un PostgreSQL vero (vedi docs/decisioni.md, alfa.54)."""
+finti; le domande al database sono provate a mano su un PostgreSQL vero."""
 import os
 import signal
 import subprocess

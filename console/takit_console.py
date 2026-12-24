@@ -1503,7 +1503,7 @@ def rifai_da_soli(imp: Impianto, moduli: List[str]) -> List[str]:
 
 
 def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
-    """(24/11/2026, Andrea: "l'aggiornamento delle installazioni deve partire in automatico dopo un aggiornamento dello
+    """(24/11/2026: "l'aggiornamento delle installazioni deve partire in automatico dopo un aggiornamento dello
     stack") Chi lavora riparte con una versione dello stack diversa da quella con cui era partito l'ultima volta: e'
     appena stato aggiornato (dalla console o con aggiorna.sh). Mette in coda, in ordine di accensione, "Aggiorna
     l'installazione" dei moduli accesi i cui file di installazione sono cambiati, e poi "Controlla gli aggiornamenti",
@@ -1549,7 +1549,7 @@ def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
 # --------------------------------------------------------------------------
 # La prima installazione: i moduli necessari si installano da soli
 # --------------------------------------------------------------------------
-# (4/12/2026, Andrea: "l'installazione va in automatico sui moduli necessari e rimane a decisione dell'utente sui moduli
+# (4/12/2026: "l'installazione va in automatico sui moduli necessari e rimane a decisione dell'utente sui moduli
 # aggiuntivi") Su un server nuovo installa.sh lascia questo file (comando "prima-installazione"); finche' c'e', chi
 # lavora, quando non ha altro da fare, mette in coda l'installazione del prossimo modulo necessario. Si ferma dove
 # serve chi amministra (le risposte e il pacchetto del TAK Server) e dove un'installazione non riesce: non riprova da
@@ -1557,7 +1557,7 @@ def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
 UTENTE_PRIMA_INSTALLAZIONE = "takit-prima-installazione"
 PRIMA_INSTALLAZIONE = ("prima-installazione.json",)
 
-# (4/12/2026, Andrea: "l'installazione deve essere automatica ma guidata passo passo sulle parti che richiedono
+# (4/12/2026: "l'installazione deve essere automatica ma guidata passo passo sulle parti che richiedono
 # l'intervento del futuro amministratore, la prima password per akadmin deve essere scelta durante il processo di
 # installazione"; e poi: "il terminale deve chiedere la password da dare ad akadmin") Due pezzi:
 #   - la password del primo amministratore del login la chiede installa.sh, nel terminale (comando "scegli-password"):
@@ -2080,7 +2080,7 @@ def cmd_notte(imp: Impianto) -> int:
                 print(f"  in coda: {m['nome']}, {a['nome']}")
                 quanti += 1
     # (23/11/2026) le versioni nuove il cui controllo di compatibilita' non si e' potuto fare (di solito si fa subito,
-    # dopo il controllo degli aggiornamenti): si riprova di notte. E (23/11, Andrea: "Il server deve essere autonomo")
+    # dopo il controllo degli aggiornamenti): si riprova di notte. E (23/11: "Il server deve essere autonomo")
     # la prova su una copia delle versioni che il controllo leggero lascia "da verificare", se la scheda dice che il
     # server la fa da solo: il motore la fa partire solo se il server e' libero, altrimenti la rimanda.
     trovati = leggi_json(imp.p(*aggiornamenti.FILE)) or {}

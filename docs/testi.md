@@ -2,7 +2,7 @@
 
 Regole per tutto quello che leggono gli amministratori: la pagina della console, le schede dei moduli (nomi e
 descrizioni dei pulsanti, conferme, domande), i controlli della sorveglianza, le email, i messaggi di errore. Decise il
-13/12/2026 (Andrea: "la parte scritta di tutto lo stack dovrebbe essere un po' più professionale"). Chi aggiunge un
+13/12/2026 (richiesta: "la parte scritta di tutto lo stack dovrebbe essere un po' più professionale"). Chi aggiunge un
 testo nuovo lo scrive così; `prove/prova_testi.py` controlla le forme più comuni da evitare e, dal 14/12/2026, che
 nessun messaggio citi un pulsante con il nome che aveva prima del 13/12/2026.
 

@@ -364,7 +364,7 @@ def _controlla_chiede(qui: str, chiede, tipi: Tuple[str, ...] = TIPI_CAMPO, rico
 def _controlla_consegna(qui: str, consegna, con_dominio: bool = False, dal_11: bool = False,
                         dal_15: bool = False) -> List[str]:
     """Il file che un'azione lascia da scaricare, una volta sola (formato 4). Dal formato 10 il nome puo' contenere
-    una volta {dominio}: la console ci scrive il dominio del server (per esempio federazione-lab.takit.org.pem), cosi'
+    una volta {dominio}: la console ci scrive il dominio del server (per esempio federazione-lab.esempio.org.pem), cosi'
     due file presi da due server non si confondono. Dal formato 11 il nome puo' contenere una volta "*", la parte che
     sceglie il pulsante (per esempio takit-*.tar.gz.gpg: il nome del backup), e "massimo_mb" dice quanto puo' essere
     grande il file (senza, 64 MB)."""
