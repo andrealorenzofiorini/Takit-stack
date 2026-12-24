@@ -166,7 +166,7 @@ if not fatti:
     print("(nulla negli ultimi 7 giorni)")
 ' "${TAKIT_IMPIANTO:-}" "$D"
 
-# (16/12/2026) Andrea usa il rapporto anche per un controllo generale (14/12 e 16/12), ma il rapporto non diceva che
+# (16/12/2026) Il rapporto si usa anche per un controllo generale (14/12 e 16/12), ma il rapporto non diceva che
 # cosa vede la sorveglianza: dal rapporto del 16/12 non si capiva se l'avviso del codice dal telefono c'era ancora.
 # Qui l'ultimo giro (salute.json): quello che non e' a posto, per intero, e quanti controlli sono a posto.
 sezione "Sorveglianza"

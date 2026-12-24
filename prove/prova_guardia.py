@@ -357,11 +357,11 @@ class Licenza(Banco):
 
     def test_dell_indirizzo_del_repository_restano_solo_proprietario_e_nome(self):
         r = os.path.join(self.t, "copia")
-        for scritto, atteso in (("git@github.com:andrea/Takit-stack.git", "https://github.com/andrea/Takit-stack"),
-                                ("https://github.com/andrea/Takit-stack", "https://github.com/andrea/Takit-stack"),
-                                ("https://utente:ghp_segretissimo@github.com/andrea/Takit-stack.git", "https://github.com/andrea/Takit-stack"),
-                                ("ssh://git@github.com/andrea/takit.stack.git", "https://github.com/andrea/takit.stack"),
-                                ("https://altrove.example/andrea/x.git", ""), ("/percorso/sul/disco", "")):
+        for scritto, atteso in (("git@github.com:esempio/Takit-stack.git", "https://github.com/esempio/Takit-stack"),
+                                ("https://github.com/esempio/Takit-stack", "https://github.com/esempio/Takit-stack"),
+                                ("https://utente:ghp_segretissimo@github.com/esempio/Takit-stack.git", "https://github.com/esempio/Takit-stack"),
+                                ("ssh://git@github.com/esempio/takit.stack.git", "https://github.com/esempio/takit.stack"),
+                                ("https://altrove.example/esempio/x.git", ""), ("/percorso/sul/disco", "")):
             scrivi(os.path.join(r, ".git", "config"), f'[core]\n\tbare = false\n[remote "altro"]\n\turl = git@github.com:altri/altro.git\n'
                                                       f'[remote "origin"]\n\turl = {scritto}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n')
             self.assertEqual(misure.sorgente_dello_stack(r), atteso, scritto)

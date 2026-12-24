@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Come questa macchina e' collegata a internet, e se da internet la si raggiunge.
 
-E' il modulo "Collegamento" (deciso con Andrea il 2/12/2026: lo stesso stack deve potersi installare su un server
+E' il modulo "Collegamento" (deciso il 2/12/2026: lo stesso stack deve potersi installare su un server
 con un indirizzo pubblico e su una macchina che sta dietro un router o dietro la rete di un operatore; dove serve, si
 accende un modulo che la rende raggiungibile). Fatto come il "Connectivity" di infra-TAK, studiato lo stesso giorno:
 

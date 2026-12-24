@@ -62,8 +62,8 @@ all'indirizzo del relay:
 
 | Nome | Valore |
 |---|---|
-| il dominio della macchina, per esempio `campo.takit.org` | l'indirizzo del relay |
-| lo stesso preceduto dall'asterisco: `*.campo.takit.org` | l'indirizzo del relay |
+| il dominio della macchina, per esempio `campo.esempio.org` | l'indirizzo del relay |
+| lo stesso preceduto dall'asterisco: `*.campo.esempio.org` | l'indirizzo del relay |
 
 Su Cloudflare la nuvola accanto al record deve essere **grigia** ("solo DNS"): con la nuvola arancione passa solo il
 traffico web, e i telefoni non si collegano al TAK Server.

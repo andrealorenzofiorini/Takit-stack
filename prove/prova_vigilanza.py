@@ -39,7 +39,7 @@ class Finte(v.Sonde):
         self.ssh = {"passwordauthentication": "no", "permitrootlogin": "prohibit-password", "port": "22"}
         self.da_soli, self.in_attesa, self.modi, self.porte = True, 0, {}, {22, 80, 443}
         self.fail2ban = None
-        self.amministrano = [("akadmin", True), ("andrea", True)]
+        self.amministrano = [("akadmin", True), ("mario", True)]
 
     def amministratori_del_login(self, segreti):
         return self.amministrano
@@ -113,7 +113,7 @@ class Controlli(unittest.TestCase):
         alle password sbagliate. Il login glielo fa configurare al primo accesso: un giorno di tempo, poi e' un avviso."""
         c = self.giro()["codice"]
         self.assertEqual((c["tipo"], c["gruppo"], c["testo"]), ("ok", "sicurezza", "Tutti gli amministratori hanno il codice (2 su 2)."))
-        self.s.amministrano = [("akadmin", False), ("andrea", True)]
+        self.s.amministrano = [("akadmin", False), ("mario", True)]
         c = self.giro()["codice"]
         self.assertEqual(c["tipo"], "ok")                                        # appena installato: non e' ancora un avviso
         self.assertIn("Codice non ancora configurato: akadmin.", c["testo"])
@@ -124,7 +124,7 @@ class Controlli(unittest.TestCase):
         self.assertIn("i tentativi non hanno limite", c["testo"])
         self.assertIn("da 3 giorni: akadmin", self.giro(2 * 86400)["codice"]["testo"])
         # configurato: torna a posto, e il conto dei giorni riparte da capo
-        self.s.amministrano = [("akadmin", True), ("andrea", True)]
+        self.s.amministrano = [("akadmin", True), ("mario", True)]
         self.assertEqual(self.giro()["codice"]["tipo"], "ok")
         self.assertNotIn("senza_codice_da", self.mem)
         # il login che non risponde non e' un avviso; senza il login dello stack non c'e' niente da guardare
@@ -142,7 +142,7 @@ class Controlli(unittest.TestCase):
         c = {x["id"]: x for x in fatti}["codice"]
         self.assertEqual(c["tipo"], "ok")                                        # spento adesso, per un guasto: lo si sa
         self.assertIn("Il codice per gli amministratori è disattivato", c["testo"])
-        self.s.amministrano = [("akadmin", False), ("andrea", True)]
+        self.s.amministrano = [("akadmin", False), ("mario", True)]
         fatti, self.mem = giro(25 * 3600)
         c = {x["id"]: x for x in fatti}["codice"]
         self.assertEqual(c["tipo"], "avviso")
@@ -160,7 +160,7 @@ class Controlli(unittest.TestCase):
                 viste.append((self.path, self.headers.get("Authorization")))
                 if self.path.startswith("/api/v3/core/users/"):
                     corpo = {"results": [{"pk": 1, "username": "akadmin", "type": "internal"},
-                                         {"pk": 2, "username": "andrea", "type": "internal"},
+                                         {"pk": 2, "username": "mario", "type": "internal"},
                                          {"pk": 3, "username": "adm_takit-gestione", "type": "service_account"}]}
                 elif self.path.endswith("user=1"):
                     corpo = [{"pk": "5", "type": "authentik_stages_authenticator_totp.totpdevice", "confirmed": True}]
@@ -186,7 +186,7 @@ class Controlli(unittest.TestCase):
             os.environ["TAKIT_LOGIN_QUI"] = f"http://127.0.0.1:{servente.server_address[1]}"
             try:
                 # un codice cominciato e non confermato non conta; l'account di servizio non e' una persona
-                self.assertEqual(v.Sonde().amministratori_del_login(segreti), [("akadmin", True), ("andrea", False)])
+                self.assertEqual(v.Sonde().amministratori_del_login(segreti), [("akadmin", True), ("mario", False)])
                 self.assertEqual(viste[0], ("/api/v3/core/users/?groups_by_name=authentik+Admins&is_active=true&page_size=200",
                                             "Bearer chiave-della-gestione"))
                 self.assertEqual(len(viste), 3)                                  # per l'account di servizio non si chiede
@@ -861,7 +861,7 @@ class Pagina(unittest.TestCase):
         self.assertIn("button.info{width:44px;height:44px;min-height:44px}", t)          # sui telefoni, da toccare
 
     def test_il_riepilogo_e_una_colonna_sola_con_il_server_dopo_le_cose_da_fare(self):
-        # dal 19/11 (alfa.17) al 20/11 un cruscotto a due colonne; Andrea, 20/11: "non mi piace la visualizzazione del
+        # dal 19/11 (alfa.17) al 20/11 un cruscotto a due colonne; 20/11: "non mi piace la visualizzazione del
         # riepilogo a 2 colonne"
         t = self.t
         for vecchio in ('el("div","cruscotto")', ".cruscotto{", ".fianco", "@media (min-width:1180px)"):
@@ -907,14 +907,14 @@ class PorteVere(unittest.TestCase):
         "LISTEN 0      4096       127.0.0.1:19330      0.0.0.0:*",
         "LISTEN 0      128             [::]:22            [::]:*",
         "LISTEN 0      511                *:443              *:*",
-        "LISTEN 0      4096    2.29.153.231:5432       0.0.0.0:*",
+        "LISTEN 0      4096    9.9.9.9:5432       0.0.0.0:*",
         "LISTEN 0      4096      172.17.0.1:53         0.0.0.0:*",
         "LISTEN 0      4096        10.0.0.2:7000       0.0.0.0:*",
-        "LISTEN 0      4096  [2a01:4f8:1c1c::1]:6379      [::]:*",
+        "LISTEN 0      4096  [2620:fe::fe]:6379      [::]:*",
         "LISTEN 0      4096           [::1]:631           [::]:*",
         "LISTEN 0      4096  [fe80::1%eth0]:7001          [::]:*",
         "LISTEN 0      4096  [::ffff:127.0.0.1]:7002      [::]:*",
-        "LISTEN 0      4096  [::ffff:2.29.153.231]:7003   [::]:*",
+        "LISTEN 0      4096  [::ffff:9.9.9.9]:7003   [::]:*",
         "riga strana",
     ]) + "\n"
 

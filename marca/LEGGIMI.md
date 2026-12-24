@@ -1,6 +1,6 @@
 # takit, il marchio (versione A "Quota")
 
-Scelto da Andrea il 26/11/2026. Dalla alfa.46 lo stack lo applica da solo: non c'è niente da caricare a mano.
+Scelto il 26/11/2026. Dalla alfa.46 lo stack lo applica da solo: non c'è niente da caricare a mano.
 
 ## Cosa c'è
 
@@ -91,5 +91,5 @@ La scritta "takit" del logo è in Inter Bold (licenza OFL), convertita in tracci
 - I colori del login passano da variabili che Authentik non documenta: una sua versione nuova può cambiarle. Se
   succede si vedono i colori di fabbrica, il login continua a funzionare.
 - Le figure non passano dal deposito dei file di Authentik ma dall'ingresso: sullo stack il caricamento di file
-  dalla pagina di Authentik è con ogni probabilità spento (vedi `docs/decisioni.md`), e così il marchio arriva con
+  dalla pagina di Authentik è con ogni probabilità spento, e così il marchio arriva con
   il repository, senza passi a mano.

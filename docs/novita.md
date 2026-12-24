@@ -1,7 +1,6 @@
 # Novità di ogni versione
 
-Che cosa cambia, versione per versione, per chi amministra un server. La storia completa delle scelte è nel diario
-(`decisioni.md`); qui c'è solo quello che serve sapere prima di aggiornare.
+Che cosa cambia, versione per versione, per chi amministra un server. Qui c'è solo quello che serve sapere prima di aggiornare.
 
 Regole di questo file:
 

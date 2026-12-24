@@ -2,7 +2,7 @@
 # Porta lo stack di questo server all'ultima versione pubblicata, dalla console: lancia aggiorna.sh, lo stesso
 # comando che si darebbe nel terminale, e poi dice che cosa e' cambiato e di quali moduli si rifa' da sola
 # l'installazione. Non tocca moduli, dati, segreti, password: l'installazione la rifa' poi chi lavora per la
-# console, appena ripartito con il codice nuovo (dalla alfa.39, richiesta di Andrea del 24/11/2026).
+# console, appena ripartito con il codice nuovo (dalla alfa.39, richiesta del 24/11/2026).
 # aggiorna.sh riavvia il servizio che mostra la pagina: per qualche secondo la pagina non risponde, poi
 # riprende da sola. Chi esegue questo file e' un altro servizio, e finisce il suo lavoro.
 set -uo pipefail

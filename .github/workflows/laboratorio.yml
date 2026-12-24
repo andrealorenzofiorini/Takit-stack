@@ -1,7 +1,7 @@
 name: Laboratorio automatico
 
 # Installa lo stack da zero su una macchina di GitHub, che alla fine sparisce. Nessun server in piu', nessun costo
-# fisso (deciso con Andrea il 2/12/2026). Consuma minuti: gira solo quando il messaggio del commit lo chiede, con
+# fisso (deciso il 2/12/2026). Consuma minuti: gira solo quando il messaggio del commit lo chiede, con
 # [laboratorio] (insieme alle prove normali) o [solo-laboratorio] (senza). Vedi docs/laboratorio-automatico.md.
 #
 # Che cosa non puo' provare, e resta sul laboratorio vero: certificato pubblico e arruolamento con un telefono,
@@ -62,7 +62,7 @@ jobs:
           sudo stat -c '%a %U:%G %n' /opt/takit-stack/moduli/sistema/azioni/rapporto.sh
           sudo git -C /opt/takit-stack log --oneline -1
 
-      # (2.1.0, Andrea: "il terminale deve chiedere la password da dare ad akadmin") Nella prova il terminale non c'e':
+      # (2.1.0: "il terminale deve chiedere la password da dare ad akadmin") Nella prova il terminale non c'e':
       # la password, fatta a caso qui e mai scritta nel registro, sta in un file che legge solo l'amministratore.
       - name: installa.sh, senza domande
         run: |
@@ -102,7 +102,7 @@ jobs:
       # (4/12/2026) Un modulo che si installa per la prima volta parte dall'ultima versione pubblicata rimasta senza
       # correzioni per tre giorni, se passa il controllo di compatibilita'; altrimenti da quella di riserva della scheda,
       # dicendo perche' (da qui GitHub puo' anche non rispondere: le macchine di prova condividono gli indirizzi).
-      # (2.1.0, Andrea: "l'installazione va in automatico sui moduli necessari") Nessuno preme Installa: l'ingresso e il
+      # (2.1.0: "l'installazione va in automatico sui moduli necessari") Nessuno preme Installa: l'ingresso e il
       # login li installa la console da sola dopo installa.sh, uno alla volta; qui si aspetta e si legge il risultato.
       - name: Ingresso, installato da solo
         run: |

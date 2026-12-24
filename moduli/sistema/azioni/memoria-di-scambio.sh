@@ -2,7 +2,7 @@
 # Da' al server una memoria di scambio: uno spazio sul disco che il sistema usa quando la memoria vera finisce.
 # Senza, in un picco il sistema ferma di colpo un programma (di solito il piu' grosso: il TAK Server).
 # Con la memoria di scambio rallenta, ma non lo ferma. Si fa una volta sola; se c'e' gia' non cambia nulla.
-# Decisione di Andrea del 18/11/2026: 4 GB (il laboratorio, con 8 GB di memoria, ne era senza).
+# Decisione del 18/11/2026: 4 GB (il laboratorio, con 8 GB di memoria, ne era senza).
 #
 # In piu' dice al sistema di usarla solo quando serve davvero (vm.swappiness=10): con il valore di fabbrica
 # sposterebbe sul disco anche pezzi del TAK Server che stanno solo aspettando, e il server sarebbe piu' lento.

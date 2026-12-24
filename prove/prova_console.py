@@ -143,10 +143,10 @@ class FileImpianto(unittest.TestCase):
         return c.leggi_impianto(percorso)
 
     def test_un_impianto_scritto_bene(self):
-        imp = self.leggi({"formato": 1, "profilo": "centrale", "dominio": "takit.org",
+        imp = self.leggi({"formato": 1, "profilo": "centrale", "dominio": "esempio.org",
                           "estensioni": ["/opt/estensioni/meteo_1"], "lavoro": "/tmp/prova", "porta": 20000})
         self.assertEqual((imp.profilo, imp.dominio, imp.estensioni, imp.lavoro, imp.porta),
-                         ("centrale", "takit.org", ("/opt/estensioni/meteo_1",), "/tmp/prova", 20000))
+                         ("centrale", "esempio.org", ("/opt/estensioni/meteo_1",), "/tmp/prova", 20000))
         self.assertEqual(imp.radice, RADICE)
 
     def test_gli_errori_si_dicono(self):
@@ -380,7 +380,7 @@ class ServizioWeb(unittest.TestCase):
         c.scrivi_json(self.imp.p(*c.STATO), stato)
 
     def test_un_fatto_della_sorveglianza_si_segna_come_visto(self):
-        # (13/12/2026) Andrea: il riavvio restava tra le cose da fare "nonostante gli ulteriori controlli e aggiornamenti"
+        # (13/12/2026) Il riavvio restava tra le cose da fare "nonostante gli ulteriori controlli e aggiornamenti"
         self.metti_un_riavvio()
         def visto(corpo, **i):
             intestazioni = dict({"X-Authentik-Username": "anna", "X-Takit-Console": "1"}, **i)
@@ -494,7 +494,7 @@ class ChiedonoIModuli(unittest.TestCase):
         self.addCleanup(lambda: os.environ.pop("TAKIT_PROVA_CHIEDI", None) if vecchio is None
                         else os.environ.__setitem__("TAKIT_PROVA_CHIEDI", vecchio))
 
-    def chiedi(self, modulo, azione, utente="andrea"):
+    def chiedi(self, modulo, azione, utente="mario"):
         uscita, errori = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(uscita), contextlib.redirect_stderr(errori):
             codice = c.cmd_chiedi(self.imp, modulo, azione, utente)
@@ -530,10 +530,10 @@ class ChiedonoIModuli(unittest.TestCase):
         self.assertIn("da qui non si può richiedere sistema-aggiorna a rete-radio", testo)
         with open(self.imp.p("installati.json"), "w") as f:
             json.dump({"rete-radio": {"quando": 1, "acceso": True}}, f)
-        codice, testo = self.chiedi("rete-radio", "sistema-aggiorna", "andrea")
+        codice, testo = self.chiedi("rete-radio", "sistema-aggiorna", "mario")
         self.assertEqual(codice, 0, testo)
         self.assertEqual([(x["modulo"], x["azione"], x["utente"]) for x in self.coda()],
-                         [("rete-radio", "sistema-aggiorna", "andrea")])
+                         [("rete-radio", "sistema-aggiorna", "mario")])
 
     def test_il_resto_non_si_puo_chiedere(self):
         with open(self.imp.p("installati.json"), "w") as f:

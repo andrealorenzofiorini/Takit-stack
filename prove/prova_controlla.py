@@ -211,7 +211,7 @@ class ConRepositoryFinto(unittest.TestCase):
         st = stack_buono()
         st["moduli"]["ingresso"]["indirizzi"] = [
             {"tipo": "porta", "valore": 70000, "accesso": "pubblico"},
-            {"tipo": "sottodominio", "valore": "Admin.takit.org", "accesso": "login"},
+            {"tipo": "sottodominio", "valore": "Admin.esempio.org", "accesso": "login"},
             {"tipo": "porta", "valore": 80, "accesso": "tutti"},
         ]
         errori = self.errori(st)
@@ -344,7 +344,7 @@ class RepositoryVero(unittest.TestCase):
         self.assertEqual(sorted(self.stack.profili), ["campo", "centrale"])
 
     def test_schede_profili_e_pagina_non_parlano_del_server_da_cui_lo_stack_e_nato(self):
-        """(10/12/2026, Andrea: "dentro ci sono continui raffronti e rimandi con infra tak, che non hanno senso su una
+        """(10/12/2026: "dentro ci sono continui raffronti e rimandi con infra tak, che non hanno senso su una
         release pubblica"). Quello che la console mostra di un modulo (scheda, dettagli tecnici) e di un profilo viene da
         questi file: non nominano infra-TAK, la console di prima, ne' le persone e le date delle decisioni."""
         import glob
@@ -374,7 +374,7 @@ class RepositoryVero(unittest.TestCase):
         # il video, lasciato fuori di proposito (vedi domande aperte del profilo)
         di_altri = {mid for mid, m in self.stack.moduli.items() if m["origine"]["uso"].endswith("-ufficiale")}
         self.assertEqual(di_altri - set(self.stack.profili["centrale"]["moduli"]), {"video"})
-        self.assertNotIn("mappa-web", self.stack.moduli)                # CloudTAK: tolto dallo stack (Andrea, 24/11/2026)
+        self.assertNotIn("mappa-web", self.stack.moduli)                # CloudTAK: tolto dallo stack (24/11/2026)
 
     def test_il_quadro_e_aggiornato(self):
         with open(os.path.join(RADICE, "docs", "quadro.md"), encoding="utf-8") as f:

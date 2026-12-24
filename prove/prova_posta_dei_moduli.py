@@ -1,6 +1,6 @@
 """La posta dello stack data ai programmi che mandano email da soli: il login e il portale (5/12/2026).
 
-Andrea: in infra-TAK c'e' l'opzione che passa la posta ad Authentik ("so recovery emails ... use the same relay"), e
+In infra-TAK c'e' l'opzione che passa la posta ad Authentik ("so recovery emails ... use the same relay"), e
 "se la impostiamo possiamo usare il servizio di reporting anche di tak portal". Le due cose sono separate: Authentik
 ha le sue impostazioni (le email di "Password dimenticata?"), TAK Portal le sue (Locate, l'email ai nuovi utenti, gli
 avvisi sulle richieste di accesso). Lo stack le scrive tutte e due dalla pagina "Posta di servizio"."""

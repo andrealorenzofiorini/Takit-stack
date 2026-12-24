@@ -223,7 +223,7 @@ class ConLaConsoleVera(unittest.TestCase):
             os.makedirs(imp.p(*d), exist_ok=True)
         os.makedirs(os.path.dirname(imp.p(*c.STATO)), exist_ok=True)
         # un indirizzo di questo stesso server: il comando lo rifiuta prima di chiamare chiunque
-        lavoro = {"tipo": "azione", "id": "0123456789abcdef", "utente": "andrea", "modulo": "sorveglianza", "azione": "campanello",
+        lavoro = {"tipo": "azione", "id": "0123456789abcdef", "utente": "mario", "modulo": "sorveglianza", "azione": "campanello",
                   "campi": {"indirizzo": "https://admin.esempio.it/ping/codice-da-non-mostrare"}}
         self.assertTrue(c.lavoro_valido(lavoro))
         esito = c.esegui_lavoro(imp, lavoro)
@@ -232,7 +232,7 @@ class ConLaConsoleVera(unittest.TestCase):
         self.assertNotIn("codice-da-non-mostrare", json.dumps(esito))
         self.assertFalse(lib.leggi_impianto(file).campanello)
         # "Prova" senza averlo impostato lo dice
-        esito = c.esegui_lavoro(imp, {"tipo": "azione", "id": "0123456789abcdee", "utente": "andrea", "modulo": "sorveglianza",
+        esito = c.esegui_lavoro(imp, {"tipo": "azione", "id": "0123456789abcdee", "utente": "mario", "modulo": "sorveglianza",
                                       "azione": "campanello-prova"})
         self.assertEqual(esito["codice"], 1)
         self.assertIn("allarme esterno non configurato", esito["uscita"])

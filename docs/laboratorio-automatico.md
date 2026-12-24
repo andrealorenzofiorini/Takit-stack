@@ -1,8 +1,7 @@
 # Il laboratorio automatico
 
 Una macchina di GitHub che nasce, installa lo stack da zero, lo prova e sparisce. Nessun server in più e nessun costo
-fisso (deciso con Andrea il 2/12/2026: sul conto GitHub non c'è un metodo di pagamento, quindi finiti i minuti
-gratuiti le prove si fermano e basta).
+fisso (deciso il 2/12/2026).
 
 Sta in `.github/workflows/laboratorio.yml`. I pulsanti si premono con `strumenti/premi.py`, che passa dalla stessa
 coda della console e dagli stessi controlli della pagina.
@@ -55,7 +54,7 @@ coda della console e dagli stessi controlli della pagina.
 
 ## Che cosa non può provare
 
-Resta sul laboratorio vero (`lab.takit.org`), a mano: certificato pubblico e arruolamento con un telefono,
+Resta su un server vero, a mano: certificato pubblico e arruolamento con un telefono,
 spegnimento brusco e riavvio, allarme esterno.
 
 Manca ancora: TAK Server e portale (quindi anche la posta del portale). Serve il pacchetto di tak.gov in un deposito privato (non nel repository) e una
@@ -63,7 +62,7 @@ chiave di sola lettura nei segreti di GitHub, messa da chi amministra: mai in un
 
 ## Quando gira
 
-I minuti gratuiti sono 2.000 al mese (repository privato). Dal 4/12/2026 gira sia su `main` sia sul ramo di lavoro;
+Il repository è pubblico: i minuti di GitHub non hanno un limite mensile. Dal 4/12/2026 gira sia su `main` sia sul ramo di lavoro;
 il messaggio del commit decide:
 
 | Nel messaggio | Che cosa gira | Minuti circa |
@@ -79,9 +78,9 @@ I due segni contano anche se scritti nel corpo del messaggio.
 - `main` è lo stack in uso: lo seguono il laboratorio vero e ogni server installato. Ogni commit su `main` fa
   comparire "c'è una versione nuova" sulle console.
 - Il lavoro nuovo si fa su un ramo, che nessun server segue. Le correzioni fatte su `main` si portano sul ramo con
-  `git merge main`. Il ramo entra in `main` quando quello che contiene è provato e Andrea lo decide.
+  `git merge main`. Il ramo entra in `main` quando quello che contiene è provato, con l'ok di chi mantiene lo stack.
 - Il ramo `collegamento` (modulo Collegamento, laboratorio automatico, "Aggiorna tutto", versioni delle nuove
-  installazioni) è entrato in `main` il 4/12/2026, come `2.0.0-beta.2`, su decisione di Andrea.
+  installazioni) è entrato in `main` il 4/12/2026, come `2.0.0-beta.2`.
 
 ## Misure (2/12/2026)
 

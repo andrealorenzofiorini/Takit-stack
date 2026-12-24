@@ -4,10 +4,10 @@ in una striscia.
 
     python3 -m unittest discover -s prove -p "prova_*.py" -v
 
-Il 19/11/2026 Andrea ha chiesto una console piu' facile: "avvisi troppo grandi", e "un installa direttamente
+Il 19/11/2026 e' stata chiesta una console piu' facile: "avvisi troppo grandi", e "un installa direttamente
 sulla notifica che e' presente un aggiornamento". Con cinque avvisi insieme i moduli cominciavano a 1250 punti
 dall'alto, piu' di uno schermo sotto; ora a 750. Qui si controlla che la pagina resti fatta cosi'; che i pulsanti
-facciano la domanda giusta alla console lo si prova con un browser vero (docs/laboratorio.md).
+facciano la domanda giusta alla console lo si prova con un browser vero.
 """
 import json
 import os
@@ -235,7 +235,7 @@ class FraseECordata(unittest.TestCase):
 
     def test_la_cordata_mette_in_fila_i_moduli_necessari_e_si_spezza_dal_primo_che_non_risponde(self):
         t = self.t
-        # (13/12/2026, Andrea: "l'intestazione «la cordata» deve essere cambiata con qualcosa di migliore")
+        # (13/12/2026: "l'intestazione «la cordata» deve essere cambiata con qualcosa di migliore")
         self.assertIn('const z=el("section");z.id="cordata";z.append(el("h2",null,"Servizi essenziali"));', t)
         self.assertNotIn('"La cordata"', t)
         self.assertIn('g.style.setProperty("--anelli",String(daAvere.length+1));', t)
@@ -256,7 +256,7 @@ class FraseECordata(unittest.TestCase):
         self.assertIn('"Telefoni e gateway",come==="ok"?"Operativi":come==="errore"?"Scollegati":"In attesa"', t)
 
     def test_i_segni_di_stato_sono_solo_pallini(self):
-        # (12/12/2026) Andrea: "Lascia solo pallini, niente rombi o triangoli". Verde, giallo, rosso; dove accanto
+        # (12/12/2026) Richiesta: "Lascia solo pallini, niente rombi o triangoli". Verde, giallo, rosso; dove accanto
         # non c'e' la parola (il menu) chi non sta bene ha il pallino piu' grande: si distingue anche senza colore
         t = self.t
         stile = t[:t.index("</style>")]
@@ -349,7 +349,7 @@ class VesteDiTutteLePagine(unittest.TestCase):
 
 
 class IntestazioneFerma(unittest.TestCase):
-    """(12/12/2026) Andrea: "l'intestazione con logo e nome takit nella vista da pc non devono sparire con lo
+    """(12/12/2026) Richiesta: "l'intestazione con logo e nome takit nella vista da pc non devono sparire con lo
     scrolling". La colonna di sinistra era gia' ferma mentre scorreva la pagina, ma scorreva tutta quando l'elenco
     dei moduli era piu' alto dello schermo (su un portatile da 760 punti: 1036 di colonna, marchio fuori vista)."""
 
@@ -370,7 +370,7 @@ class IntestazioneFerma(unittest.TestCase):
         self.assertLess(self.t.index(self.computer), self.t.index("/* ---- telefono (e tavoletta in piedi)"))
 
     def test_il_piede_e_in_tre_righe_corte(self):
-        # (12/12/2026) Andrea: "vorrei che il piede seppur fermo occupasse meno spazio possibile" (da cinque righe,
+        # (12/12/2026) Richiesta: "vorrei che il piede seppur fermo occupasse meno spazio possibile" (da cinque righe,
         # 158 punti, a due); poi "il tema chiaro e scuro mettilo su una terza linea, sulla prima linea aggiungi
         # un'indicazione migliore per la versione": chi e' entrato e "versione X.Y.Z"; sorgente e licenza; il tema
         t = self.t
@@ -420,7 +420,7 @@ class Telefono(unittest.TestCase):
         self.assertIn('const stretto=matchMedia("(max-width:899px)");', self.t)
 
     def test_in_basso_c_e_una_barra_con_le_quattro_pagine_che_servono_di_piu(self):
-        # (12/12/2026) Andrea: "procedi con ... il menu in basso per i cellulari"
+        # (12/12/2026) Richiesta: "procedi con ... il menu in basso per i cellulari"
         t = self.t
         barra = t[t.index('<nav id="barra" aria-label="Pagine principali">'):t.index("</nav>", t.index('<nav id="barra"'))]
         self.assertEqual(re.findall(r"<span>([^<]+)</span>", barra), ["Riepilogo", "Moduli", "Sistema", "Aiuto"])

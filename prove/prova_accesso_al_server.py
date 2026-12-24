@@ -333,7 +333,7 @@ class Banco(unittest.TestCase):
         return subprocess.run([sys.executable, ACCESSO, comando], input=ingresso, env=e, capture_output=True, text=True,
                               timeout=120)
 
-    def crea(self, nome="pc-andrea", frase=FRASE_DI_PROVA):
+    def crea(self, nome="pc-mario", frase=FRASE_DI_PROVA):
         return self.accesso("crea", f"{nome}\n{frase}\n", TAKIT_CONSEGNA=self.consegna, TAKIT_CONSEGNA_NOME=self.nome_scelto)
 
     @property
@@ -364,13 +364,13 @@ class CreaUnaChiave(Banco):
         # la parte pubblica nel file delle chiavi di root, con il nome e il giorno
         righe = self.leggi(self.chiavi).splitlines()
         self.assertEqual(len(righe), 1)
-        self.assertRegex(righe[0], r"^ssh-ed25519 [A-Za-z0-9+/=]+ takit:pc-andrea:\d{4}-\d{2}-\d{2}$")
+        self.assertRegex(righe[0], r"^ssh-ed25519 [A-Za-z0-9+/=]+ takit:pc-mario:\d{4}-\d{2}-\d{2}$")
         self.assertEqual(stat.S_IMODE(os.stat(self.chiavi).st_mode), 0o600)
         self.assertEqual(stat.S_IMODE(os.stat(os.path.dirname(self.chiavi)).st_mode), 0o700)
         # la privata da scaricare: solo per root finche' la console non la consegna, con il nome scelto
         self.assertTrue(self.leggi(self.consegna).startswith("-----BEGIN OPENSSH PRIVATE KEY-----"))
         self.assertEqual(stat.S_IMODE(os.stat(self.consegna).st_mode), 0o600)
-        self.assertEqual(self.leggi(self.nome_scelto), "chiave-pc-andrea")
+        self.assertEqual(self.leggi(self.nome_scelto), "chiave-pc-mario")
         # la password non passa mai dalla riga di comando
         self.assertNotIn(FRASE_DI_PROVA, json.dumps(self.chiamate("ssh-keygen")))
         # e' protetta: si riapre con la password scelta, non senza
@@ -388,13 +388,13 @@ class CreaUnaChiave(Banco):
 
     def test_le_chiavi_che_ci_sono_restano_come_sono(self):
         os.makedirs(os.path.dirname(self.chiavi), mode=0o755)
-        di_hetzner = chiave_pubblica("andrea@mac")
+        di_hetzner = chiave_pubblica("mario@mac")
         self.scrivi(self.chiavi, "# messa da Hetzner\n" + di_hetzner)        # senza a capo in fondo
         r = self.crea()
         self.assertEqual(r.returncode, 0, r.stdout)
         righe = self.leggi(self.chiavi).splitlines()
         self.assertEqual(righe[:2], ["# messa da Hetzner", di_hetzner])
-        self.assertIn("takit:pc-andrea:", righe[2])
+        self.assertIn("takit:pc-mario:", righe[2])
         self.assertEqual(self.leggi(self.chiavi + ".takit-prima"), "# messa da Hetzner\n" + di_hetzner)
         # la cartella che altri non possono scrivere resta com'era
         self.assertEqual(stat.S_IMODE(os.stat(os.path.dirname(self.chiavi)).st_mode), 0o755)
@@ -404,8 +404,8 @@ class CreaUnaChiave(Banco):
         prima = self.leggi(self.chiavi)
         r = self.crea()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("Esiste già una chiave chiamata pc-andrea", r.stdout)
-        for nome, frase in (("pc", FRASE_DI_PROVA), ("pc andrea", FRASE_DI_PROVA), ("telefono", "")):
+        self.assertIn("Esiste già una chiave chiamata pc-mario", r.stdout)
+        for nome, frase in (("pc", FRASE_DI_PROVA), ("pc mario", FRASE_DI_PROVA), ("telefono", "")):
             r = self.crea(nome, frase)
             self.assertEqual(r.returncode, 1, nome)
             self.assertIn("ERRORE:", r.stdout)
@@ -431,7 +431,7 @@ class MostraEStato(Banco):
         self.assertEqual(self.crea().returncode, 0)
         os.makedirs(os.path.dirname(self.chiavi), exist_ok=True)
         mia = self.leggi(self.chiavi).splitlines()[0]
-        fuori = chiave_pubblica("andrea@mac")
+        fuori = chiave_pubblica("mario@mac")
         with open(self.chiavi, "a") as f:
             f.write(fuori + "\n")
         self.entrato("", giorni_fa=3, metodo="password")
@@ -442,11 +442,11 @@ class MostraEStato(Banco):
         self.assertIn("! si entra anche con la password, anche come amministratore (root)", r.stdout)
         self.assertIn("Il programma in funzione offre: chiave, password.", r.stdout)
         self.assertIn("Password sbagliate nelle ultime 24 ore: 7.", r.stdout)
-        self.assertRegex(r.stdout, r"✔ pc-andrea, creata qui il \d+/\d+/\d{4}\. ED25519 " + re.escape(impronta(mia))
+        self.assertRegex(r.stdout, r"✔ pc-mario, creata qui il \d+/\d+/\d{4}\. ED25519 " + re.escape(impronta(mia))
                          + r"\. Ultimo ingresso il .*, da 203\.0\.113\.7\.")
-        self.assertIn("\"andrea@mac\" (messa fuori dalla console). ED25519 " + impronta(fuori) + ". Nel registro non risulta mai usata.",
+        self.assertIn("\"mario@mac\" (messa fuori dalla console). ED25519 " + impronta(fuori) + ". Nel registro non risulta mai usata.",
                       r.stdout)
-        self.assertIn(": root, con la chiave pc-andrea, da 203.0.113.7", r.stdout)
+        self.assertIn(": root, con la chiave pc-mario, da 203.0.113.7", r.stdout)
         self.assertIn(": root, con la password, da 203.0.113.7", r.stdout)
         self.assertIn("Nel server si entra con la password, senza blocco dei tentativi: \"Attiva il blocco dei tentativi\". "
                       "2 chiavi.", r.stdout)
@@ -507,7 +507,7 @@ class SpegniERiaccendi(Banco):
         self.entrato(riga, giorni_fa=0.01)
         r = self.accesso("spegni")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("la chiave pc-andrea ha funzionato", r.stdout)
+        self.assertIn("la chiave pc-mario ha funzionato", r.stdout)
         self.assertIn("✔ disattivato: il programma in funzione offre solo: chiave", r.stdout)
         self.assertIn("Da ora nel server si entra solo con una chiave", r.stdout)
         testo = self.leggi(self.file_della_console)
@@ -575,10 +575,10 @@ class SpegniERiaccendi(Banco):
     def test_l_ultima_chiave_non_si_toglie_a_password_spenta(self):
         self.pronta()
         self.assertEqual(self.accesso("spegni").returncode, 0)
-        r = self.accesso("togli", "pc-andrea\n")
+        r = self.accesso("togli", "pc-mario\n")
         self.assertEqual(r.returncode, 1)
         self.assertIn("È l'ultima chiave e l'accesso con la password è spento", r.stdout)
-        self.assertIn("takit:pc-andrea:", self.leggi(self.chiavi))
+        self.assertIn("takit:pc-mario:", self.leggi(self.chiavi))
 
     def test_riaccende_togliendo_solo_il_file_della_console(self):
         self.pronta()
@@ -694,19 +694,19 @@ class BloccoDeiTentativi(Banco):
 class TogliUnaChiave(Banco):
     def test_toglie_solo_quella_creata_qui_con_quel_nome(self):
         os.makedirs(os.path.dirname(self.chiavi), mode=0o700)
-        fuori = chiave_pubblica("andrea@mac")
+        fuori = chiave_pubblica("mario@mac")
         self.scrivi(self.chiavi, fuori + "\n")
-        self.assertEqual(self.crea("pc-andrea").returncode, 0)
-        self.assertEqual(self.crea("telefono-andrea").returncode, 0)
-        r = self.accesso("togli", "pc-andrea\n")
+        self.assertEqual(self.crea("pc-mario").returncode, 0)
+        self.assertEqual(self.crea("telefono-mario").returncode, 0)
+        r = self.accesso("togli", "pc-mario\n")
         self.assertEqual(r.returncode, 0, r.stdout)
         righe = self.leggi(self.chiavi).splitlines()
         self.assertEqual(righe[0], fuori)
         self.assertEqual(len(righe), 2)
-        self.assertIn("takit:telefono-andrea:", righe[1])
+        self.assertIn("takit:telefono-mario:", righe[1])
         r = self.accesso("togli", "portatile\n")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("Non c'è una chiave creata qui che si chiama portatile. Quelle create qui: telefono-andrea", r.stdout)
+        self.assertIn("Non c'è una chiave creata qui che si chiama portatile. Quelle create qui: telefono-mario", r.stdout)
 
 
 class SicurezzaDelServer(unittest.TestCase):
@@ -725,7 +725,7 @@ class SicurezzaDelServer(unittest.TestCase):
         self.assertEqual((c["tipo"], c["pagina"], c["gruppo"]), ("avviso", "accesso-server", "sicurezza"))
         self.assertIn("anche come amministratore (root)", c["testo"])
         self.assertIn("pagina \"Accesso al server\": \"Attiva il blocco dei tentativi\"", c["testo"])
-        # la scelta di Andrea: password e blocco dei tentativi. Esce da "Da fare", resta scritto in Sorveglianza
+        # la scelta fatta: password e blocco dei tentativi. Esce da "Da fare", resta scritto in Sorveglianza
         c = self.controllo({"passwordauthentication": "yes", "permitrootlogin": "yes"}, {"bloccati_ora": 2, "bloccati": 9, "falliti": 80})
         self.assertEqual(c["tipo"], "ok")
         self.assertIn("una chiave resta più sicura", c["testo"])

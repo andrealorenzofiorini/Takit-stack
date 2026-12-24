@@ -9,8 +9,8 @@ e che cosa non si può copiare.
    (immagine o pacchetto ufficiale) a una versione precisa, scritta nella scheda del modulo.
 2. **Da un progetto senza licenza chiara si prendono le idee, non il codice.** Vale per FastTAK e PVARKI finché
    la loro licenza non è verificata.
-3. **Da infra-TAK si possono prendere anche pezzi di codice, alle condizioni della sua licenza** (decisione di
-   Andrea del 18/11/2026). infra-TAK è AGPL-3.0-or-later (Copyright (C) 2026 Andreas Johansson, TAKWERX); dal
+3. **Da infra-TAK si possono prendere anche pezzi di codice, alle condizioni della sua licenza** (decisione
+   del 18/11/2026). infra-TAK è AGPL-3.0-or-later (Copyright (C) 2026 Andreas Johansson, TAKWERX); dal
    18/11/2026 lo è anche tutto questo repository, per poterlo fare senza tenere due licenze. Dichiarare la
    provenienza non basta: valgono gli articoli 4, 5 e 13 della licenza.
    - In testa a ogni file che contiene codice preso da lì: da dove viene (progetto, versione, file di
@@ -66,7 +66,7 @@ Presa come impostazione e riscritta, senza codice: le protezioni contro i rimedi
 
 | Progetto | Licenza | Cosa prendiamo |
 |---|---|---|
-| infra-TAK | AGPL-3.0 (verificata: file LICENSE, 16/11/2026) | I fatti su come si collegano TAK Server, Authentik, TAK Portal e Caddy. È anche ciò che oggi installa il nucleo. Il 18/11/2026 ne è stata studiata la console (archivio della versione 10.4.1-alpha): prese idee di impostazione e fatti sul comportamento di Authentik e del TAK Server, senza codice (`studio-infra-tak.md`). Dallo stesso giorno, per decisione di Andrea, se ne può prendere anche codice: vedi la regola 3 e la tabella "Codice preso da altri" |
+| infra-TAK | AGPL-3.0 (verificata: file LICENSE, 16/11/2026) | I fatti su come si collegano TAK Server, Authentik, TAK Portal e Caddy. È anche ciò che oggi installa il nucleo. Il 18/11/2026 ne è stata studiata la console (archivio della versione 10.4.1-alpha): prese idee di impostazione e fatti sul comportamento di Authentik e del TAK Server, senza codice. Dallo stesso giorno se ne può prendere anche codice: vedi la regola 3 e la tabella "Codice preso da altri" |
 | FastTAK | non trovata | L'idea del motore a Docker Compose, le due modalità (con dominio e senza internet), la distinzione tra persone e account di servizio, il ripristino documentato |
 | PVARKI Deploy App | non trovata | L'idea del contratto tra portale e moduli, con un modulo finto da copiare come esempio |
 

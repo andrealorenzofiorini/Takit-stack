@@ -37,14 +37,14 @@ qui sotto alcuni nomi di pulsanti e di voci sono quelli dell'epoca.
   - **una frase** che dice come va, in grande, al posto del titolo ("Tutti i servizi funzionano", "TAK Server non risponde",
     "2 moduli da verificare", "Mancano 2 moduli necessari"), con sotto il perché o quanti moduli rispondono; i conti
     compaiono solo se c'è qualcosa da distinguere (11/12/2026: prima era una riga in un riquadro);
-  - **"Servizi essenziali"** (11/12/2026 come "La cordata", nome cambiato il 13/12 su richiesta di Andrea): i moduli
+  - **"Servizi essenziali"** (11/12/2026 come "La cordata", nome cambiato il 13/12 su richiesta): i moduli
     necessari in fila, nell'ordine in cui uno si regge sull'altro, fino a
     "Telefoni e gateway". Ogni anello dice lo stato a parole e porta alla pagina del modulo; dal primo che non
     risponde in poi la corda è tratteggiata. Sul telefono la fila è in piedi. Prende il posto delle tessere
     "Moduli". I segni di stato sono pallini (verde: funziona; giallo: da verificare; rosso: fermo); fino all'11/12 avevano una forma, come nella
     pagina della rete radio;
   - **"Da fare"**: un elenco, una riga per ogni cosa che aspetta chi amministra, dalla più urgente, ognuna con
-    il pulsante che la risolve lì dove si legge. Dalla `alfa.39` (Andrea, 24/11/2026: "mostrare un avviso solo se
+    il pulsante che la risolve lì dove si legge. Dalla `alfa.39` (24/11/2026: "mostrare un avviso solo se
     c'è un problema") il segno "!" vuol dire che qualcosa non va; una cosa da fare quando si vuole ha il punto.
     Un modulo che non risponde ("Apri"); una versione nuova dello stack ("Aggiorna": se dopo
     si rifà l'installazione del TAK Server, la prima volta il pulsante si ferma a dirlo, vedi "Aggiornare lo stack"); una versione nuova di un modulo compatibile con lo stack ("Aggiorna",
@@ -66,7 +66,7 @@ qui sotto alcuni nomi di pulsanti e di voci sono quelli dell'epoca.
   del modulo, dove c'è il risultato.
 - **Prima installazione**: finché manca un modulo necessario, il Riepilogo mostra l'elenco dei moduli
   necessari nell'ordine in cui vanno installati, con quello da fare adesso. Dalla `2.1.0`, su un server nuovo, i
-  necessari **si installano da soli** (Andrea, 4/12/2026: "l'installazione va in automatico sui moduli necessari e
+  necessari **si installano da soli** (4/12/2026: "l'installazione va in automatico sui moduli necessari e
   rimane a decisione dell'utente sui moduli aggiuntivi"). `installa.sh` lascia il file `prima-installazione.json`
   nella cartella di lavoro della console (comando `prima-installazione`, solo se il file dell'impianto l'ha scritto
   lui e niente è installato); finché c'è, chi lavora per la console, ogni volta che la coda è vuota, mette in coda
@@ -79,7 +79,7 @@ qui sotto alcuni nomi di pulsanti e di voci sono quelli dell'epoca.
   - **finisce** quando i necessari ci sono tutti e `akadmin` ha la password scelta: il file si toglie. I moduli
     aggiuntivi non li tocca mai.
 
-  **La guida** (`2.1.1`; Andrea, 4/12/2026: "l'installazione deve essere automatica ma guidata passo passo sulle parti
+  **La guida** (`2.1.1`; 4/12/2026: "l'installazione deve essere automatica ma guidata passo passo sulle parti
   che richiedono l'intervento del futuro amministratore, la prima password per akadmin deve essere scelta durante il
   processo di installazione"; "il terminale deve chiedere la password da dare ad akadmin"). Finché la prima
   installazione è in corso, in cima al Riepilogo c'è la carta "Prima installazione":
@@ -112,7 +112,7 @@ qui sotto alcuni nomi di pulsanti e di voci sono quelli dell'epoca.
 
 ### Sul telefono
 
-Dal `2.0.0-alfa.14` (richiesta di Andrea del 19/11: "una visualizzazione ottimizzata per lo smartphone"). Una
+Dal `2.0.0-alfa.14` (richiesta del 19/11: "una visualizzazione ottimizzata per lo smartphone"). Una
 versione per il telefono c'era già, ma era la pagina del computer rimpicciolita: in alto una fila di linguette
 da far scorrere di lato, dove con otto sezioni non si capiva dove si era, e pulsanti alti 34 punti. Ora, sotto
 i 900 punti di larghezza:
@@ -151,22 +151,21 @@ del browser del telefono.
 
 L'impostazione (elenco a sinistra, tessere dei moduli, tema scuro) segue l'esempio delle console di gestione
 più curate, quella di infra-TAK compresa. Il codice e lo stile sono scritti da capo: da infra-TAK non è stato
-copiato nulla. Che cosa si è preso come idea dalla sua console, e che cosa resta da prendere, è in
-`studio-infra-tak.md`.
+copiato nulla.
 
 ### La veste della pagina
 
-Dal `2.0.0-alfa.17` (Andrea, 19/11 alle 17:15: "l'impaginazione è troppo semplicistica e poco professionale").
+Dal `2.0.0-alfa.17` (19/11: "l'impaginazione è troppo semplicistica e poco professionale").
 I riquadri hanno una testata; i titoli di sezione hanno la loro riga; le voci che si aprono hanno una freccia
 disegnata al posto del triangolo del browser; nella scheda di un modulo il nome di ogni voce sta sopra il suo
 valore. Dietro la testata della pagina ci sono, appena visibili, le curve di livello di una carta. Tutto questo è
 nel foglio di stile, in un blocco solo ("Veste").
 
-Dalla `alfa.28` il Riepilogo è di nuovo **una colonna sola** (Andrea, 20/11: "non mi piace la visualizzazione del
+Dalla `alfa.28` il Riepilogo è di nuovo **una colonna sola** (20/11: "non mi piace la visualizzazione del
 riepilogo a 2 colonne"): sotto il verdetto la striscia del server, poi "Da fare", i moduli, le ultime operazioni. Sul
 telefono l'ordine è lo stesso.
 
-**"Azioni"** (dalla `alfa.28` come "Cosa puoi fare", Andrea: "bisogna migliorare l'infografica"): ogni pulsante ha a sinistra un
+**"Azioni"** (dalla `alfa.28` come "Cosa puoi fare"; richiesta: "bisogna migliorare l'infografica"): ogni pulsante ha a sinistra un
 segno che dice che genere di cosa fa (prova, crea, scarica, carica, togli, riavvia, aggiorna, torna indietro,
 elenco, imposta, certificato, utente, spegni), scelto dal nome del pulsante e da quello che chiede o dà; sotto il nome
 le etichette di quello che comporta: "chiede un dato" o "chiede N dati", "produce un file", "riceve un file dal
@@ -179,7 +178,7 @@ blocco solo del foglio di stile:
 
 - **l'arancio indica ciò che si preme**: lo hanno il marchio e i pulsanti che fanno partire qualcosa. Le icone, i
   segni delle righe e la voce attiva del menu sono del colore del testo;
-- **lo stato è un pallino più una parola** (Andrea, 12/12: "Lascia solo pallini, niente rombi o triangoli"): verde
+- **lo stato è un pallino più una parola** (12/12: "Lascia solo pallini, niente rombi o triangoli"): verde
   funziona, giallo da verificare, rosso fermo. Nel menu, dove la parola non c'è, chi sta bene ha un punto piccolo e
   gli altri un pallino più grande: si distingue anche senza vedere i colori;
 - **il riquadro è per quello che chiede attenzione**: cose da fare, avvisi, lavoro in corso, risultato dell'ultima
@@ -193,7 +192,7 @@ internet. Se un file manca si vede il carattere del telefono o del computer.
 
 ### Quello che non serve a prima vista
 
-Dal `2.0.0-alfa.15` (richiesta di Andrea del 19/11: "mettiamo il non necessario a prima vista in un elenco come
+Dal `2.0.0-alfa.15` (richiesta del 19/11: "mettiamo il non necessario a prima vista in un elenco come
 quello di Note sulle schede"). Un elenco chiuso è una riga con il nome e, tra parentesi, quante cose ci sono
 dentro; si apre toccandola e resta aperto finché si sta sulla pagina. Ci stanno:
 
@@ -209,7 +208,7 @@ dentro; si apre toccandola e resta aperto finché si sta sulla pagina. Ci stanno
 C'erano già: "Consumo per contenitore", "Manutenzione", "Azioni delicate", "Dettagli tecnici", "Note sulle
 schede". Regola: resta in vista quello che chiede di fare qualcosa o che si usa spesso.
 
-**La tendina "info"** (dal `2.0.0-alfa.16`, richiesta di Andrea del 19/11 alle 16:52). Di ogni pulsante si vede
+**La tendina "info"** (dal `2.0.0-alfa.16`, richiesta del 19/11 alle 16:52). Di ogni pulsante si vede
 il nome; la descrizione sta sotto il piccolo pulsante "info" accanto, che la apre e la richiude. Vale per i
 pulsanti dei moduli, per quelli di "Manutenzione" e per il pulsante grande. Non vale per le cose da fare del
 Riepilogo (lì il testo è l'avviso) né per i passi della prima installazione (lì la riga sotto è lo stato).
@@ -220,8 +219,7 @@ preme da solo stanno nell'elenco chiuso.
 ### La sorveglianza: che cosa controlla e che cosa ripara
 
 Ogni cinque minuti (`strumenti/salute.py giro`) e, dal `2.0.0-alfa.15`, con tutti i controlli del "Guard Dog" di
-infra-TAK che hanno senso su questo impianto (l'elenco completo, con quelli non presi e perché, è in
-`studio-infra-tak.md`).
+infra-TAK che hanno senso su questo impianto.
 
 **I moduli.** Ognuno come dice la sua scheda. Dopo due giri falliti: email. Il TAK Server ha un controllo in
 più (`moduli/nucleo-tak/servizi/guardia.sh`): database che accetta collegamenti, i tre programmi interni
@@ -348,7 +346,7 @@ blocco dei tentativi (dalla `alfa.32`) e le chiavi dell'amministratore (root) al
 Cambia solo tre cose: il file delle chiavi di root (`AuthorizedKeysFile`, di solito `/root/.ssh/authorized_keys`) e due
 file suoi, `/etc/ssh/sshd_config.d/00-takit-accesso.conf` e `/etc/fail2ban/jail.d/takit-ssh.local`.
 
-- **"Attiva il blocco dei tentativi"** (dalla `alfa.32`, scelta di Andrea del 21/11: si resta con la password e si
+- **"Attiva il blocco dei tentativi"** (dalla `alfa.32`, scelta del 21/11: si resta con la password e si
   aggiunge fail2ban). Se fail2ban manca lo installa dai pacchetti di Ubuntu (`apt-get install fail2ban python3-systemd`,
   aspettando fino a cinque minuti se gli aggiornamenti automatici tengono occupato apt). Scrive la prigione `sshd` in
   `takit-ssh.local` (i `.local` vengono dopo `defaults-debian.conf`): porta di ssh letta da `sshd -T`, registro di
@@ -461,7 +459,7 @@ aggiuntivo su un server può non esserci.
 ### Posta e backup: aggiuntivi che non si installano
 
 Posta e backup fanno parte dello stack (sono programmi di `strumenti/`, senza contenitori), ma il sistema si
-usa anche senza: sul server centrale il profilo li mette tra gli aggiuntivi (richiesta di Andrea del 19/11).
+usa anche senza: sul server centrale il profilo li mette tra gli aggiuntivi (richiesta del 19/11).
 Non c'è niente da installare o disinstallare: sono **in uso** oppure no (`impianto.in_uso`).
 
 | | In uso quando | Come si mette in uso | Come si toglie |
@@ -513,7 +511,7 @@ idee (la sua impostazione "Hardened" e fail2ban), fatti con quello che Authentik
 - Il risultato dell'installazione del login ha la parte "Codice per chi amministra": se è applicato, chi amministra
   e chi ha già il codice, e il limite alle password sbagliate.
 
-**La posta del login e del portale** (`2.2.0`, 5/12/2026). Andrea: in infra-TAK c'è l'opzione che passa la posta ad
+**La posta del login e del portale** (`2.2.0`, 5/12/2026). In infra-TAK c'è l'opzione che passa la posta ad
 Authentik ("so recovery emails ... use the same relay") e "se la impostiamo possiamo usare il servizio di reporting
 anche di tak portal". Login e portale mandano email da soli, ognuno con le sue impostazioni: lo stack scrive in tutti
 e due quella della pagina "Posta di servizio", senza programmi in più sul server (infra-TAK passa da un Postfix
@@ -574,8 +572,8 @@ Come preparare l'archivio su Cloudflare (una volta, dal sito di Cloudflare):
 
 ### ICARO: l'Hub entra con il login unico
 
-L'Hub di ICARO gira su questo server con il modulo "Hub di ICARO" (dalla 2.5.0; guida in `docs/laboratorio.md`). Fino
-alla 2.5.0 c'era anche un modulo "ICARO" per collegare al login un Hub che gira altrove: tolto il 12/12/2026 (Andrea:
+L'Hub di ICARO gira su questo server con il modulo "Hub di ICARO" (dalla 2.5.0). Fino
+alla 2.5.0 c'era anche un modulo "ICARO" per collegare al login un Hub che gira altrove: tolto il 12/12/2026 (richiesta: 
 "il modulo ICARO lo eliminiamo del tutto"). Il suo programma è rimasto, dentro l'Hub
 (`moduli/hub-icaro/servizi/icaro.py`, preso da `collega-icaro.sh` di Takit-admin e provato il 15-16/11/2026
 sull'Authentik vero), con due comandi:
@@ -597,7 +595,7 @@ login, e la voce `icaro` se il server non ce l'ha.
 
 ### Federazione con altri server TAK
 
-Dalla `2.0.0-alfa.25` (Andrea, 20/11 alle 12:52: "sicuramente dobbiamo implementare la federazione"). Due server TAK
+Dalla `2.0.0-alfa.25` (20/11: "sicuramente dobbiamo implementare la federazione"). Due server TAK
 federati si scambiano i dati dei canali scelti: posizioni, chat, oggetti, missioni. È la federazione del TAK Server
 (guida ufficiale, capitolo 12), **versione 2 sulla porta 9001**, con certificato da tutte e due le parti. Il modulo
 "Federazione" è un aggiuntivo che non si installa: si accende e si spegne. Pagina Federazione:
@@ -766,7 +764,7 @@ stesso nome c'è sia qui sia caricato sia fuori, vale quello più vicino: su que
 
 ## Gli aggiornamenti
 
-**Un pulsante solo: "Aggiorna tutto"** (pagina Sistema, dal 4/12/2026; Andrea: "tutto il sistema degli aggiornamenti
+**Un pulsante solo: "Aggiorna tutto"** (pagina Sistema, dal 4/12/2026; richiesta: "tutto il sistema degli aggiornamenti
 è un po' macchinoso"). Fa, uno alla volta, quello che prima si faceva in tre posti:
 
 1. "Esegui un backup ora", se i backup sono attivi. Se non riesce **si ferma**: niente aggiornamenti senza una copia.
@@ -782,7 +780,7 @@ Mentre va, il Riepilogo dice a che punto è. Tra le ultime operazioni
 restano i passi veri (il backup, lo stack, il collaudo) e, per ultimo, il riepilogo: i passaggi con cui il giro si
 rimette in coda non si vedono (2.0.1), a meno che uno vada male.
 
-**Il percorso a tappe** (dalla 2.4.5, 12/12/2026; Andrea: "procedi con l'aggiornamento a tappe"). Fino a
+**Il percorso a tappe** (dalla 2.4.5, 12/12/2026; richiesta: "procedi con l'aggiornamento a tappe"). Fino a
 qui il Riepilogo aveva una riga sola tra le cose da fare ("Aggiornamento in corso: sta facendo ..."). Ora, in cima
 al Riepilogo e alla pagina Sistema, c'è "Aggiornamento in corso" con le tappe una sotto l'altra: quelle fatte (con
 la riga "in breve" del loro risultato), quella che sta lavorando, la prossima, quelle che vengono dopo, e in fondo
@@ -803,7 +801,7 @@ dopo il controllo delle versioni: prima c'è la tappa "Moduli con una versione n
   preme da solo "Aggiorna gli indirizzi dei moduli": l'ingresso riparte, qualche secondo senza pagine. Nel percorso
   compare sotto lo stack.
 
-**Che cosa cambia nella versione nuova** (dalla 2.4.5, 12/12/2026; Andrea: "anche il 'cosa cambia in questa
+**Che cosa cambia nella versione nuova** (dalla 2.4.5, 12/12/2026; richiesta: "anche il 'cosa cambia in questa
 versione' mi piace"). Nel Riepilogo la riga "Disponibile la versione X dello stack" ha, aperto, l'elenco "Che cosa cambia":
 le voci di `docs/novita.md` delle versioni tra quella di questo server e quella nuova, lette dal controllo degli
 aggiornamenti dalla versione scaricata (non installata). Ogni voce dice anche se il TAK Server riparte. Sotto c'è l'ora
@@ -817,7 +815,7 @@ regge anche la ripartenza della console dopo l'aggiornamento dello stack. Ogni p
 operazioni; l'ultimo "Aggiorna tutto" è il riepilogo. **Non parte mai da solo.** Il pacchetto del TAK Server resta a
 parte (va scaricato da tak.gov). I pulsanti di prima restano, per chi vuole fare un passo solo.
 
-**Da quale versione parte un modulo che si installa per la prima volta** (dal 4/12/2026; Andrea: "le nuove
+**Da quale versione parte un modulo che si installa per la prima volta** (dal 4/12/2026; richiesta: "le nuove
 installazioni devono sempre partire dalle versioni più recenti pubblicate"). Dall'ultima versione pubblicata **rimasta
 senza correzioni per tre giorni**, se passa il controllo di compatibilità del modulo; altrimenti da quella di riserva
 scritta nella scheda (`versione.provata`), e il risultato dell'installazione dice perché:
@@ -891,7 +889,7 @@ all'utente di servizio come al TAK Server (fino a 45 minuti, circa 1,6 GB). A No
 nodi e far partire i flussi (qualche minuto, circa 600 MB). Alla fine toglie contenitori, reti, volumi e la cartella
 della copia, comunque sia andata.
 
-Dalla `alfa.38` (23/11/2026, Andrea: "Il server deve essere autonomo") il giro di notte la fa **da solo** per le
+Dalla `alfa.38` (23/11/2026: "Il server deve essere autonomo") il giro di notte la fa **da solo** per le
 versioni "da verificare", ma solo con il server libero: memoria libera **senza contare quella di scambio** almeno
 quella che serve più 1 GB, carico basso (sotto 0,7 per processore negli ultimi 5 minuti), 2 GB liberi sul disco.
 Altrimenti la rimanda alla notte dopo; dopo 14 notti rimandate manda un'email. A mano ("Prova su una copia") conta
@@ -938,7 +936,7 @@ controllo sul laboratorio non ha proposto Authentik 2026.8.5: da vedere al pross
 **Quale versione ha un server.** Ogni server annota la versione di ogni modulo che installa
 (`<lavoro>/versioni.json`): quella provata con lo stack al momento dell'installazione, poi quella scelta con
 "Aggiorna". La versione provata scritta nella scheda è **quella da cui parte un server nuovo**, e segue
-l'ultima uscita (decisione di Andrea del 19/11: "per una nuova installazione usa le versioni più recenti dei
+l'ultima uscita (decisione del 19/11: "per una nuova installazione usa le versioni più recenti dei
 componenti"): cambiarla non cambia niente su un server già installato, che riceve la versione nuova come
 proposta, tra le cose da fare. Un server installato prima del 19/11 non aveva niente di annotato: lo fa il
 primo `aggiorna.sh` (`motore.py sistema`), con le versioni che lo stack installava allora
@@ -997,7 +995,7 @@ pacchetto caricato"**: da mezz'ora a un'ora, con il TAK Server fermo solo per lo
    i suoi registri, per il rapporto dell'assistenza.
 
 **Il punto di ritorno è sempre una versione che funzionava** (dalla `alfa.28`; nella `alfa.27` ogni tentativo
-sostituiva il punto di ritorno anche se poi non riusciva: Andrea, 20/11, "deve ritornare indietro ad una versione
+sostituiva il punto di ritorno anche se poi non riusciva; 20/11: "deve ritornare indietro ad una versione
 stabile e funzionante"). La copia fatta al passo 4 sta a parte, in `<dati>/nucleo-tak/tentativo/`, e diventa il punto
 di ritorno (`<dati>/nucleo-tak/prima/`) **solo quando la versione nuova risponde**. Un tentativo che non riesce, o che
 si interrompe, viene tolto e lascia il punto di ritorno com'era: il risultato lo dice ("Il punto di ritorno non è
@@ -1109,7 +1107,7 @@ Dice alla console che cosa gira su questo server. Esempio in `console/impianto-e
 |---|---|
 | `formato` | `1` |
 | `profilo` | Il profilo di questo server, per esempio `centrale` |
-| `dominio` | Facoltativa. Il dominio, per esempio `takit.org`: serve a comporre gli indirizzi delle pagine |
+| `dominio` | Facoltativa. Il dominio, per esempio `esempio.org`: serve a comporre gli indirizzi delle pagine |
 | `estensioni` | Facoltativa. Le cartelle delle estensioni da caricare, scritte per intero |
 | `radice` | Facoltativa. Dove sta questo repository. Se manca, è quello da cui gira la console |
 | `lavoro` | Facoltativa. Dove la console tiene coda e risultati |
@@ -1122,7 +1120,7 @@ Nel file non ci sono segreti.
 
 ## Gli indirizzi dei moduli
 
-Dalla `alfa.28` (Andrea, 20/11: "caddy dovrebbe mostrare tutti gli indirizzi degli altri moduli, eventualmente
+Dalla `alfa.28` (20/11: "caddy dovrebbe mostrare tutti gli indirizzi degli altri moduli, eventualmente
 modificabili"). Nella pagina **Ingresso (Caddy)** il riquadro "Indirizzi dei moduli" elenca, per i moduli in uso:
 
 - le **pagine**, un nome per riga, con il modulo e chi entra (aperto a tutti, con il login, solo amministratori, con
@@ -1379,7 +1377,7 @@ primo a usarlo è il TAK Server, con "Consegna il certificato dell'amministrator
   (`consegna.massimo_mb`, formato 11; senza, 64 MB). Se il collegamento cade a metà, il servizio web se ne accorge e
   il file resta: entro i suoi minuti si scarica di nuovo. Se invece è arrivato tutto e il browser non l'ha salvato,
   è consumato: si preme di nuovo il pulsante.
-- Dalla `alfa.39` (24/11/2026, Andrea dal telefono: "da Chrome riesco a scaricarlo. Da Google no") la pagina aperta
+- Dalla `alfa.39` (24/11/2026, dal telefono: "da Chrome riesco a scaricarlo. Da Google no") la pagina aperta
   dentro un'app con un browser suo (l'app Google, Facebook, Instagram, LinkedIn, WeChat, LINE, le WebView di Android)
   non scarica: quei browser non salvano il file, e lo scaricamento lo consumerebbe. Al posto del pulsante dice di
   aprire la console in Chrome o Safari, con "Copia l'indirizzo della console": lì il file si trova nel Riepilogo,
@@ -1434,7 +1432,7 @@ disco ci sia spazio. Alla fine dice che cosa è cambiato e, **se è cambiato il 
 è installato** (un file della sua cartella `servizi`), che la sua installazione si rifà da sola. Se sono cambiati
 solo i suoi pulsanti o la sua scheda non c'è niente da fare: quelli vengono letti dal disco ogni volta.
 
-**Dopo l'aggiornamento** (dalla `alfa.39`; Andrea, 24/11/2026: "l'aggiornamento delle installazioni deve partire in
+**Dopo l'aggiornamento** (dalla `alfa.39`; 24/11/2026: "l'aggiornamento delle installazioni deve partire in
 automatico dopo un aggiornamento dello stack"): chi esegue i pulsanti riparte con il codice nuovo, vede che la
 versione dello stack non è più quella con cui era partito l'ultima volta (la annota in `servizio/stack-al-lavoro.txt`)
 e mette in coda, nell'ordine in cui i moduli si accendono, "Aggiorna l'installazione" dei moduli accesi i cui file

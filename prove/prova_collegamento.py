@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(RADICE, "strumenti"))
 import collegamento  # noqa: E402
 
 ADESSO = 1_800_000_000
-NOMI = ("lab.takit.org", "admin.lab.takit.org", "takserver.lab.takit.org")
+NOMI = ("lab.esempio.org", "admin.lab.esempio.org", "takserver.lab.esempio.org")
 
 
 def leggi(file):
@@ -29,7 +29,7 @@ def fatti(**cambia):
     """Un server in un centro dati con l'indirizzo pubblico sulla sua scheda, tutto a posto: come il laboratorio."""
     f = {"indirizzi": ["203.0.113.7"], "router": "172.31.1.1", "fuori": "203.0.113.7", "centro_dati": True,
          "nomi": {n: ["203.0.113.7"] for n in NOMI}, "porte": [8089, 8443, 8446], "certificati": "pubblici",
-         "certificato": {"c_e": True, "riconosciuto": True, "scade": ADESSO + 60 * 86400}, "dominio": "lab.takit.org",
+         "certificato": {"c_e": True, "riconosciuto": True, "scade": ADESSO + 60 * 86400}, "dominio": "lab.esempio.org",
          "adesso": ADESSO}
     f.update(cambia)
     return f
@@ -88,8 +88,8 @@ class IlGiudizio(unittest.TestCase):
         self.assertFalse(g["raggiungibile"])
         self.assertIn("dei suoi 3 nomi 1 non esistono su internet e 1 portano a un altro indirizzo", breve)
         dettagli = "\n".join(g["righe"])
-        self.assertIn("nomi che portano qui: 1 su 3; non esistono su internet: admin.lab.takit.org", dettagli)
-        self.assertIn("portano altrove: takserver.lab.takit.org → 198.51.100.9", dettagli)
+        self.assertIn("nomi che portano qui: 1 su 3; non esistono su internet: admin.lab.esempio.org", dettagli)
+        self.assertIn("portano altrove: takserver.lab.esempio.org → 198.51.100.9", dettagli)
 
     def test_senza_certificato_pubblico_non_e_ancora_provato(self):
         for cert in ({"c_e": False, "riconosciuto": False, "scade": 0},
@@ -222,7 +222,7 @@ class IlRelay(unittest.TestCase):
     def test_la_prova_delle_porte(self):
         porte = {80: "Ingresso", 443: "Ingresso", 8089: "TAK Server", 8446: "TAK Server"}
         ascolta = lambda p: p != 8446                                   # noqa: E731
-        con_relay = collegamento.prova_le_porte(porte, "9.9.9.9", "lab.takit.org",
+        con_relay = collegamento.prova_le_porte(porte, "9.9.9.9", "lab.esempio.org",
                                                 prova=lambda dove, p: (p != 8089, 7), ascolta=ascolta)
         self.assertEqual((con_relay["verdi"], con_relay["rossi"], con_relay["incerte"], con_relay["vuote"]),
                          ([80, 443], [8089], [], [8446]))
@@ -231,7 +231,7 @@ class IlRelay(unittest.TestCase):
         self.assertIn("✖ 8089  TAK Server: in ascolto qui, ma non raggiungibile attraverso il relay", testo)
         self.assertIn("· 8446  TAK Server: su questa macchina nessuno ascolta", testo)
         # senza relay un collegamento fallito non prova niente: mai rosso
-        senza = collegamento.prova_le_porte(porte, "", "lab.takit.org", prova=lambda dove, p: (False, 0), ascolta=ascolta)
+        senza = collegamento.prova_le_porte(porte, "", "lab.esempio.org", prova=lambda dove, p: (False, 0), ascolta=ascolta)
         self.assertEqual((senza["rossi"], senza["incerte"]), ([], [80, 443, 8089]))
 
     def test_la_voce_dell_impianto(self):
@@ -245,7 +245,7 @@ class IlRelay(unittest.TestCase):
 
     def test_collega_rifiuta_quello_che_non_e_un_indirizzo_un_utente_o_una_porta(self):
         with tempfile.TemporaryDirectory() as dove:
-            imp = {"formato": 1, "profilo": "centrale", "dominio": "lab.takit.org", "radice": RADICE,
+            imp = {"formato": 1, "profilo": "centrale", "dominio": "lab.esempio.org", "radice": RADICE,
                    "lavoro": dove, "segreti": os.path.join(dove, "s"), "dati": dove, "motore": dove, "accesso": dove}
             with open(os.path.join(dove, "impianto.json"), "w") as f:
                 json.dump(imp, f)
@@ -260,7 +260,7 @@ class IlRelay(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(dove, "collegamento")))        # niente chiave prima dei controlli
 
     def impianto_con_relay(self, dove, **voce):
-        imp = {"formato": 1, "profilo": "centrale", "dominio": "lab.takit.org", "radice": RADICE,
+        imp = {"formato": 1, "profilo": "centrale", "dominio": "lab.esempio.org", "radice": RADICE,
                "lavoro": dove, "segreti": os.path.join(dove, "s"), "dati": dove, "motore": dove, "accesso": dove}
         if voce:
             imp["collegamento"] = dict({"relay": "9.9.9.9", "utente": "ubuntu", "porta": 51820}, **voce)
@@ -362,7 +362,7 @@ class IlRelay(unittest.TestCase):
 
     def test_le_porte_vengono_dalle_schede_e_la_22_non_c_e_mai(self):
         with tempfile.TemporaryDirectory() as dove:
-            imp = {"formato": 1, "profilo": "centrale", "dominio": "lab.takit.org", "radice": RADICE,
+            imp = {"formato": 1, "profilo": "centrale", "dominio": "lab.esempio.org", "radice": RADICE,
                    "lavoro": dove, "segreti": os.path.join(dove, "s"), "dati": dove, "motore": dove, "accesso": dove}
             with open(os.path.join(dove, "impianto.json"), "w") as f:
                 json.dump(imp, f)
@@ -376,7 +376,7 @@ class IlRelay(unittest.TestCase):
 class IlComando(unittest.TestCase):
     def test_stampa_dettagli_e_in_breve_e_non_fallisce_mai_per_quello_che_vede(self):
         with tempfile.TemporaryDirectory() as dove:
-            imp = {"formato": 1, "profilo": "centrale", "dominio": "lab.takit.org", "radice": RADICE,
+            imp = {"formato": 1, "profilo": "centrale", "dominio": "lab.esempio.org", "radice": RADICE,
                    "lavoro": dove, "segreti": os.path.join(dove, "s"), "dati": dove, "motore": dove, "accesso": dove}
             with open(os.path.join(dove, "impianto.json"), "w") as f:
                 json.dump(imp, f)

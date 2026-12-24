@@ -82,7 +82,7 @@ class Indirizzi(unittest.TestCase):
         self.assertEqual(collaudo.senza_indirizzi("Arriva a: Anna.Bianchi+tak@posta.esempio.org, b@x.it."),
                          "Arriva a: A…@posta.esempio.org, b…@x.it.")
         for resta in ("https://utente@host/percorso", "root@127.0.0.1", "cn=adm_ldapservice,ou=users", "takit-20261126.tar.gz.gpg",
-                      "takserver.lab.takit.org:8089"):
+                      "takserver.lab.esempio.org:8089"):
             self.assertEqual(collaudo.senza_indirizzi(resta), resta)
 
 
@@ -235,7 +235,7 @@ class DallaConsole(unittest.TestCase):
         os.makedirs(os.path.dirname(self.imp.p(*c.STATO)), exist_ok=True)
 
     def test_il_file_resta_da_scaricare_anche_se_il_collaudo_non_passa(self):
-        lavoro = {"tipo": "azione", "id": "0123456789abcdef", "utente": "andrea", "modulo": "sistema", "azione": "collaudo"}
+        lavoro = {"tipo": "azione", "id": "0123456789abcdef", "utente": "mario", "modulo": "sistema", "azione": "collaudo"}
         self.assertTrue(c.lavoro_valido(lavoro))
         esito = c.esegui_lavoro(self.imp, lavoro)
         testo = esito["uscita"]

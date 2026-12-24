@@ -54,7 +54,7 @@ CHIAVI_IMPIANTO = ("formato", "profilo", "dominio", "estensioni", "radice", "lav
 # vero su internet (ogni server in uso). "interni": l'ingresso se li firma da solo; serve dove il nome non esiste fuori
 # dalla macchina, cioe' nella prova automatica di installazione da zero. Con "interni" telefoni e browser non si fidano.
 CERTIFICATI = ("pubblici", "interni")
-# I nomi delle pagine (dal 20/11/2026, Andrea: "caddy dovrebbe mostrare tutti gli indirizzi degli altri moduli,
+# I nomi delle pagine (dal 20/11/2026: "caddy dovrebbe mostrare tutti gli indirizzi degli altri moduli,
 # eventualmente modificabili"). Nell'impianto, voce "nomi": per una pagina ("modulo/nome scritto nella sua scheda") il
 # nome scelto qui, la parte prima del dominio. Si cambiano solo queste tre: il loro nome lo usa soltanto chi le apre
 # dal browser, e il nome di fabbrica resta e porta a quello nuovo. Le altre restano fisse, per i motivi scritti sotto.

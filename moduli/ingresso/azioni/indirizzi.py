@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cambia il nome di una pagina dello stack: il pulsante "Cambia il nome di una pagina" dell'ingresso.
 
-Il 20/11/2026 Andrea: "caddy dovrebbe mostrare tutti gli indirizzi degli altri moduli, eventualmente modificabili".
+Richiesta del 20/11/2026: "caddy dovrebbe mostrare tutti gli indirizzi degli altri moduli, eventualmente modificabili".
 Si cambiano solo le pagine scritte in NOMI_CHE_SI_CAMBIANO (strumenti/impianto.py): la console, il portale e l'editor
 di Node-RED. Le altre hanno un nome fisso, e il motivo e' scritto li' accanto (PERCHE_FISSI).
 

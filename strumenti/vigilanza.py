@@ -497,7 +497,7 @@ def _accesso(sonde: Sonde) -> dict:
         chi = ", anche come amministratore (root)" if s.get("permitrootlogin") == "yes" else ""
         b = sonde.blocco_ssh()
         if b is not None:
-            # la scelta del 21/11 (Andrea): la password resta, con il blocco dei tentativi. Non e' piu' una cosa da
+            # la scelta del 21/11: la password resta, con il blocco dei tentativi. Non e' piu' una cosa da
             # fare: resta scritta qui, con quello che la rende accettabile
             return _sicuro("accesso", nome, "ok", f"Accesso con password{chi}; chi la sbaglia più volte di seguito viene "
                            f"bloccato (fail2ban: {b['bloccati_ora']} indirizzi bloccati ora). Accettabile se la password è lunga, "

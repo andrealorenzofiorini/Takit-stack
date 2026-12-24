@@ -211,7 +211,7 @@ class Aggiornamenti(unittest.TestCase):
         self.assertIsNone(per_id["altro"]["versione"])
 
     # ---- il controllo di compatibilita' di una versione nuova (23/11/2026) -------------------------------------------
-    # Andrea, 12:42: "le nuove versioni che vengono pubblicate passino attraverso un controllo di compatibilita' con lo
+    # Richiesta: "le nuove versioni che vengono pubblicate passino attraverso un controllo di compatibilita' con lo
     # stack e se sono compatibili si puo' procedere all'installazione. Se non sono compatibili compare un messaggio di
     # avviso che dice nuova versione disponibile ma non compatibile." E alle 13:15: "un modo in cui non vengono consumate
     # un sacco di risorse da parte del server e fa solo un controllo di compatibilita' senza prove particolari".
@@ -350,7 +350,7 @@ exit {codice}
         self.assertEqual(self.motore("aggiorna")[0], 0)
 
     def test_di_notte_il_server_prova_da_solo_su_una_copia_ma_solo_se_e_libero(self):
-        # Andrea, 17:20: "Il server deve essere autonomo, una volta installato lo stack non deve dipendere da te per i
+        # Richiesta: "Il server deve essere autonomo, una volta installato lo stack non deve dipendere da te per i
         # controlli e gli aggiustamenti da fare per installare un aggiornamento"
         self.con_la_prova(codice=4, motivo="è una versione principale nuova",
                           a_fondo={"memoria_mb": 100, "minuti": 1, "di_notte": True})
@@ -393,7 +393,7 @@ exit {codice}
         self.assertEqual((len(self.posta.arrivate), len(c.elenco_esiti(self.imp))), (email, operazioni))
         # lo stesso codice a mano (non di notte) e' un risultato come gli altri
         with mock.patch.object(c, "lancia_e_segui", return_value=(motore.RIMANDATA, testo)):
-            a_mano = c.esegui_lavoro(self.imp, dict(lavoro, id="0123456789abcdef", utente="andrea", di_notte=False))
+            a_mano = c.esegui_lavoro(self.imp, dict(lavoro, id="0123456789abcdef", utente="mario", di_notte=False))
         self.assertEqual((a_mano["codice"], len(c.elenco_esiti(self.imp))), (motore.RIMANDATA, operazioni + 1))
         # server occupato: si rimanda; dopo 14 notti, un'email (una sola)
         with open(os.environ["TAKIT_PROVA_MEMINFO"], "w") as f:
@@ -555,7 +555,7 @@ exit {codice}
         self.assertIn("sistema-prova-a-fondo", c.AZIONI_DI_SISTEMA)
 
     def test_nel_riepilogo_e_un_avviso_solo_quello_che_non_va(self):
-        """Andrea, 24/11/2026: "Il controllo della compatibilita' di nuove versioni dei moduli deve essere fatto in
+        """24/11/2026: "Il controllo della compatibilita' di nuove versioni dei moduli deve essere fatto in
         automatico e mostrare un avviso solo se c'e' un problema"."""
         with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
             pagina = f.read()

@@ -154,7 +154,7 @@ class RepositoryVero(unittest.TestCase):
         self.assertEqual((m["id"], m["nome"]), ("sistema", "Sistema"))
         self.assertFalse(os.path.exists(os.path.join(RADICE, "moduli", "console")), "il modulo si chiama sistema")
         # prima quello che serve a chi amministra, in fondo gli attrezzi di chi cura lo stack; nessuno in evidenza:
-        # sono tutte righe uguali (4/12/2026, Andrea: il pulsante grande di "Aggiorna tutto" era "in uno stile
+        # sono tutte righe uguali (4/12/2026: il pulsante grande di "Aggiorna tutto" era "in uno stile
         # completamente diverso dagli altri")
         self.assertEqual([a["id"] for a in m["azioni"]], ["aggiorna-tutto", "aggiorna-stack", "aggiornamenti", "collaudo", "rapporto", "memoria-di-scambio", "libera-spazio",
                                                          "rileggi-indirizzi", "collegamento", "controlla", "piano", "riavvia-server"])
@@ -464,7 +464,7 @@ class Pagina(unittest.TestCase):
     def test_c_e_la_pagina_dei_moduli_aggiuntivi(self):
         t = pagina()
         self.assertIn("function pannelloAggiuntivi(p){", t)
-        # "Catalogo dei moduli" dal 20/11/2026 (Andrea: "la dicitura aggiungi o togli deve essere cambiata")
+        # "Catalogo dei moduli" dal 20/11/2026 (richiesta: "la dicitura aggiungi o togli deve essere cambiata")
         self.assertIn('else if(scheda==="aggiuntivi"){p.append(el("h1",null,"Catalogo dei moduli"));pannelloAggiuntivi(p);}', t)
         for vecchio in ('null,"Aggiungi o togli"', '"aggiuntivi","Aggiungi o togli"', 'da \\"Aggiungi o togli\\"'):
             self.assertNotIn(vecchio, t)

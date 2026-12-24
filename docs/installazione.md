@@ -33,8 +33,6 @@ sudo git clone https://github.com/andrealorenzofiorini/takit-stack /opt/takit-st
 sudo bash /opt/takit-stack/installa.sh
 ```
 
-Finché il repository è privato, il secondo comando richiede un nome utente e una chiave di lettura di GitHub.
-
 `installa.sh` pone due domande e richiede due password. Durante la digitazione di una password non compare nulla: è
 normale.
 

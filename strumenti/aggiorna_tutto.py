@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Aggiorna tutto: un pulsante solo per quello che prima erano tre posti (4/12/2026, Andrea: "tutto il sistema degli
+"""Aggiorna tutto: un pulsante solo per quello che prima erano tre posti (4/12/2026: "tutto il sistema degli
 aggiornamenti e' un po' macchinoso").
 
 Non fa niente di suo: mette in coda, uno dopo l'altro, gli stessi pulsanti che si premerebbero a mano, e prima di
