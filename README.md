@@ -56,6 +56,7 @@ aggiungono dalla console solo se servono, e si possono rimuovere.
 | Hub di ICARO | La parte server di ICARO (carte, meteo, pianificazione); il codice resta del suo gestore | aggiuntivo |
 | APRS (aprs2tak) | Le posizioni APRS delle stazioni di altre organizzazioni sulla mappa, ciascuna nel suo canale; solo ricezione | aggiuntivo |
 | Assistente (connettore per Claude) | Claude legge lo stato del server per un amministratore, in sola lettura | aggiuntivo |
+| Voce (Mumble) | Parlare a gruppi dal telefono, tenendo premuto un tasto; serve la copertura dati | aggiuntivo |
 
 Video e carte offline sono previsti, non ancora realizzati.
 

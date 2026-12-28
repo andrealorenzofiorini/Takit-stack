@@ -11,6 +11,16 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.9.0 (28/12/2026)
+
+- Nuovo modulo aggiuntivo **Voce (Mumble)**: un server per parlare a gruppi dal telefono, tenendo premuto un tasto.
+  - Usa lo stesso nome e lo stesso certificato pubblico del TAK Server: nel DNS non serve nulla di nuovo.
+  - Va aperta la porta 64738, in TCP e in UDP, nel firewall del fornitore del server.
+  - Si entra con una password unica per tutti, diversa da quella del login. Chi ce l'ha può entrare in ogni canale: i
+    canali della voce non seguono quelli del TAK Server.
+  - La voce passa da internet e non viene registrata. Dove non c'è copertura dati non funziona: non sostituisce le radio.
+- Con l'aggiornamento riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
+
 ## 2.8.2 (24/12/2026)
 
 - Assistente: un collegamento attivo non si perde più quando arrivano molte registrazioni di altri programmi,

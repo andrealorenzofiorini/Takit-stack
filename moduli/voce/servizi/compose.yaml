@@ -1,0 +1,37 @@
+# Voce: il server Mumble, nell'immagine ufficiale del progetto (mumblevoip/mumble-server).
+#
+#   - la porta 64738 e' aperta a tutti in TCP (collegamento cifrato, comandi) e in UDP (la voce): i telefoni ci
+#     arrivano direttamente, non dall'ingresso. Entra solo chi ha la password della voce;
+#   - le impostazioni e il certificato li scrive servizi/prepara.sh, in una cartella di sola lettura per il server;
+#   - gira con un utente senza privilegi (10000, quello dell'immagine), senza capacita' e con un limite di memoria;
+#   - l'interfaccia di comando di Mumble (Ice) e' spenta: i canali si cambiano dal protocollo di Mumble, con la
+#     password dell'amministratore (servizi/mumble.py).
+
+# Un limite ai registri: senza, Docker li tiene per sempre e prima o poi riempiono il disco.
+x-registro: &registro
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+
+services:
+  voce:
+    logging: *registro
+    image: docker.io/mumblevoip/mumble-server:v${VOCE_VERSIONE:?}
+    restart: unless-stopped
+    user: "10000:10000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    environment:
+      TZ: Europe/Rome
+      MUMBLE_CUSTOM_CONFIG_FILE: /impostazioni/mumble.ini
+      MUMBLE_SUPERUSER_PASSWORD: ${VOCE_AMMINISTRATORE_PASSWORD:?}
+    ports:
+      - "64738:64738/tcp"
+      - "64738:64738/udp"
+    volumes:
+      - ${TAKIT_DATI:?}/voce/dati:/data
+      - ${TAKIT_DATI:?}/voce/impostazioni:/impostazioni:ro
