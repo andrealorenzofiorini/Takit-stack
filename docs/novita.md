@@ -16,8 +16,13 @@ Regole di questo file:
 - Nuovo modulo aggiuntivo **Voce (Mumble)**: un server per parlare a gruppi dal telefono, tenendo premuto un tasto.
   - Usa lo stesso nome e lo stesso certificato pubblico del TAK Server: nel DNS non serve nulla di nuovo.
   - Va aperta la porta 64738, in TCP e in UDP, nel firewall del fornitore del server.
-  - Si entra con una password unica per tutti, diversa da quella del login. Chi ce l'ha può entrare in ogni canale: i
-    canali della voce non seguono quelli del TAK Server.
+  - Si entra solo con l'account del portale: con il certificato TAK personale (X Voice in OmniTAK e accanto ad ATAK, senza
+    scrivere nulla) oppure con nome utente e password del login (le altre app Mumble).
+  - I canali della voce sono i canali TAK assegnati alla persona nel portale. Chi ha un canale in sola lettura ascolta e
+    non parla; chi non ne ha nessuno entra ma non sente nessuno. I nomi dei canali li vedono tutti.
+  - Le modifiche fatte nel portale valgono in un paio di minuti, anche per chi è collegato: un canale tolto si lascia, un
+    utente disattivato o un certificato revocato vengono scollegati.
+  - Se il controllo degli accessi si ferma non entra nessuno; chi è già collegato continua a parlare.
   - La voce passa da internet e non viene registrata. Dove non c'è copertura dati non funziona: non sostituisce le radio.
 - Con l'aggiornamento riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
 

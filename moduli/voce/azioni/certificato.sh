@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # "Aggiorna il certificato della voce": prende dall'ingresso quello piu' recente. Mumble lo rilegge con un segnale
-# (SIGUSR1), senza scollegare nessuno. Lo preme anche lo stack, ogni notte: se non c'e' niente da fare non dice niente.
+# (SIGUSR1), senza scollegare nessuno. Rinfresca anche i certificati del TAK Server. Lo preme anche lo stack, ogni notte: se non c'e' niente da fare non dice niente.
 set -uo pipefail
 : "${TAKIT_DATI:?manca TAKIT_DATI: questo file lo lancia la console}" "${TAKIT_SEGRETI:?}" "${TAKIT_DOMINIO:?}"
 source "$(cd "$(dirname "$0")" && pwd)/../servizi/comune.sh"
@@ -8,6 +8,11 @@ DI_NOTTE=${TAKIT_DI_NOTTE:-}
 if ! acceso; then
   [ -n "$DI_NOTTE" ] && exit 0
   echo "== In breve"; echo "ERRORE: il server della voce è spento. Premere \"Riavvia\" in questa pagina."
+  exit 1
+fi
+if ! prendi_dal_tak; then
+  echo "== In breve"
+  echo "ERRORE: impossibile leggere i certificati del TAK Server: restano in uso quelli di prima. Aprire la pagina del TAK Server e premere \"Aggiorna l'installazione\"."
   exit 1
 fi
 if ! prendi_il_certificato; then

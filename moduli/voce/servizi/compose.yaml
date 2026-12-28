@@ -1,11 +1,14 @@
-# Voce: il server Mumble, nell'immagine ufficiale del progetto (mumblevoip/mumble-server).
+# Voce: il server Mumble, nell'immagine ufficiale del progetto (mumblevoip/mumble-server), e il programma che decide chi
+# entra e dove.
 #
-#   - la porta 64738 e' aperta a tutti in TCP (collegamento cifrato, comandi) e in UDP (la voce): i telefoni ci
-#     arrivano direttamente, non dall'ingresso. Entra solo chi ha la password della voce;
-#   - le impostazioni e il certificato li scrive servizi/prepara.sh, in una cartella di sola lettura per il server;
-#   - gira con un utente senza privilegi (10000, quello dell'immagine), senza capacita' e con un limite di memoria;
-#   - l'interfaccia di comando di Mumble (Ice) e' spenta: i canali si cambiano dal protocollo di Mumble, con la
-#     password dell'amministratore (servizi/mumble.py).
+#   voce          la porta 64738 e' aperta a tutti in TCP (collegamento cifrato, comandi) e in UDP (la voce): i telefoni
+#                 ci arrivano direttamente, non dall'ingresso. Da solo non fa entrare nessuno (forceExternalAuth);
+#   voce-accessi  a ogni accesso Mumble chiede a lui: certificato TAK personale, o nome utente e password del login.
+#                 Tiene i canali uguali a quelli assegnati nel portale. Vedi servizi/accessi/accessi.py.
+#
+#   - l'interfaccia di comando di Mumble (Ice) passa da una rete fra i due soli contenitori, e vuole un suo segreto;
+#   - impostazioni e certificati li scrive servizi/prepara.sh, in cartelle di sola lettura per i due contenitori;
+#   - girano senza privilegi (10000 e' l'utente dell'immagine di Mumble), senza capacita' e con un limite di memoria.
 
 # Un limite ai registri: senza, Docker li tiene per sempre e prima o poi riempiono il disco.
 x-registro: &registro
@@ -28,10 +31,59 @@ services:
     environment:
       TZ: Europe/Rome
       MUMBLE_CUSTOM_CONFIG_FILE: /impostazioni/mumble.ini
+      # l'amministratore interno di Mumble non entra (accessi.py non lo fa passare): la password serve solo perche'
+      # Mumble non se ne inventi una e la scriva nel registro
       MUMBLE_SUPERUSER_PASSWORD: ${VOCE_AMMINISTRATORE_PASSWORD:?}
     ports:
       - "64738:64738/tcp"
       - "64738:64738/udp"
+    networks:
+      default:
+      voce-comandi:
+        aliases:
+          - mumble-comandi
     volumes:
       - ${TAKIT_DATI:?}/voce/dati:/data
       - ${TAKIT_DATI:?}/voce/impostazioni:/impostazioni:ro
+  voce-accessi:
+    logging: *registro
+    image: takit/voce-accessi:corrente      # la costruisce servizi/prepara.sh
+    pull_policy: never
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    init: true
+    command: ["python3", "-B", "/programma/accessi.py"]
+    environment:
+      TZ: Europe/Rome
+      ACCESSI_MUMBLE: tcp -h mumble-comandi -p 6502
+      ACCESSI_QUI: tcp -h accessi-comandi -p 6503
+      ACCESSI_TAK: takserver.${TAKIT_DOMINIO:?}
+      VOCE_COMANDI_PASSWORD: ${VOCE_COMANDI_PASSWORD:?}
+      LDAP_SERVIZIO_PASSWORD: ${LDAP_SERVIZIO_PASSWORD:?}
+    networks:
+      default:                              # per l'elenco del login e per il TAK Server
+      voce-comandi:
+        aliases:
+          - accessi-comandi
+    volumes:
+      - ${TAKIT_RADICE:?}/moduli/voce/servizi/accessi:/programma:ro
+      - ${TAKIT_DATI:?}/voce/dal-tak:/dal-tak:ro
+      - ${TAKIT_DATI:?}/voce/stato:/stato
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "python3", "-B", "/programma/accessi.py", "stato"]
+      interval: 30s
+      timeout: 10s
+      retries: 4
+      start_period: 60s
+
+networks:
+  voce-comandi:
+    internal: true
