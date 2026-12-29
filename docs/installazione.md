@@ -1,6 +1,6 @@
 # Installare takit-stack
 
-Guida scritta il 4/12/2026 e aggiornata alla versione 2.5.4. Descrive la procedura seguita sul server di prova;
+Guida scritta il 4/12/2026 e aggiornata alla versione 2.10.0. Descrive la procedura seguita sul server di prova;
 **non è ancora stata seguita da una persona diversa da chi ha scritto lo stack**: se un passo non corrisponde a quanto
 si vede, è la guida che va corretta.
 
@@ -33,17 +33,24 @@ sudo git clone https://github.com/andrealorenzofiorini/takit-stack /opt/takit-st
 sudo bash /opt/takit-stack/installa.sh
 ```
 
-`installa.sh` pone due domande e richiede due password. Durante la digitazione di una password non compare nulla: è
+`installa.sh` pone tre domande e richiede due password. Durante la digitazione di una password non compare nulla: è
 normale.
 
-1. **Dominio di questo server**: il nome preparato sopra (`tak.esempio.it`).
+1. **Dominio di questo server**: il nome preparato sopra (`tak.esempio.it`). Il comando controlla subito che i nomi portino
+   a questo server; se qualcosa non va si ferma e indica i record da creare. Correggerli e premere Invio per ricontrollare
+   (`cambia` per scrivere un altro dominio, `salta` per proseguire comunque, per esempio dietro un relay). Poi elenca le
+   porte da aprire nel firewall del fornitore e attende Invio: da lì non le può verificare.
 2. **Profilo**: `centrale` (premere Invio).
-3. **La password di `akadmin`**, digitata due volte. `akadmin` è il primo amministratore del login: con questo nome e
+3. **Ripristinare un backup di un server precedente?** `no` (premere Invio) per un server nuovo. Rispondere `sì` solo se
+   il server ne sostituisce un altro con lo stesso dominio e se ne possiede un backup: in quel caso la password di
+   `akadmin` non viene chiesta, nessun modulo si installa e i passi sono in
+   [Rifare un server da un backup](#rifare-un-server-da-un-backup).
+4. **La password di `akadmin`**, digitata due volte. `akadmin` è il primo amministratore del login: con questo nome e
    questa password si accede al login e alla console. Almeno 12 caratteri, senza lettere accentate. Sul server non
    viene conservata: ne resta solo l'impronta, finché il login non l'ha ricevuta. Al primo accesso dal login, agli
    amministratori viene richiesto anche di configurare un **codice dal telefono** (secondo fattore): tenere pronta
    un'app per i codici, per esempio Google Authenticator, Microsoft Authenticator o FreeOTP.
-4. **La password dell'accesso diretto**, digitata due volte. Serve per entrare nella console la prima volta e per
+5. **La password dell'accesso diretto**, digitata due volte. Serve per entrare nella console la prima volta e per
    rientrare se il login non dovesse funzionare. Deve essere diversa dalla precedente. Conservarle entrambe.
 
 Al termine il comando indica l'indirizzo da aprire, `https://<indirizzo del server>:19392/`, e riporta lo stato del
@@ -52,7 +59,8 @@ collegamento a internet della macchina: se segnala che dall'esterno non è raggi
 Da questo momento **Ingresso e Login si installano automaticamente**, uno dopo l'altro: non occorre attenderli nel
 terminale.
 
-Il comando si può eseguire di nuovo senza rischi: non modifica ciò che è già presente.
+Il comando si può eseguire di nuovo senza rischi: non modifica ciò che è già presente. Se era stato interrotto prima di
+avviare l'installazione automatica, riprende da lì.
 
 ## 2. Il primo accesso
 
@@ -92,7 +100,11 @@ Non c'è alcun pulsante "Installa" da premere. Se un'installazione non riesce, l
 automaticamente**: la carta lo segnala in rosso. Aprire la pagina di quel modulo, leggere l'ultima operazione e
 premere **Installa**: quando riesce, le installazioni successive riprendono automaticamente.
 
-Quando tutti i moduli sono installati la carta scompare. Sistema, Sorveglianza e Accesso al server sono già presenti:
+Quando tutti i moduli sono installati la carta lascia il posto a **"Completare l'installazione"**, con i passi che restano,
+in ordine: codice dal telefono per gli amministratori, email, backup, chiave dei backup, archivio esterno, allarme esterno,
+moduli aggiuntivi, un telefono di prova, collaudo, disattivazione dell'accesso diretto. La console segna da sola quelli
+riusciti. Quelli facoltativi si possono saltare; codice, collaudo e accesso diretto no. Al termine la carta scompare. I
+paragrafi 4 e 5 spiegano gli stessi passi. Sistema, Sorveglianza e Accesso al server sono già presenti:
 li installa `installa.sh`.
 
 Il login non resta mai accessibile a chiunque: finché `akadmin` non ha ricevuto la password impostata, ne ha una
@@ -134,6 +146,22 @@ possono rimuovere. Due sono consigliati fin da subito:
   automaticamente.
 - **Assistenza**: pagina Sistema → **"Prepara un rapporto per l'assistenza"**. Il file non contiene password.
 
+## Rifare un server da un backup
+
+Servono: il backup (nell'archivio esterno o sul computer), la **chiave dei backup** e lo **stesso pacchetto** del TAK
+Server usato prima. Il dominio deve essere lo stesso.
+
+1. Spostare i due record DNS sull'indirizzo del server nuovo.
+2. Eseguire `installa.sh` come al passo 1 e rispondere **`sì`** alla domanda sul ripristino di un backup. Va deciso qui:
+   un modulo installato prima del ripristino ha segreti diversi da quelli del backup, e il ripristino viene rifiutato.
+3. Entrare dall'accesso diretto. Il Riepilogo mostra la carta **"Ripristino di un backup"**, con i passi: archivio esterno
+   (o "Carica un backup"), pacchetto del TAK Server, "Ripristina un backup". Finché non è stato eseguito, i pulsanti
+   "Installa" sono fermi.
+4. Al termine si accede con gli utenti e le password del backup. Disattivare l'accesso diretto.
+
+Se si è risposto `sì` per errore, la stessa carta riporta il comando per passare all'installazione da zero. Se si è
+risposto `no` e il login è già installato, occorre reinstallare il sistema operativo e ripetere dal passo 2.
+
 ## Posizione dei file sul server
 
 | Contenuto | Percorso |
@@ -149,6 +177,8 @@ possono rimuovere. Due sono consigliati fin da subito:
   dispone del pacchetto del TAK Server); la sequenza "pacchetto e dati inseriti → avvio automatico del TAK Server →
   portale" è verificata solo dalle prove automatiche.
 - La carta "Prima installazione" usata in un browser reale: verificata in anteprima, mai su un server nuovo.
+- Il ripristino di un backup su un server appena installato, seguendo la carta "Ripristino di un backup": verificato dalle
+  prove automatiche, mai su un server vero.
 - Questa guida seguita da zero da un'altra persona.
 - I passi 1-4 su un fornitore diverso da Hetzner.
 - Un server con meno di 8 GB di memoria.

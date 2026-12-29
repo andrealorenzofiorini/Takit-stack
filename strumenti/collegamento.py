@@ -245,6 +245,40 @@ def dove_porta(nome: str):
     return sorted({r["data"] for r in risposta.get("Answer") or [] if r.get("type") == 1 and tipo_di(str(r.get("data")))})
 
 
+# I nomi che servono alla prima installazione: la pagina di partenza, la console, il login, il portale, il TAK Server
+NOMI_NECESSARI = ("", "admin.", "authentik.", "takportal.", "takserver.")
+
+
+def cmd_nomi(dominio: str, chiedi=dove_porta, esce=None) -> int:
+    """(2.10.0) Prima di installare: i nomi del dominio portano a questo server? Lo lancia installa.sh, quando il file
+    dell'impianto non c'e' ancora. 0: si'; 1: no, e dice che cosa correggere; 3: non si e' potuto sapere."""
+    print("== Nomi del dominio (DNS)", flush=True)
+    fuori = (esce or indirizzo_visto_da_fuori)()[0]
+    if not fuori:
+        print("  ! Impossibile stabilire l'indirizzo pubblico di questo server: verificare che raggiunga internet.")
+        return 3
+    print(f"  indirizzo pubblico di questo server: {fuori}")
+    sbagliati = ignoti = 0
+    for nome in (p + dominio for p in NOMI_NECESSARI):
+        dove = chiedi(nome)
+        if dove is None:
+            ignoti += 1
+            print(f"  ! {nome}: non verificabile in questo momento")
+        elif fuori in dove:
+            print(f"  ✔ {nome}")
+        else:
+            sbagliati += 1
+            print(f"  ✖ {nome}: " + ("porta a " + ", ".join(dove) if dove else "non esiste"))
+    if sbagliati:
+        print("  Dove si gestisce il dominio servono due record di tipo A, entrambi verso " + fuori + ":")
+        print(f"      {dominio}")
+        print(f"      *.{dominio}")
+        print("  Su Cloudflare la nuvola deve essere grigia (\"solo DNS\"). Una modifica può richiedere alcuni minuti.")
+        print("  Se il server è dietro un relay, i nomi devono portare al relay: in quel caso scrivere salta.")
+        return 1
+    return 3 if ignoti else 0
+
+
 def in_un_centro_dati() -> bool:
     """Le macchine in affitto hanno tutte, a questo indirizzo, un servizio del fornitore; a casa non c'e' niente."""
     try:
@@ -860,9 +894,16 @@ COMANDI = {"misura": cmd_misura, "guarda": cmd_guarda, "chiave": cmd_chiave, "co
 
 def main(argomenti=None) -> int:
     ap = argparse.ArgumentParser(description="Il modulo Collegamento: rete, relay, prova delle porte.")
-    ap.add_argument("comando", choices=sorted(COMANDI))
-    ap.add_argument("--impianto", required=True)
+    ap.add_argument("comando", choices=sorted(list(COMANDI) + ["nomi"]))
+    ap.add_argument("--impianto")
+    ap.add_argument("--dominio", help="per il comando nomi: il dominio da verificare")
     a = ap.parse_args(argomenti)
+    if a.comando == "nomi":
+        if not a.dominio:
+            ap.error("il comando nomi richiede --dominio")
+        return cmd_nomi(a.dominio)
+    if not a.impianto:
+        ap.error("serve --impianto")
     try:
         imp = leggi_impianto(a.impianto)
     except (ValueError, OSError) as e:

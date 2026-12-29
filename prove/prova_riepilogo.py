@@ -229,7 +229,7 @@ class FraseECordata(unittest.TestCase):
         self.assertIn('altra:!a&&x.evento?apri:null});}', t)
         self.assertIn('await chiedi("/api/visto",{id:x.id,evento:x.evento});', funzione(t, "segnaVisto"))
         # il secondo pulsante, "Apri", accanto a "Ho visto"
-        self.assertIn('if(c.altra&&c.altra.vai){', funzione(t, "cosaDaFare"))
+        self.assertIn('if(c.altra&&(c.altra.vai||c.altra.fai)){', funzione(t, "cosaDaFare"))
         # nella pagina Sorveglianza resta, con chi l'ha visto
         self.assertIn('x.testo+(x.visto?" Letto"+(x.visto.da?" da "+x.visto.da:"")', funzione(t, "cartaControlli"))
 

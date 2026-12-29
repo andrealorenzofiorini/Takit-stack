@@ -11,7 +11,7 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
-## 2.10.0 (29/12/2026)
+## 2.11.0 (29/12/2026)
 
 - Nuovo modulo aggiuntivo **Video dei droni (MediaMTX)**: il video in diretta di un drone nel pannello DRONI di ICARO Web.
   - Richiede l'Hub di ICARO, in una versione che abbia il pannello DRONI. Nel DNS non serve nulla di nuovo.
@@ -26,6 +26,41 @@ Regole di questo file:
 - Schede dei moduli, formato 20: una pagina può far servire alcuni percorsi da un altro modulo, dopo il suo permesso.
 - Con l'aggiornamento riparte la console e si reinstalla automaticamente l'Hub di ICARO, se installato: per qualche minuto
   ICARO Web può non rispondere. Il TAK Server non riparte.
+
+## 2.10.0 (29/12/2026)
+
+- Installazione guidata fino alla fine. Il comando nel terminale resta uno solo:
+  - `installa.sh` controlla che i nomi del dominio portino al server e, se sono sbagliati, si ferma e indica i record da
+    creare; poi elenca le porte da aprire nel firewall del fornitore;
+  - se viene interrotto a metà, rilanciandolo riprende da dove era rimasto;
+  - installati i moduli necessari, il Riepilogo mostra "Completare l'installazione": codice dal telefono, email, backup con
+    chiave e archivio esterno, allarme esterno, moduli aggiuntivi, un telefono di prova, collaudo, accesso diretto. I passi
+    facoltativi si possono saltare.
+- Sui server già installati la guida non compare e non cambia nulla.
+- Con l'aggiornamento riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
+
+## 2.9.1 (29/12/2026)
+
+- Corretto il ripristino di un backup su un server appena installato: il login si installava automaticamente con segreti
+  nuovi e "Ripristina un backup" veniva poi rifiutato. Ora `installa.sh` chiede se il server va rifatto da un backup: con
+  la risposta "sì" nessun modulo si installa prima e il Riepilogo indica i passi del ripristino.
+- Sui server già installati non cambia nulla.
+- Con l'aggiornamento riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
+
+## 2.9.0 (28/12/2026)
+
+- Nuovo modulo aggiuntivo **Voce (Mumble)**: un server per parlare a gruppi dal telefono, tenendo premuto un tasto.
+  - Usa lo stesso nome e lo stesso certificato pubblico del TAK Server: nel DNS non serve nulla di nuovo.
+  - Va aperta la porta 64738, in TCP e in UDP, nel firewall del fornitore del server.
+  - Si entra solo con l'account del portale: con il certificato TAK personale (X Voice in OmniTAK e accanto ad ATAK, senza
+    scrivere nulla) oppure con nome utente e password del login (le altre app Mumble).
+  - I canali della voce sono i canali TAK assegnati alla persona nel portale. Chi ha un canale in sola lettura ascolta e
+    non parla; chi non ne ha nessuno entra ma non sente nessuno. I nomi dei canali li vedono tutti.
+  - Le modifiche fatte nel portale valgono in un paio di minuti, anche per chi è collegato: un canale tolto si lascia, un
+    utente disattivato o un certificato revocato vengono scollegati.
+  - Se il controllo degli accessi si ferma non entra nessuno; chi è già collegato continua a parlare.
+  - La voce passa da internet e non viene registrata. Dove non c'è copertura dati non funziona: non sostituisce le radio.
+- Con l'aggiornamento riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
 
 ## 2.8.2 (24/12/2026)
 

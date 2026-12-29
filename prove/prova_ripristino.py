@@ -425,8 +425,11 @@ class ServerNuovo(Banco):
         os.makedirs(imp2.copie["cartella"])
         shutil.copy2(os.path.join(imp.copie["cartella"], nome), imp2.copie["cartella"])
         os.unlink(self.chiamate)
+        attesa = imp2.p(*ripristino.PRIMA_INSTALLAZIONE)
+        lib.scrivi_json(attesa, {"attiva": True, "da": 1, "ripristino": True})     # come lo lascia installa.sh (2.9.1)
         codice, testo = self.rimetti(file2)
         self.assertEqual(codice, 0, testo)
+        self.assertFalse(os.path.exists(attesa), "ripristinato: la guida del ripristino ha finito")
         self.assertEqual(sorted(lib.leggi_installati(imp2)), ["identita", "ingresso"])
         self.assertEqual(leggi(os.path.join(imp2.dati, "ingresso", "caddy", "certificati", "lab.pem")), "certificato di allora")
         self.assertEqual(leggi(os.path.join(imp2.dati, "identita", "db-finto.txt")), "utenti: anna\n")
@@ -457,6 +460,7 @@ class ServerNuovo(Banco):
         codice, testo = self.rimetti(file2)
         self.assertEqual(codice, 2, testo)
         self.assertIn("già installato su questo server con segreti diversi da quelli del backup (IDENTITA_DB)", testo)
+        self.assertIn("rispondere sì alla domanda sul ripristino di un backup", testo)
 
     def test_senza_la_posta_qui_si_prende_quella_del_backup(self):
         file, imp = self.server(con_posta=True)

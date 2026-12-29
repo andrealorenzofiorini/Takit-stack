@@ -99,6 +99,18 @@ qui sotto alcuni nomi di pulsanti e di voci sono quelli dell'epoca.
   nessuna) e toglie il file. Se `akadmin` non c'era ancora, chi lavora riprova da solo, fino a tre volte.
 
   Su un server installato prima della 2.1.0 il file non c'è: non cambia niente.
+
+  **La guida finale** (`2.10.0`; 29/12/2026: "deve essere tutto guidato [...] per arrivare ad un'installazione completa e
+  funzionante"). Finita la prima installazione, `completamento.json` accende la carta "Completare l'installazione"
+  (`guida_finale`). Un passo è fatto quando lo dice lo stato del server; il servizio web lo annota in
+  `servizio/passi-finali.json`, così resta fatto. "Moduli aggiuntivi" e "Collegare un telefono" li segna chi amministra,
+  perché da qui non si possono verificare. Finché un passo è aperto nella carta, non si ripete in "Da fare".
+
+  **Un server da rifare con un backup** (`2.9.1`): `installa.sh` lo chiede prima di installare qualunque modulo
+  (`TAKIT_RIPRISTINO=1` senza domande). Con la risposta "sì" il file `prima-installazione.json` ha la voce `ripristino`:
+  niente si installa da solo, "Installa" viene rifiutato e il Riepilogo mostra la carta "Ripristino di un backup" al posto
+  della guida. Il segno lo toglie il ripristino. Prima della 2.9.1 il login si installava da solo con segreti nuovi e
+  "Ripristina un backup" lo rifiutava sempre.
 - **Aiuto**: che cosa fare se qualcosa non funziona, come entrare se il login è fermo, come si aggiorna, che
   cosa fa lo stack da solo, i comandi di emergenza da copiare.
 - **Pagina di un modulo**: nome, stato e descrizione in cima; a sinistra che cosa si può fare (in cima, se c'è,
@@ -687,7 +699,8 @@ Dalla `2.0.0-alfa.23`. Un backup che non si è mai rimesso non è provato. Nella
 
 Vale in due casi, con lo stesso pulsante:
 1. **Lo stesso server**, con i moduli installati: un dato cancellato per sbaglio, un aggiornamento andato male.
-2. **Un server nuovo con lo stesso dominio**, quando quello di prima è perso: si installa lo stack con `installa.sh`,
+2. **Un server nuovo con lo stesso dominio**, quando quello di prima è perso: si installa lo stack con `installa.sh`
+   rispondendo **sì** alla domanda sul ripristino di un backup (dalla `2.9.1`),
    si entra dall'accesso diretto, si imposta l'archivio fuori dal server con i dati di prima **oppure** si carica il
    backup dal proprio computer ("Carica un backup", dalla `alfa.26`), si carica il pacchetto del TAK Server (lo
    stesso file di prima: lo stack non lo conserva), e si preme "Ripristina un backup" **senza installare prima i

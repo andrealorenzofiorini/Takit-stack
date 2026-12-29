@@ -15,7 +15,7 @@ la rete dati sia senza.
   ------------------------+--------------------------------------------------+-----------------
   Moduli            ingresso     identita   nucleo-tak   portale             <- il nucleo
                     sistema      sorveglianza   accesso-server   copie   posta   <- la gestione
-                    rete-radio   icaro   flussi   federazione   collegamento   revisione   aprs   video   <- le funzioni
+                    rete-radio   icaro   flussi   federazione   collegamento   revisione   aprs   voce   video   <- le funzioni
                     carte-offline                                           <- previsto, non ancora fatto
 ```
 
@@ -32,7 +32,7 @@ L'elenco completo, sempre aggiornato, è in [quadro.md](quadro.md). In sintesi:
 |---|---|---|
 | Nucleo | `ingresso` (Caddy), `identita` (Authentik), `nucleo-tak` (TAK Server), `portale` (TAK Portal) | Programmi di altri, richiamati per versione: lo stack li installa, li collega tra loro e li aggiorna |
 | Gestione | `sistema` (la console), `sorveglianza`, `accesso-server`, `copie` (backup), `posta` | Programmi dello stack |
-| Funzioni | `rete-radio` (mesh2tak), `icaro`, `flussi` (Node-RED), `federazione`, `collegamento`, `revisione`, `aprs` (aprs2tak), `video` (MediaMTX) | Si aggiungono dalla console solo se servono, e si possono togliere |
+| Funzioni | `rete-radio` (mesh2tak), `icaro`, `flussi` (Node-RED), `federazione`, `collegamento`, `revisione`, `aprs` (aprs2tak), `voce` (Mumble), `video` (MediaMTX) | Si aggiungono dalla console solo se servono, e si possono togliere |
 | Previsti | `carte-offline` | C'è solo la scheda: non si installano ancora |
 
 Su un server i moduli **necessari** sono `ingresso`, `identita`, `nucleo-tak`, `portale`, `sistema`, `sorveglianza` e
@@ -90,6 +90,7 @@ ingresso ──> identita ──> nucleo-tak ──> portale ──> icaro ─�
                 │              ├──> flussi
                 │              ├──> revisione
                 │              ├──> aprs
+                │              ├──> voce
                 │              └──> federazione
                 └──> sistema (la console)
 posta, copie, sorveglianza, accesso-server, collegamento: non richiedono altri moduli per partire

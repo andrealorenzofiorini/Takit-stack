@@ -22,9 +22,10 @@
     "revisione",
     "aprs",
     "assistente",
+    "voce",
     "video"
   ],
   "aggiuntivi": ["copie", "posta", "rete-radio", "hub-icaro", "flussi", "federazione", "collegamento", "revisione", "aprs",
-                 "assistente", "video"],
+                 "assistente", "voce", "video"],
   "esterni": ["smtp-esterno", "archivio-s3"]
 }

@@ -56,6 +56,7 @@ aggiungono dalla console solo se servono, e si possono rimuovere.
 | Hub di ICARO | La parte server di ICARO (carte, meteo, pianificazione); il codice resta del suo gestore | aggiuntivo |
 | APRS (aprs2tak) | Le posizioni APRS delle stazioni di altre organizzazioni sulla mappa, ciascuna nel suo canale; solo ricezione | aggiuntivo |
 | Assistente (connettore per Claude) | Claude legge lo stato del server per un amministratore, in sola lettura | aggiuntivo |
+| Voce (Mumble) | Parlare dal telefono nei propri canali TAK, tenendo premuto un tasto; si entra con l'account del portale, serve la copertura dati | aggiuntivo |
 | Video dei droni (MediaMTX) | Il video in diretta di un drone nel pannello DRONI di ICARO Web, per chi in ICARO può vedere i droni; non registra | aggiuntivo |
 
 Le carte offline sono previste, non ancora realizzate.

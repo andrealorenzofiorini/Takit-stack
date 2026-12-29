@@ -25,6 +25,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Sistema (`sistema`) | Il server e lo stack nel loro insieme: aggiornamento dello stack, riavvio del server, rapporto per l'assistenza. Le operazioni su un singolo modulo sono nella pagina di quel modulo. | takit-stack | in-lavorazione |
 | Sorveglianza (`sorveglianza`) | Ogni cinque minuti verifica che i moduli rispondano, secondo la scheda di ciascuno, e controlla il server: disco, memoria, rete, contenitori, riavvii, orologio. Dove la posta è in uso invia un'email quando qualcosa si guasta e quando torna a funzionare. Ripristina automaticamente ciò che può, al massimo tre volte al giorno. Un nuovo modulo viene sorvegliato automaticamente. | takit-stack | in-lavorazione |
 | Video dei droni (MediaMTX) (`video`) | Riceve il video in diretta dal telefono o dal radiocomando di chi pilota un drone e lo mostra nel pannello DRONI di ICARO Web. Lo vede solo chi in ICARO può vedere i droni. Non registra nulla. Serve la copertura dati dove si trova il pilota. | MediaMTX | in-lavorazione |
+| Voce (Mumble) (`voce`) | Un server Mumble per parlare a gruppi dal telefono, tenendo premuto un tasto, come con una radio. Si entra con l'account del portale e si parla nei canali TAK assegnati. La voce passa da internet: dove non c'è copertura dati non funziona, e non sostituisce le radio. | Mumble | in-lavorazione |
 
 ## Chi offre e chi usa ogni interfaccia
 
@@ -34,13 +35,13 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Archivio esterno (`archivio-s3`) | Archivio fuori dal server per le copie di sicurezza (oggi Cloudflare R2). | servizio esterno | copie |
 | Portale di arruolamento (`arruolamento-utenti`) | Richiesta di accesso, approvazione, agenzie, QR di arruolamento e delle preferenze, nominativo calcolato. | portale | hub-icaro |
 | Pacchetti di carte offline (`carte-pacchetti`) | Pacchetti di carte per zona, da scaricare e usare senza rete. | carte-offline | nessuno |
-| Pubblicazione HTTPS (`https`) | Pubblica una pagina o un servizio su un indirizzo https con un certificato valido. | ingresso | aprs, assistente, carte-offline, flussi, hub-icaro, identita, portale, rete-radio, revisione, sistema, video |
+| Pubblicazione HTTPS (`https`) | Pubblica una pagina o un servizio su un indirizzo https con un certificato valido. | ingresso | aprs, assistente, carte-offline, flussi, hub-icaro, identita, portale, rete-radio, revisione, sistema, video, voce |
 | Gestione di utenti e applicazioni (`identita-gestione`) | Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico. Chi la offre risponde, dentro lo stack, a http://identita-server:9000 (su questo server: 127.0.0.1:9000) e accetta come chiave di amministratore il segreto IDENTITA_TOKEN_GESTIONE, che appartiene all'utente di servizio adm_takit-gestione. | identita | assistente, hub-icaro, portale, sistema |
-| Elenco di utenti e gruppi (LDAP) (`ldap`) | Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali. Chi lo offre risponde, dentro lo stack, al nome takit-elenco sulla porta 3389, con radice dc=takldap (utenti in ou=users, gruppi in ou=groups) e l'utente di servizio cn=adm_ldapservice, la cui password è il segreto LDAP_SERVIZIO_PASSWORD. | identita | nucleo-tak |
+| Elenco di utenti e gruppi (LDAP) (`ldap`) | Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali. Chi lo offre risponde, dentro lo stack, al nome takit-elenco sulla porta 3389, con radice dc=takldap (utenti in ou=users, gruppi in ou=groups) e l'utente di servizio cn=adm_ldapservice, la cui password è il segreto LDAP_SERVIZIO_PASSWORD. | identita | nucleo-tak, voce |
 | Login unico (OpenID Connect) (`oidc`) | Un programma chiede al login unico chi è l'utente e riceve nome, gruppi e attributi. | identita | assistente, hub-icaro |
 | Invio di email (`posta`) | Un modulo consegna un'email (avvisi, inviti) senza sapere quale fornitore la spedisce. | posta | copie (se c'è), identita (se c'è), portale (se c'è), rete-radio (se c'è), sorveglianza (se c'è) |
 | Fornitore di posta (`smtp-esterno`) | Servizio esterno che spedisce davvero le email (oggi Brevo). | servizio esterno | posta |
-| API del TAK Server (`tak-api`) | API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni, certificati. Chi la offre risponde, dentro lo stack, al suo nome pubblico takserver.<dominio> sulla porta 8443, e lascia in <dati>/nucleo-tak/per-i-servizi/ un certificato di amministratore per gli altri moduli (takit-servizi.p12, la cui password è il segreto TAK_SERVIZI_PASSWORD) e le autorità con cui riconoscere il server (ca.pem). | nucleo-tak | federazione, hub-icaro, portale |
+| API del TAK Server (`tak-api`) | API del TAK Server con certificato del client (porta 8443): canali, pacchetti dati, missioni, certificati. Chi la offre risponde, dentro lo stack, al suo nome pubblico takserver.<dominio> sulla porta 8443, e lascia in <dati>/nucleo-tak/per-i-servizi/ un certificato di amministratore per gli altri moduli (takit-servizi.p12, la cui password è il segreto TAK_SERVIZI_PASSWORD) e le autorità con cui riconoscere il server (ca.pem). | nucleo-tak | federazione, hub-icaro, portale, voce |
 | Archivio del TAK Server in sola lettura (`tak-archivio`) | Il database in cui il TAK Server tiene posizioni, oggetti e chat, per chi deve solo rileggerli. Chi la offre risponde, dentro lo stack, al nome tak-database sulla porta 5432 (database cot); chi la usa si crea da solo un utente che può soltanto leggere le tabelle che gli servono, e non scrive mai. | nucleo-tak | revisione |
 | Arruolamento dei dispositivi (`tak-arruolamento`) | Un dispositivo ottiene il proprio certificato con nome utente e password (porta 8446). | nucleo-tak | hub-icaro, portale, fuori dallo stack |
 | Flusso dei dati TAK (`tak-dati`) | Collegamento TAK cifrato con certificato del client (porta 8089): posizioni, chat, oggetti. | nucleo-tak | aprs, flussi, hub-icaro, rete-radio |
@@ -68,7 +69,7 @@ Lo stack completo su un server sempre collegato a internet.
 
 Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, sorveglianza, accesso-server.
 
-Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, hub-icaro, flussi, federazione, collegamento, revisione, aprs, assistente, video.
+Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, hub-icaro, flussi, federazione, collegamento, revisione, aprs, assistente, voce, video.
 
 Servizi esterni: smtp-esterno, archivio-s3.
 

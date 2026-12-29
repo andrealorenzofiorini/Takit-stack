@@ -1,5 +1,7 @@
 """strumenti/collegamento.py: come la macchina e' collegata a internet, e se da internet la si raggiunge (2/12/2026).
 Il giudizio si prova sui fatti, dati a mano: la rete vera la guarda la prova di installazione su GitHub."""
+import io
+import contextlib
 import json
 import os
 import socket
@@ -371,6 +373,30 @@ class IlRelay(unittest.TestCase):
         self.assertIn(80, porte)
         self.assertIn(443, porte)
         self.assertNotIn(22, porte)
+
+
+class INomiPrimaDiInstallare(unittest.TestCase):
+    """(2.10.0) installa.sh si ferma qui finche' i nomi del dominio non portano a questo server."""
+
+    def nomi(self, chiedi, fuori="203.0.113.10"):
+        testo = io.StringIO()
+        with contextlib.redirect_stdout(testo):
+            codice = collegamento.cmd_nomi("tak.esempio.org", chiedi=chiedi, esce=lambda: (fuori, True))
+        return codice, testo.getvalue()
+
+    def test_tutti_giusti(self):
+        self.assertEqual(self.nomi(lambda n: ["203.0.113.10"])[0], 0)
+
+    def test_sbagliati_o_assenti_dice_che_cosa_scrivere(self):
+        codice, testo = self.nomi(lambda n: ["198.51.100.7"] if n.startswith("admin") else [])
+        self.assertEqual(codice, 1)
+        self.assertIn("✖ admin.tak.esempio.org: porta a 198.51.100.7", testo)
+        self.assertIn("✖ takserver.tak.esempio.org: non esiste", testo)
+        self.assertIn("      *.tak.esempio.org\n", testo)
+
+    def test_se_non_si_puo_sapere_non_dice_che_va_bene(self):
+        self.assertEqual(self.nomi(lambda n: None)[0], 3)
+        self.assertEqual(self.nomi(lambda n: [], fuori="")[0], 3)
 
 
 class IlComando(unittest.TestCase):

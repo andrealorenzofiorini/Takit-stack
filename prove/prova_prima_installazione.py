@@ -13,6 +13,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -336,6 +337,48 @@ class PasswordDiAkadmin(Banco):
         self.assertFalse(os.path.exists(self.stato))
 
 
+class PerUnRipristino(Banco):
+    """(2.9.1) Un server nuovo su cui va ripristinato un backup: niente si installa prima, da solo o a mano."""
+
+    def parte_per_un_ripristino(self):
+        testo = io.StringIO()
+        with contextlib.redirect_stdout(testo):
+            codice = c.main(["prima-installazione", "--ripristino", "--impianto", self.file])
+        return codice, testo.getvalue()
+
+    def test_non_si_installa_niente_da_solo_e_la_guida_lo_dice(self):
+        codice, detto = self.parte_per_un_ripristino()
+        self.assertEqual(codice, 0, detto)
+        self.assertIn("nessun modulo viene installato", detto)
+        for _ in range(3):
+            self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "")
+        self.assertEqual(self.coda(), [])
+        self.assertEqual(c.genera_stato(self.imp)["prima_installazione"], {"ripristino": True})
+        self.assertTrue(c.guida_dal_vivo(self.imp, [], None, {})["ripristino"])
+
+    def test_installa_premuto_a_mano_viene_rifiutato(self):
+        self.parte_per_un_ripristino()
+        self.coda()
+        c.scrivi_stato(self.imp)
+        codice, risposta = c.Servizio(self.imp).azione({"modulo": "ingresso", "azione": "sistema-installa"}, "anna")
+        self.assertEqual(codice, 409)
+        self.assertIn("attende il ripristino di un backup", risposta["errore"])
+        self.assertEqual(self.coda(), [])
+
+    def test_si_puo_tornare_all_installazione_da_zero(self):
+        self.parte_per_un_ripristino()
+        self.parte()
+        self.coda()
+        self.assertFalse(c.in_attesa_del_ripristino(self.imp))
+        self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "ingresso")
+
+    def test_con_i_moduli_al_loro_posto_il_segno_si_toglie(self):
+        self.parte_per_un_ripristino()
+        self.installato("ingresso", "identita", "nucleo-tak", "portale")
+        self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "")
+        self.assertFalse(os.path.exists(self.stato))
+
+
 class LaGuida(Banco):
     """La guida nel Riepilogo: i passi si danno anche mentre un modulo si installa, e lo stato si legge dal vivo."""
 
@@ -432,14 +475,109 @@ class ChiLavora(Banco):
         self.assertEqual(os.listdir(self.imp.p(*c.LAVORI)), [])
 
 
+class LaGuidaFinale(Banco):
+    """(2.10.0) Dopo i moduli necessari la guida continua con i passi che restano, fino al collaudo superato."""
+
+    def finita_la_prima(self):
+        self.scegli("Una-frase-lunga-7", "Una-frase-lunga-7")
+        os.unlink(self.scelta)
+        self.parte()
+        self.coda()
+        self.installato("ingresso", "identita", "nucleo-tak", "portale")
+        self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "")
+
+    def lo_stato(self, **cose):
+        da = leggi_json(self.imp.p(*c.COMPLETAMENTO))["da"]
+        base = {"generato": 1, "controlli": [], "esiti": [], "controllati": da + 60, "backup_attivi": False, "chiave_backup": False,
+                "backup_solo_qui": False, "posta_impostata": False, "campanello": {"impostato": False},
+                "accesso_diretto": {"aperto": True}}
+        return dict(base, **cose), da
+
+    def test_su_un_server_gia_in_uso_non_compare(self):
+        self.assertIsNone(c.guida_finale(self.imp, {"generato": 1}))
+        c.scrivi_stato(self.imp)
+        self.assertIsNone(c.Servizio(self.imp).stato("anna")["finale"])
+
+    def test_parte_quando_la_prima_installazione_finisce(self):
+        self.finita_la_prima()
+        stato, _ = self.lo_stato()
+        self.assertEqual(set(c.guida_finale(self.imp, stato)["passi"].values()), {""})
+        c.scrivi_stato(self.imp)
+        visto = c.Servizio(self.imp).stato("anna")
+        self.assertIsNone(visto["guida"])
+        self.assertEqual(visto["finale"]["passi"]["collaudo"], "")
+
+    def test_il_codice_controllato_prima_che_ci_fosse_il_login_non_vale(self):
+        self.finita_la_prima()
+        ok = [{"id": "codice", "tipo": "ok"}]
+        stato, da = self.lo_stato(controlli=ok)
+        self.assertIn("codice", c.passi_riusciti(stato, da))
+        self.assertNotIn("codice", c.passi_riusciti(dict(stato, controllati=da - 60), da))
+
+    def test_un_collaudo_non_superato_non_basta(self):
+        self.finita_la_prima()
+        for codice, voluto in ((1, False), (0, True)):
+            stato, da = self.lo_stato(esiti=[{"modulo": "sistema", "azione": "collaudo", "codice": codice, "fine": 2 ** 40}])
+            self.assertEqual("collaudo" in c.passi_riusciti(stato, da), voluto)
+
+    def test_si_saltano_solo_i_facoltativi_e_alla_fine_la_carta_sparisce(self):
+        self.finita_la_prima()
+        s = c.Servizio(self.imp)
+        for passo, si_salta in c.PASSI_DA_COMPLETARE:
+            self.assertEqual(s.passo({"passo": passo, "come": "saltata"}, "anna")[0], 200 if si_salta else 409, passo)
+        for sbagliata in ({}, [], {"passo": "x", "come": "fatta"}, {"passo": "posta", "come": "boh"}, {"passo": ["posta"], "come": ""}):
+            self.assertEqual(s.passo(sbagliata, "anna")[0], 400, sbagliata)
+        stato, _ = self.lo_stato()
+        self.assertEqual([p for p, v in s.finale(stato)["passi"].items() if not v], ["codice", "collaudo", "accesso"])
+        fatto, _ = self.lo_stato(controlli=[{"id": "codice", "tipo": "ok"}], accesso_diretto={"aperto": False},
+                              esiti=[{"modulo": "sistema", "azione": "collaudo", "codice": 0, "fine": 2 ** 40}])
+        self.assertIsNone(s.finale(fatto))
+        self.assertIsNone(s.finale(stato), "un passo riuscito resta fatto: la carta non torna")
+
+    def test_senza_backup_non_si_chiedono_chiave_e_archivio(self):
+        self.finita_la_prima()
+        s = c.Servizio(self.imp)
+        s.passo({"passo": "backup", "come": "saltata"}, "anna")
+        passi = s.finale(self.lo_stato()[0])["passi"]
+        self.assertEqual((passi["chiave"], passi["archivio"]), ("saltata", "saltata"))
+        s.passo({"passo": "backup", "come": ""}, "anna")
+        self.assertEqual(s.finale(self.lo_stato()[0])["passi"]["chiave"], "")
+
+
 class Intorno(unittest.TestCase):
+    def test_installa_sh_controlla_i_nomi_prima_di_scrivere_l_impianto(self):
+        testo = self.leggi("installa.sh")
+        nomi = testo.index('collegamento.py" nomi --dominio "$dominio"')
+        self.assertLess(nomi, testo.index('cat > "$IMPIANTO" <<JSON'))
+        # interrotto prima della prima installazione, la volta dopo riprende: il segno si toglie solo alla fine
+        self.assertLess(testo.index('> "$DA_FINIRE"'), testo.index('" scegli-password --impianto'))
+        self.assertLess(testo.index('" prima-installazione --impianto'), testo.index('rm -f "$DA_FINIRE"'))
+
+    def test_installa_sh_si_ferma_sui_nomi_sbagliati(self):
+        """Il pezzo vero di installa.sh, con un controllo finto che va bene al terzo tentativo e un dominio corretto."""
+        testo = self.leggi("installa.sh")
+        pezzo = testo[testo.index("  chiedi_dominio() {"):testo.index("  until [ -f \"$QUI/profili/$profilo.json\" ]")]
+        with tempfile.TemporaryDirectory() as t:
+            prologo = ("set -euo pipefail\nQUI=.\nSENZA_DOMANDE=\ndominio=\ndici() { echo \"$*\"; }\n"
+                       "python3() { echo \"$4\" >> " + t + "/chiesti; [ \"$(wc -l < " + t + "/chiesti)\" -ge 3 ]; }\n")
+            r = subprocess.run(["bash", "-c", prologo + pezzo + '\necho "esito:$dominio"'], capture_output=True, text=True,
+                               input="non valido\nsbagliato.it\n\ncambia\ngiusto.it\n\n")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout.strip().split("\n")[-1], "esito:giusto.it")
+            with open(os.path.join(t, "chiesti")) as f:
+                self.assertEqual(f.read().split(), ["sbagliato.it", "sbagliato.it", "giusto.it"])
+            r = subprocess.run(["bash", "-c", "set -euo pipefail\nQUI=.\nSENZA_DOMANDE=\ndominio=\ndici() { echo \"$*\"; }\n"
+                                "python3() { return 1; }\n" + pezzo + '\necho "esito:$dominio"'], capture_output=True, text=True,
+                               input="a.it\nsalta\n\n")
+            self.assertEqual((r.returncode, r.stdout.strip().split("\n")[-1]), (0, "esito:a.it"), r.stderr)
+
     def leggi(self, *percorso):
         with open(os.path.join(RADICE, *percorso), encoding="utf-8") as f:
             return f.read()
 
     def test_installa_sh_la_fa_partire_solo_su_un_server_nuovo(self):
         testo = self.leggi("installa.sh")
-        nuovo, comando = testo.index("  NUOVO=1\n"), testo.index('takit_console.py" prima-installazione --impianto')
+        nuovo, comando = testo.index("\n  NUOVO=1\n"), testo.index('takit_console.py" prima-installazione --impianto')
         # (4/12/2026) la password di akadmin la chiede il terminale, prima che l'installazione automatica parta
         scelta = testo.index('takit_console.py" scegli-password --impianto "$IMPIANTO" \\\n')
         self.assertLess(testo.index("systemctl enable --now $(cat"), scelta)
@@ -453,10 +591,23 @@ class Intorno(unittest.TestCase):
         self.assertIn('  dici "== Prima installazione"\n  python3 "$QUI/console/takit_console.py" prima-installazione', testo)
         self.assertIn("Ingresso e Login si stanno già installando automaticamente", testo)
 
+    def test_installa_sh_chiede_se_c_e_un_backup_da_ripristinare(self):
+        """La domanda viene prima di installare qualunque modulo, e con il ripristino la password di akadmin non si chiede."""
+        testo = self.leggi("installa.sh")
+        pezzo = testo[testo.index('  if [ -z "$SENZA_DOMANDE" ]; then\n    risposta=""'):testo.index("\n  NUOVO=1\n")]
+        for scritte, voluto in (("\n", ""), ("no\n", ""), ("sì\n", "1"), ("SI\n", "1"), ("forse\ns\n", "1")):
+            r = subprocess.run(["bash", "-c", "set -euo pipefail\ndici() { echo \"$*\"; }\nSENZA_DOMANDE=\nRIPRISTINO=\n"
+                                + pezzo + '\necho "esito:$RIPRISTINO"'], input=scritte, capture_output=True, text=True)
+            self.assertEqual((r.returncode, r.stdout.strip().split("\n")[-1]), (0, "esito:" + voluto), (scritte, r.stderr))
+        ripristino = testo.index("prima-installazione --ripristino --impianto")
+        self.assertLess(ripristino, testo.index('elif [ -n "$NUOVO" ]; then\n  if [ -z "$SENZA_DOMANDE" ]; then'))
+        self.assertLess(testo.index('[ -n "$NUOVO" ] && [ -n "$RIPRISTINO" ]'), ripristino)
+        self.assertLess(ripristino, testo.index('" scegli-password --impianto'))
+
     def test_la_pagina_dice_a_che_punto_e_e_da_chi(self):
         pagina = self.leggi("console", "pagina.html")
         for atteso in ('u==="takit-prima-installazione"?"la prima installazione"', "function cartaGuida(daAvere){",
-                       "if(stato.guida&&!stato.errori.length)p.append(cartaGuida(daAvere));",
+                       "if(stato.guida&&!stato.errori.length)p.append(stato.guida.ripristino?cartaRipristino(daAvere):cartaGuida(daAvere));",
                        "All'amministratore servono solo i dati qui sotto: si possono inserire subito, uno dopo l'altro, anche mentre l'installazione procede.",
                        "Impostata nel terminale durante l'installazione.", "/console/takit_console.py scegli-password --impianto ",
                        "Richiesta registrata: verrà applicata al termine dell'installazione in corso.",
@@ -466,8 +617,8 @@ class Intorno(unittest.TestCase):
                        "Quello che fa la console"):
             self.assertIn(atteso, pagina)
         # la guida viene prima delle cose da fare, e i suoi pulsanti non aspettano che la console sia libera
-        self.assertLess(pagina.index("p.append(cartaGuida(daAvere));"), pagina.index('z.id="da-fare"'))
-        guida = pagina[pagina.index("function cartaGuida(daAvere){"):pagina.index("function cartaPacchetto(m){")]
+        self.assertLess(pagina.index(":cartaGuida(daAvere));"), pagina.index('z.id="da-fare"'))
+        guida = pagina[pagina.index("function cartaGuida(daAvere){"):pagina.index("function cartaRipristino(daAvere){")]
         self.assertNotIn("fermi()", guida)
         self.assertNotIn("pulsante(", guida)
 
