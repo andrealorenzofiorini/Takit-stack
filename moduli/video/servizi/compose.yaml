@@ -1,0 +1,40 @@
+# Video dei droni: MediaMTX, nell'immagine ufficiale del progetto (la variante con ffmpeg, che serve al video di prova).
+#
+# Usa la rete del server, come l'ingresso, per una ragione di sicurezza: la lettura dei video e' permessa solo a chi
+# arriva da 127.0.0.1, cioe' all'ingresso, che prima ha chiesto a ICARO se la persona puo' vedere i droni. Con le porte
+# pubblicate da Docker alcune richieste da internet arriverebbero con l'indirizzo della rete interna, e non si
+# distinguerebbero da quelle dell'ingresso.
+#   - aperte a tutti: 1935 (RTMP) e 8554 (RTSP), dove si trasmette con nome e password di un drone; 8189 (UDP e TCP),
+#     le immagini in WebRTC per chi ha gia' avuto il permesso;
+#   - solo su questo server: 19600 (HLS), 19601 (WebRTC), 19602 (misure, in sola lettura).
+# Impostazioni in <dati>/video/impostazioni, scritte da servizi/video.py: MediaMTX le rilegge da solo quando cambiano.
+# Gira senza privilegi, non scrive sul disco e non registra i video.
+
+# Un limite ai registri: senza, Docker li tiene per sempre e prima o poi riempiono il disco.
+x-registro: &registro
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+
+services:
+  video:
+    logging: *registro
+    image: docker.io/bluenviron/mediamtx:${VIDEO_VERSIONE:?}-ffmpeg
+    restart: unless-stopped
+    network_mode: host
+    command: ["/impostazioni/mediamtx.yml"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    init: true
+    environment:
+      TZ: Europe/Rome
+    volumes:
+      - ${TAKIT_DATI:?}/video/impostazioni:/impostazioni:ro
+    tmpfs:
+      - /tmp

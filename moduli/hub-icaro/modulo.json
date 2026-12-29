@@ -1,5 +1,5 @@
 {
-  "formato": 18,
+  "formato": 20,
   "id": "hub-icaro",
   "nome": "Hub di ICARO",
   "icona": "telefono",
@@ -19,7 +19,11 @@
   "pagina": {"nome": "Apri ICARO", "sottodominio": "icaro",
              "altre": [{"nome": "Apri la gestione di ICARO", "percorso": "/hub-admin.html"}]},
   "indirizzi": [
-    {"tipo": "sottodominio", "valore": "icaro", "accesso": "pubblico", "porta_locale": 19540}
+    {"tipo": "sottodominio", "valore": "icaro", "accesso": "pubblico", "porta_locale": 19540,
+     "percorsi": [
+       {"percorso": "/video/hls/*", "modulo": "video", "porta": 19600, "permesso": "/api/droni/accesso", "argomento": "flusso"},
+       {"percorso": "/video/webrtc/*", "modulo": "video", "porta": 19601, "permesso": "/api/droni/accesso", "argomento": "flusso"}
+     ]}
   ],
   "segreti": ["HUB_ICARO_DB_PASSWORD", "IDENTITA_TOKEN_GESTIONE", "HUB_ICARO_REGISTRO_UTENTE", "HUB_ICARO_REGISTRO_TOKEN"],
   "segreti_forniti": ["HUB_ICARO_REGISTRO_UTENTE", "HUB_ICARO_REGISTRO_TOKEN"],

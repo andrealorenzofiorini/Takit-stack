@@ -3,7 +3,7 @@
 Ogni modulo ha una cartella `moduli/<nome>/` con dentro una scheda, `modulo.json`. La scheda è il contratto tra
 il modulo e il resto dello stack: chi la legge sa cosa aspettarsi senza aprire il codice del modulo.
 
-I formati sono undici e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
+I formati sono venti e valgono tutti. Il formato 1 è la scheda di base: tutte le voci della tabella sono
 obbligatorie; un elenco può essere vuoto. Il formato 2 aggiunge due voci facoltative, `azioni` e `pagina`,
 descritte più sotto. Il formato 3 aggiunge le voci che servono a una macchina: come si misura il modulo, dove
 stanno i suoi dati, quali servizi accende. Il formato 4 permette a un pulsante di chiedere qualcosa
@@ -27,7 +27,8 @@ un account (`registrazione`). Il formato 17 permette a un campo `canali` di un p
 prendere le sue versioni da un registro privato di immagini (`versione.novita.registro`) e a un modulo con Docker di
 avere un file che toglie quello che ha messo fuori dai suoi contenitori, quando lo si disinstalla (`servizi.togli`). Il
 formato 19 permette a un pulsante di avere una scorciatoia (`scorciatoia`): sul telefono è una tessera in cima alla
-pagina del modulo. Ogni formato tiene tutto
+pagina del modulo. Il formato 20 permette a una pagina di far servire alcuni suoi percorsi da un altro modulo
+(`percorsi`). Ogni formato tiene tutto
 quello dei precedenti. Una
 scheda vecchia non va riscritta: si passa al formato successivo solo quando servono le sue voci.
 
@@ -37,7 +38,7 @@ Per la guida passo passo vedi [aggiungere-un-modulo.md](aggiungere-un-modulo.md)
 
 | Voce | Cosa contiene |
 |---|---|
-| `formato` | Un numero da `1` a `11` |
+| `formato` | Un numero da `1` a `20` |
 | `id` | Il nome del modulo: lettere minuscole, cifre, trattini. Uguale al nome della cartella |
 | `nome` | Il nome che si legge nella console |
 | `descrizione` | Una o due frasi, in parole semplici, scritte come dice `docs/testi.md` |
@@ -415,6 +416,21 @@ stanno sotto "Altre azioni". Al massimo quattro per modulo: sono i pulsanti che 
 Non vanno date a un pulsante che fa qualcosa di pesante senza chiedere conferma (in una tessera si preme facilmente).
 Sul computer non cambia niente. Se due pulsanti si vedono uno alla volta (della sorveglianza "Sospendi gli avvisi" e
 "Riattiva gli avvisi"), contano tutti e due. Oggi: TAK Server, Backup, Sistema e Sorveglianza.
+
+### I percorsi di una pagina serviti da un altro modulo (formato 20)
+
+Su un indirizzo di tipo `sottodominio` con accesso `pubblico` (una pagina che ha il suo login) e la sua `porta_locale`,
+**`"percorsi": [{"percorso": "/video/hls/*", "modulo": "video", "porta": 19600, "permesso": "/api/droni/accesso", "argomento": "flusso"}]`** (da 1 a 8
+voci) manda quel percorso alla porta di un altro modulo, se è installato. Prima di **ogni** richiesta l'ingresso chiede
+alla pagina, al percorso `permesso` e con il cookie di chi arriva, se la persona può: passa solo con una risposta 2xx.
+La domanda dice anche quale flusso: per `/video/hls/live/drone1/index.m3u8` chiede `/api/droni/accesso?flusso=live/drone1`.
+Il flusso sono sempre due pezzi, seguiti da un file; un indirizzo scritto in un altro modo riceve 404.
+Una risposta diversa, una pagina spenta o che non conosce quella domanda tengono chiuso. All'altro modulo arrivano gli
+indirizzi senza il prefisso, e non arrivano né il cookie né credenziali. Lo dichiara la scheda della pagina, non quella
+dell'altro modulo: nessuno può aggiungere percorsi alla pagina di un altro. Oggi: i video dei droni sotto ICARO.
+
+Chi usa questa voce deve controllare che al percorso `permesso` la pagina risponda davvero 401 o 403 a chi non è entrato
+(per i video: `moduli/video/servizi/guardia.sh`).
 
 ### I canali scelti da un elenco, e ricordati (formato 17)
 

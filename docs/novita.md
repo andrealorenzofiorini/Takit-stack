@@ -11,6 +11,26 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.11.0 (29/12/2026)
+
+- Nuovo modulo aggiuntivo **Video dei droni (MediaMTX)**: il video in diretta di un drone nel pannello DRONI di ICARO Web.
+  - Richiede l'Hub di ICARO, dalla versione 0.3.6 (la prima con il pannello DRONI). Nel DNS non serve nulla di nuovo.
+  - Vanno aperte nel firewall del fornitore del server le porte 1935 e 8554 (TCP) e 8189 (UDP e TCP).
+  - "Crea l'indirizzo per un drone" prepara il foglio per il pilota. Ogni drone ha la sua password e trasmette solo nel
+    suo flusso. Il video e la password viaggiano senza cifratura fino al server.
+  - I video si guardano solo da ICARO: a ogni richiesta si chiede a ICARO se la persona può vedere proprio quel video. Se
+    ICARO lasciasse aperto quel controllo il modulo non si installa, e la sorveglianza lo segnala.
+  - Si apre solo un video che è nel pannello DRONI: un drone che non manda la posizione al TAK Server va aggiunto a mano,
+    con il pulsante + e il nome del flusso.
+  - Il flusso live/prova è un video di prova sempre disponibile, per verificare tutto senza un drone. Va aggiunto al
+    pannello come gli altri.
+  - Nessun video viene registrato sul server. Senza copertura dati dove si trova il pilota il video non parte.
+- Schede dei moduli, formato 20: una pagina può far servire alcuni percorsi da un altro modulo, dopo il suo permesso.
+- Hub di ICARO: il lavoratore può usare fino a 4 GB di memoria. Dalla 0.3.6 servono per preparare di notte le zone UAS,
+  che con il limite di prima restano vuote. Non entrano nei backup.
+- Con l'aggiornamento riparte la console e si reinstalla automaticamente l'Hub di ICARO, se installato: per qualche minuto
+  ICARO Web può non rispondere. Il TAK Server non riparte.
+
 ## 2.10.0 (29/12/2026)
 
 - Installazione guidata fino alla fine. Il comando nel terminale resta uno solo:
