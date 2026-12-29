@@ -197,7 +197,7 @@ class SchedaEPagina(unittest.TestCase):
 
     def test_la_pagina_lo_dice_finche_non_e_impostato(self):
         t = self.pagina
-        self.assertIn('if(!stato.campanello.impostato)cose.push({tipo:"avviso",titolo:"Allarme esterno non configurato",', t)
+        self.assertIn('if(!stato.campanello.impostato)cose.push({passo:"allarme",tipo:"avviso",titolo:"Allarme esterno non configurato",', t)
         self.assertIn('azione:{nome:"Apri Sorveglianza",vai:"sorveglianza"}});', t)
         self.assertIn('else if(stato.campanello.ultimo==="non raggiunto")cose.push({tipo:"avviso",titolo:"Allarme esterno non raggiungibile",', t)
         # "Prova" e "Togli" si vedono solo quando e' impostato

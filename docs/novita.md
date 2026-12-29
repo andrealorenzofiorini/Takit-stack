@@ -11,6 +11,18 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.10.0 (29/12/2026)
+
+- Installazione guidata fino alla fine. Il comando nel terminale resta uno solo:
+  - `installa.sh` controlla che i nomi del dominio portino al server e, se sono sbagliati, si ferma e indica i record da
+    creare; poi elenca le porte da aprire nel firewall del fornitore;
+  - se viene interrotto a metà, rilanciandolo riprende da dove era rimasto;
+  - installati i moduli necessari, il Riepilogo mostra "Completare l'installazione": codice dal telefono, email, backup con
+    chiave e archivio esterno, allarme esterno, moduli aggiuntivi, un telefono di prova, collaudo, accesso diretto. I passi
+    facoltativi si possono saltare.
+- Sui server già installati la guida non compare e non cambia nulla.
+- Con l'aggiornamento riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
+
 ## 2.9.1 (29/12/2026)
 
 - Corretto il ripristino di un backup su un server appena installato: il login si installava automaticamente con segreti

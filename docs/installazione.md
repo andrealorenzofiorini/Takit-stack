@@ -1,6 +1,6 @@
 # Installare takit-stack
 
-Guida scritta il 4/12/2026 e aggiornata alla versione 2.9.1. Descrive la procedura seguita sul server di prova;
+Guida scritta il 4/12/2026 e aggiornata alla versione 2.10.0. Descrive la procedura seguita sul server di prova;
 **non è ancora stata seguita da una persona diversa da chi ha scritto lo stack**: se un passo non corrisponde a quanto
 si vede, è la guida che va corretta.
 
@@ -36,7 +36,10 @@ sudo bash /opt/takit-stack/installa.sh
 `installa.sh` pone tre domande e richiede due password. Durante la digitazione di una password non compare nulla: è
 normale.
 
-1. **Dominio di questo server**: il nome preparato sopra (`tak.esempio.it`).
+1. **Dominio di questo server**: il nome preparato sopra (`tak.esempio.it`). Il comando controlla subito che i nomi portino
+   a questo server; se qualcosa non va si ferma e indica i record da creare. Correggerli e premere Invio per ricontrollare
+   (`cambia` per scrivere un altro dominio, `salta` per proseguire comunque, per esempio dietro un relay). Poi elenca le
+   porte da aprire nel firewall del fornitore e attende Invio: da lì non le può verificare.
 2. **Profilo**: `centrale` (premere Invio).
 3. **Ripristinare un backup di un server precedente?** `no` (premere Invio) per un server nuovo. Rispondere `sì` solo se
    il server ne sostituisce un altro con lo stesso dominio e se ne possiede un backup: in quel caso la password di
@@ -56,7 +59,8 @@ collegamento a internet della macchina: se segnala che dall'esterno non è raggi
 Da questo momento **Ingresso e Login si installano automaticamente**, uno dopo l'altro: non occorre attenderli nel
 terminale.
 
-Il comando si può eseguire di nuovo senza rischi: non modifica ciò che è già presente.
+Il comando si può eseguire di nuovo senza rischi: non modifica ciò che è già presente. Se era stato interrotto prima di
+avviare l'installazione automatica, riprende da lì.
 
 ## 2. Il primo accesso
 
@@ -96,7 +100,11 @@ Non c'è alcun pulsante "Installa" da premere. Se un'installazione non riesce, l
 automaticamente**: la carta lo segnala in rosso. Aprire la pagina di quel modulo, leggere l'ultima operazione e
 premere **Installa**: quando riesce, le installazioni successive riprendono automaticamente.
 
-Quando tutti i moduli sono installati la carta scompare. Sistema, Sorveglianza e Accesso al server sono già presenti:
+Quando tutti i moduli sono installati la carta lascia il posto a **"Completare l'installazione"**, con i passi che restano,
+in ordine: codice dal telefono per gli amministratori, email, backup, chiave dei backup, archivio esterno, allarme esterno,
+moduli aggiuntivi, un telefono di prova, collaudo, disattivazione dell'accesso diretto. La console segna da sola quelli
+riusciti. Quelli facoltativi si possono saltare; codice, collaudo e accesso diretto no. Al termine la carta scompare. I
+paragrafi 4 e 5 spiegano gli stessi passi. Sistema, Sorveglianza e Accesso al server sono già presenti:
 li installa `installa.sh`.
 
 Il login non resta mai accessibile a chiunque: finché `akadmin` non ha ricevuto la password impostata, ne ha una

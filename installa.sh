@@ -21,6 +21,7 @@ QUI=$(cd "$(dirname "$0")" && pwd)
 ETC=/etc/takit-stack
 VAR=/var/lib/takit-stack
 IMPIANTO=$ETC/impianto.json
+DA_FINIRE=$ETC/installazione-da-finire    # c'e' finche' un server nuovo non ha avviato la prima installazione
 UTENTE=takit-console
 
 dici()   { printf '%s\n' "$*"; }
@@ -62,6 +63,12 @@ fatto "utente $UTENTE e cartelle pronti"
 dici "== Il file dell'impianto"
 if [ -f "$IMPIANTO" ]; then
   fatto "già presente, non modificato: $IMPIANTO"
+  # (2.10.0) questo comando era stato interrotto prima di avviare la prima installazione: si riprende da li'
+  if [ -f "$DA_FINIRE" ]; then
+    dici "  ! l'installazione precedente è stata interrotta: riprende da qui"
+    RIPRISTINO=$(cat "$DA_FINIRE")
+    NUOVO=1
+  fi
 else
   dominio=""
   profilo=""
@@ -83,9 +90,30 @@ else
       *) errore "TAKIT_CERTIFICATI deve valere pubblici o interni" ;;
     esac
   fi
-  until printf '%s' "$dominio" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'; do
-    read -r -p "  Dominio di questo server (per esempio tak.example.org): " dominio
-  done
+  chiedi_dominio() {
+    dominio=""
+    until printf '%s' "$dominio" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'; do
+      read -r -p "  Dominio di questo server (per esempio tak.example.org): " dominio
+    done
+  }
+  if [ -z "$SENZA_DOMANDE" ]; then
+    chiedi_dominio
+    # (2.10.0) I nomi si controllano qui: se non portano a questo server l'ingresso non ottiene i certificati, e il
+    # problema si vedrebbe solo piu' tardi, a installazione avviata.
+    until python3 "$QUI/strumenti/collegamento.py" nomi --dominio "$dominio"; do
+      read -r -p "  Invio per ricontrollare, \"cambia\" per un altro dominio, \"salta\" per proseguire comunque: " risposta
+      case "$risposta" in
+        salta) dici "  ! nomi non verificati: senza, i certificati non arrivano e le pagine non si aprono"; break ;;
+        cambia) chiedi_dominio ;;
+      esac
+    done
+    dici "== Porte"
+    dici "  Se il fornitore del server ha un firewall (per esempio Hetzner), aprire in ingresso, protocollo TCP:"
+    dici "      80, 443, 8089, 8443, 8446   da qualunque indirizzo"
+    dici "      19392 e 22                  preferibilmente solo dal proprio indirizzo"
+    dici "  Da qui non si possono verificare: la prova è un telefono che si collega, uno degli ultimi passi della guida."
+    read -r -p "  Invio quando sono aperte: " risposta
+  fi
   until [ -f "$QUI/profili/$profilo.json" ]; do
     read -r -p "  Profilo (centrale o campo) [centrale]: " profilo
     profilo=${profilo:-centrale}
@@ -122,6 +150,7 @@ $certificati
 JSON
   chown root:"$UTENTE" "$IMPIANTO"
   chmod 0640 "$IMPIANTO"
+  printf '%s' "$RIPRISTINO" > "$DA_FINIRE"
   fatto "scritto $IMPIANTO"
 fi
 [ -f "$ETC/segreti.env" ] || install -m 0600 -o root -g root /dev/null "$ETC/segreti.env"
@@ -162,6 +191,7 @@ elif [ -n "$NUOVO" ]; then
   dici "== Prima installazione"
   python3 "$QUI/console/takit_console.py" prima-installazione --impianto "$IMPIANTO" || true
 fi
+rm -f "$DA_FINIRE"
 
 # Un server nuovo ha subito la sua memoria di scambio (decisione del 18/11/2026). Se non riesce non e' un motivo
 # per fermare l'installazione: resta il pulsante "Crea la memoria di scambio" nella pagina della console.
@@ -204,7 +234,7 @@ if [ -n "$RIPRISTINO" ]; then
   dici "  Al termine si accede con gli utenti e le password del backup; poi disattivare l'accesso diretto dal Riepilogo."
 elif [ -n "$NUOVO" ]; then
   dici "  Ingresso e Login si stanno già installando automaticamente. Il Riepilogo contiene la guida, che richiede"
-  dici "  il pacchetto del TAK Server e i dati dei certificati; il resto prosegue automaticamente."
+  dici "  il pacchetto del TAK Server e i dati dei certificati; poi accompagna passo per passo fino al collaudo."
   dici "  Nel login e nella console si accede come akadmin, con la password impostata qui sopra."
   dici "  Quando il login funziona, disattivare l'accesso diretto dal Riepilogo."
 else
