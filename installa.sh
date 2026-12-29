@@ -12,6 +12,7 @@
 #
 # Senza domande (solo per la prova automatica di installazione da zero, mai su un server in uso):
 #   TAKIT_SENZA_DOMANDE=1 TAKIT_DOMINIO=prova.test TAKIT_PROFILO=centrale TAKIT_CERTIFICATI=interni bash installa.sh
+# Con TAKIT_RIPRISTINO=1 il server attende il ripristino di un backup e non installa nessun modulo.
 # Non chiede niente, non apre il secondo accesso (la prova non usa la pagina) e, con TAKIT_CERTIFICATI=interni,
 # l'ingresso si firma i certificati da solo: quel nome non esiste su internet.
 set -euo pipefail
@@ -29,8 +30,9 @@ errore() { printf 'ERRORE: %s\n' "$*" >&2; exit 1; }
 umask 022    # i permessi li decide ogni comando: non devono dipendere da come e' impostato il terminale
 [ "$(id -u)" -eq 0 ] || errore "va eseguito come amministratore: sudo bash $0"
 SENZA_DOMANDE=${TAKIT_SENZA_DOMANDE:-}
+RIPRISTINO=""            # diventa 1 se sul server nuovo va ripristinato un backup
 NUOVO=""                 # diventa 1 se questo comando scrive il file dell'impianto: il server e' nuovo
-[ -t 0 ] || [ -n "$SENZA_DOMANDE" ] || errore "va eseguito da un terminale: pone due domande e richiede due password"
+[ -t 0 ] || [ -n "$SENZA_DOMANDE" ] || errore "va eseguito da un terminale: pone alcune domande e richiede le password"
 [ -f "$QUI/console/takit_console.py" ] || errore "console non trovata accanto a questo file"
 
 dici "== Programmi necessari"
@@ -70,6 +72,11 @@ else
     printf '%s' "$dominio" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' \
       || errore "senza domande serve TAKIT_DOMINIO, nel formato di un dominio (per esempio prova.test)"
     [ -f "$QUI/profili/$profilo.json" ] || errore "il profilo $profilo non esiste"
+    case "${TAKIT_RIPRISTINO:-}" in
+      ""|0) ;;
+      1) RIPRISTINO=1 ;;
+      *) errore "TAKIT_RIPRISTINO deve valere 1, oppure non esserci" ;;
+    esac
     case "${TAKIT_CERTIFICATI:-pubblici}" in
       pubblici) ;;
       interni) certificati='  "certificati": "interni",' ;;
@@ -83,6 +90,19 @@ else
     read -r -p "  Profilo (centrale o campo) [centrale]: " profilo
     profilo=${profilo:-centrale}
   done
+  # (2.9.1) Da rispondere prima di installare qualunque modulo: il login appena installato ha segreti nuovi, e un
+  # backup con segreti diversi non si puo' piu' ripristinare.
+  if [ -z "$SENZA_DOMANDE" ]; then
+    risposta=""
+    until [ -n "$risposta" ]; do
+      read -r -p "  Ripristinare su questo server un backup di un server precedente? (sì o no) [no]: " risposta
+      case "${risposta:-no}" in
+        s|S|si|SI|Si|sì|Sì|SÌ) risposta=si; RIPRISTINO=1 ;;
+        n|N|no|NO|No) risposta=no ;;
+        *) dici "  ! rispondere sì oppure no"; risposta="" ;;
+      esac
+    done
+  fi
   NUOVO=1
   cat > "$IMPIANTO" <<JSON
 {
@@ -127,7 +147,12 @@ fatto "console, sorveglianza, backup e operazioni notturne installati"
 # password del primo amministratore del login: scritta due volte, non si vede, e sul server ne resta solo l'impronta.
 # La riceve akadmin quando il login si installa. Se non viene scelta l'installazione va avanti lo stesso: akadmin
 # resta con una password provvisoria che nessuno conosce, e il Riepilogo della console dice come sceglierla dopo.
-if [ -n "$NUOVO" ]; then
+# (2.9.1) Se invece va ripristinato un backup non parte niente e la password di akadmin non si chiede: utenti e
+# password tornano dal backup, e i moduli li installa il ripristino.
+if [ -n "$NUOVO" ] && [ -n "$RIPRISTINO" ]; then
+  dici "== Ripristino di un backup"
+  python3 "$QUI/console/takit_console.py" prima-installazione --ripristino --impianto "$IMPIANTO"
+elif [ -n "$NUOVO" ]; then
   if [ -z "$SENZA_DOMANDE" ]; then
     python3 "$QUI/console/takit_console.py" scegli-password --impianto "$IMPIANTO" \
       || dici "  ! password di akadmin non impostata: si può impostare in seguito, il Riepilogo della console indica come"
@@ -173,7 +198,11 @@ dici "== In breve"
 dici "✔ Console installata. Aprirla nel browser: https://${indirizzo:-INDIRIZZO-DEL-SERVER}:19392/"
 dici "! L'avviso del browser sul certificato è previsto. Accedere con la password appena impostata."
 dici "! Con il firewall di Hetzner, aprire lì la porta 19392 (preferibilmente solo per il proprio indirizzo)."
-if [ -n "$NUOVO" ]; then
+if [ -n "$RIPRISTINO" ]; then
+  dici "  Nessun modulo è stato installato: il Riepilogo contiene i passi per ripristinare il backup. Servono il backup"
+  dici "  (o i dati dell'archivio esterno), la chiave dei backup e lo stesso pacchetto del TAK Server di prima."
+  dici "  Al termine si accede con gli utenti e le password del backup; poi disattivare l'accesso diretto dal Riepilogo."
+elif [ -n "$NUOVO" ]; then
   dici "  Ingresso e Login si stanno già installando automaticamente. Il Riepilogo contiene la guida, che richiede"
   dici "  il pacchetto del TAK Server e i dati dei certificati; il resto prosegue automaticamente."
   dici "  Nel login e nella console si accede come akadmin, con la password impostata qui sopra."

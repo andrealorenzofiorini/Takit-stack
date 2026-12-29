@@ -86,8 +86,8 @@ class InstallazioneSenzaDomande(unittest.TestCase):
         inizio = self.testo.index('  dominio=""\n')
         fine = self.testo.index("  cat > \"$IMPIANTO\" <<JSON")
         pezzo = ("set -euo pipefail\nerrore() { echo \"ERRORE: $*\" >&2; exit 1; }\nQUI=%s\n"
-                 "SENZA_DOMANDE=${TAKIT_SENZA_DOMANDE:-}\n" % RADICE
-                 + self.testo[inizio:fine] + '\necho "$dominio|$profilo|$certificati"\n')
+                 "SENZA_DOMANDE=${TAKIT_SENZA_DOMANDE:-}\nRIPRISTINO=\n" % RADICE
+                 + self.testo[inizio:fine] + '\necho "$dominio|$profilo|$certificati"\necho "ripristino:$RIPRISTINO" >&2\n')
 
         def lancia(**ambiente):
             return subprocess.run(["bash", "-c", pezzo], capture_output=True, text=True, stdin=subprocess.DEVNULL,
@@ -103,6 +103,10 @@ class InstallazioneSenzaDomande(unittest.TestCase):
         self.assertIn("il profilo inventato non esiste", r.stderr)
         r = lancia(TAKIT_DOMINIO="prova.test", TAKIT_CERTIFICATI="finti")
         self.assertIn("pubblici o interni", r.stderr)
+        r = lancia(TAKIT_DOMINIO="prova.test", TAKIT_RIPRISTINO="1")
+        self.assertEqual((r.returncode, r.stderr.strip()), (0, "ripristino:1"))
+        r = lancia(TAKIT_DOMINIO="prova.test", TAKIT_RIPRISTINO="forse")
+        self.assertIn("TAKIT_RIPRISTINO deve valere 1", r.stderr)
 
     def test_docker_si_installa_solo_se_manca(self):
         self.assertIn("if docker compose version >/dev/null 2>&1 && docker buildx version >/dev/null 2>&1; then", self.testo)
