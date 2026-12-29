@@ -1,0 +1,37 @@
+{
+  "formato": 15,
+  "id": "voce",
+  "nome": "Voce (Mumble)",
+  "icona": "telefono",
+  "descrizione": "Un server Mumble per parlare a gruppi dal telefono, tenendo premuto un tasto, come con una radio. Si entra con l'account del portale e si parla nei canali TAK assegnati. La voce passa da internet: dove non c'è copertura dati non funziona, e non sostituisce le radio.",
+  "tipo": "servizio",
+  "stato": "in-lavorazione",
+  "origine": {"progetto": "Mumble", "indirizzo": "https://github.com/mumble-voip/mumble", "licenza": "BSD-3-Clause", "uso": "immagine-ufficiale"},
+  "richiede": ["ingresso", "identita", "nucleo-tak"],
+  "offre": [],
+  "usa": ["https", "ldap", "tak-api"],
+  "usa_se_presente": [],
+  "indirizzi": [
+    {"tipo": "porta", "valore": 64738, "accesso": "login"}
+  ],
+  "x-nota-porta": "La porta serve in TCP e in UDP. Con il solo TCP la voce passa lo stesso, con più ritardo: è quello che succede dietro un relay, che inoltra solo il TCP. Si entra con il certificato TAK personale o con nome utente e password del login.",
+  "segreti": ["VOCE_COMANDI_PASSWORD", "VOCE_AMMINISTRATORE_PASSWORD", "LDAP_SERVIZIO_PASSWORD", "TAK_SERVIZI_PASSWORD"],
+  "dati": [
+    {"nome": "canali", "tipo": "cartella", "percorso": "dati", "nota": "L'ultimo canale di ogni persona. Canali e permessi si rifanno da soli dal login. La voce non viene mai registrata."}
+  ],
+  "controllo": {"tipo": "tcp", "bersaglio": "64738", "porta": 64738, "in_piu": "servizi/guardia.sh"},
+  "versione": {"variabile": "VOCE_VERSIONE", "provata": "1.5.939", "novita": {"github": "mumble-voip/mumble", "togli": "v"}, "prova": {"file": "prova/prova-versione.sh", "minuti": 3}},
+  "servizi": {"file": "servizi/compose.yaml", "prepara": "servizi/prepara.sh", "dopo": "servizi/dopo.sh"},
+  "azioni": [
+    {"id": "controlla", "collaudo": true, "evidenza": true, "nome": "Controlla la voce",
+     "descrizione": "Verifica il certificato e il collegamento con il login, prova che chi non ha un account non entra ed elenca i canali con le persone collegate. Non modifica nulla.",
+     "file": "azioni/controlla.sh", "argomenti": []},
+    {"id": "istruzioni", "nome": "Scarica le istruzioni per i telefoni",
+     "descrizione": "Prepara il foglio con indirizzo, porta e i passi da seguire nelle app. Non contiene password: ognuno entra con il proprio account del portale.",
+     "file": "azioni/istruzioni.sh", "argomenti": [],
+     "consegna": {"nome": "voce-{dominio}.txt", "descrizione": "Indirizzo, porta e istruzioni per le app della voce.", "minuti": 30}},
+    {"id": "certificato", "nome": "Aggiorna il certificato della voce", "ogni_notte": true,
+     "descrizione": "Prende dall'ingresso il certificato pubblico più recente e lo fa leggere al server della voce, senza scollegare nessuno. Lo stack lo esegue anche automaticamente ogni notte.",
+     "file": "azioni/certificato.sh", "argomenti": []}
+  ]
+}
