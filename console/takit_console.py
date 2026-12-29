@@ -90,7 +90,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.9.0"
+VERSIONE = "2.9.1"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -1650,12 +1650,13 @@ def che_cosa_aspetta(imp: Impianto, mid: str, m: dict) -> List[str]:
 
 def prima_installazione(imp: Impianto) -> Optional[dict]:
     """A che punto e' la prima installazione automatica, per il Riepilogo: None se non e' (o non e' piu') in corso;
+    {"ripristino": True} su un server nuovo che aspetta un backup (2.9.1: non si installa niente da solo);
     {"aspetta": modulo, "serve": [...]} dove serve chi amministra, {"fermo": modulo} dove un'installazione non e'
     riuscita, {} mentre va avanti da sola."""
     stato = leggi_json(imp.p(*PRIMA_INSTALLAZIONE))
     if not isinstance(stato, dict) or not stato.get("attiva"):
         return None
-    return {k: stato[k] for k in ("aspetta", "serve", "fermo", "manca_password") if stato.get(k)}
+    return {k: stato[k] for k in ("ripristino", "aspetta", "serve", "fermo", "manca_password") if stato.get(k)}
 
 
 def avanti_con_la_prima_installazione(imp: Impianto) -> str:
@@ -1669,6 +1670,12 @@ def avanti_con_la_prima_installazione(imp: Impianto) -> str:
     if s.errori:
         return ""
     mancano = necessari_da_installare(imp, s)
+    if stato.get("ripristino"):
+        # (2.9.1) i moduli li installa "Ripristina un backup", con i segreti del backup: installarli prima, con segreti
+        # nuovi, lo renderebbe impossibile. Il segno lo toglie il ripristino riuscito, o qui se i moduli ci sono tutti
+        if not mancano:
+            togli(percorso)
+        return ""
     nuovo = {"attiva": True, "da": stato.get("da") or int(time.time())}
     riprovata = int(stato.get("riprovata") or 0)
     if riprovata:
@@ -1764,15 +1771,27 @@ def cmd_scegli_password(imp: Impianto, chiedi=None, da_file: str = "") -> int:
     return 0
 
 
-def cmd_prima_installazione(imp: Impianto) -> int:
-    """Lo lancia installa.sh su un server nuovo: da qui i moduli necessari si installano da soli."""
+def in_attesa_del_ripristino(imp: Impianto) -> bool:
+    """Il server e' stato appena installato per rimetterci un backup, e il backup non e' ancora stato rimesso."""
+    stato = leggi_json(imp.p(*PRIMA_INSTALLAZIONE))
+    return isinstance(stato, dict) and bool(stato.get("attiva")) and bool(stato.get("ripristino"))
+
+
+def cmd_prima_installazione(imp: Impianto, ripristino: bool = False) -> int:
+    """Lo lancia installa.sh su un server nuovo: da qui i moduli necessari si installano da soli. Con "ripristino" (2.9.1)
+    invece non si installa niente: i moduli li rimette "Ripristina un backup", e la guida nel Riepilogo dice come.
+    Rilanciato senza, finche' non c'e' niente di installato, si torna all'installazione da zero."""
     for d in (LAVORI, TMP):
         os.makedirs(imp.p(*d), exist_ok=True)
     if leggi_installati(imp):
         print("  ! su questo server ci sono già moduli installati: la prima installazione automatica non viene avviata")
         return 0
-    scrivi_json(imp.p(*PRIMA_INSTALLAZIONE), {"attiva": True, "da": int(time.time())}, 0o644)
+    scrivi_json(imp.p(*PRIMA_INSTALLAZIONE), dict({"attiva": True, "da": int(time.time())},
+                                                  **({"ripristino": True} if ripristino else {})), 0o644)
     metti_in_coda(imp, {"tipo": "stato"})          # sveglia chi lavora
+    if ripristino:
+        print("  ✔ nessun modulo viene installato: li installa il ripristino del backup. I passi sono nel Riepilogo della console")
+        return 0
     print("  ✔ i moduli necessari si installano automaticamente, uno alla volta: l'avanzamento è visibile nella pagina della console")
     return 0
 
@@ -2244,7 +2263,7 @@ def guida_dal_vivo(imp: Impianto, coda: List[str], corso: Optional[dict], mandat
                   and not aspetta(f"risposte:{mid}")})
     return {"passi": passi, "mandati": dict(mandati), "installati": sorted(leggi_installati(imp)),
             "aspetta": str(stato.get("aspetta") or ""), "fermo": str(stato.get("fermo") or ""),
-            "manca_password": bool(stato.get("manca_password"))}
+            "manca_password": bool(stato.get("manca_password")), "ripristino": bool(stato.get("ripristino"))}
 
 
 def guida_attiva(imp: Impianto) -> bool:
@@ -2449,6 +2468,9 @@ class Servizio:
         if aid == "sistema-cancella-dati" and not (m.get("classe") == "aggiuntivo" and not m["sistema"].get("installato")
                                                    and m["sistema"].get("dati_rimasti")):
             return 409, {"errore": "si eliminano solo i dati residui di un modulo aggiuntivo disinstallato"}
+        if aid == "sistema-installa" and not m["sistema"].get("installato") and in_attesa_del_ripristino(self.imp):
+            return 409, {"errore": "questo server attende il ripristino di un backup: i moduli li installa \"Ripristina un "
+                                   "backup\", nella pagina Backup. Installarli prima lo renderebbe impossibile"}
         # i campi scritti dall'amministratore: qui un primo controllo, per dirgli subito che cosa non va
         campi = dati.get("campi")
         if di_sistema:
@@ -3037,6 +3059,9 @@ def main(argomenti: Optional[List[str]] = None) -> int:
             c.add_argument("--sempre", action="store_true", help="resta in attesa di nuove richieste")
         if nome == "scegli-password":
             c.add_argument("--da-file", default="", help="per le prove automatiche: la password sta in questo file")
+        if nome == "prima-installazione":
+            c.add_argument("--ripristino", action="store_true",
+                           help="il server viene rifatto da un backup: nessun modulo si installa da solo")
         if nome == "anteprima":
             c.add_argument("--esce", required=True, help="il file da scrivere")
     a = ap.parse_args(argomenti)
@@ -3054,7 +3079,7 @@ def main(argomenti: Optional[List[str]] = None) -> int:
     if a.comando == "lavora":
         return cmd_lavora(imp, a.sempre)
     if a.comando == "prima-installazione":
-        return cmd_prima_installazione(imp)
+        return cmd_prima_installazione(imp, ripristino=a.ripristino)
     if a.comando == "scegli-password":
         return cmd_scegli_password(imp, da_file=a.da_file)
     if a.comando == "notte":

@@ -13,6 +13,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -336,6 +337,48 @@ class PasswordDiAkadmin(Banco):
         self.assertFalse(os.path.exists(self.stato))
 
 
+class PerUnRipristino(Banco):
+    """(2.9.1) Un server nuovo su cui va ripristinato un backup: niente si installa prima, da solo o a mano."""
+
+    def parte_per_un_ripristino(self):
+        testo = io.StringIO()
+        with contextlib.redirect_stdout(testo):
+            codice = c.main(["prima-installazione", "--ripristino", "--impianto", self.file])
+        return codice, testo.getvalue()
+
+    def test_non_si_installa_niente_da_solo_e_la_guida_lo_dice(self):
+        codice, detto = self.parte_per_un_ripristino()
+        self.assertEqual(codice, 0, detto)
+        self.assertIn("nessun modulo viene installato", detto)
+        for _ in range(3):
+            self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "")
+        self.assertEqual(self.coda(), [])
+        self.assertEqual(c.genera_stato(self.imp)["prima_installazione"], {"ripristino": True})
+        self.assertTrue(c.guida_dal_vivo(self.imp, [], None, {})["ripristino"])
+
+    def test_installa_premuto_a_mano_viene_rifiutato(self):
+        self.parte_per_un_ripristino()
+        self.coda()
+        c.scrivi_stato(self.imp)
+        codice, risposta = c.Servizio(self.imp).azione({"modulo": "ingresso", "azione": "sistema-installa"}, "anna")
+        self.assertEqual(codice, 409)
+        self.assertIn("attende il ripristino di un backup", risposta["errore"])
+        self.assertEqual(self.coda(), [])
+
+    def test_si_puo_tornare_all_installazione_da_zero(self):
+        self.parte_per_un_ripristino()
+        self.parte()
+        self.coda()
+        self.assertFalse(c.in_attesa_del_ripristino(self.imp))
+        self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "ingresso")
+
+    def test_con_i_moduli_al_loro_posto_il_segno_si_toglie(self):
+        self.parte_per_un_ripristino()
+        self.installato("ingresso", "identita", "nucleo-tak", "portale")
+        self.assertEqual(c.avanti_con_la_prima_installazione(self.imp), "")
+        self.assertFalse(os.path.exists(self.stato))
+
+
 class LaGuida(Banco):
     """La guida nel Riepilogo: i passi si danno anche mentre un modulo si installa, e lo stato si legge dal vivo."""
 
@@ -453,10 +496,23 @@ class Intorno(unittest.TestCase):
         self.assertIn('  dici "== Prima installazione"\n  python3 "$QUI/console/takit_console.py" prima-installazione', testo)
         self.assertIn("Ingresso e Login si stanno già installando automaticamente", testo)
 
+    def test_installa_sh_chiede_se_c_e_un_backup_da_ripristinare(self):
+        """La domanda viene prima di installare qualunque modulo, e con il ripristino la password di akadmin non si chiede."""
+        testo = self.leggi("installa.sh")
+        pezzo = testo[testo.index('  if [ -z "$SENZA_DOMANDE" ]; then\n    risposta=""'):testo.index("  NUOVO=1\n")]
+        for scritte, voluto in (("\n", ""), ("no\n", ""), ("sì\n", "1"), ("SI\n", "1"), ("forse\ns\n", "1")):
+            r = subprocess.run(["bash", "-c", "set -euo pipefail\ndici() { echo \"$*\"; }\nSENZA_DOMANDE=\nRIPRISTINO=\n"
+                                + pezzo + '\necho "esito:$RIPRISTINO"'], input=scritte, capture_output=True, text=True)
+            self.assertEqual((r.returncode, r.stdout.strip().split("\n")[-1]), (0, "esito:" + voluto), (scritte, r.stderr))
+        ripristino = testo.index("prima-installazione --ripristino --impianto")
+        self.assertLess(ripristino, testo.index('elif [ -n "$NUOVO" ]; then\n  if [ -z "$SENZA_DOMANDE" ]; then'))
+        self.assertLess(testo.index('[ -n "$NUOVO" ] && [ -n "$RIPRISTINO" ]'), ripristino)
+        self.assertLess(ripristino, testo.index('" scegli-password --impianto'))
+
     def test_la_pagina_dice_a_che_punto_e_e_da_chi(self):
         pagina = self.leggi("console", "pagina.html")
         for atteso in ('u==="takit-prima-installazione"?"la prima installazione"', "function cartaGuida(daAvere){",
-                       "if(stato.guida&&!stato.errori.length)p.append(cartaGuida(daAvere));",
+                       "if(stato.guida&&!stato.errori.length)p.append(stato.guida.ripristino?cartaRipristino(daAvere):cartaGuida(daAvere));",
                        "All'amministratore servono solo i dati qui sotto: si possono inserire subito, uno dopo l'altro, anche mentre l'installazione procede.",
                        "Impostata nel terminale durante l'installazione.", "/console/takit_console.py scegli-password --impianto ",
                        "Richiesta registrata: verrà applicata al termine dell'installazione in corso.",
@@ -466,8 +522,8 @@ class Intorno(unittest.TestCase):
                        "Quello che fa la console"):
             self.assertIn(atteso, pagina)
         # la guida viene prima delle cose da fare, e i suoi pulsanti non aspettano che la console sia libera
-        self.assertLess(pagina.index("p.append(cartaGuida(daAvere));"), pagina.index('z.id="da-fare"'))
-        guida = pagina[pagina.index("function cartaGuida(daAvere){"):pagina.index("function cartaPacchetto(m){")]
+        self.assertLess(pagina.index(":cartaGuida(daAvere));"), pagina.index('z.id="da-fare"'))
+        guida = pagina[pagina.index("function cartaGuida(daAvere){"):pagina.index("function cartaRipristino(daAvere){")]
         self.assertNotIn("fermi()", guida)
         self.assertNotIn("pulsante(", guida)
 

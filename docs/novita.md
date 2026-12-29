@@ -11,6 +11,14 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.9.1 (29/12/2026)
+
+- Corretto il ripristino di un backup su un server appena installato: il login si installava automaticamente con segreti
+  nuovi e "Ripristina un backup" veniva poi rifiutato. Ora `installa.sh` chiede se il server va rifatto da un backup: con
+  la risposta "sì" nessun modulo si installa prima e il Riepilogo indica i passi del ripristino.
+- Sui server già installati non cambia nulla.
+- Con l'aggiornamento riparte solo la console; nessun modulo si reinstalla. Il TAK Server non riparte.
+
 ## 2.9.0 (28/12/2026)
 
 - Nuovo modulo aggiuntivo **Voce (Mumble)**: un server per parlare a gruppi dal telefono, tenendo premuto un tasto.

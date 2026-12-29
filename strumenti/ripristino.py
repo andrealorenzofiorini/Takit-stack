@@ -68,6 +68,8 @@ PREFISSO_CHIAVE = "COPIE_CHIAVE_CIFRATURA="
 MARGINE = 512 << 20           # spazio libero in piu' di quello che serve, sul disco dei dati
 PAUSA_MINUTI = 100            # avvisi per posta in pausa al massimo per tanto: il pulsante dura al massimo 90 minuti
 ATTESA_RIMETTI = 45 * 60      # un file "rimetti" (un database grande) non dura piu' di cosi'
+# il segno che la prima installazione e' in corso: lo stesso file di takit_console.py
+PRIMA_INSTALLAZIONE = ("prima-installazione.json",)
 PRIMA = ".prima-del-ripristino"
 ELENCATI = 15                 # quanti backup mostrare per posto, i piu' recenti
 # Le impostazioni scritte a mano da chi amministra, con i loro segreti. Su questo server, se ci sono, restano: sono quelle
@@ -556,8 +558,9 @@ def controlla_il_backup(s, imp: Impianto, nome: str, dentro: str) -> Piano:
                    and attuali[n] != p.segreti[n]]
         if diversi:
             p.problemi.append(f"{m['nome']} è già installato su questo server con segreti diversi da quelli del backup "
-                              f"({', '.join(diversi)}): con quelli del backup non ripartirebbe. Un backup si rimette sul "
-                              "server da cui viene, oppure su un server appena installato, prima di installare i moduli")
+                              f"({', '.join(diversi)}): con quelli del backup non ripartirebbe. Un backup si ripristina sul "
+                              "server da cui viene, oppure su un server appena installato e senza moduli: reinstallare il "
+                              "sistema operativo, eseguire installa.sh e rispondere sì alla domanda sul ripristino di un backup")
     # lo spazio: i dati, piu' i database caricati accanto a quelli di prima finche' non si scambiano
     byte = sum(int(v.get("byte") or 0) for v in inv.get("voci", []) if isinstance(v, dict))
     try:
@@ -916,6 +919,11 @@ def _rimetti(percorso: str, imp: Impianto, quale: str, chiave: str) -> int:
                     print(f"  ✔ {s.moduli[mid]['nome']} risponde")
         finally:
             togli_la_pausa(imp, pausa)
+        # (2.9.1) i segreti sono ormai quelli del backup: su un server appena installato la guida "Ripristino di un backup"
+        # ha finito, e un modulo che non fosse tornato si puo' installare dalla sua pagina
+        attesa = leggi_json(imp.p(*PRIMA_INSTALLAZIONE))
+        if isinstance(attesa, dict) and attesa.get("ripristino"):
+            togli(imp.p(*PRIMA_INSTALLAZIONE))
 
     print("\n== In breve")
     riusciti = [s.moduli[x]["nome"] for x in p.moduli if not risultati.get(x)]

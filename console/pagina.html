@@ -1293,7 +1293,7 @@ function pannelloRiepilogo(p){
   else if(giu.length){d.append(el("strong",null,giu.length+" moduli da verificare"));
     d.append(el("span","tenue",giu.map(x=>x.m.nome).join(", ")+"."));}
   else if(mancano.length){d.append(el("strong",null,mancano.length===1?"Manca un modulo necessario":"Mancano "+mancano.length+" moduli necessari"));
-    d.append(el("span","tenue",mancano.map(m=>m.nome).join(", ")+". Qui sotto c'è l'ordine in cui installarli."));}
+    d.append(el("span","tenue",stato.guida&&stato.guida.ripristino?"Li installa il ripristino del backup: i passi sono qui sotto.":mancano.map(m=>m.nome).join(", ")+". Qui sotto c'è l'ordine in cui installarli."));}
   else if(gravi.length){d.append(el("strong",null,"Moduli attivi, server da verificare"));
     d.append(el("span","tenue",gravi.map(x=>x.nome).join(", ")));}
   else if(bene.length){d.append(el("strong",null,"Tutti i servizi funzionano"));
@@ -1414,7 +1414,7 @@ function pannelloRiepilogo(p){
   /* (12/12/2026) mentre "Aggiorna tutto" lavora, il suo percorso viene prima di tutto il resto */
   const giro=sezioneGiro()||sezioneGiroFinito();if(giro)p.append(giro);
   /* su un server nuovo la guida viene prima di tutto: e' quello che c'e' da fare adesso */
-  if(stato.guida&&!stato.errori.length)p.append(cartaGuida(daAvere));
+  if(stato.guida&&!stato.errori.length)p.append(stato.guida.ripristino?cartaRipristino(daAvere):cartaGuida(daAvere));
   /* (11/12/2026) la cordata: i moduli necessari in fila, nell'ordine in cui si installano, cioe' in cui uno si regge
      sull'altro. La corda e' intera finche' i moduli rispondono, tratteggiata dal primo che non risponde in poi.
      In fondo, chi si collega: dipende dal TAK Server, se su questo server c'e'; altrimenti da tutta la fila. */
@@ -1843,6 +1843,28 @@ function cartaGuida(daAvere){
   if(!prossimo)k.append(el("p","tenue","Tutti i moduli sono installati. Manca solo il passo 1: una volta completato, questa guida non viene più mostrata."));
   return k;
 }
+/* (2.9.1) un server nuovo su cui va ripristinato un backup: niente si installa da solo e i pulsanti "Installa" sono
+   fermi, perche' un modulo installato prima avrebbe segreti diversi da quelli del backup */
+function cartaRipristino(daAvere){
+  const g=stato.guida,k=el("section","carta");k.id="prima-installazione";
+  k.append(el("h2",null,"Ripristino di un backup"));
+  k.append(el("p","tenue","Questo server è stato installato per ripristinare un backup. I moduli li installa il ripristino, con gli utenti, i certificati e le password del backup: non vanno installati prima."));
+  const z=el("div","gruppo");let n=0;
+  const passo=(nome,sotto,tipo,dove)=>{n++;const t=n+". "+nome;
+    if(dove)inFila(z,fila(t,sotto,segno(tipo),()=>vai(dove,true)));
+    else{const r=el("div","fila passo"+(n===1?" prima":"")),s=el("span","testo");r.append(segno(tipo));s.append(el("b",null,t));s.append(el("span","tenue",sotto));r.append(s);z.append(r);}};
+  passo("Verificare il DNS","I nomi di "+stato.dominio+" devono portare a questo server, non a quello precedente.","neutro",null);
+  passo("Rendere disponibile il backup","Pagina Backup: \"Configura l'archivio esterno\" con gli stessi dati di prima, oppure \"Carica un backup\" dal computer.","neutro","copie");
+  for(const m of daAvere.filter(m=>m.pacchetto)){const fatto=g.passi["pacchetto:"+m.id]==="fatta";
+    passo("Caricare: "+m.pacchetto.nome,fatto?"Caricato"+(m.pacchetto.caricato?": "+m.pacchetto.caricato.nome:"")+".":"Pagina "+m.nome+": lo stesso file usato sul server precedente. Il backup non lo contiene.",fatto?"ok":"avviso",m.id);}
+  passo("Ripristinare","Pagina Backup, \"Ripristina un backup\": richiede la chiave dei backup. Prima di modificare qualcosa controlla che tutto corrisponda; se manca qualcosa lo indica e si ferma.","avviso","copie");
+  k.append(z);
+  const c="sudo python3 "+(stato.radice||"/opt/takit-stack")+"/console/takit_console.py ", i=" --impianto "+(stato.impianto||"/etc/takit-stack/impianto.json");
+  k.append(el("p","tenue","Se invece il server va installato da zero, senza backup, eseguire questo comando nel terminale:"));
+  const r=el("div","comando"),testo=c+"scegli-password"+i+" && "+c+"prima-installazione"+i;
+  r.append(el("code",null,testo));r.append(bottoneCopia("Copia",testo));k.append(r);
+  return k;
+}
 function cartaPacchetto(m){
   const pk=m.pacchetto,k=el("section","carta");k.append(el("h2",null,pk.nome));
   if(pk.descrizione)k.append(el("p","tenue",pk.descrizione));
@@ -1993,12 +2015,13 @@ function pannelloModulo(p,m){
   if(sis&&!sis.domande)sis.domande=[];   /* uno stato scritto da una console piu' vecchia non le ha */
   if(sis&&!sis.installato){
     /* si installa da qui, un modulo alla volta, nell'ordine in cui dipendono uno dall'altro */
-    const z=el("div","gruppo"), fermo=sis.mancano.length||sis.segreti.length, zona=el("div","campi");zona.hidden=true;
+    const z=el("div","gruppo"), attende=!!(stato.guida&&stato.guida.ripristino), fermo=attende||sis.mancano.length||sis.segreti.length, zona=el("div","campi");zona.hidden=true;
     /* se il modulo fa delle domande, "Installa" le fa prima: si installa solo dopo aver risposto */
     const b=pulsante("Installa "+m.nome,"primo",sis.senza_risposta?()=>apriCampi(zona,m,{id:"sistema-installa",chiede:sis.domande,
       titolo:"Dati richiesti per l'installazione. Si possono modificare anche in seguito, ma ciò che è già stato creato con questi dati (per esempio i certificati) non cambia automaticamente.",
       vai:"Salva e installa"},b):di("installa","Installa"));if(fermo)b.disabled=true;z.append(b);z.append(zona);
-    if(sis.mancano.length)z.append(el("p","tenue","Prima vanno installati: "+sis.mancano.join(", ")+"."));
+    if(attende)z.append(el("p","tenue","Questo server attende il ripristino di un backup: il modulo lo installa \"Ripristina un backup\", nella pagina Backup."));
+    else if(sis.mancano.length)z.append(el("p","tenue","Prima vanno installati: "+sis.mancano.join(", ")+"."));
     else if(sis.segreti.length)z.append(el("p","tenue","Prima occorre fornire questi segreti: "+sis.segreti.join(", ")+"."));
     else if(sis.senza_risposta)z.append(el("p","tenue","Prima richiede "+(sis.domande.length===1?"un dato":sis.domande.length+" dati")+", poi scarica e avvia i suoi servizi su questo server."));
     else z.append(el("p","tenue","Scarica e avvia i suoi servizi su questo server. Gli altri moduli non vengono modificati."));
