@@ -370,10 +370,9 @@ class RepositoryVero(unittest.TestCase):
         self.assertEqual(self.stack.profili["campo"]["esterni"], [])
 
     def test_il_centrale_copre_i_moduli_che_fanno_un_server(self):
-        # i moduli con un programma di altri dentro (login, TAK Server, portale...) stanno nel profilo centrale, tranne
-        # il video, lasciato fuori di proposito (vedi domande aperte del profilo)
+        # i moduli con un programma di altri dentro (login, TAK Server, portale...) stanno nel profilo centrale
         di_altri = {mid for mid, m in self.stack.moduli.items() if m["origine"]["uso"].endswith("-ufficiale")}
-        self.assertEqual(di_altri - set(self.stack.profili["centrale"]["moduli"]), {"video"})
+        self.assertEqual(di_altri - set(self.stack.profili["centrale"]["moduli"]), set())
         self.assertNotIn("mappa-web", self.stack.moduli)                # CloudTAK: tolto dallo stack (24/11/2026)
 
     def test_il_quadro_e_aggiornato(self):

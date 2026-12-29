@@ -25,8 +25,8 @@ import re
 import sys
 from typing import Dict, List, Optional, Tuple
 
-FORMATO = 19               # il formato con cui nascono le schede nuove
-FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19)  # i formati che si leggono: le schede dei formati vecchi restano valide
+FORMATO = 20               # il formato con cui nascono le schede nuove
+FORMATI = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20)  # i formati che si leggono: le schede dei formati vecchi restano valide
 # dal formato 12 (21/11/2026) i servizi di un modulo possono dire in quali file scrivono i loro registri, oltre a quello
 # che mostrano Docker o systemd ("servizi.registri": file dentro la cartella dei dati del modulo, anche con * e ?). Li
 # legge "Mostra solo gli errori": il TAK Server scrive i suoi errori nei file, non nell'uscita del contenitore, e senza
@@ -57,6 +57,11 @@ MASSIMO_APERTI = 12
 # ("registrazione"): la pagina del login mostra il collegamento. Il percorso deve essere tra quelli aperti.
 RE_PERCORSO_REGISTRAZIONE = re.compile(r"^/[A-Za-z0-9._~/-]{1,80}$")
 MASSIMO_ALTRE_PAGINE = 4
+# dal formato 20 (29/12/2026) una pagina con il suo login ("accesso": pubblico) puo' far servire alcuni percorsi da un
+# altro modulo, se e' installato ("percorsi"): i video dei droni sotto l'indirizzo di ICARO. Prima di ogni richiesta
+# l'ingresso chiede alla pagina, al percorso "permesso", se la persona puo'.
+RE_PERCORSO_DI_ALTRI = re.compile(r"^(/[a-z0-9][a-z0-9-]{0,30}){1,4}/\*$")
+MASSIMO_PERCORSI = 8
 ACCESSI = ("pubblico", "login", "login-amministratori", "certificato", "chiave-ssh")
 TIPI_INDIRIZZO = ("sottodominio", "porta")
 TIPI_CONTROLLO = ("tcp", "http", "stato", "nessuno")
@@ -710,6 +715,34 @@ def _file_del_modulo(dove: str, che_cosa: str, file, regola, cartella_sul_disco:
     return [] if os.path.isfile(percorso) else [f"{dove}: {che_cosa}: manca il file {file}"]
 
 
+def _controlla_percorsi(qui: str, m: dict, x: dict) -> List[str]:
+    """Formato 20: i percorsi di una pagina serviti da un altro modulo, dopo aver chiesto alla pagina il permesso."""
+    v = x["percorsi"]
+    if (not almeno(m, 20) or x.get("tipo") != "sottodominio" or x.get("accesso") != "pubblico" or "porta_locale" not in x
+            or not isinstance(v, list) or not 1 <= len(v) <= MASSIMO_PERCORSI):
+        return [f"{qui}: 'percorsi' (dal formato 20) e' un elenco, da 1 a {MASSIMO_PERCORSI}, su un sottodominio 'pubblico' "
+                "con la sua 'porta_locale'"]
+    errori, visti = [], []
+    for p in v:
+        if not isinstance(p, dict) or set(p) != {"percorso", "modulo", "porta", "permesso"}:
+            errori.append(f"{qui}: ogni voce di 'percorsi' ha 'percorso', 'modulo', 'porta' e 'permesso', e nient'altro")
+            continue
+        if not isinstance(p["percorso"], str) or not RE_PERCORSO_DI_ALTRI.match(p["percorso"]):
+            errori.append(f"{qui}: 'percorsi': un percorso e' come /video/*: inizia con / e finisce con /*, mai l'intera pagina")
+        elif any(p["percorso"].startswith(a[:-1]) or a.startswith(p["percorso"][:-1]) for a in visti):
+            errori.append(f"{qui}: 'percorsi': {p['percorso']} coincide in parte con un altro")
+        else:
+            visti.append(p["percorso"])
+        if not isinstance(p["modulo"], str) or not RE_ID.match(p["modulo"]) or p["modulo"] == m["id"]:
+            errori.append(f"{qui}: 'percorsi': 'modulo' e' il nome di un altro modulo")
+        if not isinstance(p["porta"], int) or isinstance(p["porta"], bool) or not 1024 <= p["porta"] <= 65535:
+            errori.append(f"{qui}: 'percorsi': 'porta' e' la porta, su questo server, dell'altro modulo")
+        if (not isinstance(p["permesso"], str) or not RE_PERCORSO_WEB.match(p["permesso"]) or p["permesso"] == "/"
+                or p["permesso"].startswith("//") or ".." in p["permesso"]):
+            errori.append(f"{qui}: 'percorsi': 'permesso' e' il percorso della pagina a cui si chiede se la persona puo'")
+    return errori
+
+
 def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -> List[str]:
     """Le voci che servono a una macchina: come si misura il modulo, dove stanno i suoi dati, i suoi servizi."""
     errori: List[str] = []
@@ -780,6 +813,8 @@ def controlla_formato_3(dove: str, m: dict, cartella_sul_disco: Optional[str]) -
                     or not any(isinstance(p, str) and (p == r or (p.endswith("*") and r.startswith(p[:-1]))) for p in a)):
                 errori.append(f"{dove}: indirizzo {i + 1}: 'registrazione' (dal formato 16) e' il percorso, su un sottodominio "
                               "dietro al login, dove chi non ha un account lo chiede: inizia con / e deve essere tra gli 'aperti'")
+        if isinstance(x, dict) and "percorsi" in x:
+            errori += _controlla_percorsi(f"{dove}: indirizzo {i + 1}", m, x)
         if isinstance(x, dict) and "certificato_pubblico" in x and (
                 not almeno(m, 4) or x["certificato_pubblico"] is not True
                 or x.get("tipo") != "sottodominio" or x.get("accesso") != "certificato"):
@@ -1091,6 +1126,11 @@ def controlla_chiusura(dove: str, nel_profilo: List[str], esterni: List[str],
                 errori.append(f"{dove}: {chiave[0]} '{chiave[1]}' e' usato sia da '{usati[chiave]}' sia da '{mid}'")
             else:
                 usati[chiave] = mid
+    for mid in presenti:                  # formato 20: chi serve un percorso di una pagina deve esistere
+        for ind in moduli[mid]["indirizzi"]:
+            for p in (ind.get("percorsi") or [] if isinstance(ind, dict) and isinstance(ind.get("percorsi"), list) else []):
+                if isinstance(p, dict) and p.get("modulo") not in moduli:
+                    errori.append(f"{dove}: '{mid}' affida un percorso a '{p.get('modulo')}', che non esiste")
     # formato 8: i sottodomini di un elenco ("meshtastic-*") non devono poter coincidere con un sottodominio fisso di un
     # altro modulo, ne' con quelli di un altro elenco
     prefissi = {v[:-1]: chi for (t, v), chi in usati.items() if t == "sottodomini" and isinstance(v, str) and v.endswith("*")}

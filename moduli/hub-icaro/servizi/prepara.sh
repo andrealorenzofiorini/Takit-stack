@@ -143,6 +143,12 @@ echo "== Impostazioni di questo server"
 # ("Tunnel pubblico"): senza, ICARO chiederebbe lo stato all'Hub del suo gestore. Le legge Docker (env_file).
 impostazioni=$(mktemp "$CARTELLA/.hub.XXXXXX")
 printf 'ICARO_CONTACT_EMAIL=%s\nICARO_PUBLIC_HUB=%s\n' "$CONTATTO" "$NOME_PUBBLICO" > "$impostazioni"
+# Il pannello DRONI (29/12/2026): i video del modulo Video si aprono sotto l'indirizzo dell'Hub stesso, dove vale il suo
+# login (voce "percorsi" della scheda). {path} lo sostituisce ICARO. ICARO_VIDEO_HOST e' invece il nome del server scritto
+# nei messaggi TAK dei droni. Ci sono sempre: senza il modulo Video quegli indirizzi non rispondono, e installarlo dopo
+# non richiede di ripetere l'installazione dell'Hub.
+printf 'ICARO_VIDEO_HOST=takserver.%s\nICARO_VIDEO_HLS=https://%s/video/hls/{path}/index.m3u8\nICARO_VIDEO_WHEP=https://%s/video/webrtc/{path}/whep\n' \
+  "$TAKIT_DOMINIO" "$NOME_PUBBLICO" "$NOME_PUBBLICO" >> "$impostazioni"
 if ! cmp -s "$impostazioni" "$CARTELLA/hub.env"; then
   chmod 600 "$impostazioni" && mv "$impostazioni" "$CARTELLA/hub.env"
 else

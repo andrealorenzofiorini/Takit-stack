@@ -15,8 +15,8 @@ la rete dati sia senza.
   ------------------------+--------------------------------------------------+-----------------
   Moduli            ingresso     identita   nucleo-tak   portale             <- il nucleo
                     sistema      sorveglianza   accesso-server   copie   posta   <- la gestione
-                    rete-radio   icaro   flussi   federazione   collegamento   revisione   aprs   <- le funzioni
-                    video        carte-offline                              <- previsti, non ancora fatti
+                    rete-radio   icaro   flussi   federazione   collegamento   revisione   aprs   video   <- le funzioni
+                    carte-offline                                           <- previsto, non ancora fatto
 ```
 
 Il punto fermo è lo strato di mezzo. Finché le interfacce restano standard:
@@ -32,8 +32,8 @@ L'elenco completo, sempre aggiornato, è in [quadro.md](quadro.md). In sintesi:
 |---|---|---|
 | Nucleo | `ingresso` (Caddy), `identita` (Authentik), `nucleo-tak` (TAK Server), `portale` (TAK Portal) | Programmi di altri, richiamati per versione: lo stack li installa, li collega tra loro e li aggiorna |
 | Gestione | `sistema` (la console), `sorveglianza`, `accesso-server`, `copie` (backup), `posta` | Programmi dello stack |
-| Funzioni | `rete-radio` (mesh2tak), `icaro`, `flussi` (Node-RED), `federazione`, `collegamento`, `revisione`, `aprs` (aprs2tak) | Si aggiungono dalla console solo se servono, e si possono togliere |
-| Previsti | `video` (MediaMTX), `carte-offline` | C'è solo la scheda: non si installano ancora |
+| Funzioni | `rete-radio` (mesh2tak), `icaro`, `flussi` (Node-RED), `federazione`, `collegamento`, `revisione`, `aprs` (aprs2tak), `video` (MediaMTX) | Si aggiungono dalla console solo se servono, e si possono togliere |
+| Previsti | `carte-offline` | C'è solo la scheda: non si installano ancora |
 
 Su un server i moduli **necessari** sono `ingresso`, `identita`, `nucleo-tak`, `portale`, `sistema`, `sorveglianza` e
 `accesso-server`; gli altri sono **aggiuntivi**.
@@ -84,7 +84,7 @@ fermano.
 ## Cosa dipende da cosa
 
 ```
-ingresso ──> identita ──> nucleo-tak ──> portale ──> icaro
+ingresso ──> identita ──> nucleo-tak ──> portale ──> icaro ──> video
                 │              │
                 │              ├──> rete-radio
                 │              ├──> flussi
@@ -129,4 +129,3 @@ Come si installa: [installazione.md](installazione.md). Come è fatta la console
 
 - Le domande aperte dei due profili (in `profili/*.json`, riportate in [quadro.md](quadro.md)): riguardano quasi
   tutte il nodo da campo, che è ancora sulla carta.
-- Se il modulo video serve davvero.

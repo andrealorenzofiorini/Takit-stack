@@ -76,7 +76,7 @@ class Scorciatoie(unittest.TestCase):
     def test_c_e_dal_formato_19(self):
         errori = self.errori([self.azione(scorciatoia={"nome": "Corto", "sotto": "sotto"})], formato=18)
         self.assertTrue(any("voce 'scorciatoia' non prevista in un'azione (c'e' dal formato 19)" in e for e in errori), errori)
-        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (19, 19))
+        self.assertEqual((controlla.FORMATO, controlla.FORMATI[-1]), (20, 20))
 
     def test_le_schede_vere(self):
         s = controlla.carica(RADICE, [])

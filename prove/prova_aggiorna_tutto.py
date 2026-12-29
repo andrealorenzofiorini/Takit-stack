@@ -317,7 +317,7 @@ class Rifiniture(unittest.TestCase):
         self.assertIn("Da guardare (", per_chi_sviluppa.stdout)
         self.assertNotIn("Da guardare", per_chi_amministra.stdout)
         self.assertNotIn("  ! ", per_chi_amministra.stdout)
-        self.assertRegex(per_chi_amministra.stdout, r"\(\d+ note per chi sviluppa i moduli: non riguardano questo server\)")
+        self.assertRegex(per_chi_amministra.stdout, r"\((\d+ note|una nota) per chi sviluppa i moduli: non riguardano questo server\)")
         self.assertIn("Schede a posto:", per_chi_amministra.stdout)
         with open(os.path.join(RADICE, "moduli", "sistema", "azioni", "controlla.sh"), encoding="utf-8") as f:
             self.assertIn("controlla.py\" --senza-note ", f.read())

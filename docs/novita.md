@@ -11,6 +11,22 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.10.0 (29/12/2026)
+
+- Nuovo modulo aggiuntivo **Video dei droni (MediaMTX)**: il video in diretta di un drone nel pannello DRONI di ICARO Web.
+  - Richiede l'Hub di ICARO, in una versione che abbia il pannello DRONI. Nel DNS non serve nulla di nuovo.
+  - Vanno aperte nel firewall del fornitore del server le porte 1935 e 8554 (TCP) e 8189 (UDP e TCP).
+  - "Crea l'indirizzo per un drone" prepara il foglio per il pilota. Ogni drone ha la sua password e trasmette solo nel
+    suo flusso. Il video e la password viaggiano senza cifratura fino al server.
+  - I video si guardano solo da ICARO: a ogni richiesta si verifica che la persona possa vedere i droni. Chi può vedere i
+    droni può aprire tutti i video. Se ICARO lasciasse aperto quel controllo il modulo non si installa, e la sorveglianza
+    lo segnala.
+  - Il flusso live/prova è un video di prova sempre disponibile, per verificare tutto senza un drone.
+  - Nessun video viene registrato sul server. Senza copertura dati dove si trova il pilota il video non parte.
+- Schede dei moduli, formato 20: una pagina può far servire alcuni percorsi da un altro modulo, dopo il suo permesso.
+- Con l'aggiornamento riparte la console e si reinstalla automaticamente l'Hub di ICARO, se installato: per qualche minuto
+  ICARO Web può non rispondere. Il TAK Server non riparte.
+
 ## 2.8.2 (24/12/2026)
 
 - Assistente: un collegamento attivo non si perde più quando arrivano molte registrazioni di altri programmi,

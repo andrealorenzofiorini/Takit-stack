@@ -453,7 +453,11 @@ class Preparazione(unittest.TestCase):
         self.assertEqual([f for f in os.listdir(self.hub) if f.startswith(".codici")], [])      # niente codici lasciati in giro
         # le impostazioni di questo server: il contatto della privacy e il nome pubblico che la gestione di ICARO controlla
         with open(os.path.join(self.hub, "hub.env"), encoding="utf-8") as f:
-            self.assertEqual(f.read(), "ICARO_CONTACT_EMAIL=privacy@esempio.org\nICARO_PUBLIC_HUB=icaro.lab.esempio.org\n")
+            self.assertEqual(f.read(), "ICARO_CONTACT_EMAIL=privacy@esempio.org\nICARO_PUBLIC_HUB=icaro.lab.esempio.org\n"
+                             # il pannello DRONI: i video stanno sotto l'indirizzo dell'Hub, {path} lo sostituisce ICARO
+                             "ICARO_VIDEO_HOST=takserver.lab.esempio.org\n"
+                             "ICARO_VIDEO_HLS=https://icaro.lab.esempio.org/video/hls/{path}/index.m3u8\n"
+                             "ICARO_VIDEO_WHEP=https://icaro.lab.esempio.org/video/webrtc/{path}/whep\n")
         self.assertEqual(os.stat(os.path.join(self.hub, "hub.env")).st_mode & 0o777, 0o600)
         self.assertIn("contatto della privacy: privacy@esempio.org; indirizzo pubblico: icaro.lab.esempio.org", testo)
         self.assertIn("versione 9.9.1 nota allo stack (le impronte delle immagini restano annotate su questo server)", testo)

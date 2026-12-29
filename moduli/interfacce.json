@@ -65,11 +65,6 @@
       "descrizione": "Un modulo consegna un'email (avvisi, inviti) senza sapere quale fornitore la spedisce."
     },
     {
-      "id": "video-rtsp",
-      "nome": "Video in diretta",
-      "descrizione": "Ricezione e distribuzione di flussi video (RTSP)."
-    },
-    {
       "id": "carte-pacchetti",
       "nome": "Pacchetti di carte offline",
       "descrizione": "Pacchetti di carte per zona, da scaricare e usare senza rete."

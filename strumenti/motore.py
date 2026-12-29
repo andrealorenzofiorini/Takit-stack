@@ -143,6 +143,33 @@ def pagine_elencate(s, imp: Impianto, solo=None) -> List[dict]:
     return pagine
 
 
+def percorsi_di_altri(s, imp: Impianto, m: dict, indirizzo: dict, porta: int, solo=None) -> List[str]:
+    """I percorsi di una pagina serviti da un altro modulo (formato 20), solo se quel modulo e' installato.
+
+    A ogni richiesta l'ingresso chiede prima alla pagina, con il cookie di chi arriva, se la persona puo': passa solo con
+    una risposta 2xx, tutto il resto (non e' entrato, non puo', pagina spenta o che non conosce la domanda) torna a chi
+    ha chiesto. All'altro modulo non arrivano ne' il cookie della pagina ne' credenziali."""
+    if not almeno(m, 20):
+        return []
+    r: List[str] = []
+    for p in indirizzo.get("percorsi", []):
+        if p["modulo"] not in moduli_in_uso(s, imp) or (solo is not None and p["modulo"] not in solo):
+            continue
+        base = p["percorso"][:-2]                         # "/video/hls/*" -> "/video/hls"
+        r += [f"\t# {s.moduli[p['modulo']]['nome']}: solo dopo il permesso di {m['nome']}",
+              f"\thandle_path {base}/* {{",
+              f"\t\tforward_auth 127.0.0.1:{porta} {{",
+              f"\t\t\turi {p['permesso']}",
+              "\t\t}",
+              f"\t\treverse_proxy 127.0.0.1:{p['porta']} {{",
+              "\t\t\theader_up -Cookie",
+              "\t\t\theader_up -Authorization",
+              f"\t\t\theader_down Location ^/ {base}/",
+              "\t\t}",
+              "\t}"]
+    return r
+
+
 def caddyfile(s, imp: Impianto, solo=None, prova: str = "") -> Tuple[str, List[str]]:
     """Il file dell'ingresso: un blocco per ogni sottodominio che dice a quale porta locale mandare.
 
@@ -240,6 +267,7 @@ def caddyfile(s, imp: Impianto, solo=None, prova: str = "") -> Tuple[str, List[s
                       f"\t\treverse_proxy 127.0.0.1:{porta}",
                       "\t}"]
             else:
+                r += percorsi_di_altri(s, imp, m, i, porta, solo)
                 r.append(f"\treverse_proxy 127.0.0.1:{porta}")
             r += ["}", ""]
             # rinominata: il nome di fabbrica resta e porta al nome scelto, con il resto dell'indirizzo (segnalibri,

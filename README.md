@@ -56,8 +56,9 @@ aggiungono dalla console solo se servono, e si possono rimuovere.
 | Hub di ICARO | La parte server di ICARO (carte, meteo, pianificazione); il codice resta del suo gestore | aggiuntivo |
 | APRS (aprs2tak) | Le posizioni APRS delle stazioni di altre organizzazioni sulla mappa, ciascuna nel suo canale; solo ricezione | aggiuntivo |
 | Assistente (connettore per Claude) | Claude legge lo stato del server per un amministratore, in sola lettura | aggiuntivo |
+| Video dei droni (MediaMTX) | Il video in diretta di un drone nel pannello DRONI di ICARO Web, per chi in ICARO può vedere i droni; non registra | aggiuntivo |
 
-Video e carte offline sono previsti, non ancora realizzati.
+Le carte offline sono previste, non ancora realizzate.
 
 Ogni modulo ha una **scheda** (`moduli/<nome>/modulo.json`) che descrive le funzioni offerte, le dipendenze, i dati da
 salvare e i pulsanti. La console, i backup e la sorveglianza leggono le schede: un nuovo modulo si aggiunge senza

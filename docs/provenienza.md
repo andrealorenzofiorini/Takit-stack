@@ -37,7 +37,7 @@ e che cosa non si può copiare.
 | TAK Portal | ValleyTacticalSolutions | AGPL-3.0 (verificata: file LICENSE, 17/11/2026) | Codice ufficiale costruito sul server, senza modifiche (non pubblica un'immagine) | sì |
 | Caddy | Caddy | Apache-2.0 | Immagine ufficiale | sì (file LICENSE, 24/11/2026) |
 | Node-RED | OpenJS Foundation | Apache-2.0 | Immagine ufficiale | sì (file LICENSE, 24/11/2026) |
-| MediaMTX | bluenviron (aler9) | MIT | Immagine ufficiale (modulo `video`, previsto) | sì (file LICENSE, 24/11/2026) |
+| MediaMTX | bluenviron (aler9) | MIT | Immagine ufficiale (`bluenviron/mediamtx`, etichetta `<versione>-ffmpeg`), usata così com'è (modulo `video`). Contiene FFmpeg (LGPL/GPL), usato solo per il video di prova | sì (file LICENSE, 24/11/2026) |
 | Takit-admin | takit | GPL-3.0 | Codice nostro, richiamato | sì (file LICENSE, 16/11/2026) |
 | mesh2tak | takit | GPL-3.0 | Codice nostro, richiamato: dal 19/11/2026 il modulo `rete-radio` scarica `rete-meshtastic.sh` dalla release di mesh2tak e lo lancia, senza copiarlo qui | sì (scelta del 12/11/2026) |
 | Figure delle icone di ATAK (catalogo `nodered/icon-catalog.json` di infra-TAK) | raccolte da infra-TAK dagli insiemi di icone di ATAK | da verificare (il repository di infra-TAK è AGPL-3.0, ma le figure vengono da altri) | Dato scaricato sul server dal modulo `rete-radio`, da un commit fisso di infra-TAK e solo con l'impronta scritta in `moduli/rete-radio/servizi/catalogo-icone.txt`; la pagina della rete ne usa 27 dell'insieme "OSM". Non entra in questo repository né in mesh2tak | no |

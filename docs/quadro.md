@@ -24,7 +24,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Revisione degli interventi (`revisione`) | Consente di rivedere un intervento concluso: su una mappa e una linea del tempo, la posizione di ciascuno e i messaggi in chat. Legge il database del TAK Server senza poterlo modificare e conserva gli interventi che si sceglie di salvare. | After action review (takit) | in-lavorazione |
 | Sistema (`sistema`) | Il server e lo stack nel loro insieme: aggiornamento dello stack, riavvio del server, rapporto per l'assistenza. Le operazioni su un singolo modulo sono nella pagina di quel modulo. | takit-stack | in-lavorazione |
 | Sorveglianza (`sorveglianza`) | Ogni cinque minuti verifica che i moduli rispondano, secondo la scheda di ciascuno, e controlla il server: disco, memoria, rete, contenitori, riavvii, orologio. Dove la posta è in uso invia un'email quando qualcosa si guasta e quando torna a funzionare. Ripristina automaticamente ciò che può, al massimo tre volte al giorno. Un nuovo modulo viene sorvegliato automaticamente. | takit-stack | in-lavorazione |
-| Video (MediaMTX) (`video`) | Riceve e distribuisce video in diretta, per esempio quello di un drone. | MediaMTX | previsto |
+| Video dei droni (MediaMTX) (`video`) | Riceve il video in diretta dal telefono o dal radiocomando di chi pilota un drone e lo mostra nel pannello DRONI di ICARO Web. Lo vede solo chi in ICARO può vedere i droni. Non registra nulla. Serve la copertura dati dove si trova il pilota. | MediaMTX | in-lavorazione |
 
 ## Chi offre e chi usa ogni interfaccia
 
@@ -36,7 +36,7 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Pacchetti di carte offline (`carte-pacchetti`) | Pacchetti di carte per zona, da scaricare e usare senza rete. | carte-offline | nessuno |
 | Pubblicazione HTTPS (`https`) | Pubblica una pagina o un servizio su un indirizzo https con un certificato valido. | ingresso | aprs, assistente, carte-offline, flussi, hub-icaro, identita, portale, rete-radio, revisione, sistema, video |
 | Gestione di utenti e applicazioni (`identita-gestione`) | Interfaccia per creare e cambiare utenti, gruppi, applicazioni e regole di accesso del login unico. Chi la offre risponde, dentro lo stack, a http://identita-server:9000 (su questo server: 127.0.0.1:9000) e accetta come chiave di amministratore il segreto IDENTITA_TOKEN_GESTIONE, che appartiene all'utente di servizio adm_takit-gestione. | identita | assistente, hub-icaro, portale, sistema |
-| Elenco di utenti e gruppi (LDAP) (`ldap`) | Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali. Chi lo offre risponde, dentro lo stack, al nome takit-elenco sulla porta 3389, con radice dc=takldap (utenti in ou=users, gruppi in ou=groups) e l'utente di servizio cn=adm_ldapservice, la cui password è il segreto LDAP_SERVIZIO_PASSWORD. | identita | nucleo-tak, video (se c'è) |
+| Elenco di utenti e gruppi (LDAP) (`ldap`) | Elenco di utenti e gruppi letto dal TAK Server. I gruppi che iniziano con tak_ diventano canali. Chi lo offre risponde, dentro lo stack, al nome takit-elenco sulla porta 3389, con radice dc=takldap (utenti in ou=users, gruppi in ou=groups) e l'utente di servizio cn=adm_ldapservice, la cui password è il segreto LDAP_SERVIZIO_PASSWORD. | identita | nucleo-tak |
 | Login unico (OpenID Connect) (`oidc`) | Un programma chiede al login unico chi è l'utente e riceve nome, gruppi e attributi. | identita | assistente, hub-icaro |
 | Invio di email (`posta`) | Un modulo consegna un'email (avvisi, inviti) senza sapere quale fornitore la spedisce. | posta | copie (se c'è), identita (se c'è), portale (se c'è), rete-radio (se c'è), sorveglianza (se c'è) |
 | Fornitore di posta (`smtp-esterno`) | Servizio esterno che spedisce davvero le email (oggi Brevo). | servizio esterno | posta |
@@ -45,7 +45,6 @@ Questo file è scritto da `strumenti/controlla.py --scrivi-quadro` a partire dal
 | Arruolamento dei dispositivi (`tak-arruolamento`) | Un dispositivo ottiene il proprio certificato con nome utente e password (porta 8446). | nucleo-tak | hub-icaro, portale, fuori dallo stack |
 | Flusso dei dati TAK (`tak-dati`) | Collegamento TAK cifrato con certificato del client (porta 8089): posizioni, chat, oggetti. | nucleo-tak | aprs, flussi, hub-icaro, rete-radio |
 | Federazione tra server TAK (`tak-federazione`) | Due server TAK si scambiano i dati dei canali scelti quando sono collegati tra loro: federazione versione 2 del TAK Server, porta 9001, con certificato da tutte e due le parti. Ognuno si fida delle autorita' dell'altro in un deposito suo (fed-truststore.jks); uno solo dei due si collega all'altro, con il nome scritto nel suo certificato. | federazione | fuori dallo stack |
-| Video in diretta (`video-rtsp`) | Ricezione e distribuzione di flussi video (RTSP). | video | nessuno |
 
 ## Profili
 
@@ -69,16 +68,10 @@ Lo stack completo su un server sempre collegato a internet.
 
 Moduli necessari: ingresso, identita, nucleo-tak, portale, sistema, sorveglianza, accesso-server.
 
-Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, hub-icaro, flussi, federazione, collegamento, revisione, aprs, assistente.
+Moduli aggiuntivi (si installano su richiesta e si possono togliere): copie, posta, rete-radio, hub-icaro, flussi, federazione, collegamento, revisione, aprs, assistente, video.
 
 Servizi esterni: smtp-esterno, archivio-s3.
 
-Domande aperte:
-
-- Il modulo video serve davvero? Dipende dall'uso dei droni.
-
 ## Da guardare
 
-- video: non e' in nessun profilo
 - interfaccia 'carte-pacchetti': nessun modulo la usa ancora
-- interfaccia 'video-rtsp': nessun modulo la usa ancora

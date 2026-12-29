@@ -66,7 +66,7 @@ class Schede(unittest.TestCase):
                           "copie": ["copia", "verifica"], "identita": ["controlla-elenco"], "nucleo-tak": ["scadenze", "database"],
                           "portale": ["controlla"], "flussi": ["controlla"], "federazione": ["elenco"],
                           "rete-radio": ["elenco"], "revisione": ["controlla"], "aprs": ["controlla"],
-                      "assistente": ["controlla"]})
+                      "assistente": ["controlla"], "video": ["controlla"]})
         # nessuna prova cambia qualcosa di importante: mai un pulsante che riavvia, installa, toglie o rimette
         for mid, ids in prove.items():
             for aid in ids:
