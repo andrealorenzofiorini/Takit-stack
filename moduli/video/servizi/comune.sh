@@ -26,7 +26,7 @@ controlla_il_permesso() {
   case "$PERMESSO" in
     CHIUSO) PERCHE="senza il login di ICARO i video restano chiusi"; return 0 ;;
     APERTO) PERCHE="l'Hub di ICARO risponde sui droni anche a chi non ha fatto il login: i video sarebbero visibili a chiunque"; return 1 ;;
-    MANCA)  PERCHE="questa versione dell'Hub di ICARO non ha ancora il pannello DRONI: i video restano chiusi a tutti"; return 2 ;;
+    MANCA)  PERCHE="questa versione dell'Hub di ICARO non ha ancora il pannello DRONI (serve la 0.3.6 o una più nuova): i video restano chiusi a tutti"; return 2 ;;
     *)      PERCHE="l'Hub di ICARO non risponde: finché è fermo nessuno può guardare i video"; return 2 ;;
   esac
 }

@@ -420,9 +420,11 @@ Sul computer non cambia niente. Se due pulsanti si vedono uno alla volta (della 
 ### I percorsi di una pagina serviti da un altro modulo (formato 20)
 
 Su un indirizzo di tipo `sottodominio` con accesso `pubblico` (una pagina che ha il suo login) e la sua `porta_locale`,
-**`"percorsi": [{"percorso": "/video/hls/*", "modulo": "video", "porta": 19600, "permesso": "/api/droni"}]`** (da 1 a 8
+**`"percorsi": [{"percorso": "/video/hls/*", "modulo": "video", "porta": 19600, "permesso": "/api/droni/accesso", "argomento": "flusso"}]`** (da 1 a 8
 voci) manda quel percorso alla porta di un altro modulo, se è installato. Prima di **ogni** richiesta l'ingresso chiede
 alla pagina, al percorso `permesso` e con il cookie di chi arriva, se la persona può: passa solo con una risposta 2xx.
+La domanda dice anche quale flusso: per `/video/hls/live/drone1/index.m3u8` chiede `/api/droni/accesso?flusso=live/drone1`.
+Il flusso sono sempre due pezzi, seguiti da un file; un indirizzo scritto in un altro modo riceve 404.
 Una risposta diversa, una pagina spenta o che non conosce quella domanda tengono chiuso. All'altro modulo arrivano gli
 indirizzi senza il prefisso, e non arrivano né il cookie né credenziali. Lo dichiara la scheda della pagina, non quella
 dell'altro modulo: nessuno può aggiungere percorsi alla pagina di un altro. Oggi: i video dei droni sotto ICARO.

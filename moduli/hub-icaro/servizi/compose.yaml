@@ -5,7 +5,8 @@
 #
 # Ricalca deploy/docker/compose.takit.yml di ICARO (letto il 7/12/2026 sul commit 4f8279be e riletto l'11/12/2026 sul
 # commit 85da868f, dopo il rilascio della 0.3.0; confrontato il 13/12/2026 con quello del pacchetto 0.3.2, che aggiunge
-# la cartella carte/maps per OpenFreeMap), con queste differenze volute:
+# la cartella carte/maps per OpenFreeMap; e il 29/12/2026 con quello del pacchetto 0.3.6: droni, zone UAS nella
+# cache, che si rifanno ogni notte, e 4 GB al lavoratore), con queste differenze volute:
 # - i nomi dei servizi iniziano con il nome del modulo; le cartelle stanno sotto i dati dello stack;
 # - la password del database e' un segreto dello stack; il login unico arriva da un file scritto dallo stack
 #   (login.env: indirizzo, codici, ruoli), non da variabili da compilare a mano;
@@ -55,6 +56,7 @@ x-hub-ambiente: &hub-ambiente
   ICARO_REVIEW_LOGIN: "0"
   RCLONE_CONFIG: /home/pi/icaro-server/data/rclone.conf
   ICARO_EDGE_URL: http://hub-icaro-pagine:80
+  ICARO_UAS_DIR: /mnt/nvme/icaro-meteo/uas
 
 x-hub-cartelle: &hub-cartelle
   - ${TAKIT_DATI:?}/hub-icaro/dati:/home/pi/icaro-server/data
@@ -134,7 +136,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    mem_limit: 2g
+    mem_limit: 4g            # (29/12/2026) dalla 0.3.6 il gestore di ICARO chiede 4 GB: servono alle zone UAS
     depends_on:
       hub-icaro-db:
         condition: service_healthy

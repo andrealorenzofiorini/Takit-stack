@@ -724,8 +724,8 @@ def _controlla_percorsi(qui: str, m: dict, x: dict) -> List[str]:
                 "con la sua 'porta_locale'"]
     errori, visti = [], []
     for p in v:
-        if not isinstance(p, dict) or set(p) != {"percorso", "modulo", "porta", "permesso"}:
-            errori.append(f"{qui}: ogni voce di 'percorsi' ha 'percorso', 'modulo', 'porta' e 'permesso', e nient'altro")
+        if not isinstance(p, dict) or set(p) != {"percorso", "modulo", "porta", "permesso", "argomento"}:
+            errori.append(f"{qui}: ogni voce di 'percorsi' ha 'percorso', 'modulo', 'porta', 'permesso' e 'argomento', e nient'altro")
             continue
         if not isinstance(p["percorso"], str) or not RE_PERCORSO_DI_ALTRI.match(p["percorso"]):
             errori.append(f"{qui}: 'percorsi': un percorso e' come /video/*: inizia con / e finisce con /*, mai l'intera pagina")
@@ -738,8 +738,10 @@ def _controlla_percorsi(qui: str, m: dict, x: dict) -> List[str]:
         if not isinstance(p["porta"], int) or isinstance(p["porta"], bool) or not 1024 <= p["porta"] <= 65535:
             errori.append(f"{qui}: 'percorsi': 'porta' e' la porta, su questo server, dell'altro modulo")
         if (not isinstance(p["permesso"], str) or not RE_PERCORSO_WEB.match(p["permesso"]) or p["permesso"] == "/"
-                or p["permesso"].startswith("//") or ".." in p["permesso"]):
-            errori.append(f"{qui}: 'percorsi': 'permesso' e' il percorso della pagina a cui si chiede se la persona puo'")
+                or p["permesso"].startswith("//") or ".." in p["permesso"] or "?" in p["permesso"]):
+            errori.append(f"{qui}: 'percorsi': 'permesso' e' il percorso della pagina a cui si chiede se la persona puo', senza '?'")
+        if not isinstance(p["argomento"], str) or not re.match(r"^[a-z]{1,20}$", p["argomento"]):
+            errori.append(f"{qui}: 'percorsi': 'argomento' e' il nome con cui si dice alla pagina quale flusso, in lettere minuscole")
     return errori
 
 

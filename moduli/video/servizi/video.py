@@ -32,8 +32,8 @@ PROVA = "prova"                        # il video di prova: live/prova
 UTENTE = 10001                         # l'utente del contenitore (servizi/compose.yaml)
 HLS, WEBRTC, MISURE = 19600, 19601, 19602
 PORTA_HUB = os.environ.get("TAKIT_PORTA_HUB_ICARO", "19540")
-# lo stesso percorso della scheda dell'Hub ("percorsi", voce "permesso"): e' li' che l'ingresso chiede se far passare
-PERMESSO = "/api/droni"
+# lo stesso percorso della scheda dell'Hub ("percorsi", voce "permesso"): e' li' che l'ingresso chiede se far passare. C'e' dalla 0.3.6
+PERMESSO = "/api/droni/accesso"
 
 
 class Errore(Exception):
@@ -159,7 +159,7 @@ def chiedi(indirizzo: str):
 
 
 def permesso() -> str:
-    codice, _ = chiedi(f"http://127.0.0.1:{PORTA_HUB}{PERMESSO}")
+    codice, _ = chiedi(f"http://127.0.0.1:{PORTA_HUB}{PERMESSO}?flusso=live/{PROVA}")
     if 200 <= codice < 300:
         return "APERTO"
     if codice in (401, 403) or 300 <= codice < 400:

@@ -8,6 +8,7 @@ import copy
 import http.server
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -61,10 +62,22 @@ class Percorsi(unittest.TestCase):
     def test_ogni_video_passa_dal_permesso_e_senza_cookie(self):
         testo = self.icaro({"ingresso", "hub-icaro", "video"})
         for pezzo, porta in (("hls", video.HLS), ("webrtc", video.WEBRTC)):
-            self.assertIn(f"\thandle_path /video/{pezzo}/* {{\n\t\tforward_auth 127.0.0.1:19540 {{\n\t\t\turi {video.PERMESSO}\n\t\t}}\n"
-                          f"\t\treverse_proxy 127.0.0.1:{porta} {{\n\t\t\theader_up -Cookie\n\t\t\theader_up -Authorization\n"
-                          f"\t\t\theader_down Location ^/ /video/{pezzo}/\n\t\t}}\n\t}}", testo)
+            nome = "video_" + pezzo
+            self.assertIn(f"\thandle /video/{pezzo}/* {{\n\t\t@{nome} path_regexp {nome} ^/video/{pezzo}/{motore.UN_FLUSSO}/{motore.UN_FILE}$\n"
+                          f"\t\thandle @{nome} {{\n\t\t\trewrite * /{{re.{nome}.1}}/{{re.{nome}.2}}\n"
+                          f"\t\t\tforward_auth 127.0.0.1:19540 {{\n\t\t\t\turi {video.PERMESSO}?flusso={{re.{nome}.1}}\n\t\t\t}}\n"
+                          f"\t\t\treverse_proxy 127.0.0.1:{porta} {{\n\t\t\t\theader_up -Cookie\n\t\t\t\theader_up -Authorization\n"
+                          f"\t\t\t\theader_down Location ^/ /video/{pezzo}/\n\t\t\t}}\n\t\t}}\n\t\thandle {{\n\t\t\trespond 404\n\t\t}}\n\t}}", testo)
         self.assertTrue(testo.endswith("\treverse_proxy 127.0.0.1:19540"))
+
+    def test_il_flusso_si_ricava_come_vuole_icaro(self):
+        """La tabella del gestore di ICARO (29/12/2026), e gli indirizzi che non devono passare."""
+        forma = re.compile("^/" + motore.UN_FLUSSO + "/" + motore.UN_FILE + "$")
+        for resto in ("index.m3u8", "main_stream.m3u8", "a1b2_video1_seg7.mp4", "whep", "whep/0a1b-2c3d"):
+            self.assertEqual(forma.match("/live/drone1/" + resto).groups(), ("live/drone1", resto))
+        for storto in ("/live/drone1", "/live/drone1/", "/live/../drone2/whep", "/live/drone1/../drone2/whep", "/live/drone1/whep/a/b",
+                       "/live/drone1/..", "/live/drone1/%2e%2e/x", "/live/a&b/whep", "//drone1/whep"):
+            self.assertIsNone(forma.match(storto), storto)
 
     def test_senza_il_modulo_video_icaro_resta_com_era(self):
         self.assertEqual(self.icaro({"ingresso", "hub-icaro"}), "\treverse_proxy 127.0.0.1:19540")
@@ -81,6 +94,7 @@ class Percorsi(unittest.TestCase):
                        lambda m, i: i["percorsi"][0].update(percorso="/*"), lambda m, i: i["percorsi"][0].update(percorso="/video/*"),
                        lambda m, i: i["percorsi"][0].update(percorso="/a b/*"), lambda m, i: i["percorsi"][0].update(modulo="hub-icaro"),
                        lambda m, i: i["percorsi"][0].update(porta=80), lambda m, i: i["percorsi"][0].update(permesso="/"),
+                       lambda m, i: i["percorsi"][0].update(permesso="/a?b=c"), lambda m, i: i["percorsi"][0].update(argomento="a=b&c"),
                        lambda m, i: i["percorsi"][0].pop("permesso"), lambda m, i: i["percorsi"][0].update(altro=1)):
             self.assertEqual(len(errori(cambia)), 1)
 
