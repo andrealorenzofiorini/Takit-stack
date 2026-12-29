@@ -90,7 +90,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.9.1"
+VERSIONE = "2.10.0"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -875,6 +875,7 @@ def genera_stato(imp: Impianto) -> dict:
         # che se si perde il server si perdono anche i backup
         "backup_solo_qui": bool(backup.copie_attive(imp) and not (imp.copie or {}).get("archivio")),
         "chiave_backup": backup.chiave_da_conservare(imp),
+        "backup_attivi": bool(backup.copie_attive(imp)), "posta_impostata": bool(imp.posta),
     }
 
 
@@ -1556,6 +1557,15 @@ def dopo_l_aggiornamento(imp: Impianto, versione: str) -> List[str]:
 # solo. Quando i necessari ci sono tutti il file si toglie. Su un server installato prima il file non c'e': niente cambia.
 UTENTE_PRIMA_INSTALLAZIONE = "takit-prima-installazione"
 PRIMA_INSTALLAZIONE = ("prima-installazione.json",)
+# (2.10.0; 29/12/2026: "deve essere tutto guidato [...] per arrivare ad un'installazione completa e funzionante") Quando
+# i necessari ci sono tutti la guida continua con i passi che restano a chi amministra, fino al collaudo superato. Il
+# primo file lo lascia la prima installazione quando finisce; nel secondo il servizio web segna i passi fatti e saltati:
+# un passo fatto resta fatto, e a guida finita la carta non torna.
+COMPLETAMENTO = ("completamento.json",)
+PASSI_FINALI = ("servizio", "passi-finali.json")
+# id -> si puo' saltare (o, per quelli che la console non sa verificare, segnare come fatto)
+PASSI_DA_COMPLETARE = (("codice", False), ("posta", True), ("backup", True), ("chiave", True), ("archivio", True),
+                       ("allarme", True), ("moduli", True), ("telefono", True), ("collaudo", False), ("accesso", False))
 
 # (4/12/2026: "l'installazione deve essere automatica ma guidata passo passo sulle parti che richiedono
 # l'intervento del futuro amministratore, la prima password per akadmin deve essere scelta durante il processo di
@@ -1689,6 +1699,7 @@ def avanti_con_la_prima_installazione(imp: Impianto) -> str:
         return MODULO_DEL_LOGIN
     if not mancano:
         if isinstance(leggi_json(imp.p(*PASSWORD_SCELTA)), dict) and not os.path.exists(file_della_scelta(imp)):
+            scrivi_json(imp.p(*COMPLETAMENTO), {"attiva": True, "da": int(time.time())}, 0o644)
             togli(percorso)             # finita: da qui in poi il server si comporta come tutti gli altri
             return ""
         # i moduli ci sono tutti, ma la password del primo amministratore non e' stata scelta: la guida resta
@@ -2271,6 +2282,38 @@ def guida_attiva(imp: Impianto) -> bool:
     return isinstance(stato, dict) and bool(stato.get("attiva"))
 
 
+def passi_riusciti(stato: dict, da: int) -> List[str]:
+    """I passi finali che risultano fatti dallo stato del server. "moduli" e "telefono" non si possono verificare da
+    qui: li segna chi amministra. Il codice e il collaudo valgono solo se controllati dopo "da", la fine della prima
+    installazione: prima che il login ci sia, il controllo del codice risponde "niente da controllare"."""
+    controlli = {x.get("id"): x for x in stato.get("controlli") or [] if isinstance(x, dict)}
+    collaudo = next((e for e in stato.get("esiti") or [] if isinstance(e, dict) and e.get("modulo") == "sistema"
+                     and e.get("azione") == "collaudo"), None)
+    attivi = bool(stato.get("backup_attivi"))
+    fatti = {"codice": (controlli.get("codice") or {}).get("tipo") == "ok" and int(stato.get("controllati") or 0) > da,
+             "posta": bool(stato.get("posta_impostata")), "backup": attivi,
+             "chiave": attivi and not stato.get("chiave_backup"), "archivio": attivi and not stato.get("backup_solo_qui"),
+             "allarme": bool((stato.get("campanello") or {}).get("impostato")),
+             "collaudo": bool(collaudo) and collaudo.get("codice") == 0 and int(collaudo.get("fine") or 0) > da,
+             "accesso": (stato.get("accesso_diretto") or {}).get("aperto") is False}
+    return [p for p, _ in PASSI_DA_COMPLETARE if fatti.get(p)]
+
+
+def guida_finale(imp: Impianto, stato: dict) -> Optional[dict]:
+    """I passi che restano dopo la prima installazione: {"passi": {id: "fatta" | "saltata" | ""}}, oppure None se la
+    guida non e' attiva o e' finita. Un server installato prima della 2.10.0 non ha il file: non cambia niente."""
+    attiva, segnati = leggi_json(imp.p(*COMPLETAMENTO)), leggi_json(imp.p(*PASSI_FINALI))
+    if not isinstance(attiva, dict) or not attiva.get("attiva") or not stato.get("generato"):
+        return None
+    segnati = segnati if isinstance(segnati, dict) else {}
+    riusciti = passi_riusciti(stato, int(attiva.get("da") or 0))
+    passi = {p: "fatta" if p in riusciti or segnati.get(p) == "fatta" else
+             "saltata" if si_salta and segnati.get(p) == "saltata" else "" for p, si_salta in PASSI_DA_COMPLETARE}
+    if passi["backup"] == "saltata":            # senza backup non c'e' una chiave da scaricare ne' niente da mandare fuori
+        passi.update({p: passi[p] or "saltata" for p in ("chiave", "archivio")})
+    return {"passi": passi} if not all(passi.values()) else None
+
+
 class Servizio:
     def __init__(self, imp: Impianto):
         self.imp = imp
@@ -2403,6 +2446,33 @@ class Servizio:
             scrivi_json(self.imp.p(*VISTI), visti, 0o600)
         return 200, {"ok": True}
 
+    def passo(self, dati, utente: str) -> Tuple[int, dict]:
+        """(2.10.0) Un passo finale della guida che si puo' saltare: segnato come saltato o come fatto, o ripreso."""
+        if (not isinstance(dati, dict) or set(dati) != {"passo", "come"}
+                or not all(isinstance(v, str) for v in dati.values())
+                or dati["come"] not in ("saltata", "fatta", "") or dati["passo"] not in dict(PASSI_DA_COMPLETARE)):
+            return 400, {"errore": "richiesta non valida"}
+        if not dict(PASSI_DA_COMPLETARE)[dati["passo"]]:
+            return 409, {"errore": "questo passo non si può saltare"}
+        self.segna_i_passi({dati["passo"]: dati["come"]})
+        return 200, {"ok": True}
+
+    def segna_i_passi(self, nuovi: Dict[str, str]) -> None:
+        with self.blocco:
+            segnati = leggi_json(self.imp.p(*PASSI_FINALI))
+            segnati = segnati if isinstance(segnati, dict) else {}
+            if any(segnati.get(k) != v for k, v in nuovi.items()):
+                scrivi_json(self.imp.p(*PASSI_FINALI), dict(segnati, **nuovi), 0o600)
+
+    def finale(self, stato: dict) -> Optional[dict]:
+        """La guida finale. Un passo riuscito si annota: il collaudo esce presto dalle ultime operazioni, e un avviso di
+        domani non deve far tornare indietro la guida (ci pensano le cose da fare)."""
+        attiva = leggi_json(self.imp.p(*COMPLETAMENTO))
+        if not isinstance(attiva, dict) or not attiva.get("attiva") or not stato.get("generato"):
+            return None
+        self.segna_i_passi({p: "fatta" for p in passi_riusciti(stato, int(attiva.get("da") or 0))})
+        return guida_finale(self.imp, stato)
+
     def stato(self, utente: str, diretto: bool = False) -> dict:
         stato = leggi_json(self.imp.p(*STATO))
         coda, corso = self.coda(), self.in_corso()
@@ -2431,6 +2501,7 @@ class Servizio:
             corso["uscita"] = leggi(self.imp.p(*IN_CORSO_TESTO))[-3000:]
         stato["in_corso"] = corso
         stato["guida"] = self.guida(coda, corso)
+        stato["finale"] = self.finale(stato) if not stato["guida"] else None
         # (12/12/2026) il giro "Aggiorna tutto" con le sue tappe, letto adesso: lo stato scritto da chi lavora
         # resta fermo per tutta la durata di un passo
         sistema = next((m for m in stato.get("moduli") or [] if isinstance(m, dict) and m.get("id") == "sistema"), None)
@@ -2841,6 +2912,8 @@ def gestore_per(servizio: Servizio, diretto: Optional[AccessoDiretto] = None):
                 codice, risposta = servizio.chiudi_accesso(utente, diretto is not None)
             elif percorso == "/api/visto":
                 codice, risposta = servizio.visto(dati, utente)
+            elif percorso == "/api/passo":
+                codice, risposta = servizio.passo(dati, utente)
             else:
                 codice, risposta = 404, {"errore": "non trovato"}
             self._manda(codice, risposta)
@@ -3020,7 +3093,7 @@ def anteprima(imp: Impianto, utente: str = "anteprima") -> str:
     """La pagina con dentro lo stato di adesso. I pulsanti si vedono ma non fanno nulla."""
     stato = genera_stato(imp)
     stato.update(utente=utente, diretto=False, in_corso=None, in_coda=False, aggiorno=False,
-                 guida=guida_dal_vivo(imp, [], None, {}))
+                 guida=guida_dal_vivo(imp, [], None, {}), finale=guida_finale(imp, stato))
     esiti = {}
     for e in stato["esiti"]:
         for n in os.listdir(imp.p(*ESITI)):

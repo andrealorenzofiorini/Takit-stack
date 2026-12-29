@@ -1269,7 +1269,7 @@ function cosaDaFare(contenitore,c){
       g.append(pulsante(a.si||"Sì, procedi","pericolo",()=>{zona.hidden=true;a.fai();}));
       g.append(pulsante("Annulla","",()=>{zona.hidden=true;b.focus();}));zona.append(g);g.firstChild.focus();});
     riga.append(b);}
-  if(c.altra&&c.altra.vai){const b=el("button","piccolo",c.altra.nome);b.type="button";b.addEventListener("click",()=>vai(c.altra.vai,true));riga.append(b);}
+  if(c.altra&&(c.altra.vai||c.altra.fai)){const b=el("button","piccolo",c.altra.nome);b.type="button";b.addEventListener("click",()=>c.altra.fai?c.altra.fai():vai(c.altra.vai,true));riga.append(b);}
   contenitore.append(riga);if(a&&a.conferma)contenitore.append(zona);
 }
 
@@ -1319,7 +1319,7 @@ function pannelloRiepilogo(p){
   for(const x of daGuardare()){const a=x.rimedio&&delSistema(x.rimedio), apri={nome:"Apri",vai:x.pagina&&stato.moduli.some(m=>m.id===x.pagina)?x.pagina:"sorveglianza"};
     /* (13/12/2026) un fatto gia' successo (un riavvio non chiesto) non si sistema: si segna come visto, per tutti, e
        resta nella pagina Sorveglianza. Prima restava qui per 24 ore */
-    cose.push({tipo:x.tipo,titolo:x.nome,dettaglio:x.testo,
+    cose.push({passo:x.id==="codice"?"codice":"",tipo:x.tipo,titolo:x.nome,dettaglio:x.testo,
       azione:a?{nome:a.nome,fai:()=>lancia({modulo:"sistema",azione:a.id},null,a.nome)}:x.evento?{nome:"Segna come letto",fai:()=>segnaVisto(x)}:apri,
       altra:!a&&x.evento?apri:null});}
   if(stato.pausa_avvisi&&!stato.pausa_da_sola)cose.push({tipo:"avviso",titolo:"Avvisi email sospesi",
@@ -1327,10 +1327,10 @@ function pannelloRiepilogo(p){
     azione:{nome:"Riattiva gli avvisi",fai:()=>lancia({modulo:"sorveglianza",azione:"riprendi"},null,"Riattiva gli avvisi")}});
   /* i backup: si fanno, ma se si perde il server si perdono anche loro */
   if(stato.moduli.some(m=>m.id==="copie")){
-    if(stato.backup_solo_qui)cose.push({tipo:"avviso",titolo:"Backup presenti solo su questo server",
+    if(stato.backup_solo_qui)cose.push({passo:"archivio",tipo:"avviso",titolo:"Backup presenti solo su questo server",
       dettaglio:"Un guasto del disco o del server li farebbe perdere. Configurare un archivio esterno.",
       azione:{nome:"Apri Backup",vai:"copie"}});
-    if(stato.chiave_backup)cose.push({tipo:"avviso",titolo:"Chiave dei backup senza copia esterna",
+    if(stato.chiave_backup)cose.push({passo:"chiave",tipo:"avviso",titolo:"Chiave dei backup senza copia esterna",
       dettaglio:"Senza questa chiave, se il server va perso i backup non si possono aprire, nemmeno quelli esterni. Scaricarla una volta e conservarla altrove.",
       /* si scarica da qui: nella pagina del Backup il pulsante sta tra le azioni delicate, chiuse */
       azione:{nome:"Scarica la chiave",si:"Sì, scarica",conferma:"Scaricare la chiave dei backup? Con questa chiave e un backup si leggono utenti, certificati e password dei moduli: va custodita come la password più importante.",
@@ -1339,7 +1339,7 @@ function pannelloRiepilogo(p){
   /* (24/11/2026) la sorveglianza gira sul server che sorveglia: se il server si spegne o resta senza rete non puo'
      scrivere a nessuno. Finche' non c'e' un servizio fuori che si aspetta di sentirlo, e' una cosa da fare */
   if(stato.campanello&&stato.moduli.some(m=>m.id==="sorveglianza")){
-    if(!stato.campanello.impostato)cose.push({tipo:"avviso",titolo:"Allarme esterno non configurato",
+    if(!stato.campanello.impostato)cose.push({passo:"allarme",tipo:"avviso",titolo:"Allarme esterno non configurato",
       dettaglio:"La sorveglianza funziona su questo server: se il server si spegne o perde la rete, non può inviare avvisi. Serve un allarme esterno: un servizio che invia un avviso quando il server smette di segnalarsi.",
       azione:{nome:"Apri Sorveglianza",vai:"sorveglianza"}});
     else if(stato.campanello.ultimo==="non raggiunto")cose.push({tipo:"avviso",titolo:"Allarme esterno non raggiungibile",
@@ -1407,14 +1407,17 @@ function pannelloRiepilogo(p){
       azione:a?{nome:a.nome,fai:()=>lancia({modulo:m.id,azione:a.id},null,a.nome)}:{nome:"Apri "+m.nome,vai:m.id}});}
   const acc=stato.accesso_diretto;
   /* resta aperto finche' non lo chiude l'amministratore: qui glielo si ricorda, e gli si da' il pulsante */
-  if(acc&&acc.aperto)cose.push({tipo:"avviso",titolo:"Accesso diretto alla console ancora attivo",
+  if(acc&&acc.aperto)cose.push({passo:"accesso",tipo:"avviso",titolo:"Accesso diretto alla console ancora attivo",
     dettaglio:"È possibile entrare anche con la password, dalla porta "+acc.porta+", senza passare dal login. "+(stato.diretto?"La sessione attuale usa proprio questo accesso: per disattivarlo entrare dal login, così da non restare esclusi.":"Da disattivare quando il login funziona e non serve più."),
     azione:stato.diretto?null:{nome:"Disattiva",si:"Sì, disattiva",conferma:"Disattivare l'accesso diretto alla console? Da quel momento si entra solo dal login. Per riattivarlo serve un comando sul server.",
       fai:()=>lancia({},"/api/accesso","Disattiva l'accesso diretto")}});
+  /* (2.10.0) quello che la guida finale chiede gia' non si ripete tra le cose da fare */
+  if(stato.finale&&!stato.errori.length)for(let i=cose.length-1;i>=0;i--)if(cose[i].passo&&stato.finale.passi[cose[i].passo]==="")cose.splice(i,1);
   /* (12/12/2026) mentre "Aggiorna tutto" lavora, il suo percorso viene prima di tutto il resto */
   const giro=sezioneGiro()||sezioneGiroFinito();if(giro)p.append(giro);
   /* su un server nuovo la guida viene prima di tutto: e' quello che c'e' da fare adesso */
   if(stato.guida&&!stato.errori.length)p.append(stato.guida.ripristino?cartaRipristino(daAvere):cartaGuida(daAvere));
+  else if(stato.finale&&!stato.errori.length)p.append(cartaFinale());
   /* (11/12/2026) la cordata: i moduli necessari in fila, nell'ordine in cui si installano, cioe' in cui uno si regge
      sull'altro. La corda e' intera finche' i moduli rispondono, tratteggiata dal primo che non risponde in poi.
      In fondo, chi si collega: dipende dal TAK Server, se su questo server c'e'; altrimenti da tutta la fila. */
@@ -1841,6 +1844,36 @@ function cartaGuida(daAvere){
     inFila(z2,fila(m.nome,sotto,segno(tipo),()=>vai(m.id,true)));});
   k.append(z2);
   if(!prossimo)k.append(el("p","tenue","Tutti i moduli sono installati. Manca solo il passo 1: una volta completato, questa guida non viene più mostrata."));
+  return k;
+}
+/* (2.10.0) la guida continua dopo i moduli necessari: i passi che restano, in ordine, fino al collaudo superato e alla
+   chiusura dell'accesso diretto. Quali sono fatti lo dice la console (guida_finale); i facoltativi si possono saltare */
+async function segnaPasso(passo,come){
+  try{await chiedi("/api/passo",{passo,come});}catch(e){ultimoErrore="Impossibile aggiornare la guida: "+e.message;}
+  await aggiorna();
+}
+function cartaFinale(){
+  const fatti=stato.finale.passi,k=el("section","carta"),z=el("div","dafare");k.id="guida-finale";z.style.margin="12px 0 0";z.style.padding="0";
+  k.append(el("h2",null,"Completare l'installazione"));
+  k.append(el("p","tenue","I moduli necessari sono installati. Questi passi rendono il server pronto all'uso; quelli facoltativi si possono saltare e riprendere in seguito dalle pagine dei moduli."));
+  const premi=(m,a,nome,altro)=>Object.assign({nome,fai:()=>lancia({modulo:m,azione:a},null,nome)},altro||{});
+  const passi=[
+    ["codice","Configurare il codice dal telefono","Aprire https://admin."+stato.dominio+" ed entrare come akadmin: il login fa configurare il codice con un'app (per esempio Google Authenticator). Vale per ogni amministratore. La verifica si aggiorna entro qualche minuto.",null],
+    ["posta","Configurare le email","Facoltativo. Senza, gli avvisi si vedono solo aprendo la console e nel login manca \"Password dimenticata?\". Serve un account presso un fornitore di posta.",{nome:"Apri Posta",vai:"posta"}],
+    ["backup","Attivare i backup","Consigliato. Ogni notte un backup cifrato di utenti, certificati e dati.",premi("copie","attiva","Attiva i backup")],
+    ["chiave","Scaricare la chiave dei backup","Senza questa chiave i backup non si possono aprire. Conservarla fuori dal server.",fatti.backup==="fatta"?premi("copie","chiave","Scarica la chiave",{si:"Sì, scarica",conferma:"Scaricare la chiave dei backup? Con questa chiave e un backup si leggono utenti, certificati e password dei moduli: va custodita come la password più importante."}):null],
+    ["archivio","Conservare i backup fuori dal server","Consigliato. Pagina Backup, \"Configura l'archivio esterno\": per esempio Cloudflare R2.",fatti.backup==="fatta"?{nome:"Apri Backup",vai:"copie"}:null],
+    ["allarme","Configurare l'allarme esterno","Consigliato. Un servizio esterno avvisa se il server si spegne o resta senza rete. Pagina Sorveglianza, \"Configura l'allarme esterno\".",{nome:"Apri Sorveglianza",vai:"sorveglianza"}],
+    ["moduli","Scegliere i moduli aggiuntivi","Facoltativo. Rete radio, Hub di ICARO, voce e altri: si installano dal catalogo, uno alla volta.",{nome:"Apri il catalogo",vai:"aggiuntivi"},"Fatto"],
+    ["telefono","Collegare un telefono","Creare un utente in https://takportal."+stato.dominio+" e arruolare un telefono in rete cellulare, non dal Wi-Fi del server: è la prova che le porte 8089, 8443 e 8446 sono aperte.",null,"Fatto"],
+    ["collaudo","Eseguire il collaudo","Prova tutto quello che è installato senza modificare nulla. Deve terminare con \"Collaudo superato\"; altrimenti il risultato indica che cosa correggere.",premi("sistema","collaudo","Esegui il collaudo",{classe:"deciso"})],
+    ["accesso","Disattivare l'accesso diretto",stato.diretto?"La sessione attuale usa proprio questo accesso: uscire ed entrare da https://admin."+stato.dominio+", poi disattivarlo da qui.":"Da ora si entra dal login. Per riattivarlo serve un comando sul server.",
+      stato.diretto?null:{nome:"Disattiva",si:"Sì, disattiva",conferma:"Disattivare l'accesso diretto alla console? Da quel momento si entra solo dal login.",fai:()=>lancia({},"/api/accesso","Disattiva l'accesso diretto")}]];
+  passi.forEach(([id,nome,testo,azione,segna],i)=>{const come=fatti[id], obbligatorio=["codice","collaudo","accesso"].includes(id);
+    cosaDaFare(z,{tipo:come==="fatta"?"ok":come==="saltata"?"neutro":"avviso",titolo:(i+1)+". "+nome,
+      dettaglio:come==="fatta"?"Fatto.":come==="saltata"?"Saltato.":testo,azione:come?null:azione,
+      altra:come==="saltata"?{nome:"Riprendi",fai:()=>segnaPasso(id,"")}:come||obbligatorio?null:segna?{nome:segna,fai:()=>segnaPasso(id,"fatta")}:{nome:"Salta",fai:()=>segnaPasso(id,"saltata")}});});
+  k.append(z);
   return k;
 }
 /* (2.9.1) un server nuovo su cui va ripristinato un backup: niente si installa da solo e i pulsanti "Installa" sono
