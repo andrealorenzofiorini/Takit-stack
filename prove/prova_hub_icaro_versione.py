@@ -113,7 +113,8 @@ class ConRegistro(unittest.TestCase):
         self.addCleanup(server.shutdown)
         self.url_registro = f"http://127.0.0.1:{server.server_address[1]}"
 
-    def pubblica(self, versione, etichetta=None, patto=None, architetture=("amd64", "arm64"), senza=(), indice=True):
+    def pubblica(self, versione, etichetta=None, patto=None, architetture=("amd64", "arm64"), senza=(), indice=True,
+                 in_piu=None):
         """Le immagini api, worker ed edge di una versione, come le pubblica il rilascio di ICARO: per ogni etichetta un
         indice con un'immagine per tipo di processore (piu' una voce "unknown", le attestazioni). Il Docker finto le
         "scarica" con le stesse impronte (registro.json). Restituisce {nome: impronta dell'etichetta}."""
@@ -126,6 +127,8 @@ class ConRegistro(unittest.TestCase):
                          "org.opencontainers.image.source": "https://github.com/drmauro82/icaro"}
             if patto is not None and nome == "api":
                 etichette["org.icaro.patto-stack"] = patto
+            if nome == "api":
+                etichette.update(in_piu or {})
             comando = {"api": ["python3", "app.py"], "worker": LAVORATORE, "edge": ["nginx", "-g", "daemon off;"]}[nome]
             config = json.dumps({"architecture": "amd64", "os": "linux", "config": {
                 "Labels": etichette, "User": "" if nome == "edge" else "pi", "Cmd": comando,
@@ -456,6 +459,23 @@ class ControlloLeggero(Impianto):
         # le configurazioni delle immagini arrivano da un altro indirizzo, senza l'accesso
         self.assertEqual(len([c for c in self.R.chieste if c[0].startswith("/cdn/")]), 3)
         self.assertFalse([c for c in self.R.chieste if c[0].startswith("/cdn/") and c[1]])
+
+    def test_le_novita_della_versione_se_il_gestore_le_scrive_nell_immagine(self):
+        """(stack 2.12.0) La console fa leggere le novita' prima dell'aggiornamento: il controllo le lascia in
+        novita.txt, e il motore le porta alla pagina. Senza le etichette non lascia niente."""
+        _, _, _, cartella = self.prova()
+        self.assertFalse(os.path.exists(os.path.join(cartella, "novita.txt")))
+        self.pubblica("9.9.2", in_piu={"org.opencontainers.image.created": "2026-12-31T08:05:00Z",
+                                       "org.icaro.novita": "- Pannello DRONI anche dal telefono\n- Meteo: corretto ECMWF\n"})
+        codice, testo, _, cartella = self.prova()
+        self.assertEqual(codice, 4, testo)
+        self.assertEqual(hub.leggi(os.path.join(cartella, "novita.txt")),
+                         "data: 31/12/2026\n- Pannello DRONI anche dal telefono\n- Meteo: corretto ECMWF\n")
+        # solo la data, se il gestore non scrive le novita'; e una data scritta male non e' una data
+        self.pubblica("9.9.2", in_piu={"org.opencontainers.image.created": "2027-01-02"})
+        self.assertEqual(hub.leggi(os.path.join(self.prova()[3], "novita.txt")), "data: 2/1/2027\n")
+        self.pubblica("9.9.2", in_piu={"org.opencontainers.image.created": "ieri"})
+        self.assertFalse(os.path.exists(os.path.join(self.prova()[3], "novita.txt")))
 
     def test_il_patto_con_lo_stack_se_il_gestore_lo_scrive(self):
         self.pubblica("9.9.2", patto="1")

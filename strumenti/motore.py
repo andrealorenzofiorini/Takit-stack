@@ -1616,6 +1616,13 @@ def prova_sulla_copia(imp: Impianto, m: dict, mid: str, versione: str, gancio, a
                 detto = (f.read(2000).strip().splitlines() or [""])[0].strip()[:300]
         except OSError:
             pass
+        try:
+            # (2.12.0) le novita' della versione, se il controllo del modulo le ha trovate dove il suo programma le
+            # pubblica: la console le fa leggere prima dell'aggiornamento
+            with open(os.path.join(cartella, "novita.txt"), encoding="utf-8", errors="replace") as f:
+                aggiornamenti.scrivi_le_novita(imp, mid, versione, f.read(20000))
+        except OSError:
+            pass
     finally:
         if a_fondo:
             print("  rimozione della copia di prova...", flush=True)

@@ -113,6 +113,67 @@ def nuove(testo: str, adesso: str, massimo: int = VOCI_MASSIME) -> list[dict]:
     return [{"versione": v["versione"], "data": v["data"], "punti": punti(v["corpo"])} for v in tutte[:massimo]]
 
 
+# ---- (2.12.0) le novita' di un programma che non e' lo stack: il testo che il suo progetto scrive per ogni rilascio
+# (su GitHub) o che un modulo legge da dove il suo programma le pubblica. E' un testo scritto da altri: qui lo si
+# riduce a punti di testo semplice, corti e in numero limitato; la pagina lo mostra come testo, mai come pagina.
+PUNTI_DI_UN_RILASCIO = 10      # quanti punti per versione, al massimo: il resto si legge dal progetto
+PUNTO_DI_UN_RILASCIO = 300     # quanto lungo un punto, in caratteri
+RE_COMMENTO = re.compile(r"<!--.*?-->", re.S)
+RE_SEGNO_DI_PAGINA = re.compile(r"<[^>\n]{1,200}>")
+RE_FIGURA = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+RE_RIMANDO = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+# la coda che GitHub aggiunge da solo a ogni riga: "by @chi in https://github.com/.../pull/123"
+RE_CODA_DI_GITHUB = re.compile(r"\s+(?:by\s+@[\w-]+(?:\[bot\])?\s+)?in\s+(?:https://github\.com/\S+|#\d+)\s*$", re.I)
+RE_INDIRIZZO = re.compile(r"https?://\S+")
+RE_PUNTO_ELENCO = re.compile(r"^(?:[-*+]|\d{1,3}[.)])\s+(.*)$")
+RE_TITOLO_DA_SALTARE = re.compile(r"new contributors|nuovi contributori", re.I)
+RE_RIGA_DA_SALTARE = re.compile(r"^\**full changelog\**\s*:", re.I)
+
+
+def punti_di_un_rilascio(corpo, massimo: int = PUNTI_DI_UN_RILASCIO) -> tuple[list[str], int]:
+    """Il testo di un rilascio in punti di testo semplice: (i primi "massimo", quanti altri ce ne sono).
+    Un punto per ogni voce di elenco, o per ogni paragrafo; i titoli non sono punti; via i segni della scrittura, i
+    rimandi, le figure, i ringraziamenti a chi ha contribuito e la riga "Full Changelog"."""
+    if not isinstance(corpo, str):
+        return [], 0
+    testo = RE_SEGNO_DI_PAGINA.sub(" ", RE_COMMENTO.sub(" ", corpo[:200_000].replace("\r", "")))
+    trovati: list[str] = []
+    salta = in_codice = nuovo = False
+    for riga in testo.split("\n"):
+        pulita = riga.strip()
+        if pulita.startswith("```") or pulita.startswith("~~~"):
+            in_codice = not in_codice
+            continue
+        if in_codice:
+            continue
+        if not pulita or re.match(r"^[-*_=]{3,}$", pulita):
+            nuovo = True
+            continue
+        if pulita.startswith("#"):
+            salta, nuovo = bool(RE_TITOLO_DA_SALTARE.search(pulita)), True
+            continue
+        if salta or RE_RIGA_DA_SALTARE.match(pulita):
+            continue
+        voce = RE_PUNTO_ELENCO.match(pulita)
+        if voce:
+            trovati.append(voce.group(1))
+        elif trovati and not nuovo:
+            trovati[-1] += " " + pulita
+        else:
+            trovati.append(pulita)
+        nuovo = False
+    puliti = []
+    for x in trovati:
+        x = RE_RIMANDO.sub(r"\1", RE_FIGURA.sub("", x))
+        x = RE_CODA_DI_GITHUB.sub("", x)
+        x = RE_INDIRIZZO.sub("", x).replace("**", "").replace("__", "").replace("`", "")
+        x = re.sub(r"\s+", " ", "".join(c for c in x if c.isprintable())).strip(" :-–—")
+        # tolti i rimandi, "See https://..." resta una parola sola: non dice niente
+        if len(x.split()) > 1:
+            puliti.append(x if len(x) <= PUNTO_DI_UN_RILASCIO else x[:PUNTO_DI_UN_RILASCIO - 1].rstrip() + "…")
+    return puliti[:massimo], max(0, len(puliti) - massimo)
+
+
 def principale(argomenti: list[str]) -> int:
     if len(argomenti) in (1, 2) and argomenti[0] == "versione":
         try:

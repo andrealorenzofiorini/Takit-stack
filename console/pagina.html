@@ -1158,7 +1158,8 @@ function pannelloAiuto(p){
   else{k.append(el("p",null,"Attualmente è disattivato. Per riattivarlo serve questo comando nel terminale del server:"));
     comando(k,"python3 "+radice+"/console/takit_console.py apri-accesso --impianto "+(stato.impianto||"/etc/takit-stack/impianto.json"));}
   k=carta("Aggiornare");
-  elenco(k,["Una nuova versione dello stack compare nel Riepilogo tra le cose da fare, con il pulsante \"Aggiorna\". Quella di un programma (per esempio TAK Portal) passa prima dal controllo di compatibilità con lo stack, che si avvia automaticamente e non avvia nulla. Se è compatibile compare con il pulsante \"Aggiorna\"; altrimenti compare l'avviso \"nuova versione disponibile, ma non compatibile\", con il motivo, e non viene installata. Quando il controllo non basta (una nuova versione principale di Authentik o di Node-RED), il server la prova automaticamente su una copia, di notte e solo se è poco utilizzato; \"Prova su una copia\" la esegue subito. Nulla viene installato automaticamente.",
+  elenco(k,["Ogni nuova versione compare nel Riepilogo tra le cose da fare: quella dello stack con il pulsante \"Aggiorna\", quella di un programma (per esempio TAK Portal o l'Hub di ICARO) appena il controllo degli aggiornamenti la trova. Quella di un programma passa prima dal controllo di compatibilità con lo stack, che si avvia automaticamente e non avvia nulla. Se è compatibile compare con il pulsante \"Aggiorna\"; altrimenti compare l'avviso \"nuova versione disponibile, ma non compatibile\", con il motivo, e non viene installata. Quando il controllo non basta (l'Hub di ICARO, una nuova versione principale di Authentik o di Node-RED), la riga dice \"in verifica\": il server la prova automaticamente su una copia, di notte e solo se è poco utilizzato; \"Prova su una copia\", nella pagina del modulo, la esegue subito. Nulla viene installato automaticamente.",
+    "Prima di aggiornare si possono leggere le novità: ogni riga ha la voce \"Novità\" (per lo stack \"Che cosa cambia\"). Per i programmi è il testo pubblicato da chi li sviluppa, nella sua lingua e in breve, con il rimando alle note complete; se non è stato pubblicato dove il server può leggerlo, la voce lo dice.",
     "Lo stack si aggiorna anche dalla pagina Sistema, con \"Aggiorna lo stack all'ultima versione\". Al termine vengono elencate le modifiche.",
     "Se l'aggiornamento segnala che è cambiata l'installazione di un modulo: nella pagina del modulo, \"Aggiorna l'installazione\"."],false);
   k=carta("Organizzazione delle sezioni");
@@ -1250,6 +1251,32 @@ function novitaDelloStack(nv){
       const l=el("ul");for(const x of v.punti||[])l.append(el("li",null,x));d.append(l);}
     if(!voci.length)d.append(el("p",null,"Le novità di questa versione non si sono potute leggere."));}
   if(nv.visto)d.append(el("p","tenue","Dal controllo degli aggiornamenti di "+quando(nv.visto)+": se nel frattempo è uscita un'altra versione, si scarica quella."));
+  return d;
+}
+/* (2.12.0: "per ogni aggiornamento si potesse consultare una scheda novità prima di procedere") Le novita' della
+   versione nuova di un modulo, accanto al suo annuncio: nel Riepilogo e nella pagina del modulo, chiuse finche' non le
+   si apre (lo stack scrive le sue in italiano e in breve, e stanno aperte; queste sono il testo che il progetto del
+   programma scrive a ogni rilascio, nella sua lingua, ridotto a pochi punti dal controllo degli aggiornamenti). Solo
+   testo, e come rimando solo la pagina dei rilasci del progetto. Dove non si sono potute leggere, lo si dice. */
+function novitaDelModulo(m){
+  const ver=m.versione;if(!ver||!ver.nuova)return null;
+  const nv=ver.novita, voci=(nv&&nv.voci)||[], chiave="novita:"+m.id+":"+ver.ultima;
+  const d=el("details","novita");d.open=!!aperti[chiave];d.addEventListener("toggle",()=>{aperti[chiave]=d.open;});
+  d.append(el("summary",null,voci.length>1?"Novità, dalla "+ver.installata+" alla "+ver.ultima:"Novità della "+ver.ultima));
+  const rimando=(dove,testo)=>{const a=el("a",null,testo);a.href=dove;a.target="_blank";a.rel="noopener noreferrer";return a;};
+  for(const v of voci){
+    if(voci.length>1)d.append(el("div","titolino",v.versione+(v.data?" ("+v.data+")":"")));
+    else if(v.data)d.append(el("p","tenue","Pubblicata il "+v.data+"."));
+    const l=el("ul");for(const x of v.punti||[])l.append(el("li",null,x));
+    if((v.punti||[]).length)d.append(l);
+    else{const r=el("p",null,v.indirizzo?"Le note di questa versione si leggono sulla pagina del progetto":"Per questa versione non sono state scritte note");
+      if(v.indirizzo){r.append(": ");r.append(rimando(v.indirizzo,"note della "+v.versione));}r.append(".");d.append(r);}
+    if(v.altri){const r=el("p",null,v.altri===1?"C'è un altro punto":"Ci sono altri "+v.altri+" punti");
+      if(v.indirizzo){r.append(": ");r.append(rimando(v.indirizzo,"note complete della "+v.versione));}r.append(".");d.append(r);}
+  }
+  if(!voci.length)d.append(el("p",null,"Le novità di questa versione non sono disponibili: chi pubblica il programma non le ha scritte dove il server può leggerle, oppure il controllo degli aggiornamenti non è riuscito a leggerle."));
+  if(nv&&nv.indirizzo){const r=el("p");r.append(rimando((voci[0]&&voci[0].indirizzo)||nv.indirizzo,"Note complete sulla pagina del progetto"));d.append(r);}
+  if(voci.some(v=>(v.punti||[]).length))d.append(el("p","tenue","Testo pubblicato da chi sviluppa il programma, nella sua lingua."));
   return d;
 }
 async function segnaVisto(x){
@@ -1377,26 +1404,39 @@ function pannelloRiepilogo(p){
   /* (23/11/2026) una versione nuova si installa solo se e' compatibile con lo stack: passato il controllo di
      compatibilita', o gia' provata da chi cura lo stack. (24/11) Il controllo e la prova su una copia li fa il server da
      solo: qui si vede la versione che si puo' installare (riga normale, con il pulsante) e quello che non va (avviso).
-     Una versione ancora da controllare, o che stanotte si prova su una copia, si vede solo nella pagina del modulo */
-  for(const m of stato.moduli.filter(x=>x.versione&&x.versione.nuova&&eInstallato(x))){const ver=m.versione,c=ver.compatibilita||{},e=esitoDi(ver);
+     (2.12.0: "oggi non vengo avvisato sul riepilogo se c'è qualcosa di nuovo") Anche una versione ancora da
+     controllare, o che stanotte si prova su una copia, qui si annuncia: prima si vedeva solo nella pagina del modulo,
+     e per l'Hub di ICARO, che passa sempre dalla prova su una copia, nel Riepilogo non compariva niente finche' la
+     prova non era passata. Resta una riga normale, non un avviso: non c'e' niente che non va. Ogni riga ha le
+     novita' della versione (novitaDelModulo) */
+  for(const m of stato.moduli.filter(x=>x.versione&&x.versione.nuova&&eInstallato(x))){const ver=m.versione,c=ver.compatibilita||{},e=esitoDi(ver),dentro=novitaDelModulo(m);
     if(e==="compatibile")
-      cose.push({tipo:"neutro",titolo:m.nome+": disponibile la versione "+ver.ultima,dettaglio:"Installata la "+ver.installata+". Compatibile con lo stack: l'aggiornamento si può eseguire in qualsiasi momento.",
+      cose.push({tipo:"neutro",titolo:m.nome+": disponibile la versione "+ver.ultima,dettaglio:"Installata la "+ver.installata+". Compatibile con lo stack: l'aggiornamento si può eseguire in qualsiasi momento.",dentro,
         azione:{nome:"Aggiorna",classe:"deciso",si:"Sì, aggiorna",conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Da eseguire quando nessuno lo sta usando.",
           fai:()=>lancia({modulo:m.id,azione:"sistema-aggiorna"},null,"Aggiorna alla "+ver.ultima)}});
     else if(e==="non-compatibile")
       cose.push({tipo:"avviso",titolo:m.nome+": nuova versione "+ver.ultima+" disponibile, ma non compatibile",
-        dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+"Resta la "+ver.installata+".",azione:{nome:"Apri",vai:m.id}});
+        dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+"Resta la "+ver.installata+".",dentro,azione:{nome:"Apri",vai:m.id}});
     else if(e==="da-verificare"&&!(ver.a_fondo&&ver.a_fondo.di_notte))
       cose.push({tipo:"avviso",titolo:m.nome+": nuova versione "+ver.ultima+" disponibile, da verificare",
-        dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+"Resta la "+ver.installata+".",azione:{nome:"Apri",vai:m.id}});
+        dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+"Resta la "+ver.installata+".",dentro,azione:{nome:"Apri",vai:m.id}});
     else if(e==="da-verificare"&&(c.rimandata||0)>=NOTTI_PER_DIRLO)
       cose.push({tipo:"avviso",titolo:m.nome+": la prova della "+ver.ultima+" su una copia è rimandata da "+c.rimandata+" notti",
         dettaglio:(c.rimandata_perche?conMaiuscola(c.rimandata_perche)+". ":"")+"Resta la "+ver.installata+". Si può provare manualmente dalla pagina del modulo, quando il server è poco utilizzato.",
-        azione:{nome:"Apri",vai:m.id}});
+        dentro,azione:{nome:"Apri",vai:m.id}});
+    else if(e==="da-verificare")
+      cose.push({tipo:"neutro",titolo:m.nome+": disponibile la versione "+ver.ultima+", in verifica",
+        dettaglio:"Installata la "+ver.installata+". "+provaDiNotte(ver,c)+" Se la prova passa, qui compare il pulsante \"Aggiorna\". Per non attendere: \"Prova su una copia\", nella pagina del modulo.",
+        dentro,azione:{nome:"Apri",vai:m.id}});
     else if(e==="da-provare"&&ver.si_prova&&(c.tentativi||0)>=TENTATIVI_PER_DIRLO)
       cose.push({tipo:"avviso",titolo:m.nome+": il controllo della versione "+ver.ultima+" non è riuscito",
         dettaglio:"Non riuscito "+c.tentativi+" volte di seguito"+(c.perche?": "+c.perche:"")+". Resta la "+ver.installata+"; nuovo tentativo stanotte.",
-        azione:{nome:"Controlla adesso",fai:()=>lancia({modulo:m.id,azione:"sistema-prova-versione"},null,"Controlla la "+ver.ultima)}});
+        dentro,azione:{nome:"Controlla adesso",fai:()=>lancia({modulo:m.id,azione:"sistema-prova-versione"},null,"Controlla la "+ver.ultima)}});
+    else
+      cose.push({tipo:"neutro",titolo:m.nome+": disponibile la versione "+ver.ultima+", da controllare",
+        dettaglio:"Installata la "+ver.installata+". "+(ver.si_prova?"Il controllo di compatibilità con lo stack non è ancora stato eseguito: il server lo ripete automaticamente stanotte."
+          :"Per questo modulo il controllo automatico non è previsto: sarà installabile dopo la verifica dei manutentori dello stack."),
+        dentro,azione:{nome:"Apri",vai:m.id}});
   }
   if(stato.server&&stato.server.riavvio){const a=delSistema("riavvia-server");
     cose.push({tipo:"avviso",titolo:"Riavvio del server necessario",dettaglio:"Un aggiornamento di sicurezza del sistema richiede un riavvio. Da eseguire quando nessuno sta usando il TAK Server.",
@@ -2101,16 +2141,16 @@ function pannelloModulo(p,m){
   if(daRifare(m))cosaDaFare(k,(stato.rifa_da_solo||[]).includes(m.id)
     ?{tipo:"neutro",titolo:"Reinstallazione automatica in corso",dettaglio:"Lo stack è appena stato aggiornato e ha modificato i file di installazione di questo modulo: la console ripete l'installazione, dopo quelle che la precedono. Un eventuale errore viene segnalato qui, con il pulsante per riprovare, e per email."}
     :{tipo:"avviso",titolo:"Aggiornamento dell'installazione necessario",dettaglio:testoDaRifare(m),azione:faiDaRifare(m)});
-  if(ver&&ver.nuova&&sis&&sis.installato){const c=ver.compatibilita||{},e=esitoDi(ver);
+  if(ver&&ver.nuova&&sis&&sis.installato){const c=ver.compatibilita||{},e=esitoDi(ver),dentro=novitaDelModulo(m);
     /* la console avvisa, non installa: decide l'amministratore quando. Il pulsante e' qui in cima, e nel Riepilogo; ma
        solo per una versione compatibile con lo stack (23/11/2026) */
     if(e==="compatibile")
-      cosaDaFare(k,{tipo:"neutro",titolo:"Disponibile la versione "+ver.ultima,dettaglio:"Installata la "+ver.installata+". Compatibile con lo stack"+(c.quando&&c.perche?": "+c.perche:"")+".",
+      cosaDaFare(k,{tipo:"neutro",titolo:"Disponibile la versione "+ver.ultima,dettaglio:"Installata la "+ver.installata+". Compatibile con lo stack"+(c.quando&&c.perche?": "+c.perche:"")+".",dentro,
         azione:{nome:"Aggiorna alla "+ver.ultima,classe:"deciso",si:"Sì, aggiorna",
           conferma:"Aggiornare "+m.nome+" alla "+ver.ultima+"? Si ferma per qualche minuto. Da eseguire quando nessuno lo sta usando.",fai:di("aggiorna","Aggiorna alla "+ver.ultima)}});
     else if(e==="non-compatibile")
       cosaDaFare(k,{tipo:"avviso",titolo:"Nuova versione "+ver.ultima+" disponibile, ma non compatibile",
-        dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+"Resta la "+ver.installata+". Diventerà installabile quando un aggiornamento dello stack la renderà compatibile.",
+        dettaglio:(c.perche?conMaiuscola(c.perche)+". ":"")+"Resta la "+ver.installata+". Diventerà installabile quando un aggiornamento dello stack la renderà compatibile.",dentro,
         azione:ver.si_prova?{nome:"Ricontrolla",fai:di("prova-versione","Controlla la "+ver.ultima)}:null});
     else if(e==="da-verificare")
       cosaDaFare(k,{tipo:ver.a_fondo&&ver.a_fondo.di_notte&&(c.rimandata||0)<NOTTI_PER_DIRLO?"neutro":"avviso",
@@ -2119,12 +2159,12 @@ function pannelloModulo(p,m){
           +(ver.a_fondo&&ver.a_fondo.di_notte?provaDiNotte(ver,c)+" Per non attendere: \"Prova su una copia\"."
             :ver.a_fondo?"Si prova manualmente, con \"Prova su una copia\", in un momento di basso utilizzo."
             :"La verificano i manutentori dello stack: con l'aggiornamento dello stack diventerà installabile.")
-          +" Resta la "+ver.installata+".",
+          +" Resta la "+ver.installata+".",dentro,
         azione:ver.a_fondo?provaSuUnaCopia(m,ver,di("prova-a-fondo","Prova la "+ver.ultima+" su una copia")):null});
     else
       cosaDaFare(k,{tipo:ver.si_prova&&(c.tentativi||0)>=TENTATIVI_PER_DIRLO?"avviso":"neutro",titolo:"Disponibile la versione "+ver.ultima+", da verificare",
         dettaglio:ver.si_prova?"Il controllo di compatibilità con lo stack non è ancora stato possibile"+(c.tentativi>1?" ("+c.tentativi+" volte di seguito"+(c.perche?": "+c.perche:"")+")":c.perche?" ("+c.perche+")":"")+": nuovo tentativo stanotte."
-          :"Per questo modulo il controllo automatico non è previsto: sarà installabile dopo la verifica dei manutentori dello stack.",
+          :"Per questo modulo il controllo automatico non è previsto: sarà installabile dopo la verifica dei manutentori dello stack.",dentro,
         azione:ver.si_prova?{nome:"Controlla adesso",fai:di("prova-versione","Controlla la "+ver.ultima)}:null});
   }
   if(tessere.length)scorciatoie(k,m,tessere,a=>a.conferma&&!inCima(a)?"pericolo":"");

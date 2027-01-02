@@ -565,11 +565,26 @@ exit {codice}
         compatibile = riepilogo[riepilogo.index('if(e==="compatibile")'):riepilogo.index('else if(e==="non-compatibile")')]
         self.assertIn('tipo:"neutro"', compatibile)
         self.assertNotIn('tipo:"avviso"', compatibile)
-        # quello che il server fa da solo non c'e': la versione da controllare, o da provare stanotte su una copia
         riepilogo = riepilogo[riepilogo.index("for(const m of stato.moduli"):]                  # il codice, senza la nota
-        self.assertNotIn("da controllare", riepilogo)
-        self.assertNotIn("si prova su una copia", riepilogo)
-        self.assertNotIn("provaDiNotte", riepilogo)
+        # (2.12.0: "oggi non vengo avvisato sul riepilogo se c'è qualcosa di nuovo") quello che il server fa da solo
+        # si annuncia anche qui, ma come riga normale, senza pulsanti che installano o provano: la versione da
+        # controllare, e quella che stanotte si prova su una copia (l'Hub di ICARO passa sempre di li')
+        in_verifica = riepilogo[riepilogo.index('else if(e==="da-verificare")\n'):riepilogo.index('else if(e==="da-provare"')]
+        da_controllare = riepilogo[riepilogo.rindex("    else\n"):]
+        for riga, titolo in ((in_verifica, '": disponibile la versione "+ver.ultima+", in verifica"'),
+                             (da_controllare, '": disponibile la versione "+ver.ultima+", da controllare"')):
+            self.assertIn("titolo:m.nome+" + titolo, riga)
+            self.assertIn('tipo:"neutro"', riga)
+            self.assertNotIn('tipo:"avviso"', riga)
+            self.assertIn('dentro,azione:{nome:"Apri",vai:m.id}', riga)
+            self.assertNotIn("lancia(", riga)
+        self.assertIn("provaDiNotte(ver,c)", in_verifica)
+        # le due righe vengono dopo gli avvisi dello stesso esito: la prova rimandata da tre notti resta un avviso
+        self.assertLess(riepilogo.index('else if(e==="da-verificare"&&(c.rimandata||0)>=NOTTI_PER_DIRLO)'),
+                        riepilogo.index('else if(e==="da-verificare")\n'))
+        # ogni riga di una versione nuova ha le novita' da leggere prima di procedere
+        self.assertEqual(riepilogo.count("cose.push({"), riepilogo.count("dentro,"))
+        self.assertIn("dentro=novitaDelModulo(m);", riepilogo)
         # ci sono, come avviso, il controllo che non riesce due volte di seguito e la prova rimandata per tre notti
         self.assertIn('const TENTATIVI_PER_DIRLO=2, NOTTI_PER_DIRLO=3;', pagina)
         self.assertIn('else if(e==="da-provare"&&ver.si_prova&&(c.tentativi||0)>=TENTATIVI_PER_DIRLO)', riepilogo)
@@ -587,6 +602,101 @@ exit {codice}
         self.assertIn('"Dal controllo degli aggiornamenti di "+quando(nv.visto)', f)
         self.assertNotIn("innerHTML", f)
         self.assertIn('if(c.dentro){t.append(c.dentro);riga.classList.add("con-dentro");}', pagina)
+
+    # ---- (2.12.0) le novita' della versione nuova di un modulo -------------------------------------------------------
+    # Richiesta: "sarebbe bello se per ogni aggiornamento si potesse consultare una scheda novità prima di procedere".
+    # Per lo stack c'era gia' (docs/novita.md). Per un programma con i rilasci su GitHub e' il testo del rilascio.
+
+    RILASCI_CON_LE_NOTE = [
+        {"tag_name": "version/1.4.0", "published_at": "2026-12-30T10:00:00Z",
+         "body": "<!-- generato -->\n## What's Changed\n* Fix the **login** page when `x` is set by @uno in https://github.com/p/l/pull/3\n"
+                 "* See [the guide](https://esempio.org/guida) <script>alert(1)</script>\n\n## New Contributors\n* @due made their first "
+                 "contribution in https://github.com/p/l/pull/9\n\n**Full Changelog**: https://github.com/p/l/compare/1.3.0...1.4.0\n"},
+        {"tag_name": "version/1.3.0", "published_at": "2026-12-20T10:00:00Z", "body": "\n".join(f"- voce numero {n}" for n in range(14))},
+        {"tag_name": "version/1.2.0", "body": "- quella installata"},
+        {"tag_name": "version/1.5.0-rc1", "body": "- una prova"},
+        {"tag_name": "version/1.6.0", "draft": True, "body": "- una bozza"}]
+
+    def test_le_novita_di_un_modulo_sono_le_note_dei_rilasci_tra_la_sua_versione_e_quella_nuova(self):
+        self.motore("installa")
+        self.rilascio, self.chieste[:] = self.RILASCI_CON_LE_NOTE, []
+        self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertEqual(self.chieste, ["/repos/progetto/login/releases?per_page=30"], "la versione e le note in una domanda sola")
+        scritte = lib.leggi_json(self.imp.p("aggiornamenti.json"))["moduli"]["login"]["novita"]
+        self.assertEqual(scritte["indirizzo"], "https://github.com/progetto/login/releases")
+        self.assertEqual([v["versione"] for v in scritte["voci"]], ["1.4.0", "1.3.0"])
+        prima, seconda = scritte["voci"]
+        # solo testo semplice: via i segni della scrittura, i rimandi, i ringraziamenti e la riga "Full Changelog"
+        self.assertEqual(prima, {"versione": "1.4.0", "data": "30/12/2026", "altri": 0,
+                                 "punti": ["Fix the login page when x is set", "See the guide alert(1)"],
+                                 "indirizzo": "https://github.com/progetto/login/releases/tag/version/1.4.0"})
+        self.assertEqual((seconda["data"], len(seconda["punti"]), seconda["altri"]), ("20/12/2026", 10, 4))
+        # la console le da' alla pagina accanto alla versione nuova
+        self.assertEqual(self.stato_della_versione()["novita"], scritte)
+        # GitHub che oggi non risponde non le fa dimenticare
+        self.zitto(aggiornamenti.controlla, self.scrivi_impianto(github=f"http://127.0.0.1:{porta_chiusa()}"))
+        self.assertEqual(self.stato_della_versione()["novita"], scritte)
+
+    def test_un_rilascio_senza_testo_ha_la_sua_voce_e_nient_altro(self):
+        self.motore("installa")
+        self.zitto(aggiornamenti.controlla, self.imp)                     # {"tag_name": "version/1.3.0"}, senza altro
+        self.assertEqual(self.stato_della_versione()["novita"]["voci"],
+                         [{"versione": "1.3.0", "data": "", "punti": [], "altri": 0,
+                           "indirizzo": "https://github.com/progetto/login/releases/tag/version/1.3.0"}])
+        # senza versione nuova non ci sono novita'
+        lib.scrivi_json(self.imp.p("versioni.json"), {"login": "1.3.0"}, 0o644)
+        self.zitto(aggiornamenti.controlla, self.imp)
+        self.assertIsNone(self.stato_della_versione()["novita"])
+
+    def test_alla_pagina_arriva_solo_testo_corto_e_solo_un_rimando_ai_rilasci_su_github(self):
+        buona = {"versione": "1.3.0", "data": "1/1/2027", "punti": ["una"], "altri": 2,
+                 "indirizzo": "https://github.com/progetto/login/releases/tag/v1.3.0"}
+        pulite = c.novita_di_un_modulo({"indirizzo": "https://github.com/progetto/login/releases", "voci": [
+            buona, {"versione": "1.3.1", "punti": ["x" * 900, 7, ""], "altri": "tanti", "indirizzo": "https://altrove.example/x"},
+            {"versione": "<b>", "punti": ["no"]}, "rotta"]})
+        self.assertEqual(pulite["voci"][0], buona)
+        self.assertEqual(pulite["voci"][1], {"versione": "1.3.1", "data": "", "punti": ["x" * 300], "altri": 0, "indirizzo": ""})
+        self.assertEqual(len(pulite["voci"]), 2)
+        for cattivo in ("javascript:alert(1)", "https://github.com.altrove.example/a/b/releases", "http://github.com/a/b/releases",
+                        "https://github.com/a/b/releases/../../settings", "https://github.com/a/b/issues"):
+            self.assertEqual(c.novita_di_un_modulo({"indirizzo": cattivo, "voci": [buona]})["indirizzo"], "", cattivo)
+        for niente in (None, {}, {"voci": []}, {"voci": "x"}, "testo"):
+            self.assertIsNone(c.novita_di_un_modulo(niente))
+
+    def test_le_novita_che_il_controllo_di_un_modulo_lascia_nella_sua_cartella(self):
+        """Un programma che non ha i rilasci su GitHub (l'Hub di ICARO, da un registro privato): le novita' le legge il
+        controllo di compatibilita' del modulo, da dove il programma le pubblica, e le lascia in novita.txt."""
+        self.motore("installa")
+        self.con_la_prova(codice=4, motivo="da provare su una copia")
+        percorso = os.path.join(self.imp.radice, "moduli", "login", "prova", "prova.sh")
+        with open(percorso) as f:
+            testo = f.read()
+        with open(percorso, "w") as f:
+            f.write(testo.replace("sleep 0\n", 'printf "data: 31/12/2026\\n- Prima **cosa**\\n- Seconda cosa\\n" > "$TAKIT_PROVA/novita.txt"\n'))
+        self.zitto(aggiornamenti.controlla, self.imp)
+        ver = self.stato_della_versione()
+        self.assertEqual(ver["compatibilita"]["esito"], "da-verificare")
+        self.assertEqual(ver["novita"], {"indirizzo": "", "voci": [{"versione": "1.3.0", "data": "31/12/2026", "altri": 0, "indirizzo": "",
+                                                                    "punti": ["Prima cosa", "Seconda cosa"]}]})
+        # valgono per quella versione: per la successiva non si mostrano
+        self.assertEqual(aggiornamenti.novita_del_modulo(self.imp, "login", "1.4.0"), {})
+
+    def test_la_pagina_fa_leggere_le_novita_accanto_a_ogni_annuncio(self):
+        with open(os.path.join(RADICE, "console", "pagina.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        f = pagina[pagina.index("function novitaDelModulo(m){"):pagina.index("async function segnaVisto(")]
+        self.assertIn('"Novità, dalla "+ver.installata+" alla "+ver.ultima:"Novità della "+ver.ultima', f)
+        self.assertIn('for(const x of v.punti||[])l.append(el("li",null,x));', f)
+        self.assertIn("Le novità di questa versione non sono disponibili", f)
+        self.assertIn('a.target="_blank";a.rel="noopener noreferrer"', f)
+        self.assertNotIn("innerHTML", f)
+        # chiusa finche' non la si apre, e resta com'e' quando la pagina si ridisegna
+        self.assertIn('d.open=!!aperti[chiave];d.addEventListener("toggle",()=>{aperti[chiave]=d.open;});', f)
+        # anche nella pagina del modulo, in tutte e quattro le righe di una versione nuova
+        modulo = pagina[pagina.index("if(ver&&ver.nuova&&sis&&sis.installato){"):pagina.index("if(tessere.length)scorciatoie(")]
+        self.assertIn("dentro=novitaDelModulo(m);", modulo)
+        self.assertEqual(modulo.count("cosaDaFare(k,{"), 4)
+        self.assertEqual(modulo.count("dentro,"), 4)
 
     def test_si_aggiorna_solo_con_il_pulsante_e_solo_se_c_e_una_versione_nuova(self):
         self.assertEqual(self.motore("aggiorna")[0], 2)                  # non e' installato

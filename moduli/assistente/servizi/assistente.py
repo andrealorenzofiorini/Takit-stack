@@ -471,7 +471,9 @@ class Strumenti:
         for m in s.get("moduli") or []:
             if not isinstance(m, dict):
                 continue
-            versione = m.get("versione") if isinstance(m.get("versione"), dict) else None
+            # senza le novita' della versione nuova (dalla 2.12.0 dello stack): sono testo scritto da altri progetti
+            versione = ({k: v for k, v in m["versione"].items() if k != "novita"}
+                        if isinstance(m.get("versione"), dict) else None)
             sistema = m.get("sistema") if isinstance(m.get("sistema"), dict) else None
             ultimo = m.get("ultimo") if isinstance(m.get("ultimo"), dict) else None
             moduli.append({"id": m.get("id"), "nome": m.get("nome"), "classe": m.get("classe"), "in_uso": m.get("in_uso"),

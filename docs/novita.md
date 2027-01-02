@@ -11,6 +11,27 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.12.0 (2/1/2027)
+
+- Riepilogo: ogni versione nuova di un modulo compare tra le cose da fare appena il controllo degli aggiornamenti la
+  trova, anche mentre è "in verifica" (la prova su una copia, che il server fa da solo di notte) o "da controllare".
+  Prima queste due si vedevano solo nella pagina del modulo: per l'Hub di ICARO, che passa sempre dalla prova su una
+  copia, il Riepilogo non diceva nulla finché la prova non era passata. Sono righe normali, non avvisi; il pulsante
+  "Aggiorna" compare solo per le versioni compatibili, come prima.
+- Novità prima di aggiornare: accanto a ogni versione nuova di un modulo, nel Riepilogo e nella pagina del modulo, c'è la
+  voce "Novità". Mostra in breve il testo che il progetto del programma pubblica a ogni rilascio su GitHub, nella lingua
+  del progetto, per tutte le versioni tra quella installata e quella nuova, con il rimando alle note complete. Per lo
+  stack c'era già ("Che cosa cambia").
+- Hub di ICARO: le novità si leggono dalle immagini della versione nuova. Si vede la data di pubblicazione, se le
+  immagini la riportano, e il testo dell'etichetta `org.icaro.novita`, se chi pubblica ICARO la scrive. Altrimenti la
+  voce dice che le novità non sono disponibili.
+- Per chi scrive un modulo: il controllo di una versione nuova può lasciare le novità in `$TAKIT_PROVA/novita.txt`.
+- Assistente: le novità dei moduli non vengono passate al connettore, perché sono testo scritto da altri progetti.
+- Le novità dei moduli compaiono dal primo controllo degli aggiornamenti dopo questo: ogni mattina, o subito con
+  "Controlla gli aggiornamenti" nella pagina Sistema.
+- Con l'aggiornamento riparte la console e viene ripetuta automaticamente l'installazione dell'Assistente, dove è
+  installato: il connettore non risponde per qualche secondo. Il TAK Server non riparte.
+
 ## 2.11.1 (2/1/2027)
 
 - Voce (Mumble): dopo un riavvio del server il server della voce restava spento, finché la sorveglianza non lo riaccendeva

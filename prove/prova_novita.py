@@ -48,6 +48,27 @@ class Novita(unittest.TestCase):
         self.assertEqual(novita.note(ESEMPIO, "2.4"), "")
         self.assertEqual(novita.titoli(ESEMPIO), ["2.4.2", "2.4.1", "2.4", "2.4.0"])
 
+    def test_il_testo_di_un_rilascio_di_un_altro_progetto_diventa_pochi_punti_di_testo_semplice(self):
+        # (2.12.0) le novita' di un modulo, da leggere nella console prima di aggiornarlo
+        corpo = ("<!-- Release notes generated using configuration in .github/release.yml -->\r\n## What's Changed\r\n"
+                 "* Fix the **thing** when `x` is set by @mario in https://github.com/a/b/pull/12\r\n"
+                 "* Add [new page](https://esempio.org/x) for users (#44)\r\n  continued on the next line\r\n"
+                 "1. numbered ![figura](https://esempio.org/f.png) item\r\n\r\nA paragraph\r\nover two lines.\r\n\r\n"
+                 "```\r\ncodice da non mostrare\r\n```\r\n---\r\n### New Contributors\r\n"
+                 "* @tizio made their first contribution in https://github.com/a/b/pull/9\r\n\r\n## Altro\r\n- dopo i ringraziamenti\r\n"
+                 "**Full Changelog**: https://github.com/a/b/compare/v1...v2\r\n<img src=x onerror=alert(1)>\r\n")
+        punti, altri = novita.punti_di_un_rilascio(corpo)
+        self.assertEqual(punti, ["Fix the thing when x is set", "Add new page for users (#44) continued on the next line",
+                                 "numbered item", "A paragraph over two lines.", "dopo i ringraziamenti"])
+        self.assertEqual(altri, 0)
+        self.assertFalse([x for x in punti if "<" in x or "http" in x])
+        # pochi e corti: il resto si legge dal progetto
+        punti, altri = novita.punti_di_un_rilascio("\n".join(f"- voce numero {n} " + "x" * 400 for n in range(25)))
+        self.assertEqual((len(punti), altri), (novita.PUNTI_DI_UN_RILASCIO, 25 - novita.PUNTI_DI_UN_RILASCIO))
+        self.assertTrue(all(len(x) == novita.PUNTO_DI_UN_RILASCIO and x.endswith("…") for x in punti))
+        for niente in (None, 7, "", "   \n\n", "## Solo un titolo\n"):
+            self.assertEqual(novita.punti_di_un_rilascio(niente), ([], 0))
+
     def test_le_versioni_uscite_dopo_quella_di_un_server(self):
         # (12/12/2026) quello che la console fa leggere prima di aggiornare: le voci sopra quella della versione di adesso
         self.assertEqual([v["versione"] for v in novita.nuove(ESEMPIO, "2.4.1")], ["2.4.2"])
