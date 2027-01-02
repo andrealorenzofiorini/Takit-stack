@@ -40,7 +40,7 @@ case "$1" in
   inspect) echo "${ACCESO:-true}" ;;
   image) [ -n "${RICETTA:-}" ] || exit 1; case "$*" in *nata*) echo "${NATA:-9999999999}" ;; *) echo "$RICETTA" ;; esac ;;
   build) exit "${COSTRUZIONE:-0}" ;;
-  exec) printf '%b' "${STATO-UTENTI 3\\nCANALE (ingresso, qui non si parla): nessuno\\nCANALE Alfa: Alfa_1 (anna)\\n}"; exit "${CODICE_STATO:-0}" ;;
+  exec) [ "$2" = takit-voce-1 ] && exit 0; printf '%b' "${STATO-UTENTI 3\\nCANALE (ingresso, qui non si parla): nessuno\\nCANALE Alfa: Alfa_1 (anna)\\n}"; exit "${CODICE_STATO:-0}" ;;
   manifest) [ -z "${SENZA_IMMAGINE:-}" ] || exit 1 ;;
 esac
 exit 0
@@ -294,7 +294,9 @@ class Pulsanti(Banco):
         self.assertEqual(codice, 0, testo)
         self.assertIn("✔ Nuovo certificato in uso", testo)
         self.assertEqual(leggi(self.voce, "impostazioni", "certificato.pem"), leggi(self.pem))
-        self.assertIn("kill --signal USR1 takit-voce-1", self.docker())
+        self.assertIn("exec takit-voce-1 sh -c kill -USR1 1", self.docker())
+        # "docker kill", con qualunque segnale, segna il contenitore come fermato a mano: al riavvio del server resta spento
+        self.assertFalse([r for r in self.docker() if r.startswith("kill")])
         self.assertFalse([r for r in self.docker() if r.startswith("restart")])
         self.assertEqual(self.lancia("azioni", "certificato.sh", TAKIT_DI_NOTTE="1", ACCESO="false"), (0, ""))
 
