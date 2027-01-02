@@ -11,6 +11,13 @@ Regole di questo file:
 - se la versione fa ripartire il TAK Server, la voce lo dice;
 - niente nomi di persone e niente rimandi ad altri prodotti o ad altri server: è un testo per chiunque installi lo stack.
 
+## 2.11.1 (2/1/2027)
+
+- Voce (Mumble): dopo un riavvio del server il server della voce restava spento, finché la sorveglianza non lo riaccendeva
+  (circa venti minuti). Ora riparte insieme agli altri moduli.
+- Dopo l'aggiornamento viene ripetuta automaticamente l'installazione del modulo Voce, dove è installato: chi è collegato
+  alla voce si scollega per qualche secondo. Il TAK Server non riparte.
+
 ## 2.11.0 (29/12/2026)
 
 - Nuovo modulo aggiuntivo **Video dei droni (MediaMTX)**: il video in diretta di un drone nel pannello DRONI di ICARO Web.

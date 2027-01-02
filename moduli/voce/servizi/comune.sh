@@ -53,6 +53,12 @@ aspetta_la_voce() {
   return 1
 }
 
+# Fa rileggere a Mumble il certificato (segnale USR1), senza scollegare nessuno. Il segnale parte da dentro il contenitore e
+# non con "docker kill --signal": dopo quel comando Docker considera il contenitore fermato a mano, qualunque sia il
+# segnale, e al riavvio del server non lo riaccende piu' (visto il 2/1/2027, con Docker 29). Chi e' rimasto segnato cosi'
+# torna a posto al primo "docker restart": lo fa servizi/dopo.sh.
+rileggi_il_certificato() { "$D" exec "$CONTENITORE" sh -c 'kill -USR1 1' >/dev/null 2>&1; }
+
 # Copia nelle impostazioni il certificato pubblico piu' recente dell'ingresso, se e' diverso da quello in uso.
 # Lascia in CERTIFICATO_CAMBIATO "si" se l'ha cambiato. Esce con 1 se l'ingresso non ne ha uno.
 prendi_il_certificato() {
