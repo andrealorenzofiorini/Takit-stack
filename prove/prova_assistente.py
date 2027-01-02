@@ -152,7 +152,9 @@ class Banco(unittest.TestCase):
              "azioni": [{"id": "rapporto", "nome": "Prepara un rapporto per l'assistenza", "descrizione": "...",
                          "consegna": {"nome": "takit-rapporto.txt"}},
                         {"id": "riavvia-server", "nome": "Riavvia il server", "descrizione": "..."}]},
-            {"id": "hub-icaro", "nome": "Hub di ICARO", "in_uso": False, "azioni": [{"id": "controlla"}]}]
+            {"id": "hub-icaro", "nome": "Hub di ICARO", "in_uso": False, "azioni": [{"id": "controlla"}],
+             "versione": {"installata": "0.3.6", "ultima": "0.3.7", "nuova": True,
+                          "novita": {"voci": [{"versione": "0.3.7", "punti": ["testo scritto da un altro progetto"]}]}}}]
         lib.scrivi_json(os.path.join(self.lavoro, "pubblico", "stato.json"),
                         {"console": "2.8.0", "generato": int(time.time()), "dominio": "lab.esempio.org",
                          "stack": {"versione": "2.8.0", "nuove": 0}, "moduli": moduli,
@@ -323,6 +325,9 @@ class Autorizzazione(Banco):
         self.assertEqual(d["stack"]["versione"], "2.8.0")
         self.assertIn("memoria", d["misure_di_ora"])
         self.assertEqual(d["moduli"][0]["id"], "sistema")
+        # la versione nuova di un modulo si', le sue novita' no: sono testo scritto da altri progetti (stack 2.12.0)
+        self.assertEqual(d["moduli"][1]["versione"], {"installata": "0.3.6", "ultima": "0.3.7", "nuova": True})
+        self.assertNotIn("testo scritto da un altro progetto", testo)
         # il registro dice chi ha chiesto che cosa
         with open(os.path.join(self.stato_dir, "registro.jsonl"), encoding="utf-8") as f:
             righe = [json.loads(r) for r in f]

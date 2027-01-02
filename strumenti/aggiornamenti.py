@@ -23,7 +23,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import misure
 import novita
@@ -36,6 +36,10 @@ FILE = ("aggiornamenti.json",)
 VERSIONI = ("versioni.json",)
 # (23/11/2026) l'esito dell'ultima prova di compatibilita' di ogni modulo: {modulo: {versione, esito, perche, quando, impronta}}
 COMPATIBILITA = ("compatibilita.json",)
+# (2.12.0) le novita' di una versione nuova che un modulo ha letto da se' durante il controllo di compatibilita' (dove il
+# suo programma le pubblica: per l'Hub di ICARO, nelle immagini): {modulo: {versione, voci}}. Quelle dei programmi con i
+# rilasci su GitHub stanno invece in aggiornamenti.json, accanto alla versione trovata.
+NOVITA_DEI_MODULI = ("novita-dei-moduli.json",)
 ESITI = ("compatibile", "non-compatibile", "da-verificare", "da-provare")
 QUI = os.path.dirname(os.path.abspath(__file__))
 # secondi, solo per sicurezza: il motore ferma da se' il controllo di un modulo dopo i minuti della sua scheda (pochi:
@@ -274,20 +278,35 @@ def quando_pubblicato(rilascio: dict) -> float:
         return 0.0
 
 
-def rilasci_su_github(base: str, progetto: str, togli: str = "", quanti: int = 30) -> Tuple[List[Tuple[str, float]], str]:
-    """Gli ultimi rilasci di un progetto (non le bozze, non le prove): [(versione, quando pubblicata)], e "" oppure
-    perche' non si sanno."""
+def rilasci_grezzi(base: str, progetto: str, quanti: int = 30, gia: Optional[dict] = None) -> Tuple[list, str]:
+    """Gli ultimi rilasci di un progetto cosi' come li da' GitHub, e "" oppure perche' non si sanno. "gia" (un
+    dizionario che vale per un controllo solo) evita di chiedere due volte la stessa cosa: la versione piu' nuova e le
+    sue novita' si leggono dalla stessa risposta."""
+    chiave = (base, progetto, quanti)
+    if gia is not None and chiave in gia:
+        return gia[chiave]
     richiesta = urllib.request.Request(f"{base}/repos/{progetto}/releases?per_page={quanti}",
                                        headers={"User-Agent": "takit-stack", "Accept": "application/vnd.github+json"})
     try:
         with urllib.request.urlopen(richiesta, timeout=20) as r:
             rilasci = json.loads(r.read(16 << 20).decode("utf-8"))
+        risposta = (rilasci, "") if isinstance(rilasci, list) else ([], "GitHub non dice quali sono i rilasci")
     except urllib.error.HTTPError as e:
-        return [], f"GitHub risponde {e.code}"
+        risposta = ([], f"GitHub risponde {e.code}")
     except (OSError, ValueError):
-        return [], "GitHub non risponde"
-    if not isinstance(rilasci, list):
-        return [], "GitHub non dice quali sono i rilasci"
+        risposta = ([], "GitHub non risponde")
+    if gia is not None:
+        gia[chiave] = risposta
+    return risposta
+
+
+def rilasci_su_github(base: str, progetto: str, togli: str = "", quanti: int = 30,
+                      gia: Optional[dict] = None) -> Tuple[List[Tuple[str, float]], str]:
+    """Gli ultimi rilasci di un progetto (non le bozze, non le prove): [(versione, quando pubblicata)], e "" oppure
+    perche' non si sanno."""
+    rilasci, errore = rilasci_grezzi(base, progetto, quanti, gia)
+    if errore:
+        return [], errore
     versioni = [(v, q) for v, q in ((versione_del_rilascio(r.get("tag_name"), togli), quando_pubblicato(r)) for r in rilasci
                                     if isinstance(r, dict) and not r.get("draft") and not r.get("prerelease")) if v]
     if not versioni:
@@ -337,7 +356,8 @@ def per_una_installazione_nuova(base: str, m: dict) -> Tuple[List[str], str]:
     return scelte, ""
 
 
-def ultima_su_github(base: str, progetto: str, togli: str = "", attuale: str = "", passo: int = 0) -> Tuple[str, str]:
+def ultima_su_github(base: str, progetto: str, togli: str = "", attuale: str = "", passo: int = 0,
+                     gia: Optional[dict] = None) -> Tuple[str, str]:
     """La versione piu' nuova di un progetto, per numero, tra i suoi ultimi rilasci (non le bozze, non le prove).
     Restituisce (versione, "") oppure ("", perche' non si sa).
     Con "passo" (formato 14: quanti numeri fanno la versione principale) il programma si aggiorna una principale alla
@@ -349,7 +369,7 @@ def ultima_su_github(base: str, progetto: str, togli: str = "", attuale: str = "
     anche una serie vecchia (Node-RED 4.1 accanto alla 5.0, Authentik con le correzioni per le versioni di prima)
     farebbe sembrare l'ultimo un rilascio piu' vecchio di quello installato, e la versione nuova non si vedrebbe."""
     # con il passo serve piu' storia: i rilasci della principale di mezzo possono non essere tra gli ultimi trenta
-    rilasci, errore = rilasci_su_github(base, progetto, togli, RILASCI_CON_IL_PASSO if passo else RILASCI_GUARDATI)
+    rilasci, errore = rilasci_su_github(base, progetto, togli, RILASCI_CON_IL_PASSO if passo else RILASCI_GUARDATI, gia)
     if errore:
         return "", errore
     versioni = [v for v, _ in rilasci]
@@ -363,6 +383,83 @@ def ultima_su_github(base: str, progetto: str, togli: str = "", attuale: str = "
         if piu_nuova(versione, migliore):
             migliore = versione
     return migliore, ""
+
+
+# ---- (2.12.0: "per ogni aggiornamento si potesse consultare una scheda novita' prima di procedere") ----------------
+# Le novita' di una versione nuova di un modulo: per lo stack c'erano gia' (docs/novita.md, dal 12/12/2026). Per un
+# programma con i rilasci su GitHub sono il testo che il suo progetto scrive a ogni rilascio, ridotto a pochi punti di
+# testo semplice (novita.punti_di_un_rilascio), con il rimando alla pagina del rilascio per chi vuole leggerlo intero.
+# E' un testo scritto da altri, nella loro lingua: la console lo mostra cosi' com'e', come testo.
+VERSIONI_RACCONTATE = 6
+RE_ETICHETTA_DI_RILASCIO = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._/-]{0,60}$")
+RE_PROGETTO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$")
+
+
+def giorno(quando: float) -> str:
+    """Un momento come giorno/mese/anno, come nelle novita' dello stack; "" se non si sa."""
+    if not quando:
+        return ""
+    t = time.gmtime(quando)
+    return f"{t.tm_mday}/{t.tm_mon}/{t.tm_year}"
+
+
+def voce_di_novita(versione: str, data: str, testo, indirizzo: str = "") -> dict:
+    punti, altri = novita.punti_di_un_rilascio(testo)
+    return {"versione": versione, "data": data, "punti": punti, "altri": altri, "indirizzo": indirizzo}
+
+
+def novita_su_github(base: str, progetto: str, togli: str, attuale: str, ultima: str, gia: Optional[dict] = None,
+                     quanti: int = RILASCI_GUARDATI) -> dict:
+    """Che cosa cambia tra la versione in uso e quella nuova: {"voci": [{"versione", "data", "punti", "altri",
+    "indirizzo"}], "indirizzo"}, dalla piu' nuova; {} se non si sa. Le versioni saltate in mezzo ci sono anche loro."""
+    rilasci, errore = rilasci_grezzi(base, progetto, quanti, gia)
+    if errore or not RE_PROGETTO.match(progetto):
+        return {}
+    voci = []
+    for r in rilasci:
+        if not isinstance(r, dict) or r.get("draft") or r.get("prerelease"):
+            continue
+        versione, etichetta = versione_del_rilascio(r.get("tag_name"), togli), r.get("tag_name")
+        if not versione or not piu_nuova(versione, attuale) or piu_nuova(versione, ultima):
+            continue
+        indirizzo = (f"https://github.com/{progetto}/releases/tag/{etichetta}"
+                     if RE_ETICHETTA_DI_RILASCIO.match(etichetta) and ".." not in etichetta else "")
+        voci.append(voce_di_novita(versione, giorno(quando_pubblicato(r)), r.get("body"), indirizzo))
+    voci.sort(key=lambda v: [int(x) for x in re.findall(r"\d+", v["versione"])], reverse=True)
+    if not voci:
+        return {}
+    return {"voci": voci[:VERSIONI_RACCONTATE], "indirizzo": f"https://github.com/{progetto}/releases"}
+
+
+RE_DATA_DELLE_NOVITA = re.compile(r"^data:\s*(\d{1,2}/\d{1,2}/\d{4})\s*$", re.I)
+
+
+def scrivi_le_novita(imp: Impianto, mid: str, versione: str, testo: str) -> None:
+    """Le novita' che il controllo di compatibilita' di un modulo ha lasciato in $TAKIT_PROVA/novita.txt: testo libero
+    (un punto per riga o per voce di elenco); la prima riga puo' essere "data: giorno/mese/anno"."""
+    righe = testo.strip().splitlines()
+    data = ""
+    if righe and RE_DATA_DELLE_NOVITA.match(righe[0].strip()):
+        data, righe = RE_DATA_DELLE_NOVITA.match(righe[0].strip()).group(1), righe[1:]
+    voce = voce_di_novita(versione, data, "\n".join(righe))
+    if not (voce["punti"] or data):
+        return
+    tutte = leggi_json(imp.p(*NOVITA_DEI_MODULI))
+    scrivi_json(imp.p(*NOVITA_DEI_MODULI), dict(tutte if isinstance(tutte, dict) else {},
+                                                **{mid: {"versione": versione, "voci": [voce]}}), 0o644)
+
+
+def novita_del_modulo(imp: Impianto, mid: str, versione: str, trovata: Optional[dict] = None) -> dict:
+    """Le novita' della versione nuova di un modulo, da dare alla pagina: quelle lette da GitHub dal controllo degli
+    aggiornamenti ("trovata": la voce del modulo in aggiornamenti.json) o quelle lasciate dal controllo di
+    compatibilita' del modulo. {} se non ce ne sono."""
+    dai_rilasci = (trovata or {}).get("novita") if (trovata or {}).get("ultima") == versione else None
+    sue = (leggi_json(imp.p(*NOVITA_DEI_MODULI)) or {}).get(mid)
+    sue = sue if isinstance(sue, dict) and sue.get("versione") == versione else None
+    con_voci = [d for d in (dai_rilasci, sue) if isinstance(d, dict) and isinstance(d.get("voci"), list) and d["voci"]]
+    # prima quelle che dicono qualcosa: un rilascio su GitHub senza testo non copre quelle lette dal modulo
+    con_punti = [d for d in con_voci if any(isinstance(v, dict) and v.get("punti") for v in d["voci"])]
+    return (con_punti or con_voci or [{}])[0]
 
 
 def ultima_nel_registro(imp: Impianto, dove: dict) -> Tuple[str, str]:
@@ -400,6 +497,7 @@ def controlla(imp: Impianto) -> int:
     installati = leggi_installati(imp)
     dopo: Dict[str, dict] = {}
     scoperte = []
+    chiesti: dict = {}                    # le risposte di GitHub di questo controllo (rilasci_grezzi)
     for mid in moduli_in_uso(s, imp):
         m = s.moduli[mid]
         if not con_versione(m):
@@ -414,7 +512,7 @@ def controlla(imp: Impianto) -> int:
         if dove.get("github") or dove.get("registro"):
             if dove.get("github"):
                 voce["ultima"], voce["errore"] = ultima_su_github(imp.github, dove["github"], dove.get("togli", ""), attuale,
-                                                                  int(dove.get("passo") or 0))
+                                                                  int(dove.get("passo") or 0), chiesti)
             else:
                 voce["ultima"], voce["errore"] = ultima_nel_registro(imp, dove)
             # (24/11/2026) GitHub che oggi non risponde non fa dimenticare la versione trovata ieri: prima spariva dalla
@@ -423,6 +521,17 @@ def controlla(imp: Impianto) -> int:
             if voce["errore"] and RE_VERSIONE.match(gia) and piu_nuova(gia, attuale):
                 voce["ultima"] = gia
             voce["nuova"] = bool(voce["ultima"]) and piu_nuova(voce["ultima"], attuale)
+            if voce["nuova"] and dove.get("github"):
+                # (2.12.0) che cosa cambia, da far leggere prima di aggiornare. Se oggi GitHub non risponde restano
+                # quelle lette l'ultima volta per la stessa versione
+                quanti = RILASCI_CON_IL_PASSO if dove.get("passo") else RILASCI_GUARDATI
+                lette = ({} if voce["errore"] else
+                         novita_su_github(imp.github, dove["github"], dove.get("togli", ""), attuale, voce["ultima"], chiesti, quanti))
+                di_prima = prima.get(mid) or {}
+                if not lette and di_prima.get("ultima") == voce["ultima"] and isinstance(di_prima.get("novita"), dict):
+                    lette = di_prima["novita"]
+                if lette:
+                    voce["novita"] = lette
         else:
             voce["errore"] = "nessuna fonte per il controllo automatico: da verificare manualmente"
         if voce["nuova"]:

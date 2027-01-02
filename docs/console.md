@@ -822,6 +822,31 @@ del controllo: se nel frattempo è uscita un'altra versione si scarica quella, e
 pulsante lo chiede prima, come sempre. Con lo stesso numero di versione (modifiche al diario o alle prove) lo dice.
 Alla fine di "Aggiorna lo stack" il risultato riporta le stesse voci.
 
+**Le novità della versione nuova di un modulo** (dalla 2.12.0, 2/1/2027; richiesta: "sarebbe bello se per ogni
+aggiornamento si potesse consultare una scheda novità prima di procedere"). Ogni riga che annuncia la versione nuova di
+un modulo, nel Riepilogo e nella pagina del modulo, ha la voce "Novità della X" (o "Novità, dalla A alla B" se in mezzo
+ci sono più versioni), chiusa finché non la si apre.
+
+- Per un programma con i rilasci su GitHub è il testo che il suo progetto scrive a ogni rilascio. Il controllo degli
+  aggiornamenti lo legge dalla stessa risposta in cui trova la versione (`aggiornamenti.novita_su_github`) e lo riduce
+  a punti di testo semplice (`novita.punti_di_un_rilascio`): al massimo dieci per versione, di trecento caratteri, senza
+  rimandi, figure, ringraziamenti; le versioni raccontate sono al massimo sei. Sotto c'è il rimando alla pagina del
+  rilascio. È testo scritto da altri, nella loro lingua: la pagina lo mostra come testo, e come rimando accetta solo
+  una pagina dei rilasci su github.com (`takit_console.novita_di_un_modulo`). Non passa al connettore dell'Assistente.
+- Per un programma che non ha i rilasci su GitHub le legge il controllo di compatibilità del modulo, da dove il programma
+  le pubblica, e le lascia in `$TAKIT_PROVA/novita.txt`; il motore le annota in `novita-dei-moduli.json`. L'Hub di
+  ICARO le prende dalle etichette dell'immagine `api`: `org.opencontainers.image.created` (la data) e
+  `org.icaro.novita` (il testo, un punto per riga), se chi pubblica ICARO le scrive.
+- Se non ci sono, la voce lo dice: "Le novità di questa versione non sono disponibili".
+
+**Ogni versione nuova nel Riepilogo** (dalla 2.12.0; richiesta: "oggi non vengo avvisato sul riepilogo se c'è qualcosa
+di nuovo"). Fino alla 2.11 una versione "da verificare" che il server prova da solo di notte, o ancora "da provare",
+si vedeva solo nella pagina del modulo (24/11/2026: "mostrare un avviso solo se c'è un problema"). Per l'Hub di ICARO,
+che passa sempre dalla prova su una copia, voleva dire nessun annuncio finché la prova non era passata. Adesso sono
+righe del Riepilogo anche queste, "in verifica" e "da controllare": righe normali, non avvisi, con "Apri" e senza
+pulsanti che installano o provano. Restano avvisi la versione non compatibile, la prova rimandata da tre notti e il
+controllo non riuscito due volte.
+
 Non fa niente di suo: mette in coda gli stessi pulsanti che si premerebbero a mano (`strumenti/aggiorna_tutto.py`), e
 tra un passo e l'altro si rimette in coda in fondo. A che punto è sta in `aggiorna-tutto.json`, tra i file di lavoro:
 regge anche la ripartenza della console dopo l'aggiornamento dello stack. Ogni passo compare tra le ultime

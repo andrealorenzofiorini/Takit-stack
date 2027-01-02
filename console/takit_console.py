@@ -90,7 +90,7 @@ SENZA = {
 # le due che possono portare con se' le risposte alle domande dell'installazione (voce "servizi.chiede")
 CON_RISPOSTE = ("sistema-installa", "sistema-risposte")
 
-VERSIONE = "2.11.1"
+VERSIONE = "2.12.0"
 
 LAVORI = ("servizio", "lavori")          # ci scrive il servizio web, li svuota chi lavora
 TMP = ("servizio", "tmp")
@@ -138,6 +138,29 @@ def novita_valide(d, visto=None) -> dict:
                      "punti": punti[:12]})
     return {"adesso": d["adesso"], "nuova": d["nuova"], "voci": voci[:8],
             "visto": visto if isinstance(visto, int) and not isinstance(visto, bool) and visto > 0 else 0}
+
+
+RE_NOTE_SU_GITHUB = re.compile(r"^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}/releases"
+                               r"(/tag/[0-9A-Za-z][0-9A-Za-z._/-]{0,60})?$")
+
+
+def novita_di_un_modulo(d) -> Optional[dict]:
+    """(2.12.0) Le novita' della versione nuova di un modulo, controllate prima di darle alla pagina: {"voci":
+    [{"versione", "data", "punti", "altri", "indirizzo"}], "indirizzo"}, oppure None se non ci sono. Sono testo scritto
+    da altri (il progetto del programma, su GitHub, o chi lo pubblica): solo testo corto, e come rimando solo una
+    pagina dei rilasci su GitHub."""
+    if not isinstance(d, dict):
+        return None
+    rimando = lambda x: x if isinstance(x, str) and RE_NOTE_SU_GITHUB.match(x) and ".." not in x else ""  # noqa: E731
+    voci = []
+    for v in d.get("voci") if isinstance(d.get("voci"), list) else []:
+        if not (isinstance(v, dict) and isinstance(v.get("versione"), str) and RE_NUMERO_DI_VERSIONE.match(v["versione"])):
+            continue
+        punti = [x[:300] for x in (v.get("punti") if isinstance(v.get("punti"), list) else []) if isinstance(x, str) and x.strip()]
+        altri = v.get("altri") if isinstance(v.get("altri"), int) and not isinstance(v.get("altri"), bool) else 0
+        voci.append({"versione": v["versione"], "data": v["data"][:40] if isinstance(v.get("data"), str) else "",
+                     "punti": punti[:12], "altri": max(0, min(altri, 999)), "indirizzo": rimando(v.get("indirizzo"))})
+    return {"voci": voci[:8], "indirizzo": rimando(d.get("indirizzo"))} if voci else None
 
 
 def passaggio_del_giro(esito: dict) -> bool:
@@ -740,6 +763,8 @@ def genera_stato(imp: Impianto) -> dict:
                 # (23/11/2026) se la versione nuova si puo' installare: il controllo di compatibilita' (o la prova su
                 # una copia), o la scheda che la da' gia' come provata. Si installano solo quelle compatibili.
                 "compatibilita": aggiornamenti.compatibilita(imp, mid, m, ultima, s.cartella_di[mid]) if nuova else None,
+                # (2.12.0) che cosa cambia nella versione nuova, da leggere prima di aggiornare: None se non si sa
+                "novita": novita_di_un_modulo(aggiornamenti.novita_del_modulo(imp, mid, ultima, voce)) if nuova else None,
                 "si_prova": bool(m["versione"].get("prova")),
                 # la prova su una copia (solo a mano): quanta memoria e quanto tempo, per dirlo prima di premere
                 "a_fondo": a_fondo_di(m),
